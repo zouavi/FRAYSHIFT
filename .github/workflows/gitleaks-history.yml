@@ -33,4 +33,4 @@ jobs:
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/repo:ro" \
             "$GITLEAKS_IMAGE" \
-            git --log-opts=--all --redact --no-banner /repo
+            git --log-opts=--all --redact --verbose --no-banner /repo
