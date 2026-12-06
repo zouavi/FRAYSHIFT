@@ -6,9 +6,9 @@
 
 ## 1. Éditeur
 
-Projet publié sous le compte GitHub `@zouavi` (https://github.com/zouavi).
+Projet publié par un développeur indépendant, à titre non professionnel et sans but lucratif, sous le pseudonyme GitHub `@zouavi` (https://github.com/zouavi).
 
-**À compléter avant la sortie publique :** identité légale de l'éditeur et moyen de contact, selon les obligations applicables (mentions légales). Un pseudonyme public ne remplace pas ces informations.
+Contact : via les issues GitHub du dépôt (sans y publier de données privées) ; pour une faille de sécurité, suivre `SECURITY.md`.
 
 ## 2. Objet et gratuité
 
