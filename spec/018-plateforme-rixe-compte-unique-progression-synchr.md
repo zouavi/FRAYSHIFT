@@ -1,33 +1,47 @@
-## 18. Plateforme RIXE : compte unique, progression synchronisée et cross-play (ajouts approuvés)
+## 18. Identité locale, progression persistante et sauvegardes sous le contrôle du joueur
 
-### Vision
-RIXE doit devenir une plateforme de jeu unifiée, et pas seulement un FPS limité à un appareil. Un joueur doit pouvoir retrouver son identité et continuer sa progression sur toute plateforme officiellement prise en charge, par exemple Windows, navigateur web et, si techniquement possible, d'autres appareils.
+Cette section remplace l'ancien modèle de compte RIXE centralisé, de progression synchronisée par un service de compte et de liaison obligatoire ou facultative à des comptes de plateforme. La décision propriétaire du 6 décembre 2026 dans `DECISIONS_ZERO_DATA_2026-12-06.md` prévaut.
 
-### Compte joueur et sauvegarde multiplateforme
-- Mettre en place une identité RIXE unique, indépendante de la boutique ou de l'appareil utilisé. Étudier EOS et les solutions d'identité compatibles avec le budget, les licences et les plateformes.
-- Permettre de lier/délier proprement les comptes de plateforme (PC, boutiques et autres appareils) à un même compte RIXE, avec une procédure sécurisée de récupération et de prévention des usurpations.
-- Synchroniser les données de profil pertinentes : progression, niveau/XP, statistiques de carrière, défis, maîtrises, déblocages cosmétiques, inventaire visuel, préférences et paramètres lorsque compatibles.
-- Sauvegarder côté service de compte les données qui doivent suivre le joueur ; conserver un cache local pour permettre un démarrage raisonnable hors ligne si le mode le permet. Définir clairement les règles de conflit, de version et de restauration des sauvegardes.
-- Ne jamais perdre une progression à cause d'un changement d'appareil, d'une réinstallation ou d'un changement de boutique. Prévoir sauvegarde, migration, export/récupération du compte et tests de restauration.
-- La progression compétitive doit être cohérente entre plateformes et validée côté serveur. Ne pas faire confiance à une sauvegarde client pour attribuer XP, rangs, statistiques ou récompenses.
-- Ne pas synchroniser de données sensibles inutiles. Informer le joueur des données conservées, sécuriser les accès et prévoir les mécanismes de confidentialité/suppression requis.
-- Le compte et la synchronisation doivent fonctionner sans achat obligatoire. Respecter le budget de 0 € : aucun service cloud payant ou stockage facturé sans accord explicite.
+### Identité locale
+- Aucun compte RIXE et aucune authentification auprès d'EOS, Epic, Steam ou d'un autre fournisseur tiers.
+- À la première utilisation, le jeu crée un identifiant aléatoire conservé localement. Il ne doit pas être dérivé du matériel, de l'adresse IP, d'un nom civil ou d'un compte de système d'exploitation.
+- Le joueur choisit son pseudonyme. Son identité persistante et son pseudonyme ne sont pas diffusés à tous les participants d'une partie : un alias temporaire est généré pour chaque match.
+- L'identifiant permanent est partagé uniquement dans le cadre volontaire du code ami.
 
-### Cross-play activable ou désactivable
-- Permettre au joueur d'activer ou désactiver le cross-play dans les paramètres, avec une explication claire des conséquences sur le temps d'attente et le nombre de parties disponibles.
-- Permettre aux joueurs de rejoindre leurs amis multiplateformes via invitations et groupes, sous réserve des règles de compatibilité et de sécurité.
-- Définir un matchmaking qui respecte le choix de cross-play de chaque joueur et de son groupe ; ne pas mélanger silencieusement des joueurs ayant refusé le cross-play.
-- Étudier des files distinctes ou des règles adaptées selon les plateformes et les périphériques (clavier/souris, manette, tactile), sans donner d'avantage injuste. Ne pas imposer une séparation si les tests démontrent une équité acceptable.
-- Afficher les plateformes des membres d'un groupe lorsque cela aide à comprendre la compatibilité, sans exposer d'informations techniques ou personnelles superflues.
-- Prévoir des tests de bout en bout : création de compte, liaison, invitation, groupe mixte, matchmaking cross-play activé/désactivé, progression sur un second appareil, déconnexion, conflit de sauvegarde et récupération du compte.
+### Progression locale
+- Enregistrer automatiquement sur l'appareil du joueur la progression qu'il choisit de conserver : XP, niveau, statistiques personnelles, défis, maîtrises, déblocages cosmétiques et préférences compatibles.
+- Ne transmettre cette sauvegarde à aucun serveur de l'éditeur ni service externe intégré au jeu.
+- Permettre au joueur de consulter, exporter, restaurer ou réinitialiser ses données locales.
+- Écrire les sauvegardes de façon atomique et versionnée ; conserver une copie de secours locale ; gérer les fichiers corrompus et les migrations de version sans écraser silencieusement une sauvegarde valide.
+- Les sauvegardes locales sont contrôlées par le joueur et peuvent être modifiées. Elles ne constituent pas une preuve indépendante de résultat compétitif. Les classements globaux et rangs inter-serveurs vérifiés ne font pas partie de cette architecture.
 
-### Architecture et limites réalistes
-- Séparer clairement identité du joueur, profil, progression, sauvegardes, matchmaking et session de jeu afin que les clients Unreal natifs et web puissent partager les mêmes services et règles.
-- Garder le serveur autoritaire pour les résultats de match, l'XP, les rangs, les récompenses et les statistiques fiables.
-- Le navigateur, Windows et les autres clients doivent partager les mêmes règles et données de gameplay ; les différences graphiques/performance déjà prévues ne doivent pas créer d'avantage compétitif.
-- Documenter les limites propres à chaque plateforme, les politiques des boutiques, la disponibilité des SDK et les exigences de confidentialité.
-- Implémenter progressivement : prototype d'identité et liaison de comptes, puis profil/sauvegarde, puis invitations et cross-play, puis tests de progression multi-appareils. Aucune promesse de disponibilité universelle avant validation réelle.
+### Transfert et sauvegarde facultative
+- Proposer un export/import complet qui comprend l'identité locale, la liste d'amis, les blocages, la progression, les paramètres et les données de carrière nécessaires.
+- L'export doit être chiffré localement avec un secret choisi par le joueur avant qu'il soit recommandé de le placer dans un dossier synchronisé par un fournisseur tiers.
+- Permettre de choisir un chemin de sauvegarde appartenant au joueur, sans intégration API, compte, jeton ou identifiant cloud.
+- Le joueur peut placer son export chiffré dans un dossier synchronisé par son propre logiciel cloud. FRAYSHIFT ne se connecte pas à ce fournisseur et ne voit pas les identifiants du compte cloud.
+- Les copies exportées, historiques de versions, corbeilles ou sauvegardes conservées par un fournisseur tiers doivent être supprimés par le joueur selon les outils de ce fournisseur.
+- La restauration sur un autre PC se fait par import du fichier/code de sauvegarde. Aucun compte central ne permet une restauration automatique.
+
+### Amis et invitations
+- La liste d'amis est stockée localement avec le pseudonyme et l'identifiant aléatoire volontairement partagé par l'ami.
+- L'ajout et la suppression d'amis, ainsi que le blocage et la sourdine, ne nécessitent aucun serveur central.
+- L'hôte crée un code de connexion temporaire et le transmet par le canal choisi par les joueurs. Le destinataire colle le code dans le jeu.
+- Sans présence centrale, les amis ne voient pas un statut en ligne fiable et les invitations ne peuvent pas déclencher une notification push indépendante du jeu.
+
+### Compatibilité des plateformes
+- La priorité reste la version PC Windows complète, puis la compatibilité Steam Deck conformément à la phase 8.
+- Le Steam Deck utilise le même jeu PC ; aucun Steam Cloud ou service social Steam n'est requis par FRAYSHIFT.
+- Le transfert d'une sauvegarde entre appareils se fait par export/import ou par un dossier personnel choisi par le joueur.
+- Tout éventuel client futur doit utiliser un format de sauvegarde documenté et compatible, sans créer de compte central ou de synchronisation automatique gérée par l'éditeur.
+
+### Critères de validation
+- Une progression locale survit à la fermeture du jeu, au redémarrage et à une mise à jour compatible.
+- L'export/import restaure exactement le profil, les amis et la progression sur un second appareil.
+- Le joueur peut réinitialiser ses données locales et comprendre quelles copies externes ne sont pas supprimées par le jeu.
+- Aucun flux ne transmet la sauvegarde au développeur ou à un service tiers intégré.
+- Les tests couvrent sauvegarde interrompue, corruption, fichier d'une version antérieure, mauvais secret, conflit entre deux copies et restauration.
+- Aucune synchronisation multi-appareils n'est annoncée avant validation sur au moins deux appareils physiques.
 
 ### Statut
-Fonctionnalités approuvées et planifiées ; elles ne sont pas considérées comme implémentées tant que les flux de compte, sauvegarde, cross-play et récupération n'ont pas été testés sur au moins deux clients/plateformes réels.
-
+Architecture approuvée et spécifiée ; la progression locale persistante et l'export complet chiffré ne sont pas encore implémentés. Le sous-système local ajouté dans PR #182 couvre uniquement l'identifiant et la liste d'amis, avec export texte non chiffré ; voir `SUIVI_PHASES_RIXE.md`.
