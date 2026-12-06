@@ -36,6 +36,8 @@ Cette pré-version Windows x64 a été publiée le **1er décembre 2026**. Elle 
 - Pour héberger : menu **M → Héberger**. Pour rejoindre : saisir l'adresse IP de l'hôte puis sélectionner **Rejoindre**.
 - Sur Internet, l'hôte peut devoir rediriger le port UDP 7777 sur son routeur. Un réseau local virtuel peut aussi être utilisé.
 
+**Avertissement réseau :** en connexion directe, l'hôte voit l'adresse IP des joueurs qui le rejoignent, et inversement. Ne rejoignez que des hôtes de confiance. Voir les [conditions d'utilisation](TERMS_OF_USE.md).
+
 **Non inclus dans ce téléchargement :** les salons Epic Online Services, les invitations EOS, le chat vocal EOS et le matchmaking public. Cette version est un prototype de test, pas un jeu terminé ni une alpha.
 
 ### Tests réellement effectués
@@ -87,6 +89,8 @@ Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La bui
 | L'état technique constaté dans Unreal | [UNREAL.md](UNREAL.md) |
 | Les contributions | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | La sécurité et les signalements de vulnérabilités | [SECURITY.md](SECURITY.md) |
+| Les conditions d'utilisation (projet, relecture juridique requise) | [TERMS_OF_USE.md](TERMS_OF_USE.md) |
+| Les règles de confidentialité | [PRIVACY_RULES.md](PRIVACY_RULES.md) |
 | Les licences et les contenus tiers | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
 La plupart des documents détaillés du projet sont actuellement en français.

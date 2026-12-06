@@ -31,6 +31,24 @@ tree contains EOS features that are not enabled in this build. A separate,
 complete privacy notice is required before distributing an EOS-enabled build.
 The project's privacy rules are documented in PRIVACY_RULES.md.
 
+WARNINGS AND TERMS OF USE
+-------------------------
+- When you join a game, the host can see your IP address (and you can see the
+  host's). Only join people you trust. A virtual LAN/VPN can reduce exposure.
+- If you host over the Internet you open UDP port 7777 on your router at your
+  own risk. Close it when you stop hosting.
+- The publisher runs no game server and does not moderate games. Hosts and
+  community server operators are independent from the publisher.
+- Chat messages are the responsibility of their authors. Use /mute <name> to
+  silence a player locally. Harassment, threats, illegal content and cheating
+  are forbidden.
+- First-person shooter with fictional violence; no official age rating yet.
+  Minors should play under the supervision of a parent or legal guardian.
+- A small percentage of people may experience seizures triggered by light
+  effects. Stop playing and see a doctor if you feel unwell; take breaks.
+- Full conditions (French): TERMS_OF_USE.md in the source repository. By
+  launching the game you accept them; if you do not accept them, do not play.
+
 LAUNCH
 ------
 1. Unzip the whole folder (keep the folder structure).
@@ -82,8 +100,8 @@ ASSET_PROVENANCE_MANIFEST.json in the source repository.
 
 FRAYSHIFT has no paid content of any kind: no paid skins, cosmetics, DLC,
 packs, loot boxes, premium currency or gameplay advantages. All official
-content and updates are free for every player. Optional donations, if enabled,
-are reserved solely for the Steam Direct listing fee and provide no benefit.
+content and updates are free for every player. The project does not accept
+donations or payments of any kind.
 
 NO WARRANTY: this test build is provided "as is", without warranty of any kind.
 To the extent permitted by law, neither the FRAYSHIFT/RIXE author nor Epic
