@@ -1,0 +1,87 @@
+// RIXE zero-data profile (decision of 6 December 2026, DECISIONS_ZERO_DATA_2026-12-06.md).
+// Local random identity, local friends list, export/import and "reset my data". Nothing is sent anywhere.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "RixeLocalProfileSubsystem.generated.h"
+
+/**
+ * Local-only profile (no account, no server, no third-party service):
+ * - Random identity: a GUID created at first launch and saved on this PC. It is not derived from the
+ *   hardware, the IP or a name.
+ * - Friends list: display name plus the friend's random id, saved on this PC (Saved/RixeLocal/Friends.txt).
+ *   A friend is added in a match or from a friend code exchanged outside the game.
+ * - Export/import: one text code to move the profile and friends to another PC.
+ * - Reset: deletes every file of this subsystem. The publisher holds nothing to delete.
+ * Friend code format: "<name>~<32 hex digits>". Export code: "RIXE1;<own id>;<friend code>;<friend code>...".
+ */
+UCLASS()
+class FPS_API URixeLocalProfileSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	/** This installation's random id (32 hex digits). Never show it in the UI; share it only through a friend code. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	FString GetLocalId() const;
+
+	/** The code to give to a friend: "<DisplayName>~<LocalId>". */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	FString MakeFriendCode(const FString& DisplayName) const;
+
+	/** Adds a friend from a friend code. OutNote is a short message for the player. Returns true when added or updated. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool AddFriendFromCode(const FString& Code, FString& OutNote);
+
+	/** Adds a friend met in a match (display name and random id of that player). */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool AddFriend(const FString& DisplayName, const FString& FriendId, FString& OutNote);
+
+	/** Removes a friend by display name (case-insensitive) or by id. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool RemoveFriend(const FString& NameOrId);
+
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	bool IsFriendId(const FString& FriendId) const;
+
+	/** Friend display names, in the order they were added. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	TArray<FString> GetFriendNames() const;
+
+	/** One text code with the own id and the friends, to import on another PC. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	FString ExportCode() const;
+
+	/** Replaces the own id and the friends with the content of an export code. Returns false (and changes nothing) if invalid. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool ImportCode(const FString& Code, FString& OutNote);
+
+	/** "Reset my data": deletes all local profile files and creates a fresh random id. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	void ResetAllData();
+
+	/** A random per-match alias such as "Joueur-4821". Not linked to the permanent id or the display name. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	static FString MakeMatchAlias();
+
+private:
+	struct FFriend
+	{
+		FString Name;
+		FString Id;	// 32 hex digits, lower case
+	};
+
+	void Load();
+	void Save() const;
+	void CreateNewId();
+	static FString CleanName(const FString& Name);
+	static bool NormalizeId(const FString& Raw, FString& OutId);
+	FString ProfileDir() const;
+
+	FString LocalId;
+	TArray<FFriend> Friends;
+};
