@@ -20,6 +20,7 @@ Read only the documents relevant to the task, but use the correct authority:
 |---|---|
 | Approved features, exclusions and acceptance criteria | `spec/INDEX.md` and the relevant complete files in `spec/` |
 | Mandatory phase order | [spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md](spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md) |
+| Online identity, friends, local progression and privacy architecture | [DECISIONS_ZERO_DATA_2026-12-06.md](DECISIONS_ZERO_DATA_2026-12-06.md) |
 | Verified progress, test evidence and blockers | [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md) |
 | Current Unreal implementation state | [UNREAL.md](UNREAL.md) |
 | Phase summary | [ROADMAP.md](ROADMAP.md) |
