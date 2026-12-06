@@ -1,61 +1,78 @@
-# RIXE / FRAYSHIFT — privacy rules (draft for owner review)
+# RIXE / FRAYSHIFT — privacy engineering status
 
-Status: **draft, updated 6 December 2026**. Phase 3 item 6 asks for privacy rules before any public EOS test. This file records the current implementation and the decisions still required. It is not a final privacy policy or legal advice.
+**Status: draft, updated 6 December 2026.** This is an engineering record, not a finished public privacy notice, legal opinion, or guarantee that the publisher has no legal duties. The final notice must match the exact build distributed.
 
-## 0. Project owner and scope
+## 0. Publisher and scope
 
-- Project owner / maintainer account selected by the owner: **GitHub `@zouavi`** — https://github.com/zouavi
-- This pseudonym identifies the public project account. It does **not** establish the owner's legal identity or, by itself, satisfy the legal identification requirements for a data controller.
-- Until the owner supplies the required legal identity and a privacy contact route, this document must remain a draft and must not be presented as a completed GDPR privacy notice.
+- Public project account: GitHub `@zouavi` — https://github.com/zouavi
+- A public pseudonym is not, by itself, the legal identity of a publisher or data controller. This file does not decide the owner's legal status.
+- The owner-approved target architecture is recorded in `DECISIONS_ZERO_DATA_2026-12-06.md`: no FRAYSHIFT account, no publisher-operated server, and no third-party online service integrated for player identity, friends, presence, matchmaking, reports, progression, analytics, telemetry or cloud saves.
+- That target is **not yet fully implemented**. Do not describe the current source tree or any build as fully zero-data.
 
-There are two distinct scopes:
+There are three distinct states:
 
-1. **Currently published test build `v0.1.0-test.1` (commit `27b98e4`)**: direct-IP / listen-server networking only. Its packaged configuration uses `DefaultPlatformService=Null`; EOS lobbies, EOS account login, EOS reports, EOS presence, EOS invitations and EOS voice are not enabled in that build.
-2. **EOS implementation in the current source tree**: the code contains anonymous EOS Connect identity, optional Epic account linking, presence, P2P and Player Reports. These features are not covered by the privacy statement for the older test build. A new player-facing notice and completed owner decisions are required before distributing a build that enables them.
+1. **Published test build `v0.1.0-test.1` (commit `27b98e4`)**: direct-IP/listen-server multiplayer. Its packaged configuration uses `DefaultPlatformService=Null`; EOS account login, friends, presence, reports, invitations, lobbies, matchmaking and EOS voice are not enabled. Direct-IP networking still processes IP addresses.
+2. **Current source tree on 6 December 2026 (main merge commit `c78a35d`)**: legacy EOS Auth/Connect/Friends/Presence/Player Reports/P2P and EOS lobby prototypes remain in source. They are no longer the approved target and must be removed or disabled in controlled, tested steps before a future public build. The source also contains `URixeLocalProfileSubsystem` from PR #182.
+3. **Approved future design**: local identity, local friends, local progression, player-controlled export/import, player-hosted matches and community-hosted dedicated servers. The game itself does not connect to a publisher or third-party online service for those features.
 
-## 1. Data the game handles in the EOS implementation
+## 1. Data in the currently published test build
 
-| Data | Where it lives | Who can see it | Kept for |
-|---|---|---|---|
-| Display name (chosen in game, max 20 characters after server sanitising, `RixeName::MaxLength`) | Saved locally; sent to the host and shown to players in the same match | Players in the match | Locally until changed; not stored by the host after the match |
-| EOS product user id (anonymous by default; created from a device id; no email or real name) | Created by Epic Online Services (EOS); replicated to the players in the same match so they can block or report a stable identity | Epic (as service provider); the game code of players in the same match (never shown in the UI) | As long as the EOS user exists (Epic's terms) |
-| Optional Epic account (`/epic`; added 3 Dec 2026): Epic account id, display name, friends list, presence | Handled by EOS Auth, Friends, UserInfo and Presence. The Epic account is linked to the EOS product user id. A stored sign-in token is kept by the EOS SDK until `/epic off`. The preference is saved in `Saved/RixeEpic.txt` | Epic; the player's Epic friends see "RIXE : au menu" or "RIXE : en partie". While hosting, the private code is shared with Epic friends only if `/presence on` (default on, `/presence off` to stop) | Until the player signs out (`/epic off`) or removes the link in their Epic account |
-| Text chat | In memory on the host and clients (last 8 lines) | Players in the match | Not saved to disk by the game; gone when the match ends |
-| Voice chat | Streamed during the match only | Players in the match | **Never recorded** |
-| Block list | `Saved/RixeSafety/Blocked.txt` on the player's own PC (display name plus EOS id when known) | Only that PC; never sent | Until the player unblocks, or deletes the file |
-| Text-chat mute list | In memory | Only that PC | For the game session |
-| Player reports (category, up to 200 characters of context, reporter and reported EOS ids) | Sent to EOS Player Reports | The project owner through the Epic Developer Portal | Epic's retention for the Reports service; to be confirmed by the owner before release |
-| Game logs (`Saved/Logs`) | The player's PC | Only that PC, unless the player shares them | Rotated by Unreal Engine. EOS ids are written in shortened form only |
+Direct-IP multiplayer necessarily uses network addresses to establish a connection. The player hosting a listen-server match can see the connecting clients' IP addresses. The joining player uses and therefore knows the host's address. Routers, ISPs and other network intermediaries may also process connection metadata.
 
-The EOS implementation does not intentionally collect location, contacts, payment data or analytics. Unreal Engine crash-reporting behaviour must be checked for every packaged build.
+The published test build does not provide central accounts, central matchmaking, central friends/presence, analytics or an in-game central player-report service. Diagnostic logs are stored locally on the player's PC; inspect and redact them before sharing because they may contain technical or connection details.
 
-## 2. Data handled by the currently published direct-IP test build
+This statement applies only to the exact older test build above, not automatically to later builds or to the current source tree.
 
-The older public test build does not enable EOS services or central matchmaking. It does not create an EOS account, submit player reports, publish presence, use Epic friends, or use EOS voice.
+## 2. Local profile code currently present in main
 
-Direct-IP multiplayer necessarily processes network addresses to establish a connection. The host and network infrastructure (for example, the players' routers and internet providers) may process the participating IP addresses. The project does not operate a central game server for this test build. Players should review diagnostic logs before sharing them, because logs can contain technical details about their system or connection.
+PR #182 added `URixeLocalProfileSubsystem`:
 
-This distinction is important: the statement "no data collection" must not be used as a blanket claim when direct-IP multiplayer is enabled. The more precise player notice is in `Tools/release/PLAYER_NOTICE.txt`.
+| Data | Current location/format | Current behaviour and limit |
+|---|---|---|
+| Local random identifier | `Saved/RixeLocal/Profile.txt` | Generated locally; not derived from a hardware identifier in this subsystem |
+| Friends list | `Saved/RixeLocal/Friends.txt` | Friend display name and local random identifier; plain text |
+| Profile export/import | Text code beginning `RIXE1;` | Contains the local identifier and friends only; not encrypted; does not include progression |
+| Profile reset | `ResetAllData()` | Deletes only this subsystem's `Saved/RixeLocal/` directory and creates a new local identifier |
+| Match alias | In-memory generated alias | A helper exists; end-to-end per-match use has not been verified |
 
-## 3. Rules for developers (and for the agent)
+This subsystem does **not** yet prove that the player-facing friends interface works end to end. It does not implement progression persistence, a complete save export, cloud synchronisation, or a comprehensive deletion of every game-managed file. No UE build, Blueprint compilation, packaged test, or cross-device restore is claimed for PR #182 in this record.
 
-1. **Minimise.** Add no new personal data without updating this file and asking the owner.
-2. **Identity in logs.** Never log a full EOS product user id, IP address or credential. Use the shortened form (`URixeOnlineSubsystem::Redact`).
-3. **Keep EOS ids out of the UI.** Never display an EOS product user id to players.
-4. **Voice.** Never record voice. Never upload text chat for storage.
-5. **Local tools.** Block and mute stay local and are never sent to anyone. Reports go only to EOS Player Reports.
-6. **No automatic sanctions.** No automatic penalty from one report or from an opaque score (spec section 17.2).
-7. **Secrets.** EOS credentials stay in Git-ignored files (`secrets.eos.json`, `Config/UserEngine.ini`). Never commit them.
-8. **Report limits.** Reports are rate-limited on the client: one per target per 10 minutes, five per hour. The context is limited to 200 printable characters.
+## 3. Data and limitations of the approved future design
 
-## 4. Owner decisions still required before any public EOS-enabled release
+| Data or operation | Target location | Publisher-side handling |
+|---|---|---|
+| Identity and pseudonym | Player's own device | No publisher account or database |
+| Friends and local blocks | Player's own device | No central friends list or reports |
+| Progression and personal statistics | Player's own save files | No publisher-side progression copy |
+| Backup/export | File or folder selected by the player | No upload or cloud-provider API by the game |
+| Online connection | Player host or community server | No publisher-operated game server or relay |
 
-- **Legal identity of the data controller:** not supplied. The selected public owner account is `@zouavi`, but a pseudonym alone is not enough to complete this item.
-- **Privacy contact route:** the GitHub profile (https://github.com/zouavi) is the current public project contact route, but a dedicated privacy contact and legally required controller details still need to be confirmed.
-- **Deletion:** define and test how a player can request deletion of their EOS user/account link and player reports, including which actions must be performed by Epic.
-- **Retention:** obtain and document the actual retention period for EOS Player Reports; do not invent a duration.
-- **Service-provider roles and transfers:** confirm the applicable Epic/EOS terms, controller/processor roles, and any relevant international data transfers for the release configuration.
-- **Player-facing notice:** review and publish a complete French and English notice for the exact EOS features enabled in the build.
-- **Legal review:** determine whether a legal review is needed for the regions where the game is distributed.
+Network addresses are still necessary for IP networking. Under the intended star topology, clients connect to the host/community server and do not receive other clients' IP addresses. The player host can see connecting clients' addresses. A community dedicated-server operator can also see connection addresses and may run its own logs or moderation tools. Network providers may independently process connection metadata.
 
-Until these decisions are completed, do not describe the EOS-enabled implementation as having a complete GDPR privacy policy, and do not distribute it as a public release.
+A player may separately place an exported save in a folder synchronised by a cloud provider. FRAYSHIFT must not sign in to that provider or obtain its credentials. The provider may still process account, device, file and connection metadata. Until client-side encryption is implemented and tested, do not claim that the provider cannot read an exported save.
+
+## 4. Deletion and retention
+
+- The target game reset must delete the local profile, friends, progression, settings, local block data and all other player data locations explicitly managed by FRAYSHIFT on that device.
+- The current `ResetAllData()` is narrower: it resets only `Saved/RixeLocal/`. Do not describe it as a complete game-data erasure control.
+- Files manually exported, copied to another device, placed in a personal cloud folder, or retained in a provider's version history/trash are outside the game's local reset. The player must manage those copies with the relevant device or provider.
+- The publisher has no remote game-account database or deletion endpoint in the approved target design because the game does not upload those profiles to the publisher.
+- Community-server operators may independently keep connection logs, moderation records or server-specific bans. Their practices and responsibilities are not controlled by the publisher merely because the software is distributed in this repository.
+
+## 5. Developer rules for the target design
+
+1. Do not add a player account, email, phone, real-name, hardware fingerprint, third-party sign-in, cloud API, presence provider, central server browser, matchmaking service, report service, analytics, telemetry or automatic crash upload.
+2. Do not send local identity, friends, progression, chat, voice, IP addresses or logs to the publisher.
+3. Do not persist full IP addresses in game files or logs. Verify Unreal, platform SDK and crash-reporting behaviour in every distributed build.
+4. Do not create direct client-to-client voice or data connections that expose peer addresses. Route voice through the host/community server if supported; otherwise leave voice disabled.
+5. Keep permanent friend identifiers private except when the player deliberately shares a friend code. Use temporary per-match aliases for other match participants.
+6. Make export/import complete and versioned. Encrypt exports locally before recommending a cloud-synchronised folder; never request cloud credentials.
+7. The reset action must enumerate and test every game-managed player-data location. Clearly distinguish local game files from external copies.
+8. Keep local mute/block tools. Do not upload reports. Community server moderation is separate and server-specific.
+9. Keep the old EOS implementation out of future public packages; remove it from source/config/dependencies through tested changes, not by an untested bulk deletion.
+
+## 6. Legal and release blockers
+
+This architecture is intended to minimise publisher-side player-data handling. It does not automatically determine whether the publisher or a community operator is a controller, processor, software provider, or otherwise subject to a particular legal duty. It does not erase the processing of IP addresses by hosts, server operators, ISPs or providers; it does not resolve publisher-identification, consumer, licence, security, minors, or distribution requirements.
+
+Before public release, review the actual packaged build, Unreal crash/telemetry defaults, network traffic, all SDKs, the public notice and the real operating model with a qualified adviser. Never claim complete anonymity, zero legal responsibility, or guaranteed exemption from data-protection law.
