@@ -6,6 +6,9 @@ FRAYSHIFT is a free team-based arena FPS. All official content and updates are f
 
 The free, non-commercial Windows test build was published on 1 December 2026 as [v0.1.0-test.1](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.1). It is an older playable prototype built from commit `27b98e4`, not a finished game or alpha.
 
+
+**Engine decision (owner clarification, 6 Dec 2026):** retain Unreal Engine 5.8 as FRAYSHIFT's game engine; its high-end visual capabilities are the reason for this choice. Keep the engine/runtime systems needed by the game. Remove dependencies on Epic online products (EOS/Epic Account Services and their identity, social, matchmaking, relay and voice features) through the tested migration sequence below. Unreal Engine's EULA and third-party asset/plugin licences remain applicable.
+
 ## Mandatory development sequence
 
 | Phase | Deliverable | Status as of 6 Dec 2026 |
