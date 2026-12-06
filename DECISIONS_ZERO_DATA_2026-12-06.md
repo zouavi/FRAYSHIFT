@@ -4,6 +4,22 @@ Status: **APPROVED by the owner in chat on 6 December 2026.** This decision is t
 
 This is an approved architecture decision, **not proof that the architecture is fully implemented and not legal advice**. Current code status and unverified items are recorded in `SUIVI_PHASES_RIXE.md`.
 
+
+## 0. Engine choice and Epic online boundary — owner clarification, 6 December 2026
+
+**Unreal Engine 5.8 remains the chosen and retained game engine. Do not replace it or migrate FRAYSHIFT to another engine.** The owner's reason for keeping Unreal is its high-end visual rendering capability and the visual quality it enables.
+
+Unreal Engine is a complete game engine, not a graphics library that can be cleanly separated from the rest of the runtime. FRAYSHIFT may therefore continue to use the engine systems required to build and run the game, including rendering, materials, lighting, shadows, geometry, animation, physics, gameplay framework, asset loading and packaging. This does **not** authorize or require the use of Epic-operated online products.
+
+The boundary is:
+
+- **Keep:** Unreal Engine 5.8 itself and the engine/runtime/editor functionality required to develop, render, package and run FRAYSHIFT.
+- **Do not depend on:** Epic Online Services (EOS), Epic Account Services, Epic sign-in, EOS identity, friends, presence, matchmaking, lobbies, P2P relay, voice, reports, or other publisher-facing Epic online services.
+- **Do not replace Unreal's core engine systems merely to avoid Epic online services.** These are separate concerns.
+- **Keep the Unreal Engine EULA and third-party licence obligations in scope.** Removing EOS does not remove Unreal Engine licensing, notices, asset provenance checks, or any other applicable obligations.
+
+This is an engine-selection and dependency-boundary decision. It does not claim that the current code has already been migrated away from EOS. The actual EOS removal remains gated by the replacement-network implementation and regression tests in section 7.
+
 ## 1. Owner's goal
 
 The owner wants to publish a free game and its source without becoming the operator of an online platform. Players should be able to play together, keep a local friends list and local progression, invite friends, and choose whether to back up their own saves.
