@@ -55,11 +55,12 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 | 0 | Sécurisation du dépôt et état de référence vérifié | Validée |
 | 1 | Première boucle FPS jouable sous Windows | Validée |
 | 2 | Combat, autorité serveur et fondations réseau | En cours, non validée |
-| 3 | EOS, invitations et groupes privés intégrés dans le code ; validation complète restante | Implémentation intégrée, phase non validée |
-| 4 | Matchmaking public et contenu de lancement | Prototype interne, non validé |
-| 5 à 9 | Données persistantes, qualité, version PC complète, Steam Deck et consoles | Non commencées |
+| 3 | Profil local, codes amis, invitations manuelles et connexion sans service central | Base du profil local ajoutée ; parcours complet non validé ; EOS historique encore présent |
+| 4 | Hôtes joueurs et serveurs dédiés gérés par les communautés | Non validé ; cible serveur dédiée non vérifiée |
+| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Progression persistante non implémentée |
+| 6 à 9 | Qualité, version PC complète, Steam Deck et consoles | Non commencées |
 
-**Seules les phases 0 et 1 sont officiellement validées.** Les systèmes EOS (connexion, P2P, invitations, groupes privés) sont intégrés dans le code de `main` et ont passé plusieurs tests contrôlés PC + machine virtuelle. La phase 3 reste toutefois non validée : des essais sur deux PC/réseaux distincts et d'autres critères de validation restent à effectuer. La phase 4 est un prototype interne : ce n'est pas un matchmaking public ouvert.
+**Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. La PR #182 a ajouté une base C++ pour l'identifiant local et la liste d'amis, mais la progression persistante, l'interface complète, l'export chiffré et les essais sur plusieurs PC ne sont pas vérifiés. Le code EOS reste dans `main` comme implémentation historique à retirer avant une future build publique ; il ne constitue plus la cible.
 
 Consulter la [feuille de route](ROADMAP.md) pour l'ordre des phases et le [suivi vérifiable](SUIVI_PHASES_RIXE.md) pour les tests, les preuves et les blocages.
 
@@ -73,7 +74,7 @@ Prérequis :
 
 Cloner le dépôt puis ouvrir **fps.uproject**, à la racine, dans Unreal Editor. Le modèle réseau actuel repose sur un **serveur d'écoute** : un joueur héberge la partie. Aucune cible de serveur dédié n'a encore été produite.
 
-Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. Une validation CI verte contrôle les fichiers et les outils du dépôt ; elle ne prouve pas qu'Unreal a compilé le jeu ni que le multijoueur fonctionne sur Internet.
+Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La build téléchargeable actuelle utilise une connexion directe et un hôte joueur. La cible future est un modèle sans service en ligne central : hôtes joueurs et serveurs dédiés communautaires. Aucune cible de serveur dédié n'a encore été produite. Une validation CI verte ne prouve pas qu'Unreal a compilé le jeu ni que le multijoueur fonctionne sur Internet.
 
 ## Documentation
 

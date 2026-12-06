@@ -2,17 +2,11 @@
 
 Status: approved by the owner in chat on 3 December 2026. This record states decisions; it does not prove that anything is implemented. Implementation and evidence live in `SUIVI_PHASES_RIXE.md`.
 
-## 1. Hybrid sign-in: with or without an Epic Games account
+## 1. Superseded: online identity and sign-in
 
-Owner's words (translated): "I'd like both. They can connect without an Epic Games account or with an Epic Games account."
+The owner decision of 6 December 2026 in `DECISIONS_ZERO_DATA_2026-12-06.md` supersedes this section in full. FRAYSHIFT must not require or integrate EOS Connect, Epic Account Services, an Epic account, Steam identity, or another third-party identity provider. The approved target is a locally generated pseudonymous identity, local friends list and player-controlled local saves, with player/community-hosted matches and no publisher-operated online service.
 
-- **Without an Epic account (default, unchanged):** EOS Connect device-id login (anonymous). The player can play, host, join by private code, block and report. No friends list and no presence: EOS Friends and Presence only exist for Epic accounts.
-- **With an Epic account (optional, opt-in):** the player may sign in with Epic Account Services (EAS). This adds the Epic friends list, presence (online, in a match, joinable) and joining a friend.
-- The choice applies to the whole game (every mode, menu and online feature), not to one mode. The player chooses at any time; an Epic account is never forced.
-- Signing in with Epic must never be required to play, host or join by code (spec section 40: "ne pas exiger de compte tiers").
-- When a player who already played anonymously signs in with Epic for the first time, their existing EOS product user id is kept (Connect account link), so blocks, reports and future progression keep the same identity. If the Epic account is already linked to another product user, that product user is used.
-- Failure of the Epic sign-in (cancelled, EAS not configured, no overlay, offline) falls back to the anonymous identity, with a clear message.
-- Budget: EAS is free. It needs the owner to enable Epic Account Services for the RIXE product in the Epic Developer Portal (permissions: basic profile, online presence, friends). Until the brand review is approved, only accounts of the owner's Epic organisation can sign in; that is enough for testing.
+The earlier hybrid EOS sign-in plan below is retained only as historical context; it is not an approved implementation target. The mode-size and team-deathmatch decisions in sections 2 and 3 remain separate gameplay decisions.
 
 ## 2. Mode sizes: use the common industry standard
 

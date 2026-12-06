@@ -2251,3 +2251,24 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Limits / not verified:** look-alike letters from other alphabets are not detected; the new name rules were not exercised over EOS P2P or on two PCs; non-BMP characters were not part of the packaged test; PIE was not run.
 
 **Next verifiable action:** never leave a `/jouer` player stuck (failed join, launch or follow); then the owner's two-PC test.
+
+## 78. Owner-approved local-first, service-free architecture and profile code status (6 December 2026)
+
+**Scope:** owner approval in chat on 6 December 2026. The authoritative decision is `DECISIONS_ZERO_DATA_2026-12-06.md`. It supersedes the former EOS/Epic-account and central matchmaking direction for future builds. Phases 3–5 in spec section 12 are now local-first and player/community-hosted. This entry records only the code state visible in GitHub; it does not claim that the approved architecture is implemented.
+
+**Code integrated on main:** commit `b5afb1d54a876936a38acea769e4bd38f58bba1f`, merged by PR #182 as `c78a35d0e8f7733fdfaa3c73a75b54872cc06ddf`.
+- Added `Source/fps/Public/RixeLocalProfileSubsystem.h` and `Source/fps/Private/RixeLocalProfileSubsystem.cpp`.
+- The subsystem generates a local GUID and saves it to `Saved/RixeLocal/Profile.txt`.
+- It stores friend display names and IDs in `Saved/RixeLocal/Friends.txt`, supports local add/remove and friend-code parsing, exposes a text export/import code for the profile ID and friends, and has a reset method limited to the subsystem directory.
+- It provides a helper for a temporary match alias.
+- The merge commit's GitHub Actions run #606 (`Validate RIXE repository`) completed successfully. This is repository/static validation only.
+
+**Not verified / not implemented:**
+- No Unreal Engine 5.8 build, Blueprint compilation, packaged build or multi-PC/network test is recorded for PR #182.
+- The complete player-facing UI and end-to-end friend workflow are not verified.
+- The current export is plain text, not encrypted, and contains only the local ID and friend list.
+- Persistent progression, full profile/progression export, restore conflict handling and a complete all-data reset are not implemented by this subsystem.
+- The main source tree still contains legacy EOS authentication, friends, presence, P2P, reports and public-lobby code. These are no longer the approved target and must be removed/disabled through tested changes before a future public build.
+- No dedicated-server package or community-server operator workflow is verified.
+
+**Next verifiable actions:** complete and test the local friend UI/code flow; add persistent local progression and a versioned full-save format; implement encrypted export/import and an exhaustive reset; then test direct connections across separate PCs and networks and produce a dedicated-server target. Remove EOS only after replacement paths and network regressions are tested.

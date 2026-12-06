@@ -93,18 +93,50 @@ Ces chiffres sont des hypothèses de tuning. Ajouter des conditions d'éligibili
 
 ## 4. Multijoueur et services en ligne
 
-Étudier puis intégrer Epic Online Services (EOS) pour identités, sessions/salons, invitations, recherche de parties et éventuellement classements.
+### Décision d'architecture applicable
+La décision propriétaire approuvée le 6 décembre 2026 (`DECISIONS_ZERO_DATA_2026-12-06.md`) remplace l'intégration EOS et tout service central contrôlé par l'éditeur. FRAYSHIFT ne doit pas exploiter de comptes, de matchmaking, de présence, de liste d'amis distante, de relais, de sauvegarde cloud, de signalement centralisé ou d'annuaire global de serveurs.
 
-Contraintes :
-- Le matchmaking public est le parcours par défaut du bouton « Jouer ». Les invitations, groupes préformés et salons privés doivent rester accessibles sans obligation de passer par une file publique.
-- Privilégier l'hébergement par un joueur pour éviter les coûts de serveurs dédiés permanents.
-- Documenter NAT, pare-feu, qualité de connexion, avantage de l'hôte et indisponibilité d'un hôte.
-- Étudier la migration d'hôte, sans la promettre avant un prototype testé.
-- Distinguer statistiques locales/non classées et résultats classés fiables.
-- Ne pas retirer la connexion IP existante avant validation EOS de bout en bout et plan de retour arrière.
+### Identité et fonctions sociales
+- Aucun compte FRAYSHIFT, Epic, Steam ou autre compte tiers n'est nécessaire ni intégré.
+- L'identité du joueur est un identifiant aléatoire local qui n'est pas dérivé du matériel, de l'adresse IP ou d'une identité civile.
+- La liste d'amis et les blocages sont conservés localement.
+- L'ajout d'un ami se fait par code ami partagé volontairement ou depuis une partie lorsque le joueur accepte de partager son identifiant.
+- Le joueur peut copier un code d'invitation temporaire généré par l'hôte et le transmettre à ses amis par le canal externe de son choix. Les amis collent ce code dans le jeu pour rejoindre.
+- Sans service de présence ou de rendez-vous central, le jeu ne peut pas garantir le statut en ligne d'un ami, une notification d'invitation instantanée ou un bouton « rejoindre » universel.
 
-Un hôte joueur ne peut pas offrir la même garantie d'intégrité qu'un serveur dédié indépendant.
+### Hébergement et connexion
+- Deux modes d'hébergement sont prévus : serveur d'écoute hébergé par un joueur et serveur dédié hébergé par un joueur ou une communauté.
+- L'éditeur ne fournit, n'administre, ne loue, ne supervise et ne finance aucun serveur de jeu ou relais.
+- Le dépôt peut distribuer le logiciel et les instructions nécessaires pour qu'une communauté héberge son propre serveur dédié. Aucune disponibilité permanente n'est garantie.
+- La connexion se fait par adresse/code de connexion communiqué directement par l'hôte ou l'administrateur du serveur. Aucun matchmaking public central ni annuaire global n'est prévu.
+- Documenter les limites NAT, pare-feu, redirection de port, UPnP (uniquement si explicitement activé), qualité de connexion, avantage de l'hôte, déconnexion et indisponibilité du serveur.
+- Utiliser une topologie en étoile : les clients se connectent uniquement à l'hôte/serveur. Ne pas transmettre l'adresse IP d'un client aux autres clients.
+- L'hôte d'une partie directe voit nécessairement l'adresse réseau des clients qui se connectent. L'administrateur d'un serveur dédié peut également la voir. Informer les joueurs clairement.
 
+### Confidentialité et protection
+- Ne pas intégrer EOS, Epic Account Services, Steamworks Online, Nakama ou un autre service externe pour l'identité, les amis, les invitations, les sessions, la présence, le matchmaking, les rapports ou la sauvegarde.
+- Ne pas transmettre d'IP, d'identifiant permanent, de chat, de voix, de statistiques ou de journaux à l'éditeur.
+- Ne pas enregistrer la voix. Ne pas créer de liaison vocale directe entre clients ; la voix doit passer par l'hôte/serveur communautaire si elle est prise en charge, sinon elle reste désactivée.
+- Mute, blocage et suppression d'ami sont locaux. Les sanctions sur un serveur dédié relèvent de l'administrateur de ce serveur ; aucun bannissement global n'est fourni par l'éditeur.
+- Aucune télémétrie, analyse d'usage, remontée automatique de crash ou collecte publicitaire. Vérifier le comportement réel du moteur et de chaque build avant distribution.
+
+### Intégrité et limites
+- Un serveur d'écoute détenu par un joueur ne donne pas les mêmes garanties d'intégrité qu'un serveur dédié indépendant.
+- La progression de carrière est conservée localement et peut être modifiée par son propriétaire. Les statistiques propres à un serveur communautaire relèvent de son opérateur.
+- Ne pas présenter un rang global, un classement inter-serveurs ou une sanction globale comme vérifiés sans autorité indépendante, qui n'est pas prévue dans cette architecture.
+- Maintenir une connexion directe de diagnostic pendant la migration et tester chaque chemin sur plusieurs machines/réseaux avant de retirer l'ancien code.
+
+### Critères d'acceptation
+- Un joueur peut créer un profil sans compte ni connexion à un service externe.
+- Les amis et les blocages restent enregistrés localement après redémarrage.
+- Un joueur peut partager un code ami et ajouter volontairement un ami.
+- Un hôte peut générer un code de partie temporaire ; un ami peut le coller et rejoindre dans les scénarios réseau effectivement pris en charge.
+- Les tests vérifient que les clients ne reçoivent pas les adresses IP des autres clients et que les limites d'exposition au host/administrateur sont annoncées.
+- Aucun service central ou compte tiers n'est nécessaire au fonctionnement en ligne.
+- Les serveurs dédiés communautaires sont empaquetés, documentés et testés avant d'être annoncés comme disponibles.
+
+### Statut
+Architecture approuvée ; implémentation partielle. L'état réel, les tests manquants et les composants EOS historiques sont suivis dans `SUIVI_PHASES_RIXE.md`.
 ## 5. Autorité réseau et anti-triche
 
 Priorité critique :
@@ -199,13 +231,15 @@ Cette section constitue **la feuille de route générale de RIXE**. Elle organis
 
 - **Priorité absolue :** préserver le dépôt et les données, protéger les secrets, vérifier les licences et corriger tout blocage empêchant de travailler ou de lancer le jeu.
 - **Priorité de livraison :** obtenir d'abord une boucle FPS Windows réellement jouable, testable et reproductible. Ne pas attendre EOS, le matchmaking public, les statistiques avancées, les fonctions communautaires ou les plateformes secondaires pour produire cette première build locale.
-- **Priorité produit :** après la boucle jouable, sécuriser le combat et le réseau, puis construire le parcours multijoueur officiel. Les systèmes de progression, de communauté et les extensions avancées viennent après leurs fondations.
+- **Priorité produit :** après la boucle jouable, sécuriser le combat et le réseau direct, puis construire les fonctions sociales locales et l'hébergement par les joueurs/communautés. La progression reste locale et les sauvegardes sont sous le contrôle du joueur ; aucun service central n'est un prérequis.
 - **Dépendances avant calendrier :** une étape ne peut être déclarée franchie que lorsque ses critères d'acceptation sont démontrés. Une date cible ne permet jamais de contourner un prérequis, une validation de sécurité, une licence ou un test.
 - **Pas de parallélisation dispersée :** un seul chantier principal à la fois. Un travail secondaire n'est autorisé en parallèle que s'il est indépendant, réversible, de faible risque et ne retarde pas le jalon prioritaire.
 - **Pas de suppression par report :** toute exigence approuvée qui n'est pas nécessaire au jalon courant reste planifiée. La reporter ne signifie ni l'abandonner ni la considérer comme livrée.
 - **Aucune fausse validation :** distinguer systématiquement « spécifié », « commencé », « implémenté », « compilé », « testé », « validé sur build » et « livré ». Une preuve doit correspondre au niveau annoncé. Le statut des phases et leurs preuves sont consignés dans `SUIVI_PHASES_RIXE.md` ; la matrice ci-dessous reste un rattachement fonctionnel, pas une preuve de réalisation.
 
 ### 12.2 Chronologie générale par phases et critères de passage
+
+**Décision propriétaire prioritaire du 6 décembre 2026 :** `DECISIONS_ZERO_DATA_2026-12-06.md` prévaut sur toute exigence antérieure contradictoire. Les phases 3 à 5 ci-dessous n'incluent aucun compte central, service tiers d'identité/social, présence, matchmaking, relais, stockage distant ou rapport central. Les fonctions anciennes des sections spécialisées ne sont conservées que si elles peuvent être réalisées dans ce modèle local et communautaire.
 
 **Phase 0 — Sécurisation et état des lieux**
 1. Vérifier la branche de travail, le commit, les changements locaux, les sauvegardes et la possibilité de revenir en arrière.
@@ -229,39 +263,49 @@ Cette section constitue **la feuille de route générale de RIXE**. Elle organis
 2. Vérifier et renforcer l'autorité serveur sur les actions sensibles ; corriger les désynchronisations, doubles événements, RPC abusifs et incohérences de réplication.
 3. Prototyper les mécaniques de gameplay indispensables déjà approuvées (notamment sprint, glissade, saut/franchissement, capacités et interactions) sur cette carte et un arsenal réduit ; conserver des timings, collisions et règles validés par le serveur. N'étendre qu'après tests concluants.
 4. Stabiliser les équipes, les apparitions, les bots et leurs règles serveur ; conserver un fonctionnement jouable même si les services en ligne sont indisponibles.
-5. Tester d'abord en local et avec plusieurs clients, puis sur plusieurs machines/réseaux via les chemins LAN/direct disponibles ; mesurer latence, gigue, pertes, déconnexions et reconnexions. Les tests directs ne remplacent pas les tests EOS à venir.
+5. Tester d'abord en local et avec plusieurs clients, puis sur plusieurs machines/réseaux via les chemins LAN/direct disponibles ; mesurer latence, gigue, pertes, déconnexions et reconnexions. Les tests directs sur plusieurs machines/réseaux constituent le chemin de validation cible ; aucun test EOS n'est requis pour l'architecture approuvée.
 6. Établir une référence de performances et des budgets provisoires CPU/GPU, mémoire, temps de frame et charge réseau. Les préréglages avancés et l'optimisation finale restent ultérieurs.
 7. Garder le classé désactivé tant que l'intégrité des résultats et les garanties d'hébergement ne sont pas suffisantes.
 
 **Critère de passage :** boucle de combat stable sur la carte pilote, règles sensibles validées côté serveur, bots fonctionnels, tests réseau progressifs réalisés, régressions critiques corrigées et limites documentées. Les tests PIE locaux ne valent pas validation Internet. Les autres cartes du lancement ne bloquent pas ce jalon : elles seront validées après les fondations, avant l'alpha publique.
 
-**Phase 3 — EOS et parcours privé entre amis**
-1. Prototyper puis intégrer EOS pour les fonctions nécessaires : identité/Connect, présence, amis, invitations, lobbies et sessions privées.
-2. Séparer les services EOS du transport et de la simulation Unreal ; évaluer P2P/relay sans supposer une traversée NAT universelle ni un coût nul garanti.
-3. Valider le parcours privé de bout en bout : connexion, création de groupe/lobby, invitation, rejoindre, lancement d'une partie, retour au lobby, continuité du groupe et reconnexion dans les scénarios supportés.
-4. Conserver un chemin LAN/direct de diagnostic et ne retirer aucune méthode de connexion existante avant validation de bout en bout et possibilité de retour arrière.
-5. Tester sur des machines et réseaux distincts, avec NAT/pare-feu, latence, pertes, départ de l'hôte, reconnexion et scénarios d'échec.
-6. Préparer le socle minimal de sécurité communautaire avant toute ouverture publique : sourdine/blocage local, signalement simple, limites anti-spam et règles de confidentialité. Les sanctions globales et outils de modération avancés restent un chantier ultérieur.
+**Phase 3 — Identité locale, amis et connexion privée sans service central**
+1. Compléter le profil pseudonyme local : identifiant aléatoire, pseudonyme choisi, liste d'amis, codes amis, suppression d'ami, blocage et sourdine.
+2. Construire l'interface joueur pour ajouter/retirer un ami à partir d'un code partagé volontairement ; ne pas dépendre d'EOS, d'un compte Epic/Steam ou d'un service tiers.
+3. Construire le code de connexion temporaire généré par l'hôte ; le joueur le copie et le transmet par le canal externe de son choix, puis son ami le colle dans le jeu.
+4. Ne pas promettre de présence, de notification push, de liste d'amis en ligne, de rejoindre en un clic ou de matchmaking central : ces fonctions nécessitent un service de rendez-vous et sont exclues par la décision propriétaire.
+5. Garder les données sociales sur l'appareil. Ne pas envoyer de rapports, d'identifiants permanents, de listes d'amis ou de progression à l'éditeur.
+6. Vérifier le réseau en étoile, les alias temporaires, l'absence de fuite des IP des autres clients et l'information claire sur l'IP visible par l'hôte.
 
-**Critère de passage :** le parcours privé fonctionne dans les scénarios réellement testés ; les erreurs sont compréhensibles, les limites sont documentées et le jeu reste testable sans EOS. Le socle minimal de protection est prêt avant les tests publics. Aucun matchmaking public n'est considéré comme livré à cette phase.
+**Critère de passage :** le profil et la liste d'amis survivent aux redémarrages ; les codes amis et codes de partie fonctionnent dans les parcours testés ; les limites de présence et d'invitation manuelle sont compréhensibles ; aucun service central ou compte tiers n'est nécessaire. L'ancienne implémentation EOS reste historique jusqu'à son retrait testé et ne doit pas être activée dans une future build publique.
 
-**Phase 4 — Matchmaking officiel, lobby public et consolidation du contenu de lancement**
-1. Construire et tester le parcours officiel inspiré de BO2 : file publique, constitution des équipes, lobby, compte à rebours/seuil de joueurs et lancement automatique.
-2. Assurer la continuité du groupe entre les parties lorsque possible, avec retour au lobby, invitations, rejoindre un ami, gestion des départs et reconnexion.
-3. Ajouter progressivement backfill/remplaçants, préférences humains/bots, préférences de périphériques, gestion des groupes préformés et exclusions de playlists, selon les sections spécialisées. Ne les activer qu'après validation de la file de base.
-4. Finaliser et tester les autres cartes du lancement (trois maximum), les modes et leurs règles, à partir du socle validé sur la carte pilote. Cette validation est requise avant l'alpha publique, mais ne doit pas retarder les prototypes internes du matchmaking.
-5. Renforcer la protection communautaire avant l'ouverture publique ; ajouter ensuite les outils de modération avancés et les fonctions sociales étendues en réutilisant les systèmes uniques déjà définis.
-6. Mesurer l'effet des préférences sur la population et les temps d'attente ; ne jamais promettre un délai ni placer un joueur dans une playlist explicitement exclue.
 
-**Critère de passage :** le parcours public est testé de bout en bout avec les scénarios de groupe, d'équilibrage, de remplissage, de départ et de reconnexion applicables. Les cartes/modes inclus dans l'alpha sont validés, les règles de file et les limites de population sont documentées ; aucun résultat classé n'est activé sans garanties suffisantes.
 
-**Phase 5 — Données durables, progression et services communautaires étendus**
-1. Consolider les statistiques persistantes, profils, historiques et tableaux détaillés à partir des événements de match déjà validés. Le score de match et son affichage de base sont requis dès la première boucle jouable ; leur validation serveur relève de la phase 2.
-2. Ajouter la sauvegarde et la progression durables, les défis et récompenses récupérables, en évitant les pertes de données et les récompenses définitivement manquées.
-3. Ajouter les outils d'analyse et d'équilibrage à partir de données suffisantes, minimisées et correctement protégées.
-4. Développer les fonctions de compte, groupes persistants, préférences synchronisées et modération avancée qui ne sont pas déjà couvertes par le parcours EOS privé et le matchmaking public.
+**Phase 4 — Hébergement par les joueurs et serveurs dédiés communautaires**
+1. Stabiliser le serveur d'écoute hébergé par un joueur et les codes de connexion privés.
+2. Produire une cible de serveur dédié Unreal et un guide d'installation, de configuration, de mise à jour et de modération pour les joueurs/communautés qui souhaitent héberger.
+3. Permettre d'ajouter manuellement une adresse ou un code de serveur et de conserver localement les favoris. Aucun annuaire global ni liste centrale de serveurs n'est exploité par l'éditeur.
+4. Permettre aux amis de se rejoindre au moyen d'un code temporaire transmis manuellement ; ne pas créer de service de présence ou d'invitation push.
+5. Documenter NAT, pare-feu, redirection de port, disponibilité, sécurité, autorité réseau et limites d'un hôte joueur. Un serveur dédié communautaire reste sous la responsabilité opérationnelle de son administrateur.
+6. Finaliser les cartes et modes retenus pour le lancement à partir des fondations réseau validées.
+7. Les fonctions de groupe, d'observation ou de tournoi ne sont retenues que si elles peuvent fonctionner sur un serveur communautaire ou local sans service central.
 
-**Critère de passage :** les données persistantes sont cohérentes, sauvegardées, récupérables selon les garanties annoncées, protégées contre les attributions client non autorisées et testées après reconnexion, conflit de synchronisation ou mise à jour.
+**Critère de passage :** une build serveur dédiée est réellement produite et testée ; un opérateur communautaire peut l'installer sans intervention de l'éditeur ; des clients sur plusieurs réseaux rejoignent une partie au moyen d'un code/adresse ; les limites de connexion et de modération sont documentées. Aucun matchmaking public central n'est considéré comme livré.
+
+
+
+**Phase 5 — Progression locale, sauvegarde et récupération contrôlées par le joueur**
+1. Implémenter la progression persistante localement : XP, niveau, statistiques personnelles, défis, maîtrises, déblocages cosmétiques, préférences et paramètres compatibles.
+2. Versionner le format de sauvegarde et écrire les fichiers de manière atomique ; gérer corruption, interruption d'écriture, migration de version et restauration sans écraser silencieusement une copie valide.
+3. Fournir un export/import complet du profil, de la liste d'amis, des blocages, des paramètres et de la progression.
+4. Chiffrer l'export localement avec un secret choisi par le joueur avant de recommander l'usage d'un dossier synchronisé par un fournisseur cloud tiers.
+5. Autoriser le joueur à choisir un chemin de sauvegarde qui lui appartient. Ne pas intégrer d'API cloud, d'authentification tierce ou de synchronisation gérée par l'éditeur.
+6. Ajouter une action de réinitialisation qui supprime toutes les données joueur gérées par FRAYSHIFT sur cet appareil ; énumérer et tester chaque emplacement. Expliquer que les copies exportées et versions conservées par un fournisseur externe sont supprimées par le joueur via ses propres outils.
+7. Garder les statistiques et la progression locale distinctes des résultats compétitifs vérifiés. Ne pas annoncer de classement global ou de rang inter-serveurs infalsifiable sans autorité indépendante.
+
+**Critère de passage :** la progression survit aux redémarrages et mises à jour compatibles ; un export chiffré restaure le profil complet sur un second PC ; les tests de corruption, interruption, migration et conflit de sauvegarde passent ; la réinitialisation locale couvre tous les fichiers gérés par le jeu ; aucun service de l'éditeur ne reçoit les données.
+
+
 
 **Phase 6 — Qualité, performances et préparation de l'alpha**
 1. Exécuter les tests de non-régression, tests réseau, tests de sauvegarde et tests de compatibilité pertinents.
@@ -293,7 +337,7 @@ Learning Agents reste une expérimentation isolée et désactivable : définir u
 ### 12.3 Règles de lecture des priorités spécialisées
 
 - Les sections 17, 22 et 25 précisent des exigences de réseau, de fiabilité, de sécurité et de licence. Leurs contrôles bloquants s'appliquent dès la phase concernée ; leurs fonctions avancées ne deviennent pas automatiquement des prérequis de la première build jouable.
-- Les sections 26 à 29 détaillent le parcours multijoueur, le matchmaking, les groupes et les fonctions communautaires. Elles s'intègrent après les fondations réseau et les services en ligne, sans créer plusieurs systèmes concurrents.
+- Les sections 26 à 29 détaillent le parcours multijoueur, les groupes et les fonctions communautaires. La décision propriétaire du 6 décembre 2026 exclut les éléments qui nécessitent un compte central, une présence distante, un lobby public ou un matchmaking central ; conserver uniquement les variantes locales et communautaires.
 - Les sections 30 à 33 détaillent les performances, l'internationalisation, la maîtrise des armes et les approfondissements du combat. Les fonctions nécessaires à la stabilité ou à l'équité sont traitées avant les finitions et extensions.
 - Les sections 34 à 43 ajoutent ou consolident des règles et fonctions spécifiques. Leur présence dans le cahier ne signifie pas qu'elles sont toutes exigées pour la première alpha ; suivre leurs dépendances et leur ordre local après validation du socle concerné.
 - Les sections 44 à 70 ajoutent des outils, modes et services complémentaires (maintenance, HUD, modes de jeu, tournois, diffusion, aide, mises à jour, prolongation). Elles réutilisent les systèmes propriétaires existants et restent subordonnées à la première build jouable ; suivre leurs dépendances locales.
@@ -307,24 +351,24 @@ Cette matrice sert à vérifier qu'aucune exigence approuvée ne disparaît entr
 |---|---|---|---|---|
 | 1–2 | 0, puis toutes | Vision, contraintes et état réel ; base de l'audit et de la traçabilité.  | Non vérifié | Aucun enregistré |
 | 3 | 1–2, puis 4 | Boucle de gameplay et carte pilote ; extension aux cartes/modes de lancement après stabilisation.  | Non vérifié | Aucun enregistré |
-| 4 | 3–4 | EOS, groupes et sessions privées avant le matchmaking public.  | Non vérifié | Aucun enregistré |
+| 4 | 3–4 | Profil local, codes amis, codes de connexion et hébergement par les joueurs/communautés ; aucun service central. | Implémentation partielle | PR #182 pour le profil local ; tests end-to-end non vérifiés |
 | 5 | 2–4 | Autorité serveur et intégrité du combat avant toute fonction compétitive ou publique.  | Non vérifié | Aucun enregistré |
 | 6 | 1–2, puis 5 | Score de match de base dès la boucle jouable ; statistiques persistantes et détaillées ensuite.  | Non vérifié | Aucun enregistré |
 | 7 | 7 | Learning Agents expérimental, isolé et jamais bloquant.  | Non vérifié | Aucun enregistré |
 | 8–9 | Toutes, validation finale en 6 | Mesures dès les fondations ; non-régression, qualité du dépôt et validation finale avant alpha.  | Non vérifié | Aucun enregistré |
 | 10–12 | 0, puis pilotage continu | Note historique non implémentable sans clarification ; règles agent et chronologie applicables à chaque tâche.  | Non vérifié | Aucun enregistré |
 | 13–15 | 0 et 6 | Budget et licence audités dès le départ ; distribution et conditions d'alpha contrôlées avant publication.  | Non vérifié | Aucun enregistré |
-| 16–18 | 5, 8 et 9 | Comptes/progression après les sessions et données de base ; compatibilité et portages multiplateformes uniquement après validation formelle de la version PC. | Non vérifié | Aucun enregistré |
+| 16–18 | 5, 8 et 9 | Progression locale, sauvegarde et export/import ; aucun compte central ni synchronisation gérée par l'éditeur. Compatibilité et portages après validation PC. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 ; PR #182 pour le profil local uniquement |
 | 19–23 | 2 à 7 selon dépendances | Stabilisation réseau, anti-camping, statistiques, replays, accessibilité et confort ; chaque fonction suit son système propriétaire.  | Non vérifié | Aucun enregistré |
 | 24–25 | 0–1 et 6 | Première build Windows ; audit de licence initial puis contrôle final avant toute distribution.  | Non vérifié | Aucun enregistré |
-| 26–29 | 3–5 | Lobbies, continuité, matchmaking, remplaçants et fonctions communautaires après EOS privé et protections minimales.  | Non vérifié | Aucun enregistré |
+| 26–29 | 3–5 | Ne conserver que les fonctions de groupe et de communauté réalisables sur un hôte/serveur communautaire et par codes manuels ; présence, lobby public et matchmaking central sont supersédés. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 ; prototypes EOS historiques non cibles |
 | 30–33 | 2, 6 et 7 | Référence graphique et combat sur carte pilote ; profils finaux, internationalisation et extensions après mesures.  | Non vérifié | Aucun enregistré |
 | 34–38 | 2, 4, 5 et 7 | Équité des cartes/mouvements, informations de match, progression et systèmes communautaires selon leurs prérequis.  | Non vérifié | Aucun enregistré |
-| 39–43 | 2, 4, 5 et 7 | Matchmaking, protection des nouveaux, fin de partie, duel, progression, identité et variantes ; jamais avant les fondations correspondantes.  | Non vérifié | Aucun enregistré |
+| 39–43 | 2, 3, 5 et 7 | Conserver les préférences et la progression localement ; fonctions dépendant d'un matchmaking central ou d'une identité distante supersédées par la décision du 6 décembre. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 |
 | 44–47 | 2–7 selon dépendances | Maintenance, présence en partie, écran partagé, voix, HUD, commandes, informations tactiques et analyse des combats ; réutiliser les systèmes existants et valider chaque extension. | Non vérifié | Aucun enregistré |
 | 48–54 | Après les fondations 2–5 et avant extension compétitive | Modes et expériences complémentaires ; prototypes indépendants, équilibre et validation spécifiques avant intégration aux playlists. | Non vérifié | Aucun enregistré |
 | 55–59 | 2–7 selon dépendances | Approfondissements du combat/armement, tournois et modes supplémentaires ; fusionner avec les systèmes propriétaires et garder le classé désactivé tant que l'intégrité n'est pas démontrée. | Non vérifié | Aucun enregistré |
-| 60–70 | 3–7 selon dépendances | Confidentialité en diffusion, vérification de connexion, traduction du chat, centre d'aide, pause technique, export des statistiques, mises à jour, test audio, état des services, signalement de bugs et prolongation ; réutiliser les systèmes de réseau, de matchmaking, de mise à jour et de statistiques existants. | Non vérifié | Aucun enregistré |
+| 60–70 | 2–7 selon dépendances | Conserver les outils locaux et les fonctions compatibles avec des serveurs communautaires ; exclure les tableaux de santé de services de l'éditeur, signalements centraux et remontées automatiques. Exports de données à contrôler par le joueur. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 |
 | 71–72 | 2–7 selon dépendances | Pipeline de fabrication de l'arsenal et personnalisation des écrans de chargement ; les éléments retenus pour la sortie PC sont achevés dans le périmètre de la phase 7, avec provenance et licences vérifiées. | Non vérifié | Aucun enregistré |
 | 73 | 8 | Compatibilité réelle Steam Deck via Proton, uniquement après validation formelle de la version PC terminée en phase 7 ; ne pas créer un jeu séparé ni retarder le PC. | Non vérifié | Aucun enregistré |
 | 74–89 | 2–7 selon dépendances | Parrainage, FOV, informations et sons de combat, modes, clans, confidentialité, choix de l'hôte, couleurs et observation ; rattacher chaque fonction à son système propriétaire et inclure dans la phase 7 celles annoncées pour la version PC initiale. Les fonctions explicitement postérieures restent identifiées comme telles. | Non vérifié | Aucun enregistré |
@@ -519,39 +563,53 @@ Ces trois chantiers restent planifiés tant qu'ils n'ont pas été implémentés
 ---
 Cahier des charges vivant : une ligne planifiée ne prouve jamais que la fonctionnalité existe dans le code.
 
-## 18. Plateforme RIXE : compte unique, progression synchronisée et cross-play (ajouts approuvés)
+## 18. Identité locale, progression persistante et sauvegardes sous le contrôle du joueur
 
-### Vision
-RIXE doit devenir une plateforme de jeu unifiée, et pas seulement un FPS limité à un appareil. Un joueur doit pouvoir retrouver son identité et continuer sa progression sur toute plateforme officiellement prise en charge, par exemple Windows, navigateur web et, si techniquement possible, d'autres appareils.
+Cette section remplace l'ancien modèle de compte RIXE centralisé, de progression synchronisée par un service de compte et de liaison obligatoire ou facultative à des comptes de plateforme. La décision propriétaire du 6 décembre 2026 dans `DECISIONS_ZERO_DATA_2026-12-06.md` prévaut.
 
-### Compte joueur et sauvegarde multiplateforme
-- Mettre en place une identité RIXE unique, indépendante de la boutique ou de l'appareil utilisé. Étudier EOS et les solutions d'identité compatibles avec le budget, les licences et les plateformes.
-- Permettre de lier/délier proprement les comptes de plateforme (PC, boutiques et autres appareils) à un même compte RIXE, avec une procédure sécurisée de récupération et de prévention des usurpations.
-- Synchroniser les données de profil pertinentes : progression, niveau/XP, statistiques de carrière, défis, maîtrises, déblocages cosmétiques, inventaire visuel, préférences et paramètres lorsque compatibles.
-- Sauvegarder côté service de compte les données qui doivent suivre le joueur ; conserver un cache local pour permettre un démarrage raisonnable hors ligne si le mode le permet. Définir clairement les règles de conflit, de version et de restauration des sauvegardes.
-- Ne jamais perdre une progression à cause d'un changement d'appareil, d'une réinstallation ou d'un changement de boutique. Prévoir sauvegarde, migration, export/récupération du compte et tests de restauration.
-- La progression compétitive doit être cohérente entre plateformes et validée côté serveur. Ne pas faire confiance à une sauvegarde client pour attribuer XP, rangs, statistiques ou récompenses.
-- Ne pas synchroniser de données sensibles inutiles. Informer le joueur des données conservées, sécuriser les accès et prévoir les mécanismes de confidentialité/suppression requis.
-- Le compte et la synchronisation doivent fonctionner sans achat obligatoire. Respecter le budget de 0 € : aucun service cloud payant ou stockage facturé sans accord explicite.
+### Identité locale
+- Aucun compte RIXE et aucune authentification auprès d'EOS, Epic, Steam ou d'un autre fournisseur tiers.
+- À la première utilisation, le jeu crée un identifiant aléatoire conservé localement. Il ne doit pas être dérivé du matériel, de l'adresse IP, d'un nom civil ou d'un compte de système d'exploitation.
+- Le joueur choisit son pseudonyme. Son identité persistante et son pseudonyme ne sont pas diffusés à tous les participants d'une partie : un alias temporaire est généré pour chaque match.
+- L'identifiant permanent est partagé uniquement dans le cadre volontaire du code ami.
 
-### Cross-play activable ou désactivable
-- Permettre au joueur d'activer ou désactiver le cross-play dans les paramètres, avec une explication claire des conséquences sur le temps d'attente et le nombre de parties disponibles.
-- Permettre aux joueurs de rejoindre leurs amis multiplateformes via invitations et groupes, sous réserve des règles de compatibilité et de sécurité.
-- Définir un matchmaking qui respecte le choix de cross-play de chaque joueur et de son groupe ; ne pas mélanger silencieusement des joueurs ayant refusé le cross-play.
-- Étudier des files distinctes ou des règles adaptées selon les plateformes et les périphériques (clavier/souris, manette, tactile), sans donner d'avantage injuste. Ne pas imposer une séparation si les tests démontrent une équité acceptable.
-- Afficher les plateformes des membres d'un groupe lorsque cela aide à comprendre la compatibilité, sans exposer d'informations techniques ou personnelles superflues.
-- Prévoir des tests de bout en bout : création de compte, liaison, invitation, groupe mixte, matchmaking cross-play activé/désactivé, progression sur un second appareil, déconnexion, conflit de sauvegarde et récupération du compte.
+### Progression locale
+- Enregistrer automatiquement sur l'appareil du joueur la progression qu'il choisit de conserver : XP, niveau, statistiques personnelles, défis, maîtrises, déblocages cosmétiques et préférences compatibles.
+- Ne transmettre cette sauvegarde à aucun serveur de l'éditeur ni service externe intégré au jeu.
+- Permettre au joueur de consulter, exporter, restaurer ou réinitialiser ses données locales.
+- Écrire les sauvegardes de façon atomique et versionnée ; conserver une copie de secours locale ; gérer les fichiers corrompus et les migrations de version sans écraser silencieusement une sauvegarde valide.
+- Les sauvegardes locales sont contrôlées par le joueur et peuvent être modifiées. Elles ne constituent pas une preuve indépendante de résultat compétitif. Les classements globaux et rangs inter-serveurs vérifiés ne font pas partie de cette architecture.
 
-### Architecture et limites réalistes
-- Séparer clairement identité du joueur, profil, progression, sauvegardes, matchmaking et session de jeu afin que les clients Unreal natifs et web puissent partager les mêmes services et règles.
-- Garder le serveur autoritaire pour les résultats de match, l'XP, les rangs, les récompenses et les statistiques fiables.
-- Le navigateur, Windows et les autres clients doivent partager les mêmes règles et données de gameplay ; les différences graphiques/performance déjà prévues ne doivent pas créer d'avantage compétitif.
-- Documenter les limites propres à chaque plateforme, les politiques des boutiques, la disponibilité des SDK et les exigences de confidentialité.
-- Implémenter progressivement : prototype d'identité et liaison de comptes, puis profil/sauvegarde, puis invitations et cross-play, puis tests de progression multi-appareils. Aucune promesse de disponibilité universelle avant validation réelle.
+### Transfert et sauvegarde facultative
+- Proposer un export/import complet qui comprend l'identité locale, la liste d'amis, les blocages, la progression, les paramètres et les données de carrière nécessaires.
+- L'export doit être chiffré localement avec un secret choisi par le joueur avant qu'il soit recommandé de le placer dans un dossier synchronisé par un fournisseur tiers.
+- Permettre de choisir un chemin de sauvegarde appartenant au joueur, sans intégration API, compte, jeton ou identifiant cloud.
+- Le joueur peut placer son export chiffré dans un dossier synchronisé par son propre logiciel cloud. FRAYSHIFT ne se connecte pas à ce fournisseur et ne voit pas les identifiants du compte cloud.
+- Les copies exportées, historiques de versions, corbeilles ou sauvegardes conservées par un fournisseur tiers doivent être supprimés par le joueur selon les outils de ce fournisseur.
+- La restauration sur un autre PC se fait par import du fichier/code de sauvegarde. Aucun compte central ne permet une restauration automatique.
+
+### Amis et invitations
+- La liste d'amis est stockée localement avec le pseudonyme et l'identifiant aléatoire volontairement partagé par l'ami.
+- L'ajout et la suppression d'amis, ainsi que le blocage et la sourdine, ne nécessitent aucun serveur central.
+- L'hôte crée un code de connexion temporaire et le transmet par le canal choisi par les joueurs. Le destinataire colle le code dans le jeu.
+- Sans présence centrale, les amis ne voient pas un statut en ligne fiable et les invitations ne peuvent pas déclencher une notification push indépendante du jeu.
+
+### Compatibilité des plateformes
+- La priorité reste la version PC Windows complète, puis la compatibilité Steam Deck conformément à la phase 8.
+- Le Steam Deck utilise le même jeu PC ; aucun Steam Cloud ou service social Steam n'est requis par FRAYSHIFT.
+- Le transfert d'une sauvegarde entre appareils se fait par export/import ou par un dossier personnel choisi par le joueur.
+- Tout éventuel client futur doit utiliser un format de sauvegarde documenté et compatible, sans créer de compte central ou de synchronisation automatique gérée par l'éditeur.
+
+### Critères de validation
+- Une progression locale survit à la fermeture du jeu, au redémarrage et à une mise à jour compatible.
+- L'export/import restaure exactement le profil, les amis et la progression sur un second appareil.
+- Le joueur peut réinitialiser ses données locales et comprendre quelles copies externes ne sont pas supprimées par le jeu.
+- Aucun flux ne transmet la sauvegarde au développeur ou à un service tiers intégré.
+- Les tests couvrent sauvegarde interrompue, corruption, fichier d'une version antérieure, mauvais secret, conflit entre deux copies et restauration.
+- Aucune synchronisation multi-appareils n'est annoncée avant validation sur au moins deux appareils physiques.
 
 ### Statut
-Fonctionnalités approuvées et planifiées ; elles ne sont pas considérées comme implémentées tant que les flux de compte, sauvegarde, cross-play et récupération n'ont pas été testés sur au moins deux clients/plateformes réels.
-
+Architecture approuvée et spécifiée ; la progression locale persistante et l'export complet chiffré ne sont pas encore implémentés. Le sous-système local ajouté dans PR #182 couvre uniquement l'identifiant et la liste d'amis, avec export texte non chiffré ; voir `SUIVI_PHASES_RIXE.md`.
 ## 19. Ajouts approuvés : A, B et E
 
 ### A — Stabilisation et consolidation du multijoueur
