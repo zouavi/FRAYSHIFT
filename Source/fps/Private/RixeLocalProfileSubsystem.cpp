@@ -1,0 +1,308 @@
+// RIXE zero-data profile (decision of 6 December 2026, DECISIONS_ZERO_DATA_2026-12-06.md).
+#include "RixeLocalProfileSubsystem.h"
+
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
+#include "Misc/Paths.h"
+
+namespace
+{
+	constexpr int32 MaxNameLength = 20;
+	constexpr int32 MaxFriends = 200;
+}
+
+FString URixeLocalProfileSubsystem::ProfileDir() const
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"));
+}
+
+FString URixeLocalProfileSubsystem::CleanName(const FString& Name)
+{
+	FString Out;
+	for (const TCHAR C : Name)
+	{
+		// '~' and ';' are separators of the codes; tabs and line breaks are separators of the file.
+		if (C < 32 || C == TEXT('~') || C == TEXT(';'))
+		{
+			continue;
+		}
+		Out.AppendChar(C);
+	}
+	Out.TrimStartAndEndInline();
+	if (Out.Len() > MaxNameLength)
+	{
+		Out.LeftInline(MaxNameLength);
+		Out.TrimEndInline();
+	}
+	return Out;
+}
+
+bool URixeLocalProfileSubsystem::NormalizeId(const FString& Raw, FString& OutId)
+{
+	FString Id;
+	for (const TCHAR C : Raw)
+	{
+		if (C == TEXT('-') || C == TEXT('{') || C == TEXT('}') || C == TEXT(' '))
+		{
+			continue;
+		}
+		Id.AppendChar(C);
+	}
+	Id.ToLowerInline();
+	if (Id.Len() != 32)
+	{
+		return false;
+	}
+	for (const TCHAR C : Id)
+	{
+		const bool bHex = (C >= TEXT('0') && C <= TEXT('9')) || (C >= TEXT('a') && C <= TEXT('f'));
+		if (!bHex)
+		{
+			return false;
+		}
+	}
+	OutId = Id;
+	return true;
+}
+
+void URixeLocalProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Load();
+}
+
+void URixeLocalProfileSubsystem::Deinitialize()
+{
+	Super::Deinitialize();
+}
+
+void URixeLocalProfileSubsystem::CreateNewId()
+{
+	LocalId = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+	Save();
+}
+
+void URixeLocalProfileSubsystem::Load()
+{
+	LocalId.Empty();
+	Friends.Reset();
+
+	FString ProfileText;
+	if (FFileHelper::LoadFileToString(ProfileText, *FPaths::Combine(ProfileDir(), TEXT("Profile.txt"))))
+	{
+		FString Id;
+		ProfileText.TrimStartAndEndInline();
+		if (NormalizeId(ProfileText, Id))
+		{
+			LocalId = Id;
+		}
+	}
+
+	FString FriendsText;
+	if (FFileHelper::LoadFileToString(FriendsText, *FPaths::Combine(ProfileDir(), TEXT("Friends.txt"))))
+	{
+		TArray<FString> Lines;
+		FriendsText.ParseIntoArrayLines(Lines);
+		for (const FString& Line : Lines)
+		{
+			FString IdPart, NamePart, Id;
+			if (Line.Split(TEXT("\t"), &IdPart, &NamePart) && NormalizeId(IdPart, Id))
+			{
+				const FString Name = CleanName(NamePart);
+				if (!Name.IsEmpty() && Friends.Num() < MaxFriends)
+				{
+					Friends.Add({Name, Id});
+				}
+			}
+		}
+	}
+
+	if (LocalId.IsEmpty())
+	{
+		CreateNewId();
+	}
+}
+
+void URixeLocalProfileSubsystem::Save() const
+{
+	IFileManager::Get().MakeDirectory(*ProfileDir(), true);
+	FFileHelper::SaveStringToFile(LocalId, *FPaths::Combine(ProfileDir(), TEXT("Profile.txt")));
+
+	FString FriendsText;
+	for (const FFriend& F : Friends)
+	{
+		FriendsText += F.Id + TEXT("\t") + F.Name + TEXT("\n");
+	}
+	FFileHelper::SaveStringToFile(FriendsText, *FPaths::Combine(ProfileDir(), TEXT("Friends.txt")));
+}
+
+FString URixeLocalProfileSubsystem::GetLocalId() const
+{
+	return LocalId;
+}
+
+FString URixeLocalProfileSubsystem::MakeFriendCode(const FString& DisplayName) const
+{
+	FString Name = CleanName(DisplayName);
+	if (Name.IsEmpty())
+	{
+		Name = TEXT("Joueur");
+	}
+	return Name + TEXT("~") + LocalId;
+}
+
+bool URixeLocalProfileSubsystem::AddFriendFromCode(const FString& Code, FString& OutNote)
+{
+	FString Trimmed = Code;
+	Trimmed.TrimStartAndEndInline();
+	FString NamePart, IdPart;
+	if (!Trimmed.Split(TEXT("~"), &NamePart, &IdPart, ESearchCase::CaseSensitive, ESearchDir::FromEnd))
+	{
+		OutNote = TEXT("Code ami invalide.");
+		return false;
+	}
+	return AddFriend(NamePart, IdPart, OutNote);
+}
+
+bool URixeLocalProfileSubsystem::AddFriend(const FString& DisplayName, const FString& FriendId, FString& OutNote)
+{
+	FString Id;
+	if (!NormalizeId(FriendId, Id))
+	{
+		OutNote = TEXT("Code ami invalide.");
+		return false;
+	}
+	if (Id == LocalId)
+	{
+		OutNote = TEXT("C'est votre propre code.");
+		return false;
+	}
+	FString Name = CleanName(DisplayName);
+	if (Name.IsEmpty())
+	{
+		Name = TEXT("Joueur");
+	}
+
+	for (FFriend& F : Friends)
+	{
+		if (F.Id == Id)
+		{
+			F.Name = Name;
+			Save();
+			OutNote = FString::Printf(TEXT("Ami mis à jour : %s."), *Name);
+			return true;
+		}
+	}
+	if (Friends.Num() >= MaxFriends)
+	{
+		OutNote = TEXT("Liste d'amis pleine.");
+		return false;
+	}
+	Friends.Add({Name, Id});
+	Save();
+	OutNote = FString::Printf(TEXT("Ami ajouté : %s."), *Name);
+	return true;
+}
+
+bool URixeLocalProfileSubsystem::RemoveFriend(const FString& NameOrId)
+{
+	FString Id;
+	const bool bIsId = NormalizeId(NameOrId, Id);
+	const FString Name = CleanName(NameOrId);
+	for (int32 i = 0; i < Friends.Num(); ++i)
+	{
+		if ((bIsId && Friends[i].Id == Id) || Friends[i].Name.Equals(Name, ESearchCase::IgnoreCase))
+		{
+			Friends.RemoveAt(i);
+			Save();
+			return true;
+		}
+	}
+	return false;
+}
+
+bool URixeLocalProfileSubsystem::IsFriendId(const FString& FriendId) const
+{
+	FString Id;
+	if (!NormalizeId(FriendId, Id))
+	{
+		return false;
+	}
+	for (const FFriend& F : Friends)
+	{
+		if (F.Id == Id)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+TArray<FString> URixeLocalProfileSubsystem::GetFriendNames() const
+{
+	TArray<FString> Names;
+	for (const FFriend& F : Friends)
+	{
+		Names.Add(F.Name);
+	}
+	return Names;
+}
+
+FString URixeLocalProfileSubsystem::ExportCode() const
+{
+	FString Out = TEXT("RIXE1;") + LocalId;
+	for (const FFriend& F : Friends)
+	{
+		Out += TEXT(";") + F.Name + TEXT("~") + F.Id;
+	}
+	return Out;
+}
+
+bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNote)
+{
+	FString Trimmed = Code;
+	Trimmed.TrimStartAndEndInline();
+	TArray<FString> Parts;
+	Trimmed.ParseIntoArray(Parts, TEXT(";"), true);
+	FString NewId;
+	if (Parts.Num() < 2 || Parts[0] != TEXT("RIXE1") || !NormalizeId(Parts[1], NewId))
+	{
+		OutNote = TEXT("Code d'import invalide. Rien n'a été changé.");
+		return false;
+	}
+
+	TArray<FFriend> NewFriends;
+	for (int32 i = 2; i < Parts.Num() && NewFriends.Num() < MaxFriends; ++i)
+	{
+		FString NamePart, IdPart, Id;
+		if (Parts[i].Split(TEXT("~"), &NamePart, &IdPart, ESearchCase::CaseSensitive, ESearchDir::FromEnd)
+			&& NormalizeId(IdPart, Id))
+		{
+			FString Name = CleanName(NamePart);
+			if (Name.IsEmpty())
+			{
+				Name = TEXT("Joueur");
+			}
+			NewFriends.Add({Name, Id});
+		}
+	}
+
+	LocalId = NewId;
+	Friends = MoveTemp(NewFriends);
+	Save();
+	OutNote = FString::Printf(TEXT("Profil importé : %d ami(s)."), Friends.Num());
+	return true;
+}
+
+void URixeLocalProfileSubsystem::ResetAllData()
+{
+	IFileManager::Get().DeleteDirectory(*ProfileDir(), false, true);
+	Friends.Reset();
+	CreateNewId();
+}
+
+FString URixeLocalProfileSubsystem::MakeMatchAlias()
+{
+	return FString::Printf(TEXT("Joueur-%d"), FMath::RandRange(1000, 9999));
+}
