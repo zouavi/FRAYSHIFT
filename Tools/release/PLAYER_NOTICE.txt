@@ -100,8 +100,8 @@ ASSET_PROVENANCE_MANIFEST.json in the source repository.
 
 FRAYSHIFT has no paid content of any kind: no paid skins, cosmetics, DLC,
 packs, loot boxes, premium currency or gameplay advantages. All official
-content and updates are free for every player. Optional donations, if enabled,
-are reserved solely for the Steam Direct listing fee and provide no benefit.
+content and updates are free for every player. The project does not accept
+donations or payments of any kind.
 
 NO WARRANTY: this test build is provided "as is", without warranty of any kind.
 To the extent permitted by law, neither the FRAYSHIFT/RIXE author nor Epic
