@@ -137,8 +137,6 @@ La décision propriétaire approuvée le 6 décembre 2026 (`DECISIONS_ZERO_DATA_
 
 ### Statut
 Architecture approuvée ; implémentation partielle. L'état réel, les tests manquants et les composants EOS historiques sont suivis dans `SUIVI_PHASES_RIXE.md`.
-
-
 ## 5. Autorité réseau et anti-triche
 
 Priorité critique :
@@ -393,8 +391,6 @@ Au début de chaque session et après chaque jalon :
 
 La chronologie est un ordre de dépendances, pas une promesse de durée. Toute estimation doit être révisée selon l'état réel du projet et les résultats observés.
 
-
-
 ## 13. Distribution et modèle économique — zéro budget
 
 ### Décision
@@ -614,8 +610,6 @@ Cette section remplace l'ancien modèle de compte RIXE centralisé, de progressi
 
 ### Statut
 Architecture approuvée et spécifiée ; la progression locale persistante et l'export complet chiffré ne sont pas encore implémentés. Le sous-système local ajouté dans PR #182 couvre uniquement l'identifiant et la liste d'amis, avec export texte non chiffré ; voir `SUIVI_PHASES_RIXE.md`.
-
-
 ## 19. Ajouts approuvés : A, B et E
 
 ### A — Stabilisation et consolidation du multijoueur
