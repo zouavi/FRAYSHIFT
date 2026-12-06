@@ -10,6 +10,17 @@ namespace
 {
 	constexpr int32 MaxNameLength = 20;
 	constexpr int32 MaxFriends = 200;
+
+	// Writes to a temporary file, then replaces the target, so a crash cannot leave a half-written file.
+	bool SaveTextAtomic(const FString& Text, const FString& Path)
+	{
+		const FString TempPath = Path + TEXT(".tmp");
+		if (!FFileHelper::SaveStringToFile(Text, *TempPath))
+		{
+			return false;
+		}
+		return IFileManager::Get().Move(*Path, *TempPath, true, true);
+	}
 }
 
 FString URixeLocalProfileSubsystem::ProfileDir() const
@@ -127,14 +138,21 @@ void URixeLocalProfileSubsystem::Load()
 void URixeLocalProfileSubsystem::Save() const
 {
 	IFileManager::Get().MakeDirectory(*ProfileDir(), true);
-	FFileHelper::SaveStringToFile(LocalId, *FPaths::Combine(ProfileDir(), TEXT("Profile.txt")));
+
+	if (!SaveTextAtomic(LocalId, FPaths::Combine(ProfileDir(), TEXT("Profile.txt"))))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Profile.txt"));
+	}
 
 	FString FriendsText;
 	for (const FFriend& F : Friends)
 	{
 		FriendsText += F.Id + TEXT("\t") + F.Name + TEXT("\n");
 	}
-	FFileHelper::SaveStringToFile(FriendsText, *FPaths::Combine(ProfileDir(), TEXT("Friends.txt")));
+	if (!SaveTextAtomic(FriendsText, FPaths::Combine(ProfileDir(), TEXT("Friends.txt"))))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Friends.txt"));
+	}
 }
 
 FString URixeLocalProfileSubsystem::GetLocalId() const
@@ -279,6 +297,11 @@ bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNot
 		if (Parts[i].Split(TEXT("~"), &NamePart, &IdPart, ESearchCase::CaseSensitive, ESearchDir::FromEnd)
 			&& NormalizeId(IdPart, Id))
 		{
+			// Skip the profile's own id and ids already imported.
+			if (Id == NewId || NewFriends.ContainsByPredicate([&Id](const FFriend& F) { return F.Id == Id; }))
+			{
+				continue;
+			}
 			FString Name = CleanName(NamePart);
 			if (Name.IsEmpty())
 			{
