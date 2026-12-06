@@ -2,7 +2,34 @@ FRAYSHIFT (code name RIXE) - free noncommercial TEST BUILD for Windows x64
 ===========================================================================
 
 STATUS: playable prototype / test build. NOT a finished game, not an alpha.
-Free of charge. No account, no purchase, no data collection.
+Free of charge. No purchase is required.
+
+PROJECT OWNER
+-------------
+Public project owner / maintainer account: GitHub @zouavi
+https://github.com/zouavi
+
+PRIVACY - THIS TEST BUILD
+-------------------------
+This older test build uses direct-IP / listen-server multiplayer only.
+Epic Online Services features are NOT enabled in this build: no EOS account
+login, EOS lobbies, matchmaking, invitations, friends/presence, player reports
+or EOS voice chat.
+
+Direct-IP multiplayer necessarily uses network addresses to establish a
+connection. The host and network infrastructure (including routers and
+internet providers) may process the participating players' IP addresses.
+FRAYSHIFT does not operate a central game server for this test build.
+
+The game does not provide central player accounts, central matchmaking,
+analytics or an in-game player-report service in this build. Diagnostic logs
+are stored locally on the player's PC; inspect and redact them before sharing,
+as they may contain technical or connection details.
+
+This notice applies only to the older direct-IP test build. The current source
+tree contains EOS features that are not enabled in this build. A separate,
+complete privacy notice is required before distributing an EOS-enabled build.
+The project's privacy rules are documented in PRIVACY_RULES.md.
 
 LAUNCH
 ------
@@ -41,8 +68,8 @@ trademark of Epic Games, Inc. in the United States of America and elsewhere.
 Unreal(R) Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
 
 This build contains Unreal Engine technology, Epic Online Services SDK runtime
-files and Unreal Engine template Examples (some modified), all governed only by
-Epic Games' terms (https://www.unrealengine.com/eula/unreal). They are not
+files and Unreal Engine template Examples (some modified), all governed only
+by Epic Games' terms (https://www.unrealengine.com/eula/unreal). They are not
 licensed under the FRAYSHIFT/RIXE licences below, and Epic Games is not
 responsible for this game.
 

@@ -1,8 +1,19 @@
 # RIXE / FRAYSHIFT — privacy rules (draft for owner review)
 
-Status: **draft, 2 December 2026, updated 5 December 2026**. Phase 3 item 6 asks for privacy rules before any public test. This file describes what the game does today, based on the code. It is not legal advice. Before an official public release, the owner must review it and adapt it into a player-facing policy, for example in `Tools/release/PLAYER_NOTICE.txt`.
+Status: **draft, updated 6 December 2026**. Phase 3 item 6 asks for privacy rules before any public EOS test. This file records the current implementation and the decisions still required. It is not a final privacy policy or legal advice.
 
-## 1. Data the game handles
+## 0. Project owner and scope
+
+- Project owner / maintainer account selected by the owner: **GitHub `@zouavi`** — https://github.com/zouavi
+- This pseudonym identifies the public project account. It does **not** establish the owner's legal identity or, by itself, satisfy the legal identification requirements for a data controller.
+- Until the owner supplies the required legal identity and a privacy contact route, this document must remain a draft and must not be presented as a completed GDPR privacy notice.
+
+There are two distinct scopes:
+
+1. **Currently published test build `v0.1.0-test.1` (commit `27b98e4`)**: direct-IP / listen-server networking only. Its packaged configuration uses `DefaultPlatformService=Null`; EOS lobbies, EOS account login, EOS reports, EOS presence, EOS invitations and EOS voice are not enabled in that build.
+2. **EOS implementation in the current source tree**: the code contains anonymous EOS Connect identity, optional Epic account linking, presence, P2P and Player Reports. These features are not covered by the privacy statement for the older test build. A new player-facing notice and completed owner decisions are required before distributing a build that enables them.
+
+## 1. Data the game handles in the EOS implementation
 
 | Data | Where it lives | Who can see it | Kept for |
 |---|---|---|---|
@@ -16,9 +27,17 @@ Status: **draft, 2 December 2026, updated 5 December 2026**. Phase 3 item 6 asks
 | Player reports (category, up to 200 characters of context, reporter and reported EOS ids) | Sent to EOS Player Reports | The project owner through the Epic Developer Portal | Epic's retention for the Reports service; to be confirmed by the owner before release |
 | Game logs (`Saved/Logs`) | The player's PC | Only that PC, unless the player shares them | Rotated by Unreal Engine. EOS ids are written in shortened form only |
 
-The game does not collect location, contacts, payment data or analytics. Unreal Engine crash reports are not sent automatically by RIXE builds; this must be re-checked for each packaged build.
+The EOS implementation does not intentionally collect location, contacts, payment data or analytics. Unreal Engine crash-reporting behaviour must be checked for every packaged build.
 
-## 2. Rules for developers (and for the agent)
+## 2. Data handled by the currently published direct-IP test build
+
+The older public test build does not enable EOS services or central matchmaking. It does not create an EOS account, submit player reports, publish presence, use Epic friends, or use EOS voice.
+
+Direct-IP multiplayer necessarily processes network addresses to establish a connection. The host and network infrastructure (for example, the players' routers and internet providers) may process the participating IP addresses. The project does not operate a central game server for this test build. Players should review diagnostic logs before sharing them, because logs can contain technical details about their system or connection.
+
+This distinction is important: the statement "no data collection" must not be used as a blanket claim when direct-IP multiplayer is enabled. The more precise player notice is in `Tools/release/PLAYER_NOTICE.txt`.
+
+## 3. Rules for developers (and for the agent)
 
 1. **Minimise.** Add no new personal data without updating this file and asking the owner.
 2. **Identity in logs.** Never log a full EOS product user id, IP address or credential. Use the shortened form (`URixeOnlineSubsystem::Redact`).
@@ -29,9 +48,14 @@ The game does not collect location, contacts, payment data or analytics. Unreal 
 7. **Secrets.** EOS credentials stay in Git-ignored files (`secrets.eos.json`, `Config/UserEngine.ini`). Never commit them.
 8. **Report limits.** Reports are rate-limited on the client: one per target per 10 minutes, five per hour. The context is limited to 200 printable characters.
 
-## 3. Owner decisions still needed before an official public release
+## 4. Owner decisions still required before any public EOS-enabled release
 
-- Name of the data controller and a contact address for privacy requests.
-- How a player can ask for deletion of their EOS user and reports, and how long reports are kept.
-- Wording of the player-facing notice (French and English).
-- Whether a legal review is needed for the regions where the game is distributed.
+- **Legal identity of the data controller:** not supplied. The selected public owner account is `@zouavi`, but a pseudonym alone is not enough to complete this item.
+- **Privacy contact route:** the GitHub profile (https://github.com/zouavi) is the current public project contact route, but a dedicated privacy contact and legally required controller details still need to be confirmed.
+- **Deletion:** define and test how a player can request deletion of their EOS user/account link and player reports, including which actions must be performed by Epic.
+- **Retention:** obtain and document the actual retention period for EOS Player Reports; do not invent a duration.
+- **Service-provider roles and transfers:** confirm the applicable Epic/EOS terms, controller/processor roles, and any relevant international data transfers for the release configuration.
+- **Player-facing notice:** review and publish a complete French and English notice for the exact EOS features enabled in the build.
+- **Legal review:** determine whether a legal review is needed for the regions where the game is distributed.
+
+Until these decisions are completed, do not describe the EOS-enabled implementation as having a complete GDPR privacy policy, and do not distribute it as a public release.
