@@ -8,6 +8,17 @@ Base project: "First Person" template, "Arena Shooter" variant (Blueprint).
 
 > **Language:** this file is English only (`CLAUDE.md`, section 7). Game UI strings that are French on screen are quoted as they appear.
 
+
+## Owner clarification — keep Unreal Engine, remove Epic online dependencies (6 December 2026)
+
+Unreal Engine **5.8 remains the selected game engine**. The owner's reason for retaining it is its high-end visual rendering capability. Do not propose replacing Unreal Engine or migrating FRAYSHIFT to another engine as a way to remove EOS.
+
+Unreal Engine is not a graphics-only library: FRAYSHIFT continues to use the engine/runtime systems it needs, such as rendering, materials, lighting, geometry, animation, physics, gameplay framework, asset loading and packaging. This does not imply use of Epic-operated online services.
+
+**Target boundary:** keep Unreal Engine 5.8 and required engine/editor functionality; remove EOS, Epic Account Services and EOS-backed identity, friends, presence, matchmaking, lobbies, P2P relay and voice from the future distributed game. The Unreal Engine EULA, asset provenance and third-party plugin licences remain applicable.
+
+**Current code status (checked against the default branch on 6 December 2026):** fps.uproject still enables EOSShared, OnlineServicesEOS, EOSVoiceChat, OnlineServicesEOSGS, OnlineSubsystemEOS and SocketSubsystemEOS. Source/fps/fps.Build.cs still depends on EOS modules, and EOS-backed online/matchmaking subsystem code remains in the source tree. These are legacy dependencies, not the approved target. Do not disable or delete them until the replacement transport and required direct-network regression tests are ready; see DECISIONS_ZERO_DATA_2026-12-06.md, section 7.
+
 ## Configuration gaps found — to audit, not validated
 
 - `Config/DefaultEngine.ini` now disables hardware ray tracing by default (`r.RayTracing=False`), as the specification requires. Enabling it still has to be implemented and tested as a high-end option; this configuration change does not yet prove compatibility of every profile.
