@@ -21,6 +21,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeLocalProfileCommandsTest, "RIXE.LocalProfi
 bool FRixeLocalProfileCommandsTest::RunTest(const FString& Parameters)
 {
 	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeResetTest"))));	// keep the real logs/settings
 	P->ResetAllData();	// fresh random id, empty friends list
 	const FString OwnId = P->GetLocalId();
 	TestEqual(TEXT("own id has 32 hex digits"), OwnId.Len(), 32);
@@ -411,6 +412,7 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 	const FString Pass = TEXT("motdepasse1");
 
 	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeResetTest"))));	// keep the real logs/settings
 	P->ResetAllData();
 	FString Note, File;
 
@@ -447,7 +449,7 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 
 	// Reset: local data gone, external backups kept.
 	P->HandleChatCommand(TEXT("/profil effacer confirmer"), Note);
-	TestTrue(TEXT("reset note mentions external backups"), Note.Contains(TEXT("dossier de sauvegarde")));
+	TestTrue(TEXT("reset note mentions external backups"), Note.Contains(TEXT("dossier externe")));
 	TestNotEqual(TEXT("new id after reset"), P->GetLocalId(), Id1);
 	TestTrue(TEXT("folder setting forgotten"), P->GetBackupFolder().IsEmpty());
 	TestEqual(TEXT("external backups kept"), CountBackups(), 2);
@@ -476,6 +478,92 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 
 	P->ResetAllData();
 	IFileManager::Get().DeleteDirectory(*FPaths::GetPath(Ext), false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFullResetTest, "RIXE.LocalProfile.FullReset",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeFullResetTest::RunTest(const FString& Parameters)
+{
+	// Live list: every managed location is under this PC's Saved folder, graphics settings included.
+	{
+		URixeLocalProfileSubsystem* Live = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+		const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
+		const TArray<FString> L = Live->GetManagedDataLocations();
+		TestEqual(TEXT("seven managed locations besides RixeLocal"), L.Num(), 7);
+		bool bAllUnder = true;
+		for (const FString& Path : L)
+		{
+			bAllUnder &= FPaths::IsUnderDirectory(Path, Saved);
+		}
+		TestTrue(TEXT("all under Saved"), bAllUnder);
+		TestTrue(TEXT("graphics settings file listed"), L.ContainsByPredicate([](const FString& Path) { return Path.EndsWith(TEXT("GameUserSettings.ini")); }));
+	}
+
+	// Stand-in Saved folder with one file at every managed location, plus files the reset must not touch.
+	const FString Root = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeResetTest")));
+	const FString Ext = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeResetTestExternal")));
+	IFileManager::Get().DeleteDirectory(*Root, false, true);
+	IFileManager::Get().DeleteDirectory(*Ext, false, true);
+	IFileManager::Get().MakeDirectory(*Ext, true);
+
+	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(Root);
+	P->ResetAllData();
+	FString Note, File;
+	P->AddFriend(TEXT("Alice"), TEXT("0123456789abcdef0123456789abcdef"), Note);
+	P->AddToCounter(TEXT("xp"), 5);
+	TestTrue(TEXT("backup folder set"), P->SetBackupFolder(Ext, Note));
+	TestTrue(TEXT("external backup written"), P->BackupToFolder(TEXT("motdepasse1"), File, Note));
+	const FString OldId = P->GetLocalId();
+
+	const FString Platform = ANSI_TO_TCHAR(FPlatformProperties::PlatformName());
+	const TArray<FString> Planted = {
+		FPaths::Combine(Root, TEXT("RixeSafety"), TEXT("Blocked.txt")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")),
+		FPaths::Combine(Root, TEXT("RixeEpic.txt")),
+		FPaths::Combine(Root, TEXT("Config"), Platform, TEXT("GameUserSettings.ini")),
+		FPaths::Combine(Root, TEXT("Crashes"), TEXT("UECC-1"), TEXT("CrashContext.runtime-xml")),
+		FPaths::Combine(Root, TEXT("Logs"), TEXT("fps.log")),
+		FPaths::Combine(Root, TEXT("Logs"), TEXT("fps-backup-2026.12.09-10.00.00.log")),
+	};
+	const TArray<FString> Untouched = {
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("AutreJeu.sav")),
+		FPaths::Combine(Root, TEXT("Config"), Platform, TEXT("Engine.ini")),
+	};
+	for (const FString& Path : Planted)
+	{
+		FFileHelper::SaveStringToFile(TEXT("donnees"), *Path);
+	}
+	for (const FString& Path : Untouched)
+	{
+		FFileHelper::SaveStringToFile(TEXT("autre"), *Path);
+	}
+
+	TestTrue(TEXT("confirmed chat reset handled"), P->HandleChatCommand(TEXT("/profil effacer confirmer"), Note));
+	TestTrue(TEXT("note says everything was erased"), Note.Contains(TEXT("Toutes vos donnees")));
+	TestTrue(TEXT("note names what is not erased"), Note.Contains(TEXT("dossier externe")));
+	for (const FString& Path : Planted)
+	{
+		TestFalse(*FString::Printf(TEXT("deleted: %s"), *Path), IFileManager::Get().FileExists(*Path));
+	}
+	TestFalse(TEXT("crash folder deleted"), IFileManager::Get().DirectoryExists(*FPaths::Combine(Root, TEXT("Crashes"))));
+	for (const FString& Path : Untouched)
+	{
+		TestTrue(*FString::Printf(TEXT("kept: %s"), *Path), IFileManager::Get().FileExists(*Path));
+	}
+	TestNotEqual(TEXT("new id"), P->GetLocalId(), OldId);
+	TestEqual(TEXT("no friends"), P->GetFriendNames().Num(), 0);
+	TestEqual(TEXT("no career"), P->GetCounter(TEXT("xp")), (int64)0);
+	TestTrue(TEXT("backup folder setting forgotten"), P->GetBackupFolder().IsEmpty());
+	TestTrue(TEXT("external backup kept"), IFileManager::Get().FileExists(*File));
+	TestFalse(TEXT("no log cleanup flag in test mode"), IFileManager::Get().FileExists(*FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("LogCleanupPending.txt"))));
+
+	P->ResetAllData();
+	IFileManager::Get().DeleteDirectory(*Root, false, true);
+	IFileManager::Get().DeleteDirectory(*Ext, false, true);
 	return true;
 }
 

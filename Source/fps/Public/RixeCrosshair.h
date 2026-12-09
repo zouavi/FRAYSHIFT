@@ -137,6 +137,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Crosshair")
 	void ResetToDefault();
 
+	/** Reads the save slot again (defaults when it is missing). Used after a full local data reset. */
+	void ReloadSettings() { LoadSettings(); }
+
 	/** Slot 1 to 3. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Crosshair")
 	bool SaveProfile(int32 Slot);

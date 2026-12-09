@@ -55,6 +55,9 @@ public:
 	/** Internal: EOS report callback. */
 	void HandleReportResult(int32 ResultCode);
 
+	/** Reads the block list file again (empty when it is missing). Used after a full local data reset. */
+	void ReloadFromDisk() { Load(); }
+
 private:
 	struct FBlockEntry
 	{

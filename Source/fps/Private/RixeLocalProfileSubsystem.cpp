@@ -11,6 +11,13 @@
 #include "HAL/PlatformApplicationMisc.h"
 #include "Misc/Paths.h"
 #include "Misc/DateTime.h"
+#include "HAL/PlatformOutputDevices.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/GameUserSettings.h"
+#include "RixeCrosshair.h"
+#include "RixeSafetySubsystem.h"
 
 namespace
 {
@@ -86,6 +93,7 @@ bool URixeLocalProfileSubsystem::NormalizeId(const FString& Raw, FString& OutId)
 void URixeLocalProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	FinishPendingLogCleanup();
 	Load();
 }
 
@@ -594,12 +602,11 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	{
 		if (Rest.ToLower() == TEXT("confirmer"))
 		{
-			ResetAllData();
-			OutNote = TEXT("Donnees locales du profil effacees. Un nouvel identifiant a ete cree. Les sauvegardes deja ecrites dans votre dossier de sauvegarde et les codes copies ailleurs ne sont pas supprimes.");
+			OutNote = ResetAllGameData();
 		}
 		else
 		{
-			OutNote = TEXT("Efface votre identifiant, vos amis et votre progression sur ce PC (pas les sauvegardes de votre dossier externe). Tapez /profil effacer confirmer pour valider.");
+			OutNote = TEXT("Efface sur ce PC toutes vos donnees de jeu : identifiant, amis, progression, joueurs bloques, reglages, viseur, journaux et rapports de plantage (pas les sauvegardes de votre dossier externe ni les codes copies ailleurs). Tapez /profil effacer confirmer pour valider.");
 		}
 	}
 	else
@@ -800,4 +807,135 @@ bool URixeLocalProfileSubsystem::RestoreFromBackup(const FString& Passphrase, co
 	}
 	OutNote = FString::Printf(TEXT("Restaure depuis %s. "), *FPaths::GetCleanFilename(Path)) + OutNote;
 	return true;
+}
+
+// ---- Full local data reset (DECISIONS_ZERO_DATA section 5) ----
+
+namespace
+{
+	const TCHAR* LogCleanupFlag = TEXT("LogCleanupPending.txt");
+
+	// Deletes every file of the Logs folder except the running log. Returns the number of files left.
+	int32 DeleteOldLogs(const FString& LogsDir, const FString& RunningLog)
+	{
+		TArray<FString> Files;
+		IFileManager::Get().FindFilesRecursive(Files, *LogsDir, TEXT("*"), true, false);
+		int32 Left = 0;
+		for (const FString& File : Files)
+		{
+			if (FPaths::IsSamePath(File, RunningLog) || !IFileManager::Get().Delete(*File, false, true, true))
+			{
+				++Left;
+			}
+		}
+		return Left;
+	}
+
+	FString RunningLogFile()
+	{
+		return FPaths::ConvertRelativePathToFull(FPlatformOutputDevices::GetAbsoluteLogFilename());
+	}
+}
+
+FString URixeLocalProfileSubsystem::SavedRoot() const
+{
+	return SavedRootOverride.IsEmpty() ? FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()) : SavedRootOverride;
+}
+
+TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
+{
+	const FString Root = SavedRoot();
+	// Keep this list in step with PRIVACY_RULES.md (player data locations).
+	TArray<FString> L;
+	L.Add(FPaths::Combine(Root, TEXT("RixeSafety")));								// local block list
+	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")));		// sensitivity, FOV, volume, inversion (BP_RixeGameInstance)
+	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")));		// crosshair
+	L.Add(FPaths::Combine(Root, TEXT("RixeEpic.txt")));								// legacy optional Epic account choice
+	const FString ConfigDir = SavedRootOverride.IsEmpty() ? FPaths::GeneratedConfigDir() : FPaths::Combine(Root, TEXT("Config/"));
+	L.Add(FPaths::ConvertRelativePathToFull(FConfigCacheIni::GetDestIniFilename(TEXT("GameUserSettings"), nullptr, *ConfigDir)));	// graphics settings
+	L.Add(FPaths::Combine(Root, TEXT("Crashes")));									// crash reports
+	L.Add(FPaths::Combine(Root, TEXT("Logs")));										// logs (the running log is removed at the next start)
+	return L;
+}
+
+FString URixeLocalProfileSubsystem::ResetAllGameData()
+{
+	const FString Root = SavedRoot();
+	const FString LogsDir = FPaths::Combine(Root, TEXT("Logs"));
+	const FString RunningLog = SavedRootOverride.IsEmpty() ? RunningLogFile() : FString();
+	TArray<FString> Failed;
+	for (const FString& Path : GetManagedDataLocations())
+	{
+		if (Path == LogsDir)
+		{
+			if (DeleteOldLogs(Path, RunningLog) > (RunningLog.IsEmpty() ? 0 : 1))
+			{
+				Failed.Add(Path);
+			}
+		}
+		else if (IFileManager::Get().DirectoryExists(*Path))
+		{
+			if (!IFileManager::Get().DeleteDirectory(*Path, false, true))
+			{
+				Failed.Add(Path);
+			}
+		}
+		else if (IFileManager::Get().FileExists(*Path) && !IFileManager::Get().Delete(*Path, false, true, true))
+		{
+			Failed.Add(Path);
+		}
+	}
+
+	ResetAllData();	// Saved/RixeLocal: identity, friends, career, backup folder setting; a fresh id is created
+
+	// The running log cannot be deleted while the game runs: the next start removes it (it is then an old log).
+	if (!RunningLog.IsEmpty())
+	{
+		SaveTextAtomic(TEXT("1"), FPaths::Combine(ProfileDir(), LogCleanupFlag));
+	}
+
+	// Live state back to defaults, so nothing re-saves the old values.
+	if (SavedRootOverride.IsEmpty())
+	{
+		if (GEngine)
+		{
+			if (UGameUserSettings* Settings = GEngine->GetGameUserSettings())
+			{
+				Settings->SetToDefaults();
+				Settings->SaveSettings();	// writes the default graphics settings, not the player's
+			}
+		}
+		if (UGameInstance* GI = GetGameInstance())
+		{
+			if (URixeSafetySubsystem* Safety = GI->GetSubsystem<URixeSafetySubsystem>())
+			{
+				Safety->ReloadFromDisk();
+			}
+			for (ULocalPlayer* LP : GI->GetLocalPlayers())
+			{
+				if (URixeCrosshairSubsystem* Crosshair = LP ? LP->GetSubsystem<URixeCrosshairSubsystem>() : nullptr)
+				{
+					Crosshair->ReloadSettings();
+				}
+			}
+		}
+	}
+
+	if (Failed.Num() > 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: reset could not delete: %s"), *FString::Join(Failed, TEXT(", ")));
+		return FString::Printf(TEXT("Effacement incomplet : %d emplacement(s) n'ont pas pu etre supprimes (fichier ouvert ?). Fermez le jeu puis recommencez."), Failed.Num());
+	}
+	return TEXT("Toutes vos donnees de jeu sur ce PC ont ete effacees (identifiant, amis, progression, blocages, reglages, viseur, journaux, rapports de plantage). Redemarrez le jeu pour revenir aux reglages par defaut. Ne sont pas supprimes : les sauvegardes de votre dossier externe, les codes copies ailleurs et les copies de Windows ou d'un service de stockage.");
+}
+
+void URixeLocalProfileSubsystem::FinishPendingLogCleanup()
+{
+	const FString Flag = FPaths::Combine(ProfileDir(), LogCleanupFlag);
+	if (!IFileManager::Get().FileExists(*Flag))
+	{
+		return;
+	}
+	DeleteOldLogs(FPaths::Combine(SavedRoot(), TEXT("Logs")), RunningLogFile());
+	IFileManager::Get().Delete(*Flag, false, true, true);
 }
