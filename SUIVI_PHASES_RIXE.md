@@ -2272,3 +2272,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 - No dedicated-server package or community-server operator workflow is verified.
 
 **Next verifiable actions:** complete and test the local friend UI/code flow; add persistent local progression and a versioned full-save format; implement encrypted export/import and an exhaustive reset; then test direct connections across separate PCs and networks and produce a dedicated-server target. Remove EOS only after replacement paths and network regressions are tested.
+
+## 79. Local profile chat commands `/profil` (9 December 2026)
+
+**Scope:** first player-facing entry point to `URixeLocalProfileSubsystem` (section 78; `DECISIONS_ZERO_DATA_2026-12-06.md`, next action "complete and test the local profile/friend-code workflow"). Chat commands only, no new widget. Phases 3–5 stay **Non vérifiées**.
+
+**Change:** `URixeLocalProfileSubsystem::HandleChatCommand`, routed from `URixePrivateCodeSubsystem::HandleChatCommand` before the legacy EOS commands (`/amis` is still the Epic command, so the new namespace is `/profil`): `code` (own friend code, copied to this PC's clipboard only), `ajouter NOM~CODE`, `retirer NOM`, `liste`, `exporter` (plain-text code to the clipboard), `importer CODE`, `effacer confirmer` (reset needs the explicit word).
+
+**Evidence:** `Build.bat fpsEditor Win64 Development` on this worktree: `Result: Succeeded`, no warning, the two changed `.cpp` files recompiled. `python Tools/split_spec.py check`: OK. `UnrealEditor-Cmd -run=CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
+
+**Not run / not verified:** no PIE or in-game test of the commands; `Tools/validate_project.py` not run locally (Pillow missing in the engine Python), left to CI; the export is still plain text and has no progression; no two-PC or network test.

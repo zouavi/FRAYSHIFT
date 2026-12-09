@@ -4,6 +4,10 @@
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
+#include "Engine/GameInstance.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "Misc/Paths.h"
 
 namespace
@@ -328,4 +332,80 @@ void URixeLocalProfileSubsystem::ResetAllData()
 FString URixeLocalProfileSubsystem::MakeMatchAlias()
 {
 	return FString::Printf(TEXT("Joueur-%d"), FMath::RandRange(1000, 9999));
+}
+
+bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& OutNote)
+{
+	TArray<FString> Parts;
+	Msg.TrimStartAndEnd().ParseIntoArrayWS(Parts);
+	if (Parts.Num() == 0 || Parts[0].ToLower() != TEXT("/profil"))
+	{
+		return false;
+	}
+	const FString Sub = Parts.Num() > 1 ? Parts[1].ToLower() : FString();
+	const FString Rest = Parts.Num() > 2 ? FString::Join(TArrayView<const FString>(Parts).RightChop(2), TEXT(" ")) : FString();
+
+	if (Sub == TEXT("code"))
+	{
+		// The friend code is shown and copied only on this PC; it is never sent to other players.
+		const APlayerController* PC = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
+		const FString Code = MakeFriendCode(PC && PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString());
+		FPlatformApplicationMisc::ClipboardCopy(*Code);
+		OutNote = FString::Printf(TEXT("Code ami copie dans le presse-papiers : %s"), *Code);
+	}
+	else if (Sub == TEXT("ajouter"))
+	{
+		if (Rest.IsEmpty())
+		{
+			OutNote = TEXT("Usage : /profil ajouter NOM~CODE");
+		}
+		else
+		{
+			AddFriendFromCode(Rest, OutNote);
+		}
+	}
+	else if (Sub == TEXT("retirer"))
+	{
+		OutNote = (!Rest.IsEmpty() && RemoveFriend(Rest)) ? TEXT("Ami retire.") : TEXT("Usage : /profil retirer NOM (ami introuvable ou nom manquant).");
+	}
+	else if (Sub == TEXT("liste"))
+	{
+		const TArray<FString> Names = GetFriendNames();
+		OutNote = Names.Num() == 0 ? FString(TEXT("Aucun ami enregistre.")) : FString::Printf(TEXT("Amis (%d) : %s"), Names.Num(), *FString::Join(Names, TEXT(", ")));
+	}
+	else if (Sub == TEXT("exporter"))
+	{
+		// Plain text for now (not encrypted, no progression): the player pastes it on another PC.
+		const FString Code = ExportCode();
+		FPlatformApplicationMisc::ClipboardCopy(*Code);
+		OutNote = TEXT("Code d'export copie dans le presse-papiers (profil et amis, non chiffre). Ne le partagez pas.");
+	}
+	else if (Sub == TEXT("importer"))
+	{
+		if (Rest.IsEmpty())
+		{
+			OutNote = TEXT("Usage : /profil importer CODE (remplace votre identifiant et vos amis).");
+		}
+		else
+		{
+			ImportCode(Rest.TrimStartAndEnd(), OutNote);
+		}
+	}
+	else if (Sub == TEXT("effacer"))
+	{
+		if (Rest.ToLower() == TEXT("confirmer"))
+		{
+			ResetAllData();
+			OutNote = TEXT("Donnees locales du profil effacees. Un nouvel identifiant a ete cree.");
+		}
+		else
+		{
+			OutNote = TEXT("Efface votre identifiant et vos amis sur ce PC. Tapez /profil effacer confirmer pour valider.");
+		}
+	}
+	else
+	{
+		OutNote = TEXT("/profil code | ajouter NOM~CODE | retirer NOM | liste | exporter | importer CODE | effacer confirmer");
+	}
+	return true;
 }

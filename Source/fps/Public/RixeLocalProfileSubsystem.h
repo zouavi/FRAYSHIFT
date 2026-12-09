@@ -64,6 +64,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	void ResetAllData();
 
+	/** Chat commands: /profil code, ajouter, retirer, liste, exporter, importer, effacer confirmer. Returns true when the line was a /profil command. */
+	bool HandleChatCommand(const FString& Msg, FString& OutNote);
+
 	/** A random per-match alias such as "Joueur-4821". Not linked to the permanent id or the display name. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	static FString MakeMatchAlias();
