@@ -1,0 +1,19 @@
+# Gitleaks configuration for the full-history scan (.github/workflows/gitleaks-history.yml).
+# Gitleaks reads this file from the repository root.
+title = "FRAYSHIFT gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# Verified false positive, 9 December 2026.
+# The first project commit (eea3006) contains the Android File Server editor plugin
+# "SecurityToken" in Config/DefaultEngine.ini: a 32-hex-digit token the editor plugin generated
+# for its local file transfer to a device. It does not authenticate to any service, and it was removed
+# in commit 966752d (the setting is now empty and bAllowNetworkConnection is False).
+# Only that commit, that file and a 32-hex value are allowed; everything else is still scanned.
+[[allowlists]]
+description = "Android File Server plugin token in the first commit (removed in 966752d)"
+condition = "AND"
+commits = ["eea30063f9bf25b5246a83075388b73f08bce9aa"]
+paths = ['''^Config/DefaultEngine\.ini$''']
+regexes = ['''^[0-9A-Fa-f]{32}$''']
