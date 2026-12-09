@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "RixeCareerSave.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeLocalProfileSubsystem.generated.h"
 
@@ -75,6 +76,18 @@ public:
 	/** Chat commands: /profil code, ajouter, retirer, liste, exporter, importer, exporter-chiffre, importer-chiffre, effacer confirmer. Returns true when the line was a /profil command. */
 	bool HandleChatCommand(const FString& Msg, FString& OutNote);
 
+	/** Career counters (XP, statistics...), saved in Saved/RixeLocal/Career.txt, see RixeCareerSave.h. Names: letters, digits, _ . - */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	int64 GetCounter(const FString& Name) const;
+
+	/** Adds Delta to a counter and saves. False for an invalid name, a full table, or a career written by a newer game. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool AddToCounter(const FString& Name, int64 Delta);
+
+	/** Counter names, sorted. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	TArray<FString> GetCounterNames() const;
+
 	/** A random per-match alias such as "Joueur-4821". Not linked to the permanent id or the display name. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	static FString MakeMatchAlias();
@@ -93,6 +106,7 @@ private:
 	static bool NormalizeId(const FString& Raw, FString& OutId);
 	FString ProfileDir() const;
 
+	FRixeCareerSave Career;
 	FString LocalId;
 	TArray<FFriend> Friends;
 };

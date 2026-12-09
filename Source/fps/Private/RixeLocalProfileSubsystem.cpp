@@ -134,6 +134,12 @@ void URixeLocalProfileSubsystem::Load()
 		}
 	}
 
+	const FRixeCareerSave::ELoadResult CareerResult = Career.Load(ProfileDir());
+	if (CareerResult != FRixeCareerSave::ELoadResult::Loaded && CareerResult != FRixeCareerSave::ELoadResult::NewCareer)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: career save state %d (1 = recovered from backup, 2 = damaged and started empty, 3 = newer version, read-only)"), (int32)CareerResult - 1);
+	}
+
 	if (LocalId.IsEmpty())
 	{
 		CreateNewId();
@@ -279,6 +285,12 @@ FString URixeLocalProfileSubsystem::ExportCode() const
 	{
 		Out += TEXT(";") + F.Name + TEXT("~") + F.Id;
 	}
+	// Career section: "#v1" says the code carries the career (an older code without it leaves the career alone).
+	Out += TEXT(";#v1");
+	for (const FString& N : GetCounterNames())
+	{
+		Out += FString::Printf(TEXT(";#%s=%lld"), *N, Career.Get(N));
+	}
 	return Out;
 }
 
@@ -296,8 +308,30 @@ bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNot
 	}
 
 	TArray<FFriend> NewFriends;
-	for (int32 i = 2; i < Parts.Num() && NewFriends.Num() < MaxFriends; ++i)
+	bool bHasCareer = false;
+	TMap<FString, int64> NewCounters;
+	for (int32 i = 2; i < Parts.Num(); ++i)
 	{
+		// A friend part always holds a ~ (CleanName removes it from names), a career part never does.
+		if (Parts[i].StartsWith(TEXT("#")) && !Parts[i].Contains(TEXT("~")))
+		{
+			FString Key, Value;
+			int64 Count = 0;
+			if (Parts[i] == TEXT("#v1"))
+			{
+				bHasCareer = true;
+			}
+			else if (Parts[i].Mid(1).Split(TEXT("="), &Key, &Value) && FRixeCareerSave::IsValidName(Key) && FRixeCareerSave::ParseValue(Value, Count)
+				&& !NewCounters.Contains(Key) && NewCounters.Num() < FRixeCareerSave::MaxCounters)
+			{
+				NewCounters.Add(Key, Count);
+			}
+			continue;
+		}
+		if (NewFriends.Num() >= MaxFriends)
+		{
+			continue;
+		}
 		FString NamePart, IdPart, Id;
 		if (Parts[i].Split(TEXT("~"), &NamePart, &IdPart, ESearchCase::CaseSensitive, ESearchDir::FromEnd)
 			&& NormalizeId(IdPart, Id))
@@ -319,13 +353,28 @@ bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNot
 	LocalId = NewId;
 	Friends = MoveTemp(NewFriends);
 	Save();
-	OutNote = FString::Printf(TEXT("Profil importé : %d ami(s)."), Friends.Num());
+	FString CareerNote;
+	if (bHasCareer)
+	{
+		if (Career.bReadOnly)
+		{
+			CareerNote = TEXT(" Progression non importee : la sauvegarde locale vient d'un jeu plus recent.");
+		}
+		else
+		{
+			Career.Counters = MoveTemp(NewCounters);
+			Career.Save(ProfileDir());
+			CareerNote = FString::Printf(TEXT(" Progression : %d compteur(s)."), Career.Counters.Num());
+		}
+	}
+	OutNote = FString::Printf(TEXT("Profil importé : %d ami(s)."), Friends.Num()) + CareerNote;
 	return true;
 }
 
 void URixeLocalProfileSubsystem::ResetAllData()
 {
 	IFileManager::Get().DeleteDirectory(*ProfileDir(), false, true);
+	Career = FRixeCareerSave();
 	Friends.Reset();
 	CreateNewId();
 }
@@ -392,6 +441,15 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 			ImportCode(Rest.TrimStartAndEnd(), OutNote);
 		}
 	}
+	else if (Sub == TEXT("stats"))
+	{
+		FString List;
+		for (const FString& N : GetCounterNames())
+		{
+			List += FString::Printf(TEXT("%s%s=%lld"), List.IsEmpty() ? TEXT("") : TEXT(", "), *N, Career.Get(N));
+		}
+		OutNote = List.IsEmpty() ? FString(TEXT("Aucune progression enregistree pour l'instant.")) : TEXT("Progression : ") + List;
+	}
 	else if (Sub == TEXT("exporter-chiffre"))
 	{
 		// The passphrase is typed in the chat box of this PC only; nothing is sent to other players.
@@ -432,7 +490,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	}
 	else
 	{
-		OutNote = TEXT("/profil code | ajouter NOM~CODE | retirer NOM | liste | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | effacer confirmer");
+		OutNote = TEXT("/profil code | ajouter NOM~CODE | retirer NOM | liste | stats | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | effacer confirmer");
 	}
 	return true;
 }
@@ -450,4 +508,30 @@ bool URixeLocalProfileSubsystem::ImportEncryptedCode(const FString& Code, const 
 		return false;
 	}
 	return ImportCode(Plain, OutNote);
+}
+
+int64 URixeLocalProfileSubsystem::GetCounter(const FString& Name) const
+{
+	return Career.Get(Name);
+}
+
+bool URixeLocalProfileSubsystem::AddToCounter(const FString& Name, int64 Delta)
+{
+	if (!Career.Add(Name, Delta))
+	{
+		return false;
+	}
+	if (!Career.Save(ProfileDir()))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Career.txt"));
+	}
+	return true;
+}
+
+TArray<FString> URixeLocalProfileSubsystem::GetCounterNames() const
+{
+	TArray<FString> Names;
+	Career.Counters.GetKeys(Names);
+	Names.Sort();
+	return Names;
 }
