@@ -88,6 +88,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	TArray<FString> GetCounterNames() const;
 
+	/** Reads the profile files again (the damaged-file rules of Load apply). For tests and a future "restore" screen. */
+	void ReloadFromDisk();
+
 	/** A random per-match alias such as "Joueur-4821". Not linked to the permanent id or the display name. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	static FString MakeMatchAlias();
@@ -100,6 +103,10 @@ private:
 	};
 
 	void Load();
+	/** True when the file exists and holds a valid id. */
+	static bool ReadProfileId(const FString& Path, FString& OutId);
+	/** True when the file could be read. bOutBad is set when a non-empty line is not "<id><TAB><name>". */
+	static bool ReadFriendsFile(const FString& Path, TArray<FFriend>& Out, bool& bOutBad);
 	void Save() const;
 	void CreateNewId();
 	static FString CleanName(const FString& Name);

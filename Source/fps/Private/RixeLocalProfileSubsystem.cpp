@@ -99,42 +99,90 @@ void URixeLocalProfileSubsystem::CreateNewId()
 	Save();
 }
 
+bool URixeLocalProfileSubsystem::ReadProfileId(const FString& Path, FString& OutId)
+{
+	FString Text;
+	if (!FFileHelper::LoadFileToString(Text, *Path))
+	{
+		return false;
+	}
+	Text.TrimStartAndEndInline();
+	return NormalizeId(Text, OutId);
+}
+
+bool URixeLocalProfileSubsystem::ReadFriendsFile(const FString& Path, TArray<FFriend>& Out, bool& bOutBad)
+{
+	Out.Reset();
+	bOutBad = false;
+	FString Text;
+	if (!FFileHelper::LoadFileToString(Text, *Path))
+	{
+		return false;
+	}
+	TArray<FString> Lines;
+	Text.ParseIntoArrayLines(Lines);
+	for (const FString& Line : Lines)
+	{
+		FString IdPart, NamePart, Id;
+		if (!Line.Split(TEXT("\t"), &IdPart, &NamePart) || !NormalizeId(IdPart, Id) || CleanName(NamePart).IsEmpty())
+		{
+			bOutBad = true;
+			continue;
+		}
+		if (Out.Num() < MaxFriends)
+		{
+			Out.Add({CleanName(NamePart), Id});
+		}
+	}
+	return true;
+}
+
 void URixeLocalProfileSubsystem::Load()
 {
 	LocalId.Empty();
 	Friends.Reset();
+	const FString Dir = ProfileDir();
+	const FString ProfilePath = FPaths::Combine(Dir, TEXT("Profile.txt"));
+	const FString FriendsPath = FPaths::Combine(Dir, TEXT("Friends.txt"));
+	bool bRewrite = false;
 
-	FString ProfileText;
-	if (FFileHelper::LoadFileToString(ProfileText, *FPaths::Combine(ProfileDir(), TEXT("Profile.txt"))))
+	// A damaged file is never overwritten silently: it is kept as <name>.corrupt-<time>.txt and the last valid copy
+	// (<name>.bak, written by Save) is tried.
+	const bool bProfileExists = IFileManager::Get().FileExists(*ProfilePath);
+	if (!ReadProfileId(ProfilePath, LocalId))
 	{
-		FString Id;
-		ProfileText.TrimStartAndEndInline();
-		if (NormalizeId(ProfileText, Id))
+		if (bProfileExists)
 		{
-			LocalId = Id;
+			UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: Profile.txt is damaged, kept as %s"), *RixeLocalFiles::SetAsideDamaged(ProfilePath, true));
+		}
+		if (ReadProfileId(FPaths::Combine(Dir, TEXT("Profile.bak")), LocalId))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: identity restored from Profile.bak"));
+			bRewrite = true;
 		}
 	}
 
-	FString FriendsText;
-	if (FFileHelper::LoadFileToString(FriendsText, *FPaths::Combine(ProfileDir(), TEXT("Friends.txt"))))
+	const bool bFriendsExist = IFileManager::Get().FileExists(*FriendsPath);
+	bool bFriendsBad = false;
+	ReadFriendsFile(FriendsPath, Friends, bFriendsBad);
+	if (bFriendsExist && bFriendsBad)
 	{
-		TArray<FString> Lines;
-		FriendsText.ParseIntoArrayLines(Lines);
-		for (const FString& Line : Lines)
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: Friends.txt has damaged lines, copy kept as %s"), *RixeLocalFiles::SetAsideDamaged(FriendsPath, false));
+		bRewrite = true;
+	}
+	if (!bFriendsExist || (bFriendsBad && Friends.Num() == 0))
+	{
+		TArray<FFriend> FromBackup;
+		bool bBackupBad = false;
+		if (ReadFriendsFile(FPaths::Combine(Dir, TEXT("Friends.bak")), FromBackup, bBackupBad) && !bBackupBad && FromBackup.Num() > 0)
 		{
-			FString IdPart, NamePart, Id;
-			if (Line.Split(TEXT("\t"), &IdPart, &NamePart) && NormalizeId(IdPart, Id))
-			{
-				const FString Name = CleanName(NamePart);
-				if (!Name.IsEmpty() && Friends.Num() < MaxFriends)
-				{
-					Friends.Add({Name, Id});
-				}
-			}
+			UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: friends restored from Friends.bak"));
+			Friends = MoveTemp(FromBackup);
+			bRewrite = true;
 		}
 	}
 
-	const FRixeCareerSave::ELoadResult CareerResult = Career.Load(ProfileDir());
+	const FRixeCareerSave::ELoadResult CareerResult = Career.Load(Dir);
 	if (CareerResult != FRixeCareerSave::ELoadResult::Loaded && CareerResult != FRixeCareerSave::ELoadResult::NewCareer)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: career save state %d (1 = recovered from backup, 2 = damaged and started empty, 3 = newer version, read-only)"), (int32)CareerResult - 1);
@@ -144,13 +192,33 @@ void URixeLocalProfileSubsystem::Load()
 	{
 		CreateNewId();
 	}
+	else if (bRewrite)
+	{
+		Save();
+	}
 }
 
 void URixeLocalProfileSubsystem::Save() const
 {
-	IFileManager::Get().MakeDirectory(*ProfileDir(), true);
+	const FString Dir = ProfileDir();
+	IFileManager::Get().MakeDirectory(*Dir, true);
+	const FString ProfilePath = FPaths::Combine(Dir, TEXT("Profile.txt"));
+	const FString FriendsPath = FPaths::Combine(Dir, TEXT("Friends.txt"));
 
-	if (!SaveTextAtomic(LocalId, FPaths::Combine(ProfileDir(), TEXT("Profile.txt"))))
+	// The previous file becomes the backup, but only while it is itself valid.
+	FString OldId;
+	if (ReadProfileId(ProfilePath, OldId))
+	{
+		IFileManager::Get().Copy(*FPaths::Combine(Dir, TEXT("Profile.bak")), *ProfilePath, true, true);
+	}
+	TArray<FFriend> OldFriends;
+	bool bOldBad = false;
+	if (ReadFriendsFile(FriendsPath, OldFriends, bOldBad) && !bOldBad)
+	{
+		IFileManager::Get().Copy(*FPaths::Combine(Dir, TEXT("Friends.bak")), *FriendsPath, true, true);
+	}
+
+	if (!SaveTextAtomic(LocalId, ProfilePath))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Profile.txt"));
 	}
@@ -160,10 +228,15 @@ void URixeLocalProfileSubsystem::Save() const
 	{
 		FriendsText += F.Id + TEXT("\t") + F.Name + TEXT("\n");
 	}
-	if (!SaveTextAtomic(FriendsText, FPaths::Combine(ProfileDir(), TEXT("Friends.txt"))))
+	if (!SaveTextAtomic(FriendsText, FriendsPath))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Friends.txt"));
 	}
+}
+
+void URixeLocalProfileSubsystem::ReloadFromDisk()
+{
+	Load();
 }
 
 FString URixeLocalProfileSubsystem::GetLocalId() const

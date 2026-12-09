@@ -323,4 +323,72 @@ bool FRixeCareerSaveTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeProfileDamagedFilesTest, "RIXE.LocalProfile.DamagedFiles",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeProfileDamagedFilesTest::RunTest(const FString& Parameters)
+{
+	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"));
+	const FString ProfileFile = FPaths::Combine(Dir, TEXT("Profile.txt"));
+	const FString ProfileBak = FPaths::Combine(Dir, TEXT("Profile.bak"));
+	const FString FriendsFile = FPaths::Combine(Dir, TEXT("Friends.txt"));
+	auto Count = [&Dir](const TCHAR* Pattern)
+	{
+		TArray<FString> Found;
+		IFileManager::Get().FindFiles(Found, *FPaths::Combine(Dir, Pattern), true, false);
+		return Found.Num();
+	};
+	const FString A = TEXT("0123456789abcdef0123456789abcdef");
+	const FString B = TEXT("fedcba9876543210fedcba9876543210");
+
+	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->ResetAllData();
+	const FString Id1 = P->GetLocalId();
+	FString Note;
+	P->AddFriend(TEXT("Alice"), A, Note);
+	P->AddFriend(TEXT("Bob"), B, Note);
+	TestTrue(TEXT("Profile.bak exists after saves"), IFileManager::Get().FileExists(*ProfileBak));
+
+	// Profile.txt damaged, Profile.bak valid: same identity back, damaged file kept.
+	FFileHelper::SaveStringToFile(TEXT("not an id"), *ProfileFile);
+	P->ReloadFromDisk();
+	TestEqual(TEXT("identity restored from the backup"), P->GetLocalId(), Id1);
+	TestEqual(TEXT("friends untouched"), P->GetFriendNames().Num(), 2);
+	TestEqual(TEXT("damaged Profile.txt kept"), Count(TEXT("Profile.corrupt-*.txt")), 1);
+	FString Check;
+	TestTrue(TEXT("Profile.txt rewritten with the restored id"), FFileHelper::LoadFileToString(Check, *ProfileFile) && Check.TrimStartAndEnd() == Id1);
+
+	// Both damaged: a new identity, but every damaged file is kept and the friends are not lost.
+	FFileHelper::SaveStringToFile(TEXT("garbage"), *ProfileFile);
+	FFileHelper::SaveStringToFile(TEXT("garbage"), *ProfileBak);
+	P->ReloadFromDisk();
+	TestNotEqual(TEXT("a new identity when nothing valid is left"), P->GetLocalId(), Id1);
+	TestEqual(TEXT("32 hex digits"), P->GetLocalId().Len(), 32);
+	TestEqual(TEXT("friends kept"), P->GetFriendNames().Num(), 2);
+	TestEqual(TEXT("the damaged Profile.txt was kept too"), Count(TEXT("Profile.corrupt-*.txt")), 2);
+
+	// Friends.txt with one damaged line: valid lines kept, a copy of the damaged file kept.
+	FFileHelper::SaveStringToFile(FString::Printf(TEXT("%s\tAlice\njunk line\n"), *A), *FriendsFile);
+	P->ReloadFromDisk();
+	TestEqual(TEXT("valid friend line kept"), P->GetFriendNames().Num(), 1);
+	TestEqual(TEXT("copy of the damaged Friends.txt kept"), Count(TEXT("Friends.corrupt-*.txt")), 1);
+
+	// Friends.txt completely damaged: friends come back from Friends.bak.
+	FFileHelper::SaveStringToFile(TEXT("garbage\n"), *FriendsFile);
+	P->ReloadFromDisk();
+	TestEqual(TEXT("friends restored from Friends.bak"), P->GetFriendNames().Num(), 2);
+	TestEqual(TEXT("second damaged Friends.txt kept"), Count(TEXT("Friends.corrupt-*.txt")), 2);
+
+	// Nothing damaged: a plain reload changes nothing and keeps no extra file.
+	const FString IdNow = P->GetLocalId();
+	P->ReloadFromDisk();
+	TestEqual(TEXT("clean reload keeps the identity"), P->GetLocalId(), IdNow);
+	TestEqual(TEXT("clean reload keeps no extra damaged copy"), Count(TEXT("Friends.corrupt-*.txt")), 2);
+
+	P->ResetAllData();	// removes the damaged copies too (the whole folder)
+	TestEqual(TEXT("reset removes the damaged copies"), Count(TEXT("*.corrupt-*")), 0);
+	return true;
+}
+
 #endif
