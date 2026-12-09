@@ -2279,6 +2279,6 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Change:** `URixeLocalProfileSubsystem::HandleChatCommand`, routed from `URixePrivateCodeSubsystem::HandleChatCommand` before the legacy EOS commands (`/amis` is still the Epic command, so the new namespace is `/profil`): `code` (own friend code, copied to this PC's clipboard only), `ajouter NOM~CODE`, `retirer NOM`, `liste`, `exporter` (plain-text code to the clipboard), `importer CODE`, `effacer confirmer` (reset needs the explicit word).
 
-**Evidence:** `Build.bat fpsEditor Win64 Development` on this worktree: `Result: Succeeded`, no warning, the two changed `.cpp` files recompiled. `python Tools/split_spec.py check`: OK.
+**Evidence:** `Build.bat fpsEditor Win64 Development` on this worktree: `Result: Succeeded`, no warning, the two changed `.cpp` files recompiled. `python Tools/split_spec.py check`: OK. `UnrealEditor-Cmd -run=CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
 
-**Not run / not verified:** no PIE or in-game test of the commands; no `CompileAllBlueprints` (no Blueprint touched); `Tools/validate_project.py` not run locally (Pillow missing in the engine Python), left to CI; the export is still plain text and has no progression; no two-PC or network test.
+**Not run / not verified:** no PIE or in-game test of the commands; `Tools/validate_project.py` not run locally (Pillow missing in the engine Python), left to CI; the export is still plain text and has no progression; no two-PC or network test.
