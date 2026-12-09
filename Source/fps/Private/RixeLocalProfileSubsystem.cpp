@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerState.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Misc/Paths.h"
+#include "Misc/DateTime.h"
 
 namespace
 {
@@ -142,6 +143,11 @@ void URixeLocalProfileSubsystem::Load()
 	LocalId.Empty();
 	Friends.Reset();
 	const FString Dir = ProfileDir();
+	BackupFolder.Empty();
+	if (FFileHelper::LoadFileToString(BackupFolder, *FPaths::Combine(Dir, TEXT("BackupFolder.txt"))))
+	{
+		BackupFolder.TrimStartAndEndInline();
+	}
 	const FString ProfilePath = FPaths::Combine(Dir, TEXT("Profile.txt"));
 	const FString FriendsPath = FPaths::Combine(Dir, TEXT("Friends.txt"));
 	bool bRewrite = false;
@@ -448,6 +454,7 @@ void URixeLocalProfileSubsystem::ResetAllData()
 {
 	IFileManager::Get().DeleteDirectory(*ProfileDir(), false, true);
 	Career = FRixeCareerSave();
+	BackupFolder.Empty();	// the setting is forgotten; backups already written in that folder are not touched
 	Friends.Reset();
 	CreateNewId();
 }
@@ -549,21 +556,55 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 			ImportEncryptedCode(FString::Join(TArrayView<const FString>(Parts).RightChop(3), TEXT("")), Parts[2], OutNote);
 		}
 	}
+	else if (Sub == TEXT("dossier"))
+	{
+		// Raw text after the sub-command, so a path with spaces is kept as typed.
+		const FString Trimmed = Msg.TrimStartAndEnd();
+		const FString RawRest = Trimmed.Mid(Trimmed.Find(Parts[1], ESearchCase::IgnoreCase, ESearchDir::FromStart, Parts[0].Len()) + Parts[1].Len()).TrimStartAndEnd();
+		if (RawRest.IsEmpty())
+		{
+			OutNote = BackupFolder.IsEmpty()
+				? FString(TEXT("Aucun dossier de sauvegarde. Usage : /profil dossier CHEMIN (ou /profil dossier aucun)."))
+				: FString::Printf(TEXT("Dossier de sauvegarde : %s"), *BackupFolder);
+		}
+		else
+		{
+			SetBackupFolder(RawRest.ToLower() == TEXT("aucun") ? FString() : RawRest, OutNote);
+		}
+	}
+	else if (Sub == TEXT("sauvegarder"))
+	{
+		FString File;
+		BackupToFolder(Parts.Num() > 2 ? Parts[2] : FString(), File, OutNote);
+	}
+	else if (Sub == TEXT("restaurer"))
+	{
+		if (Parts.Num() < 3)
+		{
+			OutNote = TEXT("Usage : /profil restaurer MOTDEPASSE [FICHIER] (sans fichier : la plus recente du dossier ; remplace identifiant, amis et progression).");
+		}
+		else
+		{
+			const FString Trimmed = Msg.TrimStartAndEnd();
+			const int32 PassAt = Trimmed.Find(Parts[2], ESearchCase::CaseSensitive, ESearchDir::FromStart, Trimmed.Find(Parts[1], ESearchCase::IgnoreCase, ESearchDir::FromStart, Parts[0].Len()) + Parts[1].Len());
+			RestoreFromBackup(Parts[2], Trimmed.Mid(PassAt + Parts[2].Len()).TrimStartAndEnd(), OutNote);
+		}
+	}
 	else if (Sub == TEXT("effacer"))
 	{
 		if (Rest.ToLower() == TEXT("confirmer"))
 		{
 			ResetAllData();
-			OutNote = TEXT("Donnees locales du profil effacees. Un nouvel identifiant a ete cree.");
+			OutNote = TEXT("Donnees locales du profil effacees. Un nouvel identifiant a ete cree. Les sauvegardes deja ecrites dans votre dossier de sauvegarde et les codes copies ailleurs ne sont pas supprimes.");
 		}
 		else
 		{
-			OutNote = TEXT("Efface votre identifiant et vos amis sur ce PC. Tapez /profil effacer confirmer pour valider.");
+			OutNote = TEXT("Efface votre identifiant, vos amis et votre progression sur ce PC (pas les sauvegardes de votre dossier externe). Tapez /profil effacer confirmer pour valider.");
 		}
 	}
 	else
 	{
-		OutNote = TEXT("/profil code | ajouter NOM~CODE | retirer NOM | liste | stats | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | effacer confirmer");
+		OutNote = TEXT("/profil code | ajouter NOM~CODE | retirer NOM | liste | stats | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | dossier CHEMIN | sauvegarder MOTDEPASSE | restaurer MOTDEPASSE [FICHIER] | effacer confirmer");
 	}
 	return true;
 }
@@ -607,4 +648,156 @@ TArray<FString> URixeLocalProfileSubsystem::GetCounterNames() const
 	Career.Counters.GetKeys(Names);
 	Names.Sort();
 	return Names;
+}
+
+namespace
+{
+	const TCHAR* BackupPrefix = TEXT("RIXE-Backup-");
+	const TCHAR* BackupExt = TEXT(".rixe");
+
+	// Absolute, normalized folder path without quotes or trailing separator; empty when the text is not absolute.
+	FString CleanFolderPath(FString Folder)
+	{
+		Folder.TrimStartAndEndInline();
+		if (Folder.Len() >= 2 && Folder.StartsWith(TEXT("\"")) && Folder.EndsWith(TEXT("\"")))
+		{
+			Folder = Folder.Mid(1, Folder.Len() - 2).TrimStartAndEnd();
+		}
+		if (Folder.IsEmpty() || FPaths::IsRelative(Folder))
+		{
+			return FString();
+		}
+		FPaths::NormalizeDirectoryName(Folder);
+		FPaths::CollapseRelativeDirectories(Folder);
+		return Folder;
+	}
+
+	FString BackupFolderSettingPath(const FString& ProfileDir)
+	{
+		return FPaths::Combine(ProfileDir, TEXT("BackupFolder.txt"));
+	}
+}
+
+bool URixeLocalProfileSubsystem::SetBackupFolder(const FString& Folder, FString& OutNote)
+{
+	const FString SettingPath = BackupFolderSettingPath(ProfileDir());
+	if (Folder.TrimStartAndEnd().IsEmpty())
+	{
+		BackupFolder.Empty();
+		IFileManager::Get().Delete(*SettingPath, false, true, true);
+		OutNote = TEXT("Dossier de sauvegarde oublie. Les fichiers deja ecrits dans ce dossier ne sont pas supprimes.");
+		return true;
+	}
+	const FString Clean = CleanFolderPath(Folder);
+	if (Clean.IsEmpty())
+	{
+		OutNote = TEXT("Indiquez un chemin complet, par exemple D:\\Sauvegardes\\RIXE.");
+		return false;
+	}
+	if (!IFileManager::Get().DirectoryExists(*Clean))
+	{
+		OutNote = TEXT("Ce dossier n'existe pas. Creez-le d'abord.");
+		return false;
+	}
+	FString OwnDir = FPaths::ConvertRelativePathToFull(ProfileDir());
+	FPaths::NormalizeDirectoryName(OwnDir);
+	if (FPaths::IsUnderDirectory(Clean, OwnDir))
+	{
+		OutNote = TEXT("Choisissez un dossier hors des donnees du jeu (elles sont effacees par /profil effacer).");
+		return false;
+	}
+	IFileManager::Get().MakeDirectory(*ProfileDir(), true);
+	if (!SaveTextAtomic(Clean, SettingPath))
+	{
+		OutNote = TEXT("Impossible d'enregistrer le choix du dossier.");
+		return false;
+	}
+	BackupFolder = Clean;
+	OutNote = FString::Printf(TEXT("Dossier de sauvegarde : %s. Les sauvegardes y sont toujours chiffrees. Si ce dossier est synchronise par un service, ce service voit le nom, la taille et la date des fichiers et peut garder d'anciennes versions."), *Clean);
+	return true;
+}
+
+bool URixeLocalProfileSubsystem::BackupToFolder(const FString& Passphrase, FString& OutFile, FString& OutNote)
+{
+	OutFile.Empty();
+	if (BackupFolder.IsEmpty() || !IFileManager::Get().DirectoryExists(*BackupFolder))
+	{
+		OutNote = TEXT("Aucun dossier de sauvegarde valide. Choisissez-en un avec /profil dossier CHEMIN.");
+		return false;
+	}
+	const FString Code = ExportEncryptedCode(Passphrase);
+	if (Code.IsEmpty())
+	{
+		OutNote = FString::Printf(TEXT("Mot de passe trop court (au moins %d caracteres, sans espace)."), RixeSecureExport::MinPassphraseLength);
+		return false;
+	}
+	const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
+	FString Path = FPaths::Combine(BackupFolder, BackupPrefix + Stamp + BackupExt);
+	for (int32 N = 2; IFileManager::Get().FileExists(*Path); ++N)
+	{
+		Path = FPaths::Combine(BackupFolder, FString::Printf(TEXT("%s%s-%d%s"), BackupPrefix, *Stamp, N, BackupExt));
+	}
+	FString Check;
+	if (!SaveTextAtomic(Code, Path) || !FFileHelper::LoadFileToString(Check, *Path) || Check != Code)
+	{
+		OutNote = TEXT("Echec de l'ecriture de la sauvegarde (dossier en lecture seule ou plein ?).");
+		return false;
+	}
+	OutFile = Path;
+	OutNote = FString::Printf(TEXT("Sauvegarde chiffree ecrite : %s. Sans le mot de passe elle est illisible et aucune recuperation n'existe."), *FPaths::GetCleanFilename(Path));
+	return true;
+}
+
+bool URixeLocalProfileSubsystem::RestoreFromBackup(const FString& Passphrase, const FString& File, FString& OutNote)
+{
+	FString Path = File.TrimStartAndEnd().TrimQuotes();
+	if (Path.IsEmpty())
+	{
+		if (BackupFolder.IsEmpty())
+		{
+			OutNote = TEXT("Aucun dossier de sauvegarde choisi. Utilisez /profil dossier CHEMIN ou indiquez le fichier.");
+			return false;
+		}
+		TArray<FString> Found;
+		IFileManager::Get().FindFiles(Found, *FPaths::Combine(BackupFolder, FString(BackupPrefix) + TEXT("*") + BackupExt), true, false);
+		if (Found.Num() == 0)
+		{
+			OutNote = TEXT("Aucune sauvegarde RIXE-Backup-*.rixe dans le dossier de sauvegarde.");
+			return false;
+		}
+		// Order by the UTC time in the name, then by the "-2", "-3"... suffix of backups made in the same second.
+		Found.Sort([](const FString& A, const FString& B)
+		{
+			const int32 StampLen = 15;	// YYYYMMDD-HHMMSS
+			const int32 Start = FCString::Strlen(BackupPrefix);
+			const FString SA = A.Mid(Start, StampLen), SB = B.Mid(Start, StampLen);
+			if (SA != SB)
+			{
+				return SA < SB;
+			}
+			return A.Len() != B.Len() ? A.Len() < B.Len() : A < B;
+		});
+		Path = FPaths::Combine(BackupFolder, Found.Last());
+	}
+	else if (FPaths::IsRelative(Path))
+	{
+		if (BackupFolder.IsEmpty())
+		{
+			OutNote = TEXT("Indiquez le chemin complet du fichier de sauvegarde.");
+			return false;
+		}
+		Path = FPaths::Combine(BackupFolder, Path);
+	}
+	FString Code;
+	if (!FFileHelper::LoadFileToString(Code, *Path))
+	{
+		OutNote = TEXT("Fichier de sauvegarde introuvable ou illisible.");
+		return false;
+	}
+	if (!ImportEncryptedCode(Code.TrimStartAndEnd(), Passphrase, OutNote))
+	{
+		return false;
+	}
+	OutNote = FString::Printf(TEXT("Restaure depuis %s. "), *FPaths::GetCleanFilename(Path)) + OutNote;
+	return true;
 }

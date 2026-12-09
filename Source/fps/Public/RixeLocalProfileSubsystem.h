@@ -88,6 +88,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	TArray<FString> GetCounterNames() const;
 
+	/**
+	 * Player-chosen backup folder (spec 18, DECISIONS_ZERO_DATA 2.7 / 7.4). Must be an existing absolute folder outside
+	 * Saved/RixeLocal. Remembered in Saved/RixeLocal/BackupFolder.txt. The game never talks to a cloud provider: if the
+	 * folder is synced by one, that is the player's own choice. Empty Folder forgets the setting.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool SetBackupFolder(const FString& Folder, FString& OutNote);
+
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	FString GetBackupFolder() const { return BackupFolder; }
+
+	/** Writes the encrypted export code to "<backup folder>/RIXE-Backup-<UTC time>.rixe". Backups are always encrypted. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool BackupToFolder(const FString& Passphrase, FString& OutFile, FString& OutNote);
+
+	/** Restores from a backup file, or from the newest RIXE-Backup-*.rixe of the backup folder when File is empty. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool RestoreFromBackup(const FString& Passphrase, const FString& File, FString& OutNote);
+
 	/** Reads the profile files again (the damaged-file rules of Load apply). For tests and a future "restore" screen. */
 	void ReloadFromDisk();
 
@@ -114,6 +133,7 @@ private:
 	FString ProfileDir() const;
 
 	FRixeCareerSave Career;
+	FString BackupFolder;	// empty: none chosen
 	FString LocalId;
 	TArray<FFriend> Friends;
 };
