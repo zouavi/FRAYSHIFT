@@ -2282,3 +2282,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence:** `Build.bat fpsEditor Win64 Development` on this worktree: `Result: Succeeded`, no warning, the two changed `.cpp` files recompiled. `python Tools/split_spec.py check`: OK. `UnrealEditor-Cmd -run=CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
 
 **Not run / not verified:** no PIE or in-game test of the commands; `Tools/validate_project.py` not run locally (Pillow missing in the engine Python), left to CI; the export is still plain text and has no progression; no two-PC or network test.
+
+## 80. Automated test of the `/profil` commands (9 December 2026)
+
+**Scope:** evidence for section 79 (local profile chat commands). Phases 3–5 stay **Non vérifiées**.
+
+**Change:** `Source/fps/Private/RixeLocalProfileTests.cpp`, automation test `RIXE.LocalProfile.ChatCommands` (no network, no EOS, no rendering): unknown command not handled, help, add / duplicate id updates the name / name with a space / invalid code / own code refused, list, export then confirmed reset then import restores the id and friends, reset without `confirmer` changes nothing, invalid import changes nothing, remove by name, remove unknown.
+
+**Evidence:** `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`. `UnrealEditor-Cmd fps.uproject -ExecCmds="Automation RunTests RIXE.LocalProfile; Quit" -nullrhi -unattended`: `Test Completed. Result={Success}` (1 test). First attempt failed on a test mistake (subsystem created without a `UGameInstance` outer), fixed in the test, not in the product code.
+
+**Not run / not verified:** `/profil code` and `/profil exporter` (they write to the real clipboard) are not exercised; no PIE or typed-in-chat test (the chat entry point itself is unchanged and only reached through `URixePrivateCodeSubsystem::HandleChatCommand`); persistence across restarts (`Load`) is not tested; no `CompileAllBlueprints` re-run (no Blueprint touched since section 79); no two-PC or network test. The test deletes `Saved/RixeLocal` of the checkout it runs in.
