@@ -73,6 +73,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	void ResetAllData();
 
+	/**
+	 * Full local "reset my data" (spec 18, DECISIONS_ZERO_DATA section 5, PRIVACY_RULES): ResetAllData plus every other
+	 * location of player data managed by the game on this PC (GetManagedDataLocations). Live settings go back to their
+	 * defaults; a restart applies them everywhere. External copies (backup folder, exported codes) are not touched.
+	 * Returns a short message for the player.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	FString ResetAllGameData();
+
+	/** Absolute paths (files and folders) that ResetAllGameData deletes besides Saved/RixeLocal. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	TArray<FString> GetManagedDataLocations() const;
+
+	/** Tests only: the other locations are taken under Root (a stand-in for the Saved folder) and live settings are left alone. */
+	void SetSavedRootForTests(const FString& Root) { SavedRootOverride = Root; }
+
 	/** Chat commands: /profil code, ajouter, retirer, liste, exporter, importer, exporter-chiffre, importer-chiffre, effacer confirmer. Returns true when the line was a /profil command. */
 	bool HandleChatCommand(const FString& Msg, FString& OutNote);
 
@@ -132,7 +148,12 @@ private:
 	static bool NormalizeId(const FString& Raw, FString& OutId);
 	FString ProfileDir() const;
 
+	/** Deletes the logs of earlier runs left behind by a reset (the running log is locked while the game runs). */
+	void FinishPendingLogCleanup();
+	FString SavedRoot() const;
+
 	FRixeCareerSave Career;
+	FString SavedRootOverride;
 	FString BackupFolder;	// empty: none chosen
 	FString LocalId;
 	TArray<FFriend> Friends;
