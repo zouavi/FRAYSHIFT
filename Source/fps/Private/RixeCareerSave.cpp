@@ -189,13 +189,7 @@ FRixeCareerSave::ELoadResult FRixeCareerSave::Load(const FString& Dir)
 	if (bMainExists)
 	{
 		// Damaged: keep it for the player, never overwrite it silently.
-		const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
-		FString Kept = FPaths::Combine(Dir, FString::Printf(TEXT("Career.corrupt-%s.txt"), *Stamp));
-		for (int32 N = 2; IFileManager::Get().FileExists(*Kept); ++N)
-		{
-			Kept = FPaths::Combine(Dir, FString::Printf(TEXT("Career.corrupt-%s-%d.txt"), *Stamp, N));
-		}
-		IFileManager::Get().Move(*Kept, *MainPath(Dir), false, true);
+		RixeLocalFiles::SetAsideDamaged(MainPath(Dir), true);
 	}
 	if (ReadParsed(BackupPath(Dir), Parsed, Version, bBackupExists))
 	{
@@ -237,4 +231,29 @@ bool FRixeCareerSave::ParseValue(const FString& Text, int64& Out)
 	}
 	Out = FCString::Atoi64(*Text);
 	return true;
+}
+
+FString RixeLocalFiles::SetAsideDamaged(const FString& Path, bool bMove)
+{
+	if (!IFileManager::Get().FileExists(*Path))
+	{
+		return FString();
+	}
+	const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
+	const FString Base = FPaths::Combine(FPaths::GetPath(Path), FPaths::GetBaseFilename(Path));
+	const FString Ext = FPaths::GetExtension(Path, true);
+	FString Kept = FString::Printf(TEXT("%s.corrupt-%s%s"), *Base, *Stamp, *Ext);
+	for (int32 N = 2; IFileManager::Get().FileExists(*Kept); ++N)
+	{
+		Kept = FString::Printf(TEXT("%s.corrupt-%s-%d%s"), *Base, *Stamp, N, *Ext);
+	}
+	if (bMove)
+	{
+		IFileManager::Get().Move(*Kept, *Path, false, true);
+	}
+	else
+	{
+		IFileManager::Get().Copy(*Kept, *Path, false, true);
+	}
+	return Kept;
 }

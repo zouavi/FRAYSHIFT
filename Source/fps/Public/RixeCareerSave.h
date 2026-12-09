@@ -56,3 +56,12 @@ struct FPS_API FRixeCareerSave
 	/** Parses a Career.txt text. OutVersion is filled when the header is readable. False for damaged text or a newer version. */
 	static bool Parse(const FString& Text, TMap<FString, int64>& OutCounters, int32& OutVersion);
 };
+
+namespace RixeLocalFiles
+{
+	/**
+	 * Keeps a damaged local profile file for the player instead of overwriting it: copies (or moves) Path to
+	 * "<name>.corrupt-<UTC time>[-n]<ext>" in the same folder and returns that path (empty when Path is missing).
+	 */
+	FPS_API FString SetAsideDamaged(const FString& Path, bool bMove);
+}
