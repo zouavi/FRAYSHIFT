@@ -56,6 +56,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	FString ExportCode() const;
 
+	/** The export code encrypted with a passphrase ("RIXE2:..."), see RixeSecureExport.h. Empty if the passphrase is too short. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	FString ExportEncryptedCode(const FString& Passphrase) const;
+
+	/** Decrypts an encrypted export code and imports it like ImportCode. Changes nothing on a wrong passphrase or a modified code. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool ImportEncryptedCode(const FString& Code, const FString& Passphrase, FString& OutNote);
+
 	/** Replaces the own id and the friends with the content of an export code. Returns false (and changes nothing) if invalid. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool ImportCode(const FString& Code, FString& OutNote);
@@ -64,7 +72,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	void ResetAllData();
 
-	/** Chat commands: /profil code, ajouter, retirer, liste, exporter, importer, effacer confirmer. Returns true when the line was a /profil command. */
+	/** Chat commands: /profil code, ajouter, retirer, liste, exporter, importer, exporter-chiffre, importer-chiffre, effacer confirmer. Returns true when the line was a /profil command. */
 	bool HandleChatCommand(const FString& Msg, FString& OutNote);
 
 	/** A random per-match alias such as "Joueur-4821". Not linked to the permanent id or the display name. */
