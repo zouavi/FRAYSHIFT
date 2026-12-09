@@ -391,4 +391,92 @@ bool FRixeProfileDamagedFilesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeProfileBackupFolderTest, "RIXE.LocalProfile.BackupFolder",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
+{
+	// External folder with a space in its name, outside Saved/RixeLocal. Deleted at the end.
+	const FString Ext = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeBackupTest"), TEXT("Mes sauvegardes")));
+	IFileManager::Get().DeleteDirectory(*FPaths::GetPath(Ext), false, true);
+	IFileManager::Get().MakeDirectory(*Ext, true);
+	auto CountBackups = [&Ext]()
+	{
+		TArray<FString> Found;
+		IFileManager::Get().FindFiles(Found, *FPaths::Combine(Ext, TEXT("RIXE-Backup-*.rixe")), true, false);
+		return Found.Num();
+	};
+	const FString A = TEXT("0123456789abcdef0123456789abcdef");
+	const FString B = TEXT("fedcba9876543210fedcba9876543210");
+	const FString Pass = TEXT("motdepasse1");
+
+	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->ResetAllData();
+	FString Note, File;
+
+	TestFalse(TEXT("backup without a folder refused"), P->BackupToFolder(Pass, File, Note));
+	TestFalse(TEXT("restore without a folder refused"), P->RestoreFromBackup(Pass, FString(), Note));
+	TestFalse(TEXT("relative folder refused"), P->SetBackupFolder(TEXT("Sauvegardes"), Note));
+	TestFalse(TEXT("missing folder refused"), P->SetBackupFolder(Ext + TEXT("/absent"), Note));
+	const FString Inside = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("sub")));
+	IFileManager::Get().MakeDirectory(*Inside, true);
+	TestFalse(TEXT("folder inside the game data refused"), P->SetBackupFolder(Inside, Note));
+	TestTrue(TEXT("no folder after refusals"), P->GetBackupFolder().IsEmpty());
+
+	// Chat command keeps the spaces of the path and accepts quotes.
+	TestTrue(TEXT("/profil dossier handled"), P->HandleChatCommand(FString::Printf(TEXT("/profil dossier \"%s\""), *Ext), Note));
+	TestEqual(TEXT("folder set from chat"), P->GetBackupFolder(), Ext);
+	TestTrue(TEXT("the note warns about sync services"), Note.Contains(TEXT("synchronise")));
+	P->ReloadFromDisk();
+	TestEqual(TEXT("folder remembered after reload"), P->GetBackupFolder(), Ext);
+
+	TestFalse(TEXT("short passphrase refused"), P->BackupToFolder(TEXT("court"), File, Note));
+	TestEqual(TEXT("nothing written on refusal"), CountBackups(), 0);
+
+	const FString Id1 = P->GetLocalId();
+	P->AddFriend(TEXT("Alice"), A, Note);
+	P->AddToCounter(TEXT("xp"), 40);
+	TestTrue(TEXT("first backup"), P->BackupToFolder(Pass, File, Note));
+	FString Content;
+	TestTrue(TEXT("backup file is encrypted"), FFileHelper::LoadFileToString(Content, *File) && Content.StartsWith(TEXT("RIXE2:")) && !Content.Contains(Id1));
+
+	P->AddFriend(TEXT("Bob"), B, Note);
+	P->AddToCounter(TEXT("xp"), 2);
+	TestTrue(TEXT("second backup from chat"), P->HandleChatCommand(FString::Printf(TEXT("/profil sauvegarder %s"), *Pass), Note));
+	TestEqual(TEXT("two backups (a backup in the same second gets a -2 suffix)"), CountBackups(), 2);
+
+	// Reset: local data gone, external backups kept.
+	P->HandleChatCommand(TEXT("/profil effacer confirmer"), Note);
+	TestTrue(TEXT("reset note mentions external backups"), Note.Contains(TEXT("dossier de sauvegarde")));
+	TestNotEqual(TEXT("new id after reset"), P->GetLocalId(), Id1);
+	TestTrue(TEXT("folder setting forgotten"), P->GetBackupFolder().IsEmpty());
+	TestEqual(TEXT("external backups kept"), CountBackups(), 2);
+
+	TestTrue(TEXT("folder chosen again"), P->SetBackupFolder(Ext, Note));
+	const FString IdAfterReset = P->GetLocalId();
+	TestFalse(TEXT("wrong passphrase refused"), P->RestoreFromBackup(TEXT("mauvaismdp"), FString(), Note));
+	TestEqual(TEXT("nothing changed on wrong passphrase"), P->GetLocalId(), IdAfterReset);
+
+	TestTrue(TEXT("restore newest from chat"), P->HandleChatCommand(FString::Printf(TEXT("/profil restaurer %s"), *Pass), Note));
+	TestEqual(TEXT("id restored"), P->GetLocalId(), Id1);
+	TestEqual(TEXT("newest backup has two friends"), P->GetFriendNames().Num(), 2);
+	TestEqual(TEXT("newest backup has xp 42"), P->GetCounter(TEXT("xp")), (int64)42);
+
+	TestTrue(TEXT("restore a named older file"), P->RestoreFromBackup(Pass, FPaths::GetCleanFilename(File), Note));
+	TestEqual(TEXT("older backup has one friend"), P->GetFriendNames().Num(), 1);
+	TestEqual(TEXT("older backup has xp 40"), P->GetCounter(TEXT("xp")), (int64)40);
+
+	FFileHelper::SaveStringToFile(TEXT("RIXE2:abc"), *FPaths::Combine(Ext, TEXT("broken.rixe")));
+	TestFalse(TEXT("damaged backup refused"), P->RestoreFromBackup(Pass, TEXT("broken.rixe"), Note));
+	TestEqual(TEXT("nothing changed on a damaged backup"), P->GetFriendNames().Num(), 1);
+	TestFalse(TEXT("missing file refused"), P->RestoreFromBackup(Pass, TEXT("absent.rixe"), Note));
+
+	TestTrue(TEXT("/profil dossier aucun forgets the folder"), P->HandleChatCommand(TEXT("/profil dossier aucun"), Note) && P->GetBackupFolder().IsEmpty());
+	TestEqual(TEXT("forgetting keeps the files"), CountBackups(), 2);
+
+	P->ResetAllData();
+	IFileManager::Get().DeleteDirectory(*FPaths::GetPath(Ext), false, true);
+	return true;
+}
+
 #endif
