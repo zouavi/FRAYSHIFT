@@ -2,6 +2,7 @@
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeEpicAccountSubsystem.h"
 #include "RixeInviteSubsystem.h"
+#include "RixeLocalProfileSubsystem.h"
 #include "RixePartySubsystem.h"
 #include "RixeMatchmakingSubsystem.h"
 #include "RixeOnlineSubsystem.h"
@@ -962,6 +963,10 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 	if (URixeMatchmakingSubsystem* MM = GetGameInstance()->GetSubsystem<URixeMatchmakingSubsystem>(); MM && MM->HandleChatCommand(Msg, OutNote))
 	{
 		return true;	// /jouer: public lobby prototype (phase 4)
+	}
+	if (URixeLocalProfileSubsystem* Profile = GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>(); Profile && Profile->HandleChatCommand(Msg, OutNote))
+	{
+		return true;	// /profil: local zero-data profile and friends list
 	}
 	if (URixePartySubsystem* Party = GetGameInstance()->GetSubsystem<URixePartySubsystem>(); Party && Party->HandleChatCommand(Msg, OutNote))
 	{
