@@ -1,5 +1,6 @@
 // RIXE zero-data profile (decision of 6 December 2026, DECISIONS_ZERO_DATA_2026-12-06.md).
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeSecureExport.h"
 
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
@@ -391,6 +392,32 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 			ImportCode(Rest.TrimStartAndEnd(), OutNote);
 		}
 	}
+	else if (Sub == TEXT("exporter-chiffre"))
+	{
+		// The passphrase is typed in the chat box of this PC only; nothing is sent to other players.
+		const FString Pass = Parts.Num() > 2 ? Parts[2] : FString();
+		const FString Code = ExportEncryptedCode(Pass);
+		if (Code.IsEmpty())
+		{
+			OutNote = FString::Printf(TEXT("Usage : /profil exporter-chiffre MOTDEPASSE (au moins %d caracteres, sans espace)."), RixeSecureExport::MinPassphraseLength);
+		}
+		else
+		{
+			FPlatformApplicationMisc::ClipboardCopy(*Code);
+			OutNote = TEXT("Code d'export chiffre copie dans le presse-papiers. Sans le mot de passe, il est illisible : ne le perdez pas, il n'existe aucune recuperation.");
+		}
+	}
+	else if (Sub == TEXT("importer-chiffre"))
+	{
+		if (Parts.Num() < 4)
+		{
+			OutNote = TEXT("Usage : /profil importer-chiffre MOTDEPASSE CODE (remplace votre identifiant et vos amis).");
+		}
+		else
+		{
+			ImportEncryptedCode(FString::Join(TArrayView<const FString>(Parts).RightChop(3), TEXT("")), Parts[2], OutNote);
+		}
+	}
 	else if (Sub == TEXT("effacer"))
 	{
 		if (Rest.ToLower() == TEXT("confirmer"))
@@ -405,7 +432,22 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	}
 	else
 	{
-		OutNote = TEXT("/profil code | ajouter NOM~CODE | retirer NOM | liste | exporter | importer CODE | effacer confirmer");
+		OutNote = TEXT("/profil code | ajouter NOM~CODE | retirer NOM | liste | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | effacer confirmer");
 	}
 	return true;
+}
+
+FString URixeLocalProfileSubsystem::ExportEncryptedCode(const FString& Passphrase) const
+{
+	return RixeSecureExport::Encrypt(ExportCode(), Passphrase);
+}
+
+bool URixeLocalProfileSubsystem::ImportEncryptedCode(const FString& Code, const FString& Passphrase, FString& OutNote)
+{
+	FString Plain;
+	if (!RixeSecureExport::Decrypt(Code, Passphrase, Plain, OutNote))
+	{
+		return false;
+	}
+	return ImportCode(Plain, OutNote);
 }
