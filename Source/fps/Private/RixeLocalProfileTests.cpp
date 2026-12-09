@@ -7,7 +7,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeCareerSave.h"
 #include "RixeSecureExport.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Engine/GameInstance.h"
 #include "UObject/Package.h"
 
@@ -175,6 +179,147 @@ bool FRixeSecureExportTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("id restored"), Prof->GetLocalId(), OwnId);
 	TestTrue(TEXT("friend restored"), Prof->IsFriendId(TEXT("0123456789abcdef0123456789abcdef")));
 	Prof->ResetAllData();
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeCareerSaveTest, "RIXE.LocalProfile.CareerSave",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeCareerSaveTest::RunTest(const FString& Parameters)
+{
+	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), TEXT("RixeCareerTest"));
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	const FString Main = FPaths::Combine(Dir, TEXT("Career.txt"));
+	const FString Bak = FPaths::Combine(Dir, TEXT("Career.bak"));
+	using ER = FRixeCareerSave::ELoadResult;
+	auto CorruptFiles = [&Dir]()
+	{
+		TArray<FString> Found;
+		IFileManager::Get().FindFiles(Found, *FPaths::Combine(Dir, TEXT("Career.corrupt-*.txt")), true, false);
+		return Found.Num();
+	};
+
+	FRixeCareerSave A;
+	TestEqual(TEXT("no file: new career"), (int32)A.Load(Dir), (int32)ER::NewCareer);
+	TestTrue(TEXT("add xp"), A.Add(TEXT("xp"), 150));
+	TestTrue(TEXT("add again"), A.Add(TEXT("xp"), 50));
+	TestEqual(TEXT("xp is 200"), A.Get(TEXT("xp")), (int64)200);
+	TestTrue(TEXT("second counter"), A.Add(TEXT("matches.played"), 1));
+	TestFalse(TEXT("space in a name refused"), A.Add(TEXT("bad name"), 1));
+	TestFalse(TEXT("tab in a name refused"), A.Add(TEXT("bad\tname"), 1));
+	TestFalse(TEXT("empty name refused"), A.Add(TEXT(""), 1));
+	TestFalse(TEXT("too long name refused"), A.Add(FString::ChrN(FRixeCareerSave::MaxNameLength + 1, TEXT('a')), 1));
+	A.Add(TEXT("xp"), -100000);
+	TestEqual(TEXT("never below zero"), A.Get(TEXT("xp")), (int64)0);
+	A.Add(TEXT("big"), FRixeCareerSave::MaxValue);
+	A.Add(TEXT("big"), 5);
+	TestEqual(TEXT("clamped at the maximum"), A.Get(TEXT("big")), FRixeCareerSave::MaxValue);
+	A.Add(TEXT("xp"), 200);
+	TestTrue(TEXT("save"), A.Save(Dir));
+	TestTrue(TEXT("Career.txt exists"), IFileManager::Get().FileExists(*Main));
+
+	FRixeCareerSave B;
+	TestEqual(TEXT("load back"), (int32)B.Load(Dir), (int32)ER::Loaded);
+	TestEqual(TEXT("xp survives"), B.Get(TEXT("xp")), (int64)200);
+	TestEqual(TEXT("big survives (18 digits)"), B.Get(TEXT("big")), FRixeCareerSave::MaxValue);
+	TestEqual(TEXT("matches survive"), B.Get(TEXT("matches.played")), (int64)1);
+
+	B.Add(TEXT("xp"), 25);
+	TestTrue(TEXT("second save"), B.Save(Dir));
+	TestTrue(TEXT("backup of the previous valid save exists"), IFileManager::Get().FileExists(*Bak));
+
+	// A write cut short: Career.txt damaged, Career.bak valid -> recovered, damaged file kept.
+	FString Text;
+	FFileHelper::LoadFileToString(Text, *Main);
+	FFileHelper::SaveStringToFile(Text.Left(Text.Len() / 2), *Main);
+	FRixeCareerSave C;
+	TestEqual(TEXT("truncated main recovered from backup"), (int32)C.Load(Dir), (int32)ER::RecoveredFromBackup);
+	TestEqual(TEXT("backup data is the previous save"), C.Get(TEXT("xp")), (int64)200);
+	TestEqual(TEXT("the damaged file was kept"), CorruptFiles(), 1);
+	FRixeCareerSave C2;
+	TestEqual(TEXT("recovered data was written back as the main file"), (int32)C2.Load(Dir), (int32)ER::Loaded);
+
+	// A hand edit without fixing the hash is detected.
+	FFileHelper::LoadFileToString(Text, *Main);
+	FFileHelper::SaveStringToFile(Text.Replace(TEXT("\t200\n"), TEXT("\t999\n")), *Main);
+	FRixeCareerSave D;
+	TestEqual(TEXT("edited main is not trusted"), (int32)D.Load(Dir), (int32)ER::RecoveredFromBackup);
+
+	// Both files damaged: start empty, never overwrite silently.
+	FFileHelper::SaveStringToFile(TEXT("garbage"), *Main);
+	FFileHelper::SaveStringToFile(TEXT("garbage"), *Bak);
+	FRixeCareerSave E;
+	TestEqual(TEXT("both damaged"), (int32)E.Load(Dir), (int32)ER::DamagedStartedEmpty);
+	TestEqual(TEXT("empty career"), E.Counters.Num(), 0);
+	TestTrue(TEXT("damaged copies are kept"), CorruptFiles() >= 2);
+	TestFalse(TEXT("the damaged main file was moved away"), IFileManager::Get().FileExists(*Main));
+
+	// A newer version is left alone.
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	const FString Newer = TEXT("RIXE-CAREER 2\nc\txp\t5\nfuture-field\nSHA256 0000\n");
+	FFileHelper::SaveStringToFile(Newer, *Main);
+	FRixeCareerSave F;
+	TestEqual(TEXT("newer version is read-only"), (int32)F.Load(Dir), (int32)ER::NewerVersionReadOnly);
+	TestFalse(TEXT("no add on a read-only career"), F.Add(TEXT("xp"), 1));
+	TestFalse(TEXT("no save on a read-only career"), F.Save(Dir));
+	FString After;
+	FFileHelper::LoadFileToString(After, *Main);
+	TestEqual(TEXT("newer file untouched"), After, Newer);
+	TestEqual(TEXT("nothing moved aside"), CorruptFiles(), 0);
+
+	// Limits and parser strictness.
+	FRixeCareerSave G;
+	for (int32 i = 0; i < FRixeCareerSave::MaxCounters; ++i)
+	{
+		G.Add(FString::Printf(TEXT("c%d"), i), 1);
+	}
+	TestFalse(TEXT("table full"), G.Add(TEXT("one-too-many"), 1));
+	TestTrue(TEXT("existing counter still updates when full"), G.Add(TEXT("c0"), 1));
+	TMap<FString, int64> Parsed;
+	int32 Version = 0;
+	TestTrue(TEXT("full table round trip"), FRixeCareerSave::Parse(FRixeCareerSave::Serialize(G.Counters), Parsed, Version));
+	TestEqual(TEXT("round trip size"), Parsed.Num(), FRixeCareerSave::MaxCounters);
+	TestFalse(TEXT("empty text"), FRixeCareerSave::Parse(TEXT(""), Parsed, Version));
+	TestFalse(TEXT("header only"), FRixeCareerSave::Parse(TEXT("RIXE-CAREER 1\n"), Parsed, Version));
+	int64 V = 0;
+	TestFalse(TEXT("negative value refused"), FRixeCareerSave::ParseValue(TEXT("-5"), V));
+	TestFalse(TEXT("decimal value refused"), FRixeCareerSave::ParseValue(TEXT("1.5"), V));
+	TestFalse(TEXT("exponent value refused"), FRixeCareerSave::ParseValue(TEXT("1e3"), V));
+	TestFalse(TEXT("19 digits refused"), FRixeCareerSave::ParseValue(TEXT("1000000000000000000"), V));
+	TestTrue(TEXT("plain digits"), FRixeCareerSave::ParseValue(TEXT("0042"), V) && V == 42);
+
+	// Through the profile: counters in the export code, friend names that look like career parts, reset.
+	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->ResetAllData();
+	const FString Id = TEXT("0123456789abcdef0123456789abcdef");
+	FString Note;
+	P->AddFriend(TEXT("#v1"), Id, Note);
+	TestTrue(TEXT("counter added"), P->AddToCounter(TEXT("xp"), 150));
+	TestFalse(TEXT("invalid counter name refused"), P->AddToCounter(TEXT("a;b"), 1));
+	const FString Export = P->ExportCode();
+	TestTrue(TEXT("export carries the career"), Export.Contains(TEXT(";#v1;#xp=150")));
+	P->ResetAllData();
+	TestEqual(TEXT("reset clears counters"), P->GetCounter(TEXT("xp")), (int64)0);
+	TestFalse(TEXT("reset removes Career.txt"), IFileManager::Get().FileExists(*FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("Career.txt"))));
+	TestTrue(TEXT("import"), P->ImportCode(Export, Note));
+	TestEqual(TEXT("import restores xp"), P->GetCounter(TEXT("xp")), (int64)150);
+	TestTrue(TEXT("a friend named like a career part survives"), P->GetFriendNames().Contains(TEXT("#v1")));
+	TestTrue(TEXT("import note mentions the progression"), Note.Contains(TEXT("Progression")));
+	P->AddToCounter(TEXT("kills"), 7);
+	TestTrue(TEXT("an old code without career keeps the counters"), P->ImportCode(FString::Printf(TEXT("RIXE1;%s"), *Id), Note));
+	TestEqual(TEXT("xp kept"), P->GetCounter(TEXT("xp")), (int64)150);
+	TestTrue(TEXT("a career code replaces the counters"), P->ImportCode(FString::Printf(TEXT("RIXE1;%s;#v1;#xp=5;#bad name=3;#neg=-4;#dec=1.5;#xp=9"), *Id), Note));
+	TestEqual(TEXT("first valid xp wins"), P->GetCounter(TEXT("xp")), (int64)5);
+	TestEqual(TEXT("replaced: kills gone"), P->GetCounter(TEXT("kills")), (int64)0);
+	TestEqual(TEXT("invalid tokens skipped"), P->GetCounterNames().Num(), 1);
+	P->HandleChatCommand(TEXT("/profil stats"), Note);
+	TestTrue(TEXT("stats command lists the counters"), Note.Contains(TEXT("xp=5")));
+	P->ResetAllData();
+	P->HandleChatCommand(TEXT("/profil stats"), Note);
+	TestTrue(TEXT("stats command with nothing saved"), Note.Contains(TEXT("Aucune")));
+
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
 	return true;
 }
 
