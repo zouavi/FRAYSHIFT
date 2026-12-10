@@ -17,6 +17,11 @@
 //                             (checks the server's name rules; NAME may contain ':', never ',').
 //   rixe.test.chat [delay] /cmd  runs a chat command (for example /epic, /amis) after the EOS login has finished
 //                             and delay more seconds, and logs the note the player would see.
+//   rixe.test.connecthost [R] [ADDRESS]  host, connection code (no EOS): reopens the current map as a listen server,
+//                             creates a code for ADDRESS (default 127.0.0.1) and writes it to rixe_code.txt;
+//                             with R > 0, revokes it R s later.
+//   rixe.test.connectjoin [S] player, connection code (no EOS): S s after the command, joins with the code of
+//                             rixe_code.txt and logs the message the player would see.
 #include "CoreMinimal.h"
 
 #if !UE_BUILD_SHIPPING
@@ -386,6 +391,81 @@ static void Report(const TArray<FString>& Args, UWorld* World)
 		return true;
 	}), Interval);
 }
+
+static void ConnectHost(const TArray<FString>& Args, UWorld* World)
+{
+	const double RevokeAfter = Args.Num() > 0 ? FCString::Atod(*Args[0]) : 0.0;
+	const FString Address = Args.Num() > 1 ? Args[1] : FString(TEXT("127.0.0.1"));
+	IFileManager::Get().Delete(*CodeFile(), false, false, true);
+	int32 Stage = 0;	// 0: open the listen server, 1: create the code, 2: wait before revoking
+	double CreatedAt = 0.0;
+	Every(World, [RevokeAfter, Address, Stage, CreatedAt](UGameInstance* GI) mutable
+	{
+		UWorld* W = GI->GetWorld();
+		URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>();
+		if (!W || !Codes || !W->HasBegunPlay())
+		{
+			return false;
+		}
+		if (Stage == 0)
+		{
+			GEngine->Exec(W, *FString::Printf(TEXT("open %s?listen"), *W->GetOutermost()->GetName()));
+			Stage = 1;
+			return false;
+		}
+		if (Stage == 1)
+		{
+			if (W->GetNetMode() != NM_ListenServer)
+			{
+				return false;
+			}
+			const bool bCreated = Codes->CreateConnectCode(30, URixePrivateCodeSubsystem::DefaultGuestSeats, Address);
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.connecthost: %s"), *Codes->GetLastMessage());
+			if (!bCreated)
+			{
+				return true;
+			}
+			FFileHelper::SaveStringToFile(Codes->GetConnectCode(), *CodeFile());
+			CreatedAt = FPlatformTime::Seconds();
+			Stage = 2;
+			return RevokeAfter <= 0.0;
+		}
+		if (FPlatformTime::Seconds() - CreatedAt < RevokeAfter)
+		{
+			return false;
+		}
+		Codes->RevokeConnectCode();
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.connecthost: code revoked"));
+		return true;
+	});
+}
+
+static void ConnectJoin(const TArray<FString>& Args, UWorld* World)
+{
+	const double Delay = Args.Num() > 0 ? FCString::Atod(*Args[0]) : 0.0;
+	const double Start = FPlatformTime::Seconds();
+	Every(World, [Delay, Start](UGameInstance* GI)
+	{
+		URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>();
+		FString Code;
+		if (!Codes || !GI->GetFirstLocalPlayerController() || FPlatformTime::Seconds() - Start < Delay
+			|| !FFileHelper::LoadFileToString(Code, *CodeFile()))
+		{
+			return false;
+		}
+		const bool bJoining = Codes->JoinConnectCode(Code);
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.connectjoin: %s (%s)"), bJoining ? TEXT("joining") : TEXT("refused"), *Codes->GetLastMessage());
+		return true;
+	});
+}
+
+static FAutoConsoleCommandWithWorldAndArgs ConnectHostCmd(TEXT("rixe.test.connecthost"),
+	TEXT("Test only: host, create a connection code and write it to Saved/Logs/rixe_code.txt. Args: [revoke after s] [address]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ConnectHost));
+
+static FAutoConsoleCommandWithWorldAndArgs ConnectJoinCmd(TEXT("rixe.test.connectjoin"),
+	TEXT("Test only: join with the connection code of Saved/Logs/rixe_code.txt. Args: [delay s]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ConnectJoin));
 
 static FAutoConsoleCommandWithWorldAndArgs ReportCmd(TEXT("rixe.test.report"),
 	TEXT("Test only: log the map, local pawn, team and on-screen widgets (host: all players) every S s. Args: [S]"),

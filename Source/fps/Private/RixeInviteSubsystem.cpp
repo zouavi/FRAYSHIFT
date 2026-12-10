@@ -222,7 +222,7 @@ bool URixeInviteSubsystem::InviteProductUsers(const TArray<FString>& ProductUser
 	}
 	if (Code.IsEmpty())
 	{
-		OutNote = TEXT("Cree un groupe (/groupe) ou heberge une partie avec un code (/code) avant d'inviter.");
+		OutNote = TEXT("Cree un groupe (/groupe) ou heberge une partie avec un code (/code eos) avant d'inviter.");
 		return false;
 	}
 	const double Now = FPlatformTime::Seconds();
