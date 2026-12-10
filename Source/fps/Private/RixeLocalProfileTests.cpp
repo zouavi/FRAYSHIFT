@@ -9,6 +9,8 @@
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeCareerSave.h"
 #include "RixeSecureExport.h"
+#include "RixeFriendsPanel.h"
+#include "InputCoreTypes.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -564,6 +566,41 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 	P->ResetAllData();
 	IFileManager::Get().DeleteDirectory(*Root, false, true);
 	IFileManager::Get().DeleteDirectory(*Ext, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFriendsPanelTest, "RIXE.LocalProfile.FriendsPanel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeFriendsPanelTest::RunTest(const FString& Parameters)
+{
+	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->ResetAllData();
+	const FString A = TEXT("0123456789abcdef0123456789abcdef");
+	int32 Closed = 0;
+	const TSharedRef<SRixeFriendsPanel> Panel = SNew(SRixeFriendsPanel)
+		.Profile(P)
+		.DisplayName(TEXT("Moi"))
+		.OnClose(FSimpleDelegate::CreateLambda([&Closed]() { ++Closed; }));
+
+	TestEqual(TEXT("empty list"), Panel->NumRows(), 0);
+	TestTrue(TEXT("add from a code"), Panel->SubmitCode(TEXT("  Alice~") + A + TEXT("  ")));
+	TestEqual(TEXT("one row"), Panel->NumRows(), 1);
+	TestTrue(TEXT("saved in the profile"), P->IsFriendId(A));
+	TestFalse(TEXT("invalid code refused"), Panel->SubmitCode(TEXT("nimporte quoi")));
+	TestFalse(TEXT("a reason is shown"), Panel->GetStatus().IsEmpty());
+	TestFalse(TEXT("empty code refused"), Panel->SubmitCode(TEXT("   ")));
+	TestFalse(TEXT("own code refused"), Panel->SubmitCode(P->MakeFriendCode(TEXT("Moi"))));
+	TestFalse(TEXT("the status never shows the own id"), Panel->GetStatus().Contains(P->GetLocalId()));
+	Panel->SubmitCode(TEXT("Alice~") + A);
+	TestEqual(TEXT("same code twice stays one row"), Panel->NumRows(), 1);
+	Panel->RemoveById(A);
+	TestEqual(TEXT("row removed"), Panel->NumRows(), 0);
+	TestFalse(TEXT("friend removed from the profile"), P->IsFriendId(A));
+	Panel->OnPreviewKeyDown(FGeometry(), FKeyEvent(EKeys::Escape, FModifierKeysState(), 0, false, 0, 0));
+	TestEqual(TEXT("Escape closes"), Closed, 1);
+
+	P->ResetAllData();
 	return true;
 }
 

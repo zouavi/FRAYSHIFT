@@ -23,6 +23,7 @@ public class fps : ModuleRules
 			"EngineSettings",
 			"ApplicationCore", // clipboard for /code copy
 			"UMG", "Slate", "SlateCore", // customisable crosshair overlay
+			"InputCore", // Escape key of the friends screen
 		});
 	}
 }
