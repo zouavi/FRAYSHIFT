@@ -7,6 +7,8 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeLocalProfileSubsystem.generated.h"
 
+class SRixeFriendsPanel;
+
 /**
  * Local-only profile (no account, no server, no third-party service):
  * - Random identity: a GUID created at first launch and saved on this PC. It is not derived from the
@@ -52,6 +54,16 @@ public:
 	/** Friend display names, in the order they were added. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	TArray<FString> GetFriendNames() const;
+
+	/** Friends as (display name, id), in the order they were added. For the friends screen, which never shows the id. */
+	TArray<TPair<FString, FString>> GetFriendEntries() const;
+
+	/** Opens the friends screen on the local player's view and gives it mouse and keyboard (chat: /profil menu). */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	void OpenFriendsPanel();
+
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	void CloseFriendsPanel();
 
 	/** One text code with the own id and the friends, to import on another PC. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
@@ -152,6 +164,7 @@ private:
 	void FinishPendingLogCleanup();
 	FString SavedRoot() const;
 
+	TSharedPtr<SRixeFriendsPanel> FriendsPanel;
 	FRixeCareerSave Career;
 	FString SavedRootOverride;
 	FString BackupFolder;	// empty: none chosen

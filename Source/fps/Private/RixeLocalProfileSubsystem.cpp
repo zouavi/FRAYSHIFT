@@ -15,6 +15,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
+#include "TimerManager.h"
 #include "GameFramework/GameUserSettings.h"
 #include "RixeCrosshair.h"
 #include "RixeSafetySubsystem.h"
@@ -99,6 +100,7 @@ void URixeLocalProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection
 
 void URixeLocalProfileSubsystem::Deinitialize()
 {
+	CloseFriendsPanel();
 	Super::Deinitialize();
 }
 
@@ -355,6 +357,16 @@ bool URixeLocalProfileSubsystem::IsFriendId(const FString& FriendId) const
 	return false;
 }
 
+TArray<TPair<FString, FString>> URixeLocalProfileSubsystem::GetFriendEntries() const
+{
+	TArray<TPair<FString, FString>> Entries;
+	for (const FFriend& F : Friends)
+	{
+		Entries.Emplace(F.Name, F.Id);
+	}
+	return Entries;
+}
+
 TArray<FString> URixeLocalProfileSubsystem::GetFriendNames() const
 {
 	TArray<FString> Names;
@@ -491,6 +503,15 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		FPlatformApplicationMisc::ClipboardCopy(*Code);
 		OutNote = FString::Printf(TEXT("Code ami copie dans le presse-papiers : %s"), *Code);
 	}
+	else if (Sub == TEXT("menu"))
+	{
+		// Next tick: the chat box gives the input back to the game right after this call.
+		if (UGameInstance* GI = GetGameInstance())
+		{
+			GI->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateUObject(this, &URixeLocalProfileSubsystem::OpenFriendsPanel));
+		}
+		OutNote = TEXT("Ecran Amis ouvert (Echap pour fermer).");
+	}
 	else if (Sub == TEXT("ajouter"))
 	{
 		if (Rest.IsEmpty())
@@ -611,7 +632,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	}
 	else
 	{
-		OutNote = TEXT("/profil code | ajouter NOM~CODE | retirer NOM | liste | stats | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | dossier CHEMIN | sauvegarder MOTDEPASSE | restaurer MOTDEPASSE [FICHIER] | effacer confirmer");
+		OutNote = TEXT("/profil menu | code | ajouter NOM~CODE | retirer NOM | liste | stats | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | dossier CHEMIN | sauvegarder MOTDEPASSE | restaurer MOTDEPASSE [FICHIER] | effacer confirmer");
 	}
 	return true;
 }
