@@ -1,6 +1,6 @@
 # FRAYSHIFT — development roadmap
 
-**Last checked: 6 December 2026.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md).
+**Last checked: 11 December 2026.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md).
 
 FRAYSHIFT is a free team-based arena FPS. All official content and updates are free. The approved online direction is local-first and service-free: no publisher-operated player accounts, game servers, matchmaking, relays, cloud saves, player databases or telemetry. Players and communities operate any servers they choose to use. See [DECISIONS_ZERO_DATA_2026-12-06.md](DECISIONS_ZERO_DATA_2026-12-06.md).
 
@@ -11,20 +11,20 @@ The free, non-commercial Windows test build was published on 1 December 2026 as 
 
 ## Mandatory development sequence
 
-| Phase | Deliverable | Status as of 6 Dec 2026 |
+| Phase | Deliverable | Status as of 11 Dec 2026 |
 |---|---|---|
 | 0 | Repository safeguards and verified baseline | Accepted by the owner |
 | 1 | First playable Windows loop: one pilot map, one simple mode, bots | Accepted by the owner |
 | 2 | Combat authority and network foundations; test direct connectivity across separate PCs/networks | In progress; not formally validated |
-| 3 | Local pseudonymous profile, local friends/friend codes, manual connection invitations; remove legacy EOS services | Local profile foundation added in PR #182; not end-to-end validated; EOS code still present |
+| 3 | Local pseudonymous profile, local friends/friend codes, manual connection invitations; remove legacy EOS services | Profile, friends screen, temporary connection code and pause-menu buttons added (PRs #182, #187, #195-#198) and checked on one PC only; not validated; EOS code still present |
 | 4 | Player-hosted listen servers and community-hosted dedicated servers; manual server/connection codes; no central matchmaking | Not validated; no dedicated-server package verified |
-| 5 | Local persistent progression, complete export/import, encrypted player-controlled backup and restore | Not started; progression persistence not implemented |
+| 5 | Local persistent progression, complete export/import, encrypted player-controlled backup and restore | Infrastructure only, not validated: encrypted export/import, backup folder, versioned career save, full local reset (PRs #190-#194); nothing in the game feeds the career save; no restore tested on a second PC |
 | 6 | Quality, privacy/security checks, performance and alpha preparation | Not started |
 | 7 | Complete PC Windows version, formally validated | Not started |
 | 8 | Steam Deck compatibility after phase 7 | Not started |
 | 9 | Console ports, long term and subject to separate approvals | Not started |
 
-**Only phases 0 and 1 are formally validated.** The local profile subsystem was added to the source tree on 6 December 2026, but the complete player-facing workflow, progression, cross-device restore and online friend invitation flow have not been verified. Legacy EOS code is still in `main`; it is not the approved future architecture and must not be enabled in a future public build.
+**Only phases 0 and 1 are formally validated.** Since 6 December 2026 the local profile, friends screen, temporary connection code, encrypted export/import, backup folder, career save and full local reset were added and checked by automated tests and local runs on one PC (evidence and limits: SUIVI entries 80-91). Connections between two machines, cross-device restore, progression rules and the removal of the legacy EOS code have not been verified. Legacy EOS code is still in `main`; it is not the approved future architecture and must not be enabled in a future public build.
 
 ## Required order and gates
 

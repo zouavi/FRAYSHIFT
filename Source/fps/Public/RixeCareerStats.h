@@ -1,0 +1,72 @@
+// RIXE phase 5 (spec 18, "Progression locale"): feeds the local career save with simple personal statistics.
+// Everything stays on this PC (Career.txt); nothing is sent anywhere. Statistics, not rewards: no XP or unlock rule.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Containers/Ticker.h"
+#include "RixeCareerStats.generated.h"
+
+class URixeLocalProfileSubsystem;
+class APawn;
+
+/** Counter names written to the career save. */
+namespace RixeCareerCounters
+{
+	extern const TCHAR* const MatchesPlayed;	// matches that ended while this player was in them
+	extern const TCHAR* const Wins;
+	extern const TCHAR* const Losses;
+	extern const TCHAR* const Draws;
+	extern const TCHAR* const Deaths;			// deaths of this player's own pawn
+}
+
+/**
+ * Pure rules (no world, no UObject), so they can be unit tested. One instance follows one match (one GameState).
+ * Match result values: WinningTeam 0 = running, 1 = red wins, 2 = blue wins, 3 = draw. Pawn team byte: 0 red, 1 blue.
+ */
+struct FRixeCareerStatsTracker
+{
+	/**
+	 * One observation of the local player. PawnKey 0 = no pawn. Team < 0 = unknown. bHpKnown false = the pawn has no
+	 * readable health. Appends the counters to add (each at most once per match or per pawn).
+	 */
+	void Observe(int32 WinningTeam, uint32 PawnKey, int32 Team, bool bHpKnown, double Hp, TArray<FString>& OutCounters);
+
+	/** Forget the match (new GameState). */
+	void Reset() { *this = FRixeCareerStatsTracker(); }
+
+	/** "wins", "losses" or "draws" for a finished match, empty while it runs or when the team is unknown. */
+	static FString ResultCounter(int32 WinningTeam, int32 LocalTeam);
+
+private:
+	bool bParticipated = false;		// had a pawn while the match was running
+	int32 LastTeam = -1;			// last known team of the local pawn
+	bool bMatchCounted = false;
+	uint32 TrackedPawn = 0;
+	bool bAliveSeen = false;		// the tracked pawn was seen with health above 0 (a fresh pawn can read 0 before it is set up)
+	bool bDeathCounted = false;
+};
+
+/**
+ * Watches the local player's own pawn and the match result on this machine and adds them to the career save
+ * (URixeLocalProfileSubsystem). A death is counted on the machine of the player who dies; a match is counted when it
+ * ends while the player was in it (leaving before the end counts nothing). Kills are not counted yet: the game does
+ * not record who killed whom (BP_ShooterCharacter keeps only team scores). Dedicated servers have no local player.
+ */
+UCLASS()
+class FPS_API URixeCareerStatsSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+private:
+	bool Tick(float DeltaTime);
+
+	FTSTicker::FDelegateHandle TickHandle;
+	FRixeCareerStatsTracker Tracker;
+	TWeakObjectPtr<AActor> TrackedGameState;
+	TWeakObjectPtr<const APawn> LastPawn;
+};
