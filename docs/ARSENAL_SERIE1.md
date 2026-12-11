@@ -109,3 +109,15 @@ version as documented there. Configuration: base weapon, no attachment, multipla
    value today.
 5. **Reserve ammo** (30+90 / 30+240) does not exist in RIXE.
 6. **Projectile speed and sprint-out**: not in the source; keep the RIXE AR values (38,000 cm/s, 0.25 s)?
+
+### Owner decisions of 11 Dec 2026 (answers to the gaps above)
+
+1. Extend the weapon system to respect the reference exactly: step damage bands (40 / 33 / 24 at 29 m and
+   56 m) and per-trigger-pull fast first two rounds (937 RPM, then 625 RPM), server side, reusable by later
+   weapons; multi-client test.
+2. Head multiplier: **1.2**.
+3. Recoil and spread: **qualitative profile** (first two shots very low recoil, then low-medium, symmetric
+   horizontal), tuned and checked in game.
+4. Reload: **2.39 s tactical, 3.12 s empty** (adds the tactical / empty distinction).
+5. and 6. not decided: reserve ammo stays unmodelled; projectile speed and sprint-out keep the RIXE AR values
+   until the owner says otherwise (recorded as deviations).
