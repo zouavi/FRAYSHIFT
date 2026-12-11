@@ -597,8 +597,8 @@ void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
 		return;
 	}
-	UE_LOG(LogRixeGraphics, Log, TEXT("Graphics: %s (%s)"), *FRixeGraphicsRules::DisplayName(State.Preset),
-		bLoaded ? TEXT("saved choice") : TEXT("first start, default preset"));
+	UE_LOG(LogRixeGraphics, Log, TEXT("Graphics: %s (%s), %d saved configuration(s)"), *GetActive().DisplayName,
+		bLoaded ? TEXT("saved choice") : TEXT("first start, default preset"), State.CustomConfigs.Num());
 	ApplyAndSave();
 }
 
@@ -778,6 +778,7 @@ bool URixeGraphicsSubsystem::RenameCustomConfig(const FString& OldName, const FS
 		return false;
 	}
 	State.Save(StatePath());
+	RefreshMenuLabel();
 	return true;
 }
 
@@ -788,6 +789,7 @@ bool URixeGraphicsSubsystem::DeleteCustomConfig(const FString& Name)
 		return false;
 	}
 	State.Save(StatePath());
+	RefreshMenuLabel();
 	return true;
 }
 

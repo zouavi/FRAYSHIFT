@@ -2559,7 +2559,22 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Next verifiable action:** owner opens the menu (Échap or M) → Graphismes → Préréglage, tries each preset and a saved Personnalisé configuration; then the multi-GPU validation of spec 30.8.
 
-## 101. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
+## 101. Graphics screen made clearer, verified with real clicks (11 December 2026)
+
+**Scope:** spec 30.1 / 30.8 (player-facing clarity of the presets and Personnalisé). Owner request of 11 Dec 2026: "vérifie tout pour moi et dans les paramètres graphiques, il faut que tout soit clair. Et au niveau de l'organisation aussi".
+
+**Change:** the graphics screen is reorganised in numbered sections (active-setting banner; 1. Préréglages with a one-line description each and ✓ on the active one; 2. Personnalisé with options grouped Image / Lumière et ombres / Détails / Effets, columns Option / Votre choix / Actif, tooltip per option, pending changes in orange, "Appliquer mes réglages" and new "Annuler les changements"; 3. Mes configurations; 4. Ce PC with adapted options shown as level names). The panel's anti-aliasing entry is renamed "Qualité de l'anticrénelage" (the method stays in the menu). Menu row renamed "Qualité graphique", button `<active>  ›  modifier`. Fixes found while testing: the menu button kept the old name after a rename or delete; the Apply button was enabled after a −/+ click that changed nothing (floor reached). Start log now names the active configuration and the number saved. `UNREAL.md` graphics section rewritten as a structured description.
+
+**Evidence:** UE 5.8, Windows 10, GTX 1070, build, tests and clicks on `0f42394` + this change, then rebased on `117c1cd` (adds only a CI script fix).
+- `Build.bat fpsEditor Win64 Development`: succeeded. `Automation RunTests RIXE`: 23/23 success. `CompileAllBlueprints`: 0 errors, 0 warnings, 0 failed to load.
+- Real mouse and keyboard in a rendered `-game` window (1280x720, `Lvl_RixeRange`, Windows desktop control): M opens the menu → GRAPHISMES shows "Qualité graphique [Ultra › modifier]" and no 4-level row → click opens the screen → click Équilibré (applied, ✓ moved) → Ombres − (orange "Moyen", tooltip shown) → "Appliquer mes réglages" (Actif Ombres = Moyen; log `Applied Personnalisé ... Shadows=1`) → type "Tournoi", save (log `Applied Personnalisé : Tournoi`) → rename to "LAN" (message « Tournoi » renommée en « LAN ») → Escape back to the menu → QUITTER. Restart: log `Graphics: Personnalisé : LAN (saved choice), 1 saved configuration(s)` and the same values (persistence). Menu shows "Personnalisé : LAN › modifier" → screen → Ultra performance (all values Bas/Moyen, 75 %) → Supprimer LAN ("Aucune configuration enregistrée") → Effets − stays at Moyen (floor) → Fermer → Escape → game view without shadows → QUITTER.
+- The two fixes above were rebuilt and re-tested by the automation suite, not again by hand.
+
+**Not run / not verified:** gamepad navigation; packaged build; other GPUs (AMD, Intel) and resolutions above 720p for the screen layout; a full match with each preset.
+
+**Next verifiable action:** owner tries the screen (M → GRAPHISMES → Qualité graphique) and says what is still unclear.
+
+## 102. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
 
 **Scope:** owner request of 11 Dec 2026 ("crée les armes dites dans le GitHub, maximum 10, avec Blender"): spec 71.3 first series (8) plus the first two of the next series. Gameplay references only (spec 71.1); every design and name is original RIXE. Sheet: `docs/ARSENAL_SERIE1.md`.
 

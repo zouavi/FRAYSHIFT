@@ -173,7 +173,7 @@ def validate_web_prototype_syntax() -> None:
 
     # The old browser prototype also contains inline scripts in its HTML demo.
     # Check JavaScript script blocks while skipping external scripts and data blocks.
-    script_pattern = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL)
+    script_pattern = re.compile(r"<script\b([^>]*)>(.*?)</script[^>]*>", re.IGNORECASE | re.DOTALL)
     for html_path in sorted((ROOT / "prototype-web").glob("*.html")):
         try:
             html_source = html_path.read_text(encoding="utf-8")
