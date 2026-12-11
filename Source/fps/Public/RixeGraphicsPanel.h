@@ -27,6 +27,9 @@ public:
 	void Step(int32 Group, int32 Delta);	// Group 0-10: scalability groups, 11: resolution scale
 	void ApplyDraft();
 	void CancelDraft();
+	/** Default view: the six presets and "Personnaliser"; custom view: every option. */
+	void ShowCustom(bool bShow);
+	bool IsShowingCustom() const { return bShowCustom; }
 	void SaveDraft(const FString& Name);
 	void LoadConfig(const FString& Name);
 	void RenameConfig(const FString& OldName, const FString& NewName);
@@ -39,6 +42,8 @@ public:
 	/** Player-facing names. */
 	static FText GroupName(int32 Group);
 	static FText LevelName(int32 Level);
+	/** Text of a group (level name), the resolution (percent) or ray tracing (on/off). */
+	static FText ValueText(const FRixeGraphicsValues& Values, int32 Group);
 	static FText GroupHelp(int32 Group);
 	static FText PresetHelp(ERixeGraphicsPreset Preset);
 
@@ -52,6 +57,7 @@ private:
 	FSimpleDelegate OnClose;
 	FRixeGraphicsValues Draft;
 	bool bDraftDirty = false;
+	bool bShowCustom = false;
 	FString Status;
 	TSharedPtr<SVerticalBox> Body;
 	TSharedPtr<SEditableTextBox> NameBox;

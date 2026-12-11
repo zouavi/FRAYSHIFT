@@ -30,14 +30,15 @@ bool FRixeGraphicsValues::operator==(const FRixeGraphicsValues& O) const
 	return ViewDistance == O.ViewDistance && AntiAliasing == O.AntiAliasing && Shadows == O.Shadows
 		&& GlobalIllumination == O.GlobalIllumination && Reflections == O.Reflections && PostProcess == O.PostProcess
 		&& Textures == O.Textures && Effects == O.Effects && Foliage == O.Foliage && Shading == O.Shading
-		&& Landscape == O.Landscape && FMath::IsNearlyEqual(ResolutionScale, O.ResolutionScale, 0.01f);
+		&& Landscape == O.Landscape && FMath::IsNearlyEqual(ResolutionScale, O.ResolutionScale, 0.01f)
+		&& bHardwareRayTracing == O.bHardwareRayTracing;
 }
 
 FString FRixeGraphicsValues::ToString() const
 {
-	return FString::Printf(TEXT("ViewDistance=%d AntiAliasing=%d Shadows=%d GI=%d Reflections=%d PostProcess=%d Textures=%d Effects=%d Foliage=%d Shading=%d Landscape=%d ResolutionScale=%.0f%%"),
+	return FString::Printf(TEXT("ViewDistance=%d AntiAliasing=%d Shadows=%d GI=%d Reflections=%d PostProcess=%d Textures=%d Effects=%d Foliage=%d Shading=%d Landscape=%d ResolutionScale=%.0f%% HardwareRayTracing=%d"),
 		ViewDistance, AntiAliasing, Shadows, GlobalIllumination, Reflections, PostProcess, Textures, Effects, Foliage,
-		Shading, Landscape, ResolutionScale);
+		Shading, Landscape, ResolutionScale, bHardwareRayTracing ? 1 : 0);
 }
 
 namespace
@@ -96,6 +97,7 @@ namespace
 			O->SetNumberField(G.Name, V.*G.Field);
 		}
 		O->SetNumberField(TEXT("ResolutionScale"), V.ResolutionScale);
+		O->SetBoolField(TEXT("HardwareRayTracing"), V.bHardwareRayTracing);
 		return O;
 	}
 
@@ -121,6 +123,7 @@ namespace
 			return false;
 		}
 		V.ResolutionScale = static_cast<float>(Res);
+		O->TryGetBoolField(TEXT("HardwareRayTracing"), V.bHardwareRayTracing);	// absent in files written before 12 Dec 2026
 		Out = V;
 		return true;
 	}
@@ -154,7 +157,14 @@ FRixeGraphicsValues FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset Preset)
 	case ERixeGraphicsPreset::Performance:      return MakeGfx(1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 90.f);
 	case ERixeGraphicsPreset::High:             return MakeGfx(3, 3, 3, 2, 2, 3, 3, 3, 3, 3, 3, 100.f);
 	case ERixeGraphicsPreset::VeryHigh:         return MakeGfx(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 100.f);
-	case ERixeGraphicsPreset::Ultra:            return MakeGfx(4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 100.f);
+	// Ultra is the best the game can render, not tuned to one PC: every group at Cinematic, native resolution and
+	// Lumen with hardware ray tracing; Resolve replaces only what this PC cannot run, and says so.
+	case ERixeGraphicsPreset::Ultra:
+	{
+		FRixeGraphicsValues V = MakeGfx(4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 100.f);
+		V.bHardwareRayTracing = true;
+		return V;
+	}
 	case ERixeGraphicsPreset::Balanced:
 	default:                                    return MakeGfx(2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 100.f);
 	}
@@ -181,7 +191,7 @@ int32 FRixeGraphicsRules::GroupIndex(const FString& Option)
 			return I;
 		}
 	}
-	return Option == TEXT("ResolutionScale") ? NumGroups : INDEX_NONE;
+	return Option == TEXT("ResolutionScale") ? NumGroups : Option == TEXT("HardwareRayTracing") ? RayTracingIndex : INDEX_NONE;
 }
 
 FString FRixeGraphicsRules::DisplayName(ERixeGraphicsPreset Preset)
@@ -291,11 +301,13 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 			V.Reflections = 1;
 		}
 	}
-	else if (!Caps.bHardwareRayTracing && V.GlobalIllumination >= 3)
+	if (V.bHardwareRayTracing && !(Caps.bHardwareRayTracing && Caps.bLumen && (V.GlobalIllumination > 0 || V.Reflections > 1)))
 	{
-		// GI 3+ allows hardware ray-traced hit lighting; without ray tracing the engine keeps software Lumen.
-		AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen avec ray tracing mat\u00E9riel"), TEXT("Lumen logiciel"),
-			TEXT("Ray tracing mat\u00E9riel d\u00E9sactiv\u00E9 dans cette version ou non pris en charge"));
+		AddGfxFallback(OutFallbacks, TEXT("HardwareRayTracing"), TEXT("Lumen avec ray tracing mat\u00E9riel"),
+			Caps.bLumen && (V.GlobalIllumination > 0 || V.Reflections > 1) ? TEXT("Lumen logiciel") : TEXT("D\u00E9sactiv\u00E9"),
+			!Caps.bHardwareRayTracing ? TEXT("Carte graphique sans ray tracing mat\u00E9riel (DXR) ou pilote trop ancien")
+				: TEXT("Inutile sans \u00E9clairage global ni reflets Lumen"));
+		V.bHardwareRayTracing = false;
 	}
 
 	if (!Caps.bVirtualShadowMaps && V.Shadows >= 2)
@@ -340,7 +352,8 @@ FRixeGraphicsCaps FRixeGraphicsCaps::Detect()
 	static const auto* GIMethod = IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.DynamicGlobalIlluminationMethod"));
 	C.bLumen = DoesPlatformSupportLumenGI(GMaxRHIShaderPlatform) && GIMethod && GIMethod->GetValueOnAnyThread() == 1;
 	C.bVirtualShadowMaps = DoesPlatformSupportVirtualShadowMaps(GMaxRHIShaderPlatform);
-	C.bHardwareRayTracing = IsRayTracingEnabled();
+	// Project and GPU allow it (r.RayTracing + r.RayTracing.EnableOnDemand, DXR); switched on per preset at runtime.
+	C.bHardwareRayTracing = GIsRHIInitialized && IsRayTracingAllowed();
 	return C;
 }
 
@@ -631,6 +644,34 @@ namespace
 	}
 }
 
+namespace
+{
+	// Ray tracing runs only while a setting asks for it: r.RayTracing.Enable (needs r.RayTracing.EnableOnDemand)
+	// and Lumen's hardware path. Set by code, above the ini and scalability values.
+	void ApplyRayTracing(bool bOn)
+	{
+		for (const TCHAR* Name : { TEXT("r.RayTracing.Enable"), TEXT("r.Lumen.HardwareRayTracing") })
+		{
+			if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+			{
+				if (CVar->GetInt() != (bOn ? 1 : 0))
+				{
+					CVar->Set(bOn ? 1 : 0, ECVF_SetByCode);
+				}
+			}
+		}
+		// Ultra-of-Ultra: with hardware ray tracing, light every ray hit (GI and reflections) instead of reading the
+		// Lumen surface cache. Highest quality the engine offers, and the most expensive.
+		if (IConsoleVariable* Mode = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing.LightingMode")))
+		{
+			if (Mode->GetInt() != (bOn ? 1 : 0))
+			{
+				Mode->Set(bOn ? 1 : 0, ECVF_SetByCode);
+			}
+		}
+	}
+}
+
 void URixeGraphicsSubsystem::Deinitialize()
 {
 	CloseGraphicsPanel();
@@ -690,6 +731,7 @@ void URixeGraphicsSubsystem::ApplyAndSave()
 		}
 	}
 	SyncLumenOverrides(Applied);
+	ApplyRayTracing(Applied.bHardwareRayTracing);
 	RefreshMenuLabel();
 	if (!State.Save(StatePath()))
 	{
@@ -824,6 +866,10 @@ namespace
 		const IConsoleVariable* LumenRefl = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
 		UE_LOG(LogRixeGraphics, Display, TEXT("  cvars:     r.Lumen.DiffuseIndirect.Allow=%d r.Lumen.Reflections.Allow=%d"),
 			LumenGI ? LumenGI->GetInt() : -1, LumenRefl ? LumenRefl->GetInt() : -1);
+		const IConsoleVariable* RTEnable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Enable"));
+		const IConsoleVariable* LumenHWRT = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"));
+		UE_LOG(LogRixeGraphics, Display, TEXT("  ray tracing: r.RayTracing.Enable=%d r.Lumen.HardwareRayTracing=%d IsRayTracingEnabled=%d"),
+			RTEnable ? RTEnable->GetInt() : -1, LumenHWRT ? LumenHWRT->GetInt() : -1, IsRayTracingEnabled() ? 1 : 0);
 		UE_LOG(LogRixeGraphics, Display, TEXT("  support: MaxLevel=%d Lumen=%d VirtualShadowMaps=%d HardwareRayTracing=%d"),
 			A.Caps.MaxLevel, A.Caps.bLumen, A.Caps.bVirtualShadowMaps, A.Caps.bHardwareRayTracing);
 		for (const FRixeGraphicsFallback& F : A.Fallbacks)
