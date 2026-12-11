@@ -19,6 +19,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "RixeCrosshair.h"
 #include "RixeSafetySubsystem.h"
+#include "RixeGraphicsPresets.h"
 
 namespace
 {
@@ -931,6 +932,10 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 			if (URixeSafetySubsystem* Safety = GI->GetSubsystem<URixeSafetySubsystem>())
 			{
 				Safety->ReloadFromDisk();
+			}
+			if (URixeGraphicsSubsystem* Graphics = GI->GetSubsystem<URixeGraphicsSubsystem>())
+			{
+				Graphics->ResetToFirstInstall();	// graphics.json was deleted with Saved/RixeLocal: back to Equilibre
 			}
 			for (ULocalPlayer* LP : GI->GetLocalPlayers())
 			{
