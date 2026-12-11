@@ -2396,4 +2396,8 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Packaged build:** `RunUAT BuildCookRun -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive`: `BUILD SUCCESSFUL`, cook 0 errors / 0 warnings, 1.1 GB, `D:\RIXE_Builds\dev-2684e9e` (local only, not distributed). Three packaged processes on one PC over 127.0.0.1 (`-nullrhi`): a host, a join with a connection code and a direct IP join; 3 players for over 3 minutes. The host received random player ids and the PC name is in no login line or match report. This is the case that matters for entry 88: outside the editor the engine's own id is the permanent `<PC name>-<Windows login id>`. No Blueprint runtime error, `Accessed None` or fatal error.
 
-**Not run / not verified:** two machines (LAN, Internet, firewall, port forwarding); the packaged build with a window and real input; a match ending and restarting with a code-joined player (the match did not end during the run); Shipping configuration.
+**Match restart:** same packaged build, host with 60 s matches (`rixe.match.TimeLimit 60`). A player joined with the code, the match ended and restarted (the host loaded a new world), the player stayed connected, and a second player then joined with the same code (3 players). No refusal, no Blueprint runtime error.
+
+**Not run / not verified:** two machines (LAN, Internet, firewall, port forwarding); the packaged build with a window and real input; reconnection after a dropped connection; Shipping configuration.
+
+**Next verifiable action for phase 3:** host on one PC and join with the code from a second PC (same network first, then over the Internet with UDP port 7777 forwarded).
