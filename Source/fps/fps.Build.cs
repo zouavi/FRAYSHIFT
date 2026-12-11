@@ -24,6 +24,7 @@ public class fps : ModuleRules
 			"ApplicationCore", // clipboard for /code copy
 			"UMG", "Slate", "SlateCore", // customisable crosshair overlay
 			"InputCore", // Escape key of the friends screen
+			"Json", "RenderCore", "RHI", // graphics presets: settings file, Lumen / shadow support checks
 		});
 	}
 }
