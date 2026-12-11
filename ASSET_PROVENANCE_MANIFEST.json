@@ -3,7 +3,7 @@
   "generated_from_ref": "main",
   "generated_from_commit": "602259c89b8e846a689071608b50ada5458ac05d",
   "inventory_verified_against_commit": "5ee68118187b8684e2f7f545b0b51792ca14d1e7",
-  "asset_count": 547,
+  "asset_count": 548,
   "policy": "Inventory and file-level classification only. Each current entry records source evidence, rights holder, licence and a redistribution category. The 471 EPIC_EULA_TERMS_ONLY entries remain governed by Epic's applicable terms; the 76 RIXE_LICENCE entries are limited to the individually classified RIXE originals (31 PolyForm Noncommercial software assets and 45 CC BY-NC artwork/map assets). This manifest is not legal advice or blanket release clearance. Review the applicable terms, third-party notices and packaged-build requirements before each release; audit every new or changed asset before redistribution.",
   "assets": [
     {
@@ -2127,6 +2127,17 @@
       "redistribution": "RIXE_LICENCE",
       "notes": "Original RIXE asset, licence assigned by the owner on 1 Dec 2026 (see clearance). Engine and Epic Example content it references keeps Epic's terms.",
       "clearance": "Owner decision of 1 December 2026 (licence resolution, PRIORITY_LICENCE_RESOLUTION_2026-11-29.md): authored only by the owner account and Claude Code sessions for the owner; references only /Engine/, Epic template and /Game/Rixe/ packages, which keep their own terms. Software (Blueprint/input logic): PolyForm Noncommercial 1.0.0."
+    },
+    {
+      "path": "Content/Rixe/Maps/Lvl_RixeDepot.umap",
+      "git_blob_sha": "94abcc2a7ec7b72087e2c65931dbeb07d40fd15c",
+      "bytes": 109940,
+      "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
+      "source_evidence": "Generated on 2026-12-11 by Tools/rixe_mapgen.py (in the repository) in a Claude Code session for the owner. The script places only /Engine/BasicShapes/Cube, engine actors (lights, sky, fog, PlayerStart, navigation) and /Game/Rixe/ materials and Blueprints (MI_Rixe_*, BP_RixeMatchRules, BP_RixeBotDirector); no Epic Example, Fab or third-party path.",
+      "rights_holder": "RIXE rights holder (project owner)",
+      "license": "UNASSIGNED_PENDING_VERIFICATION",
+      "redistribution": "BLOCKED_PENDING_VERIFICATION",
+      "notes": "Original RIXE greybox team deathmatch map (owner request of 11 Dec 2026). Proposed classification, same as Lvl_RixeRange: RIXE_ORIGINAL_OWNER_APPROVED / CC_BY_NC_4_0; not applied until the owner decides. Engine content it references keeps Epic's terms."
     },
     {
       "path": "Content/Rixe/Maps/Lvl_RixeRange.umap",
