@@ -1,5 +1,6 @@
-// RIXE phase 3 (private path): shareable private-match code through EOS Lobbies.
+// RIXE phase 3 (private path): connection codes (RixeConnectCode.h) and the legacy EOS lobby codes.
 #include "RixePrivateCodeSubsystem.h"
+#include "RixeGameSession.h"
 #include "RixeEpicAccountSubsystem.h"
 #include "RixeInviteSubsystem.h"
 #include "RixeLocalProfileSubsystem.h"
@@ -13,6 +14,7 @@
 #include "Engine/NetDriver.h"
 #include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GeneralProjectSettings.h"
@@ -247,6 +249,173 @@ void URixePrivateCodeSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		NetFailureHandle = GEngine->OnNetworkFailure().AddUObject(this, &URixePrivateCodeSubsystem::HandleNetworkFailure);
 	}
+	GameModeHandle = FGameModeEvents::OnGameModeInitializedEvent().AddUObject(this, &URixePrivateCodeSubsystem::HandleGameModeInitialized);
+}
+
+void URixePrivateCodeSubsystem::HandleGameModeInitialized(AGameModeBase* GameMode)
+{
+	if (!GameMode || GameMode->GetGameInstance() != GetGameInstance() || !GameMode->GameSession)
+	{
+		return;
+	}
+	if (GameMode->GameSession->GetClass() != AGameSession::StaticClass())
+	{
+		UE_LOG(LogRixeCode, Warning, TEXT("This game mode has its own game session: no connection codes here."));
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.Instigator = GameMode->GetInstigator();
+	Params.ObjectFlags |= RF_Transient;
+	ARixeGameSession* Session = GameMode->GetWorld()->SpawnActor<ARixeGameSession>(Params);
+	if (!Session)
+	{
+		return;
+	}
+	Session->InitOptions(GameMode->OptionsString);
+	GameMode->GameSession->Destroy();
+	GameMode->GameSession = Session;
+}
+
+bool URixePrivateCodeSubsystem::CreateConnectCode(int32 ValidMinutes, int32 MaxUses, const FString& Address)
+{
+	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	if (!World || World->GetNetMode() != NM_ListenServer)
+	{
+		LastMessage = TEXT("Hébergez d'abord une partie pour créer un code.");
+		return false;
+	}
+	const AGameModeBase* GameMode = World->GetAuthGameMode();
+	if (!GameMode || !Cast<ARixeGameSession>(GameMode->GameSession))
+	{
+		LastMessage = TEXT("Les codes ne sont pas disponibles sur cette carte.");
+		return false;
+	}
+	const FString Local = HostAddress();
+	if (Local.StartsWith(TEXT("[")))
+	{
+		LastMessage = TEXT("Cette partie passe par EOS P2P : relancez avec rixe.net.EOSP2P=0 pour un code de connexion.");
+		return false;
+	}
+	FString LocalIp, LocalPort;
+	Local.Split(TEXT(":"), &LocalIp, &LocalPort, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+	const FString Wanted = Address.TrimStartAndEnd();
+	RixeConnect::FInvite Invite;
+	if (!RixeConnect::ParseEndpoint(Wanted.IsEmpty() ? Local : Wanted, FCString::Atoi(*LocalPort), Invite.Address, Invite.Port))
+	{
+		LastMessage = Wanted.IsEmpty() ? TEXT("Adresse de ce PC introuvable : indiquez-la vous-même.")
+			: TEXT("Adresse invalide : attendu par exemple 203.0.113.5 ou 203.0.113.5:7777.");
+		return false;
+	}
+	const int32 Minutes = FMath::Clamp(ValidMinutes, 1, 240);
+	const int32 Uses = FMath::Clamp(MaxUses, 1, 15);
+	Invite.Expiry = FDateTime::UtcNow().ToUnixTimestamp() + 60 * Minutes;
+	Invite.Secret = RixeConnect::RandomBits();
+	Invite.Version = RixeConnect::VersionTag(BuildVersion());
+	ConnectCode = RixeConnect::Encode(Invite);
+	ConnectExpiry = Invite.Expiry;
+	ConnectGate.Open(Invite.Secret, Invite.Expiry, Uses);
+	LastMessage = FString::Printf(TEXT("Code créé : valable %d min, %d joueur(s)."), Minutes, Uses);
+	if (RixeConnect::IsLocalOnly(Invite.Address))
+	{
+		LastMessage += TEXT(" Adresse locale : il marche sur le même réseau ou VPN seulement.");
+	}
+	UE_LOG(LogRixeCode, Log, TEXT("Connection code created (%d min, %d uses)."), Minutes, Uses);	// never the code
+	return true;
+}
+
+void URixePrivateCodeSubsystem::RevokeConnectCode()
+{
+	ConnectGate.Revoke();
+	ConnectCode.Reset();
+	ConnectExpiry = 0;
+	LastMessage = TEXT("Code révoqué : plus personne ne peut rejoindre avec.");
+}
+
+FString URixePrivateCodeSubsystem::GetConnectCode() const
+{
+	return FDateTime::UtcNow().ToUnixTimestamp() < ConnectExpiry ? ConnectCode : FString();
+}
+
+bool URixePrivateCodeSubsystem::CopyConnectCode() const
+{
+	const FString Code = GetConnectCode();
+	if (Code.IsEmpty())
+	{
+		return false;
+	}
+	FPlatformApplicationMisc::ClipboardCopy(*Code);
+	return true;
+}
+
+FString URixePrivateCodeSubsystem::ApproveConnect(const FString& Options)
+{
+	const FString Refusal = ConnectGate.Admit(Options, FDateTime::UtcNow().ToUnixTimestamp());
+	if (!Refusal.IsEmpty())
+	{
+		UE_LOG(LogRixeCode, Log, TEXT("Connection code refused: %s"), *Refusal);
+	}
+	return Refusal;
+}
+
+bool URixePrivateCodeSubsystem::AllowJoinAttempt()
+{
+	const double Now = FPlatformTime::Seconds();
+	JoinAttempts.RemoveAll([Now](double T) { return Now - T > RixeCode::AttemptWindow; });
+	if (JoinAttempts.Num() >= RixeCode::MaxAttempts)
+	{
+		return false;
+	}
+	JoinAttempts.Add(Now);
+	return true;
+}
+
+bool URixePrivateCodeSubsystem::JoinConnectCode(const FString& Code)
+{
+	if (bJoinBusy || bCreateBusy)
+	{
+		LastMessage = TEXT("Opération déjà en cours.");
+		return false;
+	}
+	if (!AllowJoinAttempt())
+	{
+		LastMessage = TEXT("Trop d'essais de code : attendez une minute.");
+		return false;
+	}
+	RixeConnect::FInvite Invite;
+	const FString Problem = RixeConnect::CheckForJoin(Code, BuildVersion(), FDateTime::UtcNow().ToUnixTimestamp(), Invite);
+	if (!Problem.IsEmpty())
+	{
+		LastMessage = Problem;
+		OnJoinResult.Broadcast(false, LastMessage);
+		return false;
+	}
+	RixeConnect::FInvite Own;
+	if (RixeConnect::Decode(GetConnectCode(), Own) == RixeConnect::EDecode::Ok && Own.Secret == Invite.Secret)
+	{
+		LastMessage = TEXT("C'est votre propre code : envoyez-le à vos amis.");
+		OnJoinResult.Broadcast(false, LastMessage);
+		return false;
+	}
+	APlayerController* PC = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
+	if (!PC)
+	{
+		LastMessage = TEXT("Impossible de rejoindre pour le moment.");
+		OnJoinResult.Broadcast(false, LastMessage);
+		return false;
+	}
+	if (JoinSeat.IsEmpty() || JoinSecret != Invite.Secret)
+	{
+		JoinSecret = Invite.Secret;
+		JoinSeat = RixeConnect::Hex(RixeConnect::RandomBits());
+	}
+	LeaveJoinedLobby();
+	LastMessage = TEXT("Connexion à l'hôte...");
+	UE_LOG(LogRixeCode, Log, TEXT("Joining with a connection code."));
+	OnJoinResult.Broadcast(true, LastMessage);
+	// Never the permanent local id. The alias is only a fallback: the engine replaces ?Name= with the platform
+	// nickname when there is one (the PC name on the Null platform), as on the direct IP path (SUIVI 87).
+	PC->ClientTravel(RixeConnect::TravelURL(Invite, URixeLocalProfileSubsystem::MakeMatchAlias(), JoinSeat), TRAVEL_Absolute);
+	return true;
 }
 
 void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriver* NetDriver, ENetworkFailure::Type Type, const FString& Error)
@@ -273,7 +442,19 @@ void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriv
 	}
 	const bool bConnecting = NetDriver->NetDriverName == NAME_PendingNetDriver;
 	FString Note;
-	if (Error.Contains(TEXT("Server full"), ESearchCase::IgnoreCase))
+	if (Error.Contains(RixeConnect::RefusedRevoked))
+	{
+		Note = TEXT("Code refusé : l'hôte l'a révoqué ou remplacé. Demandez-lui un nouveau code.");
+	}
+	else if (Error.Contains(RixeConnect::RefusedExpired))
+	{
+		Note = TEXT("Code expiré : demandez un nouveau code à l'hôte.");
+	}
+	else if (Error.Contains(RixeConnect::RefusedFull))
+	{
+		Note = TEXT("Ce code a déjà servi au nombre maximum de joueurs.");
+	}
+	else if (Error.Contains(TEXT("Server full"), ESearchCase::IgnoreCase))
 	{
 		Note = TEXT("Partie complete : 12 joueurs maximum (6 contre 6).");
 	}
@@ -351,6 +532,12 @@ void URixePrivateCodeSubsystem::Deinitialize()
 		GEngine->OnNetworkFailure().Remove(NetFailureHandle);
 		NetFailureHandle.Reset();
 	}
+	if (GameModeHandle.IsValid())
+	{
+		FGameModeEvents::OnGameModeInitializedEvent().Remove(GameModeHandle);
+		GameModeHandle.Reset();
+	}
+	CloseConnectPanel();
 	UnregisterMemberNotify();
 	if (bCreateBusy)
 	{
@@ -363,12 +550,18 @@ void URixePrivateCodeSubsystem::Deinitialize()
 
 void URixePrivateCodeSubsystem::Watchdog()
 {
+	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	const bool bStillHosting = World && World->GetNetMode() == NM_ListenServer;
+	if (!bStillHosting)
+	{
+		ConnectGate.Reset();
+		ConnectCode.Reset();
+		ConnectExpiry = 0;
+	}
 	if (CurrentLobbyId.IsEmpty() || bCreateBusy)	// expiry is set only once the creation finishes
 	{
 		return;
 	}
-	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
-	const bool bStillHosting = World && World->GetNetMode() == NM_ListenServer;
 	if (!bStillHosting || FDateTime::UtcNow().ToUnixTimestamp() >= CurrentExpiry)
 	{
 		UE_LOG(LogRixeCode, Log, TEXT("Private code revoked (%s)."), bStillHosting ? TEXT("expired") : TEXT("no longer hosting"));
@@ -421,6 +614,10 @@ FString URixePrivateCodeSubsystem::LobbyIdForCode(const FString& Code)
 
 bool URixePrivateCodeSubsystem::LooksLikeCode(const FString& Text)
 {
+	if (RixeConnect::LooksLikeConnectCode(Text))
+	{
+		return true;
+	}
 	const FString T = Text.TrimStartAndEnd();
 	return T.Len() == RixeCode::CodeLength && !T.Contains(TEXT(".")) && !T.Contains(TEXT(":")) && NormalizeCode(T).Len() == RixeCode::CodeLength;
 }
@@ -665,6 +862,13 @@ void URixePrivateCodeSubsystem::LeaveJoinedLobby()
 
 void URixePrivateCodeSubsystem::JoinWithCode(const FString& InCode, const FString& PlayerName)
 {
+	if (RixeConnect::LooksLikeConnectCode(InCode))
+	{
+		// The screen says the host will see the player's IP address before anything is sent.
+		LastMessage = TEXT("Confirmez dans la fenêtre : l'hôte verra votre adresse IP.");
+		OpenConnectPanel(InCode.TrimStartAndEnd());
+		return;
+	}
 	// Rejections that do not start an operation never touch the busy flags.
 	if (bJoinBusy || bCreateBusy)
 	{
@@ -672,15 +876,12 @@ void URixePrivateCodeSubsystem::JoinWithCode(const FString& InCode, const FStrin
 		OnJoinResult.Broadcast(false, LastMessage);
 		return;
 	}
-	const double Now = FPlatformTime::Seconds();
-	JoinAttempts.RemoveAll([Now](double T) { return Now - T > RixeCode::AttemptWindow; });
-	if (JoinAttempts.Num() >= RixeCode::MaxAttempts)
+	if (!AllowJoinAttempt())
 	{
 		LastMessage = TEXT("Trop d'essais de code : attends une minute.");
 		OnJoinResult.Broadcast(false, LastMessage);
 		return;
 	}
-	JoinAttempts.Add(Now);
 	const FString Code = NormalizeCode(InCode);
 	if (Code.Len() != RixeCode::CodeLength)
 	{
@@ -917,7 +1118,27 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 		if (Sub == TEXT("off"))
 		{
 			RevokeCode();
+			RevokeConnectCode();
 			OutNote = LastMessage;
+		}
+		else if (Sub == TEXT("menu"))
+		{
+			OpenConnectPanel(FString());
+			OutNote = TEXT("Écran Partie privée ouvert (Échap pour fermer).");
+		}
+		else if ((Sub == TEXT("show") || Sub == TEXT("copy")) && !GetConnectCode().IsEmpty())
+		{
+			// Local only: the code is never sent to other players.
+			if (Sub == TEXT("copy"))
+			{
+				CopyConnectCode();
+				OutNote = TEXT("Code copié dans le presse-papiers.");
+			}
+			else
+			{
+				OutNote = FString::Printf(TEXT("Code de partie : %s (encore %d min)."), *GetConnectCode(),
+					(int32)((ConnectExpiry - FDateTime::UtcNow().ToUnixTimestamp() + 59) / 60));
+			}
 		}
 		else if (Sub == TEXT("show") || Sub == TEXT("copy"))
 		{
@@ -938,11 +1159,23 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 			}
 			UE_LOG(LogRixeCode, Log, TEXT("Code %s: %s"), *Sub, CurrentCode.IsEmpty() ? TEXT("none") : TEXT("active"));
 		}
-		else
+		else if (Sub == TEXT("eos"))
 		{
-			const int32 Minutes = Parts.Num() > 1 ? FCString::Atoi(*Parts[1]) : 60;
+			const int32 Minutes = Parts.Num() > 2 ? FCString::Atoi(*Parts[2]) : 60;
 			CreateCode(Minutes > 0 ? Minutes : 60, DefaultGuestSeats);
 			OutNote = bCreateBusy ? TEXT("Creation du code en cours...") : LastMessage;
+		}
+		else
+		{
+			const bool bAddress = Sub == TEXT("ip");
+			const int32 Minutes = !bAddress && Parts.Num() > 1 ? FCString::Atoi(*Parts[1]) : 60;
+			const bool bCreated = CreateConnectCode(Minutes > 0 ? Minutes : 60, DefaultGuestSeats,
+				bAddress && Parts.Num() > 2 ? Parts[2] : FString());
+			OutNote = LastMessage;
+			if (bCreated && CopyConnectCode())
+			{
+				OutNote += TEXT(" Copié : envoyez-le à vos amis. Vous verrez leur adresse IP et le code contient la vôtre.");
+			}
 		}
 		return true;
 	}
