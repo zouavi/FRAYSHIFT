@@ -2489,3 +2489,18 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not run / not verified:** a real kill in a live match written to `Career.txt` (only the pure rules are tested; the Tick wiring is not exercised); client-side replication timing of `RixeKills`; separate machines; Shipping.
 
 **Next verifiable action:** play a bot match, kill a bot, check `kills` in `Career.txt` after the next write.
+
+## 96. Community dedicated-server target and operator guide (11 December 2026)
+
+**Scope:** `ROADMAP.md` phase 4, required-order step 6 ("Produce and test the community dedicated-server target and its operator documentation"); spec 12 phase 4 item 2; `DECISIONS_ZERO_DATA_2026-12-06.md` sections 2.8 and 7.6. Owner request of 11 Dec 2026 (continue unfinished phases that do not need two PCs). Phase 4 stays **Non vérifiée**.
+
+**Change:** `Source/fpsServer.Target.cs` (`TargetType.Server`, same settings and `fps` module as the game target); operator guide `docs/DEDICATED_SERVER.md`. No gameplay, Blueprint, asset or config change.
+
+**Evidence:** UE 5.8.4 (launcher build, `Engine/Build/InstalledBuild.txt` present), Windows 10, one PC, code `a1fd097` + this branch.
+- `Build.bat fpsServer Win64 Development`: `Server targets are not currently supported from this engine distribution.` / `Result: Failed (OtherCompilationError)`. **Blocker:** a dedicated-server executable needs an Unreal Engine source build (Epic's GitHub repository, which needs an Epic account linked to GitHub: owner decision). No packaged server (`-server -noclient`) was produced. The target file is harmless on the installed engine: only built when named.
+- `Build.bat fpsEditor Win64 Development` with the new target present: `Result: Succeeded`. `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
+- Editor binary in dedicated-server mode (uncooked): `UnrealEditor fps.uproject /Game/Variant_Shooter/Lvl_ArenaShooter -server -port=17790`: `World NetMode = Dedicated Server`, `IpNetDriver listening on port 17790`; match rules loaded (`first team to 100, time limit 600 s`). Client `UnrealEditor fps.uproject 127.0.0.1:17790 -game -nullrhi`: `Welcomed by server (Level: Lvl_ArenaShooter, Game: BP_ShooterGameMode_C)`; server `Login request … platform: NULL`, `Join succeeded: Player`; bots spawned and moved. Server log errors: 58 from engine experimental Python toolset plugins (`unreal.ToolsetDefinition` missing) and 1 `LogGameFeatures`, not project code; the known `BP_RixeBotDirector.RemoveOneBot` pending-kill warning (SUIVI 94) appeared once. Git Bash rewrote `/Game/...` into a Windows path on the first try (map failed to load); `MSYS_NO_PATHCONV=1` fixes it.
+
+**Not run / not verified:** server executable and packaged server (blocked above); Linux server; two machines, LAN, Internet, port forwarding, firewall, CGNAT; full 12-player match; match restart on a dedicated server; connection codes with a dedicated server (codes are made by a host player, not supported on a dedicated server); admin tools (kick/ban, password).
+
+**Next verifiable action:** owner decides whether to get the engine source (Epic account linked to GitHub, EUR 0) and build it; then `RunUAT BuildCookRun -server -noclient`, run `fpsServer.exe` and join from a second PC.
