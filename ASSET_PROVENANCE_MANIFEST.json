@@ -2988,25 +2988,27 @@
     },
     {
       "path": "Content/Variant_Shooter/Blueprints/AI/ST_Shooter.uasset",
-      "git_blob_sha": "e42d97d77448b5b1c5d3520b6d24e28da9cabebb",
-      "bytes": 234704,
-      "source_classification": "EPIC_EXAMPLE_VERIFIED_EXACT",
-      "source_evidence": "Git blob SHA-1 identical to Variant_Shooter/Blueprints/AI/ST_Shooter.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01. Tools/audit_template_provenance.py, 2026-12-01.",
-      "rights_holder": "Epic Games, Inc.",
-      "license": "EPIC_UNREAL_EULA_EXAMPLE",
+      "git_blob_sha": "1218143dc0cb888e6f7ed1f2e9ea0ead00255af4",
+      "bytes": 206825,
+      "source_classification": "EPIC_EXAMPLE_DERIVATIVE_MODIFIED",
+      "source_evidence": "Same path as Variant_Shooter/Blueprints/AI/ST_Shooter.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ: the template's Debug Text tasks were removed in this project and the StateTree recompiled and resaved (SUIVI 91, 11 December 2026). Before this change it was byte-identical to the template (Git blob e42d97d77448b5b1c5d3520b6d24e28da9cabebb).",
+      "rights_holder": "Epic Games, Inc. (base Example); project modifications",
+      "license": "EPIC_UNREAL_EULA_EXAMPLE_DERIVATIVE",
       "redistribution": "EPIC_EULA_TERMS_ONLY",
-      "notes": "Unmodified Epic template Example. Governed only by the Unreal Engine EULA; never by PolyForm or CC BY-NC. Any change to the bytes invalidates this record."
+      "notes": "Epic Example modified in this project. Stays under the Unreal Engine EULA; never PolyForm or CC BY-NC. Only nodes were removed; no new asset reference was added. Redistributable as a modified Example (EULA 5(b)) since the owner decision of 1 Dec 2026.",
+      "clearance": "Owner decision of 1 December 2026 (licence resolution, PRIORITY_LICENCE_RESOLUTION_2026-11-29.md): modified Epic Example redistributed under Unreal EULA section 5(b) only; never under a RIXE licence. Not legal advice."
     },
     {
       "path": "Content/Variant_Shooter/Blueprints/AI/ST_Shooter_ShootAtTarget.uasset",
-      "git_blob_sha": "0f65b3469f266a14f937ddebdc6bab3256d43351",
-      "bytes": 107406,
-      "source_classification": "EPIC_EXAMPLE_VERIFIED_EXACT",
-      "source_evidence": "Git blob SHA-1 identical to Variant_Shooter/Blueprints/AI/ST_Shooter_ShootAtTarget.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01. Tools/audit_template_provenance.py, 2026-12-01.",
-      "rights_holder": "Epic Games, Inc.",
-      "license": "EPIC_UNREAL_EULA_EXAMPLE",
+      "git_blob_sha": "667e845e703daf64b9aa2a01bfa7a6fdf29eadaf",
+      "bytes": 90055,
+      "source_classification": "EPIC_EXAMPLE_DERIVATIVE_MODIFIED",
+      "source_evidence": "Same path as Variant_Shooter/Blueprints/AI/ST_Shooter_ShootAtTarget.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ: the template's Debug Text tasks were removed in this project and the StateTree recompiled and resaved (SUIVI 91, 11 December 2026). Before this change it was byte-identical to the template (Git blob 0f65b3469f266a14f937ddebdc6bab3256d43351).",
+      "rights_holder": "Epic Games, Inc. (base Example); project modifications",
+      "license": "EPIC_UNREAL_EULA_EXAMPLE_DERIVATIVE",
       "redistribution": "EPIC_EULA_TERMS_ONLY",
-      "notes": "Unmodified Epic template Example. Governed only by the Unreal Engine EULA; never by PolyForm or CC BY-NC. Any change to the bytes invalidates this record."
+      "notes": "Epic Example modified in this project. Stays under the Unreal Engine EULA; never PolyForm or CC BY-NC. Only nodes were removed; no new asset reference was added. Redistributable as a modified Example (EULA 5(b)) since the owner decision of 1 Dec 2026.",
+      "clearance": "Owner decision of 1 December 2026 (licence resolution, PRIORITY_LICENCE_RESOLUTION_2026-11-29.md): modified Epic Example redistributed under Unreal EULA section 5(b) only; never under a RIXE licence. Not legal advice."
     },
     {
       "path": "Content/Variant_Shooter/Blueprints/AI/StateTree/StateTreeCondition_HasLineOfSightToTarget.uasset",

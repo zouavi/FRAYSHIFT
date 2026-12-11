@@ -2415,3 +2415,17 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not run / not verified:** real mouse clicks (buttons and keys were triggered by code); packaged build; gamepad; two machines.
 
 **Seen, not changed:** bot debug text ("Idling while Searching", "Roaming while Searching") is drawn over the menu and these screens in the editor build.
+
+## 91. Bot debug text no longer drawn on screen (11 December 2026)
+
+**Scope:** the defect noted in entry 90.
+
+**Cause:** the template's bot StateTrees held engine "Debug Text" tasks (7 in `ST_Shooter`, 3 in `ST_Shooter_ShootAtTarget`). They draw on the local HUD in every non-Shipping build, including the packaged Development build of `2684e9e` (checked by screenshot).
+
+**Change:** the 10 tasks are removed and both StateTrees recompiled. States, transitions and other tasks are unchanged (editor listing before and after); the removed tasks did not count for state completion. In the provenance manifest both assets move from `EPIC_EXAMPLE_VERIFIED_EXACT` to `EPIC_EXAMPLE_DERIVATIVE_MODIFIED`.
+
+**Evidence:** on `194cca4` plus this change: `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`; `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load; manifest check of `Tools/validate_project.py`: OK. Offscreen solo match, editor build `-game`, change applied on `2684e9e`: 5 screenshots with UI over about 100 s, no debug text, bots moving. Same capture method on the packaged build without the change: texts visible.
+
+**Not run / not verified:** packaged build with the change; screenshot with a menu open; multiplayer (no network change).
+
+**Seen, not changed:** no bot attacked during about 100 s, even next to an enemy (score 0-0), also on the packaged build without this change, where every visible bot still showed a "Searching" text. Cause not investigated.

@@ -239,4 +239,4 @@ After a victory the host runs `servertravel`; the client reconnects during the t
 
 ## Note
 
-The texts "Roaming while Searching" / "Idling while Searching" above the enemies come from the template's state tree (`ST_Shooter`, "Debug Text" tasks). They only appear in the editor and in development builds, not in a "Shipping" build.
+The texts "Roaming while Searching" / "Idling while Searching" that showed above the bots came from "Debug Text" tasks of the template's state trees (`ST_Shooter`, `ST_Shooter_ShootAtTarget`), visible in the editor and in packaged Development builds. All 10 tasks were removed on 11 December 2026 (`SUIVI_PHASES_RIXE.md` entry 91).
