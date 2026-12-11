@@ -82,5 +82,5 @@ From Git Bash, set `MSYS_NO_PATHCONV=1` first, otherwise `/Game/...` is rewritte
 
 - No packaged dedicated server has been built: the steps in sections 3, 4 and 7 follow Epic's documented procedure and the project configuration, but have **not** been run on this project.
 - Not tested: two machines, LAN, Internet, router port forwarding, Windows firewall rules, CGNAT, Linux server, long-running servers, a full 12-player match, match restart (`servertravel`) on a dedicated server, bots on a dedicated server.
-- No server administration tools (kick/ban commands, password, admin console) are documented or verified yet.
+- No server administration tools (kick/ban commands, password, admin console) are documented or verified yet. Until they are, run a community server only for people you trust (private address, no public advertising) and stop the process to remove a griefer. The engine does not check a `?Password=` option by itself, so none is offered. Security audit of 11 Dec 2026: the `ModelContextProtocol` and `MCPClientToolset` plugins are `Editor`-only in `fps.uproject`, so the server target does not load them.
 - Voice chat uses the `Null` online platform, which is local-network only (`UNREAL.md`).

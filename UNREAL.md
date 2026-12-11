@@ -57,7 +57,7 @@ Unreal Engine is not a graphics-only library: FRAYSHIFT continues to use the eng
   - Show or hide the frame counter, quit the game.
   - The graphics settings are saved by Unreal (`GameUserSettings`), the others by `BP_RixeGameInstance`.
   - Opening logic: functions `OpenRixeMenu` / `CloseRixeMenu` of `BP_ShooterPlayerController`.
-- **Bot attack fix (SUIVI 97):** in `StateTreeTask_SenseEnemies` the `Controller` context variable stays `None` for the whole run (the `Character` one is set), so the bots never subscribed to perception and never attacked. The task now takes the controller from its own Outer (`Get Outer Object`, cast to `BP_ShooterAIController`) on EnterState and on Tick (the task ticks, `ST_Shooter` recompiled), and the old `IsValid(Controller)` guard is gone. Do not read the `Controller` variable in this task.
+- **Bot attack fix (SUIVI 98):** in `StateTreeTask_SenseEnemies` the `Controller` context variable stays `None` for the whole run (the `Character` one is set), so the bots never subscribed to perception and never attacked. The task now takes the controller from its own Outer (`Get Outer Object`, cast to `BP_ShooterAIController`) on EnterState and on Tick (the task ticks, `ST_Shooter` recompiled), and the old `IsValid(Controller)` guard is gone. Do not read the `Controller` variable in this task.
 
 ## Online multiplayer
 
