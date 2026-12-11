@@ -500,8 +500,16 @@ def main() -> None:
     )
 
     engine_ini = (ROOT / "Config/DefaultEngine.ini").read_text(encoding="utf-8")
-    require("r.RayTracing=False" in engine_ini, "hardware ray tracing must remain disabled by default")
-    require("r.RayTracing=True" not in engine_ini, "global hardware ray tracing activation detected")
+    # Hardware ray tracing is compiled in for the Ultra preset (owner request, 12 Dec 2026) but must stay off by
+    # default: it only runs when URixeGraphicsSubsystem switches r.RayTracing.Enable on at runtime.
+    engine_lines = {line.strip() for line in engine_ini.splitlines()}
+    if "r.RayTracing=True" in engine_lines:
+        require(
+            "r.RayTracing.EnableOnDemand=True" in engine_lines and "r.RayTracing.Enable=0" in engine_lines,
+            "hardware ray tracing must remain disabled by default (r.RayTracing.Enable=0, on demand only)",
+        )
+    else:
+        require("r.RayTracing=False" in engine_lines, "hardware ray tracing must remain disabled by default")
 
     # Phase 3: EOS credentials stay out of the repository (Tools/eos_local_config.py writes them
     # into Git-ignored user configs). The tracked default keeps the Null subsystem so a clone

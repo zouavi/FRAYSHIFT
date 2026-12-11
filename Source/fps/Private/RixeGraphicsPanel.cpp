@@ -70,6 +70,7 @@ FText SRixeGraphicsPanel::GroupName(int32 Group)
 	case 8: return LOCTEXT("G8", "Végétation");
 	case 9: return LOCTEXT("G9", "Matériaux");
 	case 10: return LOCTEXT("G10", "Terrain");
+	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("G12", "Ray tracing matériel");
 	default: return LOCTEXT("G11", "Résolution 3D");
 	}
 }
@@ -89,6 +90,7 @@ FText SRixeGraphicsPanel::GroupHelp(int32 Group)
 	case 8: return LOCTEXT("H8", "Densité et distance de l'herbe et des plantes.");
 	case 9: return LOCTEXT("H9", "Précision des matériaux et de l'éclairage des surfaces.");
 	case 10: return LOCTEXT("H10", "Détail du sol extérieur.");
+	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("H12", "Éclairage et reflets Lumen calculés par les cœurs de ray tracing de la carte graphique : le plus beau et le plus exigeant. Cartes compatibles DXR seulement.");
 	default: return LOCTEXT("H11", "Résolution de la scène 3D (l'interface reste nette). Moins = plus d'images par seconde, image plus floue.");
 	}
 }
@@ -102,9 +104,22 @@ FText SRixeGraphicsPanel::PresetHelp(ERixeGraphicsPreset Preset)
 	case ERixeGraphicsPreset::Balanced: return LOCTEXT("P2", "Compromis conseillé entre qualité et fluidité. Réglage par défaut.");
 	case ERixeGraphicsPreset::High: return LOCTEXT("P3", "Textures, ombres et effets améliorés.");
 	case ERixeGraphicsPreset::VeryHigh: return LOCTEXT("P4", "Détails et éclairage poussés.");
-	case ERixeGraphicsPreset::Ultra: return LOCTEXT("P5", "Meilleure qualité disponible sur ce PC. Très exigeant.");
+	case ERixeGraphicsPreset::Ultra: return LOCTEXT("P5", "Le maximum du jeu : tout en Cinématique, résolution native, ray tracing matériel. Pour les PC les plus puissants.");
 	default: return LOCTEXT("P6", "Vos propres réglages, option par option.");
 	}
+}
+
+FText SRixeGraphicsPanel::ValueText(const FRixeGraphicsValues& Values, int32 Group)
+{
+	if (Group == FRixeGraphicsRules::NumGroups)
+	{
+		return FText::FromString(FString::Printf(TEXT("%.0f %%"), Values.ResolutionScale));
+	}
+	if (Group == FRixeGraphicsRules::RayTracingIndex)
+	{
+		return Values.bHardwareRayTracing ? LOCTEXT("On", "Activé") : LOCTEXT("Off", "Désactivé");
+	}
+	return LevelName(FRixeGraphicsRules::GroupLevel(Values, Group));
 }
 
 FText SRixeGraphicsPanel::LevelName(int32 Level)
@@ -215,7 +230,7 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 			[
 				Line(Active.Fallbacks.Num() == 0
 					? LOCTEXT("AllActive", "Toutes les options demandées sont actives sur ce PC.")
-					: FText::Format(LOCTEXT("SomeReplaced", "{0} option(s) adaptée(s) à ce PC : détail en bas de la page."), FText::AsNumber(Active.Fallbacks.Num())),
+					: FText::Format(LOCTEXT("SomeReplaced", "{0} option(s) adaptée(s) à ce PC : détail dans « Personnaliser », partie « Ce PC »."), FText::AsNumber(Active.Fallbacks.Num())),
 					Active.Fallbacks.Num() == 0 ? Grey : Warning)
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
@@ -225,28 +240,57 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 		]
 	];
 
-	// 1. Presets: one row each, name + what it does.
-	Section(LOCTEXT("S1", "1. Préréglages"), LOCTEXT("S1Help", "Le plus simple : choisissez un préréglage. Ce sont des points de départ, pas une garantie d'images par seconde."));
-	for (const FRixeGraphicsPresetInfo& Info : URixeGraphicsSubsystem::GetPresets())
+	if (!bShowCustom)
 	{
-		const ERixeGraphicsPreset P = Info.Preset;
-		const bool bOn = Active.Preset == P;
-		Box->AddSlot().AutoHeight().Padding(0.f, 2.f)
+		// Default view: only the six presets and the "Personnaliser" entry.
+		Section(LOCTEXT("S1", "Préréglages"), LOCTEXT("S1Help", "Cliquez sur un préréglage : il s'applique tout de suite. Ce sont des points de départ, pas une garantie d'images par seconde."));
+		for (const FRixeGraphicsPresetInfo& Info : URixeGraphicsSubsystem::GetPresets())
+		{
+			const ERixeGraphicsPreset P = Info.Preset;
+			const bool bOn = Active.Preset == P;
+			Box->AddSlot().AutoHeight().Padding(0.f, 2.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					SNew(SBox).WidthOverride(200.f)[Button(FText::FromString(bOn ? TEXT("\u2713 ") + Info.DisplayName : Info.DisplayName), [this, P]() { ChoosePreset(P); }, bOn)]
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
+				[
+					Line(PresetHelp(P), bOn ? Cyan : Grey)
+				]
+			];
+		}
+
+		const bool bCustomActive = Active.Preset == ERixeGraphicsPreset::Custom;
+		Box->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 2.f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SBox).WidthOverride(200.f)[Button(FText::FromString(bOn ? TEXT("\u2713 ") + Info.DisplayName : Info.DisplayName), [this, P]() { ChoosePreset(P); }, bOn)]
+				SNew(SBox).WidthOverride(200.f)
+				[
+					Button(bCustomActive ? LOCTEXT("CustomBtnOn", "\u2713 Personnaliser…") : LOCTEXT("CustomBtn", "Personnaliser…"), [this]() { ShowCustom(true); }, bCustomActive)
+				]
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
 			[
-				Line(PresetHelp(P), bOn ? Cyan : Grey)
+				Line(LOCTEXT("CustomBtnHelp", "Toutes les options une par une (ombres, textures, ray tracing…), vos configurations enregistrées et ce que ce PC prend en charge."), bCustomActive ? Cyan : Grey)
 			]
 		];
+		TSharedRef<SButton> CloseP = Button(LOCTEXT("Close", "Fermer (Échap)"), [this]() { OnClose.ExecuteIfBound(); });
+		CloseButton = CloseP;
+		Box->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 0.f).HAlign(HAlign_Right)[CloseP];
+		return Box;
 	}
 
+	// Custom view: every option, saved configurations, what this PC supports.
+	Box->AddSlot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f).HAlign(HAlign_Left)
+	[
+		Button(LOCTEXT("Back", "‹ Retour aux préréglages"), [this]() { ShowCustom(false); })
+	];
 	// 2. Custom: the options grouped by theme, the player's choice and the active value.
-	Section(LOCTEXT("S2", "2. Personnalisé (facultatif)"), LOCTEXT("S2Help", "Pour aller plus loin : partez d'un préréglage ci-dessus, changez les options avec − et +, puis cliquez sur « Appliquer mes réglages ». La colonne « Actif » montre ce qui est vraiment utilisé. Survolez un nom pour son explication."));
+	Section(LOCTEXT("S2", "1. Personnaliser"), LOCTEXT("S2Help", "Les valeurs de départ sont celles du réglage actif (choisissez d'abord un préréglage si besoin). Changez les options avec − et +, puis cliquez sur « Appliquer mes réglages ». La colonne « Actif » montre ce qui est vraiment utilisé. Survolez un nom pour son explication."));
 	const bool bCustomOn = Active.Preset == ERixeGraphicsPreset::Custom;
 	Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
 	[
@@ -259,7 +303,7 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 	const FTheme Themes[] =
 	{
 		{ LOCTEXT("T1", "Image"), { FRixeGraphicsRules::NumGroups, 1, 5 } },
-		{ LOCTEXT("T2", "Lumière et ombres"), { 2, 3, 4 } },
+		{ LOCTEXT("T2", "Lumière et ombres"), { 2, 3, 4, FRixeGraphicsRules::RayTracingIndex } },
 		{ LOCTEXT("T3", "Détails"), { 6, 9, 0, 8, 10 } },
 		{ LOCTEXT("T4", "Effets"), { 7 } },
 	};
@@ -271,10 +315,9 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 		];
 		for (const int32 Gr : Theme.Groups)
 		{
-			const bool bRes = Gr == FRixeGraphicsRules::NumGroups;
-			const FText DraftText = bRes ? FText::FromString(FString::Printf(TEXT("%.0f %%"), Draft.ResolutionScale)) : LevelName(FRixeGraphicsRules::GroupLevel(Draft, Gr));
-			const FText ActiveText = bRes ? FText::FromString(FString::Printf(TEXT("%.0f %%"), Active.Applied.ResolutionScale)) : LevelName(FRixeGraphicsRules::GroupLevel(Active.Applied, Gr));
-			const bool bDiffers = !(bRes ? FMath::IsNearlyEqual(Draft.ResolutionScale, Active.Applied.ResolutionScale) : FRixeGraphicsRules::GroupLevel(Draft, Gr) == FRixeGraphicsRules::GroupLevel(Active.Applied, Gr));
+			const FText DraftText = ValueText(Draft, Gr);
+			const FText ActiveText = ValueText(Active.Applied, Gr);
+			const bool bDiffers = !DraftText.EqualTo(ActiveText);
 			Box->AddSlot().AutoHeight().Padding(0.f, 1.f)
 			[
 				SNew(SHorizontalBox)
@@ -313,7 +356,7 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 	];
 
 	// 3. Saved custom configurations.
-	Section(LOCTEXT("S3", "3. Mes configurations"), LOCTEXT("S3Help", "Enregistrez vos réglages personnalisés sous un nom pour les retrouver plus tard (20 au maximum). Pour renommer : tapez le nouveau nom puis « Renommer »."));
+	Section(LOCTEXT("S3", "2. Mes configurations"), LOCTEXT("S3Help", "Enregistrez vos réglages personnalisés sous un nom pour les retrouver plus tard (20 au maximum). Pour renommer : tapez le nouveau nom puis « Renommer »."));
 	Box->AddSlot().AutoHeight()
 	[
 		SNew(SHorizontalBox)
@@ -350,7 +393,7 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 	}
 
 	// 4. What this PC supports and what was adapted.
-	Section(LOCTEXT("S4", "4. Ce PC"), FText::GetEmpty());
+	Section(LOCTEXT("S4", "3. Ce PC"), FText::GetEmpty());
 	Box->AddSlot().AutoHeight()
 	[
 		Line(FText::Format(LOCTEXT("Support", "Pris en charge : éclairage Lumen {0}, ombres virtuelles {1}, ray tracing matériel {2}."),
@@ -381,6 +424,17 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 	return Box;
 }
 
+void SRixeGraphicsPanel::ShowCustom(bool bShow)
+{
+	bShowCustom = bShow;
+	if (Graphics.IsValid() && !bDraftDirty)
+	{
+		Draft = Graphics->GetActive().Requested;
+	}
+	Status.Empty();
+	Refresh();
+}
+
 void SRixeGraphicsPanel::CancelDraft()
 {
 	if (Graphics.IsValid())
@@ -406,7 +460,11 @@ void SRixeGraphicsPanel::ChoosePreset(ERixeGraphicsPreset Preset)
 
 void SRixeGraphicsPanel::Step(int32 Group, int32 Delta)
 {
-	if (Group == FRixeGraphicsRules::NumGroups)
+	if (Group == FRixeGraphicsRules::RayTracingIndex)
+	{
+		Draft.bHardwareRayTracing = Delta > 0;
+	}
+	else if (Group == FRixeGraphicsRules::NumGroups)
 	{
 		Draft.ResolutionScale = FMath::Clamp(Draft.ResolutionScale + 5.f * Delta, FRixeGraphicsRules::MinResolutionScale, FRixeGraphicsRules::MaxResolutionScale);
 	}

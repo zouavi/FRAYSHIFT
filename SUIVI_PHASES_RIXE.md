@@ -2574,7 +2574,17 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Next verifiable action:** owner tries the screen (M → GRAPHISMES → Qualité graphique) and says what is still unclear.
 
-## 102. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
+## 102. Ultra at the game's maximum, presets-first graphics screen, packaged build tested (12 December 2026)
+
+**Owner request (11-12 Dec 2026):** Ultra must be the best the game can render for everyone, not tuned to one PC; the graphics screen shows only the six presets and "Personnaliser", which opens every option; package the game and test above 720p.
+
+**Change:** Ultra = every scalability group at Cinematic, native resolution and Lumen with hardware ray tracing (`r.RayTracing.Enable`, `r.Lumen.HardwareRayTracing`, `r.Lumen.HardwareRayTracing.LightingMode=1`). Project: `r.RayTracing=True`, `r.RayTracing.EnableOnDemand=True`, `r.RayTracing.Enable=0` (off until a setting asks). `Tools/validate_project.py` now accepts `r.RayTracing=True` only with `EnableOnDemand=True` and `r.RayTracing.Enable=0` (off by default). New custom option "Ray tracing matériel"; without DXR it is replaced by software Lumen and recorded. Graphics screen: default view = presets + "Personnaliser…"; custom view = options, saved configurations, "Ce PC". Old `graphics.json` files load (ray tracing off).
+
+**Evidence (code `671e6fc`, GTX 1070, UE 5.8):** editor build OK; Automation `RIXE` 23/23 success; CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load. Packaged `BuildCookRun -clientconfig=Development -build -cook -stage -pak -archive`: `BUILD SUCCESSFUL`, 1.1 GB, `D:\RIXE_Builds\dev-671e6fc` (local, not distributed). Package at 2560x1440 (windowed, captured backbuffer), 1920x1080 fullscreen with real clicks (menu → Qualité graphique → Personnaliser → Ombres −, ray tracing off → Appliquer → Retour → Fermer → QUITTER) and 1600x900 after restart: layout readable, "Personnalisé (saved choice)" restored. Ultra on this PC logs the ray tracing replacement (no DXR: "bindless resources are not supported").
+
+**Not verified:** Ultra with hardware ray tracing on a DXR GPU (none available); its frame rate. The 72 D3D12 "Failed to create pipeline state" errors at startup are pre-existing (same count in package `dev-f66ac3e`).
+
+## 103. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
 
 **Scope:** owner request of 11 Dec 2026 ("crée les armes dites dans le GitHub, maximum 10, avec Blender"): spec 71.3 first series (8) plus the first two of the next series. Gameplay references only (spec 71.1); every design and name is original RIXE. Sheet: `docs/ARSENAL_SERIE1.md`.
 
