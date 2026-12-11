@@ -46,6 +46,8 @@ struct FPS_API FRixeGraphicsValues
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Landscape = 2;
 	/** 3D resolution in percent of the screen resolution (the HUD stays at full resolution). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") float ResolutionScale = 100.f;
+	/** Lumen with hardware ray tracing (GI and reflections), on GPUs that support it. Ultra only by default. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") bool bHardwareRayTracing = false;
 
 	bool operator==(const FRixeGraphicsValues& O) const;
 	bool operator!=(const FRixeGraphicsValues& O) const { return !(*this == O); }
@@ -76,7 +78,7 @@ struct FPS_API FRixeGraphicsCaps
 	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") bool bLumen = true;
 	/** Virtual shadow maps (used from shadow level 2); otherwise classic shadow maps. */
 	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") bool bVirtualShadowMaps = true;
-	/** Hardware ray tracing: disabled for the whole project (r.RayTracing=False), so no preset asks for it. */
+	/** Hardware ray tracing can be switched on at runtime (DXR GPU, project r.RayTracing + EnableOnDemand). */
 	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") bool bHardwareRayTracing = false;
 
 	static FRixeGraphicsCaps Detect();
@@ -130,7 +132,8 @@ struct FPS_API FRixeGraphicsRules
 	static constexpr int32 MaxCustomConfigs = 20;
 	static constexpr int32 MaxCustomNameLength = 32;
 
-	static constexpr int32 NumGroups = 11;	// index NumGroups = resolution scale
+	static constexpr int32 NumGroups = 11;	// index NumGroups = resolution scale, NumGroups + 1 = hardware ray tracing
+	static constexpr int32 RayTracingIndex = NumGroups + 1;
 
 	static FRixeGraphicsValues PresetValues(ERixeGraphicsPreset Preset);
 	/** Scalability level of group 0..NumGroups-1, in the order of FRixeGraphicsValues. */

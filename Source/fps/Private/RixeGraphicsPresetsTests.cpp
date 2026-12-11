@@ -72,6 +72,14 @@ bool FRixeGraphicsMappingTest::RunTest(const FString& Parameters)
 	const FRixeGraphicsValues U = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Ultra);
 	TestEqual(TEXT("Ultra = cinematic everywhere"), GfxSum(U), 4 * 11);
 	TestEqual(TEXT("Ultra full resolution"), U.ResolutionScale, 100.f);
+	TestTrue(TEXT("Ultra asks for hardware ray tracing"), U.bHardwareRayTracing);
+	for (const FRixeGraphicsPresetInfo& P : Presets)
+	{
+		if (P.Preset != ERixeGraphicsPreset::Ultra)
+		{
+			TestFalse(*FString::Printf(TEXT("%s without ray tracing"), *P.DisplayName), P.Values.bHardwareRayTracing);
+		}
+	}
 
 	// Every preset keeps the tactical floors and needs no replacement on a fully capable PC.
 	for (const FRixeGraphicsPresetInfo& P : Presets)
@@ -132,6 +140,7 @@ bool FRixeGraphicsCustomTest::RunTest(const FString& Parameters)
 
 	// Overwrite keeps one entry (case-insensitive).
 	V.Shadows = 0;
+	V.bHardwareRayTracing = true;	// round trip of the ray tracing choice
 	TestTrue(TEXT("overwrite"), S.SaveCustomConfig(TEXT("tournoi"), V, Err));
 	TestEqual(TEXT("still two configs"), S.CustomConfigs.Num(), 2);
 	TestEqual(TEXT("overwritten values"), S.CustomConfigs[0].Values.Shadows, 0);
@@ -201,7 +210,8 @@ bool FRixeGraphicsFallbackTest::RunTest(const FString& Parameters)
 	NoRT.bHardwareRayTracing = false;
 	R = FRixeGraphicsRules::Resolve(Ultra, NoRT, F);
 	TestEqual(TEXT("GI level kept"), R.GlobalIllumination, 4);
-	TestEqual(TEXT("one replacement"), F.Num(), 1);
+	TestFalse(TEXT("ray tracing off without DXR"), R.bHardwareRayTracing);
+	TestTrue(TEXT("one replacement: ray tracing"), F.Num() == 1 && F[0].Option == TEXT("HardwareRayTracing"));
 	R = FRixeGraphicsRules::Resolve(FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::High), NoRT, F);
 	TestEqual(TEXT("High needs no ray tracing"), F.Num(), 0);
 
@@ -218,6 +228,8 @@ bool FRixeGraphicsFallbackTest::RunTest(const FString& Parameters)
 	FRixeGraphicsCaps FourLevels = GfxFullCaps();
 	FourLevels.MaxLevel = 3;
 	R = FRixeGraphicsRules::Resolve(Ultra, FourLevels, F);
+	TestTrue(TEXT("Ultra keeps ray tracing"), R.bHardwareRayTracing);
+	R.bHardwareRayTracing = false;
 	TestTrue(TEXT("Ultra = best available"), R == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::VeryHigh));
 	TestEqual(TEXT("11 clamps recorded"), F.Num(), 11);
 
@@ -245,6 +257,9 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	}
 	// Without a subsystem the panel edits its draft only (nothing is applied).
 	TSharedRef<SRixeGraphicsPanel> Panel = SNew(SRixeGraphicsPanel);
+	TestFalse(TEXT("opens on the presets only"), Panel->IsShowingCustom());
+	Panel->ShowCustom(true);
+	TestTrue(TEXT("Personnaliser shows every option"), Panel->IsShowingCustom());
 	TestTrue(TEXT("draft starts at Equilibre values"), Panel->GetDraft() == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced));
 	Panel->Step(0, -1);
 	Panel->Step(0, -1);
@@ -260,7 +275,11 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("resolution stops at 100"), Panel->GetDraft().ResolutionScale, 100.f);
 	for (int32 I = 0; I < 20; ++I) { Panel->Step(FRixeGraphicsRules::NumGroups, -1); }
 	TestEqual(TEXT("resolution stops at 50"), Panel->GetDraft().ResolutionScale, 50.f);
-	for (int32 G = 0; G <= FRixeGraphicsRules::NumGroups; ++G)
+	Panel->Step(FRixeGraphicsRules::RayTracingIndex, +1);
+	TestTrue(TEXT("ray tracing switched on"), Panel->GetDraft().bHardwareRayTracing);
+	Panel->Step(FRixeGraphicsRules::RayTracingIndex, -1);
+	TestFalse(TEXT("ray tracing switched off"), Panel->GetDraft().bHardwareRayTracing);
+	for (int32 G = 0; G <= FRixeGraphicsRules::RayTracingIndex; ++G)
 	{
 		TestFalse(*FString::Printf(TEXT("group %d has a name"), G), SRixeGraphicsPanel::GroupName(G).IsEmpty());
 		TestFalse(*FString::Printf(TEXT("group %d has a help line"), G), SRixeGraphicsPanel::GroupHelp(G).IsEmpty());
