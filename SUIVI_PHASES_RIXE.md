@@ -2444,7 +2444,68 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Next verifiable action:** play one short match (`rixe.match.TimeLimit 60`) and check `/profil stats`: `matches_played` and one of `wins`/`losses`/`draws` +1, `deaths` +1 per death.
 
-## 93. Bots attack again: controller lookup in the perception task (11 December 2026)
+## 93. Scoreboard: per-player eliminations and deaths, Tab overlay (11 December 2026)
+
+**Scope:** spec 012/024 "score et fin de partie" and spec 019 E (end-of-match table, first step: eliminations and deaths only); credit rules from `DECISIONS_GAMEPLAY_2026-11-25.md` section 2. Owner request of 11 Dec 2026: progress on the game interfaces. Phases 2-5 stay **Non vérifiées**.
+
+**Change:** `ARixePlayerState` gains replicated `RixeKills`, `RixeDeaths`, `RixeTeamKills` and `RixeTeam` (not copied on a match restart, so they start at 0). `URixeScoreTracker` (new world subsystem, server only, `RixeScoreboard.h/.cpp`) binds every pawn's `OnTakeAnyDamage` (fired after the Blueprint `Event AnyDamage` has lowered `Current HP`), resolves the attacker (instigating controller, else the projectile's instigator or owner), remembers the last enemy damager, and on the hit that takes `Current HP` to 0 applies the pure rule `FRixeKillCredit::Decide`: enemy kill; suicide/environment with enemy damage in the last 5 s credits that enemy; team kill gives the killer a team kill and the victim no K/D death; otherwise a plain death. It also copies each pawn's `Team Byte` to `RixeTeam` every 0.5 s. Team score and victory stay in the Blueprints. `URixeScoreboardWidget` (painted overlay added by `URixeScoreboardSubsystem`, like the match clock) shows both teams with score, players sorted by eliminations then deaths, ping (or BOT), the local row highlighted, while Tab is held and automatically once the match is over. Test-only CVars (non-Shipping): `rixe.scoreboard.Show 1`, `rixe.scoreboard.LogEvery N`. No Blueprint, `Content/` or `Config/` file touched.
+
+**Evidence:** code on `7b21f72` plus this change, UE 5.8, Windows 10, one PC.
+- `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`.
+- `Automation RunTests RIXE.Scoreboard` (`-nullrhi`): `Credit`, `Sort`, `Replication` all `Result={Success}` (`Replication` also loads `BP_RixeGameState` (child of `ARixeGameState`, int `RedScore`/`BlueScore`) and checks that `BP_ShooterGameMode` spawns `ARixePlayerState`).
+- `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
+- Loopback host + client (`UnrealEditor -game -nullrhi`, host `Lvl_RixeDepot?listen -port=17781`, client `127.0.0.1:17781`, both `rixe.scoreboard.LogEvery 15`, about 2.5 min): `Welcomed by server`; the host logs `[R Joueur66 K0 D0 local] [B Joueur91 K0 D0]` and the client `[R Joueur66 K0 D0] [B Joueur91 K0 D0 local]` with `red 0, blue 0`: teams, names, counters and team scores reach the client.
+
+**Not run / not verified:** a counted death or kill in a live match (no death happened in the loopback run: the bots did not attack the idle players); the overlay drawn on screen (no rendering run, no screenshot); Tab while the pause menu is open; `Lvl_ArenaShooter`; separate machines; Shipping. Bots have no player state, so they are not listed and their kills are not credited. Deaths from a fall or out-of-world without damage are not counted.
+
+**Next verifiable action:** play a short match on `Lvl_ArenaShooter`, kill a bot and get killed, hold Tab: own row K1 D1, and the client sees the same numbers.
+## 94. New original map Lvl_RixeDepot, generated from a script (11 December 2026)
+
+**Scope:** spec 3 "Cartes de lancement" (three maps at most for the alpha). Owner request of 11 Dec 2026: progress on a map. The repository had `Lvl_ArenaShooter` (pilot match map, modified Epic Example), `Lvl_RixeRange` (shooting range) and `Lvl_FirstPerson` (unused template map); this is the first original match map. It is not the default map and does not replace the pilot map. A recreation of an existing commercial map (asked for as "Nuketown") was declined; this map only shares the small, fast, close-range pace.
+
+**Change:** `Tools/rixe_mapgen.py` (editor Python) builds `/Game/Rixe/Maps/Lvl_RixeDepot` from a text layout: 40 x 30 m freight depot, point-symmetric (red at -x, blue at +x); each spawn closed by a 3 m wall with three 4 m exits; two offset 6 m containers in the centre form an S passage that cuts every spawn-to-spawn sightline; per team a 1.5 m control booth with one ramp, rail and post, yard crates and a pillar, and a loading lane of pallets. 35 boxes (engine `Cube` only, `MI_Rixe_*` materials), 6 `PlayerStart` per team tagged `RED` / `BLUE`, `BP_RixeMatchRules`, `BP_RixeBotDirector`, movable sun/sky light/atmosphere/fog, `NavMeshBoundsVolume` + `RecastNavMesh` with dynamic runtime generation (navmesh built at load). Manifest entry added as `RIXE_CANDIDATE_UNVERIFIED` / `UNASSIGNED_PENDING_VERIFICATION` / `BLOCKED_PENDING_VERIFICATION`: the proposed classification (original, CC BY-NC 4.0 like `Lvl_RixeRange`) needs the owner's decision.
+
+**Evidence:** UE 5.8, Windows 10, one PC, code `7b21f72` + the scoreboard branch (SUIVI 93).
+- Generation: `UnrealEditor fps.uproject -ExecCmds="py <scratch>/rixe_mapgen.py" -RenderOffscreen` logged `RIXE mapgen: /Game/Rixe/Maps/Lvl_RixeDepot saved (35 boxes, 12 starts, 1 navmesh)`; the saved package (109 940 bytes) references `RecastNavMesh`, `PlayerStart`, `BP_RixeMatchRules_C`, `BP_RixeBotDirector_C`, `NavMeshBoundsVolume`, `MI_Rixe_Red`.
+- Loopback host + client (`-game -nullrhi`, host `/Game/Rixe/Maps/Lvl_RixeDepot?listen -port=17781`): client `Welcomed by server (Level: /Game/Rixe/Maps/Lvl_RixeDepot, Game: BP_ShooterGameMode_C)`, host `Join succeeded`; players placed on red and blue; bot director ran (it removed a bot when the client joined); navmesh recreated at load (`Recreating dtNavMesh instance` warning, expected for runtime generation); no fatal error.
+- `CompileAllBlueprints`: 0 errors, 0 warnings, 0 failed to load. Manifest check (`validate_asset_provenance_manifest`): passes.
+- Same run, existing warning: `BP_RixeBotDirector.RemoveOneBot` accessed a bot pending kill (`Attempted to access BP_ShooterNPC_C_2`), not caused by the map.
+
+**Not run / not verified:** any rendered view or screenshot (lighting, materials, readability); bots navigating and fighting on this map; fairness, sightline and spawn-kill measurements in play; packaged build (the map is not in the cook list unless added); separate machines. The commandlet `-run=pythonscript` cannot create the navmesh and `-ExecutePythonScript` closes the editor too early: use the editor console or `-ExecCmds`.
+
+**Next verifiable action:** owner decides the manifest classification; open the map in the editor (or `open Lvl_RixeDepot` in game), play a bot match and adjust the layout in `Tools/rixe_mapgen.py`.
+
+## 95. Career statistics: kills counter (11 December 2026)
+
+**Scope:** spec 18 "Progression locale", follow-up of SUIVI 92 (kills were not counted because no killer was recorded). Owner request of 11 Dec 2026. Phase 5 stays **Non vérifiée**.
+
+**Change:** new career counter `kills`. `FRixeCareerStatsTracker::ObserveKills` (pure) follows the local `ARixePlayerState::RixeKills` (server-credited, SUIVI 93): the first value seen for a player state is the baseline (kills before tracking are never credited), each increase adds one `kills` entry, a new player state (match restart) resets the baseline, a decrease credits nothing. `URixeCareerStatsSubsystem::Tick` feeds it from the local `PlayerController->PlayerState`.
+
+**Evidence:** UE 5.8, Windows 10, one PC, code `a1fd097` + this change.
+- `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`.
+- `Automation RunTests RIXE.CareerStats` (`-nullrhi`): `Rules` (now with baseline, one kill, three at once, decrease, restart cases) and `PawnVariables` both `Result={Success}`.
+- `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
+
+**Not run / not verified:** a real kill in a live match written to `Career.txt` (only the pure rules are tested; the Tick wiring is not exercised); client-side replication timing of `RixeKills`; separate machines; Shipping.
+
+**Next verifiable action:** play a bot match, kill a bot, check `kills` in `Career.txt` after the next write.
+
+## 96. Community dedicated-server target and operator guide (11 December 2026)
+
+**Scope:** `ROADMAP.md` phase 4, required-order step 6 ("Produce and test the community dedicated-server target and its operator documentation"); spec 12 phase 4 item 2; `DECISIONS_ZERO_DATA_2026-12-06.md` sections 2.8 and 7.6. Owner request of 11 Dec 2026 (continue unfinished phases that do not need two PCs). Phase 4 stays **Non vérifiée**.
+
+**Change:** `Source/fpsServer.Target.cs` (`TargetType.Server`, same settings and `fps` module as the game target); operator guide `docs/DEDICATED_SERVER.md`. No gameplay, Blueprint, asset or config change.
+
+**Evidence:** UE 5.8.4 (launcher build, `Engine/Build/InstalledBuild.txt` present), Windows 10, one PC, code `a1fd097` + this branch.
+- `Build.bat fpsServer Win64 Development`: `Server targets are not currently supported from this engine distribution.` / `Result: Failed (OtherCompilationError)`. **Blocker:** a dedicated-server executable needs an Unreal Engine source build (Epic's GitHub repository, which needs an Epic account linked to GitHub: owner decision). No packaged server (`-server -noclient`) was produced. The target file is harmless on the installed engine: only built when named.
+- `Build.bat fpsEditor Win64 Development` with the new target present: `Result: Succeeded`. `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
+- Editor binary in dedicated-server mode (uncooked): `UnrealEditor fps.uproject /Game/Variant_Shooter/Lvl_ArenaShooter -server -port=17790`: `World NetMode = Dedicated Server`, `IpNetDriver listening on port 17790`; match rules loaded (`first team to 100, time limit 600 s`). Client `UnrealEditor fps.uproject 127.0.0.1:17790 -game -nullrhi`: `Welcomed by server (Level: Lvl_ArenaShooter, Game: BP_ShooterGameMode_C)`; server `Login request … platform: NULL`, `Join succeeded: Player`; bots spawned and moved. Server log errors: 58 from engine experimental Python toolset plugins (`unreal.ToolsetDefinition` missing) and 1 `LogGameFeatures`, not project code; the known `BP_RixeBotDirector.RemoveOneBot` pending-kill warning (SUIVI 94) appeared once. Git Bash rewrote `/Game/...` into a Windows path on the first try (map failed to load); `MSYS_NO_PATHCONV=1` fixes it.
+
+**Not run / not verified:** server executable and packaged server (blocked above); Linux server; two machines, LAN, Internet, port forwarding, firewall, CGNAT; full 12-player match; match restart on a dedicated server; connection codes with a dedicated server (codes are made by a host player, not supported on a dedicated server); admin tools (kick/ban, password).
+
+**Next verifiable action:** owner decides whether to get the engine source (Epic account linked to GitHub, EUR 0) and build it; then `RunUAT BuildCookRun -server -noclient`, run `fpsServer.exe` and join from a second PC.
+
+## 97. Bots attack again: controller lookup in the perception task (11 December 2026)
 
 **Scope:** the defect seen in entries 91 and 92: no bot attacked, even next to an enemy (score 0-0), on the packaged `dev-2684e9e` and in the editor. Phases 3-5 stay **Non vérifiées**.
 
