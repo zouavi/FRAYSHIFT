@@ -263,6 +263,7 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	for (int32 G = 0; G <= FRixeGraphicsRules::NumGroups; ++G)
 	{
 		TestFalse(*FString::Printf(TEXT("group %d has a name"), G), SRixeGraphicsPanel::GroupName(G).IsEmpty());
+		TestFalse(*FString::Printf(TEXT("group %d has a help line"), G), SRixeGraphicsPanel::GroupHelp(G).IsEmpty());
 	}
 	TestEqual(TEXT("index of an option"), FRixeGraphicsRules::GroupIndex(TEXT("GlobalIllumination")), 3);
 	TestEqual(TEXT("index of resolution"), FRixeGraphicsRules::GroupIndex(TEXT("ResolutionScale")), FRixeGraphicsRules::NumGroups);
