@@ -26,6 +26,7 @@ public:
 	void ChoosePreset(ERixeGraphicsPreset Preset);
 	void Step(int32 Group, int32 Delta);	// Group 0-10: scalability groups, 11: resolution scale
 	void ApplyDraft();
+	void CancelDraft();
 	void SaveDraft(const FString& Name);
 	void LoadConfig(const FString& Name);
 	void RenameConfig(const FString& OldName, const FString& NewName);
@@ -38,6 +39,8 @@ public:
 	/** Player-facing names. */
 	static FText GroupName(int32 Group);
 	static FText LevelName(int32 Level);
+	static FText GroupHelp(int32 Group);
+	static FText PresetHelp(ERixeGraphicsPreset Preset);
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
