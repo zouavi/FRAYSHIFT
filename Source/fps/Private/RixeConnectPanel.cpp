@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
@@ -241,12 +242,14 @@ void URixePrivateCodeSubsystem::ShowConnectPanel(const FString& InitialCode)
 	}
 	CloseConnectPanel();
 	bCursorBeforePanel = PC->bShowMouseCursor;
+	FocusBeforePanel = FSlateApplication::Get().GetUserFocusedWidget(0);
 	const TSharedRef<SRixeConnectPanel> Panel = SNew(SRixeConnectPanel)
 		.Codes(this)
 		.InitialCode(InitialCode)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &URixePrivateCodeSubsystem::CloseConnectPanel));
 	ConnectPanel = Panel;
-	Viewport->AddViewportWidgetForPlayer(LocalPlayer, Panel, 200);	// above the main menu
+	// Viewport content, not the player layer: that layer is drawn under the menus.
+	Viewport->AddViewportWidgetContent(Panel, 500);
 
 	PC->FlushPressedKeys();
 	FInputModeUIOnly Mode;
@@ -264,17 +267,18 @@ void URixePrivateCodeSubsystem::CloseConnectPanel()
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		UGameViewportClient* Viewport = GI->GetGameViewportClient();
-		ULocalPlayer* LocalPlayer = GI->GetFirstGamePlayer();
-		if (Viewport && LocalPlayer)
+		if (Viewport)
 		{
-			Viewport->RemoveViewportWidgetForPlayer(LocalPlayer, ConnectPanel.ToSharedRef());
+			Viewport->RemoveViewportWidgetContent(ConnectPanel.ToSharedRef());
 		}
 		if (APlayerController* PC = GI->GetFirstLocalPlayerController())
 		{
-			// A menu that had the cursor underneath gets it back.
+			// A menu that had the cursor underneath gets it back, with the keyboard.
 			if (bCursorBeforePanel)
 			{
-				PC->SetInputMode(FInputModeGameAndUI());
+				FInputModeGameAndUI Mode;
+				Mode.SetWidgetToFocus(FocusBeforePanel.Pin());
+				PC->SetInputMode(Mode);
 			}
 			else
 			{

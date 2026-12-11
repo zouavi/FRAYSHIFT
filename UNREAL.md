@@ -66,7 +66,8 @@ Current network model: **listen server** (one player hosts, the others join). Th
 - **Host / Join** (menu M, Multiplayer section):
   - "Pseudo" field saved with the other settings;
   - "Héberger" (Host) restarts the arena in `listen` mode;
-  - "Rejoindre" (Join) opens the entered IP address (`open <ip>`), UDP port 7777. To play outside the local network: open port 7777 on the host's router, or use a virtual network (ZeroTier, Radmin VPN) and enter the address that software gives.
+  - "Rejoindre" (Join) opens the entered IP address (`open <ip>`), UDP port 7777. To play outside the local network: open port 7777 on the host's router, or use a virtual network (ZeroTier, Radmin VPN) and enter the address that software gives;
+  - "Amis" opens the friends screen (same as `/profil menu`), "Partie privée" the connection code screen (same as `/code menu`). This row is added from C++ when the menu is shown (`URixeMenuButtonsSubsystem`), not in the widget asset.
 - **Player actions:** `ServerRixeAction(Action, Text)` in `BP_ShooterPlayerController` (reliable "run on server" RPC): 0 = stop firing, 1 = fire, 2 = swap weapon, 3 = chat message, 4 / 5 = sprint on / off, 6 = reload, 7 / 8 = aim (ADS) on / off, 9 = loadout. Server guard `RixeCanAct` (SUIVI section 10): every action except 3 and 9 is refused when the controlled pawn is missing or dead, or when `WinningTeam` is not 0 (match over). Before that guard, `RixeServerGate` runs `RixeValidateAction` (SUIVI section 17): action must be 0..9, text at most 256 characters, token bucket of 30 refilled at 30/s per controller; refused calls are counted in `RixeActDropped` and logged on the 1st and every 100th drop.
 - **Replicated variables:**
   - `BP_ShooterCharacter`: `bFiringRep`, `SwapCountRep`, `bDeadRep`, `Current HP` (with notification), `Team Byte`; the copies of the other players fire, swap weapons and die through the `OnRep_` functions;

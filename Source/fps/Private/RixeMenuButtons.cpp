@@ -1,0 +1,163 @@
+#include "RixeMenuButtons.h"
+
+#include "Blueprint/GameViewportSubsystem.h"
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/ButtonSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/GameInstance.h"
+#include "RixeLocalProfileSubsystem.h"
+#include "RixePrivateCodeSubsystem.h"
+
+#define LOCTEXT_NAMESPACE "RixeMenuButtons"
+
+namespace RixeMenuButtons
+{
+	/** The new widgets look and line up like the "join" row of the menu. */
+	static void CopySlot(UHorizontalBoxSlot* To, const UWidget* Like)
+	{
+		if (const UHorizontalBoxSlot* From = Cast<UHorizontalBoxSlot>(Like->Slot))
+		{
+			To->SetPadding(From->GetPadding());
+			To->SetSize(From->GetSize());
+			To->SetHorizontalAlignment(From->GetHorizontalAlignment());
+			To->SetVerticalAlignment(From->GetVerticalAlignment());
+		}
+	}
+
+	static void Append(UVerticalBox* Box, UWidget* Child, const UVerticalBoxSlot* Like)
+	{
+		UVerticalBoxSlot* To = Box->AddChildToVerticalBox(Child);
+		if (Like)
+		{
+			To->SetPadding(Like->GetPadding());
+			To->SetSize(Like->GetSize());
+			To->SetHorizontalAlignment(Like->GetHorizontalAlignment());
+			To->SetVerticalAlignment(Like->GetVerticalAlignment());
+		}
+	}
+
+	static UTextBlock* MakeText(UWidgetTree& Tree, const FText& Text, const UTextBlock& Like)
+	{
+		UTextBlock* Block = Tree.ConstructWidget<UTextBlock>();
+		Block->SetText(Text);
+		Block->SetFont(Like.GetFont());
+		Block->SetColorAndOpacity(Like.GetColorAndOpacity());
+		return Block;
+	}
+
+	static UButton* MakeButton(UWidgetTree& Tree, UHorizontalBox& Row, FName Name, const FText& Text,
+		const UButton& Like, const UTextBlock& LikeText)
+	{
+		UButton* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass(), Name);
+		Button->SetStyle(Like.GetStyle());
+		Button->SetBackgroundColor(Like.GetBackgroundColor());
+		Button->SetColorAndOpacity(Like.GetColorAndOpacity());
+		UButtonSlot* Inner = Cast<UButtonSlot>(Button->AddChild(MakeText(Tree, Text, LikeText)));
+		if (const UButtonSlot* From = Cast<UButtonSlot>(LikeText.Slot); From && Inner)
+		{
+			Inner->SetPadding(From->GetPadding());
+			Inner->SetHorizontalAlignment(From->GetHorizontalAlignment());
+			Inner->SetVerticalAlignment(From->GetVerticalAlignment());
+		}
+		CopySlot(Row.AddChildToHorizontalBox(Button), &Like);
+		return Button;
+	}
+}
+
+void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
+	{
+		WidgetAddedHandle = Viewport->OnWidgetAdded.AddUObject(this, &URixeMenuButtonsSubsystem::HandleWidgetAdded);
+	}
+}
+
+void URixeMenuButtonsSubsystem::Deinitialize()
+{
+	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
+	{
+		Viewport->OnWidgetAdded.Remove(WidgetAddedHandle);
+	}
+	Super::Deinitialize();
+}
+
+void URixeMenuButtonsSubsystem::HandleWidgetAdded(UWidget* Widget, ULocalPlayer* Player)
+{
+	// The event is engine wide: with several players in the editor, each game only handles its own menu.
+	UUserWidget* Menu = Cast<UUserWidget>(Widget);
+	if (Menu && Menu->GetGameInstance() == GetGameInstance())
+	{
+		AddToMenu(Menu);
+	}
+}
+
+bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
+{
+	if (!Menu || !Menu->WidgetTree || Menu->GetClass()->GetName() != TEXT("WBP_RixeMenu_C"))
+	{
+		return false;
+	}
+	UWidgetTree& Tree = *Menu->WidgetTree;
+	UVerticalBox* Page = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PagePlay")));
+	const UWidget* JoinRow = Tree.FindWidget(TEXT("RowJoin"));
+	const UTextBlock* JoinLabel = Cast<UTextBlock>(Tree.FindWidget(TEXT("RowJoin_Lbl")));
+	const UButton* JoinButton = Cast<UButton>(Tree.FindWidget(TEXT("BtnJoin")));
+	const UTextBlock* JoinText = Cast<UTextBlock>(Tree.FindWidget(TEXT("BtnJoin_Txt")));
+	if (!Page || !JoinRow || !JoinLabel || !JoinButton || !JoinText || Tree.FindWidget(TEXT("RixeRowSocial")))
+	{
+		return false;
+	}
+
+	UHorizontalBox* Row = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowSocial"));
+	UTextBlock* Label = RixeMenuButtons::MakeText(Tree, LOCTEXT("RowLabel", "Entre amis"), *JoinLabel);
+	Label->SetMinDesiredWidth(JoinLabel->GetMinDesiredWidth());
+	RixeMenuButtons::CopySlot(Row->AddChildToHorizontalBox(Label), JoinLabel);
+	UButton* Friends = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnFriends"), LOCTEXT("Friends", "Amis"),
+		*JoinButton, *JoinText);
+	Friends->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenFriends);
+	UButton* Private = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnPrivate"), LOCTEXT("Private", "Partie privée"),
+		*JoinButton, *JoinText);
+	Private->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenPrivateMatch);
+
+	// The row goes at the end of the multiplayer section, before the training one. A vertical box cannot insert into a
+	// live menu: take off what follows, append the row, put the rest back.
+	const int32 At = Page->GetChildIndex(Tree.FindWidget(TEXT("HdrRange")));
+	TArray<TPair<UWidget*, const UVerticalBoxSlot*>> After;
+	while (At != INDEX_NONE && At < Page->GetChildrenCount())
+	{
+		UWidget* Child = Page->GetChildAt(At);
+		After.Emplace(Child, Cast<UVerticalBoxSlot>(Child->Slot));
+		Page->RemoveChildAt(At);
+	}
+	RixeMenuButtons::Append(Page, Row, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+	for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : After)
+	{
+		RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
+	}
+	return true;
+}
+
+void URixeMenuButtonsSubsystem::OpenFriends()
+{
+	if (URixeLocalProfileSubsystem* Profile = GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>())
+	{
+		Profile->OpenFriendsPanel();
+	}
+}
+
+void URixeMenuButtonsSubsystem::OpenPrivateMatch()
+{
+	if (URixePrivateCodeSubsystem* Codes = GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>())
+	{
+		Codes->OpenConnectPanel(FString());
+	}
+}
+
+#undef LOCTEXT_NAMESPACE

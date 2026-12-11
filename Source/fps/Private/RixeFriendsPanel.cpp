@@ -5,6 +5,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -225,12 +226,15 @@ void URixeLocalProfileSubsystem::OpenFriendsPanel()
 		return;
 	}
 	CloseFriendsPanel();
+	bCursorBeforeFriendsPanel = PC->bShowMouseCursor;
+	FocusBeforeFriendsPanel = FSlateApplication::Get().GetUserFocusedWidget(0);
 	const TSharedRef<SRixeFriendsPanel> Panel = SNew(SRixeFriendsPanel)
 		.Profile(this)
 		.DisplayName(PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString())
 		.OnClose(FSimpleDelegate::CreateUObject(this, &URixeLocalProfileSubsystem::CloseFriendsPanel));
 	FriendsPanel = Panel;
-	Viewport->AddViewportWidgetForPlayer(LocalPlayer, Panel, 100);
+	// Viewport content, not the player layer: that layer is drawn under the menus.
+	Viewport->AddViewportWidgetContent(Panel, 500);
 
 	PC->FlushPressedKeys();
 	FInputModeUIOnly Mode;
@@ -248,15 +252,24 @@ void URixeLocalProfileSubsystem::CloseFriendsPanel()
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		UGameViewportClient* Viewport = GI->GetGameViewportClient();
-		ULocalPlayer* LocalPlayer = GI->GetFirstGamePlayer();
-		if (Viewport && LocalPlayer)
+		if (Viewport)
 		{
-			Viewport->RemoveViewportWidgetForPlayer(LocalPlayer, FriendsPanel.ToSharedRef());
+			Viewport->RemoveViewportWidgetContent(FriendsPanel.ToSharedRef());
 		}
 		if (APlayerController* PC = GI->GetFirstLocalPlayerController())
 		{
-			PC->SetInputMode(FInputModeGameOnly());
-			PC->bShowMouseCursor = false;
+			// A menu that had the cursor underneath gets it back, with the keyboard.
+			if (bCursorBeforeFriendsPanel)
+			{
+				FInputModeGameAndUI Mode;
+				Mode.SetWidgetToFocus(FocusBeforeFriendsPanel.Pin());
+				PC->SetInputMode(Mode);
+			}
+			else
+			{
+				PC->SetInputMode(FInputModeGameOnly());
+			}
+			PC->bShowMouseCursor = bCursorBeforeFriendsPanel;
 		}
 	}
 	FriendsPanel.Reset();
