@@ -1,6 +1,7 @@
 #include "RixeCareerStats.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeMatchClock.h"
+#include "RixePlayerState.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -15,6 +16,7 @@ namespace RixeCareerCounters
 	const TCHAR* const Losses = TEXT("losses");
 	const TCHAR* const Draws = TEXT("draws");
 	const TCHAR* const Deaths = TEXT("deaths");
+	const TCHAR* const Kills = TEXT("kills");
 }
 
 FString FRixeCareerStatsTracker::ResultCounter(int32 WinningTeam, int32 LocalTeam)
@@ -79,6 +81,25 @@ void FRixeCareerStatsTracker::Observe(int32 WinningTeam, uint32 PawnKey, int32 T
 			OutCounters.Add(Result);
 		}
 	}
+}
+
+void FRixeCareerStatsTracker::ObserveKills(uint32 PlayerStateKey, int32 Kills, TArray<FString>& OutCounters)
+{
+	if (PlayerStateKey == 0)
+	{
+		return;
+	}
+	if (PlayerStateKey != KillsStateKey)
+	{
+		KillsStateKey = PlayerStateKey;
+		LastKills = Kills;	// baseline: earlier kills are never credited
+		return;
+	}
+	for (int32 i = LastKills; i < Kills; ++i)
+	{
+		OutCounters.Add(RixeCareerCounters::Kills);
+	}
+	LastKills = Kills;
 }
 
 void URixeCareerStatsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -148,6 +169,10 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 
 	TArray<FString> ToAdd;
 	Tracker.Observe(GS->GetWinningTeam(), Pawn ? Pawn->GetUniqueID() : 0, ReadPawnTeam(Pawn), bHpKnown, Hp, ToAdd);
+	if (const ARixePlayerState* PS = PC ? Cast<ARixePlayerState>(PC->PlayerState) : nullptr)
+	{
+		Tracker.ObserveKills(PS->GetUniqueID(), PS->RixeKills, ToAdd);
+	}
 	if (ToAdd.Num() > 0)
 	{
 		if (URixeLocalProfileSubsystem* Profile = GI->GetSubsystem<URixeLocalProfileSubsystem>())

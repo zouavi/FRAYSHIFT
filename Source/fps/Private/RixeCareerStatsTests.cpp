@@ -79,6 +79,32 @@ bool FRixeCareerStatsRulesTest::RunTest(const FString& Parameters)
 		T.Observe(3, 41, 1, false, 0.0, Out);
 		TestEqual(TEXT("draw counted without health"), Out, TArray<FString>({ FString(MatchesPlayed), FString(Draws) }));
 	}
+	// Kills.
+	{
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.ObserveKills(0, 5, Out);
+		TestEqual(TEXT("no player state: nothing"), Out.Num(), 0);
+		T.ObserveKills(7, 3, Out);
+		TestEqual(TEXT("first sight is the baseline"), Out.Num(), 0);
+		T.ObserveKills(7, 3, Out);
+		TestEqual(TEXT("unchanged: nothing"), Out.Num(), 0);
+		T.ObserveKills(7, 4, Out);
+		TestEqual(TEXT("one kill"), Out, TArray<FString>({ FString(Kills) }));
+		Out.Reset();
+		T.ObserveKills(7, 7, Out);
+		TestEqual(TEXT("three kills at once"), Out.Num(), 3);
+		Out.Reset();
+		T.ObserveKills(7, 2, Out);
+		TestEqual(TEXT("decrease credits nothing"), Out.Num(), 0);
+		T.ObserveKills(7, 3, Out);
+		TestEqual(TEXT("increase after a decrease counts from the lower value"), Out.Num(), 1);
+		Out.Reset();
+		T.ObserveKills(8, 6, Out);
+		TestEqual(TEXT("new player state: new baseline"), Out.Num(), 0);
+		T.ObserveKills(8, 7, Out);
+		TestEqual(TEXT("kill after restart"), Out.Num(), 1);
+	}
 	return true;
 }
 
