@@ -1,0 +1,162 @@
+#include "RixeCareerStats.h"
+#include "RixeLocalProfileSubsystem.h"
+#include "RixeMatchClock.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
+
+namespace RixeCareerCounters
+{
+	const TCHAR* const MatchesPlayed = TEXT("matches_played");
+	const TCHAR* const Wins = TEXT("wins");
+	const TCHAR* const Losses = TEXT("losses");
+	const TCHAR* const Draws = TEXT("draws");
+	const TCHAR* const Deaths = TEXT("deaths");
+}
+
+FString FRixeCareerStatsTracker::ResultCounter(int32 WinningTeam, int32 LocalTeam)
+{
+	if (WinningTeam < 1 || WinningTeam > 3)
+	{
+		return FString();
+	}
+	if (WinningTeam == 3)
+	{
+		return RixeCareerCounters::Draws;
+	}
+	if (LocalTeam != 0 && LocalTeam != 1)
+	{
+		return FString();
+	}
+	return WinningTeam == LocalTeam + 1 ? RixeCareerCounters::Wins : RixeCareerCounters::Losses;
+}
+
+void FRixeCareerStatsTracker::Observe(int32 WinningTeam, uint32 PawnKey, int32 Team, bool bHpKnown, double Hp, TArray<FString>& OutCounters)
+{
+	const bool bRunning = WinningTeam == 0;
+
+	if (PawnKey != 0)
+	{
+		if (bRunning)
+		{
+			bParticipated = true;	// a player who arrives after the end did not play this match
+		}
+		if (Team == 0 || Team == 1)
+		{
+			LastTeam = Team;
+		}
+	}
+
+	if (PawnKey != 0 && bHpKnown)
+	{
+		if (PawnKey != TrackedPawn)
+		{
+			TrackedPawn = PawnKey;
+			bAliveSeen = false;
+			bDeathCounted = false;
+		}
+		if (Hp > 0.0)
+		{
+			bAliveSeen = true;
+		}
+		else if (bAliveSeen && !bDeathCounted && bRunning)
+		{
+			bDeathCounted = true;
+			OutCounters.Add(RixeCareerCounters::Deaths);
+		}
+	}
+
+	if (!bRunning && !bMatchCounted && bParticipated)
+	{
+		const FString Result = ResultCounter(WinningTeam, LastTeam);
+		if (!Result.IsEmpty())	// a team result needs the player's team; a draw does not
+		{
+			bMatchCounted = true;
+			OutCounters.Add(RixeCareerCounters::MatchesPlayed);
+			OutCounters.Add(Result);
+		}
+	}
+}
+
+void URixeCareerStatsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Collection.InitializeDependency<URixeLocalProfileSubsystem>();
+	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &URixeCareerStatsSubsystem::Tick), 0.1f);
+}
+
+void URixeCareerStatsSubsystem::Deinitialize()
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
+	Super::Deinitialize();
+}
+
+namespace
+{
+	/** Health of a pawn from its Blueprint variable "Current HP" (any numeric type). False when it is missing. */
+	bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
+	{
+		const FNumericProperty* Prop = Pawn ? CastField<FNumericProperty>(Pawn->GetClass()->FindPropertyByName(TEXT("Current HP"))) : nullptr;
+		if (!Prop)
+		{
+			return false;
+		}
+		const void* Value = Prop->ContainerPtrToValuePtr<void>(Pawn);
+		OutHp = Prop->IsFloatingPoint() ? Prop->GetFloatingPointPropertyValue(Value) : static_cast<double>(Prop->GetSignedIntPropertyValue(Value));
+		return true;
+	}
+
+	/** Blueprint variable "Team Byte" of a pawn (0 red, 1 blue), or -1. */
+	int32 ReadPawnTeam(const APawn* Pawn)
+	{
+		const FByteProperty* Prop = Pawn ? FindFProperty<FByteProperty>(Pawn->GetClass(), TEXT("Team Byte")) : nullptr;
+		return Prop ? static_cast<int32>(Prop->GetPropertyValue_InContainer(Pawn)) : -1;
+	}
+}
+
+bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
+{
+	UGameInstance* GI = GetGameInstance();
+	ULocalPlayer* LP = GI ? GI->GetFirstGamePlayer() : nullptr;
+	UWorld* World = LP ? LP->GetWorld() : nullptr;
+	ARixeGameState* GS = World ? World->GetGameState<ARixeGameState>() : nullptr;
+	if (!GS)
+	{
+		return true;
+	}
+	if (TrackedGameState.Get() != GS)
+	{
+		TrackedGameState = GS;
+		Tracker.Reset();
+	}
+
+	const APlayerController* PC = LP->GetPlayerController(World);
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (Pawn)
+	{
+		LastPawn = Pawn;
+	}
+	else
+	{
+		Pawn = LastPawn.Get();	// the controller may let go of the pawn at death while the corpse stays a moment
+	}
+	double Hp = 0.0;
+	const bool bHpKnown = ReadPawnHealth(Pawn, Hp);
+
+	TArray<FString> ToAdd;
+	Tracker.Observe(GS->GetWinningTeam(), Pawn ? Pawn->GetUniqueID() : 0, ReadPawnTeam(Pawn), bHpKnown, Hp, ToAdd);
+	if (ToAdd.Num() > 0)
+	{
+		if (URixeLocalProfileSubsystem* Profile = GI->GetSubsystem<URixeLocalProfileSubsystem>())
+		{
+			for (const FString& Name : ToAdd)
+			{
+				Profile->AddToCounter(Name, 1);
+			}
+		}
+	}
+	return true;
+}

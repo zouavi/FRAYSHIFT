@@ -1,0 +1,104 @@
+// Automation test of the career statistics rules (no world, no network).
+// Run: UnrealEditor-Cmd fps.uproject -ExecCmds="Automation RunTests RIXE.CareerStats; Quit" -nullrhi -unattended
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "RixeCareerStats.h"
+#include "GameFramework/Character.h"
+#include "Engine/Blueprint.h"
+#include "UObject/UObjectGlobals.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeCareerStatsRulesTest, "RIXE.CareerStats.Rules",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeCareerStatsRulesTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeCareerCounters;
+
+	// Result per team.
+	TestEqual(TEXT("red wins, red player"), FRixeCareerStatsTracker::ResultCounter(1, 0), FString(Wins));
+	TestEqual(TEXT("red wins, blue player"), FRixeCareerStatsTracker::ResultCounter(1, 1), FString(Losses));
+	TestEqual(TEXT("blue wins, blue player"), FRixeCareerStatsTracker::ResultCounter(2, 1), FString(Wins));
+	TestEqual(TEXT("blue wins, red player"), FRixeCareerStatsTracker::ResultCounter(2, 0), FString(Losses));
+	TestEqual(TEXT("draw, any team"), FRixeCareerStatsTracker::ResultCounter(3, 0), FString(Draws));
+	TestEqual(TEXT("draw, unknown team"), FRixeCareerStatsTracker::ResultCounter(3, -1), FString(Draws));
+	TestTrue(TEXT("running match: no result"), FRixeCareerStatsTracker::ResultCounter(0, 0).IsEmpty());
+	TestTrue(TEXT("win/loss needs the team"), FRixeCareerStatsTracker::ResultCounter(1, -1).IsEmpty());
+
+	// A whole match: alive, death, respawn (new pawn), match won.
+	{
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.Observe(0, 11, 0, true, 0.0, Out);	// fresh pawn reads 0 health before setup: not a death
+		TestEqual(TEXT("fresh pawn at 0 health is not a death"), Out.Num(), 0);
+		T.Observe(0, 11, 0, true, 100.0, Out);
+		T.Observe(0, 11, 0, true, 40.0, Out);
+		TestEqual(TEXT("wounded: nothing"), Out.Num(), 0);
+		T.Observe(0, 11, 0, true, 0.0, Out);
+		TestEqual(TEXT("death counted once"), Out, TArray<FString>({ FString(Deaths) }));
+		Out.Reset();
+		T.Observe(0, 11, 0, true, 0.0, Out);	// corpse still there on the next ticks
+		T.Observe(0, 0, -1, false, 0.0, Out);	// corpse removed
+		TestEqual(TEXT("no second count for the same pawn"), Out.Num(), 0);
+		T.Observe(0, 12, 0, true, 100.0, Out);	// respawn
+		T.Observe(0, 12, 0, true, 0.0, Out);
+		TestEqual(TEXT("second pawn, second death"), Out, TArray<FString>({ FString(Deaths) }));
+		Out.Reset();
+		T.Observe(1, 0, -1, false, 0.0, Out);	// red wins while the player (red) has no pawn
+		TestEqual(TEXT("match counted with the last known team"), Out, TArray<FString>({ FString(MatchesPlayed), FString(Wins) }));
+		Out.Reset();
+		T.Observe(1, 0, -1, false, 0.0, Out);
+		T.Observe(1, 12, 0, true, 0.0, Out);	// frozen end screen: a death after the end is not counted
+		TestEqual(TEXT("match counted once, no death after the end"), Out.Num(), 0);
+	}
+
+	// Joined after the end: not a played match.
+	{
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.Observe(2, 21, 1, true, 100.0, Out);
+		TestEqual(TEXT("late joiner counts nothing"), Out.Num(), 0);
+	}
+
+	// Left before the end: the match never ends for this player.
+	{
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.Observe(0, 31, 1, true, 100.0, Out);
+		T.Reset();	// new GameState (disconnect, travel)
+		T.Observe(0, 0, -1, false, 0.0, Out);
+		TestEqual(TEXT("left early: nothing"), Out.Num(), 0);
+	}
+
+	// Pawn without readable health: no death, the match still counts.
+	{
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.Observe(0, 41, 1, false, 0.0, Out);
+		T.Observe(3, 41, 1, false, 0.0, Out);
+		TestEqual(TEXT("draw counted without health"), Out, TArray<FString>({ FString(MatchesPlayed), FString(Draws) }));
+	}
+	return true;
+}
+
+// The Blueprint variables the subsystem reads must exist on the real pawn class with the expected types.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeCareerStatsPawnVariablesTest, "RIXE.CareerStats.PawnVariables",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeCareerStatsPawnVariablesTest::RunTest(const FString& Parameters)
+{
+	UBlueprint* BP = LoadObject<UBlueprint>(nullptr, TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterCharacter.BP_ShooterCharacter"));
+	if (!TestNotNull(TEXT("BP_ShooterCharacter loads"), BP) || !TestNotNull(TEXT("generated class"), BP->GeneratedClass.Get()))
+	{
+		return false;
+	}
+	UClass* C = BP->GeneratedClass;
+	const FProperty* Hp = C->FindPropertyByName(TEXT("Current HP"));
+	TestTrue(TEXT("'Current HP' exists and is numeric"), Hp && CastField<FNumericProperty>(Hp));
+	AddInfo(FString::Printf(TEXT("Current HP type: %s"), Hp ? *Hp->GetClass()->GetName() : TEXT("missing")));
+	TestNotNull(TEXT("'Team Byte' is a byte"), FindFProperty<FByteProperty>(C, TEXT("Team Byte")));
+	return true;
+}
+
+#endif

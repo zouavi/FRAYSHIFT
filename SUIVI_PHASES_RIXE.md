@@ -2429,3 +2429,17 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not run / not verified:** packaged build with the change; screenshot with a menu open; multiplayer (no network change).
 
 **Seen, not changed:** no bot attacked during about 100 s, even next to an enemy (score 0-0), also on the packaged build without this change, where every visible bot still showed a "Searching" text. Cause not investigated.
+
+## 92. Career statistics fed by the game (11 December 2026)
+
+**Scope:** phase 5, spec 18 "Progression locale" (personal statistics saved on this PC). Section 82 built the career save but nothing incremented a counter. Owner request of 11 Dec 2026: feed it with parties, wins, kills and deaths. **Kills are not done**: the game records no killer (`BP_ShooterCharacter` keeps team scores and `RixeLastEnemyTime` only), so counting them needs a Blueprint change; it was not attempted (no editor session). Phases 3-5 stay **Non vérifiées**.
+
+**Change:** `URixeCareerStatsSubsystem` (new, `RixeCareerStats.h/.cpp`, a game-instance subsystem) polls every 0.1 s on each machine with a local player (not on a dedicated server): the `ARixeGameState` `WinningTeam`, the local pawn's `Team Byte` and `Current HP` (float). Counters in the career save: `matches_played`, `wins`, `losses`, `draws`, `deaths`. A death is counted on the machine of the player who dies, once per pawn, only after the pawn was seen with health above 0 and only while the match runs. A match is counted once, when it ends while the player had a pawn during the running match (a player who arrives after the end, or leaves before it, counts nothing); the result uses the last known team of the player. The rules are a pure struct (`FRixeCareerStatsTracker`) so they are unit tested. No Blueprint, `Content/` or `Config/` file is touched.
+
+**Evidence:** code on `f66ac3e` plus this change: `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`. `Automation RunTests RIXE.CareerStats+RIXE.LocalProfile` with `-nullrhi`: `CareerStats.Rules`, `CareerStats.PawnVariables` (loads `BP_ShooterCharacter`: `Current HP` is a `FloatProperty`, `Team Byte` a byte) and the 7 `LocalProfile` tests all `Result={Success}`.
+
+**CompileAllBlueprints:** 0 errors, 0 warnings, 0 blueprints failed to load (no Blueprint changed).
+
+**Not run / not verified:** the live subsystem in a running match (no PIE, no packaged build): that the 0.1 s poll sees the pawn at 0 health before the corpse goes, and that `WinningTeam` is readable on a client; a win/loss in a real match; the counters after a match restart; kills. A bot-attack fix from another session may change how often matches end.
+
+**Next verifiable action:** play one short match (`rixe.match.TimeLimit 60`) and check `/profil stats`: `matches_played` and one of `wins`/`losses`/`draws` +1, `deaths` +1 per death.
