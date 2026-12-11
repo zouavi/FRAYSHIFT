@@ -1,5 +1,7 @@
 #include "RixeGraphicsPresets.h"
 
+#include "Blueprint/GameViewportSubsystem.h"
+#include "Blueprint/UserWidget.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -158,6 +160,30 @@ FRixeGraphicsValues FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset Preset)
 	}
 }
 
+int32& FRixeGraphicsRules::GroupLevel(FRixeGraphicsValues& Values, int32 Group)
+{
+	check(Group >= 0 && Group < NumGroups);
+	return Values.*GfxGroups[Group].Field;
+}
+
+int32 FRixeGraphicsRules::GroupLevel(const FRixeGraphicsValues& Values, int32 Group)
+{
+	check(Group >= 0 && Group < NumGroups);
+	return Values.*GfxGroups[Group].Field;
+}
+
+int32 FRixeGraphicsRules::GroupIndex(const FString& Option)
+{
+	for (int32 I = 0; I < NumGroups; ++I)
+	{
+		if (Option == GfxGroups[I].Name)
+		{
+			return I;
+		}
+	}
+	return Option == TEXT("ResolutionScale") ? NumGroups : INDEX_NONE;
+}
+
 FString FRixeGraphicsRules::DisplayName(ERixeGraphicsPreset Preset)
 {
 	switch (Preset)
@@ -222,7 +248,7 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 		if (Clamped != L)
 		{
 			AddGfxFallback(OutFallbacks, G.Name, FString::FromInt(L), FString::FromInt(Clamped),
-				TEXT("Level not available on this rendering path"));
+				TEXT("Niveau indisponible sur ce chemin de rendu"));
 			L = Clamped;
 		}
 	}
@@ -231,13 +257,13 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 	if (V.ViewDistance < MinViewDistance && MinViewDistance <= MaxLevel)
 	{
 		AddGfxFallback(OutFallbacks, TEXT("ViewDistance"), FString::FromInt(V.ViewDistance), FString::FromInt(MinViewDistance),
-			TEXT("Raised so distant enemies and cues stay drawn"));
+			TEXT("Relev\u00E9 : adversaires et indices lointains restent affich\u00E9s"));
 		V.ViewDistance = MinViewDistance;
 	}
 	if (V.Effects < MinEffects && MinEffects <= MaxLevel)
 	{
 		AddGfxFallback(OutFallbacks, TEXT("Effects"), FString::FromInt(V.Effects), FString::FromInt(MinEffects),
-			TEXT("Raised so gameplay effects (smoke, explosions, tracers) stay visible"));
+			TEXT("Relev\u00E9 : fum\u00E9es, explosions et tra\u00E7antes restent visibles"));
 		V.Effects = MinEffects;
 	}
 
@@ -245,7 +271,7 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 	if (!FMath::IsNearlyEqual(Res, V.ResolutionScale, 0.01f))
 	{
 		AddGfxFallback(OutFallbacks, TEXT("ResolutionScale"), FString::Printf(TEXT("%.0f%%"), V.ResolutionScale),
-			FString::Printf(TEXT("%.0f%%"), Res), TEXT("Outside the supported range"));
+			FString::Printf(TEXT("%.0f%%"), Res), TEXT("Hors de la plage prise en charge"));
 		V.ResolutionScale = Res;
 	}
 
@@ -254,28 +280,28 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 	{
 		if (V.GlobalIllumination > 0)
 		{
-			AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen"), TEXT("Off (level 0)"),
-				TEXT("Lumen is not supported by this GPU or rendering path"));
+			AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen"), TEXT("D\u00E9sactiv\u00E9e (niveau 0)"),
+				TEXT("Lumen non pris en charge par ce GPU ou ce chemin de rendu"));
 			V.GlobalIllumination = 0;
 		}
 		if (V.Reflections > 1)
 		{
-			AddGfxFallback(OutFallbacks, TEXT("Reflections"), TEXT("Lumen"), TEXT("Screen-space reflections (level 1)"),
-				TEXT("Lumen is not supported by this GPU or rendering path"));
+			AddGfxFallback(OutFallbacks, TEXT("Reflections"), TEXT("Lumen"), TEXT("Reflets en espace \u00E9cran (niveau 1)"),
+				TEXT("Lumen non pris en charge par ce GPU ou ce chemin de rendu"));
 			V.Reflections = 1;
 		}
 	}
 	else if (!Caps.bHardwareRayTracing && V.GlobalIllumination >= 3)
 	{
 		// GI 3+ allows hardware ray-traced hit lighting; without ray tracing the engine keeps software Lumen.
-		AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen hardware ray tracing"), TEXT("Software Lumen"),
-			TEXT("Hardware ray tracing is off in this build or unsupported"));
+		AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen avec ray tracing mat\u00E9riel"), TEXT("Lumen logiciel"),
+			TEXT("Ray tracing mat\u00E9riel d\u00E9sactiv\u00E9 dans cette version ou non pris en charge"));
 	}
 
 	if (!Caps.bVirtualShadowMaps && V.Shadows >= 2)
 	{
-		AddGfxFallback(OutFallbacks, TEXT("Shadows"), TEXT("Virtual shadow maps"), TEXT("Shadow maps"),
-			TEXT("Virtual shadow maps are not supported by this GPU or rendering path"));
+		AddGfxFallback(OutFallbacks, TEXT("Shadows"), TEXT("Ombres virtuelles"), TEXT("Ombres classiques"),
+			TEXT("Ombres virtuelles non prises en charge par ce GPU ou ce chemin de rendu"));
 	}
 	return V;
 }
@@ -558,6 +584,11 @@ FString URixeGraphicsSubsystem::StatePath()
 void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
+	{
+		WidgetAddedHandle = Viewport->OnWidgetAdded.AddUObject(this, &URixeGraphicsSubsystem::HandleWidgetAdded);
+		WidgetRemovedHandle = Viewport->OnWidgetRemoved.AddUObject(this, &URixeGraphicsSubsystem::HandleWidgetRemoved);
+	}
 	Caps = FRixeGraphicsCaps::Detect();
 	const bool bLoaded = State.Load(StatePath());
 	if (GIsEditor)
@@ -600,6 +631,38 @@ namespace
 	}
 }
 
+void URixeGraphicsSubsystem::Deinitialize()
+{
+	CloseGraphicsPanel();
+	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
+	{
+		Viewport->OnWidgetAdded.Remove(WidgetAddedHandle);
+		Viewport->OnWidgetRemoved.Remove(WidgetRemovedHandle);
+	}
+	Super::Deinitialize();
+}
+
+void URixeGraphicsSubsystem::HandleWidgetAdded(UWidget* Widget, ULocalPlayer* Player)
+{
+	// The event is engine wide: with several players in the editor, each game only handles its own menu.
+	UUserWidget* Menu = Cast<UUserWidget>(Widget);
+	if (Menu && Menu->GetGameInstance() == GetGameInstance())
+	{
+		AddToMenu(Menu);
+	}
+}
+
+void URixeGraphicsSubsystem::HandleWidgetRemoved(UWidget* Widget)
+{
+	// The prototype menu's other graphics options (WBP_RixeMenu.ApplyGfx) may set the Lumen switches again from
+	// the console: when the menu closes, the active preset takes them back.
+	const UUserWidget* Menu = Cast<UUserWidget>(Widget);
+	if (Menu && Menu->GetGameInstance() == GetGameInstance() && Menu->GetClass()->GetName() == TEXT("WBP_RixeMenu_C"))
+	{
+		SyncLumenOverrides(Applied);
+	}
+}
+
 void URixeGraphicsSubsystem::ApplyAndSave()
 {
 	Caps = FRixeGraphicsCaps::Detect();
@@ -627,6 +690,7 @@ void URixeGraphicsSubsystem::ApplyAndSave()
 		}
 	}
 	SyncLumenOverrides(Applied);
+	RefreshMenuLabel();
 	if (!State.Save(StatePath()))
 	{
 		UE_LOG(LogRixeGraphics, Warning, TEXT("Could not save the graphics choice."));

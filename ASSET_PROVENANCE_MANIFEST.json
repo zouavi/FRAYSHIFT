@@ -3109,10 +3109,10 @@
     },
     {
       "path": "Content/Variant_Shooter/Blueprints/AI/ST_Shooter.uasset",
-      "git_blob_sha": "1218143dc0cb888e6f7ed1f2e9ea0ead00255af4",
+      "git_blob_sha": "03794f52e3541396038cb12dbd7283a9ef957936",
       "bytes": 206825,
       "source_classification": "EPIC_EXAMPLE_DERIVATIVE_MODIFIED",
-      "source_evidence": "Same path as Variant_Shooter/Blueprints/AI/ST_Shooter.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ: the template's Debug Text tasks were removed in this project and the StateTree recompiled and resaved (SUIVI 91, 11 December 2026). Before this change it was byte-identical to the template (Git blob e42d97d77448b5b1c5d3520b6d24e28da9cabebb).",
+      "source_evidence": "Same path as Variant_Shooter/Blueprints/AI/ST_Shooter.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ: the template's Debug Text tasks were removed in this project and the StateTree recompiled and resaved (SUIVI 91, 11 December 2026), then recompiled again so the global task ticks (SUIVI 93). Before this change it was byte-identical to the template (Git blob e42d97d77448b5b1c5d3520b6d24e28da9cabebb).",
       "rights_holder": "Epic Games, Inc. (base Example); project modifications",
       "license": "EPIC_UNREAL_EULA_EXAMPLE_DERIVATIVE",
       "redistribution": "EPIC_EULA_TERMS_ONLY",
@@ -3166,14 +3166,14 @@
     },
     {
       "path": "Content/Variant_Shooter/Blueprints/AI/StateTree/StateTreeTask_SenseEnemies.uasset",
-      "git_blob_sha": "ff72806eae64c7e824641647b304c1964cf919ca",
-      "bytes": 302640,
+      "git_blob_sha": "c01d803a3ced61d54ffe96ee48218d7cc4868ba3",
+      "bytes": 307805,
       "source_classification": "EPIC_EXAMPLE_DERIVATIVE_MODIFIED",
-      "source_evidence": "Same path as Variant_Shooter/Blueprints/AI/StateTree/StateTreeTask_SenseEnemies.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ (modified or resaved in this project). Tools/audit_template_provenance.py, 2026-12-01.",
+      "source_evidence": "Same path as Variant_Shooter/Blueprints/AI/StateTree/StateTreeTask_SenseEnemies.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ (modified or resaved in this project). Tools/audit_template_provenance.py, 2026-12-01. Controller lookup reworked in SUIVI 93 (11 December 2026).",
       "rights_holder": "Epic Games, Inc. (base Example); project modifications",
       "license": "EPIC_UNREAL_EULA_EXAMPLE_DERIVATIVE",
       "redistribution": "EPIC_EULA_TERMS_ONLY",
-      "notes": "Epic Example modified in this project. Stays under the Unreal Engine EULA; never PolyForm or CC BY-NC. Import-table scan (2026-12-01): references only /Engine/, Epic template paths and /Game/Rixe/; no third-party path. Redistributable as a modified Example (EULA 5(b)) since the owner decision of 1 Dec 2026.",
+      "notes": "Epic Example modified in this project. Stays under the Unreal Engine EULA; never PolyForm or CC BY-NC. SUIVI 93 added only engine references (Get Outer Object, AIController cast to the project's BP_ShooterAIController). Import-table scan (2026-12-01): references only /Engine/, Epic template paths and /Game/Rixe/; no third-party path. Redistributable as a modified Example (EULA 5(b)) since the owner decision of 1 Dec 2026.",
       "clearance": "Owner decision of 1 December 2026 (licence resolution, PRIORITY_LICENCE_RESOLUTION_2026-11-29.md): modified Epic Example redistributed under Unreal EULA section 5(b) only; never under a RIXE licence. Not legal advice."
     },
     {

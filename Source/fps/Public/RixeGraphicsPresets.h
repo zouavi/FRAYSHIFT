@@ -7,6 +7,13 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeGraphicsPresets.generated.h"
 
+class SRixeGraphicsPanel;
+class SWidget;
+class UTextBlock;
+class UUserWidget;
+class UWidget;
+class ULocalPlayer;
+
 /** The six presets, in menu order, plus Custom (not a seventh preset: the player's own values). */
 UENUM(BlueprintType)
 enum class ERixeGraphicsPreset : uint8
@@ -123,7 +130,14 @@ struct FPS_API FRixeGraphicsRules
 	static constexpr int32 MaxCustomConfigs = 20;
 	static constexpr int32 MaxCustomNameLength = 32;
 
+	static constexpr int32 NumGroups = 11;	// index NumGroups = resolution scale
+
 	static FRixeGraphicsValues PresetValues(ERixeGraphicsPreset Preset);
+	/** Scalability level of group 0..NumGroups-1, in the order of FRixeGraphicsValues. */
+	static int32& GroupLevel(FRixeGraphicsValues& Values, int32 Group);
+	static int32 GroupLevel(const FRixeGraphicsValues& Values, int32 Group);
+	/** Index of an FRixeGraphicsFallback::Option (NumGroups for ResolutionScale), INDEX_NONE if unknown. */
+	static int32 GroupIndex(const FString& Option);
 	static FString DisplayName(ERixeGraphicsPreset Preset);
 	/** Accepts 0-5, 6/custom, or a short name (ultraperf, perf, balanced, high, veryhigh, ultra). */
 	static bool ParsePreset(const FString& Text, ERixeGraphicsPreset& Out);
@@ -176,9 +190,22 @@ class FPS_API URixeGraphicsSubsystem : public UGameInstanceSubsystem
 public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
 
 	UFUNCTION(BlueprintPure, Category = "RIXE|Graphics")
 	static TArray<FRixeGraphicsPresetInfo> GetPresets();
+
+	/** Opens the graphics screen (presets, Personnalise, active values). Escape or "Fermer" closes it. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
+	void OpenGraphicsPanel();
+
+	void CloseGraphicsPanel();
+
+	/**
+	 * Replaces the prototype 4-level quality row of WBP_RixeMenu (PageGfx/RowQuality, hidden) with a "Preset" row
+	 * whose button shows the active preset and opens the graphics screen. True if the row was added.
+	 */
+	bool AddToMenu(UUserWidget* Menu);
 
 	UFUNCTION(BlueprintPure, Category = "RIXE|Graphics")
 	static FRixeGraphicsValues GetPresetValues(ERixeGraphicsPreset Preset);
@@ -215,6 +242,20 @@ public:
 
 private:
 	void ApplyAndSave();
+	void HandleWidgetAdded(UWidget* Widget, ULocalPlayer* Player);
+	void HandleWidgetRemoved(UWidget* Widget);
+	void ShowGraphicsPanel();
+	void RefreshMenuLabel();
+
+	UFUNCTION()
+	void HandleMenuButton();
+
+	FDelegateHandle WidgetAddedHandle;
+	FDelegateHandle WidgetRemovedHandle;
+	TSharedPtr<SRixeGraphicsPanel> Panel;
+	TWeakPtr<SWidget> FocusBeforePanel;
+	bool bCursorBeforePanel = false;
+	TWeakObjectPtr<UTextBlock> MenuLabel;
 
 	FRixeGraphicsState State;
 	FRixeGraphicsValues Applied;

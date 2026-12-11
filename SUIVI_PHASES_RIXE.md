@@ -2531,7 +2531,35 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Next verifiable action:** replace the prototype quality buttons in `WBP_RixeMenu` and the quality/Lumen part of `ApplyGraphicsPrefs` with the subsystem API, then run the presets on a second GPU.
 
-## 100. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
+## 99. Bots attack again: controller lookup in the perception task (11 December 2026)
+
+**Scope:** the defect seen in entries 91 and 92: no bot attacked, even next to an enemy (score 0-0), on the packaged `dev-2684e9e` and in the editor. Phases 3-5 stay **Non vérifiées**.
+
+**Cause:** `StateTreeTask_SenseEnemies` (global task of `ST_Shooter`) subscribes to the AI perception events of its controller in EnterState, through its `Controller` context variable. That variable is `None` for the whole run (a dump of the 19 task instances: `Controller=None`, `Character` set, outer = the bot's `BP_ShooterAIController`), so the "IsValid(Controller)" guard added on 28 Nov skipped the subscription for every bot: `OnTargetPerceptionUpdated.IsBound()` was 0 for all 19 bots, `Current Target Enemy` stayed `None`, and the bots never left "Search for Enemy" although their sight lists held enemies (log of 19 "controller INVALID" on EnterState and on every Tick). Why the context binding does not fill `Controller` was not established; the engine's own binding code was read, not changed. `dev-f42e3bd` (3 Dec, same Content) showed kills in a bots-only match, so something outside the assets changed since; also not established.
+
+**Change:** in `StateTreeTask_SenseEnemies` the controller is no longer read from the `Controller` variable: EnterState, ExitState, a new Tick event (same entry as EnterState: the subscription is an AddUnique, so repeating it is harmless), and the two handlers that call `SetCurrentTarget` / `ClearCurrentTarget` (and `ClearFocus`) take it from `Get Outer Object` of the task cast to `BP_ShooterAIController`. The `IsValid` guards and the four `Controller` getters are removed. `ST_Shooter` is recompiled with the `StateTreeCompileAll` commandlet (0 errors, 0 warnings) so the task is flagged as ticking. Manifest: new blob and size for both assets (classification unchanged).
+
+**Evidence (this PC, code `7b21f72` plus this change, editor build `-game -nullrhi`, `Lvl_ArenaShooter`, bots only, about 80 s, temporary console command logging each bot every 10 s, not committed):** before the change 19/19 bots `bound=0`, `target=None`; after: 15/15 then 17/17 bots `bound=1` with a target, from the first report (t=60 s), and bot health fractions at 0.15 to 0.9 at t=80 s (bots damaging each other; bots die and respawn, ids above 19). `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load. `Tools/validate_project.py` manifest check: see the PR.
+
+**Not run / not verified:** packaged build with the change (the evidence is the editor `-game` run); a screenshot or a kill count (health loss and targets are the proof of attack, no score read); a human player being shot at; multiplayer or a dedicated server; whether match length now matches the 3 Dec figures (a standard match was not run to its end); `ST_Shooter_ShootAtTarget` still uses its own `Controller`/context bindings, untested here for the same reason.
+
+## 100. Graphics presets in the menu: Préréglage row and graphics screen (11 December 2026)
+
+**Scope:** remaining part of spec 30.1 after SUIVI 98: the player-facing menu. `DECISIONS_SETTINGS_LICENSE_2026-11-28.md` section 3: the prototype 4-level option "must be replaced, not extended". Owner request of 11 Dec 2026: "Fais ce qui reste à faire".
+
+**Change:** `URixeGraphicsSubsystem::AddToMenu` (on `UGameViewportSubsystem::OnWidgetAdded`, same technique as `URixeMenuButtonsSubsystem`) hides `WBP_RixeMenu` `PageGfx/RowQuality` and inserts a "Préréglage" row in its place, styled from the old row; its button shows the active preset (`Équilibré  ›`) and opens `SRixeGraphicsPanel` (`Source/fps/.../RixeGraphicsPanel.*`): the six presets and Personnalisé (active one highlighted), −/+ editor for the 11 groups and the 3D resolution (5 % steps, 50-100 %; view distance and effects cannot go under 1) with the active value beside each, "Appliquer ces réglages", the replaced options with French reasons, Lumen / VSM / ray tracing support, named configurations (save + apply, apply, rename, delete) and status line; Escape / "Fermer" restores the menu's input mode. Fallback reasons are now in French. The Lumen switches are re-set when the menu closes (the menu's `ApplyGfx` may set them from the console). No `.uasset` modified. Test-only console commands `rixe.gfx.MenuTest [panel]` and `rixe.gfx.Shot PATH [s] [quit]`.
+
+**Evidence:** UE 5.8, Windows 10, GTX 1070, `df18ca4` + this change.
+- `Build.bat fpsEditor Win64 Development`: succeeded.
+- `Automation RunTests RIXE` (`-nullrhi`): 23 tests, all success (new `RIXE.GraphicsPresets.Panel`: draft steps, floors, limits, names).
+- `-run=CompileAllBlueprints`: 0 errors, 0 warnings, 0 failed to load.
+- Rendered `-game` on `Lvl_RixeRange`, `rixe.gfx.MenuTest`: log `preset row present, button 'Équilibré  ▸', prototype quality row hidden` (arrow changed to `›` after the screenshot showed a missing glyph); screenshot with interface: Graphismes page shows "Préréglage [Équilibré]" above Affichage / Synchro / Limite FPS / Anticrénelage / Champ de vision, no 4-level row. `rixe.gfx.Preset ultra` + `rixe.gfx.MenuTest panel`: screenshot shows the screen with Ultra highlighted, all groups "Cinématique", 100 %, the replacement "Éclairage global : Lumen avec ray tracing matériel → Lumen logiciel" and "Pris en charge : Lumen oui, ombres virtuelles oui, ray tracing matériel non".
+
+**Not run / not verified:** clicking the buttons with a mouse in a running game (the actions are covered by the panel test and the subsystem tests, not by a UI click); opening the menu through its real key (the test creates it from the console); gamepad navigation; packaged build; other GPUs and resolutions. The menu's tab highlight in the screenshot stays on JOUER because the test switches the page directly.
+
+**Next verifiable action:** owner opens the menu (Échap or M) → Graphismes → Préréglage, tries each preset and a saved Personnalisé configuration; then the multi-GPU validation of spec 30.8.
+
+## 101. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
 
 **Scope:** owner request of 11 Dec 2026 ("crée les armes dites dans le GitHub, maximum 10, avec Blender"): spec 71.3 first series (8) plus the first two of the next series. Gameplay references only (spec 71.1); every design and name is original RIXE. Sheet: `docs/ARSENAL_SERIE1.md`.
 
