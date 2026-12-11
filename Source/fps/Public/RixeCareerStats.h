@@ -18,6 +18,7 @@ namespace RixeCareerCounters
 	extern const TCHAR* const Losses;
 	extern const TCHAR* const Draws;
 	extern const TCHAR* const Deaths;			// deaths of this player's own pawn
+	extern const TCHAR* const Kills;			// eliminations credited to this player by the server (ARixePlayerState::RixeKills)
 }
 
 /**
@@ -38,6 +39,13 @@ struct FRixeCareerStatsTracker
 	/** "wins", "losses" or "draws" for a finished match, empty while it runs or when the team is unknown. */
 	static FString ResultCounter(int32 WinningTeam, int32 LocalTeam);
 
+	/**
+	 * Observe the local player state's replicated kill count. PlayerStateKey 0 = no player state. The first value seen
+	 * for a player state is the baseline (kills made before tracking started are never credited); each later increase
+	 * adds that many "kills" entries; a new player state (match restart) resets the baseline; a decrease credits nothing.
+	 */
+	void ObserveKills(uint32 PlayerStateKey, int32 Kills, TArray<FString>& OutCounters);
+
 private:
 	bool bParticipated = false;		// had a pawn while the match was running
 	int32 LastTeam = -1;			// last known team of the local pawn
@@ -45,13 +53,15 @@ private:
 	uint32 TrackedPawn = 0;
 	bool bAliveSeen = false;		// the tracked pawn was seen with health above 0 (a fresh pawn can read 0 before it is set up)
 	bool bDeathCounted = false;
+	uint32 KillsStateKey = 0;		// player state whose kills are followed
+	int32 LastKills = 0;
 };
 
 /**
  * Watches the local player's own pawn and the match result on this machine and adds them to the career save
  * (URixeLocalProfileSubsystem). A death is counted on the machine of the player who dies; a match is counted when it
- * ends while the player was in it (leaving before the end counts nothing). Kills are not counted yet: the game does
- * not record who killed whom (BP_ShooterCharacter keeps only team scores). Dedicated servers have no local player.
+ * ends while the player was in it (leaving before the end counts nothing). Kills are the server-credited ARixePlayerState::RixeKills (SUIVI 93) of the local player, counted per increase seen after the first sighting.
+ * Dedicated servers have no local player.
  */
 UCLASS()
 class FPS_API URixeCareerStatsSubsystem : public UGameInstanceSubsystem

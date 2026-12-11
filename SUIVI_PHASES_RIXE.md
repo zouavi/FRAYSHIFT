@@ -2474,3 +2474,18 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not run / not verified:** any rendered view or screenshot (lighting, materials, readability); bots navigating and fighting on this map; fairness, sightline and spawn-kill measurements in play; packaged build (the map is not in the cook list unless added); separate machines. The commandlet `-run=pythonscript` cannot create the navmesh and `-ExecutePythonScript` closes the editor too early: use the editor console or `-ExecCmds`.
 
 **Next verifiable action:** owner decides the manifest classification; open the map in the editor (or `open Lvl_RixeDepot` in game), play a bot match and adjust the layout in `Tools/rixe_mapgen.py`.
+
+## 95. Career statistics: kills counter (11 December 2026)
+
+**Scope:** spec 18 "Progression locale", follow-up of SUIVI 92 (kills were not counted because no killer was recorded). Owner request of 11 Dec 2026. Phase 5 stays **Non vérifiée**.
+
+**Change:** new career counter `kills`. `FRixeCareerStatsTracker::ObserveKills` (pure) follows the local `ARixePlayerState::RixeKills` (server-credited, SUIVI 93): the first value seen for a player state is the baseline (kills before tracking are never credited), each increase adds one `kills` entry, a new player state (match restart) resets the baseline, a decrease credits nothing. `URixeCareerStatsSubsystem::Tick` feeds it from the local `PlayerController->PlayerState`.
+
+**Evidence:** UE 5.8, Windows 10, one PC, code `a1fd097` + this change.
+- `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`.
+- `Automation RunTests RIXE.CareerStats` (`-nullrhi`): `Rules` (now with baseline, one kill, three at once, decrease, restart cases) and `PawnVariables` both `Result={Success}`.
+- `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
+
+**Not run / not verified:** a real kill in a live match written to `Career.txt` (only the pure rules are tested; the Tick wiring is not exercised); client-side replication timing of `RixeKills`; separate machines; Shipping.
+
+**Next verifiable action:** play a bot match, kill a bot, check `kills` in `Career.txt` after the next write.
