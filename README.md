@@ -50,19 +50,19 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 ## État du développement
 
-**État vérifié le 5 décembre 2026.** Ce tableau décrit le projet sur la branche principale, et non la build de test plus ancienne proposée au téléchargement.
+**État vérifié le 11 décembre 2026.** Ce tableau décrit le projet sur la branche principale, et non la build de test plus ancienne proposée au téléchargement.
 
 | Phase | Objectif | État |
 |---|---|---|
 | 0 | Sécurisation du dépôt et état de référence vérifié | Validée |
 | 1 | Première boucle FPS jouable sous Windows | Validée |
 | 2 | Combat, autorité serveur et fondations réseau | En cours, non validée |
-| 3 | Profil local, codes amis, invitations manuelles et connexion sans service central | Base du profil local ajoutée ; parcours complet non validé ; EOS historique encore présent |
+| 3 | Profil local, codes amis, invitations manuelles et connexion sans service central | Profil local, écran des amis, code de connexion temporaire et boutons du menu pause ajoutés (PR #182, #187, #195 à #198) et vérifiés sur un seul PC ; non validé ; EOS historique encore présent |
 | 4 | Hôtes joueurs et serveurs dédiés gérés par les communautés | Non validé ; cible serveur dédiée non vérifiée |
-| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Progression persistante non implémentée |
+| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Infrastructure seulement, non validée : export/import chiffré, dossier de sauvegarde, sauvegarde de carrière versionnée, réinitialisation locale complète (PR #190 à #194) ; rien dans le jeu n'alimente encore la sauvegarde de carrière ; aucune restauration testée sur un second PC |
 | 6 à 9 | Qualité, version PC complète, Steam Deck et consoles | Non commencées |
 
-**Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. La PR #182 a ajouté une base C++ pour l'identifiant local et la liste d'amis, mais la progression persistante, l'interface complète, l'export chiffré et les essais sur plusieurs PC ne sont pas vérifiés. Le code EOS reste dans `main` comme implémentation historique à retirer avant une future build publique ; il ne constitue plus la cible.
+**Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. Depuis le 6 décembre 2026, le profil local, l'écran des amis, le code de connexion temporaire, l'export/import chiffré, le dossier de sauvegarde, la sauvegarde de carrière et la réinitialisation locale complète ont été ajoutés et contrôlés par des tests automatisés et des essais locaux sur un seul PC (preuves et limites : entrées 80 à 91 du [suivi](SUIVI_PHASES_RIXE.md)). Les connexions entre deux machines, la restauration sur un autre appareil, les règles de progression et le retrait du code EOS historique ne sont pas vérifiés. Le code EOS reste dans `main` comme implémentation historique à retirer avant une future build publique ; il ne constitue plus la cible.
 
 Consulter la [feuille de route](ROADMAP.md) pour l'ordre des phases et le [suivi vérifiable](SUIVI_PHASES_RIXE.md) pour les tests, les preuves et les blocages.
 
