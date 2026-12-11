@@ -12,6 +12,10 @@ void ARixePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARixePlayerState, RixeProductUserId);
+	DOREPLIFETIME(ARixePlayerState, RixeKills);
+	DOREPLIFETIME(ARixePlayerState, RixeDeaths);
+	DOREPLIFETIME(ARixePlayerState, RixeTeamKills);
+	DOREPLIFETIME(ARixePlayerState, RixeTeam);
 }
 
 void ARixePlayerState::CopyProperties(APlayerState* PlayerState)
@@ -20,6 +24,7 @@ void ARixePlayerState::CopyProperties(APlayerState* PlayerState)
 	if (ARixePlayerState* Next = Cast<ARixePlayerState>(PlayerState))
 	{
 		Next->RixeProductUserId = RixeProductUserId;
+		// The scoreboard counters are not copied: a match restart starts them again from 0.
 	}
 	// Seamless match restart: the engine keeps a remote player's replaced controller until the client has
 	// swapped, and picks the new controller's team before that. The old one must no longer count as a team

@@ -2444,6 +2444,21 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Next verifiable action:** play one short match (`rixe.match.TimeLimit 60`) and check `/profil stats`: `matches_played` and one of `wins`/`losses`/`draws` +1, `deaths` +1 per death.
 
+## 93. Scoreboard: per-player eliminations and deaths, Tab overlay (11 December 2026)
+
+**Scope:** spec 012/024 "score et fin de partie" and spec 019 E (end-of-match table, first step: eliminations and deaths only); credit rules from `DECISIONS_GAMEPLAY_2026-11-25.md` section 2. Owner request of 11 Dec 2026: progress on the game interfaces. Phases 2-5 stay **Non vérifiées**.
+
+**Change:** `ARixePlayerState` gains replicated `RixeKills`, `RixeDeaths`, `RixeTeamKills` and `RixeTeam` (not copied on a match restart, so they start at 0). `URixeScoreTracker` (new world subsystem, server only, `RixeScoreboard.h/.cpp`) binds every pawn's `OnTakeAnyDamage` (fired after the Blueprint `Event AnyDamage` has lowered `Current HP`), resolves the attacker (instigating controller, else the projectile's instigator or owner), remembers the last enemy damager, and on the hit that takes `Current HP` to 0 applies the pure rule `FRixeKillCredit::Decide`: enemy kill; suicide/environment with enemy damage in the last 5 s credits that enemy; team kill gives the killer a team kill and the victim no K/D death; otherwise a plain death. It also copies each pawn's `Team Byte` to `RixeTeam` every 0.5 s. Team score and victory stay in the Blueprints. `URixeScoreboardWidget` (painted overlay added by `URixeScoreboardSubsystem`, like the match clock) shows both teams with score, players sorted by eliminations then deaths, ping (or BOT), the local row highlighted, while Tab is held and automatically once the match is over. Test-only CVars (non-Shipping): `rixe.scoreboard.Show 1`, `rixe.scoreboard.LogEvery N`. No Blueprint, `Content/` or `Config/` file touched.
+
+**Evidence:** code on `7b21f72` plus this change, UE 5.8, Windows 10, one PC.
+- `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`.
+- `Automation RunTests RIXE.Scoreboard` (`-nullrhi`): `Credit`, `Sort`, `Replication` all `Result={Success}` (`Replication` also loads `BP_RixeGameState` (child of `ARixeGameState`, int `RedScore`/`BlueScore`) and checks that `BP_ShooterGameMode` spawns `ARixePlayerState`).
+- `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
+- Loopback host + client (`UnrealEditor -game -nullrhi`, host `Lvl_RixeDepot?listen -port=17781`, client `127.0.0.1:17781`, both `rixe.scoreboard.LogEvery 15`, about 2.5 min): `Welcomed by server`; the host logs `[R Joueur66 K0 D0 local] [B Joueur91 K0 D0]` and the client `[R Joueur66 K0 D0] [B Joueur91 K0 D0 local]` with `red 0, blue 0`: teams, names, counters and team scores reach the client.
+
+**Not run / not verified:** a counted death or kill in a live match (no death happened in the loopback run: the bots did not attack the idle players); the overlay drawn on screen (no rendering run, no screenshot); Tab while the pause menu is open; `Lvl_ArenaShooter`; separate machines; Shipping. Bots have no player state, so they are not listed and their kills are not credited. Deaths from a fall or out-of-world without damage are not counted.
+
+**Next verifiable action:** play a short match on `Lvl_ArenaShooter`, kill a bot and get killed, hold Tab: own row K1 D1, and the client sees the same numbers.
 ## 94. New original map Lvl_RixeDepot, generated from a script (11 December 2026)
 
 **Scope:** spec 3 "Cartes de lancement" (three maps at most for the alpha). Owner request of 11 Dec 2026: progress on a map. The repository had `Lvl_ArenaShooter` (pilot match map, modified Epic Example), `Lvl_RixeRange` (shooting range) and `Lvl_FirstPerson` (unused template map); this is the first original match map. It is not the default map and does not replace the pilot map. A recreation of an existing commercial map (asked for as "Nuketown") was declined; this map only shares the small, fast, close-range pace.

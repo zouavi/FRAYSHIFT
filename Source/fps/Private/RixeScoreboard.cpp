@@ -1,0 +1,490 @@
+// RIXE scoreboard: server-side kill/death credit and the Tab overlay.
+#include "RixeScoreboard.h"
+
+#include "RixeMatchClock.h"
+#include "RixePlayerState.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "InputCoreTypes.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+#include "TimerManager.h"
+#include "UObject/UnrealType.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogRixeScore, Log, All);
+
+#if !UE_BUILD_SHIPPING
+static TAutoConsoleVariable<int32> CVarRixeScoreboardShow(TEXT("rixe.scoreboard.Show"), 0,
+	TEXT("Test only: 1 = draw the scoreboard without holding Tab."), ECVF_Default);
+static TAutoConsoleVariable<float> CVarRixeScoreboardLogEvery(TEXT("rixe.scoreboard.LogEvery"), 0.f,
+	TEXT("Test only: every N seconds, log the scoreboard rows this machine sees (0 = off)."), ECVF_Default);
+#endif
+
+namespace RixeScore
+{
+	/** Blueprint variable "Team Byte" of a pawn (0 red, 1 blue), or -1. */
+	static int32 ReadPawnTeam(const APawn* Pawn)
+	{
+		const FByteProperty* Prop = Pawn ? FindFProperty<FByteProperty>(Pawn->GetClass(), TEXT("Team Byte")) : nullptr;
+		return Prop ? static_cast<int32>(Prop->GetPropertyValue_InContainer(Pawn)) : -1;
+	}
+
+	/** Blueprint variable "Current HP" of a pawn (any numeric type). False when it is missing. */
+	static bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
+	{
+		const FNumericProperty* Prop = Pawn ? CastField<FNumericProperty>(Pawn->GetClass()->FindPropertyByName(TEXT("Current HP"))) : nullptr;
+		if (!Prop)
+		{
+			return false;
+		}
+		const void* Value = Prop->ContainerPtrToValuePtr<void>(Pawn);
+		OutHp = Prop->IsFloatingPoint() ? Prop->GetFloatingPointPropertyValue(Value) : static_cast<double>(Prop->GetSignedIntPropertyValue(Value));
+		return true;
+	}
+
+	/** Blueprint int variable of the game state (RedScore, BlueScore), or -1. */
+	static int32 ReadGameStateInt(const AActor* GS, const TCHAR* Name)
+	{
+		const FIntProperty* Prop = GS ? FindFProperty<FIntProperty>(GS->GetClass(), Name) : nullptr;
+		return Prop ? Prop->GetPropertyValue_InContainer(GS) : -1;
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rules
+
+FRixeKillCredit::EOutcome FRixeKillCredit::Decide(int32 VictimTeam, int32 AttackerTeam, bool bAttackerIsVictim, bool bRecentEnemy)
+{
+	if (!bAttackerIsVictim && AreEnemies(VictimTeam, AttackerTeam))
+	{
+		return EOutcome::EnemyKill;
+	}
+	if (!bAttackerIsVictim && VictimTeam >= 0 && AttackerTeam == VictimTeam)
+	{
+		return EOutcome::TeamKill;	// nobody scores, even with recent enemy damage
+	}
+	// Suicide, fall, environment or an attacker of unknown team.
+	return bRecentEnemy ? EOutcome::LastEnemyKill : EOutcome::DeathOnly;
+}
+
+void FRixeScoreRow::Sort(TArray<FRixeScoreRow>& Rows)
+{
+	Rows.Sort([](const FRixeScoreRow& A, const FRixeScoreRow& B)
+	{
+		if (A.Kills != B.Kills)
+		{
+			return A.Kills > B.Kills;
+		}
+		if (A.Deaths != B.Deaths)
+		{
+			return A.Deaths < B.Deaths;
+		}
+		return A.Name.Compare(B.Name, ESearchCase::IgnoreCase) < 0;
+	});
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Server tracker
+
+bool URixeScoreTracker::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+void URixeScoreTracker::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (InWorld.GetNetMode() == NM_Client)
+	{
+		return;	// clients only read the replicated counters
+	}
+	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &URixeScoreTracker::Watch));
+	for (TActorIterator<APawn> It(&InWorld); It; ++It)
+	{
+		Watch(*It);
+	}
+	InWorld.GetTimerManager().SetTimer(TeamTimer, FTimerDelegate::CreateUObject(this, &URixeScoreTracker::RefreshTeams), 0.5f, true);
+}
+
+void URixeScoreTracker::Deinitialize()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->RemoveOnActorSpawnedHandler(SpawnHandle);
+		World->GetTimerManager().ClearTimer(TeamTimer);
+	}
+	Victims.Reset();
+	Super::Deinitialize();
+}
+
+void URixeScoreTracker::Watch(AActor* Actor)
+{
+	if (APawn* Pawn = Cast<APawn>(Actor))
+	{
+		Pawn->OnTakeAnyDamage.AddUniqueDynamic(this, &URixeScoreTracker::HandleDamage);
+	}
+}
+
+void URixeScoreTracker::RefreshTeams()
+{
+	const UWorld* World = GetWorld();
+	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+	if (!GS)
+	{
+		return;
+	}
+	for (APlayerState* PS : GS->PlayerArray)
+	{
+		ARixePlayerState* RPS = Cast<ARixePlayerState>(PS);
+		const int32 Team = RPS ? RixeScore::ReadPawnTeam(RPS->GetPawn()) : -1;
+		if (Team >= 0 && RPS->RixeTeam != Team)
+		{
+			RPS->RixeTeam = Team;
+		}
+	}
+	for (auto It = Victims.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser)
+{
+	APawn* Victim = Cast<APawn>(DamagedActor);
+	UWorld* World = GetWorld();
+	if (!Victim || !World)
+	{
+		return;
+	}
+	const ARixeGameState* RGS = World->GetGameState<ARixeGameState>();
+	if (RGS && RGS->GetWinningTeam() != 0)
+	{
+		return;	// match over: nothing counts until the restart
+	}
+	FVictimState& State = Victims.FindOrAdd(Victim);
+	if (State.bDead)
+	{
+		return;
+	}
+
+	ARixePlayerState* VictimPS = Victim->GetPlayerState<ARixePlayerState>();
+	const int32 VictimTeam = RixeScore::ReadPawnTeam(Victim);
+
+	// The attacker: the instigating controller, else the projectile's instigator or owner.
+	const APawn* AttackerPawn = InstigatedBy ? InstigatedBy->GetPawn() : nullptr;
+	if (!AttackerPawn && DamageCauser)
+	{
+		AttackerPawn = DamageCauser->GetInstigator();
+		if (!AttackerPawn)
+		{
+			AttackerPawn = Cast<APawn>(DamageCauser->GetOwner());
+		}
+		if (!AttackerPawn)
+		{
+			AttackerPawn = Cast<APawn>(DamageCauser);
+		}
+	}
+	ARixePlayerState* AttackerPS = InstigatedBy ? InstigatedBy->GetPlayerState<ARixePlayerState>() : nullptr;
+	if (!AttackerPS && AttackerPawn)
+	{
+		AttackerPS = AttackerPawn->GetPlayerState<ARixePlayerState>();
+	}
+	int32 AttackerTeam = RixeScore::ReadPawnTeam(AttackerPawn);
+	if (AttackerTeam < 0 && AttackerPS)
+	{
+		AttackerTeam = AttackerPS->RixeTeam;	// the attacker died before the projectile landed
+	}
+	const bool bAttackerIsVictim = (!AttackerPawn && !AttackerPS) || AttackerPawn == Victim || (AttackerPS && AttackerPS == VictimPS);
+
+	const double Now = World->GetTimeSeconds();
+	if (!bAttackerIsVictim && AttackerPS && FRixeKillCredit::AreEnemies(VictimTeam, AttackerTeam))
+	{
+		State.LastEnemy = AttackerPS;
+		State.LastEnemyTime = Now;
+	}
+
+	double Hp = 1.0;
+	if (!RixeScore::ReadPawnHealth(Victim, Hp) || Hp > 0.0)
+	{
+		return;
+	}
+	State.bDead = true;
+
+	const bool bRecentEnemy = State.LastEnemy.IsValid() && Now - State.LastEnemyTime <= FRixeKillCredit::LastEnemyWindow;
+	const FRixeKillCredit::EOutcome Outcome = FRixeKillCredit::Decide(VictimTeam, AttackerTeam, bAttackerIsVictim, bRecentEnemy);
+	switch (Outcome)
+	{
+	case FRixeKillCredit::EOutcome::EnemyKill:
+		if (AttackerPS) { ++AttackerPS->RixeKills; }
+		if (VictimPS) { ++VictimPS->RixeDeaths; }
+		break;
+	case FRixeKillCredit::EOutcome::LastEnemyKill:
+		++State.LastEnemy->RixeKills;
+		if (VictimPS) { ++VictimPS->RixeDeaths; }
+		break;
+	case FRixeKillCredit::EOutcome::TeamKill:
+		if (AttackerPS) { ++AttackerPS->RixeTeamKills; }
+		break;
+	case FRixeKillCredit::EOutcome::DeathOnly:
+		if (VictimPS) { ++VictimPS->RixeDeaths; }
+		break;
+	}
+	UE_LOG(LogRixeScore, Log, TEXT("Death of %s (team %d) by %s (team %d): outcome %d."),
+		VictimPS ? *VictimPS->GetPlayerName() : *Victim->GetName(), VictimTeam,
+		AttackerPS ? *AttackerPS->GetPlayerName() : TEXT("-"), AttackerTeam, static_cast<int32>(Outcome));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Overlay
+
+namespace RixeScoreDraw
+{
+	enum class EAlign : uint8 { Left, Centre, Right };
+
+	static void Text(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, const FString& Str, const FSlateFontInfo& Font,
+		float X, float Top, EAlign Align, const FLinearColor& Color)
+	{
+		FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer();
+		if (!Renderer || Str.IsEmpty())
+		{
+			return;
+		}
+		const FVector2f Size(Renderer->GetFontMeasureService()->Measure(Str, Font));
+		const float Left = Align == EAlign::Left ? X : (Align == EAlign::Centre ? X - Size.X * 0.5f : X - Size.X);
+		FSlateDrawElement::MakeText(Out, Layer, G.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2f(Left + 1.f, Top + 1.f))),
+			Str, Font, ESlateDrawEffect::None, FLinearColor(0.f, 0.f, 0.f, 0.6f));
+		FSlateDrawElement::MakeText(Out, Layer + 1, G.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2f(Left, Top))),
+			Str, Font, ESlateDrawEffect::None, Color);
+	}
+
+	static void Box(FSlateWindowElementList& Out, int32 Layer, const FGeometry& G, float X, float Y, float W, float H, const FLinearColor& Color)
+	{
+		static const FSlateColorBrush White(FLinearColor::White);
+		FSlateDrawElement::MakeBox(Out, Layer, G.ToPaintGeometry(FVector2f(W, H), FSlateLayoutTransform(FVector2f(X, Y))),
+			&White, ESlateDrawEffect::None, Color);
+	}
+}
+
+bool URixeScoreboardWidget::IsForcedVisible()
+{
+#if !UE_BUILD_SHIPPING
+	return CVarRixeScoreboardShow.GetValueOnGameThread() != 0;
+#else
+	return false;
+#endif
+}
+
+void URixeScoreboardWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	SetVisibility(ESlateVisibility::HitTestInvisible);
+	ForceVolatile(true);
+}
+
+int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	using namespace RixeScoreDraw;
+	LayerId = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	const UWorld* World = GetWorld();
+	const ARixeGameState* GS = World ? World->GetGameState<ARixeGameState>() : nullptr;
+	const APlayerController* PC = GetOwningPlayer();
+	if (!GS || !PC || !FSlateApplication::IsInitialized())
+	{
+		return LayerId;
+	}
+	const bool bMatchOver = GS->GetWinningTeam() != 0;
+	if (!bMatchOver && !IsForcedVisible() && !PC->IsInputKeyDown(EKeys::Tab))
+	{
+		return LayerId;
+	}
+
+	TArray<FRixeScoreRow> Teams[2];
+	URixeScoreboardSubsystem::GatherRows(World, PC, 0, Teams[0]);
+	URixeScoreboardSubsystem::GatherRows(World, PC, 1, Teams[1]);
+
+	// Layout, in the widget's DPI-scaled units: two team panels side by side, under the HUD's score box and the clock.
+	const FVector2f Screen = AllottedGeometry.GetLocalSize();
+	const float Gap = 16.f;
+	const float PanelW = FMath::Min(440.f, (Screen.X - 3.f * Gap) * 0.5f);
+	const float Left0 = Screen.X * 0.5f - PanelW - Gap * 0.5f;
+	const float Top = FMath::Max(170.f, Screen.Y * 0.2f);
+	const float HeaderH = 44.f, ColumnsH = 24.f, RowH = 26.f;
+	constexpr int32 MaxRows = 10;
+	const int32 Shown = FMath::Min(MaxRows, FMath::Max3(Teams[0].Num(), Teams[1].Num(), 1));
+	const float PanelH = HeaderH + ColumnsH + RowH * Shown + 8.f;
+
+	const FSlateFontInfo TitleFont = FCoreStyle::GetDefaultFontStyle("Bold", 13);
+	const FSlateFontInfo HeaderFont = FCoreStyle::GetDefaultFontStyle("Bold", 18);
+	const FSlateFontInfo ColumnFont = FCoreStyle::GetDefaultFontStyle("Bold", 9);
+	const FSlateFontInfo RowFont = FCoreStyle::GetDefaultFontStyle("Regular", 12);
+	const FSlateFontInfo LocalFont = FCoreStyle::GetDefaultFontStyle("Bold", 12);
+	const FLinearColor Dim(0.75f, 0.8f, 0.85f, 0.9f);
+
+	const int32 L = LayerId + 1;
+	Text(OutDrawElements, L + 2, AllottedGeometry, bMatchOver ? TEXT("FIN DE PARTIE") : TEXT("TABLEAU DES SCORES"), TitleFont,
+		Screen.X * 0.5f, Top - 26.f, EAlign::Centre, FLinearColor::White);
+
+	static const TCHAR* const TeamNames[2] = { TEXT("ROUGE"), TEXT("BLEUE") };
+	static const TCHAR* const ScoreVars[2] = { TEXT("RedScore"), TEXT("BlueScore") };
+	const FLinearColor TeamColors[2] = { FLinearColor(0.85f, 0.18f, 0.16f), FLinearColor(0.2f, 0.5f, 1.f) };
+	for (int32 T = 0; T < 2; ++T)
+	{
+		const float X = Left0 + T * (PanelW + Gap);
+		Box(OutDrawElements, L, AllottedGeometry, X, Top, PanelW, PanelH, FLinearColor(0.02f, 0.03f, 0.05f, 0.78f));
+		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, HeaderH, TeamColors[T] * FLinearColor(1.f, 1.f, 1.f, 0.85f));
+		Text(OutDrawElements, L + 2, AllottedGeometry, FString::Printf(TEXT("ÉQUIPE %s"), TeamNames[T]), HeaderFont, X + 14.f, Top + 9.f,
+			EAlign::Left, FLinearColor::White);
+		const int32 Score = RixeScore::ReadGameStateInt(GS, ScoreVars[T]);
+		if (Score >= 0)
+		{
+			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Score), HeaderFont, X + PanelW - 14.f, Top + 9.f,
+				EAlign::Right, FLinearColor::White);
+		}
+
+		const float ColKills = X + PanelW - 150.f, ColDeaths = X + PanelW - 90.f, ColPing = X + PanelW - 16.f;
+		const float ColTop = Top + HeaderH + 6.f;
+		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("JOUEUR"), ColumnFont, X + 14.f, ColTop, EAlign::Left, Dim);
+		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("ÉLIM."), ColumnFont, ColKills, ColTop, EAlign::Right, Dim);
+		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("MORTS"), ColumnFont, ColDeaths, ColTop, EAlign::Right, Dim);
+		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("PING"), ColumnFont, ColPing, ColTop, EAlign::Right, Dim);
+
+		const TArray<FRixeScoreRow>& Rows = Teams[T];
+		for (int32 I = 0; I < Rows.Num() && I < MaxRows; ++I)
+		{
+			const FRixeScoreRow& Row = Rows[I];
+			const float Y = Top + HeaderH + ColumnsH + RowH * I;
+			if (Row.bLocal)
+			{
+				Box(OutDrawElements, L + 1, AllottedGeometry, X + 4.f, Y, PanelW - 8.f, RowH - 2.f, FLinearColor(1.f, 1.f, 1.f, 0.14f));
+			}
+			else if (I % 2 == 1)
+			{
+				Box(OutDrawElements, L + 1, AllottedGeometry, X + 4.f, Y, PanelW - 8.f, RowH - 2.f, FLinearColor(1.f, 1.f, 1.f, 0.04f));
+			}
+			const FSlateFontInfo& Font = Row.bLocal ? LocalFont : RowFont;
+			const float TextY = Y + 4.f;
+			FString Name = Row.Name;
+			if (Rows.Num() > MaxRows && I == MaxRows - 1)
+			{
+				Name = FString::Printf(TEXT("+ %d autres"), Rows.Num() - (MaxRows - 1));
+				Text(OutDrawElements, L + 2, AllottedGeometry, Name, RowFont, X + 14.f, TextY, EAlign::Left, Dim);
+				continue;
+			}
+			Text(OutDrawElements, L + 2, AllottedGeometry, Name, Font, X + 14.f, TextY, EAlign::Left, FLinearColor::White);
+			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Kills), Font, ColKills, TextY, EAlign::Right, FLinearColor::White);
+			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Deaths), Font, ColDeaths, TextY, EAlign::Right, FLinearColor::White);
+			Text(OutDrawElements, L + 2, AllottedGeometry, Row.bBot ? FString(TEXT("BOT")) : FString::FromInt(Row.PingMs), Font, ColPing, TextY,
+				EAlign::Right, Dim);
+		}
+	}
+	return LayerId + 5;
+}
+
+void URixeScoreboardSubsystem::GatherRows(const UWorld* World, const APlayerController* LocalPC, int32 Team, TArray<FRixeScoreRow>& OutRows)
+{
+	OutRows.Reset();
+	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+	if (!GS)
+	{
+		return;
+	}
+	for (const APlayerState* PS : GS->PlayerArray)
+	{
+		const ARixePlayerState* RPS = Cast<ARixePlayerState>(PS);
+		if (!RPS || RPS->IsInactive() || RPS->RixeTeam != Team)
+		{
+			continue;
+		}
+		FRixeScoreRow& Row = OutRows.AddDefaulted_GetRef();
+		Row.Name = RPS->GetPlayerName();
+		Row.Kills = RPS->RixeKills;
+		Row.Deaths = RPS->RixeDeaths;
+		Row.PingMs = FMath::RoundToInt32(RPS->GetPingInMilliseconds());
+		Row.bLocal = LocalPC && RPS == LocalPC->PlayerState;
+		Row.bBot = RPS->IsABot();
+	}
+	FRixeScoreRow::Sort(OutRows);
+}
+
+void URixeScoreboardSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+#if !UE_BUILD_SHIPPING
+	LogHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &URixeScoreboardSubsystem::LogTick), 1.f);
+#endif
+}
+
+void URixeScoreboardSubsystem::Deinitialize()
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(LogHandle);
+	Super::Deinitialize();
+}
+
+bool URixeScoreboardSubsystem::LogTick(float DeltaTime)
+{
+#if !UE_BUILD_SHIPPING
+	const float Every = CVarRixeScoreboardLogEvery.GetValueOnGameThread();
+	const double Now = FPlatformTime::Seconds();
+	if (Every <= 0.f || Now < NextLogTime)
+	{
+		return true;
+	}
+	NextLogTime = Now + Every;
+	const ULocalPlayer* LP = GetLocalPlayer();
+	const UWorld* World = LP ? LP->GetWorld() : nullptr;
+	const APlayerController* PC = World ? LP->GetPlayerController(World) : nullptr;
+	if (!World)
+	{
+		return true;
+	}
+	const AGameStateBase* GS = World->GetGameState();
+	FString Line = FString::Printf(TEXT("Scoreboard (%s, red %d, blue %d):"), World->GetNetMode() == NM_Client ? TEXT("client") : TEXT("host"),
+		RixeScore::ReadGameStateInt(GS, TEXT("RedScore")), RixeScore::ReadGameStateInt(GS, TEXT("BlueScore")));
+	for (int32 T = 0; T < 2; ++T)
+	{
+		TArray<FRixeScoreRow> Rows;
+		GatherRows(World, PC, T, Rows);
+		for (const FRixeScoreRow& Row : Rows)
+		{
+			Line += FString::Printf(TEXT(" [%s %s K%d D%d%s]"), T == 0 ? TEXT("R") : TEXT("B"), *Row.Name, Row.Kills, Row.Deaths, Row.bLocal ? TEXT(" local") : TEXT(""));
+		}
+	}
+	UE_LOG(LogRixeScore, Log, TEXT("%s"), *Line);
+#endif
+	return true;
+}
+
+void URixeScoreboardSubsystem::PlayerControllerChanged(APlayerController* NewPlayerController)
+{
+	Super::PlayerControllerChanged(NewPlayerController);
+	if (!NewPlayerController || !NewPlayerController->IsLocalController() || IsRunningDedicatedServer())
+	{
+		return;
+	}
+	if (Widget && Widget->GetOwningPlayer() == NewPlayerController && Widget->IsInViewport())
+	{
+		return;
+	}
+	if (Widget)
+	{
+		Widget->RemoveFromParent();
+	}
+	Widget = CreateWidget<URixeScoreboardWidget>(NewPlayerController, URixeScoreboardWidget::StaticClass(), TEXT("RixeScoreboard"));
+	if (Widget)
+	{
+		// Above the match clock (-5), under the HUD and the menus.
+		Widget->AddToPlayerScreen(-4);
+	}
+}
