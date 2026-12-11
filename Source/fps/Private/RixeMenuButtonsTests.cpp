@@ -1,0 +1,61 @@
+// Automation test of the buttons added to the pause menu: the real WBP_RixeMenu, built without a viewport.
+#include "CoreMinimal.h"
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "RixeMenuButtons.h"
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/VerticalBox.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMenuButtonsTest, "RIXE.MenuButtons",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
+{
+	UClass* MenuClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeMenu.WBP_RixeMenu_C"));
+	if (!TestNotNull(TEXT("the pause menu loads"), MenuClass))
+	{
+		return false;
+	}
+	UGameInstance* Game = NewObject<UGameInstance>(GEngine);
+	UUserWidget* Menu = CreateWidget<UUserWidget>(Game, MenuClass);
+	if (!TestNotNull(TEXT("the pause menu is created"), Menu))
+	{
+		return false;
+	}
+	URixeMenuButtonsSubsystem* Buttons = NewObject<URixeMenuButtonsSubsystem>(Game);
+
+	UVerticalBox* Page = Cast<UVerticalBox>(Menu->WidgetTree->FindWidget(TEXT("PagePlay")));
+	if (!TestNotNull(TEXT("the menu still has its play page"), Page))
+	{
+		return false;
+	}
+	const int32 Before = Page->GetChildrenCount();
+
+	TestFalse(TEXT("nothing to do without a widget"), Buttons->AddToMenu(nullptr));
+	TestTrue(TEXT("the row is added to the menu"), Buttons->AddToMenu(Menu));
+	TestEqual(TEXT("one row more"), Page->GetChildrenCount(), Before + 1);
+
+	const int32 Row = Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowSocial")));
+	TestEqual(TEXT("under the multiplayer help text"), Row,
+		Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("TxtNetHelp"))) + 1);
+	TestEqual(TEXT("before the training title"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("HdrRange"))), Row + 1);
+	TestEqual(TEXT("the training buttons stay last"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RowRange"))), Row + 2);
+
+	for (const TCHAR* Name : { TEXT("RixeBtnFriends"), TEXT("RixeBtnPrivate") })
+	{
+		const UButton* Button = Cast<UButton>(Menu->WidgetTree->FindWidget(Name));
+		TestTrue(FString::Printf(TEXT("%s does something when clicked"), Name), Button && Button->OnClicked.IsBound());
+	}
+
+	TestFalse(TEXT("opening the menu again adds nothing"), Buttons->AddToMenu(Menu));
+	TestEqual(TEXT("still one row more"), Page->GetChildrenCount(), Before + 1);
+	return true;
+}
+
+#endif

@@ -162,6 +162,7 @@ private:
 	FString JoinSeat;
 	TSharedPtr<SRixeConnectPanel> ConnectPanel;
 	bool bCursorBeforePanel = false;
+	TWeakPtr<SWidget> FocusBeforePanel;
 	FDelegateHandle GameModeHandle;
 
 	FString CurrentCode;

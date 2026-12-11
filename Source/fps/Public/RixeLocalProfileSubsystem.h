@@ -165,6 +165,9 @@ private:
 	FString SavedRoot() const;
 
 	TSharedPtr<SRixeFriendsPanel> FriendsPanel;
+	/** What the friends screen covered (a menu or the game), restored when it closes. */
+	bool bCursorBeforeFriendsPanel = false;
+	TWeakPtr<SWidget> FocusBeforeFriendsPanel;
 	FRixeCareerSave Career;
 	FString SavedRootOverride;
 	FString BackupFolder;	// empty: none chosen

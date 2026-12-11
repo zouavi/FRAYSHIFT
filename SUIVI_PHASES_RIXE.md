@@ -2387,3 +2387,31 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not run / not verified:** two machines; EOS platform; packaged build; reconnection after a dropped connection.
 
 **Limits:** a player who restarts the game gets a new id, so the host sees a new player (no score or team restored for them).
+
+## 89. Friends survive a restart; connection code checked in a packaged build (11 December 2026)
+
+**Scope:** spec 12 phase 3 pass criterion (the profile and friends list survive restarts; codes work in the tested paths) and the packaged-build gap of entries 87 and 88. Code `2684e9e`, no code change. Phase 3 stays **Non vérifiée**.
+
+**Restart persistence:** three launches of the game from the editor build (`-game -nullrhi`). A friend was added with `/profil ajouter`; after a restart `/profil liste` showed it and `/profil retirer` removed it; after a second restart the list was empty. `Profile.txt` (the local id) was identical after each launch.
+
+**Packaged build:** `RunUAT BuildCookRun -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive`: `BUILD SUCCESSFUL`, cook 0 errors / 0 warnings, 1.1 GB, `D:\RIXE_Builds\dev-2684e9e` (local only, not distributed). Three packaged processes on one PC over 127.0.0.1 (`-nullrhi`): a host, a join with a connection code and a direct IP join; 3 players for over 3 minutes. The host received random player ids and the PC name is in no login line or match report. This is the case that matters for entry 88: outside the editor the engine's own id is the permanent `<PC name>-<Windows login id>`. No Blueprint runtime error, `Accessed None` or fatal error.
+
+**Match restart:** same packaged build, host with 60 s matches (`rixe.match.TimeLimit 60`). A player joined with the code, the match ended and restarted (the host loaded a new world), the player stayed connected, and a second player then joined with the same code (3 players). No refusal, no Blueprint runtime error.
+
+**Not run / not verified:** two machines (LAN, Internet, firewall, port forwarding); the packaged build with a window and real input; reconnection after a dropped connection; Shipping configuration.
+
+**Next verifiable action for phase 3:** host on one PC and join with the code from a second PC (same network first, then over the Internet with UDP port 7777 forwarded).
+
+## 90. "Amis" and "Partie privée" buttons in the pause menu (11 December 2026)
+
+**Scope:** spec 12 phase 3 items 2 and 3: the friends screen and the connection code screen can be opened without typing a chat command. The owner approved the two menu buttons on 11 December 2026. Phase 3 stays **Non vérifiée**.
+
+**Change:** `URixeMenuButtonsSubsystem` (C++) adds an "Entre amis" row to the multiplayer section of `WBP_RixeMenu` when the menu is shown; no asset changed.
+
+**Bug found and fixed:** both screens were added to the player layer, which Unreal draws under the menus. Opened over a menu they were invisible and out of reach of the mouse (this includes pasting a code in the menu's join field). They are now viewport content above the menus, and closing them gives cursor and keyboard back to the menu.
+
+**Evidence** (editor build, Windows): `Build.bat fpsEditor` succeeded; 13/13 RIXE automation tests, including the new `RIXE.MenuButtons` (real menu asset: row position, both buttons bound, no duplicate row); CompileAllBlueprints 0 errors, 0 warnings. In a running game (`-game -RenderOffscreen`, temporary uncommitted command, screenshots): the menu opened with M, each button opened its screen above the menu, Escape closed it with the menu and cursor still there, and M then closed the menu; no Blueprint runtime error.
+
+**Not run / not verified:** real mouse clicks (buttons and keys were triggered by code); packaged build; gamepad; two machines.
+
+**Seen, not changed:** bot debug text ("Idling while Searching", "Roaming while Searching") is drawn over the menu and these screens in the editor build.
