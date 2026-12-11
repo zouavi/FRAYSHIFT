@@ -9,7 +9,8 @@ reviewed as code. Only engine basic shapes and the RIXE materials are used: no E
 
 Design (spec section 3 "Cartes de lancement"): an original small, fast, close-range map, 40 x 30 m.
 - Point symmetry around the centre: (x, y) for red is (-x, -y) for blue, so both teams get the same map.
-- Each spawn is closed by a wall with three exits, so no lane looks straight into a spawn (spawn-kill risk).
+- Each spawn is closed by a wall with three exits, so no lane looks straight into a spawn (spawn-kill risk); the
+  wall is neutral with a team-coloured band on top, and every start faces its nearest exit.
 - Theme: a small freight depot. Centre: two offset shipping containers forming an S-shaped passage that cuts every
   spawn-to-spawn sightline. Each team has a raised control booth (1.5 m, one ramp, open on its other sides) that
   overlooks the centre but is exposed to the yard and the far side, so it can always be taken back. The opposite
@@ -41,7 +42,8 @@ LOW = 110.0   # crouch cover
 MID = 160.0   # standing cover
 TALL = 300.0  # blocks sight and jumps
 
-# Boxes: (label, centre x, centre y, size x, size y, height, material[, pitch]) standing on z = 0. A negative height
+# Boxes: (label, centre x, centre y, size x, size y, height, material[, pitch[, base z]]) standing on z = base (default
+# 0). A negative height
 # is a floor slab (top at z = 0). A pitched box is a ramp whose low edge is on the floor. SHARED entries must be
 # point-symmetric themselves; TEAM_SIDE entries are written for red and rotated 180 degrees for blue ("team"
 # material becomes red / blue).
@@ -59,10 +61,15 @@ TEAM_SIDE = [
     # Centre container (6 x 2.5 x 2.6 m); the other team's copy is offset the other way: an S-shaped passage.
     ("Container", -150, 280, 600, 250, 260, "cover"),
     # Spawn shield at x = -1500 with three 4 m exits (y = -1000, 0, +1000).
-    ("Spawn_Shield_A", -1500, -1350, 100, 300, TALL, "team"),
-    ("Spawn_Shield_B", -1500, -500, 100, 600, TALL, "team"),
-    ("Spawn_Shield_C", -1500, 500, 100, 600, TALL, "team"),
-    ("Spawn_Shield_D", -1500, 1350, 100, 300, TALL, "team"),
+    # Neutral wall with a team-coloured band on top: the team reads from afar without a wall of solid colour.
+    ("Spawn_Shield_A", -1500, -1350, 100, 300, TALL, "wall"),
+    ("Spawn_Shield_B", -1500, -500, 100, 600, TALL, "wall"),
+    ("Spawn_Shield_C", -1500, 500, 100, 600, TALL, "wall"),
+    ("Spawn_Shield_D", -1500, 1350, 100, 300, TALL, "wall"),
+    ("Spawn_Band_A", -1500, -1350, 110, 300, 40, "team", 0.0, TALL),
+    ("Spawn_Band_B", -1500, -500, 110, 600, 40, "team", 0.0, TALL),
+    ("Spawn_Band_C", -1500, 500, 110, 600, 40, "team", 0.0, TALL),
+    ("Spawn_Band_D", -1500, 1350, 110, 300, 40, "team", 0.0, TALL),
     # Control booth: 4 x 4 m deck 1.5 m high (x -900..-500), ramp from the spawn side (rises 1.5 m over 4.8 m),
     # chest-high rail facing the centre, a post that hides the deck from the loading lane.
     ("Booth_Deck", -700, 1000, 400, 400, 150, "wall"),
@@ -78,15 +85,22 @@ TEAM_SIDE = [
     ("Lane_Pallet_2", -550, -1250, 160, 220, MID, "cover"),
 ]
 
-# Six starts per team behind the spawn shield (x in [-2000, -1550]).
+# Six starts per team behind the spawn shield (x in [-2000, -1550]), each facing its nearest exit.
 SPAWNS = [(-1800, -1100), (-1800, -400), (-1800, 400), (-1800, 1100), (-1700, -750), (-1700, 750)]
+EXITS = [(-1500, -1000), (-1500, 0), (-1500, 1000)]
+
+
+def facing_exit(x, y):
+    ex, ey = min(EXITS, key=lambda e: (e[0] - x) ** 2 + (e[1] - y) ** 2)
+    return math.degrees(math.atan2(ey - y, ex - x))
 
 
 def rotate(entry):
     """The other team's copy: 180 degrees around the centre. Axis-aligned sizes are unchanged; a ramp's slope flips."""
     label, x, y, sx, sy, h, mat = entry[:7]
     pitch = entry[7] if len(entry) > 7 else 0.0
-    return (label, -x, -y, sx, sy, h, mat, -pitch)
+    base = entry[8] if len(entry) > 8 else 0.0
+    return (label, -x, -y, sx, sy, h, mat, -pitch, base)
 
 
 def load(path):
@@ -106,13 +120,14 @@ def spawn(actors, cls, location, rotation=None):
 def add_box(actors, cube, entry, team):
     label, x, y, sx, sy, h, mat = entry[:7]
     pitch = entry[7] if len(entry) > 7 else 0.0
+    base = entry[8] if len(entry) > 8 else 0.0
     material = MAT[team if mat == "team" else mat]
     if h < 0:  # floor slab: top at z = 0
         z, height = h / 2.0, -h
     elif pitch:  # ramp: low edge on the floor, high edge at length * sin(pitch)
         z, height = abs(math.sin(math.radians(pitch))) * sx / 2.0, h
     else:
-        z, height = h / 2.0, h
+        z, height = base + h / 2.0, h
     actor = spawn(actors, unreal.StaticMeshActor, unreal.Vector(x, y, z), unreal.Rotator(0, pitch, 0))  # (roll, pitch, yaw)
     comp = actor.static_mesh_component
     comp.set_static_mesh(cube)
@@ -140,7 +155,8 @@ def build():
 
     # Team starts: RED faces +x, BLUE (rotated copy) faces -x.
     for i, (x, y) in enumerate(SPAWNS):
-        for team, px, py, yaw in (("RED", x, y, 0.0), ("BLUE", -x, -y, 180.0)):
+        yaw = facing_exit(x, y)
+        for team, px, py, yaw in (("RED", x, y, yaw), ("BLUE", -x, -y, yaw + 180.0)):
             start = spawn(actors, unreal.PlayerStart, unreal.Vector(px, py, 100), unreal.Rotator(0, 0, yaw))
             start.set_editor_property("tags", [team])
             start.set_actor_label("PlayerStart_%s_%d" % (team, i + 1))

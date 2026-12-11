@@ -2130,8 +2130,8 @@
     },
     {
       "path": "Content/Rixe/Maps/Lvl_RixeDepot.umap",
-      "git_blob_sha": "94abcc2a7ec7b72087e2c65931dbeb07d40fd15c",
-      "bytes": 109940,
+      "git_blob_sha": "a3c8661ef2c2c793db33fb85cc2257aedf394d3f",
+      "bytes": 122350,
       "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
       "source_evidence": "Generated on 2026-12-11 by Tools/rixe_mapgen.py (in the repository) in a Claude Code session for the owner. The script places only /Engine/BasicShapes/Cube, engine actors (lights, sky, fog, PlayerStart, navigation) and /Game/Rixe/ materials and Blueprints (MI_Rixe_*, BP_RixeMatchRules, BP_RixeBotDirector); no Epic Example, Fab or third-party path.",
       "rights_holder": "RIXE rights holder (project owner)",
