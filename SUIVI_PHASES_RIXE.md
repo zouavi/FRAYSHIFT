@@ -2373,3 +2373,17 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Limits:** IPv4 only. The game does not discover the public address (that needs an outside service): the host types it. Revoking stops new joins with the code, but someone who decoded the address can still use the direct IP path. The engine writes the address and the login secret to the local logs. No block list on code joins (no identity is sent).
 
 **Found, not fixed (follow-up, phase 3 item 6):** at login the engine sends the platform nickname and unique id; on the Null platform both contain the PC name (host log: `Login request: ?Name=DESKTOP-...`), so the temporary alias the code path asks for is overridden. The direct IP path does the same. The in-match name seen afterwards was `JoueurNN`.
+
+## 88. No PC name or Windows account id sent at login (11 December 2026)
+
+**Scope:** the follow-up of entry 87, approved by the owner (spec 12 phase 3 item 6; `DECISIONS_ZERO_DATA_2026-12-06.md` sections 2.4 and 3.3). Phase 3 stays **Non vérifiée**.
+
+**Cause:** on the Null online platform the engine's player id is `<PC name>-<Windows login id>` and the nickname is the same text. Both were sent at login and replicated to the match, and the nickname replaced the `?Name=` of the travel URL.
+
+**Change:** new `URixeLocalPlayer` (`LocalPlayerClassName` in `DefaultEngine.ini`). On the Null platform the player id is random, new at each game launch and never saved, and no nickname is sent, so a `?Name=` of the travel URL (the connection code's temporary alias) is now kept. The EOS platform is unchanged. No asset change.
+
+**Evidence:** `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`. `Automation RunTests RIXE -nullrhi`: 12/12 `Result={Success}`, including the new `RIXE.LoginIdentity`. `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load. One PC, separate `-game -nullrhi` processes over 127.0.0.1: a host, a join with a connection code (host log: the temporary alias in `?Name=`, a random `userId`) and a direct IP join (`?Name=Player`, another random `userId`); 3 players. The PC name appears in none of the host's login lines or player reports.
+
+**Not run / not verified:** two machines; EOS platform; packaged build; reconnection after a dropped connection.
+
+**Limits:** a player who restarts the game gets a new id, so the host sees a new player (no score or team restored for them).

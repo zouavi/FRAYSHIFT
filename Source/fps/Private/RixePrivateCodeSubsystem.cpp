@@ -412,8 +412,7 @@ bool URixePrivateCodeSubsystem::JoinConnectCode(const FString& Code)
 	LastMessage = TEXT("Connexion à l'hôte...");
 	UE_LOG(LogRixeCode, Log, TEXT("Joining with a connection code."));
 	OnJoinResult.Broadcast(true, LastMessage);
-	// Never the permanent local id. The alias is only a fallback: the engine replaces ?Name= with the platform
-	// nickname when there is one (the PC name on the Null platform), as on the direct IP path (SUIVI 87).
+	// A temporary alias for this match, never the permanent local id (URixeLocalPlayer keeps the PC name out).
 	PC->ClientTravel(RixeConnect::TravelURL(Invite, URixeLocalProfileSubsystem::MakeMatchAlias(), JoinSeat), TRAVEL_Absolute);
 	return true;
 }
