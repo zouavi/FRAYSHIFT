@@ -1,0 +1,897 @@
+#include "RixeGraphicsPresets.h"
+
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
+#include "Containers/Ticker.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "RenderUtils.h"
+#include "RHIShaderPlatform.h"
+#include "Scalability.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogRixeGraphics, Log, All);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Values
+
+bool FRixeGraphicsValues::operator==(const FRixeGraphicsValues& O) const
+{
+	return ViewDistance == O.ViewDistance && AntiAliasing == O.AntiAliasing && Shadows == O.Shadows
+		&& GlobalIllumination == O.GlobalIllumination && Reflections == O.Reflections && PostProcess == O.PostProcess
+		&& Textures == O.Textures && Effects == O.Effects && Foliage == O.Foliage && Shading == O.Shading
+		&& Landscape == O.Landscape && FMath::IsNearlyEqual(ResolutionScale, O.ResolutionScale, 0.01f);
+}
+
+FString FRixeGraphicsValues::ToString() const
+{
+	return FString::Printf(TEXT("ViewDistance=%d AntiAliasing=%d Shadows=%d GI=%d Reflections=%d PostProcess=%d Textures=%d Effects=%d Foliage=%d Shading=%d Landscape=%d ResolutionScale=%.0f%%"),
+		ViewDistance, AntiAliasing, Shadows, GlobalIllumination, Reflections, PostProcess, Textures, Effects, Foliage,
+		Shading, Landscape, ResolutionScale);
+}
+
+namespace
+{
+	struct FRixeGfxGroup
+	{
+		const TCHAR* Name;
+		int32 FRixeGraphicsValues::* Field;
+	};
+
+	const FRixeGfxGroup GfxGroups[] =
+	{
+		{ TEXT("ViewDistance"), &FRixeGraphicsValues::ViewDistance },
+		{ TEXT("AntiAliasing"), &FRixeGraphicsValues::AntiAliasing },
+		{ TEXT("Shadows"), &FRixeGraphicsValues::Shadows },
+		{ TEXT("GlobalIllumination"), &FRixeGraphicsValues::GlobalIllumination },
+		{ TEXT("Reflections"), &FRixeGraphicsValues::Reflections },
+		{ TEXT("PostProcess"), &FRixeGraphicsValues::PostProcess },
+		{ TEXT("Textures"), &FRixeGraphicsValues::Textures },
+		{ TEXT("Effects"), &FRixeGraphicsValues::Effects },
+		{ TEXT("Foliage"), &FRixeGraphicsValues::Foliage },
+		{ TEXT("Shading"), &FRixeGraphicsValues::Shading },
+		{ TEXT("Landscape"), &FRixeGraphicsValues::Landscape },
+	};
+
+	FRixeGraphicsValues MakeGfx(int32 VD, int32 AA, int32 Sh, int32 GI, int32 Rf, int32 PP, int32 Tx, int32 FX, int32 Fo, int32 Sd, int32 La, float Res)
+	{
+		FRixeGraphicsValues V;
+		V.ViewDistance = VD; V.AntiAliasing = AA; V.Shadows = Sh; V.GlobalIllumination = GI; V.Reflections = Rf;
+		V.PostProcess = PP; V.Textures = Tx; V.Effects = FX; V.Foliage = Fo; V.Shading = Sd; V.Landscape = La;
+		V.ResolutionScale = Res;
+		return V;
+	}
+
+	void AddGfxFallback(TArray<FRixeGraphicsFallback>& Out, const FString& Option, const FString& Requested, const FString& Applied, const FString& Reason)
+	{
+		FRixeGraphicsFallback& F = Out.AddDefaulted_GetRef();
+		F.Option = Option;
+		F.Requested = Requested;
+		F.Applied = Applied;
+		F.Reason = Reason;
+	}
+
+	bool SaveGraphicsTextAtomic(const FString& Text, const FString& Path)
+	{
+		const FString TempPath = Path + TEXT(".tmp");
+		return FFileHelper::SaveStringToFile(Text, *TempPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+			&& IFileManager::Get().Move(*Path, *TempPath, true, true);
+	}
+
+	TSharedRef<FJsonObject> ValuesToJson(const FRixeGraphicsValues& V)
+	{
+		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+		for (const FRixeGfxGroup& G : GfxGroups)
+		{
+			O->SetNumberField(G.Name, V.*G.Field);
+		}
+		O->SetNumberField(TEXT("ResolutionScale"), V.ResolutionScale);
+		return O;
+	}
+
+	bool ValuesFromJson(const TSharedPtr<FJsonObject>& O, FRixeGraphicsValues& Out)
+	{
+		if (!O.IsValid())
+		{
+			return false;
+		}
+		FRixeGraphicsValues V;
+		for (const FRixeGfxGroup& G : GfxGroups)
+		{
+			int32 N = 0;
+			if (!O->TryGetNumberField(G.Name, N))
+			{
+				return false;
+			}
+			V.*G.Field = N;
+		}
+		double Res = 0.0;
+		if (!O->TryGetNumberField(TEXT("ResolutionScale"), Res))
+		{
+			return false;
+		}
+		V.ResolutionScale = static_cast<float>(Res);
+		Out = V;
+		return true;
+	}
+
+	const TCHAR* PresetKey(ERixeGraphicsPreset P)
+	{
+		switch (P)
+		{
+		case ERixeGraphicsPreset::UltraPerformance: return TEXT("UltraPerformance");
+		case ERixeGraphicsPreset::Performance: return TEXT("Performance");
+		case ERixeGraphicsPreset::Balanced: return TEXT("Balanced");
+		case ERixeGraphicsPreset::High: return TEXT("High");
+		case ERixeGraphicsPreset::VeryHigh: return TEXT("VeryHigh");
+		case ERixeGraphicsPreset::Ultra: return TEXT("Ultra");
+		default: return TEXT("Custom");
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rules
+
+FRixeGraphicsValues FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset Preset)
+{
+	//                                                VD AA Sh GI Rf PP Tx FX Fo Sd La  Res
+	switch (Preset)
+	{
+	// No shadows, no Lumen, screen-space reflections off, minimal post-process; view distance and effects stay at
+	// their floors (1) so enemy silhouettes and gameplay effects are unchanged in meaning.
+	case ERixeGraphicsPreset::UltraPerformance: return MakeGfx(1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 75.f);
+	case ERixeGraphicsPreset::Performance:      return MakeGfx(1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 90.f);
+	case ERixeGraphicsPreset::High:             return MakeGfx(3, 3, 3, 2, 2, 3, 3, 3, 3, 3, 3, 100.f);
+	case ERixeGraphicsPreset::VeryHigh:         return MakeGfx(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 100.f);
+	case ERixeGraphicsPreset::Ultra:            return MakeGfx(4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 100.f);
+	case ERixeGraphicsPreset::Balanced:
+	default:                                    return MakeGfx(2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 100.f);
+	}
+}
+
+FString FRixeGraphicsRules::DisplayName(ERixeGraphicsPreset Preset)
+{
+	switch (Preset)
+	{
+	case ERixeGraphicsPreset::UltraPerformance: return TEXT("Ultra performance");
+	case ERixeGraphicsPreset::Performance: return TEXT("Performance");
+	case ERixeGraphicsPreset::Balanced: return TEXT("Équilibré");
+	case ERixeGraphicsPreset::High: return TEXT("Qualité élevée");
+	case ERixeGraphicsPreset::VeryHigh: return TEXT("Très haute qualité");
+	case ERixeGraphicsPreset::Ultra: return TEXT("Ultra");
+	default: return TEXT("Personnalisé");
+	}
+}
+
+bool FRixeGraphicsRules::ParsePreset(const FString& Text, ERixeGraphicsPreset& Out)
+{
+	const FString T = Text.TrimStartAndEnd().ToLower();
+	if (T.IsNumeric())
+	{
+		const int32 N = FCString::Atoi(*T);
+		if (N >= 0 && N <= static_cast<int32>(ERixeGraphicsPreset::Custom))
+		{
+			Out = static_cast<ERixeGraphicsPreset>(N);
+			return true;
+		}
+		return false;
+	}
+	static const TPair<const TCHAR*, ERixeGraphicsPreset> Names[] =
+	{
+		{ TEXT("ultraperf"), ERixeGraphicsPreset::UltraPerformance },
+		{ TEXT("ultraperformance"), ERixeGraphicsPreset::UltraPerformance },
+		{ TEXT("perf"), ERixeGraphicsPreset::Performance },
+		{ TEXT("performance"), ERixeGraphicsPreset::Performance },
+		{ TEXT("balanced"), ERixeGraphicsPreset::Balanced },
+		{ TEXT("equilibre"), ERixeGraphicsPreset::Balanced },
+		{ TEXT("high"), ERixeGraphicsPreset::High },
+		{ TEXT("veryhigh"), ERixeGraphicsPreset::VeryHigh },
+		{ TEXT("ultra"), ERixeGraphicsPreset::Ultra },
+		{ TEXT("custom"), ERixeGraphicsPreset::Custom },
+	};
+	for (const auto& P : Names)
+	{
+		if (T == P.Key)
+		{
+			Out = P.Value;
+			return true;
+		}
+	}
+	return false;
+}
+
+FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Requested, const FRixeGraphicsCaps& Caps, TArray<FRixeGraphicsFallback>& OutFallbacks)
+{
+	OutFallbacks.Reset();
+	FRixeGraphicsValues V = Requested;
+	const int32 MaxLevel = FMath::Max(0, Caps.MaxLevel);
+
+	for (const FRixeGfxGroup& G : GfxGroups)
+	{
+		int32& L = V.*G.Field;
+		const int32 Clamped = FMath::Clamp(L, 0, MaxLevel);
+		if (Clamped != L)
+		{
+			AddGfxFallback(OutFallbacks, G.Name, FString::FromInt(L), FString::FromInt(Clamped),
+				TEXT("Level not available on this rendering path"));
+			L = Clamped;
+		}
+	}
+
+	// Tactical visibility floors: lower levels cut skeletal mesh LODs / draw distance and particle spawn rates.
+	if (V.ViewDistance < MinViewDistance && MinViewDistance <= MaxLevel)
+	{
+		AddGfxFallback(OutFallbacks, TEXT("ViewDistance"), FString::FromInt(V.ViewDistance), FString::FromInt(MinViewDistance),
+			TEXT("Raised so distant enemies and cues stay drawn"));
+		V.ViewDistance = MinViewDistance;
+	}
+	if (V.Effects < MinEffects && MinEffects <= MaxLevel)
+	{
+		AddGfxFallback(OutFallbacks, TEXT("Effects"), FString::FromInt(V.Effects), FString::FromInt(MinEffects),
+			TEXT("Raised so gameplay effects (smoke, explosions, tracers) stay visible"));
+		V.Effects = MinEffects;
+	}
+
+	const float Res = FMath::Clamp(V.ResolutionScale, MinResolutionScale, MaxResolutionScale);
+	if (!FMath::IsNearlyEqual(Res, V.ResolutionScale, 0.01f))
+	{
+		AddGfxFallback(OutFallbacks, TEXT("ResolutionScale"), FString::Printf(TEXT("%.0f%%"), V.ResolutionScale),
+			FString::Printf(TEXT("%.0f%%"), Res), TEXT("Outside the supported range"));
+		V.ResolutionScale = Res;
+	}
+
+	// Lumen: GI uses it from level 1, reflections from level 2 (BaseScalability.ini).
+	if (!Caps.bLumen)
+	{
+		if (V.GlobalIllumination > 0)
+		{
+			AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen"), TEXT("Off (level 0)"),
+				TEXT("Lumen is not supported by this GPU or rendering path"));
+			V.GlobalIllumination = 0;
+		}
+		if (V.Reflections > 1)
+		{
+			AddGfxFallback(OutFallbacks, TEXT("Reflections"), TEXT("Lumen"), TEXT("Screen-space reflections (level 1)"),
+				TEXT("Lumen is not supported by this GPU or rendering path"));
+			V.Reflections = 1;
+		}
+	}
+	else if (!Caps.bHardwareRayTracing && V.GlobalIllumination >= 3)
+	{
+		// GI 3+ allows hardware ray-traced hit lighting; without ray tracing the engine keeps software Lumen.
+		AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen hardware ray tracing"), TEXT("Software Lumen"),
+			TEXT("Hardware ray tracing is off in this build or unsupported"));
+	}
+
+	if (!Caps.bVirtualShadowMaps && V.Shadows >= 2)
+	{
+		AddGfxFallback(OutFallbacks, TEXT("Shadows"), TEXT("Virtual shadow maps"), TEXT("Shadow maps"),
+			TEXT("Virtual shadow maps are not supported by this GPU or rendering path"));
+	}
+	return V;
+}
+
+FString FRixeGraphicsRules::CleanCustomName(const FString& Name)
+{
+	const FString T = Name.TrimStartAndEnd();
+	if (T.IsEmpty() || T.Len() > MaxCustomNameLength)
+	{
+		return FString();
+	}
+	for (const TCHAR C : T)
+	{
+		if (!(FChar::IsAlnum(C) || C == TEXT(' ') || C == TEXT('-') || C == TEXT('_') || C == TEXT('\'') || C == TEXT('.')))
+		{
+			return FString();
+		}
+	}
+	return T;
+}
+
+FRixeGraphicsCaps FRixeGraphicsCaps::Detect()
+{
+	FRixeGraphicsCaps C;
+	const Scalability::FQualityLevels Counts = Scalability::GetQualityLevelCounts();
+	const int32 Mins[] = { Counts.ViewDistanceQuality, Counts.AntiAliasingQuality, Counts.ShadowQuality,
+		Counts.GlobalIlluminationQuality, Counts.ReflectionQuality, Counts.PostProcessQuality, Counts.TextureQuality,
+		Counts.EffectsQuality, Counts.FoliageQuality, Counts.ShadingQuality, Counts.LandscapeQuality };
+	int32 NumLevels = MAX_int32;
+	for (const int32 N : Mins)
+	{
+		NumLevels = FMath::Min(NumLevels, N);
+	}
+	C.MaxLevel = FMath::Max(0, NumLevels - 1);
+
+	static const auto* GIMethod = IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.DynamicGlobalIlluminationMethod"));
+	C.bLumen = DoesPlatformSupportLumenGI(GMaxRHIShaderPlatform) && GIMethod && GIMethod->GetValueOnAnyThread() == 1;
+	C.bVirtualShadowMaps = DoesPlatformSupportVirtualShadowMaps(GMaxRHIShaderPlatform);
+	C.bHardwareRayTracing = IsRayTracingEnabled();
+	return C;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// State
+
+void FRixeGraphicsState::ResetToDefault()
+{
+	Preset = ERixeGraphicsPreset::Balanced;
+	CustomName.Empty();
+	Values = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced);
+	CustomConfigs.Reset();
+}
+
+void FRixeGraphicsState::SelectPreset(ERixeGraphicsPreset InPreset)
+{
+	if (InPreset == ERixeGraphicsPreset::Custom)
+	{
+		SelectCustomValues(Values);	// keeps the current values as the starting point
+		return;
+	}
+	Preset = InPreset;
+	CustomName.Empty();
+	Values = FRixeGraphicsRules::PresetValues(InPreset);
+}
+
+void FRixeGraphicsState::SelectCustomValues(const FRixeGraphicsValues& InValues)
+{
+	Preset = ERixeGraphicsPreset::Custom;
+	CustomName.Empty();
+	Values = InValues;
+}
+
+int32 FRixeGraphicsState::FindCustomConfig(const FString& Name) const
+{
+	const FString T = Name.TrimStartAndEnd();
+	return CustomConfigs.IndexOfByPredicate([&T](const FRixeGraphicsCustomConfig& C) { return C.Name.Equals(T, ESearchCase::IgnoreCase); });
+}
+
+bool FRixeGraphicsState::SelectCustomConfig(const FString& Name)
+{
+	const int32 I = FindCustomConfig(Name);
+	if (I == INDEX_NONE)
+	{
+		return false;
+	}
+	Preset = ERixeGraphicsPreset::Custom;
+	CustomName = CustomConfigs[I].Name;
+	Values = CustomConfigs[I].Values;
+	return true;
+}
+
+bool FRixeGraphicsState::SaveCustomConfig(const FString& Name, const FRixeGraphicsValues& InValues, FString& OutError)
+{
+	const FString Clean = FRixeGraphicsRules::CleanCustomName(Name);
+	if (Clean.IsEmpty())
+	{
+		OutError = FString::Printf(TEXT("Nom invalide (1 à %d caractères : lettres, chiffres, espace, - _ ' .)."), FRixeGraphicsRules::MaxCustomNameLength);
+		return false;
+	}
+	const int32 I = FindCustomConfig(Clean);
+	if (I != INDEX_NONE)
+	{
+		CustomConfigs[I].Values = InValues;	// overwrite keeps the existing spelling
+		return true;
+	}
+	if (CustomConfigs.Num() >= FRixeGraphicsRules::MaxCustomConfigs)
+	{
+		OutError = FString::Printf(TEXT("%d configurations au maximum."), FRixeGraphicsRules::MaxCustomConfigs);
+		return false;
+	}
+	FRixeGraphicsCustomConfig& C = CustomConfigs.AddDefaulted_GetRef();
+	C.Name = Clean;
+	C.Values = InValues;
+	return true;
+}
+
+bool FRixeGraphicsState::RenameCustomConfig(const FString& OldName, const FString& NewName, FString& OutError)
+{
+	const int32 I = FindCustomConfig(OldName);
+	if (I == INDEX_NONE)
+	{
+		OutError = TEXT("Configuration introuvable.");
+		return false;
+	}
+	const FString Clean = FRixeGraphicsRules::CleanCustomName(NewName);
+	if (Clean.IsEmpty())
+	{
+		OutError = TEXT("Nom invalide.");
+		return false;
+	}
+	const int32 Other = FindCustomConfig(Clean);
+	if (Other != INDEX_NONE && Other != I)
+	{
+		OutError = TEXT("Ce nom existe déjà.");
+		return false;
+	}
+	if (CustomName.Equals(CustomConfigs[I].Name, ESearchCase::IgnoreCase))
+	{
+		CustomName = Clean;
+	}
+	CustomConfigs[I].Name = Clean;
+	return true;
+}
+
+bool FRixeGraphicsState::DeleteCustomConfig(const FString& Name)
+{
+	const int32 I = FindCustomConfig(Name);
+	if (I == INDEX_NONE)
+	{
+		return false;
+	}
+	if (CustomName.Equals(CustomConfigs[I].Name, ESearchCase::IgnoreCase))
+	{
+		CustomName.Empty();	// the values stay active as unsaved custom values
+	}
+	CustomConfigs.RemoveAt(I);
+	return true;
+}
+
+FString FRixeGraphicsState::ToJson() const
+{
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("Version"), 1);
+	Root->SetStringField(TEXT("Preset"), PresetKey(Preset));
+	Root->SetStringField(TEXT("CustomName"), CustomName);
+	Root->SetObjectField(TEXT("Values"), ValuesToJson(Values));
+	TArray<TSharedPtr<FJsonValue>> List;
+	for (const FRixeGraphicsCustomConfig& C : CustomConfigs)
+	{
+		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+		O->SetStringField(TEXT("Name"), C.Name);
+		O->SetObjectField(TEXT("Values"), ValuesToJson(C.Values));
+		List.Add(MakeShared<FJsonValueObject>(O));
+	}
+	Root->SetArrayField(TEXT("Custom"), List);
+
+	FString Out;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Out);
+	FJsonSerializer::Serialize(Root, Writer);
+	return Out;
+}
+
+bool FRixeGraphicsState::FromJson(const FString& Json)
+{
+	TSharedPtr<FJsonObject> Root;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root) || !Root.IsValid())
+	{
+		return false;
+	}
+	FString Key;
+	ERixeGraphicsPreset P = ERixeGraphicsPreset::Balanced;
+	bool bKnown = false;
+	if (Root->TryGetStringField(TEXT("Preset"), Key))
+	{
+		for (uint8 I = 0; I <= static_cast<uint8>(ERixeGraphicsPreset::Custom); ++I)
+		{
+			if (Key == PresetKey(static_cast<ERixeGraphicsPreset>(I)))
+			{
+				P = static_cast<ERixeGraphicsPreset>(I);
+				bKnown = true;
+			}
+		}
+	}
+	FRixeGraphicsValues V;
+	if (!bKnown || !ValuesFromJson(Root->GetObjectField(TEXT("Values")), V))
+	{
+		return false;
+	}
+
+	TArray<FRixeGraphicsCustomConfig> Configs;
+	const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+	if (Root->TryGetArrayField(TEXT("Custom"), List))
+	{
+		for (const TSharedPtr<FJsonValue>& Item : *List)
+		{
+			const TSharedPtr<FJsonObject>* O = nullptr;
+			FRixeGraphicsCustomConfig C;
+			FString Name;
+			if (Item->TryGetObject(O) && (*O)->TryGetStringField(TEXT("Name"), Name) && ValuesFromJson((*O)->GetObjectField(TEXT("Values")), C.Values))
+			{
+				C.Name = FRixeGraphicsRules::CleanCustomName(Name);
+				const bool bDuplicate = Configs.ContainsByPredicate([&C](const FRixeGraphicsCustomConfig& E) { return E.Name.Equals(C.Name, ESearchCase::IgnoreCase); });
+				if (!C.Name.IsEmpty() && !bDuplicate && Configs.Num() < FRixeGraphicsRules::MaxCustomConfigs)
+				{
+					Configs.Add(C);
+				}
+			}
+		}
+	}
+
+	Preset = P;
+	// A preset always takes its current table values (a later tuning reaches players who kept the preset).
+	Values = P == ERixeGraphicsPreset::Custom ? V : FRixeGraphicsRules::PresetValues(P);
+	CustomConfigs = MoveTemp(Configs);
+	CustomName.Empty();
+	FString Name;
+	if (P == ERixeGraphicsPreset::Custom && Root->TryGetStringField(TEXT("CustomName"), Name) && FindCustomConfig(Name) != INDEX_NONE)
+	{
+		CustomName = CustomConfigs[FindCustomConfig(Name)].Name;
+	}
+	return true;
+}
+
+bool FRixeGraphicsState::Load(const FString& Path)
+{
+	FString Json;
+	if (!FFileHelper::LoadFileToString(Json, *Path))
+	{
+		ResetToDefault();
+		return false;
+	}
+	if (!FromJson(Json))
+	{
+		UE_LOG(LogRixeGraphics, Warning, TEXT("Unreadable graphics settings file, back to the default preset."));
+		ResetToDefault();
+		return false;
+	}
+	return true;
+}
+
+bool FRixeGraphicsState::Save(const FString& Path) const
+{
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+	return SaveGraphicsTextAtomic(ToJson(), Path);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Subsystem
+
+bool URixeGraphicsSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	return !IsRunningDedicatedServer() && Super::ShouldCreateSubsystem(Outer);
+}
+
+FString URixeGraphicsSubsystem::StatePath()
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("graphics.json"));
+}
+
+void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Caps = FRixeGraphicsCaps::Detect();
+	const bool bLoaded = State.Load(StatePath());
+	if (GIsEditor)
+	{
+		// In the editor (PIE) the scalability belongs to the editor: only an explicit choice applies it.
+		Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
+		return;
+	}
+	UE_LOG(LogRixeGraphics, Log, TEXT("Graphics: %s (%s)"), *FRixeGraphicsRules::DisplayName(State.Preset),
+		bLoaded ? TEXT("saved choice") : TEXT("first start, default preset"));
+	ApplyAndSave();
+}
+
+namespace
+{
+	// The prototype BP_RixeGameInstance.ApplyGraphicsPrefs runs before this subsystem and sets the Lumen switches from
+	// the console, which outranks the scalability groups. When that happened, set them again (same priority) to what
+	// the resolved GI / reflection levels mean, so the active preset really decides (BaseScalability.ini values).
+	void SyncLumenOverrides(const FRixeGraphicsValues& V)
+	{
+		const TPair<const TCHAR*, bool> Switches[] =
+		{
+			{ TEXT("r.Lumen.DiffuseIndirect.Allow"), V.GlobalIllumination >= 1 },
+			{ TEXT("r.Lumen.Reflections.Allow"), V.Reflections >= 2 },
+		};
+		for (const auto& Sw : Switches)
+		{
+			IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Sw.Key);
+			if (!CVar)
+			{
+				continue;
+			}
+			const EConsoleVariableFlags SetBy = static_cast<EConsoleVariableFlags>(CVar->GetFlags() & ECVF_SetByMask);
+			if (SetBy > ECVF_SetByScalability && CVar->GetInt() != (Sw.Value ? 1 : 0))
+			{
+				CVar->Set(Sw.Value ? 1 : 0, SetBy);
+				UE_LOG(LogRixeGraphics, Log, TEXT("  %s=%d (overrode an earlier console setting)"), Sw.Key, Sw.Value ? 1 : 0);
+			}
+		}
+	}
+}
+
+void URixeGraphicsSubsystem::ApplyAndSave()
+{
+	Caps = FRixeGraphicsCaps::Detect();
+	Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
+
+	if (GEngine)
+	{
+		if (UGameUserSettings* S = GEngine->GetGameUserSettings())
+		{
+			S->SetViewDistanceQuality(Applied.ViewDistance);
+			S->SetAntiAliasingQuality(Applied.AntiAliasing);
+			S->SetShadowQuality(Applied.Shadows);
+			S->SetGlobalIlluminationQuality(Applied.GlobalIllumination);
+			S->SetReflectionQuality(Applied.Reflections);
+			S->SetPostProcessingQuality(Applied.PostProcess);
+			S->SetTextureQuality(Applied.Textures);
+			S->SetVisualEffectQuality(Applied.Effects);
+			S->SetFoliageQuality(Applied.Foliage);
+			S->SetShadingQuality(Applied.Shading);
+			S->SetLandscapeQuality(Applied.Landscape);
+			S->SetResolutionScaleValueEx(Applied.ResolutionScale);
+			// Not ApplySettings: resolution, window mode and refresh rate are never changed by a preset.
+			S->ApplyNonResolutionSettings();
+			S->SaveSettings();
+		}
+	}
+	SyncLumenOverrides(Applied);
+	if (!State.Save(StatePath()))
+	{
+		UE_LOG(LogRixeGraphics, Warning, TEXT("Could not save the graphics choice."));
+	}
+	UE_LOG(LogRixeGraphics, Log, TEXT("Applied %s: %s"), *GetActive().DisplayName, *Applied.ToString());
+	for (const FRixeGraphicsFallback& F : Fallbacks)
+	{
+		UE_LOG(LogRixeGraphics, Log, TEXT("  %s: %s -> %s (%s)"), *F.Option, *F.Requested, *F.Applied, *F.Reason);
+	}
+}
+
+TArray<FRixeGraphicsPresetInfo> URixeGraphicsSubsystem::GetPresets()
+{
+	TArray<FRixeGraphicsPresetInfo> Out;
+	for (uint8 I = 0; I < static_cast<uint8>(ERixeGraphicsPreset::Custom); ++I)
+	{
+		FRixeGraphicsPresetInfo& Info = Out.AddDefaulted_GetRef();
+		Info.Preset = static_cast<ERixeGraphicsPreset>(I);
+		Info.DisplayName = FRixeGraphicsRules::DisplayName(Info.Preset);
+		Info.Values = FRixeGraphicsRules::PresetValues(Info.Preset);
+		Info.bIsDefault = Info.Preset == ERixeGraphicsPreset::Balanced;
+	}
+	return Out;
+}
+
+FRixeGraphicsValues URixeGraphicsSubsystem::GetPresetValues(ERixeGraphicsPreset Preset)
+{
+	return FRixeGraphicsRules::PresetValues(Preset);
+}
+
+FRixeGraphicsActive URixeGraphicsSubsystem::ApplyPreset(ERixeGraphicsPreset Preset)
+{
+	State.SelectPreset(Preset);
+	ApplyAndSave();
+	return GetActive();
+}
+
+FRixeGraphicsActive URixeGraphicsSubsystem::ApplyCustomValues(const FRixeGraphicsValues& Values)
+{
+	State.SelectCustomValues(Values);
+	ApplyAndSave();
+	return GetActive();
+}
+
+bool URixeGraphicsSubsystem::ApplyCustomConfig(const FString& Name, FRixeGraphicsActive& OutActive)
+{
+	if (!State.SelectCustomConfig(Name))
+	{
+		OutActive = GetActive();
+		return false;
+	}
+	ApplyAndSave();
+	OutActive = GetActive();
+	return true;
+}
+
+FRixeGraphicsActive URixeGraphicsSubsystem::GetActive() const
+{
+	FRixeGraphicsActive A;
+	A.Preset = State.Preset;
+	A.CustomName = State.CustomName;
+	A.DisplayName = State.CustomName.IsEmpty() ? FRixeGraphicsRules::DisplayName(State.Preset)
+		: FString::Printf(TEXT("%s : %s"), *FRixeGraphicsRules::DisplayName(ERixeGraphicsPreset::Custom), *State.CustomName);
+	A.Requested = State.Values;
+	A.Applied = Applied;
+	A.Fallbacks = Fallbacks;
+	A.Caps = Caps;
+	return A;
+}
+
+bool URixeGraphicsSubsystem::SaveCustomConfig(const FString& Name, const FRixeGraphicsValues& Values, FString& OutError)
+{
+	if (!State.SaveCustomConfig(Name, Values, OutError))
+	{
+		return false;
+	}
+	State.Save(StatePath());
+	return true;
+}
+
+bool URixeGraphicsSubsystem::RenameCustomConfig(const FString& OldName, const FString& NewName, FString& OutError)
+{
+	if (!State.RenameCustomConfig(OldName, NewName, OutError))
+	{
+		return false;
+	}
+	State.Save(StatePath());
+	return true;
+}
+
+bool URixeGraphicsSubsystem::DeleteCustomConfig(const FString& Name)
+{
+	if (!State.DeleteCustomConfig(Name))
+	{
+		return false;
+	}
+	State.Save(StatePath());
+	return true;
+}
+
+void URixeGraphicsSubsystem::ResetToFirstInstall()
+{
+	State.ResetToDefault();
+	ApplyAndSave();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Console commands (testing and support; the menu uses the Blueprint API)
+
+namespace
+{
+	URixeGraphicsSubsystem* FindGraphics(UWorld* World)
+	{
+		UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+		return GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	}
+
+	void LogActive(const FRixeGraphicsActive& A)
+	{
+		UE_LOG(LogRixeGraphics, Display, TEXT("Active: %s"), *A.DisplayName);
+		UE_LOG(LogRixeGraphics, Display, TEXT("  requested: %s"), *A.Requested.ToString());
+		UE_LOG(LogRixeGraphics, Display, TEXT("  applied:   %s"), *A.Applied.ToString());
+		const Scalability::FQualityLevels E = Scalability::GetQualityLevels();
+		UE_LOG(LogRixeGraphics, Display, TEXT("  engine:    ViewDistance=%d AntiAliasing=%d Shadows=%d GI=%d Reflections=%d PostProcess=%d Textures=%d Effects=%d Foliage=%d Shading=%d Landscape=%d ResolutionScale=%.0f%%"),
+			E.ViewDistanceQuality, E.AntiAliasingQuality, E.ShadowQuality, E.GlobalIlluminationQuality, E.ReflectionQuality,
+			E.PostProcessQuality, E.TextureQuality, E.EffectsQuality, E.FoliageQuality, E.ShadingQuality, E.LandscapeQuality,
+			E.ResolutionQuality);
+		const IConsoleVariable* LumenGI = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+		const IConsoleVariable* LumenRefl = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
+		UE_LOG(LogRixeGraphics, Display, TEXT("  cvars:     r.Lumen.DiffuseIndirect.Allow=%d r.Lumen.Reflections.Allow=%d"),
+			LumenGI ? LumenGI->GetInt() : -1, LumenRefl ? LumenRefl->GetInt() : -1);
+		UE_LOG(LogRixeGraphics, Display, TEXT("  support: MaxLevel=%d Lumen=%d VirtualShadowMaps=%d HardwareRayTracing=%d"),
+			A.Caps.MaxLevel, A.Caps.bLumen, A.Caps.bVirtualShadowMaps, A.Caps.bHardwareRayTracing);
+		for (const FRixeGraphicsFallback& F : A.Fallbacks)
+		{
+			UE_LOG(LogRixeGraphics, Display, TEXT("  replaced %s: %s -> %s (%s)"), *F.Option, *F.Requested, *F.Applied, *F.Reason);
+		}
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GfxPresetCmd(
+		TEXT("rixe.gfx.Preset"),
+		TEXT("rixe.gfx.Preset <0-5|ultraperf|perf|balanced|high|veryhigh|ultra|custom> : applies a graphics preset"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			URixeGraphicsSubsystem* G = FindGraphics(World);
+			ERixeGraphicsPreset P;
+			if (!G || Args.Num() < 1 || !FRixeGraphicsRules::ParsePreset(Args[0], P))
+			{
+				UE_LOG(LogRixeGraphics, Warning, TEXT("Usage: rixe.gfx.Preset <0-5|ultraperf|perf|balanced|high|veryhigh|ultra|custom>"));
+				return;
+			}
+			LogActive(G->ApplyPreset(P));
+		}));
+
+#if !UE_BUILD_SHIPPING
+	// Test-only sweep (not the player benchmark of spec 30.2): applies the six presets one after another, holds each
+	// for S seconds (first second ignored), logs average FPS, worst-1% frame time and max frame time, then quits if asked.
+	struct FGfxSweep
+	{
+		TWeakObjectPtr<UWorld> World;
+		float Hold = 10.f;
+		bool bQuit = false;
+		int32 Index = -1;
+		double Started = 0.0;
+		TArray<double> Frames;
+		FTSTicker::FDelegateHandle Handle;
+
+		void Next()
+		{
+			++Index;
+			Frames.Reset();
+			Started = FPlatformTime::Seconds();
+			if (Index < static_cast<int32>(ERixeGraphicsPreset::Custom))
+			{
+				if (URixeGraphicsSubsystem* G = FindGraphics(World.Get()))
+				{
+					LogActive(G->ApplyPreset(static_cast<ERixeGraphicsPreset>(Index)));
+				}
+			}
+		}
+
+		bool Tick(float Delta)
+		{
+			if (!World.IsValid())
+			{
+				return false;
+			}
+			const double Elapsed = FPlatformTime::Seconds() - Started;
+			if (Elapsed > 1.0)
+			{
+				Frames.Add(Delta * 1000.0);
+			}
+			if (Elapsed < Hold)
+			{
+				return true;
+			}
+			if (Frames.Num() > 0)
+			{
+				TArray<double> Sorted = Frames;
+				Sorted.Sort();
+				double Sum = 0.0;
+				for (const double F : Frames) { Sum += F; }
+				const double Avg = Sum / Frames.Num();
+				const double P99 = Sorted[FMath::Min(Sorted.Num() - 1, FMath::FloorToInt(Sorted.Num() * 0.99))];
+				UE_LOG(LogRixeGraphics, Display, TEXT("SWEEP %s: frames=%d avgFPS=%.1f avgFrame=%.2fms worst1%%Frame=%.2fms (1%%low=%.1fFPS) maxFrame=%.2fms"),
+					*FRixeGraphicsRules::DisplayName(static_cast<ERixeGraphicsPreset>(Index)), Frames.Num(), 1000.0 / Avg, Avg, P99, 1000.0 / P99, Sorted.Last());
+			}
+			Next();
+			if (Index >= static_cast<int32>(ERixeGraphicsPreset::Custom))
+			{
+				if (URixeGraphicsSubsystem* G = FindGraphics(World.Get()))
+				{
+					G->ApplyPreset(ERixeGraphicsPreset::Balanced);
+				}
+				if (bQuit && GEngine)
+				{
+					GEngine->Exec(World.Get(), TEXT("quit"));
+				}
+				return false;
+			}
+			return true;
+		}
+	};
+
+	FAutoConsoleCommandWithWorldAndArgs GfxSweepCmd(
+		TEXT("rixe.gfx.Sweep"),
+		TEXT("rixe.gfx.Sweep [seconds=10] [quit] : test only, measures each preset in turn, then back to Equilibre"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			TSharedRef<FGfxSweep> Sweep = MakeShared<FGfxSweep>();
+			Sweep->World = World;
+			Sweep->Hold = Args.Num() > 0 ? FMath::Max(2.f, FCString::Atof(*Args[0])) : 10.f;
+			Sweep->bQuit = Args.Contains(TEXT("quit"));
+			Sweep->Next();
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Sweep](float Delta) { return Sweep->Tick(Delta); }));
+		}));
+#endif
+
+	FAutoConsoleCommandWithWorldAndArgs GfxShowCmd(
+		TEXT("rixe.gfx.Show"),
+		TEXT("rixe.gfx.Show : logs the active graphics preset, its applied values and any replacement"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			if (URixeGraphicsSubsystem* G = FindGraphics(World))
+			{
+				LogActive(G->GetActive());
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs GfxListCmd(
+		TEXT("rixe.gfx.List"),
+		TEXT("rixe.gfx.List : lists the graphics presets and saved custom configurations"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			for (const FRixeGraphicsPresetInfo& Info : URixeGraphicsSubsystem::GetPresets())
+			{
+				UE_LOG(LogRixeGraphics, Display, TEXT("%d %s%s: %s"), static_cast<int32>(Info.Preset), *Info.DisplayName,
+					Info.bIsDefault ? TEXT(" (default)") : TEXT(""), *Info.Values.ToString());
+			}
+			if (URixeGraphicsSubsystem* G = FindGraphics(World))
+			{
+				for (const FRixeGraphicsCustomConfig& C : G->GetCustomConfigs())
+				{
+					UE_LOG(LogRixeGraphics, Display, TEXT("custom \"%s\": %s"), *C.Name, *C.Values.ToString());
+				}
+			}
+		}));
+}

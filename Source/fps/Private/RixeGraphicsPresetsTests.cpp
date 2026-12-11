@@ -1,0 +1,235 @@
+// Automation tests of the graphics presets (no world, no rendering).
+// Run: UnrealEditor-Cmd fps.uproject -ExecCmds="Automation RunTests RIXE.GraphicsPresets; Quit" -nullrhi -unattended
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "RixeGraphicsPresets.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Guid.h"
+#include "Misc/Paths.h"
+
+namespace
+{
+	constexpr EAutomationTestFlags GfxTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+
+	FRixeGraphicsCaps GfxFullCaps()
+	{
+		FRixeGraphicsCaps C;
+		C.MaxLevel = 4;
+		C.bLumen = true;
+		C.bVirtualShadowMaps = true;
+		C.bHardwareRayTracing = true;
+		return C;
+	}
+
+	int32 GfxSum(const FRixeGraphicsValues& V)
+	{
+		return V.ViewDistance + V.AntiAliasing + V.Shadows + V.GlobalIllumination + V.Reflections + V.PostProcess
+			+ V.Textures + V.Effects + V.Foliage + V.Shading + V.Landscape;
+	}
+
+	FString GfxTestFile()
+	{
+		return FPaths::Combine(FPaths::AutomationTransientDir(), TEXT("RixeGraphics"), FGuid::NewGuid().ToString() + TEXT(".json"));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGraphicsMappingTest, "RIXE.GraphicsPresets.Mapping", GfxTestFlags)
+
+bool FRixeGraphicsMappingTest::RunTest(const FString& Parameters)
+{
+	const TArray<FRixeGraphicsPresetInfo> Presets = URixeGraphicsSubsystem::GetPresets();
+	TestEqual(TEXT("six presets, Custom is not one of them"), Presets.Num(), 6);
+	const TCHAR* Names[] = { TEXT("Ultra performance"), TEXT("Performance"), TEXT("Équilibré"),
+		TEXT("Qualité élevée"), TEXT("Très haute qualité"), TEXT("Ultra") };
+	for (int32 I = 0; I < Presets.Num(); ++I)
+	{
+		TestEqual(FString::Printf(TEXT("name %d"), I), Presets[I].DisplayName, FString(Names[I]));
+		TestEqual(FString::Printf(TEXT("only Equilibre is the default (%d)"), I), Presets[I].bIsDefault, I == 2);
+	}
+	TestEqual(TEXT("custom entry name"), FRixeGraphicsRules::DisplayName(ERixeGraphicsPreset::Custom), FString(TEXT("Personnalisé")));
+
+	// Strictly increasing cost from Ultra performance to Ultra.
+	for (int32 I = 1; I < Presets.Num(); ++I)
+	{
+		TestTrue(FString::Printf(TEXT("preset %d costs more than %d"), I, I - 1),
+			GfxSum(Presets[I].Values) > GfxSum(Presets[I - 1].Values) || Presets[I].Values.ResolutionScale > Presets[I - 1].Values.ResolutionScale);
+	}
+
+	// Ultra performance cuts the expensive groups hard.
+	const FRixeGraphicsValues UP = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::UltraPerformance);
+	TestEqual(TEXT("UP shadows off"), UP.Shadows, 0);
+	TestEqual(TEXT("UP GI off"), UP.GlobalIllumination, 0);
+	TestEqual(TEXT("UP reflections off"), UP.Reflections, 0);
+	TestEqual(TEXT("UP post-process low"), UP.PostProcess, 0);
+	TestTrue(TEXT("UP reduced resolution"), UP.ResolutionScale < 100.f);
+
+	// Ultra is the best level everywhere at full resolution.
+	const FRixeGraphicsValues U = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Ultra);
+	TestEqual(TEXT("Ultra = cinematic everywhere"), GfxSum(U), 4 * 11);
+	TestEqual(TEXT("Ultra full resolution"), U.ResolutionScale, 100.f);
+
+	// Every preset keeps the tactical floors and needs no replacement on a fully capable PC.
+	for (const FRixeGraphicsPresetInfo& P : Presets)
+	{
+		TestTrue(*FString::Printf(TEXT("%s view distance floor"), *P.DisplayName), P.Values.ViewDistance >= FRixeGraphicsRules::MinViewDistance);
+		TestTrue(*FString::Printf(TEXT("%s effects floor"), *P.DisplayName), P.Values.Effects >= FRixeGraphicsRules::MinEffects);
+		TArray<FRixeGraphicsFallback> F;
+		const FRixeGraphicsValues R = FRixeGraphicsRules::Resolve(P.Values, GfxFullCaps(), F);
+		TestTrue(*FString::Printf(TEXT("%s unchanged on full caps"), *P.DisplayName), R == P.Values && F.Num() == 0);
+	}
+
+	ERixeGraphicsPreset Parsed;
+	TestTrue(TEXT("parse 0"), FRixeGraphicsRules::ParsePreset(TEXT("0"), Parsed) && Parsed == ERixeGraphicsPreset::UltraPerformance);
+	TestTrue(TEXT("parse ultra"), FRixeGraphicsRules::ParsePreset(TEXT(" Ultra "), Parsed) && Parsed == ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("parse balanced"), FRixeGraphicsRules::ParsePreset(TEXT("balanced"), Parsed) && Parsed == ERixeGraphicsPreset::Balanced);
+	TestFalse(TEXT("parse 7"), FRixeGraphicsRules::ParsePreset(TEXT("7"), Parsed));
+	TestFalse(TEXT("parse junk"), FRixeGraphicsRules::ParsePreset(TEXT("epic"), Parsed));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGraphicsDefaultTest, "RIXE.GraphicsPresets.Default", GfxTestFlags)
+
+bool FRixeGraphicsDefaultTest::RunTest(const FString& Parameters)
+{
+	FRixeGraphicsState S;
+	TestTrue(TEXT("new state is Equilibre"), S.Preset == ERixeGraphicsPreset::Balanced);
+	const FString Path = GfxTestFile();
+	TestFalse(TEXT("missing file = first install"), S.Load(Path));
+	TestTrue(TEXT("first install is Equilibre"), S.Preset == ERixeGraphicsPreset::Balanced);
+	TestTrue(TEXT("first install values"), S.Values == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced));
+
+	// A corrupt file falls back to the default instead of failing.
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+	FFileHelper::SaveStringToFile(TEXT("{ not json"), *Path);
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestFalse(TEXT("corrupt file rejected"), S.Load(Path));
+	TestTrue(TEXT("corrupt file -> Equilibre"), S.Preset == ERixeGraphicsPreset::Balanced);
+	IFileManager::Get().Delete(*Path);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGraphicsCustomTest, "RIXE.GraphicsPresets.CustomConfigs", GfxTestFlags)
+
+bool FRixeGraphicsCustomTest::RunTest(const FString& Parameters)
+{
+	FRixeGraphicsState S;
+	FString Err;
+	// Start from a preset, edit one option, save under a name.
+	FRixeGraphicsValues V = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Performance);
+	V.Textures = 4;
+	TestTrue(TEXT("save A"), S.SaveCustomConfig(TEXT("  Tournoi  "), V, Err));
+	TestEqual(TEXT("name trimmed"), S.CustomConfigs[0].Name, FString(TEXT("Tournoi")));
+	TestTrue(TEXT("save B"), S.SaveCustomConfig(TEXT("Portable"), FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::UltraPerformance), Err));
+	TestEqual(TEXT("two configs"), S.CustomConfigs.Num(), 2);
+	TestFalse(TEXT("empty name refused"), S.SaveCustomConfig(TEXT("   "), V, Err));
+	TestFalse(TEXT("bad characters refused"), S.SaveCustomConfig(TEXT("a/b"), V, Err));
+	TestFalse(TEXT("too long refused"), S.SaveCustomConfig(FString::ChrN(40, TEXT('x')), V, Err));
+
+	// Overwrite keeps one entry (case-insensitive).
+	V.Shadows = 0;
+	TestTrue(TEXT("overwrite"), S.SaveCustomConfig(TEXT("tournoi"), V, Err));
+	TestEqual(TEXT("still two configs"), S.CustomConfigs.Num(), 2);
+	TestEqual(TEXT("overwritten values"), S.CustomConfigs[0].Values.Shadows, 0);
+
+	// Select, rename the active one, then rename conflicts.
+	TestTrue(TEXT("select"), S.SelectCustomConfig(TEXT("TOURNOI")));
+	TestTrue(TEXT("custom active"), S.Preset == ERixeGraphicsPreset::Custom && S.CustomName == TEXT("Tournoi") && S.Values == V);
+	TestTrue(TEXT("rename"), S.RenameCustomConfig(TEXT("Tournoi"), TEXT("LAN"), Err));
+	TestEqual(TEXT("active name follows the rename"), S.CustomName, FString(TEXT("LAN")));
+	TestFalse(TEXT("rename onto an existing name"), S.RenameCustomConfig(TEXT("LAN"), TEXT("portable"), Err));
+	TestFalse(TEXT("rename missing"), S.RenameCustomConfig(TEXT("nope"), TEXT("x"), Err));
+	TestFalse(TEXT("select missing"), S.SelectCustomConfig(TEXT("nope")));
+
+	// Round trip through the file.
+	const FString Path = GfxTestFile();
+	TestTrue(TEXT("save file"), S.Save(Path));
+	FRixeGraphicsState L;
+	TestTrue(TEXT("load file"), L.Load(Path));
+	TestTrue(TEXT("preset kept"), L.Preset == ERixeGraphicsPreset::Custom);
+	TestEqual(TEXT("active name kept"), L.CustomName, FString(TEXT("LAN")));
+	TestTrue(TEXT("values kept"), L.Values == V);
+	TestEqual(TEXT("configs kept"), L.CustomConfigs.Num(), 2);
+	TestTrue(TEXT("config values kept"), L.CustomConfigs[1].Values == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::UltraPerformance));
+
+	// Delete the active config: its values stay active as unsaved custom values.
+	TestTrue(TEXT("delete"), L.DeleteCustomConfig(TEXT("lan")));
+	TestTrue(TEXT("unsaved custom"), L.Preset == ERixeGraphicsPreset::Custom && L.CustomName.IsEmpty() && L.Values == V);
+	TestFalse(TEXT("delete twice"), L.DeleteCustomConfig(TEXT("lan")));
+
+	// Restore a starting preset.
+	L.SelectPreset(ERixeGraphicsPreset::High);
+	TestTrue(TEXT("restore preset"), L.Preset == ERixeGraphicsPreset::High && L.Values == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::High));
+	TestTrue(TEXT("save preset"), L.Save(Path));
+	FRixeGraphicsState L2;
+	TestTrue(TEXT("reload preset"), L2.Load(Path) && L2.Preset == ERixeGraphicsPreset::High && L2.CustomConfigs.Num() == 1);
+
+	// Limit on the number of configurations.
+	FRixeGraphicsState M;
+	for (int32 I = 0; I < FRixeGraphicsRules::MaxCustomConfigs; ++I)
+	{
+		M.SaveCustomConfig(FString::Printf(TEXT("c%d"), I), V, Err);
+	}
+	TestFalse(TEXT("limit"), M.SaveCustomConfig(TEXT("one more"), V, Err));
+	IFileManager::Get().Delete(*Path);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGraphicsFallbackTest, "RIXE.GraphicsPresets.Fallback", GfxTestFlags)
+
+bool FRixeGraphicsFallbackTest::RunTest(const FString& Parameters)
+{
+	const FRixeGraphicsValues Ultra = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Ultra);
+	TArray<FRixeGraphicsFallback> F;
+
+	// No Lumen: GI off, reflections down to screen space, both recorded.
+	FRixeGraphicsCaps NoLumen = GfxFullCaps();
+	NoLumen.bLumen = false;
+	FRixeGraphicsValues R = FRixeGraphicsRules::Resolve(Ultra, NoLumen, F);
+	TestEqual(TEXT("GI off without Lumen"), R.GlobalIllumination, 0);
+	TestEqual(TEXT("SSR without Lumen"), R.Reflections, 1);
+	TestTrue(TEXT("GI fallback recorded"), F.ContainsByPredicate([](const FRixeGraphicsFallback& X) { return X.Option == TEXT("GlobalIllumination"); }));
+	TestTrue(TEXT("reflection fallback recorded"), F.ContainsByPredicate([](const FRixeGraphicsFallback& X) { return X.Option == TEXT("Reflections"); }));
+	TestEqual(TEXT("other groups untouched"), R.Textures, 4);
+
+	// No hardware ray tracing: software Lumen, recorded, level kept.
+	FRixeGraphicsCaps NoRT = GfxFullCaps();
+	NoRT.bHardwareRayTracing = false;
+	R = FRixeGraphicsRules::Resolve(Ultra, NoRT, F);
+	TestEqual(TEXT("GI level kept"), R.GlobalIllumination, 4);
+	TestEqual(TEXT("one replacement"), F.Num(), 1);
+	R = FRixeGraphicsRules::Resolve(FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::High), NoRT, F);
+	TestEqual(TEXT("High needs no ray tracing"), F.Num(), 0);
+
+	// No virtual shadow maps: recorded, level kept.
+	FRixeGraphicsCaps NoVSM = GfxFullCaps();
+	NoVSM.bVirtualShadowMaps = false;
+	R = FRixeGraphicsRules::Resolve(Ultra, NoVSM, F);
+	TestEqual(TEXT("shadow level kept"), R.Shadows, 4);
+	TestTrue(TEXT("VSM fallback recorded"), F.Num() == 1 && F[0].Option == TEXT("Shadows"));
+	R = FRixeGraphicsRules::Resolve(FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::UltraPerformance), NoVSM, F);
+	TestEqual(TEXT("no shadows, nothing to replace"), F.Num(), 0);
+
+	// Fewer levels on this path: Ultra clamped to the best real level, each clamp recorded.
+	FRixeGraphicsCaps FourLevels = GfxFullCaps();
+	FourLevels.MaxLevel = 3;
+	R = FRixeGraphicsRules::Resolve(Ultra, FourLevels, F);
+	TestTrue(TEXT("Ultra = best available"), R == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::VeryHigh));
+	TestEqual(TEXT("11 clamps recorded"), F.Num(), 11);
+
+	// Custom values below the tactical floors are raised; resolution clamped.
+	FRixeGraphicsValues Low = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::UltraPerformance);
+	Low.ViewDistance = 0;
+	Low.Effects = 0;
+	Low.ResolutionScale = 10.f;
+	R = FRixeGraphicsRules::Resolve(Low, GfxFullCaps(), F);
+	TestEqual(TEXT("view distance floor"), R.ViewDistance, FRixeGraphicsRules::MinViewDistance);
+	TestEqual(TEXT("effects floor"), R.Effects, FRixeGraphicsRules::MinEffects);
+	TestEqual(TEXT("resolution floor"), R.ResolutionScale, FRixeGraphicsRules::MinResolutionScale);
+	TestEqual(TEXT("three replacements"), F.Num(), 3);
+	return true;
+}
+
+#endif
