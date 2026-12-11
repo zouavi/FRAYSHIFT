@@ -2387,3 +2387,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not run / not verified:** two machines; EOS platform; packaged build; reconnection after a dropped connection.
 
 **Limits:** a player who restarts the game gets a new id, so the host sees a new player (no score or team restored for them).
+
+## 89. Friends survive a restart; connection code checked in a packaged build (11 December 2026)
+
+**Scope:** spec 12 phase 3 pass criterion (the profile and friends list survive restarts; codes work in the tested paths) and the packaged-build gap of entries 87 and 88. Code `2684e9e`, no code change. Phase 3 stays **Non vérifiée**.
+
+**Restart persistence:** three launches of the game from the editor build (`-game -nullrhi`). A friend was added with `/profil ajouter`; after a restart `/profil liste` showed it and `/profil retirer` removed it; after a second restart the list was empty. `Profile.txt` (the local id) was identical after each launch.
+
+**Packaged build:** `RunUAT BuildCookRun -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive`: `BUILD SUCCESSFUL`, cook 0 errors / 0 warnings, 1.1 GB, `D:\RIXE_Builds\dev-2684e9e` (local only, not distributed). Three packaged processes on one PC over 127.0.0.1 (`-nullrhi`): a host, a join with a connection code and a direct IP join; 3 players for over 3 minutes. The host received random player ids and the PC name is in no login line or match report. This is the case that matters for entry 88: outside the editor the engine's own id is the permanent `<PC name>-<Windows login id>`. No Blueprint runtime error, `Accessed None` or fatal error.
+
+**Not run / not verified:** two machines (LAN, Internet, firewall, port forwarding); the packaged build with a window and real input; a match ending and restarting with a code-joined player (the match did not end during the run); Shipping configuration.
