@@ -5,6 +5,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeGraphicsPresets.h"
+#include "RixeGraphicsPanel.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
@@ -229,6 +231,41 @@ bool FRixeGraphicsFallbackTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("effects floor"), R.Effects, FRixeGraphicsRules::MinEffects);
 	TestEqual(TEXT("resolution floor"), R.ResolutionScale, FRixeGraphicsRules::MinResolutionScale);
 	TestEqual(TEXT("three replacements"), F.Num(), 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGraphicsPanelTest, "RIXE.GraphicsPresets.Panel", GfxTestFlags)
+
+bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
+{
+	if (!FSlateApplication::IsInitialized())
+	{
+		AddInfo(TEXT("No Slate application: panel test skipped."));
+		return true;
+	}
+	// Without a subsystem the panel edits its draft only (nothing is applied).
+	TSharedRef<SRixeGraphicsPanel> Panel = SNew(SRixeGraphicsPanel);
+	TestTrue(TEXT("draft starts at Equilibre values"), Panel->GetDraft() == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced));
+	Panel->Step(0, -1);
+	Panel->Step(0, -1);
+	TestEqual(TEXT("view distance stops at its floor"), Panel->GetDraft().ViewDistance, FRixeGraphicsRules::MinViewDistance);
+	Panel->Step(7, -1);
+	Panel->Step(7, -1);
+	TestEqual(TEXT("effects stop at their floor"), Panel->GetDraft().Effects, FRixeGraphicsRules::MinEffects);
+	for (int32 I = 0; I < 5; ++I) { Panel->Step(2, +1); }
+	TestEqual(TEXT("shadows stop at the best level"), Panel->GetDraft().Shadows, 4);
+	Panel->Step(2, -4);
+	TestEqual(TEXT("shadows can go to 0"), Panel->GetDraft().Shadows, 0);
+	Panel->Step(FRixeGraphicsRules::NumGroups, +1);
+	TestEqual(TEXT("resolution stops at 100"), Panel->GetDraft().ResolutionScale, 100.f);
+	for (int32 I = 0; I < 20; ++I) { Panel->Step(FRixeGraphicsRules::NumGroups, -1); }
+	TestEqual(TEXT("resolution stops at 50"), Panel->GetDraft().ResolutionScale, 50.f);
+	for (int32 G = 0; G <= FRixeGraphicsRules::NumGroups; ++G)
+	{
+		TestFalse(*FString::Printf(TEXT("group %d has a name"), G), SRixeGraphicsPanel::GroupName(G).IsEmpty());
+	}
+	TestEqual(TEXT("index of an option"), FRixeGraphicsRules::GroupIndex(TEXT("GlobalIllumination")), 3);
+	TestEqual(TEXT("index of resolution"), FRixeGraphicsRules::GroupIndex(TEXT("ResolutionScale")), FRixeGraphicsRules::NumGroups);
 	return true;
 }
 
