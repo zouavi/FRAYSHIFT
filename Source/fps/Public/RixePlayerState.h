@@ -17,6 +17,22 @@ class FPS_API ARixePlayerState : public APlayerState
 	GENERATED_BODY()
 
 public:
+	/** Scoreboard (server-written by URixeScoreTracker): enemy eliminations credited to this player this match. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
+	int32 RixeKills = 0;
+
+	/** Deaths that count in K/D (a death from a teammate does not). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
+	int32 RixeDeaths = 0;
+
+	/** Teammates eliminated (friendly-fire modes only). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
+	int32 RixeTeamKills = 0;
+
+	/** Last known team of this player's pawn: 0 red, 1 blue, -1 unknown (kept while the player is dead). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
+	int32 RixeTeam = -1;
+
 	/** Empty in LAN/direct mode (no EOS login). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|EOS")
 	FString RixeProductUserId;
