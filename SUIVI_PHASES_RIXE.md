@@ -2504,3 +2504,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not run / not verified:** server executable and packaged server (blocked above); Linux server; two machines, LAN, Internet, port forwarding, firewall, CGNAT; full 12-player match; match restart on a dedicated server; connection codes with a dedicated server (codes are made by a host player, not supported on a dedicated server); admin tools (kick/ban, password).
 
 **Next verifiable action:** owner decides whether to get the engine source (Epic account linked to GitHub, EUR 0) and build it; then `RunUAT BuildCookRun -server -noclient`, run `fpsServer.exe` and join from a second PC.
+
+## 97. Security audit follow-up: dedicated-server admin limits documented (11 December 2026)
+
+**Scope:** `rixe-security-auditor` read-only audit of `main` at `1ff81d2` (no critical/high finding). Medium finding: the community server has no kick/ban/password. Low: career save is editable (no trust decision uses it); MCP plugins on the server target.
+
+**Change:** docs only. `docs/DEDICATED_SERVER.md` section 10 now states the limit plainly (trusted players only, no engine password check) and records that `ModelContextProtocol` / `MCPClientToolset` are `TargetAllowList: Editor` in `fps.uproject`. No admin tool was implemented: that is new scope, **not done**.
+
+**Not run / not verified:** any kick/ban or password mechanism; audit did not cover `RixeScoreboard.cpp` internals, `VerifyIdToken`, git history for secrets, `.github/rulesets`, Blueprint RPCs.
+
+**Next verifiable action:** owner decides whether to add a minimal admin path (server password and kick) as a spec item.
