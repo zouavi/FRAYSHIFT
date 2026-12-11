@@ -71,3 +71,41 @@ Done and checked on 11 Dec 2026:
 
 Next verifiable action: the owner picks the prototype to finish first; document its reference stats; then
 create its `BP_Rixe_*` child of `BP_ShooterWeaponBase` and test it in PIE.
+
+## DUET: reference stats (spec 71.1), chosen by the owner on 11 Dec 2026
+
+Source: Call of Duty Wiki, page "AN-94", section "Call of Duty: Black Ops II", infobox and Multiplayer text,
+read on 11 Dec 2026 (wikitext at `https://callofduty.fandom.com/wiki/AN-94?action=raw`). Community wiki, not
+an official Treyarch sheet; the page names no patch, so the values are those of the final BO2 multiplayer
+version as documented there. Configuration: base weapon, no attachment, multiplayer, core (not Hardcore).
+
+| Parameter | BO2 reference (as written) | Existing RIXE field |
+|---|---|---|
+| Damage | 40 below 29 m, 33 from 29 to 56 m, 24 beyond 56 m (step bands) | `RixeDamage`, `RixeRange`, `RixeMinDmgMul` (one falloff only) |
+| Shots to kill (100 HP) | 3 / 4 / 5; "three if one bullet is a headshot" at 33, "four if one hits the head" at 24 | player `Max HP` = 100 |
+| Head multiplier | not stated; the shots-to-kill text implies at least 1.17 | `RixeHeadMul` |
+| Fire mode | automatic; select-fire attachment gives a 2-round burst | `Full Auto` |
+| Rate of fire | first 2 rounds of each trigger pull at 937 RPM, then 625 RPM; select-fire burst 937 RPM in burst, 750 RPM overall | `Refire Rate` (one fixed interval) |
+| Magazine | 30 (40 with Extended Clip) | `Mag Size` / `RixeBaseMag` |
+| Ammo | start 30+90, max 30+240 | none (reserve not modelled) |
+| Reload | infobox: 2.39 s, 3.12 s empty; text: animation 2.47 s, 3.1 s empty, reload cancel after 1.35 s | `RixeReloadTime` (one value) |
+| ADS time | 250 ms | `RixeAdsTime` |
+| Mobility | 95 % of base speed, 40 % when strafing | `RixeMoveMul` |
+| Recoil | 50 left / 50 right, up 30 or 47.5, no down; centre speed 1500 (1600 in burst); first shot of a burst -5 % | `Firing Recoil` (engine units differ) |
+| Hip-fire spread | "average" | `RixeSpreadDeg` |
+| Penetration | intermediate / medium | none yet (spec 55) |
+| Projectile speed, sprint-out | not stated | `RixeProjSpeed`, `RixeSprintOutTime` |
+
+### Gaps that need an owner decision before coding (spec 71.1: no invented or modified stats)
+
+1. **Damage bands and hyperburst are not supported** by `BP_ShooterWeaponBase` (single falloff, single refire
+   interval). Respecting the reference means extending that owner system (step bands; per-trigger-pull fast
+   first two rounds), server side, with a multi-client test.
+2. **Head multiplier** is not documented in the source: pick a value (for example the minimum consistent with the
+   text, 1.17, or the RIXE AR value 1.4) or find another source.
+3. **Recoil, spread, centre speed** are BO2 engine units: they cannot be copied as is. A conversion rule is
+   needed, or a qualitative match ("very low on the first two shots, low-medium after") tested by feel.
+4. **Reload**: infobox (2.39 / 3.12 s) or animation length (2.47 / 3.1 s); tactical vs empty reload is one
+   value today.
+5. **Reserve ammo** (30+90 / 30+240) does not exist in RIXE.
+6. **Projectile speed and sprint-out**: not in the source; keep the RIXE AR values (38,000 cm/s, 0.25 s)?
