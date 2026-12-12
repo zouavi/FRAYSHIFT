@@ -11,7 +11,7 @@
  * On the Null online platform the engine's login id is "<PC name>-<Windows login id>" and the nickname is that
  * same text. Both are sent at login and replicated to everyone in the match. Here the id is random, new at each
  * game launch, and no nickname is sent, so a ?Name= of the travel URL is kept (otherwise the host picks a
- * default name). Other platforms (the legacy EOS path) are unchanged.
+ * default name). Other platforms are unchanged.
  * Set by LocalPlayerClassName in DefaultEngine.ini.
  */
 UCLASS(Transient)

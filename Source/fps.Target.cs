@@ -1,4 +1,4 @@
-// RIXE game target (phase 3: C++ module for EOS anonymous login, owner decision 1 Dec 2026).
+// RIXE game target.
 using UnrealBuildTool;
 
 public class fpsTarget : TargetRules
