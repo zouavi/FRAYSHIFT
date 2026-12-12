@@ -2734,6 +2734,38 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence** (code `dd9eac5`, UE 5.8.4, one PC): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 38/38, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
 **Not verified:** the menu click sound with a real mouse.
 
+## 132. Phase 2 item 6 — performance baseline of the packaged build, by graphics preset (12 December 2026)
+
+**Scope:** spec section 8 and spec 30; same PC and tool as sections 53 and 64 (i5-4670K, GTX 1070, 16 GB, 1920×1080, Windows 10). Phase 2 stays **Non vérifiée**.
+
+**Build and procedure:** packaged Development build `pub-52d02a5` (main `52d02a5`), `Lvl_ArenaShooter` listen host, idle local player, frame rate uncapped. `Tools/perf_baseline.py` with a new `--user-dir`, so game data goes outside the package: each preset run starts from a fresh profile. 45 s warm-up, match restarts included. The game applies **Équilibré** at first start; other presets through `--exec "rixe.gfx.Preset NAME"`.
+
+| Preset, pawns | Seconds | Avg FPS | 1 % low | Frame p95 / p99 (ms) | Frames > 50 ms | Game thread avg / p95 (ms) | GPU avg / p95 (ms) | Physical / virtual max (MB) |
+|---|---|---|---|---|---|---|---|---|
+| Équilibré, 2 | 165 | 42.8 | 35.6 | 24.5 / 25.2 | 0 | 3.4 / 4.5 | 22.7 / 23.4 | 1237 / 4612 |
+| Équilibré, 10 | 165 | 42.0 | 24.1 | 25.2 / 33.6 | 8 | 8.2 / 11.1 | 22.9 / 23.6 | 1271 / 4703 |
+| Équilibré, 20 | 164 | 38.9 | 28.3 | 26.8 / 29.2 | 1 | 13.1 / 15.8 | 24.9 / 25.5 | 1336 / 4819 |
+| Ultra performance, 20 | 122 | 68.5 | 11.3 | 21.7 / 35.2 | 34 (worst 2187 ms) | 14.0 / 18.8 | 9.7 / 10.1 | 1246 / 4340 |
+| Performance, 20 | 128 | 59.5 | 31.0 | 19.7 / 26.2 | 2 | 14.2 / 18.7 | 15.9 / 17.0 | 1331 / 3555 |
+| Très haute qualité, 20 | 124 | 29.4 | 27.3 | 35.5 / 36.1 | 0 | 13.3 / 15.8 | 33.3 / 34.5 | 1341 / 4861 |
+
+- **Network** (20 pawns, one loopback client, `stat net`): host upload 4.3 KB/s average, 16 KB/s maximum; `ServerReplicateActors` 0.66 ms average. The frame rate of that run (13 FPS) is two game instances on one PC, not the host's performance.
+- **GPU load during the preset runs:** 94 % busy, 1936 MHz average (1923 minimum), 66 °C maximum: no throttling seen (not sampled during the Équilibré runs).
+
+**Against the provisional budgets of section 53 (20 pawns):** frame time and 1 % low over on every preset measured; game thread over on every preset (the two light presets are limited by the CPU and by hitches); GPU within only on Ultra performance (9.7 ms), over on Performance (15.9) and Équilibré (24.9, the default); memory and network within. The 34 hitches of the Ultra performance run are not explained and were not reproduced in a second run.
+
+**Regression against section 64 (3 December, 20 pawns: 53.7 FPS, GPU 17.9 ms):** the default preset now gives 38.9 FPS and 24.9 ms of GPU. Cause **not established**: graphics presets, maps and content changed in between, and no older build was re-measured today. To do next: a GPU breakdown (`r.GPUCsvStatsEnabled 1`) on Équilibré, and an owner decision on the default preset or the GPU budget for this class of card.
+
+**Not verified:** Shipping build, other hardware, human players, a second PC, `Lvl_RixeDepot`, visual comparison of the presets.
+
+## 123. Local bug report file (spec 69, 12 December 2026)
+
+**Scope:** spec 69 under the service-free decision of 6 December 2026. The game sends nothing: it writes a text file on the PC that the player reads and sends by hand.
+**Changes:** friends screen > « Signaler un bug » (`RixeBugReportPanel`, `RixeBugReport`): seven categories, description (required), optional steps, expected and observed result. Version, platform and map, and separately a technical report (hardware, connection summary, warning and error lines of the current and previous log), are added only when ticked; a technical report must be previewed before it is written. Addresses, links, paths, e-mails, long codes and known names (player, friends, PC and Windows account) are removed; log lines about chat or secrets are dropped. Reports have a random 8-character identifier, can be completed, copied and deleted, are not written twice, are limited to 20, and live under `Saved/RixeLocal/Signalements`, so the full reset removes them.
+**Not done:** no entry on the end-of-match screen (`RixeScoreboard` belongs to another work lane); no built-in screenshot or clip attachment (the player attaches one when sending). The removal of personal data is pattern based: the player must still read the file before sending it.
+**Evidence** (code `bc09030`, UE 5.8.4, one PC): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 41/41, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+**Not verified:** real mouse and keyboard use of the page, "Ouvrir le dossier", a packaged build.
+
 ## 142. Personal data in the published test build (12 December 2026)
 **Scope:** phase 6 privacy check of the published `v0.1.0-test.2` archive and of its packaged test logs (one PC).
 **Result:** the archive contains no file with the build PC's computer name. The user name (4 characters) appears only as 14 random byte matches in the compressed `.ucas`, none inside a path. The game logs record the Windows user name and computer name (standard engine start lines); they stay on the player's PC. No e-mail address, password or connection code was found in the logs.

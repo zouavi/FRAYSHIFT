@@ -11,6 +11,8 @@ Aucun contenu payant n'est prévu : ni skins payants, ni cosmétiques payants, n
 
 > **English summary:** FRAYSHIFT is a free team-based arena FPS in development with Unreal Engine 5.8. Windows PC comes first. The current public download is an early non-commercial test build, not a finished game or alpha. The project is source-available under non-commercial terms, not OSI-approved open source.
 
+**Site du jeu : https://zouavi.github.io/FRAYSHIFT/**
+
 ## Télécharger et essayer le jeu
 
 **[Télécharger la version de test Windows — v0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2)**
@@ -84,6 +86,10 @@ Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La bui
 | Pour comprendre… | Document |
 |---|---|
 | Les phases et leur ordre | [ROADMAP.md](ROADMAP.md) |
+| Ce qu'il reste à faire pour la version PC (en anglais) | [docs/PC_COMPLETION_PLAN.md](docs/PC_COMPLETION_PLAN.md) · [jalons](https://github.com/zouavi/FRAYSHIFT/milestones) |
+| Ce qui change d'une version à l'autre | [CHANGELOG.md](CHANGELOG.md) |
+| Obtenir de l'aide | [SUPPORT.md](SUPPORT.md) |
+| Les règles de conduite | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | L'avancement réellement testé et les blocages | [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md) |
 | Tester le réseau sur deux PC (procédure pas encore exécutée, en anglais) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
 | La méthode de travail et les documents développeur | [DEVELOPMENT.md](DEVELOPMENT.md) |
