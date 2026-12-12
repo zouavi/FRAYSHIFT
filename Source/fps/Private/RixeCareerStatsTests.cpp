@@ -5,6 +5,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeCareerStats.h"
+#include "RixeLocalProfileSubsystem.h"
+#include "Engine/GameInstance.h"
+#include "HAL/FileManager.h"
+#include "Misc/Paths.h"
+#include "UObject/Package.h"
 #include "GameFramework/Character.h"
 #include "Engine/Blueprint.h"
 #include "UObject/UObjectGlobals.h"
@@ -105,6 +110,49 @@ bool FRixeCareerStatsRulesTest::RunTest(const FString& Parameters)
 		T.ObserveKills(8, 7, Out);
 		TestEqual(TEXT("kill after restart"), Out.Num(), 1);
 	}
+	return true;
+}
+
+// XP values approved by the owner on 12 December 2026: 10 per elimination, 100 per finished match, 50 more for a win,
+// one level every 1000 XP.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeCareerStatsXpTest, "RIXE.CareerStats.Xp",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeCareerStatsXpTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeCareerCounters;
+	TestEqual(TEXT("elimination"), XpFor(Kills), (int64)10);
+	TestEqual(TEXT("finished match"), XpFor(MatchesPlayed), (int64)100);
+	TestEqual(TEXT("win bonus"), XpFor(Wins), (int64)50);
+	TestEqual(TEXT("nothing else"), XpFor(Deaths) + XpFor(Losses) + XpFor(Draws) + XpFor(Xp), (int64)0);
+	TestEqual(TEXT("start"), Level(0), (int64)1);
+	TestEqual(TEXT("just below"), Level(999), (int64)1);
+	TestEqual(TEXT("second level"), Level(1000), (int64)2);
+	TestEqual(TEXT("third"), Level(2500), (int64)3);
+	TestEqual(TEXT("never below 1"), Level(-5), (int64)1);
+
+	const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeXpTest")));
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	auto Open = [&Saved]()
+	{
+		URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+		P->SetSavedRootForTests(Saved);
+		P->ReloadFromDisk();
+		return P;
+	};
+	URixeLocalProfileSubsystem* Profile = Open();
+
+	// A won match with three eliminations, then a lost one and a draw, as the tracker reports them.
+	Record(*Profile, { Kills, Kills, Kills, Deaths, MatchesPlayed, Wins });
+	TestEqual(TEXT("won match"), Profile->GetCounter(Xp), (int64)180);
+	Record(*Profile, { MatchesPlayed, Losses });
+	Record(*Profile, { MatchesPlayed, Draws });
+	TestEqual(TEXT("lost and drawn matches"), Profile->GetCounter(Xp), (int64)380);
+	TestEqual(TEXT("statistics still counted"), Profile->GetCounter(Kills), (int64)3);
+
+	URixeLocalProfileSubsystem* Again = Open();
+	TestEqual(TEXT("kept after a restart"), Again->GetCounter(Xp), (int64)380);
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
 	return true;
 }
 
