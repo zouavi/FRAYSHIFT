@@ -2733,3 +2733,11 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Change:** a `IInputProcessor` that watches clicks and confirm keys without consuming them. `Tools/verify.ps1` now builds the `fps` game target as well.
 **Evidence** (code `dd9eac5`, UE 5.8.4, one PC): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 38/38, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
 **Not verified:** the menu click sound with a real mouse.
+
+## 123. Local bug report file (spec 69, 12 December 2026)
+
+**Scope:** spec 69 under the service-free decision of 6 December 2026. The game sends nothing: it writes a text file on the PC that the player reads and sends by hand.
+**Changes:** friends screen > « Signaler un bug » (`RixeBugReportPanel`, `RixeBugReport`): seven categories, description (required), optional steps, expected and observed result. Version, platform and map, and separately a technical report (hardware, connection summary, warning and error lines of the current and previous log), are added only when ticked; a technical report must be previewed before it is written. Addresses, links, paths, e-mails, long codes and known names (player, friends, PC and Windows account) are removed; log lines about chat or secrets are dropped. Reports have a random 8-character identifier, can be completed, copied and deleted, are not written twice, are limited to 20, and live under `Saved/RixeLocal/Signalements`, so the full reset removes them.
+**Not done:** no entry on the end-of-match screen (`RixeScoreboard` belongs to another work lane); no built-in screenshot or clip attachment (the player attaches one when sending). The removal of personal data is pattern based: the player must still read the file before sending it.
+**Evidence** (code `bc09030`, UE 5.8.4, one PC): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 41/41, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+**Not verified:** real mouse and keyboard use of the page, "Ouvrir le dossier", a packaged build.
