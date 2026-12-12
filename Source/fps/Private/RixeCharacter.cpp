@@ -1,6 +1,8 @@
 #include "RixeCharacter.h"
 #include "RixeCharacterMovement.h"
 #include "RixeDoor.h"
+#include "RixeMatchClock.h"
+#include "RixeScoreboard.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -22,6 +24,11 @@ namespace
 		Self->GetAttachedActors(Attached, true, true);
 		Params.AddIgnoredActors(Attached);
 	}
+}
+
+bool ARixeCharacter::RixeIsActionAllowed(int32 WinningTeam, bool bHasHealth, double Health)
+{
+	return WinningTeam == 0 && (!bHasHealth || Health > 0.0);
 }
 
 ARixeDoor* ARixeCharacter::RixeFindInteractDoor() const
@@ -90,11 +97,16 @@ void ARixeCharacter::ServerRixeInteract_Implementation(ARixeDoor* Door)
 	{
 		return; // per-player anti-spam
 	}
-	if (!RixeServerCanReach(Door))
+	// Every attempt counts for the rate limit, so refused requests cannot be spammed into traces.
+	RixeLastInteractServerTime = Now;
+	const ARixeGameState* MatchState = Cast<ARixeGameState>(GameState);
+	double Health = 0.0;
+	const bool bHasHealth = RixeScore::ReadPawnHealth(this, Health);
+	// A modified client can send this after it died or after the match ended: same gate as the other actions.
+	if (!RixeIsActionAllowed(MatchState ? MatchState->GetWinningTeam() : 0, bHasHealth, Health) || !RixeServerCanReach(Door))
 	{
 		return;
 	}
-	RixeLastInteractServerTime = Now;
 	Door->RixeServerToggle(this); // per-door anti-spam and lock checked there
 }
 

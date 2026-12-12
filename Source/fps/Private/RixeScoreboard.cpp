@@ -37,8 +37,7 @@ namespace RixeScore
 		return Prop ? static_cast<int32>(Prop->GetPropertyValue_InContainer(Pawn)) : -1;
 	}
 
-	/** Blueprint variable "Current HP" of a pawn (any numeric type). False when it is missing. */
-	static bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
+	bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
 	{
 		const FNumericProperty* Prop = Pawn ? CastField<FNumericProperty>(Pawn->GetClass()->FindPropertyByName(TEXT("Current HP"))) : nullptr;
 		if (!Prop)
@@ -73,6 +72,11 @@ FRixeKillCredit::EOutcome FRixeKillCredit::Decide(int32 VictimTeam, int32 Attack
 	}
 	// Suicide, fall, environment or an attacker of unknown team.
 	return bRecentEnemy ? EOutcome::LastEnemyKill : EOutcome::DeathOnly;
+}
+
+bool FRixeKillCredit::CanBeDecidingDeath(int32 WinningTeam, bool bTimeUp, int32 VictimTeam)
+{
+	return !bTimeUp && ((WinningTeam == 1 && VictimTeam == 1) || (WinningTeam == 2 && VictimTeam == 0));
 }
 
 void FRixeScoreRow::Sort(TArray<FRixeScoreRow>& Rows)
@@ -168,7 +172,8 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 		return;
 	}
 	const ARixeGameState* RGS = World->GetGameState<ARixeGameState>();
-	if (RGS && RGS->GetWinningTeam() != 0)
+	const int32 Winner = RGS ? RGS->GetWinningTeam() : 0;
+	if (Winner != 0 && bDecidingDeathCounted)
 	{
 		return;	// match over: nothing counts until the restart
 	}
@@ -180,6 +185,10 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 
 	ARixePlayerState* VictimPS = Victim->GetPlayerState<ARixePlayerState>();
 	const int32 VictimTeam = RixeScore::ReadPawnTeam(Victim);
+	if (Winner != 0 && !FRixeKillCredit::CanBeDecidingDeath(Winner, RGS->IsTimeUp(), VictimTeam))
+	{
+		return;
+	}
 
 	// The attacker: the instigating controller, else the projectile's instigator or owner.
 	const APawn* AttackerPawn = InstigatedBy ? InstigatedBy->GetPawn() : nullptr;
@@ -220,6 +229,7 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 		return;
 	}
 	State.bDead = true;
+	bDecidingDeathCounted = Winner != 0;
 
 	const bool bRecentEnemy = State.LastEnemy.IsValid() && Now - State.LastEnemyTime <= FRixeKillCredit::LastEnemyWindow;
 	const FRixeKillCredit::EOutcome Outcome = FRixeKillCredit::Decide(VictimTeam, AttackerTeam, bAttackerIsVictim, bRecentEnemy);
