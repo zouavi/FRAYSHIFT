@@ -84,7 +84,7 @@ $script:steps = @{}
 $refresh = {
     if ($script:tick % 10 -eq 0) { $script:steps = Get-UnrealSteps; & $showProgress }
     $script:tick++
-    $files = @(Get-ChildItem $statusDir -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object Name)
+    $files = @(Get-ChildItem $statusDir -Filter *.txt -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt (Get-Date).AddHours(-6) } | Sort-Object Name)
     $rows = foreach ($file in $files) {
         $parts = ([string](Get-Content $file.FullName -TotalCount 1 -Encoding UTF8 -ErrorAction SilentlyContinue)) -split "\|"
         if ($parts.Count -lt 3) { continue }
@@ -115,3 +115,4 @@ $timer.Interval = 1000
 $timer.Add_Tick($refresh)
 $form.Add_Shown({ & $refresh; $timer.Start() })
 [void]$form.ShowDialog()
+
