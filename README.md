@@ -86,6 +86,7 @@ Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La bui
 |---|---|
 | Les phases et leur ordre | [ROADMAP.md](ROADMAP.md) |
 | L'avancement réellement testé et les blocages | [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md) |
+| Tester le réseau sur deux PC (procédure pas encore exécutée, en anglais) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
 | La méthode de travail et les documents développeur | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | Les fonctionnalités approuvées et leurs critères | [spec/INDEX.md](spec/INDEX.md) |
 | L'état technique constaté dans Unreal | [UNREAL.md](UNREAL.md) |
