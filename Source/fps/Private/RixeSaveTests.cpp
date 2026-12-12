@@ -383,7 +383,7 @@ bool FRixeSaveScreenTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("statistics are shown as unverified"), Page->StatsText().Contains(TEXT("minations 7")) && Page->StatsText().Contains(TEXT("non v")));
 	TestFalse(TEXT("no backup without a folder"), Page->Backup(TEXT("motdepasse1")));
-	TestFalse(TEXT("a reason is shown"), Page->GetStatus().IsEmpty());
+	TestTrue(TEXT("the reason points to the field, not to a chat command"), Page->GetStatus().Contains(TEXT("ci-dessus")) && !Page->GetStatus().Contains(TEXT("/profil")));
 	TestTrue(TEXT("folder chosen"), Page->ChooseFolder(External));
 	TestFalse(TEXT("short passphrase refused"), Page->Backup(TEXT("court")));
 	TestTrue(TEXT("backup"), Page->Backup(TEXT("motdepasse1")));

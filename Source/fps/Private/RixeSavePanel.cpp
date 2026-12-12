@@ -13,6 +13,9 @@
 
 namespace
 {
+	// The chat notes of the subsystem name /profil commands; this screen has a field for the folder.
+	const TCHAR* const RixeSaveNoFolder = TEXT("Choisissez d'abord le dossier de sauvegarde ci-dessus.");
+
 	TSharedRef<STextBlock> RixeSaveNote(const FText& Text)
 	{
 		return SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(0.75f, 0.75f, 0.75f)).Text(Text);
@@ -133,6 +136,11 @@ bool SRixeSavePanel::Backup(const FString& Passphrase)
 	bEraseArmed = false;
 	URixeLocalProfileSubsystem* P = Profile.Get();
 	FString File;
+	if (P && P->GetBackupFolder().IsEmpty())
+	{
+		Status = RixeSaveNoFolder;
+		return false;
+	}
 	if (!P || !P->BackupToFolder(Passphrase, File, Status))
 	{
 		return false;
@@ -145,6 +153,11 @@ bool SRixeSavePanel::RestoreLatest(const FString& Passphrase)
 {
 	bEraseArmed = false;
 	URixeLocalProfileSubsystem* P = Profile.Get();
+	if (P && P->GetBackupFolder().IsEmpty())
+	{
+		Status = RixeSaveNoFolder;
+		return false;
+	}
 	if (!P || !P->RestoreFromBackup(Passphrase, FString(), Status))
 	{
 		return false;
