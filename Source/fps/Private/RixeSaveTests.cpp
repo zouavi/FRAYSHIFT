@@ -8,6 +8,8 @@
 #include "RixeCareerSave.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeSaveFile.h"
+#include "RixeFriendsPanel.h"
+#include "RixeSavePanel.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "Misc/FileHelper.h"
@@ -264,6 +266,139 @@ bool FRixeSaveConflictTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("damaged server list kept"), Count(Dir, TEXT("Servers.corrupt-*.txt")), 1);
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveResetTest, "RIXE.Save.ResetCoversEverything",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveResetTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Saved = Root(TEXT("Reset"));
+	const FString External = Root(TEXT("ResetExternal"));
+	const FString Dir = FPaths::Combine(Saved, TEXT("RixeLocal"));
+	FString Note, Backup;
+
+	// Every file the profile itself can create, produced by the real features.
+	URixeLocalProfileSubsystem* P = Profile(Saved);
+	P->SetPseudonym(TEXT("Lulu"), Note);
+	P->SetPseudonym(TEXT("Lulu2"), Note);
+	P->AddFriend(TEXT("Alice"), AliceId, Note);
+	P->AddFriend(TEXT("Bob"), BobId, Note);
+	P->AddServer(TEXT("Club"), TEXT("203.0.113.5"), Note);
+	P->AddServer(TEXT("Deux"), TEXT("203.0.113.6"), Note);
+	P->AddToCounter(TEXT("xp"), 5);
+	P->AddToCounter(TEXT("xp"), 5);
+	TestTrue(TEXT("backup folder"), P->SetBackupFolder(External, Note));
+	TestTrue(TEXT("external backup"), P->BackupToFolder(TEXT("motdepasse1"), Backup, Note));
+	P->ImportCode(FString::Printf(TEXT("RIXE1;%s;Carl~%s;#v1;#xp=1"), *P->GetLocalId(), BobId), Note);
+	FFileHelper::SaveStringToFile(TEXT("Alice casse"), *FPaths::Combine(Dir, TEXT("Career.txt")));
+	P->ReloadFromDisk();
+	TestTrue(TEXT("kept copies exist before the reset"), Count(Dir, TEXT("*.before-import-*")) > 0 && Count(Dir, TEXT("*.corrupt-*")) > 0);
+	const FString OldId = P->GetLocalId();
+
+	// Files written by the other parts of the game, each with what an interrupted write could leave.
+	const FString Platform = ANSI_TO_TCHAR(FPlatformProperties::PlatformName());
+	TArray<FString> Planted = {
+		TEXT("RixeSafety/Blocked.txt"), TEXT("RixeSafety/Blocked.txt.tmp"), TEXT("RixeSafety/Blocked.corrupt-1.txt"),
+		TEXT("RixeEpic.txt"), FString::Printf(TEXT("Config/%s/GameUserSettings.ini"), *Platform),
+		TEXT("Crashes/UECC-1/CrashContext.runtime-xml"), TEXT("Logs/fps.log"), TEXT("Logs/rixe_code.txt"), TEXT("Logs/rixe_puid.txt"),
+		TEXT("RixeLocal/graphics.json"), TEXT("RixeLocal/Friends.txt.tmp") };
+	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("EnhancedInputUserSettings.sav") })
+	{
+		for (const TCHAR* Suffix : { TEXT(""), TEXT(".bak"), TEXT(".tmp"), TEXT(".bak.tmp") })
+		{
+			Planted.Add(FString::Printf(TEXT("SaveGames/%s%s"), Save, Suffix));
+		}
+	}
+	for (const FString& Relative : Planted)
+	{
+		FFileHelper::SaveStringToFile(TEXT("donnee-joueur"), *FPaths::Combine(Saved, Relative));
+	}
+
+	TestTrue(TEXT("complete"), P->ResetAllGameData().Contains(TEXT("Toutes vos donnees")));
+
+	// Nothing is left but the files of the new, empty profile, and none holds anything from before.
+	TArray<FString> Left;
+	IFileManager::Get().FindFilesRecursive(Left, *Saved, TEXT("*"), true, false);
+	TArray<FString> Names;
+	for (const FString& File : Left)
+	{
+		Names.Add(FPaths::GetCleanFilename(File));
+		const FString Text = Read(File);
+		for (const FString& Trace : { FString(TEXT("Alice")), FString(TEXT("Bob")), FString(TEXT("Carl")), FString(TEXT("Lulu")),
+			FString(TEXT("203.0.113")), FString(TEXT("donnee-joueur")), OldId })
+		{
+			TestFalse(*FString::Printf(TEXT("no '%s' in %s"), *Trace, *File), Text.Contains(Trace));
+		}
+	}
+	Names.Sort();
+	TestEqual(TEXT("only the new profile remains"), FString::Join(Names, TEXT(",")), FString(TEXT("Friends.txt,Profile.txt,Version.txt")));
+	TestTrue(TEXT("the player's external backup is not touched"), IFileManager::Get().FileExists(*Backup));
+
+#if PLATFORM_WINDOWS
+	// A file another program holds open cannot be deleted: the player is told, never "all erased".
+	{
+		TUniquePtr<IFileHandle> Lock(FPlatformFileManager::Get().GetPlatformFile().OpenRead(*FPaths::Combine(Dir, TEXT("Friends.txt"))));
+		TestNotNull(TEXT("lock taken"), Lock.Get());
+		TestTrue(TEXT("incomplete reset reported"), P->ResetAllGameData().Contains(TEXT("incomplet")));
+	}
+#endif
+
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	IFileManager::Get().DeleteDirectory(*External, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveScreenTest, "RIXE.Save.DataScreen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveScreenTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Saved = Root(TEXT("Screen"));
+	const FString External = Root(TEXT("ScreenExternal"));
+	URixeLocalProfileSubsystem* P = Profile(Saved);
+	FString Note;
+	P->AddFriend(TEXT("Alice"), AliceId, Note);
+	P->AddToCounter(TEXT("kills"), 7);
+
+	const TSharedRef<SRixeFriendsPanel> Friends = SNew(SRixeFriendsPanel).Profile(P).DisplayName(TEXT("Moi"));
+	TestFalse(TEXT("opens on the friends"), Friends->IsDataPageShown());
+	Friends->ShowDataPage(true);
+	TestTrue(TEXT("data page shown"), Friends->IsDataPageShown());
+	const TSharedPtr<SRixeSavePanel> Page = Friends->GetDataPage();
+
+	TestTrue(TEXT("statistics are shown as unverified"), Page->StatsText().Contains(TEXT("minations 7")) && Page->StatsText().Contains(TEXT("non v")));
+	TestFalse(TEXT("no backup without a folder"), Page->Backup(TEXT("motdepasse1")));
+	TestFalse(TEXT("a reason is shown"), Page->GetStatus().IsEmpty());
+	TestTrue(TEXT("folder chosen"), Page->ChooseFolder(External));
+	TestFalse(TEXT("short passphrase refused"), Page->Backup(TEXT("court")));
+	TestTrue(TEXT("backup"), Page->Backup(TEXT("motdepasse1")));
+	TestEqual(TEXT("one backup file"), Count(External, TEXT("RIXE-Backup-*.rixe")), 1);
+
+	TestFalse(TEXT("first click only arms"), Page->Erase());
+	TestTrue(TEXT("armed, nothing erased"), Page->IsEraseArmed() && P->IsFriendId(AliceId));
+	Page->Backup(TEXT("court"));
+	TestFalse(TEXT("another action disarms"), Page->IsEraseArmed());
+	Page->Erase();
+	TestTrue(TEXT("second click erases"), Page->Erase());
+	TestFalse(TEXT("friend gone"), P->IsFriendId(AliceId));
+	TestEqual(TEXT("list emptied on the friends page"), Friends->NumRows(), 0);
+	TestTrue(TEXT("external backup kept"), Count(External, TEXT("RIXE-Backup-*.rixe")) == 1);
+
+	TestTrue(TEXT("folder chosen again"), Page->ChooseFolder(External));
+	TestFalse(TEXT("wrong passphrase"), Page->RestoreLatest(TEXT("mauvaismdp")));
+	TestTrue(TEXT("restore"), Page->RestoreLatest(TEXT("motdepasse1")));
+	TestTrue(TEXT("friend back"), P->IsFriendId(AliceId));
+	TestEqual(TEXT("statistics back"), P->GetCounter(TEXT("kills")), (int64)7);
+	TestEqual(TEXT("friends page updated"), Friends->NumRows(), 1);
+	Friends->ShowDataPage(false);
+	TestFalse(TEXT("back to the friends"), Friends->IsDataPageShown());
+
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	IFileManager::Get().DeleteDirectory(*External, false, true);
 	return true;
 }
 

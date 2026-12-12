@@ -17,18 +17,13 @@ $lock = Join-Path $shared "ue.lock"
 $logs = Join-Path $env:TEMP ("rixe-verify\" + (Split-Path $repo -Leaf))
 New-Item -ItemType Directory -Force $shared, $logs | Out-Null
 
+. (Join-Path $PSScriptRoot "ue_lock.ps1")
 $deadline = (Get-Date).AddMinutes($LockTimeoutMin)
-while ($true) {
-    try { New-Item -ItemType Directory $lock -ErrorAction Stop | Out-Null; break }
-    catch {
-        if ((Get-Date) -gt $deadline) { Write-Output "FAIL: Unreal lock still held: $lock"; exit 2 }
-        Start-Sleep -Seconds 20
-    }
-}
+if (-not (Enter-UeLock $lock $deadline)) { Write-Output "FAIL: Unreal lock still held: $lock"; exit 2 }
 
 # Sessions that do not use the lock: wait for their headless editor to exit too (RAM).
 while (Get-Process UnrealEditor-Cmd -ErrorAction SilentlyContinue) {
-    if ((Get-Date) -gt $deadline) { Remove-Item $lock -Force; Write-Output "FAIL: another UnrealEditor-Cmd is still running"; exit 2 }
+    if ((Get-Date) -gt $deadline) { Exit-UeLock $lock; Write-Output "FAIL: another UnrealEditor-Cmd is still running"; exit 2 }
     Start-Sleep -Seconds 20
 }
 
@@ -73,7 +68,7 @@ try {
         }
     }
 }
-finally { Remove-Item $lock -Force -ErrorAction SilentlyContinue }
+finally { Exit-UeLock $lock }
 
 $sha = (git -C $repo rev-parse --short HEAD).Trim()
 if (git -C $repo status --porcelain -- Source Content Config fps.uproject) { $sha = "$sha + uncommitted changes" }

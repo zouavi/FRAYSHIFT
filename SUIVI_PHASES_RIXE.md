@@ -2665,6 +2665,16 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not run / not verified:** packaged build, power loss on a real disk, two real game instances (tested with two subsystems in one process).
 
+## 121. Full local reset coverage and the « Mes données » screen (12 December 2026)
+
+**Scope:** spec 012 phase 5 items 6, 3, 5 and 7. Phase 5 stays **Non vérifiée**.
+
+**Change (C++ only):** the reset now also lists the Enhanced Input settings save and the `.tmp` / `.bak.tmp` leftovers of the three save files (17 locations besides `Saved/RixeLocal`), and reports a profile folder it could not delete. The friends screen has a « Mes données » page: local statistics labelled unverified, backup folder, encrypted backup, restore of the newest backup, two-click full reset.
+
+**Evidence (code `511fb0d`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 32/32 (new `Save.ResetCoversEverything`, `Save.DataScreen`), `CompileAllBlueprints` 0 errors, 0 warnings.
+
+**Not run / not verified:** real mouse clicks and screen layout, packaged build, restore on a second PC. `PRIVACY_RULES.md` section 2 still lists the old locations.
+
 ## 130. Phase 2 item 2 — the deciding elimination is counted; door use refused to dead players and after the match (12 December 2026)
 
 **Scope:** spec 012 phase 2 item 2 (server authority, double events, abusable RPCs), owner request of 12 December 2026 (parallel autonomous sessions, lane C). C++ only; no `Content/` or `Config/` change.
@@ -2682,3 +2692,15 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 - `match_rules_test.py --editor D:/UE_5.8 --case score --score-limit 10` (listen host + loopback client, bots, `Lvl_ArenaShooter`, port 7791): PASSED; red 9, blue 10; deaths logged red team 10, blue team 9 (equal to the other team's score, deciding death included); client scoreboard rows equal to the host's.
 
 **Not run / not verified:** the match test on the unfixed code (the missing death follows from the engine call order, not from a failing run); a door used by a dead or post-match player in a live match (rule unit tested only); whether death disables movement on the server for a modified client (Blueprint side); packaged build; separate machines.
+
+## 131. Phase 2 item 2 — a dead pawn no longer obeys its client (12 December 2026)
+
+**Scope:** spec 012 phase 2 item 2 (server authority). C++ only.
+
+**Found by reading the code:** death only disables the local input (`Die`: `DisableInput`, actor destroyed 5 s later, never unpossessed), so a modified client could keep sending moves and move or jump its body during those 5 s.
+
+**Change:** on the server, `URixeCharacterMovement` ignores acceleration, sprint, aim, slide, mantle and jump once `Current HP` is 0 or less (`RixeServerOwnerIsDead`, authority only). Gravity and momentum still apply. Clients are unchanged.
+
+**Evidence:** `RIXE.Authority.DeadMovement` spawns `BP_ShooterCharacter` in a test world: input and jump accepted at 100 HP, refused at 0 HP. Build, `RIXE` tests and `CompileAllBlueprints` results, and the loopback `--case score` match test, are in the pull request.
+
+**Not run / not verified:** a modified client sending moves after death; how the death looks on a real client (server corrections during the 5 s); packaged build; separate machines.

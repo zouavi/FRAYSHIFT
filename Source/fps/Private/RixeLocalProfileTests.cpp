@@ -494,7 +494,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		URixeLocalProfileSubsystem* Live = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
 		const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
 		const TArray<FString> L = Live->GetManagedDataLocations();
-		TestEqual(TEXT("nine managed locations besides RixeLocal"), L.Num(), 9);
+		TestEqual(TEXT("seventeen managed locations besides RixeLocal"), L.Num(), 17);
 		bool bAllUnder = true;
 		for (const FString& Path : L)
 		{
