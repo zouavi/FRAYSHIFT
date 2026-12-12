@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRAYSHIFT — FPS d'arène gratuit (en développement)</title>
+<meta name="description" content="FRAYSHIFT est un FPS d'arène par équipes, entièrement gratuit, en développement sous Unreal Engine 5.8. Version de test Windows.">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header>
+  <p class="brand">FRAYSHIFT</p>
+  <nav aria-label="Sections">
+    <a href="#jeu">Le jeu</a>
+    <a href="#telecharger">Télécharger</a>
+    <a href="#etat">Avancement</a>
+    <a href="#vie-privee">Vie privée</a>
+    <a href="#aide">Aide</a>
+    <a href="#english" lang="en">English</a>
+  </nav>
+</header>
+
+<main id="contenu">
+  <section class="hero">
+    <h1>Un FPS d'arène par équipes, entièrement gratuit</h1>
+    <p>En développement sous Unreal Engine 5.8, d'abord pour PC Windows. Aucun achat, aucune publicité, aucun compte.</p>
+    <p class="notice">Ce n'est <strong>pas un jeu terminé</strong> : la version proposée est une version de test.</p>
+    <p><a class="button" href="#telecharger">Essayer la version de test</a></p>
+  </section>
+
+  <section id="jeu">
+    <h2>Le jeu aujourd'hui</h2>
+    <ul>
+      <li>Match à mort par équipes : première équipe à 100, ou meilleur score après 10 minutes.</li>
+      <li>Deux cartes, des bots pour jouer seul, glissade et franchissement d'obstacles.</li>
+      <li>Parties entre amis : un joueur héberge, les autres rejoignent avec un code de connexion.</li>
+      <li>L'hôte peut exclure ou bannir un joueur ; chacun peut en bloquer un autre.</li>
+      <li>Vos réglages et votre progression restent sur votre PC, avec export chiffré.</li>
+      <li>Préréglages graphiques, test de performance intégré, sons originaux.</li>
+    </ul>
+  </section>
+
+  <section id="telecharger">
+    <h2>Télécharger la version de test</h2>
+    <p><strong>v0.1.0-test.2</strong> — Windows 64 bits, 12 décembre 2026. Gratuite et non commerciale.</p>
+    <p><a class="button" href="https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2">Page de téléchargement officielle</a></p>
+    <ol>
+      <li>Téléchargez l'archive, puis extrayez tout le dossier.</li>
+      <li>Comparez son empreinte SHA-256 avec le fichier <code>.sha256</code> de la même page.</li>
+      <li>Lancez <code>fps.exe</code>. La version n'est pas signée : Windows SmartScreen peut avertir.</li>
+    </ol>
+    <h3>Problèmes connus</h3>
+    <ul>
+      <li>Le jeu entre deux PC distincts et par Internet n'est pas encore vérifié.</li>
+      <li>Le préréglage graphique par défaut dépasse le budget de performance fixé sur le PC de test.</li>
+      <li>La manette et le Steam Deck ne sont pas pris en charge.</li>
+    </ul>
+  </section>
+
+  <section id="etat">
+    <h2>Avancement et feuille de route</h2>
+    <p>Seules les deux premières étapes (dépôt sécurisé, première partie jouable) sont officiellement validées.</p>
+    <table>
+      <caption>Contenu prévu pour la version 1.0 sur PC</caption>
+      <thead><tr><th scope="col">Dans la 1.0</th><th scope="col">Après, en mises à jour</th></tr></thead>
+      <tbody>
+        <tr><td>Match par équipes et Jeu d'armes (à venir)</td><td>Autres modes de jeu</td></tr>
+        <tr><td>Cartes Arène et Dépôt</td><td>Autres cartes</td></tr>
+        <tr><td>Profil local, amis, hébergement, modération</td><td>Tournois, clans, replays</td></tr>
+        <tr><td>Sauvegardes, XP et niveaux (à venir dans une prochaine version)</td><td>Campagne coopérative</td></tr>
+        <tr><td>Réglages, couleurs d'équipe au choix (à venir)</td><td>Traduction du chat, mode diffusion</td></tr>
+      </tbody>
+    </table>
+    <p>Détail : <a href="https://github.com/zouavi/FRAYSHIFT/blob/main/docs/PC_COMPLETION_PLAN.md" lang="en">plan de la version PC</a> (en anglais), <a href="https://github.com/zouavi/FRAYSHIFT/milestones">jalons</a>, <a href="https://github.com/zouavi/FRAYSHIFT/blob/main/CHANGELOG.md">notes de mise à jour</a>.</p>
+  </section>
+
+  <section id="vie-privee">
+    <h2>Vie privée</h2>
+    <ul>
+      <li>Pas de compte, pas de serveur de l'éditeur, pas de télémétrie.</li>
+      <li>En multijoueur, l'hôte voit votre adresse IP, et un code de connexion contient celle de l'hôte. Jouez avec des personnes de confiance.</li>
+      <li>Les journaux du jeu, sur votre PC, contiennent le nom de votre compte Windows et de votre ordinateur. Relisez-les avant de les partager.</li>
+      <li>Ce site n'utilise ni traceur, ni cookie, ni script. Son hébergeur, GitHub, peut enregistrer l'adresse IP des visiteurs.</li>
+    </ul>
+    <p>Voir les <a href="https://github.com/zouavi/FRAYSHIFT/blob/main/PRIVACY_RULES.md">règles de confidentialité</a> et les <a href="https://github.com/zouavi/FRAYSHIFT/blob/main/TERMS_OF_USE.md">conditions d'utilisation</a>.</p>
+  </section>
+
+  <section id="aide">
+    <h2>Aide et contact</h2>
+    <ul>
+      <li><a href="https://github.com/zouavi/FRAYSHIFT/issues/new?template=bug_report.yml">Signaler un bug</a></li>
+      <li><a href="https://github.com/zouavi/FRAYSHIFT/issues/new?template=feature_request.yml">Proposer une idée</a></li>
+      <li><a href="https://github.com/zouavi/FRAYSHIFT/blob/main/CODE_OF_CONDUCT.md">Règles de conduite</a></li>
+      <li><a href="https://github.com/zouavi/FRAYSHIFT/security/policy">Signaler une faille de sécurité, en privé</a></li>
+    </ul>
+    <p>Les messages publiés sur GitHub sont publics : n'y mettez ni adresse IP, ni code de connexion, ni donnée personnelle.</p>
+  </section>
+
+  <section id="english" lang="en">
+    <h2>English summary</h2>
+    <p>FRAYSHIFT is a free team-based arena FPS in development with Unreal Engine 5.8, Windows first. The download above is an early non-commercial test build, not a finished game. No account, no publisher server, no telemetry. The host of a match can see your IP address.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Code original sous <a href="https://github.com/zouavi/FRAYSHIFT/blob/main/LICENSE">PolyForm Noncommercial 1.0.0</a>, œuvres originales sous <a href="https://github.com/zouavi/FRAYSHIFT/blob/main/LICENSE-ARTWORK.md">CC BY-NC 4.0</a>. Les éléments Epic et tiers gardent leurs propres conditions.</p>
+  <p>FRAYSHIFT utilise Unreal® Engine. Unreal® est une marque d'Epic Games, Inc. aux États-Unis et ailleurs. Epic Games n'est pas responsable de ce jeu.</p>
+</footer>
+</body>
+</html>
