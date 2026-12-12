@@ -13,12 +13,12 @@
 
 namespace
 {
-	TSharedRef<STextBlock> Note(const FText& Text)
+	TSharedRef<STextBlock> RixeSaveNote(const FText& Text)
 	{
 		return SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(0.75f, 0.75f, 0.75f)).Text(Text);
 	}
 
-	TSharedRef<SButton> Button(const FText& Text, TFunction<void()> Action)
+	TSharedRef<SButton> RixeSaveButton(const FText& Text, TFunction<void()> Action)
 	{
 		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
 			.OnClicked_Lambda([Action = MoveTemp(Action)]() { Action(); return FReply::Handled(); });
@@ -44,7 +44,7 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
 		[
-			Note(LOCTEXT("Folder", "Dossier de sauvegarde (chemin complet d'un dossier existant, à vous) :"))
+			RixeSaveNote(LOCTEXT("Folder", "Dossier de sauvegarde (chemin complet d'un dossier existant, à vous) :"))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -55,12 +55,12 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 			[
-				Button(LOCTEXT("Choose", "Choisir"), [this]() { ChooseFolder(FolderBox->GetText().ToString()); })
+				RixeSaveButton(LOCTEXT("Choose", "Choisir"), [this]() { ChooseFolder(FolderBox->GetText().ToString()); })
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 4.f)
 		[
-			Note(LOCTEXT("Passphrase", "Mot de passe de la sauvegarde (8 caractères au moins, sans espace). Sans lui, elle est illisible et rien ne permet de le retrouver."))
+			RixeSaveNote(LOCTEXT("Passphrase", "Mot de passe de la sauvegarde (8 caractères au moins, sans espace). Sans lui, elle est illisible et rien ne permet de le retrouver."))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -71,16 +71,16 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 			[
-				Button(LOCTEXT("Backup", "Sauvegarder"), [this]() { Backup(PassphraseBox->GetText().ToString()); })
+				RixeSaveButton(LOCTEXT("Backup", "Sauvegarder"), [this]() { Backup(PassphraseBox->GetText().ToString()); })
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 			[
-				Button(LOCTEXT("Restore", "Restaurer la dernière"), [this]() { RestoreLatest(PassphraseBox->GetText().ToString()); })
+				RixeSaveButton(LOCTEXT("Restore", "Restaurer la dernière"), [this]() { RestoreLatest(PassphraseBox->GetText().ToString()); })
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 4.f)
 		[
-			Note(LOCTEXT("EraseNote", "Effacer : identifiant, pseudonyme, amis, serveurs, progression, blocages, réglages et journaux de ce PC. Vos sauvegardes externes ne sont pas supprimées."))
+			RixeSaveNote(LOCTEXT("EraseNote", "Effacer : identifiant, pseudonyme, amis, serveurs, progression, blocages, réglages et journaux de ce PC. Vos sauvegardes externes ne sont pas supprimées."))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -100,7 +100,7 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
 		[
-			Button(LOCTEXT("Back", "Retour aux amis"), [this]() { bEraseArmed = false; OnBack.ExecuteIfBound(); })
+			RixeSaveButton(LOCTEXT("Back", "Retour aux amis"), [this]() { bEraseArmed = false; OnBack.ExecuteIfBound(); })
 		]
 	];
 	Refresh();
