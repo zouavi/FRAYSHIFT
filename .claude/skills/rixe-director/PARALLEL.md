@@ -15,5 +15,6 @@ Use when the owner asks for several sessions working at the same time. The curre
 - Stop only the processes you started (by PID), never `taskkill /IM`.
 - Ship your own PRs only (see `FIELD_NOTES.md`); never update or merge another session's PR or branch.
 - A SUIVI merge conflict is resolved by keeping both sections.
+- Unreal is the slow part: after updating a branch from `main`, run `Tools/verify.ps1` again only if the merge brought changes under `Source/`, `Content/`, `Config/` or `fps.uproject`; otherwise CI is enough (state the verified commit in the PR body). Keep the same worktree from item to item so builds stay incremental.
 - Between items check the plan usage (`get_usage`); commit and push often; above 95 % of the 5-hour window finish, push and write a short handoff.
 - Item done: take the next approved item inside your own files. None left: say so and stop, do not invent scope.
