@@ -57,20 +57,21 @@ def wait_for(cond, seconds: float, *alive: subprocess.Popen) -> bool:
     return True
 
 
-def run(exe: Path, logs: Path, tag: str, cap: int | None, clients: int, expect_refused: bool, timeout: int) -> list[str]:
+def run(exe: Path, logs: Path, tag: str, cap: int | None, clients: int, expect_refused: bool, timeout: int,
+        port: int) -> list[str]:
     host_log = logs / f"{tag}_host.log"
     c_logs = [logs / f"{tag}_client{i}.log" for i in range(1, clients + 1)]
     for old in (host_log, *c_logs):
         old.unlink(missing_ok=True)
     override = [f"-ini:Game:[/Script/Engine.GameSession]:MaxPlayers={cap}"] if cap else []
-    host = subprocess.Popen([str(exe), "fps", f"{MAP}?listen", *LIGHT, *override, f"-log={host_log.name}"])
+    host = subprocess.Popen([str(exe), "fps", f"{MAP}?listen", f"-port={port}", *LIGHT, *override, f"-log={host_log.name}"])
     procs: list[subprocess.Popen] = []
     fails: list[str] = []
     try:
-        if not wait_for(lambda: count(host_log, r"listening on port 7777") >= 1, timeout, host):
+        if not wait_for(lambda: count(host_log, f"listening on port {port}") >= 1, timeout, host):
             return ["host never listened"]
         for i, log in enumerate(c_logs, 1):
-            procs.append(subprocess.Popen([str(exe), "fps", "127.0.0.1", *LIGHT, f"-log={log.name}"]))
+            procs.append(subprocess.Popen([str(exe), "fps", f"127.0.0.1:{port}", *LIGHT, f"-log={log.name}"]))
             last = expect_refused and i == len(c_logs)
             if last:
                 if not wait_for(lambda: count(log, r"Server full") >= 1, timeout, host):
@@ -104,6 +105,7 @@ def main() -> int:
     ap.add_argument("--cap", type=int, default=2, help="Lowered MaxPlayers for the refusal run (host included)")
     ap.add_argument("--clients", type=int, default=3, help="Clients for the run with the shipped cap")
     ap.add_argument("--timeout", type=int, default=180)
+    ap.add_argument("--port", type=int, default=7791, help="Host port (default 7791)")
     ap.add_argument("--tag", default="cap")
     args = ap.parse_args()
 
@@ -116,8 +118,8 @@ def main() -> int:
         return 2
     logs = args.build / "fps" / "Saved" / "Logs"
 
-    fails = run(exe, logs, f"{args.tag}_low", args.cap, args.cap, True, args.timeout)
-    fails += run(exe, logs, f"{args.tag}_cfg", None, args.clients, False, args.timeout)
+    fails = run(exe, logs, f"{args.tag}_low", args.cap, args.cap, True, args.timeout, args.port)
+    fails += run(exe, logs, f"{args.tag}_cfg", None, args.clients, False, args.timeout, args.port)
     for f in fails:
         print(f"STEP FAILED: {f}")
     print("FAILED" if fails else "PASSED", f"(logs: {logs})")
