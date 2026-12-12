@@ -1,6 +1,6 @@
 # Two-PC network test procedure
 
-Status: **procedure only, never run.** It covers the open network criteria of phase 2 (direct connection) and phase 3 (temporary connection code) in the service-free architecture. It replaces the EOS-based steps of `SUIVI_PHASES_RIXE.md` sections 58 and 75 for these two criteria. A completed run is evidence; this page is not.
+Status: **procedure only, never run.** It covers the open network criteria of phase 2 (direct connection) and phase 3 (temporary connection code), and the second-PC restore of phase 5, in the service-free architecture. It replaces the EOS-based steps of `SUIVI_PHASES_RIXE.md` sections 58 and 75 for these two criteria. A completed run is evidence; this page is not.
 
 ## 1. What you need
 
@@ -54,7 +54,20 @@ On PC A, find its IPv4 address with `ipconfig`, then host from the game menu (M,
 
 If PC A's provider uses carrier-grade NAT (the router's WAN address differs from the public address), incoming connections will not arrive: record it, and use another host network or a virtual network (ZeroTier, Radmin VPN) as a separate, labelled case.
 
-## 5. Record the result
+## 5. Test C: profile, favourites and restore on the second PC
+
+Type the `/profil` commands in the chat box of a match played alone. Use a throwaway password and a backup folder you choose (a USB key works).
+
+| # | Step | Expected result |
+|---|---|---|
+| C1 | PC A: Amis screen, set a pseudonym and add PC B's friend code; Partie privée screen, add a favourite server; choose a graphics preset other than the current one | All are still there after restarting the game |
+| C2 | PC A: `/profil dossier <folder>` then `/profil sauvegarder <password>` | A backup file appears in the folder |
+| C3 | PC B: copy the file, then `/profil restaurer <password> <file>` and restart the game | Pseudonym, friend, favourite server, graphics preset and career statistics match PC A |
+| C4 | PC B: repeat C3 with a wrong password, then with a copy of the file cut short | Refused with a message; nothing on PC B changes |
+| C5 | PC B: join PC A from the restored favourite server | PC B is in the match |
+| C6 | PC B: `/profil effacer confirmer`, restart | Pseudonym, friends, favourites and statistics are gone |
+
+## 6. Record the result
 
 Logs are in `Windows\fps\Saved\Logs\fps.log` on each PC. They contain IP addresses and the connection code secret: remove both before sharing any line, and never commit a raw log.
 
