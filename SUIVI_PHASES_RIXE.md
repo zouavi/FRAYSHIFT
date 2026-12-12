@@ -2693,6 +2693,18 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not run / not verified:** the match test on the unfixed code (the missing death follows from the engine call order, not from a failing run); a door used by a dead or post-match player in a live match (rule unit tested only); whether death disables movement on the server for a modified client (Blueprint side); packaged build; separate machines.
 
+## 131. Phase 2 item 2 — a dead pawn no longer obeys its client (12 December 2026)
+
+**Scope:** spec 012 phase 2 item 2 (server authority). C++ only.
+
+**Found by reading the code:** death only disables the local input (`Die`: `DisableInput`, actor destroyed 5 s later, never unpossessed), so a modified client could keep sending moves and move or jump its body during those 5 s.
+
+**Change:** on the server, `URixeCharacterMovement` ignores acceleration, sprint, aim, slide, mantle and jump once `Current HP` is 0 or less (`RixeServerOwnerIsDead`, authority only). Gravity and momentum still apply. Clients are unchanged.
+
+**Evidence:** `RIXE.Authority.DeadMovement` spawns `BP_ShooterCharacter` in a test world: input and jump accepted at 100 HP, refused at 0 HP. Build, `RIXE` tests and `CompileAllBlueprints` results, and the loopback `--case score` match test, are in the pull request.
+
+**Not run / not verified:** a modified client sending moves after death; how the death looks on a real client (server corrections during the 5 s); packaged build; separate machines.
+
 ## 140. Sound effects for game events (12 December 2026)
 
 **Scope:** owner request of 12 December 2026 (a sound for every event that should make one); spec 26 (sound identity per weapon), 33.3 (spatial audio), 77.2 (hit sounds from server-confirmed results). Phases stay **Non vérifiées**.
