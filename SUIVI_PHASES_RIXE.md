@@ -2640,6 +2640,21 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not run / not verified:** packaged build; dedicated-server mode and its console commands; commands typed by hand in the chat box; `/joueurs` and `/unban` with players connected; two machines. The removed player only sees "connection to the host has been lost", not the reason.
 
+## 108. Lvl_RixeDepot: spawn walls fix and visual pass (12 December 2026)
+
+**Scope:** follow-up of SUIVI 94 (PR #206 was merged before these two commits of branch `feat/map-depot`). Owner request of 11 Dec 2026 "plus beau"; original design, no resemblance to any existing game's map. Gameplay footprint, spawns, exits and cover positions unchanged.
+
+**Change:** `Tools/rixe_mapgen.py` (regenerated `/Game/Rixe/Maps/Lvl_RixeDepot`):
+- Spawn walls neutral with a team-coloured band on top; every start faces its nearest exit (the first rendered run spawned the player facing a solid red wall 3 m away).
+- 230 parts with 15 new material instances `/Game/Rixe/Maps/Depot/MI_Depot_*` (children of the original `M_RixeSurface`): ribbed containers with corner posts and door bars, rimmed crates, wrapped pallet loads, barrels, 4 lamp posts with point lights (1200, radius 6 m, no shadows), wall buttresses and caps, asphalt loading lane with yellow markings, roofed booth, a far warehouse and gantry crane outside the walls.
+- Warm late-afternoon sun, sky light, thin fog; no post-process volume (exposure overrides washed the image out with the project's extended luminance range).
+
+**Evidence:** UE 5.8, Windows 10, one PC. Generation log `RIXE mapgen: /Game/Rixe/Maps/Lvl_RixeDepot saved (230 parts, 12 starts, 4 lamps, 1 navmesh)`. Rendered `-game -windowed -RenderOffscreen` runs at 1280x720 with a temporary uncommitted screenshot hook (three lighting iterations): last one readable, no blown-out areas, bots of both teams moving in the yard.
+
+**Manifest:** the 15 `MI_Depot_*` assets and the new map hash are **not** in `ASSET_PROVENANCE_MANIFEST.json` (project settings deny the agent reading that file): the provenance check fails until the owner adds them as pending/unverified entries. PR left open for the owner.
+
+**Not run / not verified:** CompileAllBlueprints after this regeneration; loopback host + client on the new version; bots navigating the whole map; packaged build; separate machines.
+
 ## 120. Atomic, versioned and conflict-safe local saves (12 December 2026)
 
 **Scope:** spec 012 phase 5 item 2. Phase 5 stays **Non vérifiée**.
