@@ -33,7 +33,7 @@ One main item at a time (spec 12.1). Each item ends in a merged PR with evidence
    encrypted restore on a clean system. This is partial evidence, not a substitute for two physical PCs.
 5. **Map choice in the menu** (Arena / Depot, owner request of 12 December).
 6. **Shipping build** checked on a clean system, then a new pre-release when the changes are large.
-7. **Features of the PC 1.0 scope**, once approved (section 4).
+7. **Features of the PC 1.0 scope** (section 4): Gun Game, team colours, crosshair settings in the menu.
 
 May run beside the main item because they are independent and reversible: documentation, GitHub upkeep,
 the free showcase website (spec 83, published only after the owner has read it).
@@ -42,14 +42,15 @@ the free showcase website (spec 83, published only after the owner has read it).
 
 - [ ] Run [the two-PC test](TWO_PC_TEST.md) on two computers, ideally on two networks.
 - [ ] Judge the sounds and the mouse and keyboard feel in the latest build.
-- [ ] Approve or correct the PC 1.0 scope below.
+- [x] Approve the PC 1.0 scope below (12 December 2026).
 - [ ] Dedicated server: link an Epic account to GitHub for the free engine source, or move the executable after 1.0.
 - [ ] Read the website before it goes online.
 
-## 4. Proposed PC 1.0 scope — **not approved yet**
+## 4. PC 1.0 scope — approved by the owner on 12 December 2026
 
 The specification holds 89 sections, including a co-op campaign, tournaments and more than a dozen modes.
 Spec 12.2 (phase 7) allows features to be marked as post-release updates. Nothing below is removed.
+Record: [DECISIONS_PC_SCOPE_2026-12-12.md](../DECISIONS_PC_SCOPE_2026-12-12.md).
 
 | In 1.0 | After 1.0 |
 |---|---|
