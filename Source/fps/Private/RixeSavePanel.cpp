@@ -1,0 +1,190 @@
+// RIXE "Mes données" page, see RixeSavePanel.h.
+#include "RixeSavePanel.h"
+#include "RixeCareerStats.h"
+#include "RixeLocalProfileSubsystem.h"
+
+#include "Styling/CoreStyle.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
+
+#define LOCTEXT_NAMESPACE "RixeSavePanel"
+
+namespace
+{
+	TSharedRef<STextBlock> Note(const FText& Text)
+	{
+		return SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(0.75f, 0.75f, 0.75f)).Text(Text);
+	}
+
+	TSharedRef<SButton> Button(const FText& Text, TFunction<void()> Action)
+	{
+		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
+			.OnClicked_Lambda([Action = MoveTemp(Action)]() { Action(); return FReply::Handled(); });
+	}
+}
+
+void SRixeSavePanel::Construct(const FArguments& InArgs)
+{
+	Profile = InArgs._Profile;
+	OnBack = InArgs._OnBack;
+	OnDataChanged = InArgs._OnDataChanged;
+
+	ChildSlot
+	[
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(LOCTEXT("Title", "Mes données")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 24)).ColorAndOpacity(FLinearColor::White)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f)
+		[
+			SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor::White).Text_Lambda([this]() { return FText::FromString(StatsText()); })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
+		[
+			Note(LOCTEXT("Folder", "Dossier de sauvegarde (chemin complet d'un dossier existant, à vous) :"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				SAssignNew(FolderBox, SEditableTextBox).HintText(LOCTEXT("FolderHint", "D:\\Sauvegardes\\RIXE")).ClearKeyboardFocusOnCommit(false)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+			[
+				Button(LOCTEXT("Choose", "Choisir"), [this]() { ChooseFolder(FolderBox->GetText().ToString()); })
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 4.f)
+		[
+			Note(LOCTEXT("Passphrase", "Mot de passe de la sauvegarde (8 caractères au moins, sans espace). Sans lui, elle est illisible et rien ne permet de le retrouver."))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				SAssignNew(PassphraseBox, SEditableTextBox).IsPassword(true).ClearKeyboardFocusOnCommit(false)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+			[
+				Button(LOCTEXT("Backup", "Sauvegarder"), [this]() { Backup(PassphraseBox->GetText().ToString()); })
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+			[
+				Button(LOCTEXT("Restore", "Restaurer la dernière"), [this]() { RestoreLatest(PassphraseBox->GetText().ToString()); })
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 4.f)
+		[
+			Note(LOCTEXT("EraseNote", "Effacer : identifiant, pseudonyme, amis, serveurs, progression, blocages, réglages et journaux de ce PC. Vos sauvegardes externes ne sont pas supprimées."))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton)
+			.HAlign(HAlign_Center)
+			.OnClicked_Lambda([this]() { Erase(); return FReply::Handled(); })
+			[
+				SNew(STextBlock).Text_Lambda([this]()
+				{
+					return bEraseArmed ? LOCTEXT("EraseConfirm", "Confirmer : effacer définitivement") : LOCTEXT("Erase", "Effacer toutes mes données");
+				})
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f)
+		[
+			SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(1.f, 0.75f, 0.2f)).Text_Lambda([this]() { return FText::FromString(Status); })
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
+		[
+			Button(LOCTEXT("Back", "Retour aux amis"), [this]() { bEraseArmed = false; OnBack.ExecuteIfBound(); })
+		]
+	];
+	Refresh();
+}
+
+void SRixeSavePanel::Refresh()
+{
+	bEraseArmed = false;
+	Status.Empty();
+	if (const URixeLocalProfileSubsystem* P = Profile.Get())
+	{
+		FolderBox->SetText(FText::FromString(P->GetBackupFolder()));
+	}
+}
+
+bool SRixeSavePanel::ChooseFolder(const FString& Folder)
+{
+	bEraseArmed = false;
+	URixeLocalProfileSubsystem* P = Profile.Get();
+	if (!P || !P->SetBackupFolder(Folder, Status))
+	{
+		return false;
+	}
+	FolderBox->SetText(FText::FromString(P->GetBackupFolder()));
+	return true;
+}
+
+bool SRixeSavePanel::Backup(const FString& Passphrase)
+{
+	bEraseArmed = false;
+	URixeLocalProfileSubsystem* P = Profile.Get();
+	FString File;
+	if (!P || !P->BackupToFolder(Passphrase, File, Status))
+	{
+		return false;
+	}
+	PassphraseBox->SetText(FText::GetEmpty());
+	return true;
+}
+
+bool SRixeSavePanel::RestoreLatest(const FString& Passphrase)
+{
+	bEraseArmed = false;
+	URixeLocalProfileSubsystem* P = Profile.Get();
+	if (!P || !P->RestoreFromBackup(Passphrase, FString(), Status))
+	{
+		return false;
+	}
+	PassphraseBox->SetText(FText::GetEmpty());
+	OnDataChanged.ExecuteIfBound();
+	return true;
+}
+
+bool SRixeSavePanel::Erase()
+{
+	URixeLocalProfileSubsystem* P = Profile.Get();
+	if (!P)
+	{
+		return false;
+	}
+	if (!bEraseArmed)
+	{
+		bEraseArmed = true;
+		Status = TEXT("Cliquez une deuxième fois pour tout effacer. C'est définitif.");
+		return false;
+	}
+	bEraseArmed = false;
+	Status = P->ResetAllGameData();
+	FolderBox->SetText(FText::GetEmpty());
+	PassphraseBox->SetText(FText::GetEmpty());
+	OnDataChanged.ExecuteIfBound();
+	return true;
+}
+
+FString SRixeSavePanel::StatsText() const
+{
+	const URixeLocalProfileSubsystem* P = Profile.Get();
+	if (!P)
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("Statistiques de ce PC (non vérifiées) : parties %lld, victoires %lld, défaites %lld, nuls %lld, éliminations %lld, morts %lld."),
+		P->GetCounter(RixeCareerCounters::MatchesPlayed), P->GetCounter(RixeCareerCounters::Wins), P->GetCounter(RixeCareerCounters::Losses),
+		P->GetCounter(RixeCareerCounters::Draws), P->GetCounter(RixeCareerCounters::Kills), P->GetCounter(RixeCareerCounters::Deaths));
+}
+
+#undef LOCTEXT_NAMESPACE

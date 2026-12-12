@@ -8,6 +8,8 @@
 #include "RixeCareerSave.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeSaveFile.h"
+#include "RixeFriendsPanel.h"
+#include "RixeSavePanel.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "Misc/FileHelper.h"
@@ -343,6 +345,57 @@ bool FRixeSaveResetTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("incomplete reset reported"), P->ResetAllGameData().Contains(TEXT("incomplet")));
 	}
 #endif
+
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	IFileManager::Get().DeleteDirectory(*External, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveScreenTest, "RIXE.Save.DataScreen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveScreenTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Saved = Root(TEXT("Screen"));
+	const FString External = Root(TEXT("ScreenExternal"));
+	URixeLocalProfileSubsystem* P = Profile(Saved);
+	FString Note;
+	P->AddFriend(TEXT("Alice"), AliceId, Note);
+	P->AddToCounter(TEXT("kills"), 7);
+
+	const TSharedRef<SRixeFriendsPanel> Friends = SNew(SRixeFriendsPanel).Profile(P).DisplayName(TEXT("Moi"));
+	TestFalse(TEXT("opens on the friends"), Friends->IsDataPageShown());
+	Friends->ShowDataPage(true);
+	TestTrue(TEXT("data page shown"), Friends->IsDataPageShown());
+	const TSharedPtr<SRixeSavePanel> Page = Friends->GetDataPage();
+
+	TestTrue(TEXT("statistics are shown as unverified"), Page->StatsText().Contains(TEXT("minations 7")) && Page->StatsText().Contains(TEXT("non v")));
+	TestFalse(TEXT("no backup without a folder"), Page->Backup(TEXT("motdepasse1")));
+	TestFalse(TEXT("a reason is shown"), Page->GetStatus().IsEmpty());
+	TestTrue(TEXT("folder chosen"), Page->ChooseFolder(External));
+	TestFalse(TEXT("short passphrase refused"), Page->Backup(TEXT("court")));
+	TestTrue(TEXT("backup"), Page->Backup(TEXT("motdepasse1")));
+	TestEqual(TEXT("one backup file"), Count(External, TEXT("RIXE-Backup-*.rixe")), 1);
+
+	TestFalse(TEXT("first click only arms"), Page->Erase());
+	TestTrue(TEXT("armed, nothing erased"), Page->IsEraseArmed() && P->IsFriendId(AliceId));
+	Page->Backup(TEXT("court"));
+	TestFalse(TEXT("another action disarms"), Page->IsEraseArmed());
+	Page->Erase();
+	TestTrue(TEXT("second click erases"), Page->Erase());
+	TestFalse(TEXT("friend gone"), P->IsFriendId(AliceId));
+	TestEqual(TEXT("list emptied on the friends page"), Friends->NumRows(), 0);
+	TestTrue(TEXT("external backup kept"), Count(External, TEXT("RIXE-Backup-*.rixe")) == 1);
+
+	TestTrue(TEXT("folder chosen again"), Page->ChooseFolder(External));
+	TestFalse(TEXT("wrong passphrase"), Page->RestoreLatest(TEXT("mauvaismdp")));
+	TestTrue(TEXT("restore"), Page->RestoreLatest(TEXT("motdepasse1")));
+	TestTrue(TEXT("friend back"), P->IsFriendId(AliceId));
+	TestEqual(TEXT("statistics back"), P->GetCounter(TEXT("kills")), (int64)7);
+	TestEqual(TEXT("friends page updated"), Friends->NumRows(), 1);
+	Friends->ShowDataPage(false);
+	TestFalse(TEXT("back to the friends"), Friends->IsDataPageShown());
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
 	IFileManager::Get().DeleteDirectory(*External, false, true);
