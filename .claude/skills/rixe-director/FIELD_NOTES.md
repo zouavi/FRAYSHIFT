@@ -7,6 +7,7 @@ Read once before building, testing or shipping. Add a line when a new pitfall co
 - Python is only a Store stub: use `D:/UE_5.8/Engine/Binaries/ThirdParty/Python3/Win64/python.exe` (no numpy/PIL: `validate_project.py` runs all static checks, including the manifest, and skips only the generator smoke tests). Run it before pushing.
 
 ## Build and test
+- This PC is the slow part, not the model: 4-core CPU and the repo and engine on a 5400 rpm hard disk, so builds wait on the disk (a verification takes 10-15 min). Run at most two building lanes, group related small items into one PR, and never start a second Unreal process.
 - One command for the PR evidence (build, `RIXE.*` tests, CompileAllBlueprints, under the Unreal lock): `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/verify.ps1` in the background. Do not take the lock yourself around it. Logs: `%TEMP%\rixe-verify\<worktree>`.
 - Never name a shell variable `TMP` or `TEMP` around `Build.bat`: it loops forever on "already running".
 - Run `Build.bat` / RunUAT from PowerShell with full paths. A full editor build can take 20-40 min when RAM is nearly full: run it in the background.
