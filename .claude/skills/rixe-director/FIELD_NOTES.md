@@ -4,7 +4,7 @@ Read once before building, testing or shipping. Add a line when a new pitfall co
 
 ## Tools
 - `gh`: `"C:/Program Files/GitHub CLI/gh.exe"`, always with `-R zouavi/FRAYSHIFT` (the git remote still shows the old owner name).
-- Python is only a Store stub: use `D:/UE_5.8/Engine/Binaries/ThirdParty/Python3/Win64/python.exe` (no PIL, so `validate_project.py` only runs fully in CI).
+- Python is only a Store stub: use `D:/UE_5.8/Engine/Binaries/ThirdParty/Python3/Win64/python.exe` (no numpy/PIL: `validate_project.py` runs all static checks, including the manifest, and skips only the generator smoke tests). Run it before pushing.
 
 ## Build and test
 - One command for the PR evidence (build, `RIXE.*` tests, CompileAllBlueprints, under the Unreal lock): `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/verify.ps1` in the background. Do not take the lock yourself around it. Logs: `%TEMP%\rixe-verify\<worktree>`.
