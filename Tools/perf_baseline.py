@@ -124,13 +124,13 @@ def summarise(path: Path, warmup: float) -> dict:
     return out
 
 
-def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool, extra: str) -> Path:
+def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool, extra: str, port: int) -> Path:
     csv_dir = exe.parents[2] / "Saved" / "Profiling" / "CSV"
     before = set(csv_dir.glob("*.csv")) if csv_dir.is_dir() else set()
     w, h = res.split("x")
     cmds = f"t.MaxFPS 0, r.VSync 0, set BP_RixeBotDirector_C TeamSize {team}" + (f", {extra}" if extra else "")
     # -csvCaptureFrames is a frame budget; give it far more than needed and stop by time.
-    proc = subprocess.Popen([str(exe), "fps", f"{MAP}?listen", "-windowed", f"-ResX={w}", f"-ResY={h}",
+    proc = subprocess.Popen([str(exe), "fps", f"{MAP}?listen", f"-port={port}", "-windowed", f"-ResX={w}", f"-ResY={h}",
                              "-WinX=0", "-WinY=0", "-nosound", f"-ExecCmds={cmds}",
                              "-csvCaptureFrames=1000000", f"-log=perf_team{team}{'_net' if client else ''}.log"])
     cli = None
@@ -138,7 +138,7 @@ def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool,
         if client:
             # Loopback client so the host replicates to one real connection (network load).
             time.sleep(LOAD_ALLOWANCE)
-            cli = subprocess.Popen([str(exe), "fps", "127.0.0.1", "-windowed", "-ResX=640", "-ResY=360",
+            cli = subprocess.Popen([str(exe), "fps", f"127.0.0.1:{port}", "-windowed", "-ResX=640", "-ResY=360",
                                     "-WinX=0", "-WinY=0", "-nosound",
                                     f"-log=perf_team{team}_client.log"])
             time.sleep(warmup + seconds)
@@ -170,6 +170,7 @@ def main() -> int:
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--client", action="store_true", help="Also run a loopback client (network load)")
     ap.add_argument("--exec", default="", help="Extra console commands for the host, comma-separated")
+    ap.add_argument("--port", type=int, default=7791, help="Host port (default 7791)")
     ap.add_argument("--summarise", type=Path, nargs="*", help="Only summarise existing CSV files")
     args = ap.parse_args()
 
@@ -187,7 +188,7 @@ def main() -> int:
         print("FAILED: another fps.exe is already running; close it first", file=sys.stderr)
         return 2
     for team in args.teams:
-        path = run(exe, team, args.seconds, args.warmup, args.res, args.client, args.exec)
+        path = run(exe, team, args.seconds, args.warmup, args.res, args.client, args.exec, args.port)
         result = {"team_size": team, "client": args.client, "res": args.res, **summarise(path, args.warmup)}
         print(json.dumps(result), flush=True)
         time.sleep(5)
