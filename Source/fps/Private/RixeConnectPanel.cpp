@@ -1,5 +1,7 @@
 // RIXE private match screen, see RixeConnectPanel.h.
 #include "RixeConnectPanel.h"
+#include "RixeLocalProfileSubsystem.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "RixePrivateCodeSubsystem.h"
 
 #include "Containers/Ticker.h"
@@ -36,6 +38,7 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 {
 	using namespace RixeConnectUI;
 	Codes = InArgs._Codes;
+	Profile = InArgs._Profile;
 	OnClose = InArgs._OnClose;
 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
@@ -58,6 +61,15 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 				.BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.035f, 0.97f))
 				.Padding(24.f)
 				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SBox)
+						.MaxDesiredHeight(540.f)
+						[
+							SNew(SScrollBox)
+							+ SScrollBox::Slot()
+							[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
@@ -137,6 +149,45 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 							.OnClicked_Lambda([this]() { Revoke(); return FReply::Handled(); })
 						]
 					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 20.f, 0.f, 0.f)
+					[
+						SNew(SVerticalBox)
+						.Visibility(Profile.IsValid() ? EVisibility::Visible : EVisibility::Collapsed)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							Heading(LOCTEXT("ServersTitle", "Serveurs favoris"))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
+						[
+							Line(LOCTEXT("ServersIntro", "Ajoutez à la main l'adresse d'un serveur de confiance. Aucune liste n'est téléchargée."), Grey)
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f)
+							[
+								SAssignNew(ServerNameBox, SEditableTextBox).HintText(LOCTEXT("ServerName", "Nom"))
+							]
+							+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)
+							[
+								SAssignNew(ServerAddressBox, SEditableTextBox).HintText(LOCTEXT("ServerAddress", "Adresse (IP ou IP:port)"))
+							]
+							+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+							[
+								SNew(SButton)
+								.VAlign(VAlign_Center)
+								.Text(LOCTEXT("ServerAdd", "Ajouter"))
+								.OnClicked_Lambda([this]() { AddServer(ServerNameBox->GetText().ToString(), ServerAddressBox->GetText().ToString()); return FReply::Handled(); })
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+						[
+							SAssignNew(ServerList, SVerticalBox)
+						]
+					]
+							]
+						]
+					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f)
 					[
 						SNew(STextBlock)
@@ -154,6 +205,75 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 			]
 		]
 	];
+	RebuildServers();
+}
+
+void SRixeConnectPanel::RebuildServers()
+{
+	ServerList->ClearChildren();
+	ServerRows = 0;
+	if (const URixeLocalProfileSubsystem* P = Profile.Get())
+	{
+		for (const TPair<FString, FString>& Server : P->GetServers())
+		{
+			const FString Name = Server.Key;
+			ServerList->AddSlot().AutoHeight().Padding(0.f, 2.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[
+					SNew(STextBlock).Text(FText::FromString(Name)).ColorAndOpacity(FLinearColor::White)
+				]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+				[
+					SNew(SButton)
+					.Text(LOCTEXT("ServerJoin", "Rejoindre"))
+					.OnClicked_Lambda([this, Name]() { JoinServer(Name); return FReply::Handled(); })
+				]
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					SNew(SButton)
+					.Text(LOCTEXT("ServerRemove", "Retirer"))
+					.OnClicked_Lambda([this, Name]() { RemoveServer(Name); return FReply::Handled(); })
+				]
+			];
+			++ServerRows;
+		}
+	}
+}
+
+bool SRixeConnectPanel::AddServer(const FString& Name, const FString& Address)
+{
+	URixeLocalProfileSubsystem* P = Profile.Get();
+	if (!P || !P->AddServer(Name, Address, Status))
+	{
+		return false;
+	}
+	ServerNameBox->SetText(FText::GetEmpty());
+	ServerAddressBox->SetText(FText::GetEmpty());
+	RebuildServers();
+	return true;
+}
+
+void SRixeConnectPanel::RemoveServer(FString Name)
+{
+	URixeLocalProfileSubsystem* P = Profile.Get();
+	if (P && P->RemoveServer(Name))
+	{
+		Status = TEXT("Serveur retiré.");
+		RebuildServers();
+	}
+}
+
+bool SRixeConnectPanel::JoinServer(FString Name)
+{
+	URixeLocalProfileSubsystem* P = Profile.Get();
+	const bool bJoining = P && P->JoinServer(Name, Status);
+	if (bJoining)
+	{
+		OnClose.ExecuteIfBound();	// may release this panel: nothing may follow
+	}
+	return bJoining;
 }
 
 bool SRixeConnectPanel::CreateAndCopy(const FString& Address)
@@ -245,6 +365,7 @@ void URixePrivateCodeSubsystem::ShowConnectPanel(const FString& InitialCode)
 	FocusBeforePanel = FSlateApplication::Get().GetUserFocusedWidget(0);
 	const TSharedRef<SRixeConnectPanel> Panel = SNew(SRixeConnectPanel)
 		.Codes(this)
+		.Profile(GI->GetSubsystem<URixeLocalProfileSubsystem>())
 		.InitialCode(InitialCode)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &URixePrivateCodeSubsystem::CloseConnectPanel));
 	ConnectPanel = Panel;
