@@ -189,6 +189,15 @@ bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& Ou
 		return false;
 	}
 
+	FString Name = Args;
+	FString Rest;
+	Args.Split(TEXT(" "), &Name, &Rest);
+	if (bNeedsName && Name.IsEmpty())
+	{
+		OutNote = FString::Printf(TEXT("Usage : %s NOM (/joueurs pour la liste)"), *Cmd);
+		return true;
+	}
+
 	const UWorld* World = GetGameInstance()->GetWorld();
 	if (!World || !World->GetAuthGameMode())
 	{
@@ -201,15 +210,6 @@ bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& Ou
 			Mine->ServerRixeModeratorKick(Args.Left(64));
 			OutNote = TEXT("Demande d'exclusion envoyée au serveur.");
 		}
-		return true;
-	}
-
-	FString Name = Args;
-	FString Rest;
-	Args.Split(TEXT(" "), &Name, &Rest);
-	if (bNeedsName && Name.IsEmpty())
-	{
-		OutNote = FString::Printf(TEXT("Usage : %s NOM (/joueurs pour la liste)"), *Cmd);
 		return true;
 	}
 
