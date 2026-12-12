@@ -53,6 +53,7 @@ private:
 	void PlayUiClick();
 	void HandleMouseDown(const FPointerEvent& Event);
 	void HandleKeyDown(const FKeyEvent& Event);
+	friend class FRixeClickListener;
 
 	UFUNCTION()
 	void HandleProjectileHit(AActor* SelfActor, AActor* OtherActor, FVector NormalImpulse, const FHitResult& Hit);
@@ -76,6 +77,5 @@ private:
 	TArray<FRixeAudioEvent> Pending;			// from engine callbacks, played on the next tick
 	FTSTicker::FDelegateHandle TickHandle;
 	FDelegateHandle SpawnHandle;
-	FDelegateHandle MouseHandle;
-	FDelegateHandle KeyHandle;
+	TSharedPtr<class IInputProcessor> ClickListener;	// hears clicks and confirm keys for the menu sound
 };

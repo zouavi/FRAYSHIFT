@@ -2726,3 +2726,10 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence** (code `1f7c93d`, which includes `main` at `7430077`; UE 5.8.4, Windows 10, one PC): `Tools/verify.ps1`: build succeeded, `Automation RunTests RIXE` 37/37 success (new: `RIXE.Audio.Synth`, `.Events`, `.BlueprintNames`), `CompileAllBlueprints` 0 errors, 0 warnings. Local standalone run of `Lvl_ArenaShooter` with bots (`-game -nullrhi`, `rixe.audio.Log=1`, 200 s): 9246 sounds started on the audio device (bot shots, reloads, footsteps, impacts, deaths, doors, jumps; match start, damage, death and respawn of the idle local player), no audio error, no `Accessed None`. The events that need the local player to act (firing, hits, empty trigger, menu clicks) or a match end were covered by the unit tests only.
 
 **Not run / not verified:** sound quality and mix by ear (owner to judge); packaged build; two machines. **Limits:** on a client, another player's reload is heard when it ends, not when it starts (the start is not replicated); no per-category sound choice or volume yet (spec 77), no visual sound indicator (spec 76), no warm-up isolation (spec 23.2, the warm-up does not exist yet).
+
+## 141. The packaged game compiles again with the sound effects (12 December 2026)
+**Scope:** defect found while packaging `918824d` for a new test build.
+**Problem:** SUIVI 140 hooked menu clicks with Slate events that exist in editor builds only; the editor build, tests and Blueprints passed, the `fps` game target did not compile.
+**Change:** a `IInputProcessor` that watches clicks and confirm keys without consuming them. `Tools/verify.ps1` now builds the `fps` game target as well.
+**Evidence** (code `dd9eac5`, UE 5.8.4, one PC): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 38/38, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+**Not verified:** the menu click sound with a real mouse.

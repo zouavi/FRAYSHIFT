@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "EnhancedInputSubsystems.h"
+#include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
@@ -103,6 +104,28 @@ namespace RixeAudio
 	}
 }
 
+// Watches input without consuming it (Slate's pre-input events exist in editor builds only).
+class FRixeClickListener : public IInputProcessor
+{
+public:
+	explicit FRixeClickListener(URixeAudioSubsystem* InOwner) : Owner(InOwner) {}
+	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override {}
+	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& Event) override
+	{
+		if (URixeAudioSubsystem* Audio = Owner.Get()) { Audio->HandleKeyDown(Event); }
+		return false;
+	}
+	virtual bool HandleMouseButtonDownEvent(FSlateApplication& SlateApp, const FPointerEvent& Event) override
+	{
+		if (URixeAudioSubsystem* Audio = Owner.Get()) { Audio->HandleMouseDown(Event); }
+		return false;
+	}
+	virtual const TCHAR* GetDebugName() const override { return TEXT("RixeClickListener"); }
+
+private:
+	TWeakObjectPtr<URixeAudioSubsystem> Owner;
+};
+
 bool URixeAudioSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
 	return !IsRunningDedicatedServer() && !IsRunningCommandlet();
@@ -124,19 +147,19 @@ void URixeAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &URixeAudioSubsystem::Tick), 0.f);
 	if (FSlateApplication::IsInitialized())
 	{
-		MouseHandle = FSlateApplication::Get().OnApplicationMousePreInputButtonDownListener().AddUObject(this, &URixeAudioSubsystem::HandleMouseDown);
-		KeyHandle = FSlateApplication::Get().OnApplicationPreInputKeyDownListener().AddUObject(this, &URixeAudioSubsystem::HandleKeyDown);
+		ClickListener = MakeShared<FRixeClickListener>(this);
+		FSlateApplication::Get().RegisterInputPreProcessor(ClickListener);
 	}
 }
 
 void URixeAudioSubsystem::Deinitialize()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
-	if (FSlateApplication::IsInitialized())
+	if (ClickListener && FSlateApplication::IsInitialized())
 	{
-		FSlateApplication::Get().OnApplicationMousePreInputButtonDownListener().Remove(MouseHandle);
-		FSlateApplication::Get().OnApplicationPreInputKeyDownListener().Remove(KeyHandle);
+		FSlateApplication::Get().UnregisterInputPreProcessor(ClickListener);
 	}
+	ClickListener.Reset();
 	LeaveWorld();
 	Super::Deinitialize();
 }

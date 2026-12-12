@@ -39,6 +39,14 @@ try {
     }
     else {
         $results["Build fpsEditor"] = "Succeeded"
+        # The packaged game is a second target: editor-only code compiles above and fails here.
+        $gameBuild = Join-Path $logs "build-game.log"
+        & "$Engine\Engine\Build\BatchFiles\Build.bat" fps Win64 Development "-Project=$project" -WaitMutex *> $gameBuild
+        if ($LASTEXITCODE -ne 0) {
+            $results["Build fps (game)"] = "FAILED (see $gameBuild)"
+            Select-String -Path $gameBuild -Pattern "error [A-Z]*\d+|: error:|fatal error" | Select-Object -First 15 | ForEach-Object { Write-Output $_.Line }
+        }
+        else { $results["Build fps (game)"] = "Succeeded" }
         $editor = "$Engine\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 
         $testLog = Join-Path $logs "tests.log"
