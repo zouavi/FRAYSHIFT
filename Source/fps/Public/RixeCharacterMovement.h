@@ -142,6 +142,14 @@ public:
 	FVector RixeMantleRise = FVector::ZeroVector;
 	FVector RixeMantleTarget = FVector::ZeroVector;
 
+	/**
+	 * Server: true when the owner's "Current HP" is 0 or less. Death only disables the local input, so a modified
+	 * client could keep sending moves: the server ignores them (the body still falls and keeps its momentum).
+	 */
+	bool RixeServerOwnerIsDead() const;
+
+	virtual bool CanAttemptJump() const override;
+
 	// Intent carried by saved moves (client sets it, server reads it from the move flags).
 	bool bRixeWantsSprint = false;
 	bool bRixeWantsAds = false;

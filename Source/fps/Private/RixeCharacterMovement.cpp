@@ -1,4 +1,5 @@
 #include "RixeCharacterMovement.h"
+#include "RixeScoreboard.h"
 #include "GameFramework/Character.h"
 #include "Components/CapsuleComponent.h"
 
@@ -239,8 +240,28 @@ void URixeCharacterMovement::UpdateFromCompressedFlags(uint8 Flags)
 	bRixeWantsAds = (Flags & RixeFlagAds) != 0;
 }
 
+bool URixeCharacterMovement::RixeServerOwnerIsDead() const
+{
+	double Health = 0.0;
+	return CharacterOwner && CharacterOwner->HasAuthority()
+		&& RixeScore::ReadPawnHealth(CharacterOwner, Health) && Health <= 0.0;
+}
+
+bool URixeCharacterMovement::CanAttemptJump() const
+{
+	return !RixeServerOwnerIsDead() && Super::CanAttemptJump();
+}
+
 void URixeCharacterMovement::UpdateCharacterStateBeforeMovement(float DeltaSeconds)
 {
+	if (RixeServerOwnerIsDead())
+	{
+		// No input for a dead pawn: no walking, sprint, slide or mantle.
+		Acceleration = FVector::ZeroVector;
+		bRixeWantsSprint = false;
+		bRixeWantsAds = false;
+		RixeMantleWindowLeft = 0.f;
+	}
 	// Simulated proxies get crouch and velocity by replication; only the owner and the server run the slide.
 	const bool bRunsSlide = CharacterOwner && CharacterOwner->GetLocalRole() != ROLE_SimulatedProxy;
 	// Evaluated before Super crouches: crouch pressed while still standing and sprinting.
