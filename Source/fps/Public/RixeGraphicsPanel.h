@@ -30,6 +30,12 @@ public:
 	/** Default view: the six presets and "Personnaliser"; custom view: every option. */
 	void ShowCustom(bool bShow);
 	bool IsShowingCustom() const { return bShowCustom; }
+	/** Benchmark view (spec 30.2): run the test, results, recommendation for a frame-rate target. */
+	void ShowBenchmark(bool bShow);
+	bool IsShowingBenchmark() const { return bShowBenchmark; }
+	void StartBenchmark();
+	void SetBenchmarkTarget(float Fps);
+	float GetBenchmarkTarget() const { return BenchTarget; }
 	void SaveDraft(const FString& Name);
 	void LoadConfig(const FString& Name);
 	void RenameConfig(const FString& OldName, const FString& NewName);
@@ -52,12 +58,15 @@ public:
 
 private:
 	TSharedRef<SWidget> BuildContent();
+	void BuildBenchmark(const TSharedRef<SVerticalBox>& Box);
 
 	TWeakObjectPtr<URixeGraphicsSubsystem> Graphics;
 	FSimpleDelegate OnClose;
 	FRixeGraphicsValues Draft;
 	bool bDraftDirty = false;
 	bool bShowCustom = false;
+	bool bShowBenchmark = false;
+	float BenchTarget = 60.f;
 	FString Status;
 	TSharedPtr<SVerticalBox> Body;
 	TSharedPtr<SEditableTextBox> NameBox;

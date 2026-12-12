@@ -122,6 +122,38 @@ struct FPS_API FRixeGraphicsCustomConfig
 	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") FRixeGraphicsValues Values;
 };
 
+/** One preset measured by the built-in benchmark (spec 30.2). Frame rates are frames really rendered. */
+USTRUCT(BlueprintType)
+struct FPS_API FRixeBenchmarkResult
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") ERixeGraphicsPreset Preset = ERixeGraphicsPreset::Balanced;
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") int32 Frames = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") float AvgFps = 0.f;
+	/** 1 % low: the frame rate of the 99th-percentile frame time. */
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") float Low1Fps = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") float WorstFrameMs = 0.f;
+};
+
+/** A complete benchmark run: where, at which resolution, and the six presets. */
+USTRUCT(BlueprintType)
+struct FPS_API FRixeBenchmarkReport
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") TArray<FRixeBenchmarkResult> Results;
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") FDateTime When;
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") int32 ResX = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") int32 ResY = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") float SecondsPerPreset = 0.f;
+	/** Map the test ran on. */
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Graphics") FString Scene;
+
+	bool IsValid() const { return Results.Num() > 0; }
+	const FRixeBenchmarkResult* Find(ERixeGraphicsPreset Preset) const;
+};
+
 /** Pure rules: preset table, support checks and tactical-visibility floors. No engine state. */
 struct FPS_API FRixeGraphicsRules
 {
@@ -134,6 +166,9 @@ struct FPS_API FRixeGraphicsRules
 
 	static constexpr int32 NumGroups = 11;	// index NumGroups = resolution scale, NumGroups + 1 = hardware ray tracing
 	static constexpr int32 RayTracingIndex = NumGroups + 1;
+
+	/** A preset is recommended when its average reaches the target and its 1 % low reaches this share of it. */
+	static constexpr float RecommendLowRatio = 0.75f;
 
 	static FRixeGraphicsValues PresetValues(ERixeGraphicsPreset Preset);
 	/** Scalability level of group 0..NumGroups-1, in the order of FRixeGraphicsValues. */
@@ -148,6 +183,11 @@ struct FPS_API FRixeGraphicsRules
 	static FRixeGraphicsValues Resolve(const FRixeGraphicsValues& Requested, const FRixeGraphicsCaps& Caps, TArray<FRixeGraphicsFallback>& OutFallbacks);
 	/** Trimmed name, or empty if invalid (empty, too long, or with characters other than letters, digits, space, - _ ' .). */
 	static FString CleanCustomName(const FString& Name);
+
+	/** Average, 1 % low and worst frame of a list of frame times in milliseconds. */
+	static FRixeBenchmarkResult MeasureFrames(ERixeGraphicsPreset Preset, const TArray<double>& FrameMs);
+	/** The best-looking measured preset that meets the target (see RecommendLowRatio); Ultra performance if none does. */
+	static ERixeGraphicsPreset RecommendPreset(const FRixeBenchmarkReport& Report, float TargetFps);
 };
 
 /**
@@ -161,6 +201,9 @@ public:
 	FString CustomName;
 	FRixeGraphicsValues Values = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced);
 	TArray<FRixeGraphicsCustomConfig> CustomConfigs;
+	/** Last two benchmark runs, for the before/after comparison. */
+	FRixeBenchmarkReport LastBenchmark;
+	FRixeBenchmarkReport PreviousBenchmark;
 
 	/** Returns false if the file is missing or unreadable: the state is then the first-install default (Balanced). */
 	bool Load(const FString& Path);
@@ -176,6 +219,8 @@ public:
 	bool RenameCustomConfig(const FString& OldName, const FString& NewName, FString& OutError);
 	bool DeleteCustomConfig(const FString& Name);
 	int32 FindCustomConfig(const FString& Name) const;
+	/** The new run becomes the last one; the last one becomes the previous one. */
+	void AddBenchmark(const FRixeBenchmarkReport& Report);
 
 	FString ToJson() const;
 	bool FromJson(const FString& Json);
@@ -243,8 +288,43 @@ public:
 
 	static FString StatePath();
 
+	/**
+	 * Built-in benchmark (spec 30.2): measures the six presets one after another on the current view, without
+	 * moving the camera, frame limit and vertical sync off during the measure. The player's choice is applied again
+	 * at the end and nothing else is changed. False if a run is already in progress.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
+	bool StartBenchmark(float SecondsPerPreset = 6.f);
+
+	/** Stops a run and applies the player's choice again; nothing is recorded. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
+	void CancelBenchmark();
+
+	UFUNCTION(BlueprintPure, Category = "RIXE|Graphics")
+	bool IsBenchmarkRunning() const { return Bench.IsValid(); }
+
+	/** Preset being measured and the share of the whole run done (0-1); false when no run is in progress. */
+	bool GetBenchmarkProgress(ERixeGraphicsPreset& OutPreset, float& OutFraction) const;
+
+	UFUNCTION(BlueprintPure, Category = "RIXE|Graphics")
+	FRixeBenchmarkReport GetLastBenchmark() const { return State.LastBenchmark; }
+
+	UFUNCTION(BlueprintPure, Category = "RIXE|Graphics")
+	FRixeBenchmarkReport GetPreviousBenchmark() const { return State.PreviousBenchmark; }
+
+	/** Broadcast when a run ends (completed or cancelled). */
+	FSimpleMulticastDelegate OnBenchmarkFinished;
+
+	/** Seconds ignored after each preset switch (shader and streaming warm-up). */
+	static constexpr float BenchmarkWarmUp = 1.5f;
+
 private:
+	struct FBenchRun;
 	void ApplyAndSave();
+	/** Sends resolved values to the engine; bPersist also writes GameUserSettings.ini. */
+	void ApplyToEngine(const FRixeGraphicsValues& Values, bool bPersist);
+	bool TickBenchmark(float Delta);
+	void FinishBenchmark(bool bCompleted);
 	void HandleWidgetAdded(UWidget* Widget, ULocalPlayer* Player);
 	void HandleWidgetRemoved(UWidget* Widget);
 	void ShowGraphicsPanel();
@@ -264,4 +344,5 @@ private:
 	FRixeGraphicsValues Applied;
 	TArray<FRixeGraphicsFallback> Fallbacks;
 	FRixeGraphicsCaps Caps;
+	TSharedPtr<FBenchRun> Bench;
 };

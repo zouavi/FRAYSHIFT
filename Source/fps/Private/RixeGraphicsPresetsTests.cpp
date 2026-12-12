@@ -258,6 +258,12 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	// Without a subsystem the panel edits its draft only (nothing is applied).
 	TSharedRef<SRixeGraphicsPanel> Panel = SNew(SRixeGraphicsPanel);
 	TestFalse(TEXT("opens on the presets only"), Panel->IsShowingCustom());
+	Panel->ShowBenchmark(true);
+	TestTrue(TEXT("benchmark view opens"), Panel->IsShowingBenchmark());
+	Panel->SetBenchmarkTarget(120.f);
+	TestEqual(TEXT("target kept"), Panel->GetBenchmarkTarget(), 120.f);
+	Panel->ShowBenchmark(false);
+	TestFalse(TEXT("back to the presets"), Panel->IsShowingBenchmark());
 	Panel->ShowCustom(true);
 	TestTrue(TEXT("Personnaliser shows every option"), Panel->IsShowingCustom());
 	TestTrue(TEXT("draft starts at Equilibre values"), Panel->GetDraft() == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced));
@@ -286,6 +292,73 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("index of an option"), FRixeGraphicsRules::GroupIndex(TEXT("GlobalIllumination")), 3);
 	TestEqual(TEXT("index of resolution"), FRixeGraphicsRules::GroupIndex(TEXT("ResolutionScale")), FRixeGraphicsRules::NumGroups);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGraphicsBenchmarkTest, "RIXE.GraphicsPresets.Benchmark",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FRixeGraphicsBenchmarkTest::RunTest(const FString& Parameters)
+{
+	// Frame measure: 99 frames at 10 ms and one at 50 ms.
+	TArray<double> Frames;
+	Frames.Init(10.0, 99);
+	Frames.Add(50.0);
+	const FRixeBenchmarkResult M = FRixeGraphicsRules::MeasureFrames(ERixeGraphicsPreset::High, Frames);
+	TestEqual(TEXT("frames counted"), M.Frames, 100);
+	TestTrue(TEXT("average from the mean frame time"), FMath::IsNearlyEqual(M.AvgFps, 1000.f / 10.4f, 0.01f));
+	TestTrue(TEXT("1% low from the 99th percentile"), FMath::IsNearlyEqual(M.Low1Fps, 20.f, 0.01f));
+	TestTrue(TEXT("worst frame"), FMath::IsNearlyEqual(M.WorstFrameMs, 50.f, 0.01f));
+	TestEqual(TEXT("no frames, no rate"), FRixeGraphicsRules::MeasureFrames(ERixeGraphicsPreset::High, TArray<double>()).AvgFps, 0.f);
+
+	// Recommendation: the best-looking preset meeting average >= target and 1% low >= 75% of it.
+	FRixeBenchmarkReport R;
+	const float Avg[] = { 200.f, 150.f, 110.f, 95.f, 70.f, 40.f };
+	const float Low[] = { 150.f, 120.f, 80.f, 40.f, 55.f, 30.f };
+	for (int32 I = 0; I < 6; ++I)
+	{
+		FRixeBenchmarkResult& E = R.Results.AddDefaulted_GetRef();
+		E.Preset = static_cast<ERixeGraphicsPreset>(I);
+		E.Frames = 100;
+		E.AvgFps = Avg[I];
+		E.Low1Fps = Low[I];
+	}
+	TestEqual(TEXT("60 FPS: Tres haute qualite (Qualite elevee fails its 1% low, Ultra its average)"), FRixeGraphicsRules::RecommendPreset(R, 60.f), ERixeGraphicsPreset::VeryHigh);
+	TestEqual(TEXT("100 FPS: Equilibre"), FRixeGraphicsRules::RecommendPreset(R, 100.f), ERixeGraphicsPreset::Balanced);
+	TestEqual(TEXT("unreachable: Ultra performance"), FRixeGraphicsRules::RecommendPreset(R, 500.f), ERixeGraphicsPreset::UltraPerformance);
+	TestEqual(TEXT("empty report: Ultra performance"), FRixeGraphicsRules::RecommendPreset(FRixeBenchmarkReport(), 60.f), ERixeGraphicsPreset::UltraPerformance);
+
+	// Persistence: last and previous runs survive the file, the player's choice is untouched.
+	R.When = FDateTime(2026, 12, 12, 10, 30, 0);
+	R.ResX = 1920;
+	R.ResY = 1080;
+	R.SecondsPerPreset = 6.f;
+	R.Scene = TEXT("Lvl_RixeRange");
+	FRixeGraphicsState S;
+	S.SelectPreset(ERixeGraphicsPreset::High);
+	S.AddBenchmark(R);
+	FRixeBenchmarkReport R2 = R;
+	R2.Results[0].AvgFps = 210.f;
+	S.AddBenchmark(R2);
+	TestTrue(TEXT("previous run kept"), FMath::IsNearlyEqual(S.PreviousBenchmark.Results[0].AvgFps, 200.f));
+	FRixeGraphicsState L;
+	TestTrue(TEXT("json read back"), L.FromJson(S.ToJson()));
+	TestEqual(TEXT("choice untouched"), L.Preset, ERixeGraphicsPreset::High);
+	TestEqual(TEXT("six results"), L.LastBenchmark.Results.Num(), 6);
+	TestTrue(TEXT("last run values"), FMath::IsNearlyEqual(L.LastBenchmark.Results[0].AvgFps, 210.f) && L.LastBenchmark.Results[3].Preset == ERixeGraphicsPreset::High);
+	TestTrue(TEXT("previous run values"), FMath::IsNearlyEqual(L.PreviousBenchmark.Results[0].AvgFps, 200.f));
+	TestTrue(TEXT("context kept"), L.LastBenchmark.ResX == 1920 && L.LastBenchmark.Scene == TEXT("Lvl_RixeRange") && L.LastBenchmark.When == R.When);
+
+	// A damaged report is dropped without losing the choice.
+	FString Json = S.ToJson();
+	Json.ReplaceInline(TEXT("\"Low1Fps\""), TEXT("\"Broken\""));
+	FRixeGraphicsState D;
+	TestTrue(TEXT("file still read"), D.FromJson(Json));
+	TestEqual(TEXT("choice kept"), D.Preset, ERixeGraphicsPreset::High);
+	TestFalse(TEXT("damaged report dropped"), D.LastBenchmark.IsValid());
+
+	S.ResetToDefault();
+	TestFalse(TEXT("reset clears the runs"), S.LastBenchmark.IsValid() || S.PreviousBenchmark.IsValid());
 	return true;
 }
 
