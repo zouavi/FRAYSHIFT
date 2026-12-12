@@ -13,44 +13,43 @@ Aucun contenu payant n'est prévu : ni skins payants, ni cosmétiques payants, n
 
 ## Télécharger et essayer le jeu
 
-**[Télécharger la version de test Windows — v0.1.0-test.1](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.1)**
+**[Télécharger la version de test Windows — v0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2)**
 
-Cette pré-version Windows x64 a été publiée le **1er décembre 2026**. Elle a été construite à partir du commit **27b98e4**, en configuration Development.
-
-**Important : cette build est plus ancienne que la branche principale actuelle.** Elle ne contient donc pas nécessairement les fonctionnalités qui ont été développées depuis dans le dépôt.
+Pré-version Windows x64 publiée le **12 décembre 2026**, construite à partir du commit **52d02a5**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
 
 ### Installation
 
-1. Télécharger l'archive **FRAYSHIFT-test-27b98e4-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
+1. Télécharger l'archive **FRAYSHIFT-test-52d02a5-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
 2. Lancer **fps.exe**.
 3. Le joueur arrive dans l'arène avec des bots. Appuyer sur **M** pour ouvrir le menu.
 4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Ne continuer que si le fichier provient de la release officielle et si son empreinte SHA-256 correspond à celle-ci :
 
-**b1cf4fc8647120256c80cb8b0bb1fe14aa2f9531d51572a98d314ea4b985e897**
+**aca9f5a391412ed6139ab328228c1dbab828712ca0975b24af726ea657cfc29e**
 
 ### Ce qui est disponible dans cette build
 
-- Une arène jouable avec des bots.
-- Le multijoueur par connexion directe à une adresse IP : un joueur héberge la partie, les autres le rejoignent.
-- Le port réseau utilisé est **UDP 7777**.
-- Pour héberger : menu **M → Héberger**. Pour rejoindre : saisir l'adresse IP de l'hôte puis sélectionner **Rejoindre**.
-- Sur Internet, l'hôte peut devoir rediriger le port UDP 7777 sur son routeur. Un réseau local virtuel peut aussi être utilisé.
+- Une arène avec des bots, et une seconde carte « Dépôt » (console : `open Lvl_RixeDepot`).
+- Des effets sonores originaux synthétisés par le jeu.
+- Jouer à plusieurs : un joueur héberge, les autres le rejoignent avec un code de connexion temporaire (menu **M → Partie privée**) ou son adresse IP. Port **UDP 7777**.
+- Écran des amis, pseudonyme, serveurs favoris ; l'hôte peut exclure ou bannir (`/joueurs`, `/kick`, `/ban`).
+- Sauvegardes locales, export chiffré, restauration et effacement (menu **M → Amis → Mes données**).
+- Tableau des scores (Tab), préréglages graphiques.
 
-**Avertissement réseau :** en connexion directe, l'hôte voit l'adresse IP des joueurs qui le rejoignent, et inversement. Ne rejoignez que des hôtes de confiance. Voir les [conditions d'utilisation](TERMS_OF_USE.md).
+**Avertissement réseau :** l'hôte voit l'adresse IP des joueurs qui le rejoignent, et un code de connexion contient la sienne. Ne jouez qu'avec des personnes de confiance. Voir les [conditions d'utilisation](TERMS_OF_USE.md) et le [guide de l'hôte](docs/PLAYER_HOSTING.md).
 
-**Non inclus dans ce téléchargement :** les salons Epic Online Services, les invitations EOS, le chat vocal EOS et le matchmaking public. Cette version est un prototype de test, pas un jeu terminé ni une alpha.
+**Non inclus :** comptes, salons Epic Online Services, chat vocal et matchmaking public.
 
 ### Tests réellement effectués
 
-- L'archive a été extraite dans un dossier propre et le jeu a démarré sans crash.
+- L'archive a été extraite dans un dossier propre et le jeu a démarré sur les deux cartes.
 - L'hôte et le client ont été testés sur le même PC, en boucle locale, avec deux redémarrages de partie.
-- **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.**
+- **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.** Les sons n'ont pas été jugés à l'oreille.
 
-Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.1) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
+Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
 
 ## État du développement
 
-**État vérifié le 12 décembre 2026.** Ce tableau décrit le projet sur la branche principale, et non la build de test plus ancienne proposée au téléchargement.
+**État vérifié le 12 décembre 2026.** Ce tableau décrit le projet sur la branche principale, qui peut avoir avancé depuis la build de test proposée au téléchargement.
 
 | Phase | Objectif | État |
 |---|---|---|
@@ -64,7 +63,7 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 **Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. Depuis le 6 décembre 2026, le profil local, l'écran des amis, le code de connexion temporaire, l'export/import chiffré, le dossier de sauvegarde, la sauvegarde de carrière et la réinitialisation locale complète ont été ajoutés et contrôlés par des tests automatisés et des essais locaux sur un seul PC (preuves et limites : entrées 80 à 92 et 95 du [suivi](SUIVI_PHASES_RIXE.md)). Les connexions entre deux machines, la restauration sur un autre appareil, les règles de progression et le retrait du code EOS historique ne sont pas vérifiés. Le code EOS reste dans `main` comme implémentation historique à retirer avant une future build publique ; il ne constitue plus la cible.
 
-**Ajouts récents sur la branche principale** (vérifiés sur un seul PC, absents de la build de test) : tableau des scores avec Tab (PR #205), seconde carte originale `Lvl_RixeDepot`, qui n'est pas la carte par défaut (PR #206), correction des bots qui n'attaquaient plus (PR #204), six préréglages graphiques et leur écran dans le menu (PR #210 à #216). Détails et limites : entrées 93 à 103 du [suivi](SUIVI_PHASES_RIXE.md).
+**Ajouts récents sur la branche principale** (vérifiés sur un seul PC, inclus dans la build test.2) : tableau des scores avec Tab (PR #205), seconde carte originale `Lvl_RixeDepot`, qui n'est pas la carte par défaut (PR #206), correction des bots qui n'attaquaient plus (PR #204), six préréglages graphiques et leur écran dans le menu (PR #210 à #216). Détails et limites : entrées 93 à 103 du [suivi](SUIVI_PHASES_RIXE.md).
 
 Consulter la [feuille de route](ROADMAP.md) pour l'ordre des phases et le [suivi vérifiable](SUIVI_PHASES_RIXE.md) pour les tests, les preuves et les blocages.
 
