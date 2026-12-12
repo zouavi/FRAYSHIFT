@@ -17,6 +17,39 @@ namespace RixeCareerCounters
 	const TCHAR* const Draws = TEXT("draws");
 	const TCHAR* const Deaths = TEXT("deaths");
 	const TCHAR* const Kills = TEXT("kills");
+	const TCHAR* const Xp = TEXT("xp");
+
+	int64 XpFor(const FString& Counter)
+	{
+		if (Counter == Kills)
+		{
+			return XpPerKill;
+		}
+		if (Counter == MatchesPlayed)
+		{
+			return XpPerMatch;
+		}
+		return Counter == Wins ? XpWinBonus : 0;
+	}
+
+	int64 Level(int64 TotalXp)
+	{
+		return 1 + FMath::Max<int64>(0, TotalXp) / XpPerLevel;
+	}
+
+	void Record(URixeLocalProfileSubsystem& Profile, const TArray<FString>& Entries)
+	{
+		int64 Earned = 0;
+		for (const FString& Name : Entries)
+		{
+			Profile.AddToCounter(Name, 1);
+			Earned += XpFor(Name);
+		}
+		if (Earned > 0)
+		{
+			Profile.AddToCounter(Xp, Earned);
+		}
+	}
 }
 
 FString FRixeCareerStatsTracker::ResultCounter(int32 WinningTeam, int32 LocalTeam)
@@ -177,10 +210,7 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 	{
 		if (URixeLocalProfileSubsystem* Profile = GI->GetSubsystem<URixeLocalProfileSubsystem>())
 		{
-			for (const FString& Name : ToAdd)
-			{
-				Profile->AddToCounter(Name, 1);
-			}
+			RixeCareerCounters::Record(*Profile, ToAdd);
 		}
 	}
 	return true;
