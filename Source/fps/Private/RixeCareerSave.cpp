@@ -2,9 +2,9 @@
 #include "RixeCareerSave.h"
 
 #include "HAL/FileManager.h"
-#include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RixeSaveFile.h"
 #include "RixeSecureExport.h"
 
 namespace
@@ -44,26 +44,15 @@ namespace
 	FString MainPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.txt")); }
 	FString BackupPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.bak")); }
 
-	bool ReadParsed(const FString& Path, TMap<FString, int64>& Out, int32& Version, bool& bExists)
+	bool ReadParsed(const FString& Path, TMap<FString, int64>& Out, int32& Version, bool& bExists, FString& Text)
 	{
-		FString Text;
+		Text.Empty();
 		bExists = IFileManager::Get().FileExists(*Path);
 		if (!bExists || !FFileHelper::LoadFileToString(Text, *Path))
 		{
 			return false;
 		}
 		return FRixeCareerSave::Parse(Text, Out, Version);
-	}
-
-	// Writes to a temporary file, then replaces the target, so a crash cannot leave a half-written file.
-	bool WriteAtomic(const FString& Text, const FString& Path)
-	{
-		const FString Temp = Path + TEXT(".tmp");
-		if (!FFileHelper::SaveStringToFile(Text, *Temp, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
-		{
-			return false;
-		}
-		return IFileManager::Get().Move(*Path, *Temp, true, true);
 	}
 }
 
@@ -166,17 +155,20 @@ bool FRixeCareerSave::Parse(const FString& Text, TMap<FString, int64>& OutCounte
 	return true;
 }
 
-FRixeCareerSave::ELoadResult FRixeCareerSave::Load(const FString& Dir)
+FRixeCareerSave::ELoadResult FRixeCareerSave::Load(const FString& Dir, bool bMayWrite)
 {
 	Counters.Reset();
-	bReadOnly = false;
+	SeenText.Empty();
+	bReadOnly = !bMayWrite;
 
 	TMap<FString, int64> Parsed;
 	int32 Version = 0;
 	bool bMainExists = false;
-	if (ReadParsed(MainPath(Dir), Parsed, Version, bMainExists))
+	FString Text;
+	if (ReadParsed(MainPath(Dir), Parsed, Version, bMainExists, Text))
 	{
 		Counters = MoveTemp(Parsed);
+		SeenText = Text;
 		return ELoadResult::Loaded;
 	}
 	if (bMainExists && Version > CurrentVersion)
@@ -186,15 +178,14 @@ FRixeCareerSave::ELoadResult FRixeCareerSave::Load(const FString& Dir)
 	}
 
 	bool bBackupExists = false;
-	if (bMainExists)
+	if (bMainExists && bMayWrite && RixeLocalFiles::SetAsideDamaged(MainPath(Dir), true).IsEmpty())
 	{
-		// Damaged: keep it for the player, never overwrite it silently.
-		RixeLocalFiles::SetAsideDamaged(MainPath(Dir), true);
+		bReadOnly = true;	// damaged and impossible to keep: never overwrite it
 	}
-	if (ReadParsed(BackupPath(Dir), Parsed, Version, bBackupExists))
+	if (ReadParsed(BackupPath(Dir), Parsed, Version, bBackupExists, Text))
 	{
 		Counters = MoveTemp(Parsed);
-		Save(Dir);	// put the recovered data back as the main file
+		Save(Dir);	// put the recovered data back as the main file (refused when read-only)
 		return ELoadResult::RecoveredFromBackup;
 	}
 	if (bBackupExists && Version > CurrentVersion)
@@ -205,22 +196,57 @@ FRixeCareerSave::ELoadResult FRixeCareerSave::Load(const FString& Dir)
 	return (bMainExists || bBackupExists) ? ELoadResult::DamagedStartedEmpty : ELoadResult::NewCareer;
 }
 
-bool FRixeCareerSave::Save(const FString& Dir) const
+bool FRixeCareerSave::ChangedOnDisk(const FString& Dir) const
+{
+	if (!IFileManager::Get().FileExists(*MainPath(Dir)))
+	{
+		return !SeenText.IsEmpty();
+	}
+	FString Text;
+	return !FFileHelper::LoadFileToString(Text, *MainPath(Dir)) || !Text.Equals(SeenText, ESearchCase::CaseSensitive);
+}
+
+bool FRixeCareerSave::Save(const FString& Dir)
 {
 	if (bReadOnly)
 	{
 		return false;
 	}
 	IFileManager::Get().MakeDirectory(*Dir, true);
-	// The previous main file becomes the backup, but only while it is itself valid.
 	TMap<FString, int64> Old;
 	int32 V = 0;
 	bool bExists = false;
-	if (ReadParsed(MainPath(Dir), Old, V, bExists))
+	FString OldText;
+	if (ReadParsed(MainPath(Dir), Old, V, bExists, OldText))
 	{
-		IFileManager::Get().Copy(*BackupPath(Dir), *MainPath(Dir), true, true);
+		// Written by someone else since it was read: keep that version too.
+		if (!OldText.Equals(SeenText, ESearchCase::CaseSensitive) && RixeSaveFile::KeepCopy(MainPath(Dir), TEXT("conflict")).IsEmpty())
+		{
+			return false;
+		}
+		// The previous main file becomes the backup, but only while it is itself valid.
+		RixeSaveFile::Copy(BackupPath(Dir), MainPath(Dir));
 	}
-	return WriteAtomic(Serialize(Counters), MainPath(Dir));
+	else if (bExists)
+	{
+		// Became newer or damaged since it was read: never replace it silently.
+		if (V > CurrentVersion)
+		{
+			bReadOnly = true;
+			return false;
+		}
+		if (RixeLocalFiles::SetAsideDamaged(MainPath(Dir), true).IsEmpty())
+		{
+			return false;
+		}
+	}
+	const FString NewText = Serialize(Counters);
+	if (!RixeSaveFile::WriteText(MainPath(Dir), NewText))
+	{
+		return false;
+	}
+	SeenText = NewText;
+	return true;
 }
 
 bool FRixeCareerSave::ParseValue(const FString& Text, int64& Out)
@@ -235,25 +261,10 @@ bool FRixeCareerSave::ParseValue(const FString& Text, int64& Out)
 
 FString RixeLocalFiles::SetAsideDamaged(const FString& Path, bool bMove)
 {
-	if (!IFileManager::Get().FileExists(*Path))
+	const FString Kept = RixeSaveFile::KeepCopy(Path, TEXT("corrupt"));
+	if (!Kept.IsEmpty() && bMove && !IFileManager::Get().Delete(*Path, false, true, true))
 	{
 		return FString();
-	}
-	const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
-	const FString Base = FPaths::Combine(FPaths::GetPath(Path), FPaths::GetBaseFilename(Path));
-	const FString Ext = FPaths::GetExtension(Path, true);
-	FString Kept = FString::Printf(TEXT("%s.corrupt-%s%s"), *Base, *Stamp, *Ext);
-	for (int32 N = 2; IFileManager::Get().FileExists(*Kept); ++N)
-	{
-		Kept = FString::Printf(TEXT("%s.corrupt-%s-%d%s"), *Base, *Stamp, N, *Ext);
-	}
-	if (bMove)
-	{
-		IFileManager::Get().Move(*Kept, *Path, false, true);
-	}
-	else
-	{
-		IFileManager::Get().Copy(*Kept, *Path, false, true);
 	}
 	return Kept;
 }
