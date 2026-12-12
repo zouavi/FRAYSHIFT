@@ -2714,3 +2714,15 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence (code `3bb0c7f`, main up to #238, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 35/35 success, `CompileAllBlueprints` 0 errors. Both friends-screen pages rendered off screen at 1280x720 with a temporary test (not committed): all controls visible.
 
 **Not run / not verified:** real mouse clicks, packaged build.
+
+## 140. Sound effects for game events (12 December 2026)
+
+**Scope:** owner request of 12 December 2026 (a sound for every event that should make one); spec 26 (sound identity per weapon), 33.3 (spatial audio), 77.2 (hit sounds from server-confirmed results). Phases stay **Non vérifiées**.
+
+**Before:** nothing in the game played a sound (the only sound asset, the template grenade launcher shot, has no referencer).
+
+**Change (C++ only, no asset, no RPC):** new `RixeAudio*` files; sounds are synthesized in code and triggered from replicated state on each machine. `EnhancedInput` added to `fps.Build.cs`. Events: shots (one per weapon family, grenade launcher included), reload start and end, empty trigger, weapon swap, weapon pickup, hit (body, head; pitch per weapon), elimination, damage taken, death (own and others), respawn, footsteps (quiet when crouched), jump, landing, slide, mantle, door open and close, bullet impact, explosion, match start, last ten seconds, win, loss, draw, menu buttons, chat message.
+
+**Evidence** (code `1f7c93d`, which includes `main` at `7430077`; UE 5.8.4, Windows 10, one PC): `Tools/verify.ps1`: build succeeded, `Automation RunTests RIXE` 37/37 success (new: `RIXE.Audio.Synth`, `.Events`, `.BlueprintNames`), `CompileAllBlueprints` 0 errors, 0 warnings. Local standalone run of `Lvl_ArenaShooter` with bots (`-game -nullrhi`, `rixe.audio.Log=1`, 200 s): 9246 sounds started on the audio device (bot shots, reloads, footsteps, impacts, deaths, doors, jumps; match start, damage, death and respawn of the idle local player), no audio error, no `Accessed None`. The events that need the local player to act (firing, hits, empty trigger, menu clicks) or a match end were covered by the unit tests only.
+
+**Not run / not verified:** sound quality and mix by ear (owner to judge); packaged build; two machines. **Limits:** on a client, another player's reload is heard when it ends, not when it starts (the start is not replicated); no per-category sound choice or volume yet (spec 77), no visual sound indicator (spec 76), no warm-up isolation (spec 23.2, the warm-up does not exist yet).

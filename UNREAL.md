@@ -165,6 +165,10 @@ Settings are saved in the `RixeCrosshair` save slot (active style, 3 profile slo
 
 Not done yet: crosshair tab with live preview in `WBP_RixeMenu` (editor work), reaction to firing, per-weapon settings, cross-platform sync (no account system yet).
 
+## Sound effects (C++, SUIVI 140)
+
+Every sound is original and synthesized at run time (`RixeAudioSynth`), with no asset. `URixeAudioSubsystem` (GameInstance, not on a dedicated server) reads what the machine already knows (replicated Blueprint variables such as `Current HP`, `Current Weapon`, `Current Bullets`, `RixeHitSeq`, movement, doors, match state, chat) and plays through the master submix, so the menu's master volume applies. Sounds in the world are spatialized and muffled by walls. No RPC is added. Console: `rixe.audio.Enabled`, `rixe.audio.Log`. Renaming one of those Blueprint variables silences its sound: `RIXE.Audio.BlueprintNames` fails.
+
 ## Text chat
 
 **Enter** opens the input area, **Enter** sends, **Esc** cancels. The server appends "Nickname: message" to the GameState's `ChatLog` (last 8 lines), replicated to everyone. Server-side protection: message cut to 100 characters, at most one message every 0.5 seconds per player. Since `c7de2a4` (phase 3 item 6, SUIVI section 32) `RixeChatLine` also replaces newlines and carriage returns, trims, drops empty messages, allows at most 5 messages per player per 10 s, refuses the same message (case-insensitive) within 10 s, and takes the sender name from the server `PlayerState` with `:` and control characters replaced (24 characters when written; names are limited to 20 characters by the server since SUIVI section 77). Player lines are stored as `¦Name : text`; system lines have no marker.

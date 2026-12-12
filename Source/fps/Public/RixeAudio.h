@@ -1,0 +1,81 @@
+// RIXE sound effects: reads what this machine already knows each frame and plays the matching synthesized sound.
+// Local cosmetic feedback only: no RPC, no replicated state, nothing changes the game.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "Engine/EngineTypes.h"
+#include "RixeAudioEvents.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "RixeAudio.generated.h"
+
+class AActor;
+class APawn;
+class APlayerController;
+class UAudioComponent;
+class UInputAction;
+class USoundAttenuation;
+class ARixeDoor;
+struct FHitResult;
+struct FKeyEvent;
+struct FPointerEvent;
+
+/** Not created on a dedicated server. Console: rixe.audio.Enabled, rixe.audio.Log. */
+UCLASS()
+class FPS_API URixeAudioSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	/** Fills the snapshot of a character from its movement and Blueprint variables. */
+	static FRixePawnSnapshot Snapshot(const APawn* Pawn, bool bLocal);
+
+	/** The shot sound of a weapon class (None without a weapon). */
+	static ERixeSound ShotFor(const UClass* WeaponClass);
+
+	/** True for a projectile class that ends on a surface instead of exploding. */
+	static bool IsBulletClass(const UClass* Class);
+
+private:
+	bool Tick(float DeltaTime);
+	void EnterWorld(UWorld* World);
+	void LeaveWorld();
+	void Play(UWorld* World, const FRixeAudioEvent& Event);
+	void StopFinished(bool bAll);
+	void CheckTrigger(UWorld* World, APlayerController* PC, const FRixePawnSnapshot& Local);
+	void CheckDoors(UWorld* World, TArray<FRixeAudioEvent>& Out);
+	void WatchActor(AActor* Actor);
+	bool IsOverButton(const FVector2D& ScreenPosition) const;
+	void PlayUiClick();
+	void HandleMouseDown(const FPointerEvent& Event);
+	void HandleKeyDown(const FKeyEvent& Event);
+
+	UFUNCTION()
+	void HandleProjectileHit(AActor* SelfActor, AActor* OtherActor, FVector NormalImpulse, const FHitResult& Hit);
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAudioComponent>> Voices;
+	TArray<double> VoiceEnds;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> Attenuation;
+
+	FRixeAudioTracker Tracker;
+	TWeakObjectPtr<UWorld> TrackedWorld;
+	TWeakObjectPtr<const AActor> TrackedGameState;
+	TWeakObjectPtr<APawn> LastLocalPawn;
+	TWeakObjectPtr<const UInputAction> FireAction;
+	TMap<TWeakObjectPtr<const ARixeDoor>, bool> Doors;
+	FString LastChat;
+	bool bChatKnown = false;
+	TArray<FRixePawnSnapshot> LocalSnapshot;	// 0 or 1 entry: this frame's local player
+	TArray<FRixeAudioEvent> Pending;			// from engine callbacks, played on the next tick
+	FTSTicker::FDelegateHandle TickHandle;
+	FDelegateHandle SpawnHandle;
+	FDelegateHandle MouseHandle;
+	FDelegateHandle KeyHandle;
+};
