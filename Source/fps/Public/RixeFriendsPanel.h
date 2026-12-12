@@ -7,6 +7,8 @@
 class URixeLocalProfileSubsystem;
 class SEditableTextBox;
 class SVerticalBox;
+class SWidgetSwitcher;
+class SRixeSavePanel;
 
 /**
  * Slate panel over URixeLocalProfileSubsystem. It shows friend names only: a permanent id is never displayed,
@@ -29,6 +31,10 @@ public:
 	/** Saves the pseudonym used in the friend code and shows the result. */
 	bool SavePseudonym(const FString& Name);
 	int32 NumRows() const { return RowCount; }
+	/** Switches between the friends list and "Mes données" (backup, restore, reset). */
+	void ShowDataPage(bool bData);
+	bool IsDataPageShown() const;
+	TSharedPtr<SRixeSavePanel> GetDataPage() const { return DataPage; }
 	const FString& GetStatus() const { return Status; }
 	/** Widget to focus when the panel opens. */
 	TSharedPtr<SWidget> GetInitialFocus() const;
@@ -48,4 +54,6 @@ private:
 	TSharedPtr<SEditableTextBox> CodeBox;
 	TSharedPtr<SEditableTextBox> PseudonymBox;
 	TSharedPtr<SVerticalBox> List;
+	TSharedPtr<SWidgetSwitcher> Pages;
+	TSharedPtr<SRixeSavePanel> DataPage;
 };
