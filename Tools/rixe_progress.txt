@@ -1,0 +1,8 @@
+0|Depot et base verifiee|100|Validee
+1|Premiere boucle jouable Windows|100|Validee
+2|Combat et reseau|75|En cours (essai 2 PC manquant)
+3|Profil local, amis, codes|70|En cours (essai 2 PC manquant)
+4|Hotes et serveurs communautaires|55|En cours (serveur non compile)
+5|Progression et sauvegardes|65|En cours (XP a decider)
+6|Qualite, securite, performance|15|Commencee
+7|Version PC complete validee|0|Pas commencee
