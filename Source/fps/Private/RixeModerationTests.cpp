@@ -69,6 +69,9 @@ bool FRixeModerationCommandTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("lifted"), Restarted->IsBanned(TEXT("203.0.113.7")));
 	TestTrue(TEXT("the other stays"), Restarted->IsBanned(TEXT("203.0.113.8")));
 
+	Restarted->Ban(TEXT("203.0.113.9"), TEXT("Eve\tx\ny"), URixeModerationSubsystem::NoEnd);
+	TestTrue(TEXT("a name with a tab or a line break does not lose the ban"), Restarted->IsBanned(TEXT("203.0.113.9")));
+
 	FString Stored;
 	FFileHelper::LoadFileToString(Stored, *FPaths::Combine(Dir, TEXT("ServerBans.txt")));
 	TestTrue(TEXT("the file names the banned player"), Stored.Contains(TEXT("\tDana\t")));

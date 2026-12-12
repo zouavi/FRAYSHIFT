@@ -27,7 +27,6 @@ DEFINE_LOG_CATEGORY_STATIC(LogRixeModeration, Log, All);
 namespace RixeModeration
 {
 static const TCHAR* HostOnly = TEXT("Réservé à l'hôte de la partie.");
-static const TCHAR* BanUsage = TEXT("Usage : /ban NOM [Nj|toujours] (/joueurs pour la liste)");
 /** The log is cut here; the previous one is kept once. */
 static constexpr int64 MaxLogBytes = 256 * 1024;
 
@@ -189,9 +188,14 @@ bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& Ou
 		return false;
 	}
 
+	// A player name may hold spaces: only a duration at the end of /ban is not part of it.
 	FString Name = Args;
-	FString Rest;
-	Args.Split(TEXT(" "), &Name, &Rest);
+	int32 Days = UntilStop;
+	int32 Space = INDEX_NONE;
+	if (Cmd == TEXT("/ban") && Args.FindLastChar(TEXT(' '), Space) && ParseBanDuration(Args.Mid(Space + 1), Days))
+	{
+		Name = Args.Left(Space).TrimEnd();
+	}
 	if (bNeedsName && Name.IsEmpty())
 	{
 		OutNote = FString::Printf(TEXT("Usage : %s NOM (/joueurs pour la liste)"), *Cmd);
@@ -227,8 +231,7 @@ bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& Ou
 	}
 	else if (Cmd == TEXT("/ban"))
 	{
-		int32 Days = UntilStop;
-		OutNote = ParseBanDuration(Rest, Days) ? Kick(Name, true, Days, Actor) : FString(RixeModeration::BanUsage);
+		OutNote = Kick(Name, true, Days, Actor);
 	}
 	else if (Cmd == TEXT("/modo") || Cmd == TEXT("/demodo"))
 	{
@@ -405,6 +408,8 @@ void URixeModerationSubsystem::Ban(const FString& Address, const FString& Name, 
 	{
 		return;
 	}
+	// The player chose this name: it must not break the line that holds the ban.
+	const FString Stored = Name.Replace(TEXT("\r"), TEXT(" ")).Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\t"), TEXT(" "));
 	if (Days == UntilStop)
 	{
 		SessionBans.Add(Address, Name);
@@ -413,7 +418,7 @@ void URixeModerationSubsystem::Ban(const FString& Address, const FString& Name, 
 	TArray<FStoredBan> Bans = LoadStoredBans();
 	Bans.RemoveAll([&Address](const FStoredBan& B) { return B.Matches(Address); });
 	const FString Salt = FGuid::NewGuid().ToString();
-	Bans.Add({ Salt, AddressDigest(Salt, Address), Name,
+	Bans.Add({ Salt, AddressDigest(Salt, Address), Stored,
 		Days == NoEnd ? 0 : FDateTime::UtcNow().ToUnixTimestamp() + static_cast<int64>(Days) * 86400 });
 	if (!SaveStoredBans(Bans))
 	{
