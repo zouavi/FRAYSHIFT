@@ -1,5 +1,6 @@
 // RIXE friends screen, see RixeFriendsPanel.h.
 #include "RixeFriendsPanel.h"
+#include "RixeBugReportPanel.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeSavePanel.h"
 
@@ -149,6 +150,12 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 							.Text(LOCTEXT("Data", "Mes données (sauvegarde, effacement)"))
 							.OnClicked_Lambda([this]() { ShowDataPage(true); return FReply::Handled(); })
 						]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+						[
+							SNew(SButton)
+							.Text(LOCTEXT("Bug", "Signaler un bug"))
+							.OnClicked_Lambda([this]() { ShowBugPage(); return FReply::Handled(); })
+						]
 						+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right)
 						[
 							SNew(SButton)
@@ -168,6 +175,12 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 							RebuildList();
 						}))
 					]
+					+ SWidgetSwitcher::Slot()
+					[
+						SAssignNew(BugPage, SRixeBugReportPanel)
+						.Profile(Profile.Get())
+						.OnBack(FSimpleDelegate::CreateLambda([this]() { ShowDataPage(false); }))
+					]
 				]
 			]
 		]
@@ -182,6 +195,17 @@ void SRixeFriendsPanel::ShowDataPage(bool bData)
 		DataPage->Refresh();
 	}
 	Pages->SetActiveWidgetIndex(bData ? 1 : 0);
+}
+
+void SRixeFriendsPanel::ShowBugPage()
+{
+	BugPage->Refresh();
+	Pages->SetActiveWidgetIndex(2);
+}
+
+bool SRixeFriendsPanel::IsBugPageShown() const
+{
+	return Pages->GetActiveWidgetIndex() == 2;
 }
 
 bool SRixeFriendsPanel::IsDataPageShown() const
