@@ -30,6 +30,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|Interaction")
 	ARixeDoor* RixeFindInteractDoor() const;
 
+	/**
+	 * The rule every action follows (BP_ShooterPlayerController.RixeCanAct): the match is running and the
+	 * player is alive. A pawn without a "Current HP" variable counts as alive.
+	 */
+	static bool RixeIsActionAllowed(int32 WinningTeam, bool bHasHealth, double Health);
+
 	/** Reach of the interaction trace from the view point, in cm. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RIXE|Interaction")
 	float RixeInteractReach = 200.f;

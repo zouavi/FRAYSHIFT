@@ -11,24 +11,19 @@ https://github.com/zouavi
 
 PRIVACY - THIS TEST BUILD
 -------------------------
-This older test build uses direct-IP / listen-server multiplayer only.
-Epic Online Services features are NOT enabled in this build: no EOS account
-login, EOS lobbies, matchmaking, invitations, friends/presence, player reports
-or EOS voice chat.
+No account, no central game server, no matchmaking, no analytics and no in-game
+report service. No Epic Online Services settings are included, so EOS login,
+lobbies, invitations, friends/presence and voice chat are not available.
 
-Direct-IP multiplayer necessarily uses network addresses to establish a
-connection. The host and network infrastructure (including routers and
-internet providers) may process the participating players' IP addresses.
-FRAYSHIFT does not operate a central game server for this test build.
+Your pseudonym, friend list, settings and progress stay on your PC. The menu
+M > "Amis" > "Mes donnees" exports an encrypted copy, restores it or erases
+your data.
 
-The game does not provide central player accounts, central matchmaking,
-analytics or an in-game player-report service in this build. Diagnostic logs
-are stored locally on the player's PC; inspect and redact them before sharing,
-as they may contain technical or connection details.
+Multiplayer uses network addresses. The host and network infrastructure
+(routers, internet providers) see the players' IP addresses, and a connection
+code contains the host's address. Game logs stay on your PC and may contain
+addresses or connection details: check them before sharing.
 
-This notice applies only to the older direct-IP test build. The current source
-tree contains EOS features that are not enabled in this build. A separate,
-complete privacy notice is required before distributing an EOS-enabled build.
 The project's privacy rules are documented in PRIVACY_RULES.md.
 
 WARNINGS AND TERMS OF USE
@@ -56,20 +51,22 @@ LAUNCH
    "More info" > "Run anyway".
 3. You start in the arena with bots. Press M for the menu.
 
-PLAY WITH FRIENDS (direct IP, listen server)
---------------------------------------------
-- Host: menu M > "Heberger" (Host). Others join with your IP address.
-- Join: menu M > type the host's IP > "Rejoindre" (Join). UDP port 7777.
+PLAY WITH FRIENDS (one player hosts)
+------------------------------------
+- Host: menu M > "Heberger". To invite: menu M > "Partie privee", create a code
+  and send it to your friends. It is valid for 60 minutes and can be revoked.
+- Join: paste the code in "Partie privee" and choose "Rejoindre", or type the
+  host's address. UDP port 7777.
 - Over the Internet the host must open UDP port 7777 on their router, or all
   players use a virtual LAN (for example ZeroTier or Radmin VPN).
-- Online services (Epic Online Services lobbies, invitations, voice over EOS)
-  are NOT included in this build.
+- Host commands in the chat box: /joueurs, /kick NAME, /ban NAME, /unban.
 
 CONTROLS (default)
 ------------------
 ZQSD or WASD move - mouse aim - left click fire - right click hold to aim
 Left Shift sprint - C crouch toggle / Left Ctrl hold - R reload
-1 rifle / 2 pistol / wheel switch - Space jump - Enter chat - M menu
+1 rifle / 2 pistol / wheel switch - Space jump - Tab scoreboard
+Enter chat - M menu
 Chat commands: /mute <name>, /unmute <name>, /mutes (local only)
 
 KNOWN LIMITS
