@@ -80,23 +80,35 @@ From Git Bash, set `MSYS_NO_PATHCONV=1` first, otherwise `/Game/...` is rewritte
 
 ## 10. Removing a player
 
-The person who runs the server can remove a player or refuse them until the process stops.
+The person who runs the server can remove a player, ban them and name moderators.
 
 | Listen host (chat box) | Server console (dedicated or host) | Effect |
 |---|---|---|
 | `/joueurs` | `rixe.players` | Lists the connected remote players. |
 | `/kick NAME` | `rixe.kick NAME` | Removes the player. They can join again. |
-| `/ban NAME` | `rixe.ban NAME` | Removes the player and refuses their network address. |
-| `/unban` | `rixe.unban` | Forgets every ban. |
+| `/ban NAME` | `rixe.ban NAME` | Removes the player and refuses their network address until the server stops. |
+| `/ban NAME 7j` | `rixe.ban NAME 7j` | The same for 7 days (1 to 3650), kept across restarts. |
+| `/ban NAME toujours` | `rixe.ban NAME toujours` | The same with no end. |
+| `/bans` | `rixe.bans` | Lists the bans by name and end date, never by address. |
+| `/unban NAME` or `/unban` | `rixe.unban NAME` or `rixe.unban` | Lifts that ban, or every ban. |
+| `/modo NAME` | `rixe.mod NAME` | Makes a connected player a moderator. |
+| `/demodo NAME` | `rixe.unmod NAME` | Takes it back. |
 
-- Bans are kept in memory only: nothing is written to disk and no list is shared. Restarting the server clears them.
+**Who can do what.** The host or console can do everything above. A moderator can only type `/kick NAME` in their own chat box, at most once a second, and cannot remove another moderator or the host. Everyone else gets a refusal and nothing is sent to the server. The role belongs to the connection: it ends when the moderator disconnects.
+
+**Files.** Both stay on the server, in `Saved/RixeLocal/`, and are removed by the game's data reset:
+- `ServerBans.txt`: one line per ban with a duration: salted SHA-1 digest of the address, player name, end date. No address is written. An IPv4 digest can still be brute-forced by someone who has the file, so treat it as personal data.
+- `ServerAdmin.log`: one line per action (UTC time, who, what, player name; no address). Cut at 256 KB; one previous file is kept as `ServerAdmin.log.old`.
+
+The engine's own logs can still record the addresses that connect (`Saved/Logs/`).
+
 - A ban is by network address. It also refuses other people behind the same address, and a player who changes address (new IP, VPN) gets back in. There are no accounts to ban.
 - A banned player is removed on the frame after login, so they briefly appear as connecting.
-- Players who are not the host get a refusal message and nothing is sent to the server.
+- A player who contests a ban has to reach the operator by their own means; `/unban NAME` lifts it.
 
 ## 11. Limits and not verified
 
 - No packaged dedicated server has been built: the steps in sections 3, 4 and 7 follow Epic's documented procedure and the project configuration, but have **not** been run on this project.
 - Not tested: two machines, LAN, Internet, router port forwarding, Windows firewall rules, CGNAT, Linux server, long-running servers, a full 12-player match, match restart (`servertravel`) on a dedicated server, bots on a dedicated server.
-- There is no server password, no permanent ban list, no admin roles and no remote administration: commands are typed on the machine that runs the server. Keep a community server's address private. The engine does not check a `?Password=` option by itself, so none is offered. The commands of section 10 have not been tried on a packaged dedicated server. Security audit of 11 Dec 2026: the `ModelContextProtocol` and `MCPClientToolset` plugins are `Editor`-only in `fps.uproject`, so the server target does not load them.
+- There is no server password and no remote administration: apart from a moderator's `/kick`, commands are typed on the machine that runs the server. Keep a community server's address private. The engine does not check a `?Password=` option by itself, so none is offered. The commands of section 10 have not been tried on a packaged dedicated server. Security audit of 11 Dec 2026: the `ModelContextProtocol` and `MCPClientToolset` plugins are `Editor`-only in `fps.uproject`, so the server target does not load them.
 - Voice chat uses the `Null` online platform, which is local-network only (`UNREAL.md`).
