@@ -1380,10 +1380,15 @@ TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
 	// Keep this list in step with PRIVACY_RULES.md (player data locations).
 	TArray<FString> L;
 	L.Add(FPaths::Combine(Root, TEXT("RixeSafety")));								// local block list
-	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")));		// sensitivity, FOV, volume, inversion (BP_RixeGameInstance)
-	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")));		// crosshair
-	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav.bak")));	// kept by an import
-	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav.bak")));
+	// Settings (BP_RixeGameInstance), crosshair and Enhanced Input key settings saves, with what an import keeps (.bak)
+	// and what an interrupted write can leave behind (.tmp).
+	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("EnhancedInputUserSettings.sav") })
+	{
+		for (const TCHAR* Suffix : { TEXT(""), TEXT(".bak"), TEXT(".tmp"), TEXT(".bak.tmp") })
+		{
+			L.Add(FPaths::Combine(Root, TEXT("SaveGames"), FString(Save) + Suffix));
+		}
+	}
 	L.Add(FPaths::Combine(Root, TEXT("RixeEpic.txt")));								// legacy optional Epic account choice
 	const FString ConfigDir = SavedRootOverride.IsEmpty() ? FPaths::GeneratedConfigDir() : FPaths::Combine(Root, TEXT("Config/"));
 	L.Add(FPaths::ConvertRelativePathToFull(FConfigCacheIni::GetDestIniFilename(TEXT("GameUserSettings"), nullptr, *ConfigDir)));	// graphics settings

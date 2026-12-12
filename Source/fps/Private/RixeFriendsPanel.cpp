@@ -1,6 +1,7 @@
 // RIXE friends screen, see RixeFriendsPanel.h.
 #include "RixeFriendsPanel.h"
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeSavePanel.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -16,6 +17,7 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -45,6 +47,9 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 				.BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.035f, 0.97f))
 				.Padding(24.f)
 				[
+					SAssignNew(Pages, SWidgetSwitcher)
+					+ SWidgetSwitcher::Slot()
+					[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
@@ -135,17 +140,53 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 							]
 						]
 					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 16.f, 0.f, 0.f)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)
 					[
-						SNew(SButton)
-						.Text(LOCTEXT("Close", "Fermer (Échap)"))
-						.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth()
+						[
+							SNew(SButton)
+							.Text(LOCTEXT("Data", "Mes données (sauvegarde, effacement)"))
+							.OnClicked_Lambda([this]() { ShowDataPage(true); return FReply::Handled(); })
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right)
+						[
+							SNew(SButton)
+							.Text(LOCTEXT("Close", "Fermer (Échap)"))
+							.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
+						]
+					]
+					]
+					+ SWidgetSwitcher::Slot()
+					[
+						SAssignNew(DataPage, SRixeSavePanel)
+						.Profile(Profile.Get())
+						.OnBack(FSimpleDelegate::CreateLambda([this]() { ShowDataPage(false); }))
+						.OnDataChanged(FSimpleDelegate::CreateLambda([this]()
+						{
+							PseudonymBox->SetText(FText::FromString(Profile.IsValid() ? Profile->GetPseudonym() : FString()));
+							RebuildList();
+						}))
 					]
 				]
 			]
 		]
 	];
 	RebuildList();
+}
+
+void SRixeFriendsPanel::ShowDataPage(bool bData)
+{
+	if (bData)
+	{
+		DataPage->Refresh();
+	}
+	Pages->SetActiveWidgetIndex(bData ? 1 : 0);
+}
+
+bool SRixeFriendsPanel::IsDataPageShown() const
+{
+	return Pages->GetActiveWidgetIndex() == 1;
 }
 
 bool SRixeFriendsPanel::SubmitCode(const FString& Code)
