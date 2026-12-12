@@ -2704,3 +2704,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence:** `RIXE.Authority.DeadMovement` spawns `BP_ShooterCharacter` in a test world: input and jump accepted at 100 HP, refused at 0 HP. Build, `RIXE` tests and `CompileAllBlueprints` results, and the loopback `--case score` match test, are in the pull request.
 
 **Not run / not verified:** a modified client sending moves after death; how the death looks on a real client (server corrections during the 5 s); packaged build; separate machines.
+
+## 122. Data screen wording and locked-file refusal (12 December 2026)
+
+**Scope:** spec 012 phase 5 items 2 and 6, follow-up of sections 120 and 121.
+
+**Change:** a change is refused, not reported as saved, when a profile file is found locked while it is re-read. The « Mes données » page points to its own folder field instead of a chat command.
+
+**Evidence (code `3bb0c7f`, main up to #238, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 35/35 success, `CompileAllBlueprints` 0 errors. Both friends-screen pages rendered off screen at 1280x720 with a temporary test (not committed): all controls visible.
+
+**Not run / not verified:** real mouse clicks, packaged build.
