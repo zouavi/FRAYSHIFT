@@ -8,10 +8,11 @@ Use when the owner asks for several sessions working at the same time. The curre
 - Give every lane its own SUIVI section range and its own port range (lane B 7781-7789, lane C 7791-7799; 7777 stays free for the owner).
 
 ## Every lane
+- The app cuts a new session's worktree from the **local** `main`: before starting one, run `git fetch origin && git fetch . origin/main:main` (safe while `main` is checked out nowhere).
 - Own worktree; branches `claude/<lane>-<item>` from fresh `origin/main`; one item = one branch = one PR.
 - One Unreal process at a time on this PC. Take the lock before any build, commandlet or game launch and release it right after:
   `mkdir -p "D:/fps 5.8/Saved/RixeTeam" && mkdir "D:/fps 5.8/Saved/RixeTeam/ue.lock"` ... `rmdir "D:/fps 5.8/Saved/RixeTeam/ue.lock"`.
-  Also check `tasklist` for Unreal processes of sessions that do not use the lock. A lock with no Unreal process running is stale.
+  Also check `tasklist` for Unreal processes of sessions that do not use the lock. A lock with no Unreal process running is stale. `Tools/verify.ps1` takes the lock itself and reclaims one whose holding script died; a hand-made lock is never reclaimed automatically.
 - Stop only the processes you started (by PID), never `taskkill /IM`.
 - Ship your own PRs only (see `FIELD_NOTES.md`); never update or merge another session's PR or branch.
 - A SUIVI merge conflict is resolved by keeping both sections.
