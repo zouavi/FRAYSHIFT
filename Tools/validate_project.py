@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -12,7 +14,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:  # UE's bundled Python has no Pillow; only the generator smoke tests need it.
+    Image = None
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
@@ -592,6 +597,12 @@ def main() -> None:
 
     validate_dsl_sources()
     validate_web_prototype_syntax()
+
+    # CI installs every dependency and must run the generators; a local Python may lack them.
+    missing = [name for name in ("numpy", "PIL") if importlib.util.find_spec(name) is None]
+    if missing and not os.environ.get("CI"):
+        print(f"OK: static checks passed; generator smoke tests SKIPPED (no {', '.join(missing)}; CI runs them).")
+        return
 
     import rixe_weapons
 
