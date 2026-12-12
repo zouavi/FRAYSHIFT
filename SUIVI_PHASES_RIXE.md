@@ -2772,12 +2772,12 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Change:** the player notice now says what the logs contain (next build).
 **Not checked:** network traffic capture; logs after a real two-PC session.
 
-## 141. Chosen hit sounds and visual sound indicator (12 December 2026)
+## 143. Chosen hit sounds and visual sound indicator (12 December 2026)
 
 **Scope:** spec 77 and spec 76. Phases stay **Non vérifiées**.
 
 **Change (C++ only):** `RixeSoundPrefs`, `RixeSoundPanel` (opened from the Audio tab of the pause menu), `RixeSoundIndicator`. Three original sounds per category (hit, head hit, elimination, damage taken) with preview, volume capped at the default, on/off and reset. Indicator: eight directions, three strengths, one shape per category, same range and wall muffling as the audio, never the player's own sounds; off by default. The `RixeSounds` save is in the export/import sections and in the full reset.
 
-@@EVIDENCE@@
+**Evidence** (code `438e647`, UE 5.8.4, one PC): `Tools/verify.ps1`: `fpsEditor` and `fps` builds succeeded, `Automation RunTests RIXE` 42/42 success (new: `RIXE.Audio.Choices`), `CompileAllBlueprints` 0 errors. The merged head is in the PR body.
 
 **Not run / not verified:** the screen and the indicator seen or used in a running game; sounds by ear; frame cost; Steam Deck resolutions; several clients. **Limits:** no assist sound (the game does not track assists); spec 76.3 comparison with the audio by a person not done.
