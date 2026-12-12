@@ -11,6 +11,8 @@ Aucun contenu payant n'est prévu : ni skins payants, ni cosmétiques payants, n
 
 > **English summary:** FRAYSHIFT is a free team-based arena FPS in development with Unreal Engine 5.8. Windows PC comes first. The current public download is an early non-commercial test build, not a finished game or alpha. The project is source-available under non-commercial terms, not OSI-approved open source.
 
+**Site du jeu : https://zouavi.github.io/FRAYSHIFT/**
+
 ## Télécharger et essayer le jeu
 
 **[Télécharger la version de test Windows — v0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2)**
