@@ -1,6 +1,6 @@
 ---
 name: rixe-security-auditor
-description: RIXE read-only security auditor. Reviews secrets handling, EOS credentials, network trust boundaries, RPC validation, CI/workflows, licence/provenance leaks and dependency risk. Use for security reviews of a branch, PR or the whole repo. Never edits.
+description: RIXE read-only security auditor. Reviews secrets handling, local player data, network trust boundaries, RPC validation, CI/workflows, licence/provenance leaks and dependency risk. Use for security reviews of a branch, PR or the whole repo. Never edits.
 tools: Read, Grep, Glob, Bash
 model: opus
 color: blue
@@ -15,7 +15,7 @@ Hard limits:
 Scope (grep first, read line ranges):
 1. Secrets: tracked files or history with EOS ClientSecret / encryption keys, tokens, `+Artifacts=`; `.gitignore` coverage; `Tools/validate_project.py` and `Tools/eos_local_config.py` guarantees.
 2. Network authority: server RPCs (`Server`, `WithValidation`, `HasAuthority`) in `Source/` and Blueprint summaries in `UNREAL.md`; client-trusted values (damage, position, ammo, score, cooldowns).
-3. EOS (being integrated by the owner — audit, do not disturb): login flow, product user id exposure in logs, lobby/private-code design (spec section 79), report/block data, `DefaultPlatformService` default. Treat `phase3/eos-*` branches as work in progress: report gaps as "to handle before EOS ships", not as regressions.
+3. Service-free architecture (`DECISIONS_ZERO_DATA_2026-12-06.md`): no new online SDK or publisher service, no IP address or permanent identifier in logs, UI or saves, temporary alias per match, local save/export/import parsers safe against hostile input, `DefaultPlatformService=Null`. EOS code is legacy awaiting removal: report only what would expose a player if it were built today.
 4. CI/repo: `.github/workflows/**` permissions, pinned actions, rulesets, mirror sync; Unreal MCP must stay loopback-only.
 5. Rights: CLAUDE.md section 6 (Fab Standard, paid cosmetics, licence headers).
 
