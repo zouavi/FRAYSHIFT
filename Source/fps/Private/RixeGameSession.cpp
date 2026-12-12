@@ -1,5 +1,6 @@
 // RIXE game session, see RixeGameSession.h.
 #include "RixeGameSession.h"
+#include "RixeModeration.h"
 #include "RixePrivateCodeSubsystem.h"
 
 #include "Engine/GameInstance.h"
@@ -15,4 +16,14 @@ FString ARixeGameSession::ApproveLogin(const FString& Options)
 	UGameInstance* GI = GetGameInstance();
 	URixePrivateCodeSubsystem* Codes = GI ? GI->GetSubsystem<URixePrivateCodeSubsystem>() : nullptr;
 	return Codes ? Codes->ApproveConnect(Options) : FString();
+}
+
+void ARixeGameSession::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+	UGameInstance* GI = GetGameInstance();
+	if (URixeModerationSubsystem* Moderation = GI ? GI->GetSubsystem<URixeModerationSubsystem>() : nullptr)
+	{
+		Moderation->HandlePostLogin(NewPlayer);
+	}
 }
