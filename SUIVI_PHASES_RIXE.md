@@ -2639,3 +2639,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence (code `f1ad504`, UE 5.8.4, Windows 10, one PC):** `Tools/verify.ps1`: build `fpsEditor` succeeded, `Automation RunTests RIXE` 27/27 success, `CompileAllBlueprints` 0 errors, 0 warnings. `Tools/net_moderation_test.py` (editor binary, listen host and loopback clients): kicked and banned players gone with their pawn (no pawn left without a controller), the bystander stays, a join from the banned address is removed at login, no script error: PASSED in two runs on the final code. A first run of the script timed out waiting for the host to listen (first start of this worktree, cause not established).
 
 **Not run / not verified:** packaged build; dedicated-server mode and its console commands; commands typed by hand in the chat box; `/joueurs` and `/unban` with players connected; two machines. The removed player only sees "connection to the host has been lost", not the reason.
+
+## 120. Atomic, versioned and conflict-safe local saves (12 December 2026)
+
+**Scope:** spec 012 phase 5 item 2. Phase 5 stays **Non vérifiée**.
+
+**Change (C++ only):** new `RixeSaveFile` (temporary file, flush, read-back, `MoveFileExW` replace: `IFileManager::Move` deleted the target first). Folder format marker `Saved/RixeLocal/Version.txt` (0 to 1: marker only); a newer format or a locked file makes the profile read-only. Damaged pseudonym/server files are kept aside and restored from `.bak`. A second game instance no longer loses changes (lists re-read before a change, career re-read, `.conflict-` copy). An import keeps `.before-import-` copies. A reset reports a profile folder it could not delete.
+
+**Evidence (code `39f06ee`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 29/29, `CompileAllBlueprints` 0 errors. Merged code `ec951f5`: see the PR body.
+
+**Not run / not verified:** packaged build, power loss on a real disk, two real game instances (tested with two subsystems in one process).
