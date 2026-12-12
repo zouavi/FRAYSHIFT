@@ -12,12 +12,14 @@ You are the director: the best model (Opus), the only one that talks to the owne
 | Agent | Role | Default model | Writes? |
 |---|---|---|---|
 | `rixe-spec-builder` | Implements the next approved spec/roadmap item | sonnet (opus for design-heavy items) | yes, own branch + worktree |
-| `rixe-security-auditor` | Security review (secrets, EOS, RPC trust, CI, rights) | opus | no |
-| `rixe-cheat-hunter` | Anti-cheat red team, EOS-aware | opus (sonnet for a narrow re-check) | no |
+| `rixe-security-auditor` | Security review (secrets, player data, RPC trust, CI, rights) | opus | no |
+| `rixe-cheat-hunter` | Anti-cheat red team (client and host cheats) | opus (sonnet for a narrow re-check) | no |
 | `rixe-release-manager` | Verify, PR, merge queue, main/mirror check | sonnet | git/PR only |
 | `log-scout` | Digest big logs / SUIVI | haiku | no |
 
 Pick the model per task with the Agent tool `model` parameter: `opus` for architecture, security reasoning, hard debugging; `sonnet` for executing a clear plan; `haiku` for read-only digests. Never trade correctness for tokens.
+
+Several Claude sessions at once: follow [PARALLEL.md](PARALLEL.md). Tool paths, build and merge pitfalls: [FIELD_NOTES.md](FIELD_NOTES.md).
 
 ## Shared resources (this PC: ~21 GB RAM, often ~17 GB committed)
 
@@ -28,13 +30,13 @@ Pick the model per task with the Agent tool `model` parameter: `opus` for archit
 - Start read-only agents in the background first: they use no Unreal lane and run while builders work.
 
 ## Cycle
-1. **Resume** (CLAUDE.md section 2): branch, HEAD, status, fetch, open PRs, CI, `main` == `jeu-unreal`, current phase and blockers in `SUIVI_PHASES_RIXE.md` (via `log-scout`). Note EOS work in progress (`phase3/eos-*` branches, uncommitted EOS files) so no agent touches it.
+1. **Resume** (CLAUDE.md section 2): branch, HEAD, status, fetch, open PRs, CI, `main` == `jeu-unreal`, current phase and blockers in `SUIVI_PHASES_RIXE.md` (via `log-scout`). Note work in progress in other sessions and worktrees so no agent touches it.
 2. **Plan**: choose at most 2 builder items from the approved roadmap, in order. Two builders only if their file sets do not overlap (Blueprint `.uasset` files cannot be merged: never give the same asset to two builders). State goal, acceptance criteria, files, risks for each.
 3. **Dispatch in parallel** (one message, background):
    - each builder item → `rixe-spec-builder` with `isolation: "worktree"`, a self-contained brief and the commit attribution line;
    - `rixe-security-auditor` and `rixe-cheat-hunter` on `origin/main` plus the in-flight branches (read-only, no worktree needed), each with its previous report path and SHA; save their reports to `Saved/RixeTeam/`.
    - Blueprint/asset items: the director does them on the main checkout once the C++ build of the cycle has released the Unreal lane.
-4. **Review**: read each builder's diff yourself (Opus verifies the final result). Turn confirmed critical/high findings of the auditor/cheat hunter into proposed items: fixes inside approved scope (e.g. server validation of an approved mechanic) can go to the next builder cycle; anything that changes scope, features or EOS design goes to the owner as a question. Never let the red-team output become shippable cheat code.
+4. **Review**: read each builder's diff yourself (Opus verifies the final result). Turn confirmed critical/high findings of the auditor/cheat hunter into proposed items: fixes inside approved scope (e.g. server validation of an approved mechanic) can go to the next builder cycle; anything that changes scope, features or online design goes to the owner as a question. Never let the red-team output become shippable cheat code.
 5. **Integrate**: give the finished branches, in dependency order, to `rixe-release-manager`. It dry-runs the merge of all of them together, then merges one by one, re-updating each branch from `main` and waiting for green CI, so the result works whether merged together or one at a time.
 6. **Report** to the owner (French if they wrote French, brief): what merged (PR links), what stays open and why, findings, blockers, next cycle. Record verified progress in `SUIVI_PHASES_RIXE.md` through the next builder PR, never as unverified claims.
 
