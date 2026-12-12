@@ -2733,3 +2733,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Change:** a `IInputProcessor` that watches clicks and confirm keys without consuming them. `Tools/verify.ps1` now builds the `fps` game target as well.
 **Evidence** (code `dd9eac5`, UE 5.8.4, one PC): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 38/38, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
 **Not verified:** the menu click sound with a real mouse.
+
+## 141. Chosen hit sounds and visual sound indicator (12 December 2026)
+
+**Scope:** spec 77 and spec 76. Phases stay **Non vérifiées**.
+
+**Change (C++ only):** `RixeSoundPrefs`, `RixeSoundPanel` (opened from the Audio tab of the pause menu), `RixeSoundIndicator`. Three original sounds per category (hit, head hit, elimination, damage taken) with preview, volume capped at the default, on/off and reset. Indicator: eight directions, three strengths, one shape per category, same range and wall muffling as the audio, never the player's own sounds; off by default. The `RixeSounds` save is in the export/import sections and in the full reset.
+
+@@EVIDENCE@@
+
+**Not run / not verified:** the screen and the indicator seen or used in a running game; sounds by ear; frame cost; Steam Deck resolutions; several clients. **Limits:** no assist sound (the game does not track assists); spec 76.3 comparison with the audio by a person not done.
