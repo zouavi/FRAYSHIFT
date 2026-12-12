@@ -98,6 +98,7 @@ def main() -> int:
     ap.add_argument("--time-limit", type=int, default=2, help="Seconds, for --case time (default 2)")
     ap.add_argument("--timeout", type=int, default=180, help="Seconds allowed for each step (default 180)")
     ap.add_argument("--tag", default="rules", help="Log file prefix")
+    ap.add_argument("--port", type=int, default=7791, help="Host port (default 7791)")
     ap.add_argument("--windowed", action="store_true", help="Render the client in a window (for screenshots)")
     args = ap.parse_args()
 
@@ -116,21 +117,21 @@ def main() -> int:
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
     if image in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}"], capture_output=True, text=True).stdout:
-        print(f"FAILED: another {image} is already running (it may hold port 7777); close it first", file=sys.stderr)
+        print(f"FAILED: another {image} is already running; wait for it to finish (one Unreal process at a time)", file=sys.stderr)
         return 2
     host_log, client_log = logs / f"{args.tag}_host.log", logs / f"{args.tag}_client.log"
     for old in (host_log, client_log):
         old.unlink(missing_ok=True)
 
     mode = [] if args.build else ["-game"]
-    host_args = [*launch, f"{MAP}?listen", *mode, "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
+    host_args = [*launch, f"{MAP}?listen", *mode, f"-port={args.port}", "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
     if args.case == "time":
         host_args += [OVERRIDE.format("ScoreLimit", 1000), OVERRIDE.format("TimeLimit", args.time_limit)]
     elif args.case == "score":
         host_args += [OVERRIDE.format("ScoreLimit", args.score_limit), LOG_EVERY]
     client_view = (["-windowed", "-ResX=960", "-ResY=540", "-WinX=40", "-WinY=40"] if args.windowed
                    else ["-nullrhi"])
-    client_args = [*launch, "127.0.0.1", *mode, *client_view, "-nosound", "-unattended", f"-log={client_log.name}"]
+    client_args = [*launch, f"127.0.0.1:{args.port}", *mode, *client_view, "-nosound", "-unattended", f"-log={client_log.name}"]
     if args.case == "score":
         client_args.append(LOG_EVERY)
 
