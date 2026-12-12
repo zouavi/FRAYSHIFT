@@ -1,6 +1,7 @@
 // RIXE phase 3 (private path): connection codes (RixeConnectCode.h) and the legacy EOS lobby codes.
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeGameSession.h"
+#include "RixeModeration.h"
 #include "RixeEpicAccountSubsystem.h"
 #include "RixeInviteSubsystem.h"
 #include "RixeLocalProfileSubsystem.h"
@@ -1189,6 +1190,10 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 		JoinWithCode(FString::Join(TArrayView<const FString>(Parts).RightChop(1), TEXT("")), PC && PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString());
 		OutNote = bJoinBusy ? TEXT("Recherche du code...") : LastMessage;
 		return true;
+	}
+	if (URixeModerationSubsystem* Moderation = GetGameInstance()->GetSubsystem<URixeModerationSubsystem>(); Moderation && Moderation->HandleChatCommand(Msg, OutNote))
+	{
+		return true;	// /joueurs, /kick, /ban, /unban: host only
 	}
 	// Invitations (/inviter, /accepter, /refuser) and the optional Epic account commands (/epic, /amis,
 	// /rejoindre, /presence) share the same chat entry point.
