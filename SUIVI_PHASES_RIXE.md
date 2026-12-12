@@ -2606,6 +2606,20 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not verified:** packaged build with the benchmark (not rebuilt for this change); other GPUs; CPU/GPU split indicators (not exposed). The test uses a still view, not a scripted camera path: short measure, shown as such to the player.
 
+## 105. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
+
+**Scope:** owner request of 11 Dec 2026 ("crée les armes dites dans le GitHub, maximum 10, avec Blender"): spec 71.3 first series (8) plus the first two of the next series. Gameplay references only (spec 71.1); every design and name is original RIXE. Sheet: `docs/ARSENAL_SERIE1.md`.
+
+**Change:** `Tools/rixe_blender_weapons.py` (Blender 5.3.1, headless) builds VEX-3, KORA, BASTION, DUET, KESTREL, ORMEAU, CARREAU, FLAMBERGE, MOUCHE, VAPEUR from named parts (moving parts separate in the `.blend`), UVs, bevels, weighted normals, `SOCKET_Muzzle/Sight/Under`; `Tools/rixe_import_weapons.py` imports them headless to `/Game/Rixe/Weapons/Meshes/Series1/SM_Wpn_<ID>` with the `SM_Wpn_AR` material slots and a box collision. 10 new `.uasset`, manifest entries `RIXE_CANDIDATE_UNVERIFIED`.
+
+**Tested (code `7720174` + this branch, UE 5.8, one PC):** import log: 10 meshes, 3,468 to 10,698 triangles, muzzle socket at +Y (same axes as `SM_Wpn_AR`), slots BodyMat/DetailMat/AccentMat set. Blender previews and one editor screenshot of the ten meshes checked by eye.
+
+**Not run / not verified:** no gameplay: reference stats are not documented (spec 71.1 forbids inventing them), so no weapon Blueprint, loadout entry or balance value exists; no PBR textures, rigging, animations or LODs; no first-person or in-build test; spec 71.4 single-prototype step replaced by the owner's request for up to ten.
+
+**Next verifiable action:** owner picks the prototype to finish first; document its reference stats; create its `BP_Rixe_*` and test in PIE.
+
+**Handoff, DUET made playable (11 Dec 2026, branch `claude/creation-armes-github-a31cd3`, PR 212):** owner chose DUET first and asked for exact reference stats, textures and animations. Reference sheet and owner decisions (damage bands, hyperburst, head 1.2, qualitative recoil, reload 2.39 / 3.12 s) are in `docs/ARSENAL_SERIE1.md`. Weapon data today lives on `BP_ShooterWeaponBase` CDO fields (`RixeDamage`, `RixeRange`, `RixeMinDmgMul`, `RixeHeadMul`, `Refire Rate`, `Mag Size`, `RixeReloadTime`, `RixeAdsTime`, `RixeMoveMul`, `RixeSpreadDeg`, `Firing Recoil`, `RixeVisualMesh`...); player `Max HP` = 100. Not started: C++ damage-band/hyperburst helpers spliced into the weapon/projectile graphs, `BP_Rixe_DUET`, PBR textures, rig and animations, PIE and multi-client tests.
+
 ## 106. Chosen pseudonym, favourite servers, complete encrypted export (12 December 2026)
 
 **Scope:** spec 012 phase 3 item 1 (chosen pseudonym), phase 4 item 3 (servers added by hand and kept locally), phase 5 item 3 (complete export/import: blocks and settings were missing). Owner request of 12 Dec 2026: advance on the phases. Phases 3-5 stay **Non vérifiées**. (105 is claimed by PRs #212 and #222.)
