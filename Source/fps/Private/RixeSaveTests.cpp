@@ -244,6 +244,7 @@ bool FRixeSaveConflictTest::RunTest(const FString& Parameters)
 	TArray<FString> Kept;
 	IFileManager::Get().FindFiles(Kept, *FPaths::Combine(Dir, TEXT("Career.before-import-*.txt")), true, false);
 	TestTrue(TEXT("newer progression kept"), Kept.Num() == 1 && Read(FPaths::Combine(Dir, Kept[0])).Contains(TEXT("xp\t100")));
+	Kept.Reset();	// FindFiles appends
 	IFileManager::Get().FindFiles(Kept, *FPaths::Combine(Dir, TEXT("Friends.before-import-*.txt")), true, false);
 	TestTrue(TEXT("replaced friends kept"), Kept.Num() == 1 && Read(FPaths::Combine(Dir, Kept[0])).Contains(TEXT("Bob")));
 	TestEqual(TEXT("same identity: no identity copy"), Count(Dir, TEXT("Profile.before-import-*.txt")), 0);
