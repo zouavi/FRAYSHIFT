@@ -1,6 +1,6 @@
 # FRAYSHIFT — protection des branches GitHub
 
-**Dernière vérification : 5 décembre 2026.** L'API du dépôt confirme que les deux branches principales sont protégées et que les trois rulesets sont actifs.
+**Dernière vérification : 12 décembre 2026.** L'API du dépôt confirme que les deux branches principales sont protégées et que les trois rulesets sont actifs.
 
 ## État actuel
 
@@ -18,7 +18,7 @@ Rulesets actifs vérifiés dans GitHub :
 
 Têtes de branches au moment du contrôle :
 
-- main : 15a9d19d609f1adf5832029cd29ef8c3594972fe
+- main : 997981b103e41796ba2e4ea5d41c1e8b5f0ab5ba
 - jeu-unreal : même SHA ; miroir synchronisé
 
 ## Règles de la branche main
@@ -37,9 +37,18 @@ jeu-unreal n'est pas une branche de développement. Le workflow sync-mirror.yml 
 
 Ne pas ajouter d'obligation de pull request à cette branche sans repenser et tester les autorisations spécifiques permettant au workflow de la mettre à jour.
 
-## Paramètres de sécurité non vérifiés
+## Paramètres de sécurité
 
-L'intégration GitHub disponible ne permet pas de confirmer l'état de Secret Scanning, Push Protection, Dependabot alerts ou Private vulnerability reporting. Cela signifie **non vérifié**, et non désactivé. Contrôler ces options dans GitHub : **Settings → Code security and analysis**.
+État lu par l'API GitHub le 12 décembre 2026 (**Settings → Code security and analysis**) :
+
+| Option | État |
+|---|---|
+| Secret scanning | Activé |
+| Push protection | Activée |
+| Alertes et mises à jour de sécurité Dependabot | Activées |
+| Private vulnerability reporting | Activé |
+| CodeQL (configuration par défaut : Actions, C/C++, C#, Python) | Activé |
+| Motifs hors fournisseurs et vérification de validité des secrets | Désactivés |
 
 ## Contrôles après modification des règles
 
