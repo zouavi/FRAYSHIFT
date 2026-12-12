@@ -1,5 +1,6 @@
 // RIXE phase 5 (spec 18, "Progression locale"): feeds the local career save with simple personal statistics.
-// Everything stays on this PC (Career.txt); nothing is sent anywhere. Statistics, not rewards: no XP or unlock rule.
+// Everything stays on this PC (Career.txt); nothing is sent anywhere. XP and levels use the values the owner approved on
+// 12 December 2026 (SUIVI 124). No unlock, challenge or reward depends on them.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -7,10 +8,11 @@
 #include "Containers/Ticker.h"
 #include "RixeCareerStats.generated.h"
 
-class URixeLocalProfileSubsystem;
 class APawn;
 
-/** Counter names written to the career save. */
+class URixeLocalProfileSubsystem;
+
+/** Counter names written to the career save, and what they are worth. */
 namespace RixeCareerCounters
 {
 	extern const TCHAR* const MatchesPlayed;	// matches that ended while this player was in them
@@ -19,6 +21,19 @@ namespace RixeCareerCounters
 	extern const TCHAR* const Draws;
 	extern const TCHAR* const Deaths;			// deaths of this player's own pawn
 	extern const TCHAR* const Kills;			// eliminations credited to this player by the server (ARixePlayerState::RixeKills)
+	extern const TCHAR* const Xp;				// experience, stored so that a later change of values never takes any back
+
+	constexpr int64 XpPerKill = 10;
+	constexpr int64 XpPerMatch = 100;	// a finished match
+	constexpr int64 XpWinBonus = 50;	// added to a won match
+	constexpr int64 XpPerLevel = 1000;
+
+	/** XP earned by one increment of Counter (0 for the others). */
+	FPS_API int64 XpFor(const FString& Counter);
+	/** Level 1 at 0 XP, one more every XpPerLevel. */
+	FPS_API int64 Level(int64 TotalXp);
+	/** Adds each entry once to the career of Profile, with the XP it is worth. */
+	FPS_API void Record(URixeLocalProfileSubsystem& Profile, const TArray<FString>& Entries);
 }
 
 /**
