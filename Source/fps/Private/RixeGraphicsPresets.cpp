@@ -839,9 +839,31 @@ struct URixeGraphicsSubsystem::FBenchRun
 	TArray<double> Frames;
 	FRixeBenchmarkReport Report;
 	FTSTicker::FDelegateHandle Ticker;
-	// Frame limit and vertical sync, put back exactly as they were (same value, same priority).
-	struct FSavedCVar { IConsoleVariable* CVar = nullptr; FString Value; EConsoleVariableFlags SetBy = ECVF_SetByConstructor; };
+	// Frame limit and vertical sync, lifted while measuring and put back afterwards.
+	struct FSavedCVar { IConsoleVariable* CVar = nullptr; FString Value; };
 	TArray<FSavedCVar> Saved;
+
+	// At the priority the variable already has, so the write is always accepted.
+	static void Set(IConsoleVariable* CVar, const TCHAR* Value)
+	{
+		CVar->Set(Value, static_cast<EConsoleVariableFlags>(CVar->GetFlags() & ECVF_SetByMask));
+	}
+
+	// To call after every ApplyToEngine: UGameUserSettings writes the player's limit and vsync back each time.
+	void Uncap() const
+	{
+		for (const FSavedCVar& S : Saved)
+		{
+			Set(S.CVar, TEXT("0"));
+		}
+	}
+	void Restore() const
+	{
+		for (const FSavedCVar& S : Saved)
+		{
+			Set(S.CVar, *S.Value);
+		}
+	}
 };
 
 void URixeGraphicsSubsystem::Deinitialize()
@@ -849,10 +871,7 @@ void URixeGraphicsSubsystem::Deinitialize()
 	if (Bench.IsValid())
 	{
 		FTSTicker::GetCoreTicker().RemoveTicker(Bench->Ticker);
-		for (const FBenchRun::FSavedCVar& S : Bench->Saved)
-		{
-			S.CVar->Set(*S.Value, S.SetBy);
-		}
+		Bench->Restore();
 		Bench.Reset();
 	}
 	CloseGraphicsPanel();
@@ -968,8 +987,6 @@ bool URixeGraphicsSubsystem::StartBenchmark(float SecondsPerPreset)
 			FBenchRun::FSavedCVar& S = Bench->Saved.AddDefaulted_GetRef();
 			S.CVar = CVar;
 			S.Value = CVar->GetString();
-			S.SetBy = static_cast<EConsoleVariableFlags>(CVar->GetFlags() & ECVF_SetByMask);
-			CVar->Set(TEXT("0"), S.SetBy);
 		}
 	}
 	UE_LOG(LogRixeGraphics, Log, TEXT("Benchmark started: %s, %dx%d, %.0f s per preset."), *Bench->Report.Scene, Bench->Report.ResX, Bench->Report.ResY, Bench->Seconds);
@@ -978,6 +995,7 @@ bool URixeGraphicsSubsystem::StartBenchmark(float SecondsPerPreset)
 	FRixeGraphicsCaps BenchCaps = FRixeGraphicsCaps::Detect();
 	TArray<FRixeGraphicsFallback> Ignored;
 	ApplyToEngine(FRixeGraphicsRules::Resolve(FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::UltraPerformance), BenchCaps, Ignored), false);
+	Bench->Uncap();
 	return true;
 }
 
@@ -1011,6 +1029,7 @@ bool URixeGraphicsSubsystem::TickBenchmark(float Delta)
 	Bench->StepStart = FPlatformTime::Seconds();
 	TArray<FRixeGraphicsFallback> Ignored;
 	ApplyToEngine(FRixeGraphicsRules::Resolve(FRixeGraphicsRules::PresetValues(static_cast<ERixeGraphicsPreset>(Bench->Step)), FRixeGraphicsCaps::Detect(), Ignored), false);
+	Bench->Uncap();
 	return true;
 }
 
@@ -1028,10 +1047,7 @@ void URixeGraphicsSubsystem::FinishBenchmark(bool bCompleted)
 	const TSharedPtr<FBenchRun> Run = Bench;
 	Bench.Reset();
 	FTSTicker::GetCoreTicker().RemoveTicker(Run->Ticker);
-	for (const FBenchRun::FSavedCVar& S : Run->Saved)
-	{
-		S.CVar->Set(*S.Value, S.SetBy);
-	}
+	Run->Restore();
 	if (bCompleted)
 	{
 		State.AddBenchmark(Run->Report);
@@ -1157,6 +1173,13 @@ void URixeGraphicsSubsystem::ResetToFirstInstall()
 {
 	CancelBenchmark();
 	State.ResetToDefault();
+	ApplyAndSave();
+}
+
+void URixeGraphicsSubsystem::ReloadFromDisk()
+{
+	CancelBenchmark();
+	State.Load(StatePath());
 	ApplyAndSave();
 }
 

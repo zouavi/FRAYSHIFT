@@ -1,6 +1,13 @@
 // RIXE zero-data profile (decision of 6 December 2026, DECISIONS_ZERO_DATA_2026-12-06.md).
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeSaveFile.h"
 #include "RixeSecureExport.h"
+#include "RixeConnectCode.h"
+
+#include "Dom/JsonObject.h"
+#include "Misc/Base64.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
@@ -25,22 +32,81 @@ namespace
 {
 	constexpr int32 MaxNameLength = 20;
 	constexpr int32 MaxFriends = 200;
+	constexpr int32 MaxServers = 50;
+	constexpr int32 MaxSectionBytes = 64 * 1024;
 
-	// Writes to a temporary file, then replaces the target, so a crash cannot leave a half-written file.
-	bool SaveTextAtomic(const FString& Text, const FString& Path)
+	// File sections of an export code, "@<key>:<bytes>=<base64>". Settings ones travel in encrypted codes only.
+	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages") };
+	bool IsSettingsSection(const FString& Key) { return Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages"); }
+
+	// A save game starts with "GVAS"; graphics.json is one JSON object. Text files are cleaned by their own loaders.
+	bool IsUsableSection(const FString& Key, const TArray<uint8>& Bytes)
 	{
-		const FString TempPath = Path + TEXT(".tmp");
-		if (!FFileHelper::SaveStringToFile(Text, *TempPath))
+		if (Key == TEXT("viseur") || Key == TEXT("reglages"))
+		{
+			return Bytes.Num() > 4 && FMemory::Memcmp(Bytes.GetData(), "GVAS", 4) == 0;
+		}
+		if (Key == TEXT("graphismes"))
+		{
+			FString Text;
+			FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
+			TSharedPtr<FJsonObject> Object;
+			return FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Object) && Object.IsValid();
+		}
+		return true;
+	}
+
+	const TCHAR* const FormatFile = TEXT("Version.txt");
+	const TCHAR* const FormatHeader = TEXT("RIXE-SAVE ");
+	const TCHAR* const ReadOnlyNote = TEXT("Profil en lecture seule : ces données viennent d'une version plus récente du jeu, ou un fichier est verrouillé. Rien n'a été changé.");
+
+	// Favourite servers file: "<address><TAB><name>" per line. Same contract as ReadFriendsFile.
+	bool ReadServersFile(const FString& Path, TArray<TPair<FString, FString>>& Out, bool& bOutBad, TFunctionRef<FString(const FString&)> Clean)
+	{
+		Out.Reset();
+		bOutBad = false;
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *Path))
 		{
 			return false;
 		}
-		return IFileManager::Get().Move(*Path, *TempPath, true, true);
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines);
+		for (const FString& Line : Lines)
+		{
+			FString Address, Name;
+			uint32 Ip = 0;
+			uint16 Port = 0;
+			if (!Line.Split(TEXT("\t"), &Address, &Name) || !RixeConnect::ParseEndpoint(Address, 7777, Ip, Port) || Clean(Name).IsEmpty())
+			{
+				bOutBad = true;
+			}
+			else if (Out.Num() < MaxServers)
+			{
+				Out.Emplace(Clean(Name), Address.TrimStartAndEnd());
+			}
+		}
+		return true;
 	}
 }
 
 FString URixeLocalProfileSubsystem::ProfileDir() const
 {
-	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"));
+	return FPaths::Combine(SavedRoot(), TEXT("RixeLocal"));
+}
+
+void URixeLocalProfileSubsystem::WriteFormatMarker() const
+{
+	RixeSaveFile::WriteText(FPaths::Combine(ProfileDir(), FormatFile), FString::Printf(TEXT("%s%d\n"), FormatHeader, ProfileFormat));
+}
+
+bool URixeLocalProfileSubsystem::CanChange(FString& OutNote) const
+{
+	if (bReadOnly)
+	{
+		OutNote = ReadOnlyNote;
+	}
+	return !bReadOnly;
 }
 
 FString URixeLocalProfileSubsystem::CleanName(const FString& Name)
@@ -153,7 +219,30 @@ void URixeLocalProfileSubsystem::Load()
 {
 	LocalId.Empty();
 	Friends.Reset();
+	bReadOnly = false;
 	const FString Dir = ProfileDir();
+
+	// Format of the folder: a newer game may have written files this one does not understand.
+	const FString MarkerPath = FPaths::Combine(Dir, FormatFile);
+	int32 Format = 0;
+	if (IFileManager::Get().FileExists(*MarkerPath))
+	{
+		FString Marker;
+		if (!FFileHelper::LoadFileToString(Marker, *MarkerPath))
+		{
+			bReadOnly = true;
+		}
+		else if (Marker.StartsWith(FormatHeader, ESearchCase::CaseSensitive) && Marker.Mid(FCString::Strlen(FormatHeader)).TrimStartAndEnd().IsNumeric())
+		{
+			Format = FCString::Atoi(*Marker.Mid(FCString::Strlen(FormatHeader)));
+			bReadOnly = Format > ProfileFormat;
+		}
+		else if (RixeLocalFiles::SetAsideDamaged(MarkerPath, true).IsEmpty())
+		{
+			bReadOnly = true;
+		}
+	}
+
 	BackupFolder.Empty();
 	if (FFileHelper::LoadFileToString(BackupFolder, *FPaths::Combine(Dir, TEXT("BackupFolder.txt"))))
 	{
@@ -168,9 +257,11 @@ void URixeLocalProfileSubsystem::Load()
 	const bool bProfileExists = IFileManager::Get().FileExists(*ProfilePath);
 	if (!ReadProfileId(ProfilePath, LocalId))
 	{
-		if (bProfileExists)
+		if (bProfileExists && !bReadOnly)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: Profile.txt is damaged, kept as %s"), *RixeLocalFiles::SetAsideDamaged(ProfilePath, true));
+			const FString Kept = RixeLocalFiles::SetAsideDamaged(ProfilePath, true);
+			UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: Profile.txt is damaged, kept as %s"), *Kept);
+			bReadOnly = Kept.IsEmpty();
 		}
 		if (ReadProfileId(FPaths::Combine(Dir, TEXT("Profile.bak")), LocalId))
 		{
@@ -181,10 +272,16 @@ void URixeLocalProfileSubsystem::Load()
 
 	const bool bFriendsExist = IFileManager::Get().FileExists(*FriendsPath);
 	bool bFriendsBad = false;
-	ReadFriendsFile(FriendsPath, Friends, bFriendsBad);
-	if (bFriendsExist && bFriendsBad)
+	const bool bFriendsRead = ReadFriendsFile(FriendsPath, Friends, bFriendsBad);
+	if (bFriendsExist && !bFriendsRead)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: Friends.txt has damaged lines, copy kept as %s"), *RixeLocalFiles::SetAsideDamaged(FriendsPath, false));
+		bReadOnly = true;	// locked: never replace it with an empty list
+	}
+	if (bFriendsExist && bFriendsBad && !bReadOnly)
+	{
+		const FString Kept = RixeLocalFiles::SetAsideDamaged(FriendsPath, false);
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: Friends.txt has damaged lines, copy kept as %s"), *Kept);
+		bReadOnly = Kept.IsEmpty();
 		bRewrite = true;
 	}
 	if (!bFriendsExist || (bFriendsBad && Friends.Num() == 0))
@@ -199,11 +296,13 @@ void URixeLocalProfileSubsystem::Load()
 		}
 	}
 
-	const FRixeCareerSave::ELoadResult CareerResult = Career.Load(Dir);
+	const FRixeCareerSave::ELoadResult CareerResult = Career.Load(Dir, !bReadOnly);
 	if (CareerResult != FRixeCareerSave::ELoadResult::Loaded && CareerResult != FRixeCareerSave::ELoadResult::NewCareer)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: career save state %d (1 = recovered from backup, 2 = damaged and started empty, 3 = newer version, read-only)"), (int32)CareerResult - 1);
 	}
+
+	LoadExtras();
 
 	if (LocalId.IsEmpty())
 	{
@@ -213,10 +312,40 @@ void URixeLocalProfileSubsystem::Load()
 	{
 		Save();
 	}
+	// Migration 0 -> 1: the files are unchanged, only the marker is added.
+	if (!bReadOnly && Format < ProfileFormat)
+	{
+		WriteFormatMarker();
+	}
+}
+
+void URixeLocalProfileSubsystem::RefreshFromDisk()
+{
+	if (bReadOnly)
+	{
+		return;
+	}
+	const FString Dir = ProfileDir();
+	FString Id;
+	if (ReadProfileId(FPaths::Combine(Dir, TEXT("Profile.txt")), Id))
+	{
+		LocalId = Id;
+	}
+	TArray<FFriend> OnDisk;
+	bool bBad = false;
+	if (ReadFriendsFile(FPaths::Combine(Dir, TEXT("Friends.txt")), OnDisk, bBad) && !bBad)
+	{
+		Friends = MoveTemp(OnDisk);
+	}
+	LoadExtras();
 }
 
 void URixeLocalProfileSubsystem::Save() const
 {
+	if (bReadOnly)
+	{
+		return;
+	}
 	const FString Dir = ProfileDir();
 	IFileManager::Get().MakeDirectory(*Dir, true);
 	const FString ProfilePath = FPaths::Combine(Dir, TEXT("Profile.txt"));
@@ -226,16 +355,16 @@ void URixeLocalProfileSubsystem::Save() const
 	FString OldId;
 	if (ReadProfileId(ProfilePath, OldId))
 	{
-		IFileManager::Get().Copy(*FPaths::Combine(Dir, TEXT("Profile.bak")), *ProfilePath, true, true);
+		RixeSaveFile::Copy(FPaths::Combine(Dir, TEXT("Profile.bak")), ProfilePath);
 	}
 	TArray<FFriend> OldFriends;
 	bool bOldBad = false;
 	if (ReadFriendsFile(FriendsPath, OldFriends, bOldBad) && !bOldBad)
 	{
-		IFileManager::Get().Copy(*FPaths::Combine(Dir, TEXT("Friends.bak")), *FriendsPath, true, true);
+		RixeSaveFile::Copy(FPaths::Combine(Dir, TEXT("Friends.bak")), FriendsPath);
 	}
 
-	if (!SaveTextAtomic(LocalId, ProfilePath))
+	if (!RixeSaveFile::WriteText(ProfilePath, LocalId))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Profile.txt"));
 	}
@@ -245,7 +374,7 @@ void URixeLocalProfileSubsystem::Save() const
 	{
 		FriendsText += F.Id + TEXT("\t") + F.Name + TEXT("\n");
 	}
-	if (!SaveTextAtomic(FriendsText, FriendsPath))
+	if (!RixeSaveFile::WriteText(FriendsPath, FriendsText))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Friends.txt"));
 	}
@@ -263,7 +392,7 @@ FString URixeLocalProfileSubsystem::GetLocalId() const
 
 FString URixeLocalProfileSubsystem::MakeFriendCode(const FString& DisplayName) const
 {
-	FString Name = CleanName(DisplayName);
+	FString Name = Pseudonym.IsEmpty() ? CleanName(DisplayName) : Pseudonym;
 	if (Name.IsEmpty())
 	{
 		Name = TEXT("Joueur");
@@ -286,6 +415,11 @@ bool URixeLocalProfileSubsystem::AddFriendFromCode(const FString& Code, FString&
 
 bool URixeLocalProfileSubsystem::AddFriend(const FString& DisplayName, const FString& FriendId, FString& OutNote)
 {
+	if (!CanChange(OutNote))
+	{
+		return false;
+	}
+	RefreshFromDisk();
 	FString Id;
 	if (!NormalizeId(FriendId, Id))
 	{
@@ -326,6 +460,11 @@ bool URixeLocalProfileSubsystem::AddFriend(const FString& DisplayName, const FSt
 
 bool URixeLocalProfileSubsystem::RemoveFriend(const FString& NameOrId)
 {
+	if (bReadOnly)
+	{
+		return false;
+	}
+	RefreshFromDisk();
 	FString Id;
 	const bool bIsId = NormalizeId(NameOrId, Id);
 	const FString Name = CleanName(NameOrId);
@@ -378,7 +517,212 @@ TArray<FString> URixeLocalProfileSubsystem::GetFriendNames() const
 	return Names;
 }
 
+void URixeLocalProfileSubsystem::LoadExtras()
+{
+	Pseudonym.Empty();
+	Servers.Reset();
+	const FString Dir = ProfileDir();
+
+	// Both files: a damaged one is kept aside, then the previous valid version (<name>.bak) is tried.
+	auto KeepDamaged = [this](const FString& Path, bool bMove)
+	{
+		if (!bReadOnly && RixeLocalFiles::SetAsideDamaged(Path, bMove).IsEmpty())
+		{
+			bReadOnly = true;
+		}
+	};
+
+	const FString NamePath = FPaths::Combine(Dir, TEXT("Pseudonym.txt"));
+	FString Name;
+	const bool bNameExists = IFileManager::Get().FileExists(*NamePath);
+	if (FFileHelper::LoadFileToString(Name, *NamePath))
+	{
+		Pseudonym = CleanName(Name);
+	}
+	if (Pseudonym.IsEmpty())
+	{
+		if (bNameExists)
+		{
+			KeepDamaged(NamePath, true);
+		}
+		if (FFileHelper::LoadFileToString(Name, *FPaths::Combine(Dir, TEXT("Pseudonym.bak"))) && !CleanName(Name).IsEmpty())
+		{
+			Pseudonym = CleanName(Name);
+			if (!bReadOnly)
+			{
+				RixeSaveFile::WriteText(NamePath, Pseudonym);
+			}
+		}
+	}
+
+	auto Clean = [](const FString& Raw) { return CleanName(Raw); };
+	const FString ServersPath = FPaths::Combine(Dir, TEXT("Servers.txt"));
+	const bool bServersExist = IFileManager::Get().FileExists(*ServersPath);
+	bool bBad = false;
+	const bool bRead = ReadServersFile(ServersPath, Servers, bBad, Clean);
+	if (bServersExist && !bRead)
+	{
+		bReadOnly = true;
+	}
+	else if (bBad)
+	{
+		KeepDamaged(ServersPath, false);
+	}
+	if (!bServersExist || (bBad && Servers.Num() == 0))
+	{
+		TArray<TPair<FString, FString>> FromBackup;
+		bool bBackupBad = false;
+		if (ReadServersFile(FPaths::Combine(Dir, TEXT("Servers.bak")), FromBackup, bBackupBad, Clean) && !bBackupBad && FromBackup.Num() > 0)
+		{
+			Servers = MoveTemp(FromBackup);
+			SaveServers();
+		}
+	}
+}
+
+bool URixeLocalProfileSubsystem::SetPseudonym(const FString& Name, FString& OutNote)
+{
+	if (!CanChange(OutNote))
+	{
+		return false;
+	}
+	const FString Clean = CleanName(Name);
+	if (Clean.IsEmpty())
+	{
+		OutNote = TEXT("Pseudonyme vide ou inutilisable.");
+		return false;
+	}
+	const FString Path = FPaths::Combine(ProfileDir(), TEXT("Pseudonym.txt"));
+	FString Old;
+	if (FFileHelper::LoadFileToString(Old, *Path) && !CleanName(Old).IsEmpty())
+	{
+		RixeSaveFile::Copy(FPaths::Combine(ProfileDir(), TEXT("Pseudonym.bak")), Path);
+	}
+	if (!RixeSaveFile::WriteText(Path, Clean))
+	{
+		OutNote = TEXT("Pseudonyme non enregistré (écriture impossible).");
+		return false;
+	}
+	Pseudonym = Clean;
+	OutNote = FString::Printf(TEXT("Pseudonyme enregistré : %s"), *Clean);
+	return true;
+}
+
+void URixeLocalProfileSubsystem::SaveServers() const
+{
+	if (bReadOnly)
+	{
+		return;
+	}
+	const FString Path = FPaths::Combine(ProfileDir(), TEXT("Servers.txt"));
+	TArray<TPair<FString, FString>> Old;
+	bool bBad = false;
+	if (ReadServersFile(Path, Old, bBad, [](const FString& Raw) { return CleanName(Raw); }) && !bBad)
+	{
+		RixeSaveFile::Copy(FPaths::Combine(ProfileDir(), TEXT("Servers.bak")), Path);
+	}
+	FString Text;
+	for (const TPair<FString, FString>& S : Servers)
+	{
+		Text += S.Value + TEXT("\t") + S.Key + TEXT("\n");
+	}
+	if (!RixeSaveFile::WriteText(Path, Text))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Servers.txt"));
+	}
+}
+
+bool URixeLocalProfileSubsystem::AddServer(const FString& Name, const FString& Address, FString& OutNote)
+{
+	if (!CanChange(OutNote))
+	{
+		return false;
+	}
+	RefreshFromDisk();
+	const FString Clean = CleanName(Name);
+	uint32 Ip = 0;
+	uint16 Port = 0;
+	if (Clean.IsEmpty())
+	{
+		OutNote = TEXT("Donnez un nom à ce serveur.");
+		return false;
+	}
+	if (!RixeConnect::ParseEndpoint(Address, 7777, Ip, Port))
+	{
+		OutNote = TEXT("Adresse invalide : attendu par exemple 203.0.113.5 ou 203.0.113.5:7777.");
+		return false;
+	}
+	const FString Endpoint = FString::Printf(TEXT("%u.%u.%u.%u:%u"), Ip >> 24, (Ip >> 16) & 255, (Ip >> 8) & 255, Ip & 255, (uint32)Port);
+	if (TPair<FString, FString>* Known = Servers.FindByPredicate([&Clean](const TPair<FString, FString>& S) { return S.Key.Equals(Clean, ESearchCase::IgnoreCase); }))
+	{
+		Known->Value = Endpoint;
+	}
+	else if (Servers.Num() >= MaxServers)
+	{
+		OutNote = TEXT("Liste de serveurs pleine.");
+		return false;
+	}
+	else
+	{
+		Servers.Emplace(Clean, Endpoint);
+	}
+	SaveServers();
+	OutNote = FString::Printf(TEXT("Serveur enregistré : %s"), *Clean);
+	return true;
+}
+
+bool URixeLocalProfileSubsystem::RemoveServer(const FString& Name)
+{
+	if (bReadOnly)
+	{
+		return false;
+	}
+	RefreshFromDisk();
+	const int32 Removed = Servers.RemoveAll([&Name](const TPair<FString, FString>& S) { return S.Key.Equals(Name.TrimStartAndEnd(), ESearchCase::IgnoreCase); });
+	if (Removed > 0)
+	{
+		SaveServers();
+	}
+	return Removed > 0;
+}
+
+bool URixeLocalProfileSubsystem::JoinServer(const FString& Name, FString& OutNote)
+{
+	const TPair<FString, FString>* Server = Servers.FindByPredicate([&Name](const TPair<FString, FString>& S) { return S.Key.Equals(Name.TrimStartAndEnd(), ESearchCase::IgnoreCase); });
+	if (!Server)
+	{
+		OutNote = TEXT("Serveur inconnu.");
+		return false;
+	}
+	APlayerController* PC = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
+	if (!PC)
+	{
+		OutNote = TEXT("Impossible de rejoindre pour le moment.");
+		return false;
+	}
+	OutNote = TEXT("Connexion au serveur...");
+	PC->ClientTravel(Server->Value + TEXT("?Name=") + MakeMatchAlias(), TRAVEL_Absolute);
+	return true;
+}
+
+FString URixeLocalProfileSubsystem::ExportFilePath(const FString& Key) const
+{
+	// RixeLocal files live in ProfileDir; the others under SavedRoot, which the tests replace.
+	if (Key == TEXT("pseudo")) { return FPaths::Combine(ProfileDir(), TEXT("Pseudonym.txt")); }
+	if (Key == TEXT("serveurs")) { return FPaths::Combine(ProfileDir(), TEXT("Servers.txt")); }
+	if (Key == TEXT("graphismes")) { return FPaths::Combine(ProfileDir(), TEXT("graphics.json")); }
+	if (Key == TEXT("blocages")) { return FPaths::Combine(SavedRoot(), TEXT("RixeSafety"), TEXT("Blocked.txt")); }
+	if (Key == TEXT("viseur")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeCrosshair.sav")); }
+	if (Key == TEXT("reglages")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeReglages.sav")); }
+	return FString();
+}
+
 FString URixeLocalProfileSubsystem::ExportCode() const
+{
+	return BuildExport(false);
+}
+
+FString URixeLocalProfileSubsystem::BuildExport(bool bWithSettings) const
 {
 	FString Out = TEXT("RIXE1;") + LocalId;
 	for (const FFriend& F : Friends)
@@ -391,10 +735,25 @@ FString URixeLocalProfileSubsystem::ExportCode() const
 	{
 		Out += FString::Printf(TEXT(";#%s=%lld"), *N, Career.Get(N));
 	}
+	for (const TCHAR* Key : SectionKeys)
+	{
+		TArray<uint8> Bytes;
+		const FString Path = ExportFilePath(Key);
+		if ((bWithSettings || !IsSettingsSection(Key)) && IFileManager::Get().FileExists(*Path)
+			&& FFileHelper::LoadFileToArray(Bytes, *Path) && Bytes.Num() > 0 && Bytes.Num() <= MaxSectionBytes)
+		{
+			Out += FString::Printf(TEXT(";@%s:%d=%s"), Key, Bytes.Num(), *FBase64::Encode(Bytes));
+		}
+	}
 	return Out;
 }
 
 bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNote)
+{
+	return ApplyImport(Code, false, OutNote);
+}
+
+bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSettings, FString& OutNote)
 {
 	FString Trimmed = Code;
 	Trimmed.TrimStartAndEndInline();
@@ -410,8 +769,38 @@ bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNot
 	TArray<FFriend> NewFriends;
 	bool bHasCareer = false;
 	TMap<FString, int64> NewCounters;
+	if (!CanChange(OutNote))
+	{
+		return false;
+	}
+	TMap<FString, TArray<uint8>> Files;
+	int32 Skipped = 0;
 	for (int32 i = 2; i < Parts.Num(); ++i)
 	{
+		// A file section: the path comes from the key alone, never from the code.
+		if (Parts[i].StartsWith(TEXT("@")) && !Parts[i].Contains(TEXT("~")))
+		{
+			FString Key, Rest, Size, Data;
+			TArray<uint8> Bytes;
+			if (!Parts[i].Mid(1).Split(TEXT(":"), &Key, &Rest) || !Rest.Split(TEXT("="), &Size, &Data) || ExportFilePath(Key).IsEmpty())
+			{
+				++Skipped;
+			}
+			else if (IsSettingsSection(Key) && !bAllowSettings)
+			{
+				++Skipped;
+			}
+			else if (FBase64::Decode(Data, Bytes) && Bytes.Num() > 0 && Bytes.Num() <= MaxSectionBytes
+				&& Bytes.Num() == FCString::Atoi(*Size) && IsUsableSection(Key, Bytes))
+			{
+				Files.Add(Key, MoveTemp(Bytes));
+			}
+			else
+			{
+				++Skipped;
+			}
+			continue;
+		}
 		// A friend part always holds a ~ (CleanName removes it from names), a career part never does.
 		if (Parts[i].StartsWith(TEXT("#")) && !Parts[i].Contains(TEXT("~")))
 		{
@@ -450,9 +839,62 @@ bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNot
 		}
 	}
 
+	// An import replaces the profile: what it replaces is kept (<name>.before-import-<time>), never lost silently.
+	RefreshFromDisk();
+	const bool bSameFriends = Friends.Num() == NewFriends.Num() && !Friends.ContainsByPredicate([&NewFriends](const FFriend& Old)
+	{
+		return !NewFriends.ContainsByPredicate([&Old](const FFriend& F) { return F.Id == Old.Id && F.Name.Equals(Old.Name, ESearchCase::CaseSensitive); });
+	});
+	if (Career.ChangedOnDisk(ProfileDir()))
+	{
+		Career.Load(ProfileDir(), !bReadOnly);
+	}
+	TArray<const TCHAR*> Replaced;
+	if (NewId != LocalId)
+	{
+		Replaced.Add(TEXT("Profile.txt"));
+	}
+	if (!bSameFriends)
+	{
+		Replaced.Add(TEXT("Friends.txt"));
+	}
+	if (bHasCareer && !Career.bReadOnly && !Career.Counters.OrderIndependentCompareEqual(NewCounters))
+	{
+		Replaced.Add(TEXT("Career.txt"));
+	}
+	for (const TCHAR* Name : Replaced)
+	{
+		const FString Path = FPaths::Combine(ProfileDir(), Name);
+		if (IFileManager::Get().FileExists(*Path) && RixeSaveFile::KeepCopy(Path, TEXT("before-import")).IsEmpty())
+		{
+			OutNote = TEXT("Impossible de conserver le profil actuel avant l'import. Rien n'a été changé.");
+			return false;
+		}
+	}
+
 	LocalId = NewId;
 	Friends = MoveTemp(NewFriends);
 	Save();
+	int32 Restored = 0;
+	bool bSettingsRestored = false;
+	for (const TPair<FString, TArray<uint8>>& File : Files)
+	{
+		const FString Path = ExportFilePath(File.Key);
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+		// The file being replaced is kept next to it, never overwritten silently.
+		const bool bKept = !IFileManager::Get().FileExists(*Path) || RixeSaveFile::Copy(Path + TEXT(".bak"), Path);
+		if (bKept && RixeSaveFile::Write(Path, File.Value))
+		{
+			++Restored;
+			bSettingsRestored |= IsSettingsSection(File.Key);
+		}
+		else
+		{
+			++Skipped;
+		}
+	}
+	LoadExtras();
+	ReloadImportedState();
 	FString CareerNote;
 	if (bHasCareer)
 	{
@@ -468,16 +910,64 @@ bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNot
 		}
 	}
 	OutNote = FString::Printf(TEXT("Profil importé : %d ami(s)."), Friends.Num()) + CareerNote;
+	if (Restored > 0)
+	{
+		OutNote += FString::Printf(TEXT(" Fichiers restaurés : %d."), Restored);
+	}
+	if (Skipped > 0)
+	{
+		OutNote += FString::Printf(TEXT(" Parties ignorées : %d."), Skipped);
+	}
+	if (bSettingsRestored)
+	{
+		OutNote += TEXT(" Redémarrez le jeu tout de suite pour appliquer les réglages.");
+	}
 	return true;
+}
+
+void URixeLocalProfileSubsystem::ReloadImportedState()
+{
+	if (!SavedRootOverride.IsEmpty())
+	{
+		return;	// tests: the running game is left alone
+	}
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (URixeSafetySubsystem* Safety = GI->GetSubsystem<URixeSafetySubsystem>())
+		{
+			Safety->ReloadFromDisk();
+		}
+		if (URixeGraphicsSubsystem* Graphics = GI->GetSubsystem<URixeGraphicsSubsystem>())
+		{
+			Graphics->ReloadFromDisk();
+		}
+		for (ULocalPlayer* LP : GI->GetLocalPlayers())
+		{
+			if (URixeCrosshairSubsystem* Crosshair = LP ? LP->GetSubsystem<URixeCrosshairSubsystem>() : nullptr)
+			{
+				Crosshair->ReloadSettings();
+			}
+		}
+	}
 }
 
 void URixeLocalProfileSubsystem::ResetAllData()
 {
-	IFileManager::Get().DeleteDirectory(*ProfileDir(), false, true);
+	ResetProfile();
+}
+
+bool URixeLocalProfileSubsystem::ResetProfile()
+{
+	const bool bDeleted = IFileManager::Get().DeleteDirectory(*ProfileDir(), false, true);
+	bReadOnly = false;	// the player asked for everything to go
 	Career = FRixeCareerSave();
 	BackupFolder.Empty();	// the setting is forgotten; backups already written in that folder are not touched
 	Friends.Reset();
+	Pseudonym.Empty();
+	Servers.Reset();
 	CreateNewId();
+	WriteFormatMarker();
+	return bDeleted;
 }
 
 FString URixeLocalProfileSubsystem::MakeMatchAlias()
@@ -496,7 +986,19 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	const FString Sub = Parts.Num() > 1 ? Parts[1].ToLower() : FString();
 	const FString Rest = Parts.Num() > 2 ? FString::Join(TArrayView<const FString>(Parts).RightChop(2), TEXT(" ")) : FString();
 
-	if (Sub == TEXT("code"))
+	if (Sub == TEXT("pseudo"))
+	{
+		if (Rest.IsEmpty())
+		{
+			OutNote = Pseudonym.IsEmpty() ? FString(TEXT("Aucun pseudonyme choisi. Usage : /profil pseudo NOM"))
+				: FString::Printf(TEXT("Votre pseudonyme : %s"), *Pseudonym);
+		}
+		else
+		{
+			SetPseudonym(Rest, OutNote);
+		}
+	}
+	else if (Sub == TEXT("code"))
 	{
 		// The friend code is shown and copied only on this PC; it is never sent to other players.
 		const APlayerController* PC = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
@@ -538,7 +1040,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		// Plain text for now (not encrypted, no progression): the player pastes it on another PC.
 		const FString Code = ExportCode();
 		FPlatformApplicationMisc::ClipboardCopy(*Code);
-		OutNote = TEXT("Code d'export copie dans le presse-papiers (profil et amis, non chiffre). Ne le partagez pas.");
+		OutNote = TEXT("Code d'export copie dans le presse-papiers (profil, amis, progression, blocages et serveurs ; non chiffre, sans les reglages : utilisez exporter-chiffre). Ne le partagez pas.");
 	}
 	else if (Sub == TEXT("importer"))
 	{
@@ -633,14 +1135,14 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	}
 	else
 	{
-		OutNote = TEXT("/profil menu | code | ajouter NOM~CODE | retirer NOM | liste | stats | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | dossier CHEMIN | sauvegarder MOTDEPASSE | restaurer MOTDEPASSE [FICHIER] | effacer confirmer");
+		OutNote = TEXT("/profil menu | pseudo NOM | code | ajouter NOM~CODE | retirer NOM | liste | stats | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | dossier CHEMIN | sauvegarder MOTDEPASSE | restaurer MOTDEPASSE [FICHIER] | effacer confirmer");
 	}
 	return true;
 }
 
 FString URixeLocalProfileSubsystem::ExportEncryptedCode(const FString& Passphrase) const
 {
-	return RixeSecureExport::Encrypt(ExportCode(), Passphrase);
+	return RixeSecureExport::Encrypt(BuildExport(true), Passphrase);
 }
 
 bool URixeLocalProfileSubsystem::ImportEncryptedCode(const FString& Code, const FString& Passphrase, FString& OutNote)
@@ -650,7 +1152,7 @@ bool URixeLocalProfileSubsystem::ImportEncryptedCode(const FString& Code, const 
 	{
 		return false;
 	}
-	return ImportCode(Plain, OutNote);
+	return ApplyImport(Plain, true, OutNote);
 }
 
 int64 URixeLocalProfileSubsystem::GetCounter(const FString& Name) const
@@ -660,6 +1162,11 @@ int64 URixeLocalProfileSubsystem::GetCounter(const FString& Name) const
 
 bool URixeLocalProfileSubsystem::AddToCounter(const FString& Name, int64 Delta)
 {
+	// A second copy of the game counted since we read the file: add to its totals, not over them.
+	if (Career.ChangedOnDisk(ProfileDir()))
+	{
+		Career.Load(ProfileDir(), !bReadOnly);
+	}
 	if (!Career.Add(Name, Delta))
 	{
 		return false;
@@ -709,6 +1216,10 @@ namespace
 
 bool URixeLocalProfileSubsystem::SetBackupFolder(const FString& Folder, FString& OutNote)
 {
+	if (!CanChange(OutNote))
+	{
+		return false;
+	}
 	const FString SettingPath = BackupFolderSettingPath(ProfileDir());
 	if (Folder.TrimStartAndEnd().IsEmpty())
 	{
@@ -735,8 +1246,7 @@ bool URixeLocalProfileSubsystem::SetBackupFolder(const FString& Folder, FString&
 		OutNote = TEXT("Choisissez un dossier hors des donnees du jeu (elles sont effacees par /profil effacer).");
 		return false;
 	}
-	IFileManager::Get().MakeDirectory(*ProfileDir(), true);
-	if (!SaveTextAtomic(Clean, SettingPath))
+	if (!RixeSaveFile::WriteText(SettingPath, Clean))
 	{
 		OutNote = TEXT("Impossible d'enregistrer le choix du dossier.");
 		return false;
@@ -767,7 +1277,7 @@ bool URixeLocalProfileSubsystem::BackupToFolder(const FString& Passphrase, FStri
 		Path = FPaths::Combine(BackupFolder, FString::Printf(TEXT("%s%s-%d%s"), BackupPrefix, *Stamp, N, BackupExt));
 	}
 	FString Check;
-	if (!SaveTextAtomic(Code, Path) || !FFileHelper::LoadFileToString(Check, *Path) || Check != Code)
+	if (!RixeSaveFile::WriteText(Path, Code) || !FFileHelper::LoadFileToString(Check, *Path) || !Check.Equals(Code, ESearchCase::CaseSensitive))
 	{
 		OutNote = TEXT("Echec de l'ecriture de la sauvegarde (dossier en lecture seule ou plein ?).");
 		return false;
@@ -872,6 +1382,8 @@ TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
 	L.Add(FPaths::Combine(Root, TEXT("RixeSafety")));								// local block list
 	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")));		// sensitivity, FOV, volume, inversion (BP_RixeGameInstance)
 	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")));		// crosshair
+	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav.bak")));	// kept by an import
+	L.Add(FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav.bak")));
 	L.Add(FPaths::Combine(Root, TEXT("RixeEpic.txt")));								// legacy optional Epic account choice
 	const FString ConfigDir = SavedRootOverride.IsEmpty() ? FPaths::GeneratedConfigDir() : FPaths::Combine(Root, TEXT("Config/"));
 	L.Add(FPaths::ConvertRelativePathToFull(FConfigCacheIni::GetDestIniFilename(TEXT("GameUserSettings"), nullptr, *ConfigDir)));	// graphics settings
@@ -908,12 +1420,16 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 		}
 	}
 
-	ResetAllData();	// Saved/RixeLocal: identity, friends, career, backup folder setting; a fresh id is created
+	// Saved/RixeLocal: identity, friends, career, backup folder setting; a fresh id is created.
+	if (!ResetProfile())
+	{
+		Failed.Add(ProfileDir());
+	}
 
 	// The running log cannot be deleted while the game runs: the next start removes it (it is then an old log).
 	if (!RunningLog.IsEmpty())
 	{
-		SaveTextAtomic(TEXT("1"), FPaths::Combine(ProfileDir(), LogCleanupFlag));
+		RixeSaveFile::WriteText(FPaths::Combine(ProfileDir(), LogCleanupFlag), TEXT("1"));
 	}
 
 	// Live state back to defaults, so nothing re-saves the old values.
@@ -952,7 +1468,7 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: reset could not delete: %s"), *FString::Join(Failed, TEXT(", ")));
 		return FString::Printf(TEXT("Effacement incomplet : %d emplacement(s) n'ont pas pu etre supprimes (fichier ouvert ?). Fermez le jeu puis recommencez."), Failed.Num());
 	}
-	return TEXT("Toutes vos donnees de jeu sur ce PC ont ete effacees (identifiant, amis, progression, blocages, reglages, viseur, journaux, rapports de plantage). Redemarrez le jeu pour revenir aux reglages par defaut. Ne sont pas supprimes : les sauvegardes de votre dossier externe, les codes copies ailleurs et les copies de Windows ou d'un service de stockage.");
+	return TEXT("Toutes vos donnees de jeu sur ce PC ont ete effacees (identifiant, pseudonyme, amis, serveurs favoris, progression, blocages, reglages, viseur, journaux, rapports de plantage). Redemarrez le jeu pour revenir aux reglages par defaut. Ne sont pas supprimes : les sauvegardes de votre dossier externe, les codes copies ailleurs et les copies de Windows ou d'un service de stockage.");
 }
 
 void URixeLocalProfileSubsystem::FinishPendingLogCleanup()

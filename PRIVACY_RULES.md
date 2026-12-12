@@ -31,7 +31,10 @@ PR #182 added `URixeLocalProfileSubsystem`:
 |---|---|---|
 | Local random identifier | `Saved/RixeLocal/Profile.txt` | Generated locally; not derived from a hardware identifier in this subsystem |
 | Friends list | `Saved/RixeLocal/Friends.txt` | Friend display name and local random identifier; plain text |
-| Profile export/import | Text code beginning `RIXE1;` | Contains the local identifier and friends only; not encrypted; does not include progression |
+| Chosen pseudonym | `Saved/RixeLocal/Pseudonym.txt` | Used in the friend code only; matches and joins use a temporary alias |
+| Favourite servers | `Saved/RixeLocal/Servers.txt` | Names and IPv4 addresses the player typed; plain text; nothing is downloaded |
+| Profile export/import | Text code beginning `RIXE1;` | Not encrypted: identifier, friends, career counters, pseudonym, favourite servers, local block list |
+| Complete export and backup | Encrypted code beginning `RIXE2:` | The above plus graphics, crosshair and game settings; an import keeps replaced files as `.bak` |
 | Profile reset | `ResetAllData()` | Deletes only this subsystem's `Saved/RixeLocal/` directory and creates a new local identifier |
 | Match alias | In-memory generated alias | A helper exists; end-to-end per-match use has not been verified |
 

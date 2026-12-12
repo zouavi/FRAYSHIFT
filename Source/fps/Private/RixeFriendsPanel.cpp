@@ -60,6 +60,31 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 						.ColorAndOpacity(FLinearColor(0.75f, 0.75f, 0.75f))
 						.Text(LOCTEXT("Limits", "La liste reste sur ce PC. Pas de statut en ligne ni d'invitation automatique : envoyez votre code à vos amis par le moyen de votre choix et collez le leur ici."))
 					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+						[
+							SAssignNew(PseudonymBox, SEditableTextBox)
+							.HintText(LOCTEXT("PseudonymHint", "Mon pseudonyme (dans mon code ami)"))
+							.Text(FText::FromString(Profile.IsValid() ? Profile->GetPseudonym() : FString()))
+							.ClearKeyboardFocusOnCommit(false)
+							.OnTextCommitted_Lambda([this](const FText& Text, ETextCommit::Type Type)
+							{
+								if (Type == ETextCommit::OnEnter)
+								{
+									SavePseudonym(Text.ToString());
+								}
+							})
+						]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+						[
+							SNew(SButton)
+							.VAlign(VAlign_Center)
+							.Text(LOCTEXT("Save", "Enregistrer"))
+							.OnClicked_Lambda([this]() { SavePseudonym(PseudonymBox->GetText().ToString()); return FReply::Handled(); })
+						]
+					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
 					[
 						SNew(SButton)
@@ -141,6 +166,17 @@ bool SRixeFriendsPanel::SubmitCode(const FString& Code)
 	}
 	CodeBox->SetText(FText::GetEmpty());
 	RebuildList();
+	return true;
+}
+
+bool SRixeFriendsPanel::SavePseudonym(const FString& Name)
+{
+	URixeLocalProfileSubsystem* P = Profile.Get();
+	if (!P || !P->SetPseudonym(Name, Status))
+	{
+		return false;
+	}
+	PseudonymBox->SetText(FText::FromString(P->GetPseudonym()));
 	return true;
 }
 

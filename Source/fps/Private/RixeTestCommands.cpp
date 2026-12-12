@@ -22,6 +22,8 @@
 //                             with R > 0, revokes it R s later.
 //   rixe.test.connectjoin [S] player, connection code (no EOS): S s after the command, joins with the code of
 //                             rixe_code.txt and logs the message the player would see.
+//   rixe.test.whenplayer NAME /cmd  host: once the remote player NAME has a pawn, runs the chat command, then logs
+//                             whether that pawn is gone and how many pawns of its class have no controller.
 #include "CoreMinimal.h"
 
 #if !UE_BUILD_SHIPPING
@@ -32,6 +34,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Containers/Ticker.h"
+#include "EngineUtils.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -230,6 +233,72 @@ static void Every(UWorld* World, TFunction<bool(UGameInstance*)> Step)
 			return false;
 		}
 		return !Step(GI);
+	}), 1.0f);
+}
+
+static void WhenPlayer(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 2 || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.whenplayer NAME /command ..."));
+		return;
+	}
+	const FString Name = Args[0];
+	const FString Msg = FString::Join(TArrayView<const FString>(Args).RightChop(1), TEXT(" "));
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	TWeakObjectPtr<APawn> Target;
+	TWeakObjectPtr<UClass> PawnClass;
+	int32 Seen = 0;
+	int32 After = -1;	// seconds since the command ran
+	const double Start = FPlatformTime::Seconds();
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Name, Msg, Target, PawnClass, Seen, After, Start](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		UWorld* W = GI ? GI->GetWorld() : nullptr;
+		if (!GI || FPlatformTime::Seconds() - Start > 900.0)	// several clients start one after the other
+		{
+			return false;
+		}
+		if (!W)
+		{
+			return true;
+		}
+		if (After >= 0)
+		{
+			if (++After < 8)	// past the respawn delay
+			{
+				return true;
+			}
+			int32 Loose = 0;
+			for (TActorIterator<APawn> It(W); It; ++It)
+			{
+				Loose += It->GetClass() == PawnClass.Get() && !It->GetController() && !It->IsHidden() ? 1 : 0;
+			}
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.whenplayer %s: pawn %s, uncontrolled=%d"), *Name,
+				Target.IsValid() ? TEXT("still there") : TEXT("gone"), Loose);
+			return false;
+		}
+		APawn* Pawn = nullptr;
+		for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+		{
+			const APlayerController* PC = It->Get();
+			if (PC && !PC->IsLocalController() && PC->PlayerState && PC->PlayerState->GetPlayerName() == Name)
+			{
+				Pawn = PC->GetPawn();
+			}
+		}
+		if (!Pawn || ++Seen < 4)
+		{
+			return true;
+		}
+		Target = Pawn;
+		PawnClass = Pawn->GetClass();
+		FString Note;
+		URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>();
+		const bool bHandled = Codes && Codes->HandleChatCommand(Msg, Note);
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.whenplayer %s: %s -> %s"), *Name, *Msg, bHandled ? *Note : TEXT("(not handled)"));
+		After = 0;
+		return true;
 	}), 1.0f);
 }
 
@@ -519,6 +588,10 @@ static FAutoConsoleCommandWithWorldAndArgs AcceptCmd(TEXT("rixe.test.accept"),
 static FAutoConsoleCommandWithWorldAndArgs ChatCmd(TEXT("rixe.test.chat"),
 	TEXT("Test only: after EOS login (+ optional delay in s), run a chat command such as /epic or /amis and log the result. Args: [delay] /command ..."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Chat));
+
+static FAutoConsoleCommandWithWorldAndArgs WhenPlayerCmd(TEXT("rixe.test.whenplayer"),
+	TEXT("Test only: host, once the remote player NAME has a pawn, run a chat command. Args: NAME /command ..."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&WhenPlayer));
 
 static FAutoConsoleCommandWithWorldAndArgs HostCmd(TEXT("rixe.test.host"),
 	TEXT("Test only: after EOS login, reopen the current map as a listen server, create a private code and write it to Saved/Logs/rixe_code.txt. Args: [minutes]"),

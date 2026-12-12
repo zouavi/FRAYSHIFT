@@ -32,9 +32,34 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	FString GetLocalId() const;
 
-	/** The code to give to a friend: "<DisplayName>~<LocalId>". */
+	/** The code to give to a friend: "<name>~<LocalId>", the name being the chosen pseudonym, else DisplayName. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	FString MakeFriendCode(const FString& DisplayName) const;
+
+	/** The name the player chose for friend codes (spec 12 phase 3). Never sent to a match. Empty: none chosen. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	FString GetPseudonym() const { return Pseudonym; }
+
+	/** Saves the chosen pseudonym (Saved/RixeLocal/Pseudonym.txt). False and unchanged when nothing usable is left. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool SetPseudonym(const FString& Name, FString& OutNote);
+
+	/**
+	 * Servers the player added by hand (spec 12 phase 4 item 3), saved in Saved/RixeLocal/Servers.txt. No list is
+	 * fetched from anywhere. Address: "a.b.c.d" or "a.b.c.d:port". The same name replaces the address.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool AddServer(const FString& Name, const FString& Address, FString& OutNote);
+
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool RemoveServer(const FString& Name);
+
+	/** Favourite servers as (name, "a.b.c.d:port"), in the order they were added. */
+	TArray<TPair<FString, FString>> GetServers() const { return Servers; }
+
+	/** Joins a favourite server with a temporary match alias. */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
+	bool JoinServer(const FString& Name, FString& OutNote);
 
 	/** Adds a friend from a friend code. OutNote is a short message for the player. Returns true when added or updated. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
@@ -65,11 +90,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	void CloseFriendsPanel();
 
-	/** One text code with the own id and the friends, to import on another PC. */
+	/** One text code with the own id, friends, career, pseudonym, favourite servers and blocks (no settings). */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	FString ExportCode() const;
 
-	/** The export code encrypted with a passphrase ("RIXE2:..."), see RixeSecureExport.h. Empty if the passphrase is too short. */
+	/**
+	 * The complete export, encrypted with a passphrase ("RIXE2:..."), see RixeSecureExport.h: ExportCode plus the graphics,
+	 * crosshair and game settings files. Empty if the passphrase is too short.
+	 */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	FString ExportEncryptedCode(const FString& Passphrase) const;
 
@@ -77,7 +105,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool ImportEncryptedCode(const FString& Code, const FString& Passphrase, FString& OutNote);
 
-	/** Replaces the own id and the friends with the content of an export code. Returns false (and changes nothing) if invalid. */
+	/**
+	 * Replaces the own id and the friends with the content of an export code. A file the code does not carry is left as
+	 * it is. Settings files are only read from an encrypted code. Returns false (and changes nothing) if invalid.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool ImportCode(const FString& Code, FString& OutNote);
 
@@ -98,10 +129,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	TArray<FString> GetManagedDataLocations() const;
 
-	/** Tests only: the other locations are taken under Root (a stand-in for the Saved folder) and live settings are left alone. */
+	/** Tests only: every location is taken under Root (a stand-in for the Saved folder) and live settings are left alone. */
 	void SetSavedRootForTests(const FString& Root) { SavedRootOverride = Root; }
 
-	/** Chat commands: /profil code, ajouter, retirer, liste, exporter, importer, exporter-chiffre, importer-chiffre, effacer confirmer. Returns true when the line was a /profil command. */
+	/** Chat commands: /profil pseudo, code, ajouter, retirer, liste, exporter, importer, exporter-chiffre, importer-chiffre, effacer confirmer. Returns true when the line was a /profil command. */
 	bool HandleChatCommand(const FString& Msg, FString& OutNote);
 
 	/** Career counters (XP, statistics...), saved in Saved/RixeLocal/Career.txt, see RixeCareerSave.h. Names: letters, digits, _ . - */
@@ -138,6 +169,16 @@ public:
 	/** Reads the profile files again (the damaged-file rules of Load apply). For tests and a future "restore" screen. */
 	void ReloadFromDisk();
 
+	/** Format of the Saved/RixeLocal folder, written in Version.txt. Folders without it (older builds) are format 0. */
+	static constexpr int32 ProfileFormat = 1;
+
+	/**
+	 * True when the profile folder was written by a newer game, or a damaged file could not be kept aside: it is read,
+	 * never changed (the full reset excepted).
+	 */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	bool IsReadOnly() const { return bReadOnly; }
+
 	/** A random per-match alias such as "Joueur-4821". Not linked to the permanent id or the display name. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	static FString MakeMatchAlias();
@@ -150,12 +191,29 @@ private:
 	};
 
 	void Load();
+	/** Pseudonym and favourite servers. */
+	void LoadExtras();
+	void SaveServers() const;
+	/** Before changing a list or the identity: starts from what is on disk (a second copy of the game may have written). */
+	void RefreshFromDisk();
+	/** False (with a note for the player) when the profile is read-only. */
+	bool CanChange(FString& OutNote) const;
+	/** Sets the format marker of this build. */
+	void WriteFormatMarker() const;
+	FString BuildExport(bool bWithSettings) const;
+	bool ApplyImport(const FString& Code, bool bAllowSettings, FString& OutNote);
+	/** Where an exported file section lives on this PC; empty for an unknown key. */
+	FString ExportFilePath(const FString& Key) const;
+	/** Makes the running game read the imported files again (graphics, crosshair, block list). */
+	void ReloadImportedState();
 	/** True when the file exists and holds a valid id. */
 	static bool ReadProfileId(const FString& Path, FString& OutId);
 	/** True when the file could be read. bOutBad is set when a non-empty line is not "<id><TAB><name>". */
 	static bool ReadFriendsFile(const FString& Path, TArray<FFriend>& Out, bool& bOutBad);
 	void Save() const;
 	void CreateNewId();
+	/** Deletes Saved/RixeLocal and starts a new profile. False when something could not be deleted. */
+	bool ResetProfile();
 	static FString CleanName(const FString& Name);
 	static bool NormalizeId(const FString& Raw, FString& OutId);
 	FString ProfileDir() const;
@@ -170,7 +228,10 @@ private:
 	TWeakPtr<SWidget> FocusBeforeFriendsPanel;
 	FRixeCareerSave Career;
 	FString SavedRootOverride;
+	bool bReadOnly = false;
 	FString BackupFolder;	// empty: none chosen
 	FString LocalId;
 	TArray<FFriend> Friends;
+	FString Pseudonym;
+	TArray<TPair<FString, FString>> Servers;
 };
