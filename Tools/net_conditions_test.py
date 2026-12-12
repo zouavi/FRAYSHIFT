@@ -123,9 +123,9 @@ def stats(path: Path, role: str, start: int = 0, stop: int | None = None) -> dic
 
 
 class LocalHost:
-    def __init__(self, exe: Path, log: Path, extra: str):
+    def __init__(self, exe: Path, log: Path, extra: str, port: int):
         self.log = log
-        self.proc = subprocess.Popen(f'"{exe}" {MAP}?listen {COMMON} {extra} -log={log.name}')
+        self.proc = subprocess.Popen(f'"{exe}" {MAP}?listen -port={port} {COMMON} {extra} -log={log.name}')
 
     def alive(self) -> bool:
         return self.proc.poll() is None
@@ -153,6 +153,7 @@ def main() -> int:
     ap.add_argument("--build", required=True, type=Path, help="Packaged Windows folder containing fps.exe")
     ap.add_argument("--host-addr", default="127.0.0.1", help="Listen host address (default: local host)")
     ap.add_argument("--host-log", type=Path, help="Remote host log readable from this PC (with --host-addr)")
+    ap.add_argument("--port", type=int, help="Host port (default: 7791 here, 7777 with --host-addr)")
     ap.add_argument("--profile", choices=sorted(PROFILES), default="bad", help="Emulation for client A")
     ap.add_argument("--play", type=int, default=45, help="Seconds both clients play before A is frozen")
     ap.add_argument("--freeze", type=int, default=45, help="Seconds client A stays frozen (> --host-timeout)")
@@ -170,6 +171,7 @@ def main() -> int:
         return 2
     logs = args.build / "fps" / "Saved" / "Logs"
     remote = args.host_addr != "127.0.0.1"
+    port = args.port or (7777 if remote else 7791)
     if remote and not args.host_log:
         print("FAILED: --host-log is required with --host-addr", file=sys.stderr)
         return 2
@@ -182,16 +184,16 @@ def main() -> int:
         return 2
 
     def client(log: Path, emulation: str) -> subprocess.Popen:
-        return subprocess.Popen(f'"{exe}" {args.host_addr} {COMMON} {emulation} -log={log.name}')
+        return subprocess.Popen(f'"{exe}" {args.host_addr}:{port} {COMMON} {emulation} -log={log.name}')
 
     steps: list[str] = []
     marks: dict[str, int] = {}
     host_extra = SHORT_MATCH + (" " + TIMEOUT_INI.format(args.host_timeout) if args.host_timeout else "")
-    host = RemoteHost(host_log) if remote else LocalHost(exe, host_log, host_extra)
+    host = RemoteHost(host_log) if remote else LocalHost(exe, host_log, host_extra, port)
     a = b = a2 = None
     a_alive_after_resume = b_alive_after_host = a2_alive_after_host = False
     try:
-        if not wait_for(lambda: count(host_log, r"listening on port 7777") >= 1, args.timeout):
+        if not wait_for(lambda: count(host_log, f"listening on port {port}") >= 1, args.timeout):
             raise RuntimeError("host never listened")
         a = client(a_log, PROFILES[args.profile])
         b = client(b_log, "")
