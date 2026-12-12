@@ -2692,3 +2692,44 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 - `match_rules_test.py --editor D:/UE_5.8 --case score --score-limit 10` (listen host + loopback client, bots, `Lvl_ArenaShooter`, port 7791): PASSED; red 9, blue 10; deaths logged red team 10, blue team 9 (equal to the other team's score, deciding death included); client scoreboard rows equal to the host's.
 
 **Not run / not verified:** the match test on the unfixed code (the missing death follows from the engine call order, not from a failing run); a door used by a dead or post-match player in a live match (rule unit tested only); whether death disables movement on the server for a modified client (Blueprint side); packaged build; separate machines.
+
+## 131. Phase 2 item 2 — a dead pawn no longer obeys its client (12 December 2026)
+
+**Scope:** spec 012 phase 2 item 2 (server authority). C++ only.
+
+**Found by reading the code:** death only disables the local input (`Die`: `DisableInput`, actor destroyed 5 s later, never unpossessed), so a modified client could keep sending moves and move or jump its body during those 5 s.
+
+**Change:** on the server, `URixeCharacterMovement` ignores acceleration, sprint, aim, slide, mantle and jump once `Current HP` is 0 or less (`RixeServerOwnerIsDead`, authority only). Gravity and momentum still apply. Clients are unchanged.
+
+**Evidence:** `RIXE.Authority.DeadMovement` spawns `BP_ShooterCharacter` in a test world: input and jump accepted at 100 HP, refused at 0 HP. Build, `RIXE` tests and `CompileAllBlueprints` results, and the loopback `--case score` match test, are in the pull request.
+
+**Not run / not verified:** a modified client sending moves after death; how the death looks on a real client (server corrections during the 5 s); packaged build; separate machines.
+
+## 122. Data screen wording and locked-file refusal (12 December 2026)
+
+**Scope:** spec 012 phase 5 items 2 and 6, follow-up of sections 120 and 121.
+
+**Change:** a change is refused, not reported as saved, when a profile file is found locked while it is re-read. The « Mes données » page points to its own folder field instead of a chat command.
+
+**Evidence (code `3bb0c7f`, main up to #238, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 35/35 success, `CompileAllBlueprints` 0 errors. Both friends-screen pages rendered off screen at 1280x720 with a temporary test (not committed): all controls visible.
+
+**Not run / not verified:** real mouse clicks, packaged build.
+
+## 140. Sound effects for game events (12 December 2026)
+
+**Scope:** owner request of 12 December 2026 (a sound for every event that should make one); spec 26 (sound identity per weapon), 33.3 (spatial audio), 77.2 (hit sounds from server-confirmed results). Phases stay **Non vérifiées**.
+
+**Before:** nothing in the game played a sound (the only sound asset, the template grenade launcher shot, has no referencer).
+
+**Change (C++ only, no asset, no RPC):** new `RixeAudio*` files; sounds are synthesized in code and triggered from replicated state on each machine. `EnhancedInput` added to `fps.Build.cs`. Events: shots (one per weapon family, grenade launcher included), reload start and end, empty trigger, weapon swap, weapon pickup, hit (body, head; pitch per weapon), elimination, damage taken, death (own and others), respawn, footsteps (quiet when crouched), jump, landing, slide, mantle, door open and close, bullet impact, explosion, match start, last ten seconds, win, loss, draw, menu buttons, chat message.
+
+**Evidence** (code `1f7c93d`, which includes `main` at `7430077`; UE 5.8.4, Windows 10, one PC): `Tools/verify.ps1`: build succeeded, `Automation RunTests RIXE` 37/37 success (new: `RIXE.Audio.Synth`, `.Events`, `.BlueprintNames`), `CompileAllBlueprints` 0 errors, 0 warnings. Local standalone run of `Lvl_ArenaShooter` with bots (`-game -nullrhi`, `rixe.audio.Log=1`, 200 s): 9246 sounds started on the audio device (bot shots, reloads, footsteps, impacts, deaths, doors, jumps; match start, damage, death and respawn of the idle local player), no audio error, no `Accessed None`. The events that need the local player to act (firing, hits, empty trigger, menu clicks) or a match end were covered by the unit tests only.
+
+**Not run / not verified:** sound quality and mix by ear (owner to judge); packaged build; two machines. **Limits:** on a client, another player's reload is heard when it ends, not when it starts (the start is not replicated); no per-category sound choice or volume yet (spec 77), no visual sound indicator (spec 76), no warm-up isolation (spec 23.2, the warm-up does not exist yet).
+
+## 141. The packaged game compiles again with the sound effects (12 December 2026)
+**Scope:** defect found while packaging `918824d` for a new test build.
+**Problem:** SUIVI 140 hooked menu clicks with Slate events that exist in editor builds only; the editor build, tests and Blueprints passed, the `fps` game target did not compile.
+**Change:** a `IInputProcessor` that watches clicks and confirm keys without consuming them. `Tools/verify.ps1` now builds the `fps` game target as well.
+**Evidence** (code `dd9eac5`, UE 5.8.4, one PC): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 38/38, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+**Not verified:** the menu click sound with a real mouse.

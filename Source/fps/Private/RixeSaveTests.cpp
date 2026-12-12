@@ -177,6 +177,17 @@ bool FRixeSaveMigrationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("friends file intact"), Read(FriendsFile), Before);
 	P->ReloadFromDisk();
 	TestTrue(TEXT("back to normal once released"), !P->IsReadOnly() && P->IsFriendId(AliceId));
+
+	// A file that gets locked while the game runs: the change is refused, never reported as saved.
+	P->AddServer(TEXT("Un"), TEXT("203.0.113.1"), Note);
+	const FString ServersFile = FPaths::Combine(Dir, TEXT("Servers.txt"));
+	{
+		TUniquePtr<IFileHandle> Lock(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*ServersFile, true, false));
+		TestFalse(TEXT("add refused while locked"), P->AddServer(TEXT("Deux"), TEXT("203.0.113.2"), Note));
+		TestTrue(TEXT("the player is told"), Note.Contains(TEXT("lecture seule")));
+	}
+	P->ReloadFromDisk();
+	TestEqual(TEXT("the list is as before"), P->GetServers().Num(), 1);
 #endif
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
@@ -372,7 +383,7 @@ bool FRixeSaveScreenTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("statistics are shown as unverified"), Page->StatsText().Contains(TEXT("minations 7")) && Page->StatsText().Contains(TEXT("non v")));
 	TestFalse(TEXT("no backup without a folder"), Page->Backup(TEXT("motdepasse1")));
-	TestFalse(TEXT("a reason is shown"), Page->GetStatus().IsEmpty());
+	TestTrue(TEXT("the reason points to the field, not to a chat command"), Page->GetStatus().Contains(TEXT("ci-dessus")) && !Page->GetStatus().Contains(TEXT("/profil")));
 	TestTrue(TEXT("folder chosen"), Page->ChooseFolder(External));
 	TestFalse(TEXT("short passphrase refused"), Page->Backup(TEXT("court")));
 	TestTrue(TEXT("backup"), Page->Backup(TEXT("motdepasse1")));
