@@ -415,11 +415,11 @@ bool URixeLocalProfileSubsystem::AddFriendFromCode(const FString& Code, FString&
 
 bool URixeLocalProfileSubsystem::AddFriend(const FString& DisplayName, const FString& FriendId, FString& OutNote)
 {
+	RefreshFromDisk();
 	if (!CanChange(OutNote))
 	{
 		return false;
 	}
-	RefreshFromDisk();
 	FString Id;
 	if (!NormalizeId(FriendId, Id))
 	{
@@ -460,11 +460,11 @@ bool URixeLocalProfileSubsystem::AddFriend(const FString& DisplayName, const FSt
 
 bool URixeLocalProfileSubsystem::RemoveFriend(const FString& NameOrId)
 {
+	RefreshFromDisk();
 	if (bReadOnly)
 	{
 		return false;
 	}
-	RefreshFromDisk();
 	FString Id;
 	const bool bIsId = NormalizeId(NameOrId, Id);
 	const FString Name = CleanName(NameOrId);
@@ -634,11 +634,11 @@ void URixeLocalProfileSubsystem::SaveServers() const
 
 bool URixeLocalProfileSubsystem::AddServer(const FString& Name, const FString& Address, FString& OutNote)
 {
+	RefreshFromDisk();
 	if (!CanChange(OutNote))
 	{
 		return false;
 	}
-	RefreshFromDisk();
 	const FString Clean = CleanName(Name);
 	uint32 Ip = 0;
 	uint16 Port = 0;
@@ -673,11 +673,11 @@ bool URixeLocalProfileSubsystem::AddServer(const FString& Name, const FString& A
 
 bool URixeLocalProfileSubsystem::RemoveServer(const FString& Name)
 {
+	RefreshFromDisk();
 	if (bReadOnly)
 	{
 		return false;
 	}
-	RefreshFromDisk();
 	const int32 Removed = Servers.RemoveAll([&Name](const TPair<FString, FString>& S) { return S.Key.Equals(Name.TrimStartAndEnd(), ESearchCase::IgnoreCase); });
 	if (Removed > 0)
 	{
@@ -841,6 +841,10 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 
 	// An import replaces the profile: what it replaces is kept (<name>.before-import-<time>), never lost silently.
 	RefreshFromDisk();
+	if (!CanChange(OutNote))
+	{
+		return false;
+	}
 	const bool bSameFriends = Friends.Num() == NewFriends.Num() && !Friends.ContainsByPredicate([&NewFriends](const FFriend& Old)
 	{
 		return !NewFriends.ContainsByPredicate([&Old](const FFriend& F) { return F.Id == Old.Id && F.Name.Equals(Old.Name, ESearchCase::CaseSensitive); });
