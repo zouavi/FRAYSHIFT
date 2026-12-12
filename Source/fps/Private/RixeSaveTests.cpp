@@ -177,6 +177,17 @@ bool FRixeSaveMigrationTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("friends file intact"), Read(FriendsFile), Before);
 	P->ReloadFromDisk();
 	TestTrue(TEXT("back to normal once released"), !P->IsReadOnly() && P->IsFriendId(AliceId));
+
+	// A file that gets locked while the game runs: the change is refused, never reported as saved.
+	P->AddServer(TEXT("Un"), TEXT("203.0.113.1"), Note);
+	const FString ServersFile = FPaths::Combine(Dir, TEXT("Servers.txt"));
+	{
+		TUniquePtr<IFileHandle> Lock(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*ServersFile, true, false));
+		TestFalse(TEXT("add refused while locked"), P->AddServer(TEXT("Deux"), TEXT("203.0.113.2"), Note));
+		TestTrue(TEXT("the player is told"), Note.Contains(TEXT("lecture seule")));
+	}
+	P->ReloadFromDisk();
+	TestEqual(TEXT("the list is as before"), P->GetServers().Num(), 1);
 #endif
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
