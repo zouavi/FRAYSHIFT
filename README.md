@@ -50,7 +50,7 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 ## État du développement
 
-**État vérifié le 11 décembre 2026.** Ce tableau décrit le projet sur la branche principale, et non la build de test plus ancienne proposée au téléchargement.
+**État vérifié le 12 décembre 2026.** Ce tableau décrit le projet sur la branche principale, et non la build de test plus ancienne proposée au téléchargement.
 
 | Phase | Objectif | État |
 |---|---|---|
@@ -58,11 +58,13 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 | 1 | Première boucle FPS jouable sous Windows | Validée |
 | 2 | Combat, autorité serveur et fondations réseau | En cours, non validée |
 | 3 | Profil local, codes amis, invitations manuelles et connexion sans service central | Profil local, écran des amis, code de connexion temporaire et boutons du menu pause ajoutés (PR #182, #187, #195 à #198) et vérifiés sur un seul PC ; non validé ; EOS historique encore présent |
-| 4 | Hôtes joueurs et serveurs dédiés gérés par les communautés | Non validé ; cible serveur dédiée non vérifiée |
-| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Infrastructure seulement, non validée : export/import chiffré, dossier de sauvegarde, sauvegarde de carrière versionnée, réinitialisation locale complète (PR #190 à #194) ; rien dans le jeu n'alimente encore la sauvegarde de carrière ; aucune restauration testée sur un second PC |
+| 4 | Hôtes joueurs et serveurs dédiés gérés par les communautés | Non validé ; cible serveur dédiée et [guide opérateur](docs/DEDICATED_SERVER.md) ajoutés (PR #208), mode serveur dédié essayé dans l'éditeur sur un seul PC ; aucun exécutable serveur (il faut un moteur compilé depuis les sources) |
+| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Infrastructure seulement, non validée : export/import chiffré, dossier de sauvegarde, sauvegarde de carrière versionnée, réinitialisation locale complète (PR #190 à #194) ; le jeu alimente la carrière (parties, victoires, éliminations, morts ; PR #203 et #207), non vérifié en partie réelle ; aucune restauration testée sur un second PC |
 | 6 à 9 | Qualité, version PC complète, Steam Deck et consoles | Non commencées |
 
-**Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. Depuis le 6 décembre 2026, le profil local, l'écran des amis, le code de connexion temporaire, l'export/import chiffré, le dossier de sauvegarde, la sauvegarde de carrière et la réinitialisation locale complète ont été ajoutés et contrôlés par des tests automatisés et des essais locaux sur un seul PC (preuves et limites : entrées 80 à 91 du [suivi](SUIVI_PHASES_RIXE.md)). Les connexions entre deux machines, la restauration sur un autre appareil, les règles de progression et le retrait du code EOS historique ne sont pas vérifiés. Le code EOS reste dans `main` comme implémentation historique à retirer avant une future build publique ; il ne constitue plus la cible.
+**Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. Depuis le 6 décembre 2026, le profil local, l'écran des amis, le code de connexion temporaire, l'export/import chiffré, le dossier de sauvegarde, la sauvegarde de carrière et la réinitialisation locale complète ont été ajoutés et contrôlés par des tests automatisés et des essais locaux sur un seul PC (preuves et limites : entrées 80 à 92 et 95 du [suivi](SUIVI_PHASES_RIXE.md)). Les connexions entre deux machines, la restauration sur un autre appareil, les règles de progression et le retrait du code EOS historique ne sont pas vérifiés. Le code EOS reste dans `main` comme implémentation historique à retirer avant une future build publique ; il ne constitue plus la cible.
+
+**Ajouts récents sur la branche principale** (vérifiés sur un seul PC, absents de la build de test) : tableau des scores avec Tab (PR #205), seconde carte originale `Lvl_RixeDepot`, qui n'est pas la carte par défaut (PR #206), correction des bots qui n'attaquaient plus (PR #204), six préréglages graphiques et leur écran dans le menu (PR #210 à #216). Détails et limites : entrées 93 à 103 du [suivi](SUIVI_PHASES_RIXE.md).
 
 Consulter la [feuille de route](ROADMAP.md) pour l'ordre des phases et le [suivi vérifiable](SUIVI_PHASES_RIXE.md) pour les tests, les preuves et les blocages.
 
@@ -74,9 +76,9 @@ Prérequis :
 - Windows et Visual Studio avec les composants C++ nécessaires à Unreal Engine.
 - Une copie locale de ce dépôt.
 
-Cloner le dépôt puis ouvrir **fps.uproject**, à la racine, dans Unreal Editor. Le modèle réseau actuel repose sur un **serveur d'écoute** : un joueur héberge la partie. Aucune cible de serveur dédié n'a encore été produite.
+Cloner le dépôt puis ouvrir **fps.uproject**, à la racine, dans Unreal Editor. Le modèle réseau actuel repose sur un **serveur d'écoute** : un joueur héberge la partie. Une [cible de serveur dédié](docs/DEDICATED_SERVER.md) existe, mais aucun exécutable serveur n'a encore été produit.
 
-Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La build téléchargeable actuelle utilise une connexion directe et un hôte joueur. La cible future est un modèle sans service en ligne central : hôtes joueurs et serveurs dédiés communautaires. Aucune cible de serveur dédié n'a encore été produite. Une validation CI verte ne prouve pas qu'Unreal a compilé le jeu ni que le multijoueur fonctionne sur Internet.
+Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La build téléchargeable actuelle utilise une connexion directe et un hôte joueur. La cible future est un modèle sans service en ligne central : hôtes joueurs et serveurs dédiés communautaires. Une validation CI verte ne prouve pas qu'Unreal a compilé le jeu ni que le multijoueur fonctionne sur Internet.
 
 ## Documentation
 
@@ -84,6 +86,7 @@ Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La bui
 |---|---|
 | Les phases et leur ordre | [ROADMAP.md](ROADMAP.md) |
 | L'avancement réellement testé et les blocages | [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md) |
+| Tester le réseau sur deux PC (procédure pas encore exécutée, en anglais) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
 | La méthode de travail et les documents développeur | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | Les fonctionnalités approuvées et leurs critères | [spec/INDEX.md](spec/INDEX.md) |
 | L'état technique constaté dans Unreal | [UNREAL.md](UNREAL.md) |
