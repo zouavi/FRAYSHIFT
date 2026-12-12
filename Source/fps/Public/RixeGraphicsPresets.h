@@ -286,6 +286,9 @@ public:
 	/** After the local data reset: back to the first-install default (Balanced), no saved configurations. */
 	void ResetToFirstInstall();
 
+	/** After an import replaced graphics.json: reads it again and applies the choice it holds. */
+	void ReloadFromDisk();
+
 	static FString StatePath();
 
 	/**
