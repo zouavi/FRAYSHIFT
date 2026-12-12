@@ -2664,3 +2664,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence (code `39f06ee`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 29/29, `CompileAllBlueprints` 0 errors. Merged code `ec951f5`: see the PR body.
 
 **Not run / not verified:** packaged build, power loss on a real disk, two real game instances (tested with two subsystems in one process).
+
+## 121. Full local reset coverage and the « Mes données » screen (12 December 2026)
+
+**Scope:** spec 012 phase 5 items 6, 3, 5 and 7. Phase 5 stays **Non vérifiée**.
+
+**Change (C++ only):** the reset now also lists the Enhanced Input settings save and the `.tmp` / `.bak.tmp` leftovers of the three save files (17 locations besides `Saved/RixeLocal`), and reports a profile folder it could not delete. The friends screen has a « Mes données » page: local statistics labelled unverified, backup folder, encrypted backup, restore of the newest backup, two-click full reset.
+
+**Evidence (code `511fb0d`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 32/32 (new `Save.ResetCoversEverything`, `Save.DataScreen`), `CompileAllBlueprints` 0 errors, 0 warnings.
+
+**Not run / not verified:** real mouse clicks and screen layout, packaged build, restore on a second PC. `PRIVACY_RULES.md` section 2 still lists the old locations.
