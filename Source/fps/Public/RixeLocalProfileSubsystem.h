@@ -131,6 +131,8 @@ public:
 
 	/** Tests only: every location is taken under Root (a stand-in for the Saved folder) and live settings are left alone. */
 	void SetSavedRootForTests(const FString& Root) { SavedRootOverride = Root; }
+	/** The Saved folder this profile works in (another one in tests). */
+	FString SavedRoot() const;
 
 	/** Chat commands: /profil pseudo, code, ajouter, retirer, liste, exporter, importer, exporter-chiffre, importer-chiffre, effacer confirmer. Returns true when the line was a /profil command. */
 	bool HandleChatCommand(const FString& Msg, FString& OutNote);
@@ -220,7 +222,6 @@ private:
 
 	/** Deletes the logs of earlier runs left behind by a reset (the running log is locked while the game runs). */
 	void FinishPendingLogCleanup();
-	FString SavedRoot() const;
 
 	TSharedPtr<SRixeFriendsPanel> FriendsPanel;
 	/** What the friends screen covered (a menu or the game), restored when it closes. */

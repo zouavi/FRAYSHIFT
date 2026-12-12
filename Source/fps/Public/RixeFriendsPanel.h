@@ -9,6 +9,7 @@ class SEditableTextBox;
 class SVerticalBox;
 class SWidgetSwitcher;
 class SRixeSavePanel;
+class SRixeBugReportPanel;
 
 /**
  * Slate panel over URixeLocalProfileSubsystem. It shows friend names only: a permanent id is never displayed,
@@ -35,6 +36,10 @@ public:
 	void ShowDataPage(bool bData);
 	bool IsDataPageShown() const;
 	TSharedPtr<SRixeSavePanel> GetDataPage() const { return DataPage; }
+	/** "Signaler un bug" (spec 69); ShowDataPage(false) goes back. */
+	void ShowBugPage();
+	bool IsBugPageShown() const;
+	TSharedPtr<SRixeBugReportPanel> GetBugPage() const { return BugPage; }
 	const FString& GetStatus() const { return Status; }
 	/** Widget to focus when the panel opens. */
 	TSharedPtr<SWidget> GetInitialFocus() const;
@@ -56,4 +61,5 @@ private:
 	TSharedPtr<SVerticalBox> List;
 	TSharedPtr<SWidgetSwitcher> Pages;
 	TSharedPtr<SRixeSavePanel> DataPage;
+	TSharedPtr<SRixeBugReportPanel> BugPage;
 };
