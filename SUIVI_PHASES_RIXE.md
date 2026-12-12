@@ -2771,3 +2771,9 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Result:** the archive contains no file with the build PC's computer name. The user name (4 characters) appears only as 14 random byte matches in the compressed `.ucas`, none inside a path. The game logs record the Windows user name and computer name (standard engine start lines); they stay on the player's PC. No e-mail address, password or connection code was found in the logs.
 **Change:** the player notice now says what the logs contain (next build).
 **Not checked:** network traffic capture; logs after a real two-PC session.
+
+## 124. Local XP and levels (phase 5 item 1, 12 December 2026)
+
+**Owner decision, 12 December 2026** (answer « Oui, valide » given to the coordinating session and relayed to this work lane): 10 XP per elimination, 100 XP per finished match, 50 XP more for a win, one level every 1000 XP.
+**Changes:** `RixeCareerStats` adds the XP to the versioned local career save (counter `xp`) with the statistics it follows; the « Mes données » page shows the level, the XP and what is left for the next level. XP counts from this change on: earlier statistics are not converted. Local and unverified like the other statistics; no unlock or reward depends on it.
+**Not done:** challenges, mastery and cosmetic unlocks (no approved values); no level display during a match.
