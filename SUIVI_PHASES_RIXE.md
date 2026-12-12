@@ -2616,6 +2616,16 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not run / not verified:** real mouse clicks and typing on the new controls; packaged build; two machines; restore on a second PC; applying imported settings in a running game and after restart (tests use stand-in files); a long encrypted code typed in the chat box (restoring from a backup file is the reliable path).
 
+## 107. Kick and session ban for hosts and community servers (12 December 2026)
+
+**Scope:** spec 012 phase 4 item 2 (server guide including moderation), spec 27.7 (administration tools for community servers), spec 004 (sanctions belong to the server's administrator). SUIVI 97 had left this as an owner decision; the spec text already asks for it, so the pull request is left for the owner to merge. Not covered: server password, graduated permissions, permanent ban list, remote administration.
+
+**Change (C++ only, no asset, no config):** `URixeModerationSubsystem`: host chat commands `/joueurs`, `/kick NAME`, `/ban NAME`, `/unban`; server console `rixe.players`, `rixe.kick`, `rixe.ban`, `rixe.unban`. Bans are by network address and kept in memory until the process stops; `ARixeGameSession::PostLogin` removes a banned address on the next frame. Clients that type these commands get a refusal and send nothing. Test-only `rixe.test.whenplayer` and `Tools/net_moderation_test.py`; guide section 10 of `docs/DEDICATED_SERVER.md`.
+
+**Evidence (code `f1ad504`, UE 5.8.4, Windows 10, one PC):** `Tools/verify.ps1`: build `fpsEditor` succeeded, `Automation RunTests RIXE` 27/27 success, `CompileAllBlueprints` 0 errors, 0 warnings. `Tools/net_moderation_test.py` (editor binary, listen host and loopback clients): kicked and banned players gone with their pawn (no pawn left without a controller), the bystander stays, a join from the banned address is removed at login, no script error: PASSED in two runs on the final code. A first run of the script timed out waiting for the host to listen (first start of this worktree, cause not established).
+
+**Not run / not verified:** packaged build; dedicated-server mode and its console commands; commands typed by hand in the chat box; `/joueurs` and `/unban` with players connected; two machines. The removed player only sees "connection to the host has been lost", not the reason.
+
 ## 130. Phase 2 item 2 — the deciding elimination is counted; door use refused to dead players and after the match (12 December 2026)
 
 **Scope:** spec 012 phase 2 item 2 (server authority, double events, abusable RPCs), owner request of 12 December 2026 (parallel autonomous sessions, lane C). C++ only; no `Content/` or `Config/` change.
