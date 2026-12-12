@@ -1160,6 +1160,13 @@ void URixeGraphicsSubsystem::ResetToFirstInstall()
 	ApplyAndSave();
 }
 
+void URixeGraphicsSubsystem::ReloadFromDisk()
+{
+	CancelBenchmark();
+	State.Load(StatePath());
+	ApplyAndSave();
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Console commands (testing and support; the menu uses the Blueprint API)
 

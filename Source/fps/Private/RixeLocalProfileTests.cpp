@@ -10,6 +10,7 @@
 #include "RixeCareerSave.h"
 #include "RixeSecureExport.h"
 #include "RixeFriendsPanel.h"
+#include "RixeConnectPanel.h"
 #include "InputCoreTypes.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
@@ -493,7 +494,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		URixeLocalProfileSubsystem* Live = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
 		const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
 		const TArray<FString> L = Live->GetManagedDataLocations();
-		TestEqual(TEXT("seven managed locations besides RixeLocal"), L.Num(), 7);
+		TestEqual(TEXT("nine managed locations besides RixeLocal"), L.Num(), 9);
 		bool bAllUnder = true;
 		for (const FString& Path : L)
 		{
@@ -525,6 +526,8 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		FPaths::Combine(Root, TEXT("RixeSafety"), TEXT("Blocked.txt")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav.bak")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav.bak")),
 		FPaths::Combine(Root, TEXT("RixeEpic.txt")),
 		FPaths::Combine(Root, TEXT("Config"), Platform, TEXT("GameUserSettings.ini")),
 		FPaths::Combine(Root, TEXT("Crashes"), TEXT("UECC-1"), TEXT("CrashContext.runtime-xml")),
@@ -566,6 +569,130 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 	P->ResetAllData();
 	IFileManager::Get().DeleteDirectory(*Root, false, true);
 	IFileManager::Get().DeleteDirectory(*Ext, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixePseudonymServersTest, "RIXE.LocalProfile.PseudonymAndServers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixePseudonymServersTest::RunTest(const FString& Parameters)
+{
+	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeResetTest"))));
+	P->ResetAllData();
+	FString Note;
+
+	TestTrue(TEXT("no pseudonym at first"), P->GetPseudonym().IsEmpty());
+	TestTrue(TEXT("code uses the given name"), P->MakeFriendCode(TEXT("Moi")).StartsWith(TEXT("Moi~")));
+	TestFalse(TEXT("separators only is refused"), P->SetPseudonym(TEXT(" ~; "), Note));
+	TestTrue(TEXT("set by chat"), P->HandleChatCommand(TEXT("/profil pseudo Lulu~;"), Note));
+	TestEqual(TEXT("separators removed"), P->GetPseudonym(), FString(TEXT("Lulu")));
+	TestTrue(TEXT("the pseudonym wins in the code"), P->MakeFriendCode(TEXT("Moi")).StartsWith(TEXT("Lulu~")));
+
+	TestFalse(TEXT("name required"), P->AddServer(TEXT(" "), TEXT("203.0.113.5"), Note));
+	TestFalse(TEXT("bad address refused"), P->AddServer(TEXT("Club"), TEXT("exemple.test"), Note));
+	TestTrue(TEXT("add"), P->AddServer(TEXT("Club"), TEXT(" 203.0.113.5 "), Note));
+	TestEqual(TEXT("default port"), P->GetServers()[0].Value, FString(TEXT("203.0.113.5:7777")));
+	TestTrue(TEXT("same name replaces the address"), P->AddServer(TEXT("club"), TEXT("203.0.113.9:7800"), Note));
+	TestEqual(TEXT("still one server"), P->GetServers().Num(), 1);
+	TestFalse(TEXT("unknown server not joined"), P->JoinServer(TEXT("Autre"), Note));
+	TestFalse(TEXT("no join without a player"), P->JoinServer(TEXT("Club"), Note));
+
+	P->ReloadFromDisk();
+	TestEqual(TEXT("pseudonym survives a reload"), P->GetPseudonym(), FString(TEXT("Lulu")));
+	TestTrue(TEXT("server survives a reload"), P->GetServers().Num() == 1 && P->GetServers()[0].Value == TEXT("203.0.113.9:7800"));
+
+	const TSharedRef<SRixeConnectPanel> Panel = SNew(SRixeConnectPanel).Profile(P);
+	TestEqual(TEXT("one row"), Panel->NumServerRows(), 1);
+	TestTrue(TEXT("add from the screen"), Panel->AddServer(TEXT("Deux"), TEXT("192.168.1.20")));
+	TestEqual(TEXT("two rows"), Panel->NumServerRows(), 2);
+	TestFalse(TEXT("the status never shows an address"), Panel->GetStatus().Contains(TEXT("192.168")));
+	Panel->RemoveServer(TEXT("Deux"));
+	TestEqual(TEXT("row removed"), Panel->NumServerRows(), 1);
+	TestTrue(TEXT("remove"), P->RemoveServer(TEXT("CLUB")));
+	TestEqual(TEXT("none left"), P->GetServers().Num(), 0);
+
+	P->ResetAllData();
+	TestTrue(TEXT("reset forgets the pseudonym"), P->GetPseudonym().IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeCompleteExportTest, "RIXE.LocalProfile.CompleteExport",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
+{
+	const FString Root = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeExportTest")));
+	IFileManager::Get().DeleteDirectory(*Root, false, true);
+	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(Root);
+	P->ResetAllData();
+	FString Note;
+	P->SetPseudonym(TEXT("Lulu"), Note);
+	P->AddServer(TEXT("Club"), TEXT("203.0.113.5"), Note);
+	const FString Id = P->GetLocalId();
+
+	const FString Blocks = FPaths::Combine(Root, TEXT("RixeSafety"), TEXT("Blocked.txt"));
+	const FString Crosshair = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav"));
+	const FString Settings = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav"));
+	const FString Graphics = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("graphics.json"));
+	FFileHelper::SaveStringToFile(TEXT("toxique\t\n"), *Blocks);
+	FFileHelper::SaveStringToFile(TEXT("GVAS-viseur"), *Crosshair);
+	FFileHelper::SaveStringToFile(TEXT("GVAS-reglages"), *Settings);
+	FFileHelper::SaveStringToFile(TEXT("{\"v\":1}"), *Graphics);
+
+	const FString Plain = P->ExportCode();
+	TestTrue(TEXT("plain code carries blocks and servers"), Plain.Contains(TEXT("@blocages:")) && Plain.Contains(TEXT("@serveurs:")));
+	TestFalse(TEXT("plain code carries no settings"), Plain.Contains(TEXT("@viseur:")) || Plain.Contains(TEXT("@reglages:")) || Plain.Contains(TEXT("@graphismes:")));
+	const FString Secret = P->ExportEncryptedCode(TEXT("motdepasse1"));
+
+	auto Wipe = [&]()
+	{
+		P->ResetAllData();
+		for (const FString& Path : { Blocks, Crosshair, Settings, Graphics })
+		{
+			IFileManager::Get().Delete(*Path, false, true, true);
+		}
+	};
+	auto Read = [](const FString& Path)
+	{
+		FString Text;
+		FFileHelper::LoadFileToString(Text, *Path);
+		return Text;
+	};
+
+	Wipe();
+	TestTrue(TEXT("encrypted import"), P->ImportEncryptedCode(Secret, TEXT("motdepasse1"), Note));
+	TestEqual(TEXT("id"), P->GetLocalId(), Id);
+	TestEqual(TEXT("pseudonym"), P->GetPseudonym(), FString(TEXT("Lulu")));
+	TestTrue(TEXT("server"), P->GetServers().Num() == 1 && P->GetServers()[0].Key == TEXT("Club"));
+	TestEqual(TEXT("blocks"), Read(Blocks), FString(TEXT("toxique\t\n")));
+	TestEqual(TEXT("crosshair"), Read(Crosshair), FString(TEXT("GVAS-viseur")));
+	TestEqual(TEXT("settings"), Read(Settings), FString(TEXT("GVAS-reglages")));
+	TestEqual(TEXT("graphics"), Read(Graphics), FString(TEXT("{\"v\":1}")));
+	TestTrue(TEXT("restart is asked"), Note.Contains(TEXT("Redémarrez")));
+
+	// A replaced file is kept next to the new one.
+	FFileHelper::SaveStringToFile(TEXT("autre\t\n"), *Blocks);
+	P->ImportEncryptedCode(Secret, TEXT("motdepasse1"), Note);
+	TestEqual(TEXT("previous blocks kept"), Read(Blocks + TEXT(".bak")), FString(TEXT("autre\t\n")));
+
+	// An unencrypted code cannot plant settings; a bad, truncated or unknown section is ignored.
+	Wipe();
+	const FString Forged = FString::Printf(TEXT("RIXE1;%s;@viseur:8=R1ZBUy14eHg=;@blocages:99=dG94;@../x:3=dG94"), *Id);
+	TestTrue(TEXT("profile still imported"), P->ImportCode(Forged, Note));
+	TestFalse(TEXT("no settings from plain text"), IFileManager::Get().FileExists(*Crosshair));
+	TestFalse(TEXT("truncated section ignored"), IFileManager::Get().FileExists(*Blocks));
+	TestTrue(TEXT("ignored parts reported"), Note.Contains(TEXT("ignor")));
+	TestEqual(TEXT("sections are not friends"), P->GetFriendNames().Num(), 0);
+
+	// The local reset also removes the copies an import kept.
+	FFileHelper::SaveStringToFile(TEXT("vieux"), *(Settings + TEXT(".bak")));
+	TestTrue(TEXT("backup copy is a managed location"), P->GetManagedDataLocations().Contains(Settings + TEXT(".bak")));
+
+	P->ResetAllData();
+	IFileManager::Get().Delete(*Graphics, false, true, true);
+	IFileManager::Get().DeleteDirectory(*Root, false, true);
 	return true;
 }
 
