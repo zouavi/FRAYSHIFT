@@ -78,9 +78,25 @@ UnrealEditor.exe "<path>\fps.uproject" 127.0.0.1:17790 -game
 
 From Git Bash, set `MSYS_NO_PATHCONV=1` first, otherwise `/Game/...` is rewritten into a Windows path and the map fails to load.
 
-## 10. Limits and not verified
+## 10. Removing a player
+
+The person who runs the server can remove a player or refuse them until the process stops.
+
+| Listen host (chat box) | Server console (dedicated or host) | Effect |
+|---|---|---|
+| `/joueurs` | `rixe.players` | Lists the connected remote players. |
+| `/kick NAME` | `rixe.kick NAME` | Removes the player. They can join again. |
+| `/ban NAME` | `rixe.ban NAME` | Removes the player and refuses their network address. |
+| `/unban` | `rixe.unban` | Forgets every ban. |
+
+- Bans are kept in memory only: nothing is written to disk and no list is shared. Restarting the server clears them.
+- A ban is by network address. It also refuses other people behind the same address, and a player who changes address (new IP, VPN) gets back in. There are no accounts to ban.
+- A banned player is removed on the frame after login, so they briefly appear as connecting.
+- Players who are not the host get a refusal message and nothing is sent to the server.
+
+## 11. Limits and not verified
 
 - No packaged dedicated server has been built: the steps in sections 3, 4 and 7 follow Epic's documented procedure and the project configuration, but have **not** been run on this project.
 - Not tested: two machines, LAN, Internet, router port forwarding, Windows firewall rules, CGNAT, Linux server, long-running servers, a full 12-player match, match restart (`servertravel`) on a dedicated server, bots on a dedicated server.
-- No server administration tools (kick/ban commands, password, admin console) are documented or verified yet. Until they are, run a community server only for people you trust (private address, no public advertising) and stop the process to remove a griefer. The engine does not check a `?Password=` option by itself, so none is offered. Security audit of 11 Dec 2026: the `ModelContextProtocol` and `MCPClientToolset` plugins are `Editor`-only in `fps.uproject`, so the server target does not load them.
+- There is no server password, no permanent ban list, no admin roles and no remote administration: commands are typed on the machine that runs the server. Keep a community server's address private. The engine does not check a `?Password=` option by itself, so none is offered. The commands of section 10 have not been tried on a packaged dedicated server. Security audit of 11 Dec 2026: the `ModelContextProtocol` and `MCPClientToolset` plugins are `Editor`-only in `fps.uproject`, so the server target does not load them.
 - Voice chat uses the `Null` online platform, which is local-network only (`UNREAL.md`).
