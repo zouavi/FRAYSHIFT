@@ -26,6 +26,8 @@ public:
 	/** Adds a friend from a typed or pasted code, shows the result and refreshes the list. */
 	bool SubmitCode(const FString& Code);
 	void RemoveById(FString FriendId);
+	/** Saves the pseudonym used in the friend code and shows the result. */
+	bool SavePseudonym(const FString& Name);
 	int32 NumRows() const { return RowCount; }
 	const FString& GetStatus() const { return Status; }
 	/** Widget to focus when the panel opens. */
@@ -44,5 +46,6 @@ private:
 	int32 RowCount = 0;
 	FSimpleDelegate OnClose;
 	TSharedPtr<SEditableTextBox> CodeBox;
+	TSharedPtr<SEditableTextBox> PseudonymBox;
 	TSharedPtr<SVerticalBox> List;
 };

@@ -2595,3 +2595,33 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence (GTX 1070, UE 5.8):** package `dev-671e6fc` with `-dpcvars` 1 then 0, `rixe.gfx.Sweep 6`: 24 errors → 0, max frame times no worse (Équilibré 37.6 → 22.5 ms). Package `D:\RIXE_Builds\dev-38d6251` (`BuildCookRun` Development, `BUILD SUCCESSFUL`, local only) at 1920x1080: 0 `Failed to create`, 0 `LogD3D12RHI: Error`; sweep avg FPS Ultra performance 92.1, Performance 55.8, Équilibré 39.5, Qualité élevée 34.7, Très haute qualité 28.8, Ultra 15.5. CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load.
 
 **Not verified:** first-use stutter on other GPUs (AMD, recent NVIDIA) with the global precache off.
+
+## 104. Built-in graphics benchmark with recommendation (12 December 2026)
+
+**Approved source:** spec 30.2 (next item after the presets, spec 30 "ordre de réalisation"); owner "continue" of 12 Dec 2026.
+
+**Change:** graphics screen, presets view → "Tester les performances…": runs the six presets on the current still view (1.5 s warm-up + 6 s measured each, frame limit and VSync off during the measure and restored), then re-applies the player's choice. Shows average FPS, 1 % low, worst frame, date, map and resolution, and the previous run with the change in percent. Recommends, for a chosen target (60/90/120/144/240 FPS), the best-looking preset whose average reaches it and whose 1 % low reaches 75 % of it; "Appliquer <preset>" only on click. Runs saved in `graphics.json` (damaged reports dropped, choice kept); cancelled by closing the screen, choosing a setting or the data reset. API `StartBenchmark`, `CancelBenchmark`, `GetLastBenchmark`, `GetPreviousBenchmark`; test command `rixe.gfx.Bench`.
+
+**Evidence (GTX 1070, UE 5.8):** editor build OK; Automation `RIXE` 24/24 success (new `RIXE.GraphicsPresets.Benchmark`: measure, recommendation, JSON round trip, damaged report, reset; `.Panel` covers the benchmark view); CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load. Real clicks in `-game` on `Lvl_RixeRange` at 1600x900: two runs, results shown, comparison column, recommendation "Performance" at 60 FPS (avg 80-82, 1 % low 51-62), Équilibré re-applied after each run (log). Run 2 avg FPS: Ultra performance 126.9, Performance 82.3, Équilibré 58.9, Qualité élevée 50.4, Très haute qualité 42.5, Ultra 24.9.
+
+**Not verified:** packaged build with the benchmark (not rebuilt for this change); other GPUs; CPU/GPU split indicators (not exposed). The test uses a still view, not a scripted camera path: short measure, shown as such to the player.
+
+## 106. Chosen pseudonym, favourite servers, complete encrypted export (12 December 2026)
+
+**Scope:** spec 012 phase 3 item 1 (chosen pseudonym), phase 4 item 3 (servers added by hand and kept locally), phase 5 item 3 (complete export/import: blocks and settings were missing). Owner request of 12 Dec 2026: advance on the phases. Phases 3-5 stay **Non vérifiées**. (105 is claimed by PRs #212 and #222.)
+
+**Change (C++ only, no asset, no config):** pseudonym in `Saved/RixeLocal/Pseudonym.txt`, used by the friend code, never sent to a match (`/profil pseudo`, field on the Amis screen). Favourite servers (name, IPv4:port) in `Saved/RixeLocal/Servers.txt`, new section on the Partie privée screen, join with a temporary alias. Export carries file sections: pseudonym, servers, block list; the encrypted code and backups also carry graphics.json, crosshair and game settings saves. Settings are never read from an unencrypted code; an import keeps each replaced file as `.bak`, which the full reset deletes.
+
+**Evidence (code `ca0d231`, UE 5.8, Windows 10, one PC):** `Build.bat fpsEditor Win64 Development`: Succeeded. `Automation RunTests RIXE -nullrhi`: 26/26 success (new `LocalProfile.PseudonymAndServers`, `LocalProfile.CompleteExport`). `CompileAllBlueprints`: 0 errors, 0 warnings, 0 failed to load. Loopback, two `-game -nullrhi` processes, temporary command not committed: a client joined through a favourite, host log `Login request: ?Name=Joueur-8478` then `Join succeeded`, no fatal error or `Accessed None`. Both screens rendered off screen at 1280x720 with a temporary test: all controls visible.
+
+**Not run / not verified:** real mouse clicks and typing on the new controls; packaged build; two machines; restore on a second PC; applying imported settings in a running game and after restart (tests use stand-in files); a long encrypted code typed in the chat box (restoring from a backup file is the reliable path).
+
+## 107. Kick and session ban for hosts and community servers (12 December 2026)
+
+**Scope:** spec 012 phase 4 item 2 (server guide including moderation), spec 27.7 (administration tools for community servers), spec 004 (sanctions belong to the server's administrator). SUIVI 97 had left this as an owner decision; the spec text already asks for it, so the pull request is left for the owner to merge. Not covered: server password, graduated permissions, permanent ban list, remote administration.
+
+**Change (C++ only, no asset, no config):** `URixeModerationSubsystem`: host chat commands `/joueurs`, `/kick NAME`, `/ban NAME`, `/unban`; server console `rixe.players`, `rixe.kick`, `rixe.ban`, `rixe.unban`. Bans are by network address and kept in memory until the process stops; `ARixeGameSession::PostLogin` removes a banned address on the next frame. Clients that type these commands get a refusal and send nothing. Test-only `rixe.test.whenplayer` and `Tools/net_moderation_test.py`; guide section 10 of `docs/DEDICATED_SERVER.md`.
+
+**Evidence (code `f1ad504`, UE 5.8.4, Windows 10, one PC):** `Tools/verify.ps1`: build `fpsEditor` succeeded, `Automation RunTests RIXE` 27/27 success, `CompileAllBlueprints` 0 errors, 0 warnings. `Tools/net_moderation_test.py` (editor binary, listen host and loopback clients): kicked and banned players gone with their pawn (no pawn left without a controller), the bystander stays, a join from the banned address is removed at login, no script error: PASSED in two runs on the final code. A first run of the script timed out waiting for the host to listen (first start of this worktree, cause not established).
+
+**Not run / not verified:** packaged build; dedicated-server mode and its console commands; commands typed by hand in the chat box; `/joueurs` and `/unban` with players connected; two machines. The removed player only sees "connection to the host has been lost", not the reason.
