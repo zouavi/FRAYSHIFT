@@ -5,11 +5,14 @@
 #include "RixeDoor.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
+#include "RixeSoundPanel.h"
+#include "RixeSoundPrefs.h"
 
 #include "Components/AudioComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "EnhancedInputSubsystems.h"
@@ -137,13 +140,13 @@ void URixeAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Attenuation = NewObject<USoundAttenuation>(this);
 	Attenuation->Attenuation.bAttenuate = true;
 	Attenuation->Attenuation.bSpatialize = true;
-	Attenuation->Attenuation.AttenuationShapeExtents = FVector(250.f, 0.f, 0.f);
-	Attenuation->Attenuation.FalloffDistance = 3500.f;
+	Attenuation->Attenuation.AttenuationShapeExtents = FVector(RixeSoundMarkers::InnerRadius, 0.f, 0.f);
+	Attenuation->Attenuation.FalloffDistance = RixeSoundMarkers::Falloff;
 	// Walls and doors muffle what is behind them (spec 33.3).
 	Attenuation->Attenuation.bEnableOcclusion = true;
 	Attenuation->Attenuation.OcclusionTraceChannel = ECC_Visibility;
 	Attenuation->Attenuation.OcclusionLowPassFilterFrequency = 900.f;
-	Attenuation->Attenuation.OcclusionVolumeAttenuation = 0.55f;
+	Attenuation->Attenuation.OcclusionVolumeAttenuation = RixeSoundMarkers::OcclusionVolume;
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &URixeAudioSubsystem::Tick), 0.f);
 	if (FSlateApplication::IsInitialized())
 	{
@@ -160,6 +163,7 @@ void URixeAudioSubsystem::Deinitialize()
 		FSlateApplication::Get().UnregisterInputPreProcessor(ClickListener);
 	}
 	ClickListener.Reset();
+	CloseSoundPanel();
 	LeaveWorld();
 	Super::Deinitialize();
 }
@@ -255,6 +259,8 @@ void URixeAudioSubsystem::LeaveWorld()
 	TrackedGameState.Reset();
 	LastLocalPawn.Reset();
 	Tracker.Reset();
+	Markers.Reset();
+	CloseSoundPanel();
 	Doors.Reset();
 	Pending.Reset();
 	LocalSnapshot.Reset();
@@ -468,12 +474,110 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 		bChatKnown = true;
 	}
 
-	for (const FRixeAudioEvent& Event : Events)
+	for (FRixeAudioEvent& Event : Events)
 	{
-		Play(World, Event);
+		if (GetPrefs()->Apply(Event))	// false: the player turned this sound off
+		{
+			Mark(World, Event);
+			Play(World, Event);
+		}
 	}
 	CheckTrigger(World, PC, Local);
 	return true;
+}
+
+URixeSoundPrefs* URixeAudioSubsystem::GetPrefs()
+{
+	if (!Prefs)
+	{
+		if (UGameplayStatics::DoesSaveGameExist(URixeSoundPrefs::SlotName, 0))
+		{
+			Prefs = Cast<URixeSoundPrefs>(UGameplayStatics::LoadGameFromSlot(URixeSoundPrefs::SlotName, 0));
+		}
+		if (!Prefs)
+		{
+			Prefs = NewObject<URixeSoundPrefs>(this);
+		}
+		Prefs->Sanitize();
+	}
+	return Prefs;
+}
+
+void URixeAudioSubsystem::SavePrefs()
+{
+	GetPrefs()->Sanitize();
+	UGameplayStatics::SaveGameToSlot(Prefs, URixeSoundPrefs::SlotName, 0);
+}
+
+void URixeAudioSubsystem::ResetPrefs()
+{
+	Prefs = NewObject<URixeSoundPrefs>(this);
+	Markers.Reset();
+	SavePrefs();
+}
+
+void URixeAudioSubsystem::ReloadPrefs()
+{
+	Prefs = nullptr;
+	Markers.Reset();
+	GetPrefs();
+}
+
+void URixeAudioSubsystem::Preview(ERixeSound Sound, float Volume)
+{
+	FRixeAudioEvent E;
+	E.Sound = Sound;
+	E.Volume = FMath::Clamp(Volume, 0.f, 1.f);
+	Play(TrackedWorld.Get(), E);
+}
+
+void URixeAudioSubsystem::OpenSoundPanel()
+{
+	UGameViewportClient* Viewport = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr;
+	if (!Viewport || SoundPanel)
+	{
+		return;
+	}
+	SoundPanel = SNew(SRixeSoundPanel).Audio(this);
+	Viewport->AddViewportWidgetContent(SoundPanel.ToSharedRef(), 100);
+	FSlateApplication::Get().SetKeyboardFocus(SoundPanel);
+}
+
+void URixeAudioSubsystem::CloseSoundPanel()
+{
+	if (!SoundPanel)
+	{
+		return;
+	}
+	if (UGameViewportClient* Viewport = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr)
+	{
+		Viewport->RemoveViewportWidgetContent(SoundPanel.ToSharedRef());
+	}
+	SoundPanel.Reset();
+}
+
+void URixeAudioSubsystem::Mark(UWorld* World, const FRixeAudioEvent& Event)
+{
+	const ERixeIndicatorCategory Category = RixeSoundMarkers::CategoryOf(Event.Sound);
+	const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	if (!Event.bSpatial || !PC || !GetPrefs()->Shows(Category))
+	{
+		return;	// only sounds from the world, never the player's own
+	}
+	FVector Listener;
+	FRotator View;
+	PC->GetPlayerViewPoint(Listener, View);
+	const float Level = RixeAudio::Level(Event.Sound) * Event.Volume;
+	const float Distance = FVector::Dist(Listener, Event.Location);
+	if (RixeSoundMarkers::Audibility(Distance, Level, false) < RixeSoundMarkers::Threshold)
+	{
+		return;
+	}
+	// The wall test of the audio's occlusion: what is muffled in the ears is weaker on screen.
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeSoundIndicator), false, PC->GetPawn());
+	const bool bOccluded = World->LineTraceTestByChannel(Listener, Event.Location, ECC_Visibility, Params);
+	RixeSoundMarkers::Add(Markers, Category, RixeSoundMarkers::Sector(View.Yaw, Listener, Event.Location),
+		RixeSoundMarkers::Audibility(Distance, Level, bOccluded), FPlatformTime::Seconds());
 }
 
 void URixeAudioSubsystem::Play(UWorld* World, const FRixeAudioEvent& Event)
