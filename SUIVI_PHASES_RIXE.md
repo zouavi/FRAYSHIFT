@@ -2605,3 +2605,18 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence (GTX 1070, UE 5.8):** editor build OK; Automation `RIXE` 24/24 success (new `RIXE.GraphicsPresets.Benchmark`: measure, recommendation, JSON round trip, damaged report, reset; `.Panel` covers the benchmark view); CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load. Real clicks in `-game` on `Lvl_RixeRange` at 1600x900: two runs, results shown, comparison column, recommendation "Performance" at 60 FPS (avg 80-82, 1 % low 51-62), Équilibré re-applied after each run (log). Run 2 avg FPS: Ultra performance 126.9, Performance 82.3, Équilibré 58.9, Qualité élevée 50.4, Très haute qualité 42.5, Ultra 24.9.
 
 **Not verified:** packaged build with the benchmark (not rebuilt for this change); other GPUs; CPU/GPU split indicators (not exposed). The test uses a still view, not a scripted camera path: short measure, shown as such to the player.
+
+## 105. Lvl_RixeDepot: spawn walls fix and visual pass (12 December 2026)
+
+**Scope:** follow-up of SUIVI 94 (PR #206 was merged before these two commits of branch `feat/map-depot`). Owner request of 11 Dec 2026 "plus beau"; original design, no resemblance to any existing game's map. Gameplay footprint, spawns, exits and cover positions unchanged.
+
+**Change:** `Tools/rixe_mapgen.py` (regenerated `/Game/Rixe/Maps/Lvl_RixeDepot`):
+- Spawn walls neutral with a team-coloured band on top; every start faces its nearest exit (the first rendered run spawned the player facing a solid red wall 3 m away).
+- 230 parts with 15 new material instances `/Game/Rixe/Maps/Depot/MI_Depot_*` (children of the original `M_RixeSurface`): ribbed containers with corner posts and door bars, rimmed crates, wrapped pallet loads, barrels, 4 lamp posts with point lights (1200, radius 6 m, no shadows), wall buttresses and caps, asphalt loading lane with yellow markings, roofed booth, a far warehouse and gantry crane outside the walls.
+- Warm late-afternoon sun, sky light, thin fog; no post-process volume (exposure overrides washed the image out with the project's extended luminance range).
+
+**Evidence:** UE 5.8, Windows 10, one PC. Generation log `RIXE mapgen: /Game/Rixe/Maps/Lvl_RixeDepot saved (230 parts, 12 starts, 4 lamps, 1 navmesh)`. Rendered `-game -windowed -RenderOffscreen` runs at 1280x720 with a temporary uncommitted screenshot hook (three lighting iterations): last one readable, no blown-out areas, bots of both teams moving in the yard.
+
+**Manifest:** the 15 `MI_Depot_*` assets and the new map hash are **not** in `ASSET_PROVENANCE_MANIFEST.json` (project settings deny the agent reading that file): the provenance check fails until the owner adds them as pending/unverified entries. PR left open for the owner.
+
+**Not run / not verified:** CompileAllBlueprints after this regeneration; loopback host + client on the new version; bots navigating the whole map; packaged build; separate machines.
