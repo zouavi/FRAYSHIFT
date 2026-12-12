@@ -53,7 +53,10 @@ Type in the chat box, as host:
 | `/joueurs` | Lists the connected players. |
 | `/kick NAME` | Removes the player. They can join again. |
 | `/ban NAME` | Removes the player and refuses their network address until you close the game. |
-| `/unban` | Forgets every ban. |
+| `/ban NAME 7j` | The same for 7 days (1 to 3650), kept when you restart. `toujours` instead of `7j` sets no end. |
+| `/bans` | Lists the bans by name. |
+| `/unban NAME` | Lifts that ban. `/unban` alone lifts them all. |
+| `/modo NAME` | Lets a connected player use `/kick` until they disconnect. `/demodo NAME` takes it back. |
 
 A ban is by network address: it also refuses others behind the same address, and it does not stop someone who changes address.
 

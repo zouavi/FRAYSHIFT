@@ -31,6 +31,14 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
 	int32 RixeTeam = -1;
 
+	/** Server-written hint for this player's own game: the host let them use /kick (URixeModerationSubsystem). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Moderation")
+	bool bRixeModerator = false;
+
+	/** A moderator's /kick; the server checks the right itself. */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerRixeModeratorKick(const FString& TargetName);
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/**
@@ -50,4 +58,6 @@ private:
 	/** Server: times of the recent name changes. */
 	TArray<double> RenameTimes;
 	int32 RefusedRenames = 0;
+	/** Server: at most one /kick request a second from this player. */
+	double LastModeratorKickTime = -1.0;
 };
