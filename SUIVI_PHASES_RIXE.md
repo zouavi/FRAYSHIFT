@@ -2606,6 +2606,20 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not verified:** packaged build with the benchmark (not rebuilt for this change); other GPUs; CPU/GPU split indicators (not exposed). The test uses a still view, not a scripted camera path: short measure, shown as such to the player.
 
+## 105. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
+
+**Scope:** owner request of 11 Dec 2026 ("crée les armes dites dans le GitHub, maximum 10, avec Blender"): spec 71.3 first series (8) plus the first two of the next series. Gameplay references only (spec 71.1); every design and name is original RIXE. Sheet: `docs/ARSENAL_SERIE1.md`.
+
+**Change:** `Tools/rixe_blender_weapons.py` (Blender 5.3.1, headless) builds VEX-3, KORA, BASTION, DUET, KESTREL, ORMEAU, CARREAU, FLAMBERGE, MOUCHE, VAPEUR from named parts (moving parts separate in the `.blend`), UVs, bevels, weighted normals, `SOCKET_Muzzle/Sight/Under`; `Tools/rixe_import_weapons.py` imports them headless to `/Game/Rixe/Weapons/Meshes/Series1/SM_Wpn_<ID>` with the `SM_Wpn_AR` material slots and a box collision. 10 new `.uasset`, manifest entries `RIXE_CANDIDATE_UNVERIFIED`.
+
+**Tested (code `7720174` + this branch, UE 5.8, one PC):** import log: 10 meshes, 3,468 to 10,698 triangles, muzzle socket at +Y (same axes as `SM_Wpn_AR`), slots BodyMat/DetailMat/AccentMat set. Blender previews and one editor screenshot of the ten meshes checked by eye.
+
+**Not run / not verified:** no gameplay: reference stats are not documented (spec 71.1 forbids inventing them), so no weapon Blueprint, loadout entry or balance value exists; no PBR textures, rigging, animations or LODs; no first-person or in-build test; spec 71.4 single-prototype step replaced by the owner's request for up to ten.
+
+**Next verifiable action:** owner picks the prototype to finish first; document its reference stats; create its `BP_Rixe_*` and test in PIE.
+
+**Handoff, DUET made playable (11 Dec 2026, branch `claude/creation-armes-github-a31cd3`, PR 212):** owner chose DUET first and asked for exact reference stats, textures and animations. Reference sheet and owner decisions (damage bands, hyperburst, head 1.2, qualitative recoil, reload 2.39 / 3.12 s) are in `docs/ARSENAL_SERIE1.md`. Weapon data today lives on `BP_ShooterWeaponBase` CDO fields (`RixeDamage`, `RixeRange`, `RixeMinDmgMul`, `RixeHeadMul`, `Refire Rate`, `Mag Size`, `RixeReloadTime`, `RixeAdsTime`, `RixeMoveMul`, `RixeSpreadDeg`, `Firing Recoil`, `RixeVisualMesh`...); player `Max HP` = 100. Not started: C++ damage-band/hyperburst helpers spliced into the weapon/projectile graphs, `BP_Rixe_DUET`, PBR textures, rig and animations, PIE and multi-client tests.
+
 ## 106. Chosen pseudonym, favourite servers, complete encrypted export (12 December 2026)
 
 **Scope:** spec 012 phase 3 item 1 (chosen pseudonym), phase 4 item 3 (servers added by hand and kept locally), phase 5 item 3 (complete export/import: blocks and settings were missing). Owner request of 12 Dec 2026: advance on the phases. Phases 3-5 stay **Non vérifiées**. (105 is claimed by PRs #212 and #222.)
@@ -2625,6 +2639,31 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence (code `f1ad504`, UE 5.8.4, Windows 10, one PC):** `Tools/verify.ps1`: build `fpsEditor` succeeded, `Automation RunTests RIXE` 27/27 success, `CompileAllBlueprints` 0 errors, 0 warnings. `Tools/net_moderation_test.py` (editor binary, listen host and loopback clients): kicked and banned players gone with their pawn (no pawn left without a controller), the bystander stays, a join from the banned address is removed at login, no script error: PASSED in two runs on the final code. A first run of the script timed out waiting for the host to listen (first start of this worktree, cause not established).
 
 **Not run / not verified:** packaged build; dedicated-server mode and its console commands; commands typed by hand in the chat box; `/joueurs` and `/unban` with players connected; two machines. The removed player only sees "connection to the host has been lost", not the reason.
+
+## 108. Lvl_RixeDepot: spawn walls fix and visual pass (12 December 2026)
+
+**Scope:** follow-up of SUIVI 94 (PR #206 was merged before these two commits of branch `feat/map-depot`). Owner request of 11 Dec 2026 "plus beau"; original design, no resemblance to any existing game's map. Gameplay footprint, spawns, exits and cover positions unchanged.
+
+**Change:** `Tools/rixe_mapgen.py` (regenerated `/Game/Rixe/Maps/Lvl_RixeDepot`):
+- Spawn walls neutral with a team-coloured band on top; every start faces its nearest exit (the first rendered run spawned the player facing a solid red wall 3 m away).
+- 230 parts with 15 new material instances `/Game/Rixe/Maps/Depot/MI_Depot_*` (children of the original `M_RixeSurface`): ribbed containers with corner posts and door bars, rimmed crates, wrapped pallet loads, barrels, 4 lamp posts with point lights (1200, radius 6 m, no shadows), wall buttresses and caps, asphalt loading lane with yellow markings, roofed booth, a far warehouse and gantry crane outside the walls.
+- Warm late-afternoon sun, sky light, thin fog; no post-process volume (exposure overrides washed the image out with the project's extended luminance range).
+
+**Evidence:** UE 5.8, Windows 10, one PC. Generation log `RIXE mapgen: /Game/Rixe/Maps/Lvl_RixeDepot saved (230 parts, 12 starts, 4 lamps, 1 navmesh)`. Rendered `-game -windowed -RenderOffscreen` runs at 1280x720 with a temporary uncommitted screenshot hook (three lighting iterations): last one readable, no blown-out areas, bots of both teams moving in the yard.
+
+**Manifest:** the 15 `MI_Depot_*` assets and the new map hash are **not** in `ASSET_PROVENANCE_MANIFEST.json` (project settings deny the agent reading that file): the provenance check fails until the owner adds them as pending/unverified entries. PR left open for the owner.
+
+**Not run / not verified:** CompileAllBlueprints after this regeneration; loopback host + client on the new version; bots navigating the whole map; packaged build; separate machines.
+
+## 120. Atomic, versioned and conflict-safe local saves (12 December 2026)
+
+**Scope:** spec 012 phase 5 item 2. Phase 5 stays **Non vérifiée**.
+
+**Change (C++ only):** new `RixeSaveFile` (temporary file, flush, read-back, `MoveFileExW` replace: `IFileManager::Move` deleted the target first). Folder format marker `Saved/RixeLocal/Version.txt` (0 to 1: marker only); a newer format or a locked file makes the profile read-only. Damaged pseudonym/server files are kept aside and restored from `.bak`. A second game instance no longer loses changes (lists re-read before a change, career re-read, `.conflict-` copy). An import keeps `.before-import-` copies. A reset reports a profile folder it could not delete.
+
+**Evidence (code `39f06ee`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 29/29, `CompileAllBlueprints` 0 errors. Merged code `ec951f5`: see the PR body.
+
+**Not run / not verified:** packaged build, power loss on a real disk, two real game instances (tested with two subsystems in one process).
 
 ## 130. Phase 2 item 2 — the deciding elimination is counted; door use refused to dead players and after the match (12 December 2026)
 

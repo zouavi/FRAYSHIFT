@@ -129,7 +129,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	TArray<FString> GetManagedDataLocations() const;
 
-	/** Tests only: the other locations are taken under Root (a stand-in for the Saved folder) and live settings are left alone. */
+	/** Tests only: every location is taken under Root (a stand-in for the Saved folder) and live settings are left alone. */
 	void SetSavedRootForTests(const FString& Root) { SavedRootOverride = Root; }
 
 	/** Chat commands: /profil pseudo, code, ajouter, retirer, liste, exporter, importer, exporter-chiffre, importer-chiffre, effacer confirmer. Returns true when the line was a /profil command. */
@@ -169,6 +169,16 @@ public:
 	/** Reads the profile files again (the damaged-file rules of Load apply). For tests and a future "restore" screen. */
 	void ReloadFromDisk();
 
+	/** Format of the Saved/RixeLocal folder, written in Version.txt. Folders without it (older builds) are format 0. */
+	static constexpr int32 ProfileFormat = 1;
+
+	/**
+	 * True when the profile folder was written by a newer game, or a damaged file could not be kept aside: it is read,
+	 * never changed (the full reset excepted).
+	 */
+	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
+	bool IsReadOnly() const { return bReadOnly; }
+
 	/** A random per-match alias such as "Joueur-4821". Not linked to the permanent id or the display name. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	static FString MakeMatchAlias();
@@ -184,6 +194,12 @@ private:
 	/** Pseudonym and favourite servers. */
 	void LoadExtras();
 	void SaveServers() const;
+	/** Before changing a list or the identity: starts from what is on disk (a second copy of the game may have written). */
+	void RefreshFromDisk();
+	/** False (with a note for the player) when the profile is read-only. */
+	bool CanChange(FString& OutNote) const;
+	/** Sets the format marker of this build. */
+	void WriteFormatMarker() const;
 	FString BuildExport(bool bWithSettings) const;
 	bool ApplyImport(const FString& Code, bool bAllowSettings, FString& OutNote);
 	/** Where an exported file section lives on this PC; empty for an unknown key. */
@@ -196,6 +212,8 @@ private:
 	static bool ReadFriendsFile(const FString& Path, TArray<FFriend>& Out, bool& bOutBad);
 	void Save() const;
 	void CreateNewId();
+	/** Deletes Saved/RixeLocal and starts a new profile. False when something could not be deleted. */
+	bool ResetProfile();
 	static FString CleanName(const FString& Name);
 	static bool NormalizeId(const FString& Raw, FString& OutId);
 	FString ProfileDir() const;
@@ -210,6 +228,7 @@ private:
 	TWeakPtr<SWidget> FocusBeforeFriendsPanel;
 	FRixeCareerSave Career;
 	FString SavedRootOverride;
+	bool bReadOnly = false;
 	FString BackupFolder;	// empty: none chosen
 	FString LocalId;
 	TArray<FFriend> Friends;
