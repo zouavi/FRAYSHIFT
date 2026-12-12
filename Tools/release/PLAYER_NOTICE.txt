@@ -22,7 +22,8 @@ your data.
 Multiplayer uses network addresses. The host and network infrastructure
 (routers, internet providers) see the players' IP addresses, and a connection
 code contains the host's address. Game logs stay on your PC and may contain
-addresses or connection details: check them before sharing.
+addresses or connection details, and they record your Windows user name and
+computer name: check them before sharing.
 
 The project's privacy rules are documented in PRIVACY_RULES.md.
 
