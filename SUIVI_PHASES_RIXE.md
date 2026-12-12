@@ -2584,7 +2584,19 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not verified:** Ultra with hardware ray tracing on a DXR GPU (none available); its frame rate. The 72 D3D12 "Failed to create pipeline state" errors at startup are pre-existing (same count in package `dev-f66ac3e`).
 
-## 103. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
+## 103. No D3D12 pipeline errors at start: global shader PSO precache off on Windows (12 December 2026)
+
+**Owner request (12 Dec 2026):** fix the D3D12 errors seen at each start of the packaged game.
+
+**Cause:** with the engine default `r.PSOPrecache.GlobalShaders=1`, the startup precache compiles every permutation of two TSR history shaders, including the 16-bit ones, which they do not filter out. GPUs without native 16-bit ops (GTX 10xx) reject them: the D3D12 debug layer reports "Shader uses native 16bit ops, but the device does not support this" for 24 compute PSOs (72 error lines). They were never used in game. The engine is an installed build, so its shaders cannot be patched.
+
+**Change:** new `Config/Windows/WindowsEngine.ini`, `[SystemSettings] r.PSOPrecache.GlobalShaders=0`.
+
+**Evidence (GTX 1070, UE 5.8):** package `dev-671e6fc` with `-dpcvars` 1 then 0, `rixe.gfx.Sweep 6`: 24 errors → 0, max frame times no worse (Équilibré 37.6 → 22.5 ms). Package `D:\RIXE_Builds\dev-38d6251` (`BuildCookRun` Development, `BUILD SUCCESSFUL`, local only) at 1920x1080: 0 `Failed to create`, 0 `LogD3D12RHI: Error`; sweep avg FPS Ultra performance 92.1, Performance 55.8, Équilibré 39.5, Qualité élevée 34.7, Très haute qualité 28.8, Ultra 15.5. CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load.
+
+**Not verified:** first-use stutter on other GPUs (AMD, recent NVIDIA) with the global precache off.
+
+## 104. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
 
 **Scope:** owner request of 11 Dec 2026 ("crée les armes dites dans le GitHub, maximum 10, avec Blender"): spec 71.3 first series (8) plus the first two of the next series. Gameplay references only (spec 71.1); every design and name is original RIXE. Sheet: `docs/ARSENAL_SERIE1.md`.
 
