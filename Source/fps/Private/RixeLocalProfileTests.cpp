@@ -423,7 +423,7 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("restore without a folder refused"), P->RestoreFromBackup(Pass, FString(), Note));
 	TestFalse(TEXT("relative folder refused"), P->SetBackupFolder(TEXT("Sauvegardes"), Note));
 	TestFalse(TEXT("missing folder refused"), P->SetBackupFolder(Ext + TEXT("/absent"), Note));
-	const FString Inside = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("sub")));
+	const FString Inside = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeResetTest"), TEXT("RixeLocal"), TEXT("sub")));
 	IFileManager::Get().MakeDirectory(*Inside, true);
 	TestFalse(TEXT("folder inside the game data refused"), P->SetBackupFolder(Inside, Note));
 	TestTrue(TEXT("no folder after refusals"), P->GetBackupFolder().IsEmpty());
@@ -564,7 +564,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("no career"), P->GetCounter(TEXT("xp")), (int64)0);
 	TestTrue(TEXT("backup folder setting forgotten"), P->GetBackupFolder().IsEmpty());
 	TestTrue(TEXT("external backup kept"), IFileManager::Get().FileExists(*File));
-	TestFalse(TEXT("no log cleanup flag in test mode"), IFileManager::Get().FileExists(*FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("LogCleanupPending.txt"))));
+	TestFalse(TEXT("no log cleanup flag in test mode"), IFileManager::Get().FileExists(*FPaths::Combine(Root, TEXT("RixeLocal"), TEXT("LogCleanupPending.txt"))));
 
 	P->ResetAllData();
 	IFileManager::Get().DeleteDirectory(*Root, false, true);
@@ -635,7 +635,7 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	const FString Blocks = FPaths::Combine(Root, TEXT("RixeSafety"), TEXT("Blocked.txt"));
 	const FString Crosshair = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav"));
 	const FString Settings = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav"));
-	const FString Graphics = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("graphics.json"));
+	const FString Graphics = FPaths::Combine(Root, TEXT("RixeLocal"), TEXT("graphics.json"));
 	FFileHelper::SaveStringToFile(TEXT("toxique\t\n"), *Blocks);
 	FFileHelper::SaveStringToFile(TEXT("GVAS-viseur"), *Crosshair);
 	FFileHelper::SaveStringToFile(TEXT("GVAS-reglages"), *Settings);

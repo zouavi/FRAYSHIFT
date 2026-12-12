@@ -1,0 +1,29 @@
+// Atomic, verified writes for the local save files (spec 12 phase 5 item 2).
+// IFileManager::Move deletes the destination before it renames, so an interruption there leaves no file at all.
+#pragma once
+
+#include "CoreMinimal.h"
+
+namespace RixeSaveFile
+{
+	/**
+	 * Replaces Dest by Src in one step: at every instant Dest is either the old file or the new one. Src is consumed.
+	 * False (Dest untouched) when Src is missing or Dest cannot be replaced.
+	 */
+	FPS_API bool ReplaceAtomic(const FString& Dest, const FString& Src);
+
+	/** Writes "<Path>.tmp", flushes it to the disk, reads it back, then ReplaceAtomic. On failure Path is unchanged. */
+	FPS_API bool Write(const FString& Path, const TArray<uint8>& Bytes);
+
+	/** Write of Text as UTF-8 (no byte order mark). */
+	FPS_API bool WriteText(const FString& Path, const FString& Text);
+
+	/** Copy that never leaves a half-written Dest. */
+	FPS_API bool Copy(const FString& Dest, const FString& Src);
+
+	/**
+	 * Copies Path to "<name>.<Reason>-<UTC time>[-n]<ext>" next to it and returns that path. Empty when Path is missing
+	 * or could not be copied: the caller must then not overwrite Path.
+	 */
+	FPS_API FString KeepCopy(const FString& Path, const TCHAR* Reason);
+}

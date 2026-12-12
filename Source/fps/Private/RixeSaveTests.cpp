@@ -1,0 +1,269 @@
+// Automation tests of the local save rules (spec 12 phase 5 item 2): atomic writes, interrupted writes, corruption,
+// format migration and save conflicts. Everything is written under <ProjectSaved>/RixeSaveTest.
+// Run: UnrealEditor-Cmd fps.uproject -ExecCmds="Automation RunTests RIXE.Save; Quit" -nullrhi -unattended
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "RixeCareerSave.h"
+#include "RixeLocalProfileSubsystem.h"
+#include "RixeSaveFile.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformFileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Engine/GameInstance.h"
+#include "UObject/Package.h"
+
+namespace RixeSaveTest
+{
+	FString Root(const TCHAR* Name)
+	{
+		const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeSaveTest"), Name));
+		IFileManager::Get().DeleteDirectory(*Dir, false, true);
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		return Dir;
+	}
+
+	FString Read(const FString& Path)
+	{
+		FString Text;
+		FFileHelper::LoadFileToString(Text, *Path);
+		return Text;
+	}
+
+	int32 Count(const FString& Dir, const TCHAR* Pattern)
+	{
+		TArray<FString> Found;
+		IFileManager::Get().FindFiles(Found, *FPaths::Combine(Dir, Pattern), true, false);
+		return Found.Num();
+	}
+
+	URixeLocalProfileSubsystem* Profile(const FString& SavedRoot)
+	{
+		URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+		P->SetSavedRootForTests(SavedRoot);
+		P->ReloadFromDisk();
+		return P;
+	}
+
+	const TCHAR* const AliceId = TEXT("0123456789abcdef0123456789abcdef");
+	const TCHAR* const BobId = TEXT("fedcba9876543210fedcba9876543210");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveAtomicTest, "RIXE.Save.AtomicWrite",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveAtomicTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Dir = Root(TEXT("Atomic"));
+	const FString File = FPaths::Combine(Dir, TEXT("Data.txt"));
+
+	TestTrue(TEXT("first write"), RixeSaveFile::WriteText(File, TEXT("un é")));
+	TestEqual(TEXT("content, accents included"), Read(File), FString(TEXT("un é")));
+	TestTrue(TEXT("overwrite"), RixeSaveFile::WriteText(File, TEXT("deux")));
+	TestEqual(TEXT("new content"), Read(File), FString(TEXT("deux")));
+	TestEqual(TEXT("no temporary file left"), Count(Dir, TEXT("*.tmp")), 0);
+	TestTrue(TEXT("empty content"), RixeSaveFile::WriteText(FPaths::Combine(Dir, TEXT("Empty.txt")), FString()));
+	TestEqual(TEXT("empty file"), IFileManager::Get().FileSize(*FPaths::Combine(Dir, TEXT("Empty.txt"))), (int64)0);
+
+	// Interruption between "temporary written" and "replace": the target is not deleted first.
+	TestFalse(TEXT("replace from a missing file fails"), RixeSaveFile::ReplaceAtomic(File, File + TEXT(".absent")));
+	TestEqual(TEXT("target untouched"), Read(File), FString(TEXT("deux")));
+
+	// A write cut short leaves only a partial temporary file: the target stays whole and the next write succeeds.
+	FFileHelper::SaveStringToFile(TEXT("tro"), *(File + TEXT(".tmp")));
+	TestEqual(TEXT("target ignores the partial file"), Read(File), FString(TEXT("deux")));
+	TestTrue(TEXT("next write over the leftover"), RixeSaveFile::WriteText(File, TEXT("trois")));
+	TestEqual(TEXT("written"), Read(File), FString(TEXT("trois")));
+
+#if PLATFORM_WINDOWS
+	// The target cannot be replaced (held open by another program): the write fails and nothing is lost.
+	{
+		TUniquePtr<IFileHandle> Lock(FPlatformFileManager::Get().GetPlatformFile().OpenRead(*File));
+		TestNotNull(TEXT("lock taken"), Lock.Get());
+		TestFalse(TEXT("write refused"), RixeSaveFile::WriteText(File, TEXT("quatre")));
+	}
+	TestEqual(TEXT("previous content kept"), Read(File), FString(TEXT("trois")));
+	TestEqual(TEXT("temporary file removed"), Count(Dir, TEXT("*.tmp")), 0);
+#endif
+
+	const FString First = RixeSaveFile::KeepCopy(File, TEXT("conflict"));
+	const FString Second = RixeSaveFile::KeepCopy(File, TEXT("conflict"));
+	TestTrue(TEXT("two copies, two names"), !First.IsEmpty() && !Second.IsEmpty() && First != Second);
+	TestEqual(TEXT("copy content"), Read(Second), FString(TEXT("trois")));
+	TestTrue(TEXT("nothing to keep"), RixeSaveFile::KeepCopy(File + TEXT(".absent"), TEXT("conflict")).IsEmpty());
+
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveMigrationTest, "RIXE.Save.FormatMigration",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveMigrationTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Saved = Root(TEXT("Migration"));
+	const FString Dir = FPaths::Combine(Saved, TEXT("RixeLocal"));
+	const FString Marker = FPaths::Combine(Dir, TEXT("Version.txt"));
+	const FString ProfileFile = FPaths::Combine(Dir, TEXT("Profile.txt"));
+	const FString FriendsFile = FPaths::Combine(Dir, TEXT("Friends.txt"));
+	const FString CareerFile = FPaths::Combine(Dir, TEXT("Career.txt"));
+
+	// Format 0: a folder written by an earlier build, without a marker (text files in either encoding).
+	FFileHelper::SaveStringToFile(AliceId, *ProfileFile);
+	FFileHelper::SaveStringToFile(FString::Printf(TEXT("%s\tZoé\n"), BobId), *FriendsFile, FFileHelper::EEncodingOptions::ForceUnicode);
+	FFileHelper::SaveStringToFile(FRixeCareerSave::Serialize({{TEXT("xp"), 70}}), *CareerFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+
+	URixeLocalProfileSubsystem* P = Profile(Saved);
+	TestFalse(TEXT("an old folder is writable"), P->IsReadOnly());
+	TestEqual(TEXT("identity kept"), P->GetLocalId(), FString(AliceId));
+	TestTrue(TEXT("friend kept with accents"), P->GetFriendNames().Num() == 1 && P->GetFriendNames()[0] == TEXT("Zoé"));
+	TestEqual(TEXT("progression kept"), P->GetCounter(TEXT("xp")), (int64)70);
+	TestEqual(TEXT("marker added"), Read(Marker).TrimStartAndEnd(), FString::Printf(TEXT("RIXE-SAVE %d"), URixeLocalProfileSubsystem::ProfileFormat));
+
+	// A newer game wrote the folder, in a form this build does not know: nothing is touched.
+	const FString NewMarker = TEXT("RIXE-SAVE 99\n");
+	const FString NewProfile = TEXT("{\"future\":true}");
+	const FString NewFriends = TEXT("future line\n");
+	const FString NewCareer = TEXT("RIXE-CAREER 99\nfuture\nSHA256 0\n");
+	FFileHelper::SaveStringToFile(NewMarker, *Marker);
+	FFileHelper::SaveStringToFile(NewProfile, *ProfileFile);
+	FFileHelper::SaveStringToFile(NewFriends, *FriendsFile);
+	FFileHelper::SaveStringToFile(NewCareer, *CareerFile);
+	P->ReloadFromDisk();
+	FString Note, File;
+	TestTrue(TEXT("read-only"), P->IsReadOnly());
+	TestFalse(TEXT("no friend added"), P->AddFriend(TEXT("Alice"), BobId, Note));
+	TestTrue(TEXT("the player is told why"), Note.Contains(TEXT("lecture seule")));
+	TestFalse(TEXT("no friend removed"), P->RemoveFriend(TEXT("Zoé")));
+	TestFalse(TEXT("no counter"), P->AddToCounter(TEXT("xp"), 1));
+	TestFalse(TEXT("no pseudonym"), P->SetPseudonym(TEXT("Lulu"), Note));
+	TestFalse(TEXT("no server"), P->AddServer(TEXT("Club"), TEXT("203.0.113.5"), Note));
+	TestFalse(TEXT("no import"), P->ImportCode(FString::Printf(TEXT("RIXE1;%s"), BobId), Note));
+	TestFalse(TEXT("no backup folder"), P->SetBackupFolder(Saved, Note));
+	TestEqual(TEXT("marker unchanged"), Read(Marker), NewMarker);
+	TestEqual(TEXT("profile unchanged"), Read(ProfileFile), NewProfile);
+	TestEqual(TEXT("friends unchanged"), Read(FriendsFile), NewFriends);
+	TestEqual(TEXT("career unchanged"), Read(CareerFile), NewCareer);
+	TestEqual(TEXT("nothing moved aside"), Count(Dir, TEXT("*.corrupt-*")), 0);
+
+	// The player can still erase everything.
+	P->ResetAllData();
+	TestFalse(TEXT("writable after reset"), P->IsReadOnly());
+	TestTrue(TEXT("add after reset"), P->AddFriend(TEXT("Alice"), AliceId, Note));
+
+	// A damaged marker is kept aside and rewritten.
+	FFileHelper::SaveStringToFile(TEXT("???"), *Marker);
+	P->ReloadFromDisk();
+	TestFalse(TEXT("damaged marker: writable"), P->IsReadOnly());
+	TestEqual(TEXT("damaged marker kept"), Count(Dir, TEXT("Version.corrupt-*.txt")), 1);
+	TestTrue(TEXT("marker rewritten"), Read(Marker).StartsWith(TEXT("RIXE-SAVE ")));
+
+#if PLATFORM_WINDOWS
+	// A file locked by another program is never replaced by an empty list.
+	const FString Before = Read(FriendsFile);
+	{
+		TUniquePtr<IFileHandle> Lock(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*FriendsFile, true, false));
+		TestNotNull(TEXT("lock taken"), Lock.Get());
+		P->ReloadFromDisk();
+		TestTrue(TEXT("locked friends: read-only"), P->IsReadOnly());
+		TestFalse(TEXT("no change while locked"), P->AddFriend(TEXT("Bob"), BobId, Note));
+	}
+	TestEqual(TEXT("friends file intact"), Read(FriendsFile), Before);
+	P->ReloadFromDisk();
+	TestTrue(TEXT("back to normal once released"), !P->IsReadOnly() && P->IsFriendId(AliceId));
+#endif
+
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveConflictTest, "RIXE.Save.ConflictAndRecovery",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveConflictTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Saved = Root(TEXT("Conflict"));
+	const FString Dir = FPaths::Combine(Saved, TEXT("RixeLocal"));
+	FString Note;
+
+	// Two copies of the game on the same files: no change of one is lost by the other.
+	URixeLocalProfileSubsystem* A = Profile(Saved);
+	URixeLocalProfileSubsystem* B = Profile(Saved);
+	A->AddFriend(TEXT("Alice"), AliceId, Note);
+	B->AddFriend(TEXT("Bob"), BobId, Note);
+	TestEqual(TEXT("both friends"), B->GetFriendNames().Num(), 2);
+	A->AddServer(TEXT("Un"), TEXT("203.0.113.1"), Note);
+	B->AddServer(TEXT("Deux"), TEXT("203.0.113.2"), Note);
+	TestEqual(TEXT("both servers"), B->GetServers().Num(), 2);
+	A->AddToCounter(TEXT("xp"), 5);
+	B->AddToCounter(TEXT("xp"), 3);
+	A->AddToCounter(TEXT("xp"), 1);
+	TestEqual(TEXT("totals add up"), A->GetCounter(TEXT("xp")), (int64)9);
+	TestEqual(TEXT("no identity fork"), B->GetLocalId(), A->GetLocalId());
+
+	// Same conflict at the file level: the version that is replaced is kept.
+	{
+		const FString CareerDir = FPaths::Combine(Saved, TEXT("Career"));
+		FRixeCareerSave One, Two;
+		One.Add(TEXT("xp"), 1);
+		One.Save(CareerDir);
+		Two.Load(CareerDir);
+		One.Add(TEXT("xp"), 10);
+		One.Save(CareerDir);
+		TestTrue(TEXT("the change is detected"), Two.ChangedOnDisk(CareerDir));
+		Two.Add(TEXT("xp"), 100);
+		TestTrue(TEXT("saved"), Two.Save(CareerDir));
+		TArray<FString> Kept;
+		IFileManager::Get().FindFiles(Kept, *FPaths::Combine(CareerDir, TEXT("Career.conflict-*.txt")), true, false);
+		TestEqual(TEXT("one conflict copy"), Kept.Num(), 1);
+		TMap<FString, int64> Counters;
+		int32 Version = 0;
+		TestTrue(TEXT("the copy is a valid career"), Kept.Num() == 1
+			&& FRixeCareerSave::Parse(Read(FPaths::Combine(CareerDir, Kept[0])), Counters, Version) && Counters.FindRef(TEXT("xp")) == 11);
+		TestFalse(TEXT("no conflict with itself"), Two.ChangedOnDisk(CareerDir));
+		// A file damaged while the game runs is moved aside, not overwritten.
+		FFileHelper::SaveStringToFile(TEXT("garbage"), *FPaths::Combine(CareerDir, TEXT("Career.txt")));
+		TestTrue(TEXT("saved again"), Two.Save(CareerDir));
+		TestEqual(TEXT("damaged file kept"), Count(CareerDir, TEXT("Career.corrupt-*.txt")), 1);
+	}
+
+	// An import (restore) keeps what it replaces.
+	A->ResetAllData();
+	A->AddFriend(TEXT("Alice"), AliceId, Note);
+	A->AddToCounter(TEXT("xp"), 10);
+	const FString Old = A->ExportCode();
+	A->AddFriend(TEXT("Bob"), BobId, Note);
+	A->AddToCounter(TEXT("xp"), 90);
+	TestTrue(TEXT("import the older profile"), A->ImportCode(Old, Note));
+	TestEqual(TEXT("older progression restored"), A->GetCounter(TEXT("xp")), (int64)10);
+	TArray<FString> Kept;
+	IFileManager::Get().FindFiles(Kept, *FPaths::Combine(Dir, TEXT("Career.before-import-*.txt")), true, false);
+	TestTrue(TEXT("newer progression kept"), Kept.Num() == 1 && Read(FPaths::Combine(Dir, Kept[0])).Contains(TEXT("xp\t100")));
+	IFileManager::Get().FindFiles(Kept, *FPaths::Combine(Dir, TEXT("Friends.before-import-*.txt")), true, false);
+	TestTrue(TEXT("replaced friends kept"), Kept.Num() == 1 && Read(FPaths::Combine(Dir, Kept[0])).Contains(TEXT("Bob")));
+	TestEqual(TEXT("same identity: no identity copy"), Count(Dir, TEXT("Profile.before-import-*.txt")), 0);
+
+	// Damaged pseudonym and server list come back from the previous version, the damaged files are kept.
+	A->ResetAllData();
+	A->SetPseudonym(TEXT("Lulu"), Note);
+	A->SetPseudonym(TEXT("Lulu2"), Note);
+	A->AddServer(TEXT("Un"), TEXT("203.0.113.1"), Note);
+	A->AddServer(TEXT("Deux"), TEXT("203.0.113.2"), Note);
+	FFileHelper::SaveStringToFile(TEXT("~;"), *FPaths::Combine(Dir, TEXT("Pseudonym.txt")));
+	FFileHelper::SaveStringToFile(TEXT("garbage\n"), *FPaths::Combine(Dir, TEXT("Servers.txt")));
+	A->ReloadFromDisk();
+	TestEqual(TEXT("pseudonym restored"), A->GetPseudonym(), FString(TEXT("Lulu")));
+	TestEqual(TEXT("servers restored"), A->GetServers().Num(), 1);
+	TestEqual(TEXT("damaged pseudonym kept"), Count(Dir, TEXT("Pseudonym.corrupt-*.txt")), 1);
+	TestEqual(TEXT("damaged server list kept"), Count(Dir, TEXT("Servers.corrupt-*.txt")), 1);
+
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
+#endif
