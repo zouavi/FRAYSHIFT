@@ -2674,3 +2674,21 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence (code `511fb0d`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 32/32 (new `Save.ResetCoversEverything`, `Save.DataScreen`), `CompileAllBlueprints` 0 errors, 0 warnings.
 
 **Not run / not verified:** real mouse clicks and screen layout, packaged build, restore on a second PC. `PRIVACY_RULES.md` section 2 still lists the old locations.
+
+## 130. Phase 2 item 2 — the deciding elimination is counted; door use refused to dead players and after the match (12 December 2026)
+
+**Scope:** spec 012 phase 2 item 2 (server authority, double events, abusable RPCs), owner request of 12 December 2026 (parallel autonomous sessions, lane C). C++ only; no `Content/` or `Config/` change.
+
+**Found by reading the code:**
+- The engine runs the Blueprint `Event AnyDamage` before `OnTakeAnyDamage` (`Actor.cpp`). On a score-limit victory the Blueprint sets `WinningTeam` in that event, so `URixeScoreTracker` saw a finished match and skipped the elimination that decided it: one kill and one death missing on the end scoreboard.
+- `ServerRixeInteract` accepted requests from a dead player and after the match (other actions are refused by `RixeCanAct`), and only accepted toggles were rate-limited, so refused requests could be repeated freely.
+
+**Change:** `FRixeKillCredit::CanBeDecidingDeath` (score-limit result, victim of the losing team) lets the tracker count that one death; a result on time (`ARixeGameState::IsTimeUp`) counts nothing. `ARixeCharacter::RixeIsActionAllowed` gates the interaction RPC (match running, `Current HP` > 0) and every attempt now counts for the rate limit. `Tools/match_rules_test.py` gains `--case score`, `--editor` (uncooked project) and `--port` (default 7791).
+
+**Evidence** (code `30d8615` = fix plus `main` at `82a5429`; UE 5.8, Windows 10, one PC):
+- `Build.bat fpsEditor Win64 Development`: `Result: Succeeded`.
+- `Automation RunTests RIXE` (`-nullrhi`): 28 `Success`, 0 failed, including `RIXE.Authority.DecidingDeath`, `RIXE.Authority.ActionGate`, `RIXE.Scoreboard.*`.
+- `CompileAllBlueprints`: 0 errors, 0 warnings, 0 blueprints failed to load.
+- `match_rules_test.py --editor D:/UE_5.8 --case score --score-limit 10` (listen host + loopback client, bots, `Lvl_ArenaShooter`, port 7791): PASSED; red 9, blue 10; deaths logged red team 10, blue team 9 (equal to the other team's score, deciding death included); client scoreboard rows equal to the host's.
+
+**Not run / not verified:** the match test on the unfixed code (the missing death follows from the engine call order, not from a failing run); a door used by a dead or post-match player in a live match (rule unit tested only); whether death disables movement on the server for a modified client (Blueprint side); packaged build; separate machines.

@@ -15,6 +15,12 @@ class APlayerState;
 class ARixePlayerState;
 class UDamageType;
 
+namespace RixeScore
+{
+	/** Blueprint variable "Current HP" of a pawn (any numeric type). False when it is missing. */
+	FPS_API bool ReadPawnHealth(const APawn* Pawn, double& OutHp);
+}
+
 /** Who gets what when a pawn dies. Pure rules (no world), unit tested by RIXE.Scoreboard.Credit. */
 struct FRixeKillCredit
 {
@@ -34,6 +40,14 @@ struct FRixeKillCredit
 	 * bRecentEnemy: an enemy player damaged the victim within LastEnemyWindow seconds.
 	 */
 	static EOutcome Decide(int32 VictimTeam, int32 AttackerTeam, bool bAttackerIsVictim, bool bRecentEnemy);
+
+	/**
+	 * The Blueprint damage event runs before the tracker hears of the hit, so on the elimination that reaches the
+	 * score limit the match is already over. True when a lethal hit seen after the end can be that elimination:
+	 * a score-limit victory (not a result on time) and a victim of the losing team.
+	 * WinningTeam: 1 red (team 0) wins, 2 blue (team 1) wins, 3 draw.
+	 */
+	static bool CanBeDecidingDeath(int32 WinningTeam, bool bTimeUp, int32 VictimTeam);
 
 	/** True when two known teams differ. */
 	static bool AreEnemies(int32 TeamA, int32 TeamB) { return TeamA >= 0 && TeamB >= 0 && TeamA != TeamB; }
@@ -88,6 +102,8 @@ private:
 	TMap<TWeakObjectPtr<APawn>, FVictimState> Victims;
 	FDelegateHandle SpawnHandle;
 	FTimerHandle TeamTimer;
+	/** The elimination that ended the match on the score limit has been counted: nothing else counts. */
+	bool bDecidingDeathCounted = false;
 };
 
 /** Non-interactive overlay: both teams' players with eliminations, deaths and ping. */
