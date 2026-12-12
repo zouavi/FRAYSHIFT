@@ -43,6 +43,9 @@ public:
 	/** Reads the Blueprint WinningTeam variable (0 when the match is running or the variable is missing). */
 	int32 GetWinningTeam() const;
 
+	/** Server: true once the match time ran out, so the result did not come from an elimination. */
+	bool IsTimeUp() const { return bTimeUp; }
+
 	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Packaged match-rules test: score limit, match clock, end on time (win or draw), restart (Windows).
+"""Match-rules test: score limit, match clock, end on time (win or draw), restart, scoreboard tally (Windows).
 
-Launches a packaged Development build as a command-line listen host (with bots) and a loopback client.
+Launches a command-line listen host (with bots) and a loopback client, from a packaged Development build
+(--build) or from the uncooked project with the editor binary (--editor, no packaging needed).
 
   --case standard   no override: the host must log "Match rules: first team to 100, time limit 600 s."
                     and the client must be welcomed (the standard team deathmatch of 3 Dec 2026).
@@ -9,12 +10,16 @@ Launches a packaged Development build as a command-line listen host (with bots) 
                     the host must log "Match time up: red R, blue B, <result>" with the result matching
                     the scores (higher wins, equal = draw), then restart the match (ProcessServerTravel),
                     start a new clock, and the client must follow it without reconnecting.
+  --case score      test override rixe.match.ScoreLimit=<--score-limit>: the bots play until a team wins, then
+                    every elimination must be on the scoreboard, the deciding one included (host log: deaths of
+                    each team = the other team's score), and the client's last rows must match the host's.
 
 A short --time-limit (for example 2) ends the match before any elimination, so the result is a draw;
 a longer one (for example 60) usually gives a win on time.
 
 Example:
   python Tools/match_rules_test.py --build D:/RIXE_Builds/dev-<sha>/Windows --case time --time-limit 2
+  python Tools/match_rules_test.py --editor D:/UE_5.8 --case score --score-limit 10 --timeout 420
 """
 from __future__ import annotations
 
@@ -30,6 +35,11 @@ BAD = re.compile(r"NetworkFailure|TravelFailure|Connection TIMED OUT|Blueprint R
                  r"LogRixeMatch: (Error|Warning)|LogOutputDevice: Error")
 RULES = re.compile(r"Match rules: first team to (\d+), time limit (\d+) s\.")
 TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins|draw)\.")
+# Scoreboard log (rixe.scoreboard.LogEvery) and the server's line for each death.
+BOARD = re.compile(r"Scoreboard \((host|client), red (-?\d+), blue (-?\d+)\):(.*)")
+ROW = re.compile(r"\[([RB]) (\S+) K(\d+) D(\d+)(?: local)?\]")
+DEATH = re.compile(r"LogRixeScore: Death of .* \(team (-?\d+)\) by .* \(team -?\d+\): outcome \d+\.")
+LOG_EVERY = "-ini:Engine:[ConsoleVariables]:rixe.scoreboard.LogEvery=1"
 # Test overrides go through the command-line ini (no spaces, so the same text works in a list or a string).
 OVERRIDE = "-ini:Engine:[ConsoleVariables]:rixe.match.{}={}"
 
@@ -51,34 +61,78 @@ def wait_for(cond, seconds: float, *procs) -> bool:
     return True
 
 
+def last_board(log_text: str, side: str):
+    """(red, blue, sorted human rows) of the last scoreboard line of one side, or None."""
+    lines = [m for m in BOARD.finditer(log_text) if m.group(1) == side]
+    if not lines:
+        return None
+    m = lines[-1]
+    return int(m.group(2)), int(m.group(3)), sorted(ROW.findall(m.group(4)))
+
+
+def check_score(host_text: str, client_text: str, limit: int, checks: dict[str, bool]) -> None:
+    # Only the first match: everything before the restart.
+    match = host_text.split("ProcessServerTravel")[0]
+    host = last_board(match, "host")
+    client = last_board(client_text.split("----SeamlessTravel")[0], "client")
+    checks["score_limit_reached"] = bool(host) and max(host[0], host[1]) == limit
+    if not host:
+        return
+    red, blue = host[0], host[1]
+    teams = [int(m.group(1)) for m in DEATH.finditer(match)]
+    print(f"victory: red {red}, blue {blue}; deaths logged: red team {teams.count(0)}, blue team {teams.count(1)}")
+    # Red score = deaths of the blue team (1), blue score = deaths of the red team (0).
+    checks["deaths_match_score"] = teams.count(1) == red and teams.count(0) == blue
+    checks["client_board_matches"] = bool(client) and client == host
+    if not checks["client_board_matches"]:
+        print(f"  host   {host}\n  client {client}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--build", required=True, type=Path, help="Packaged Windows folder containing fps.exe")
-    ap.add_argument("--case", choices=["standard", "time"], default="time")
+    target = ap.add_mutually_exclusive_group(required=True)
+    target.add_argument("--build", type=Path, help="Packaged Windows folder containing fps.exe")
+    target.add_argument("--editor", type=Path, help="Engine folder: run the uncooked project with UnrealEditor-Cmd")
+    ap.add_argument("--case", choices=["standard", "time", "score"], default="time")
+    ap.add_argument("--score-limit", type=int, default=10, help="Score limit of --case score (default 10)")
     ap.add_argument("--time-limit", type=int, default=2, help="Seconds, for --case time (default 2)")
     ap.add_argument("--timeout", type=int, default=180, help="Seconds allowed for each step (default 180)")
     ap.add_argument("--tag", default="rules", help="Log file prefix")
     ap.add_argument("--windowed", action="store_true", help="Render the client in a window (for screenshots)")
     args = ap.parse_args()
 
-    exe = args.build / "fps" / "Binaries" / "Win64" / "fps.exe"
+    if args.build:
+        image = "fps.exe"
+        exe = args.build / "fps" / "Binaries" / "Win64" / image
+        launch = [str(exe), "fps"]
+        logs = args.build / "fps" / "Saved" / "Logs"
+    else:
+        image = "UnrealEditor-Cmd.exe"
+        exe = args.editor / "Engine" / "Binaries" / "Win64" / image
+        project = Path(__file__).resolve().parents[1] / "fps.uproject"
+        launch = [str(exe), str(project)]
+        logs = project.parent / "Saved" / "Logs"
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    if "fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout:
-        print("FAILED: another fps.exe is already running (it may hold port 7777); close it first", file=sys.stderr)
+    if image in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}"], capture_output=True, text=True).stdout:
+        print(f"FAILED: another {image} is already running (it may hold port 7777); close it first", file=sys.stderr)
         return 2
-    logs = args.build / "fps" / "Saved" / "Logs"
     host_log, client_log = logs / f"{args.tag}_host.log", logs / f"{args.tag}_client.log"
     for old in (host_log, client_log):
         old.unlink(missing_ok=True)
 
-    host_args = [str(exe), "fps", f"{MAP}?listen", "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
+    mode = [] if args.build else ["-game"]
+    host_args = [*launch, f"{MAP}?listen", *mode, "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
     if args.case == "time":
         host_args += [OVERRIDE.format("ScoreLimit", 1000), OVERRIDE.format("TimeLimit", args.time_limit)]
+    elif args.case == "score":
+        host_args += [OVERRIDE.format("ScoreLimit", args.score_limit), LOG_EVERY]
     client_view = (["-windowed", "-ResX=960", "-ResY=540", "-WinX=40", "-WinY=40"] if args.windowed
                    else ["-nullrhi"])
-    client_args = [str(exe), "fps", "127.0.0.1", *client_view, "-nosound", "-unattended", f"-log={client_log.name}"]
+    client_args = [*launch, "127.0.0.1", *mode, *client_view, "-nosound", "-unattended", f"-log={client_log.name}"]
+    if args.case == "score":
+        client_args.append(LOG_EVERY)
 
     steps: list[str] = []
     host = client = None
@@ -97,6 +151,9 @@ def main() -> int:
             if not wait_for(lambda: len(RULES.findall(text(host_log))) >= 2
                             and count(client_log, r"----SeamlessTravel finished") >= 1, args.timeout, host, client):
                 raise RuntimeError("no new match clock or the client did not follow the restart")
+        elif args.case == "score":
+            if not wait_for(lambda: count(host_log, r"ProcessServerTravel") >= 1, args.timeout, host, client):
+                raise RuntimeError("no team reached the score limit (or no restart)")
         time.sleep(5)
     except RuntimeError as e:
         steps.append(str(e))
@@ -111,6 +168,9 @@ def main() -> int:
     checks: dict[str, bool] = {}
     if args.case == "standard":
         checks["rules_100_600"] = bool(rules) and rules[0] == ("100", "600")
+    elif args.case == "score":
+        checks["rules_override"] = bool(rules) and rules[0] == (str(args.score_limit), "600")
+        check_score(h, c, args.score_limit, checks)
     else:
         checks["rules_override"] = bool(rules) and rules[0] == ("1000", str(args.time_limit))
         up = TIME_UP.search(h)
