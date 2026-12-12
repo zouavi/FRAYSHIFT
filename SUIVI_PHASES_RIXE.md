@@ -2757,3 +2757,9 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Regression against section 64 (3 December, 20 pawns: 53.7 FPS, GPU 17.9 ms):** the default preset now gives 38.9 FPS and 24.9 ms of GPU. Cause **not established**: graphics presets, maps and content changed in between, and no older build was re-measured today. To do next: a GPU breakdown (`r.GPUCsvStatsEnabled 1`) on Équilibré, and an owner decision on the default preset or the GPU budget for this class of card.
 
 **Not verified:** Shipping build, other hardware, human players, a second PC, `Lvl_RixeDepot`, visual comparison of the presets.
+
+## 142. Personal data in the published test build (12 December 2026)
+**Scope:** phase 6 privacy check of the published `v0.1.0-test.2` archive and of its packaged test logs (one PC).
+**Result:** the archive contains no file with the build PC's computer name. The user name (4 characters) appears only as 14 random byte matches in the compressed `.ucas`, none inside a path. The game logs record the Windows user name and computer name (standard engine start lines); they stay on the player's PC. No e-mail address, password or connection code was found in the logs.
+**Change:** the player notice now says what the logs contain (next build).
+**Not checked:** network traffic capture; logs after a real two-PC session.

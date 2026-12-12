@@ -11,13 +11,13 @@ Status: **procedure only, never run.** It covers the open network criteria of ph
 
 ## 2. Prepare the build
 
-Use a packaged Development build of the commit you want to test, or make one:
+Simplest: on both PCs, download the zip of [v0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2), check its SHA-256 and extract it; `fps.exe` is at the top of the folder. To test a newer commit, make a package:
 
 ```powershell
 <UE_5.8>\Engine\Build\BatchFiles\RunUAT.bat BuildCookRun -project="<repo>\fps.uproject" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory="<output folder>"
 ```
 
-Copy the `Windows` folder to PC B **without** `Windows\fps\Saved`: it holds the local profile and friends list of PC A.
+If you made the package, copy the `Windows` folder to PC B **without** `Windows\fps\Saved`: it holds the local profile and friends list of PC A.
 
 Keep the copy private. It is a test build with embedded third-party assets, not a release.
 
@@ -43,6 +43,7 @@ On PC A, find its IPv4 address with `ipconfig`, then host from the game menu (M,
 | A6 | PC B: disable its network for 10 seconds, then enable it | Note: reconnection or message shown, and how long it takes |
 | A7 | PC A: quit the game while PC B is connected | PC B returns to the menu with a message, no crash |
 | A8 | Restart PC A's game with `-ExecCmds="rixe.net.LogStats 5,rixe.match.TimeLimit 60"`, host, join PC B, wait for the match to end | The match restarts and PC B stays connected |
+| A9 | While playing A2, listen on both PCs: shots, hits, eliminations, footsteps, doors, menu clicks | Each is heard, from the right direction; note anything missing, too loud or unpleasant |
 
 ## 4. Test B: two different networks
 

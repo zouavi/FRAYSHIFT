@@ -30,11 +30,11 @@ function Get-UnrealSteps {
 }
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "FRAYSHIFT - sessions"
-$form.ClientSize = New-Object System.Drawing.Size(760, 170)
+$form.Text = "FRAYSHIFT - tableau de bord"
+$form.ClientSize = New-Object System.Drawing.Size(760, 430)
 $form.StartPosition = "Manual"
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-$form.Location = New-Object System.Drawing.Point(($screen.Right - 790), ($screen.Bottom - 220))
+$form.Location = New-Object System.Drawing.Point(($screen.Right - 790), ($screen.Bottom - 480))
 
 $list = New-Object System.Windows.Forms.ListView
 $list.View = "Details"
@@ -46,12 +46,45 @@ foreach ($column in @(@("Session", 120), @("Tache", 240), @("Depuis", 70), @("Re
 }
 $form.Controls.Add($list)
 
+# Phase progress: rixe_progress.txt next to this script, "number|name|percent|state" (estimates).
+$phases = New-Object System.Windows.Forms.ListView
+$phases.View = "Details"
+$phases.Dock = "Bottom"
+$phases.Height = 205
+$phases.FullRowSelect = $true
+$phases.Font = $list.Font
+foreach ($column in @(@("Phase", 55), @("Contenu", 290), @("Fait", 60), @("Etat", 340))) { [void]$phases.Columns.Add($column[0], $column[1]) }
+$total = New-Object System.Windows.Forms.Label
+$total.Dock = "Bottom"
+$total.Height = 40
+$total.TextAlign = "MiddleLeft"
+$total.Font = New-Object System.Drawing.Font("Segoe UI", 11, [System.Drawing.FontStyle]::Bold)
+$form.Controls.Add($total)
+$form.Controls.Add($phases)
+
+$showProgress = {
+    $rows = @(Get-Content (Join-Path $PSScriptRoot "rixe_progress.txt") -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { ($_ -split "\|").Count -eq 4 })
+    $phases.BeginUpdate()
+    $phases.Items.Clear()
+    $sum = 0; $validated = 0
+    foreach ($row in $rows) {
+        $p = $row -split "\|"
+        $item = New-Object System.Windows.Forms.ListViewItem($p[0])
+        [void]$item.SubItems.Add($p[1]); [void]$item.SubItems.Add($p[2] + " %"); [void]$item.SubItems.Add($p[3])
+        [void]$phases.Items.Add($item)
+        $sum += [int]$p[2]
+        if ($p[3] -like "Validee*") { $validated++ }
+    }
+    $phases.EndUpdate()
+    if ($rows.Count -gt 0) { $total.Text = "  Version PC (phases 0 a {0}) : environ {1} % fait, {2} phases validees sur {3}" -f ($rows.Count - 1), [int]($sum / $rows.Count), $validated, $rows.Count }
+}
+
 $script:tick = 0
 $script:steps = @{}
 $refresh = {
-    if ($script:tick % 10 -eq 0) { $script:steps = Get-UnrealSteps }
+    if ($script:tick % 10 -eq 0) { $script:steps = Get-UnrealSteps; & $showProgress }
     $script:tick++
-    $files = @(Get-ChildItem $statusDir -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object Name)
+    $files = @(Get-ChildItem $statusDir -Filter *.txt -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -gt (Get-Date).AddHours(-6) } | Sort-Object Name)
     $rows = foreach ($file in $files) {
         $parts = ([string](Get-Content $file.FullName -TotalCount 1 -Encoding UTF8 -ErrorAction SilentlyContinue)) -split "\|"
         if ($parts.Count -lt 3) { continue }
@@ -82,3 +115,4 @@ $timer.Interval = 1000
 $timer.Add_Tick($refresh)
 $form.Add_Shown({ & $refresh; $timer.Start() })
 [void]$form.ShowDialog()
+
