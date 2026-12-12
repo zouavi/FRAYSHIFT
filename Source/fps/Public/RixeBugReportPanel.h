@@ -33,7 +33,7 @@ public:
 	void NewReport();
 	/** The next save completes this report. */
 	void Complete(const FString& Id);
-	bool Remove(const FString& Id);
+	bool Remove(FString Id);
 	/** Rebuilds the list. Call each time the page is shown. */
 	void Refresh();
 

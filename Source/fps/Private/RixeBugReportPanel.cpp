@@ -336,7 +336,7 @@ void SRixeBugReportPanel::Complete(const FString& Id)
 	Status = FString::Printf(TEXT("Complément du rapport %s : écrivez puis « Enregistrer »."), *Id);
 }
 
-bool SRixeBugReportPanel::Remove(const FString& Id)
+bool SRixeBugReportPanel::Remove(FString Id)
 {
 	const bool bRemoved = RixeBugReport::Delete(SavedRoot(), Id);
 	Status = bRemoved ? FString::Printf(TEXT("Rapport %s supprimé."), *Id)
