@@ -2741,3 +2741,9 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not done:** no entry on the end-of-match screen (`RixeScoreboard` belongs to another work lane); no built-in screenshot or clip attachment (the player attaches one when sending). The removal of personal data is pattern based: the player must still read the file before sending it.
 **Evidence** (code `bc09030`, UE 5.8.4, one PC): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 41/41, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
 **Not verified:** real mouse and keyboard use of the page, "Ouvrir le dossier", a packaged build.
+
+## 142. Personal data in the published test build (12 December 2026)
+**Scope:** phase 6 privacy check of the published `v0.1.0-test.2` archive and of its packaged test logs (one PC).
+**Result:** the archive contains no file with the build PC's computer name. The user name (4 characters) appears only as 14 random byte matches in the compressed `.ucas`, none inside a path. The game logs record the Windows user name and computer name (standard engine start lines); they stay on the player's PC. No e-mail address, password or connection code was found in the logs.
+**Change:** the player notice now says what the logs contain (next build).
+**Not checked:** network traffic capture; logs after a real two-PC session.

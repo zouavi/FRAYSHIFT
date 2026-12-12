@@ -4,7 +4,7 @@
 
 FRAYSHIFT is a free team-based arena FPS. All official content and updates are free. The approved online direction is local-first and service-free: no publisher-operated player accounts, game servers, matchmaking, relays, cloud saves, player databases or telemetry. Players and communities operate any servers they choose to use. See [DECISIONS_ZERO_DATA_2026-12-06.md](DECISIONS_ZERO_DATA_2026-12-06.md).
 
-The free, non-commercial Windows test build was published on 1 December 2026 as [v0.1.0-test.1](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.1). It is an older playable prototype built from commit `27b98e4`, not a finished game or alpha.
+The current free, non-commercial Windows test build is [v0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2), published on 12 December 2026 from commit `52d02a5`. It is a playable prototype, not a finished game or alpha.
 
 
 **Engine decision (owner clarification, 6 Dec 2026):** retain Unreal Engine 5.8 as FRAYSHIFT's game engine; its high-end visual capabilities are the reason for this choice. Keep the engine/runtime systems needed by the game. Remove dependencies on Epic online products (EOS/Epic Account Services and their identity, social, matchmaking, relay and voice features) through the tested migration sequence below. Unreal Engine's EULA and third-party asset/plugin licences remain applicable.
@@ -15,10 +15,10 @@ The free, non-commercial Windows test build was published on 1 December 2026 as 
 |---|---|---|
 | 0 | Repository safeguards and verified baseline | Accepted by the owner |
 | 1 | First playable Windows loop: one pilot map, one simple mode, bots | Accepted by the owner |
-| 2 | Combat authority and network foundations; test direct connectivity across separate PCs/networks | In progress; not formally validated |
+| 2 | Combat authority and network foundations; test direct connectivity across separate PCs/networks | In progress; not formally validated: combat fixes (PRs #229, #238); the [two-PC test](docs/TWO_PC_TEST.md) has never been run |
 | 3 | Local pseudonymous profile, local friends/friend codes, manual connection invitations; remove legacy EOS services | Profile, friends screen, temporary connection code and pause-menu buttons added (PRs #182, #187, #195-#198), chosen pseudonym (PR #223), all checked on one PC only; not validated; EOS code still present |
 | 4 | Player-hosted listen servers and community-hosted dedicated servers; manual server/connection codes; no central matchmaking | Not validated: server target and [operator guide](docs/DEDICATED_SERVER.md) added (PR #208), [player hosting guide](docs/PLAYER_HOSTING.md), dedicated mode tried in the editor on one PC; favourite servers added by hand (PR #223), checked over loopback; no server executable (needs a source-built engine) |
-| 5 | Local persistent progression, complete export/import, encrypted player-controlled backup and restore | Infrastructure only, not validated: encrypted export/import, backup folder, versioned career save, full local reset (PRs #190-#194); matches, wins, kills and deaths now feed the career save (PRs #203, #207), not checked in a real match; encrypted export and backups also carry pseudonym, servers, block list and settings (PR #223); no restore tested on a second PC |
+| 5 | Local persistent progression, complete export/import, encrypted player-controlled backup and restore | Infrastructure only, not validated: encrypted export/import, backup folder, versioned career save, full local reset (PRs #190-#194), atomic versioned saves (PR #233), full reset coverage and « Mes données » screen (PRs #236, #239); matches, wins, kills and deaths now feed the career save (PRs #203, #207), not checked in a real match; encrypted export and backups also carry pseudonym, servers, block list and settings (PR #223); no restore tested on a second PC |
 | 6 | Quality, privacy/security checks, performance and alpha preparation | Not started |
 | 7 | Complete PC Windows version, formally validated | Not started |
 | 8 | Steam Deck compatibility after phase 7 | Not started |
