@@ -2595,3 +2595,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence (GTX 1070, UE 5.8):** package `dev-671e6fc` with `-dpcvars` 1 then 0, `rixe.gfx.Sweep 6`: 24 errors → 0, max frame times no worse (Équilibré 37.6 → 22.5 ms). Package `D:\RIXE_Builds\dev-38d6251` (`BuildCookRun` Development, `BUILD SUCCESSFUL`, local only) at 1920x1080: 0 `Failed to create`, 0 `LogD3D12RHI: Error`; sweep avg FPS Ultra performance 92.1, Performance 55.8, Équilibré 39.5, Qualité élevée 34.7, Très haute qualité 28.8, Ultra 15.5. CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load.
 
 **Not verified:** first-use stutter on other GPUs (AMD, recent NVIDIA) with the global precache off.
+
+## 104. Built-in graphics benchmark with recommendation (12 December 2026)
+
+**Approved source:** spec 30.2 (next item after the presets, spec 30 "ordre de réalisation"); owner "continue" of 12 Dec 2026.
+
+**Change:** graphics screen, presets view → "Tester les performances…": runs the six presets on the current still view (1.5 s warm-up + 6 s measured each, frame limit and VSync off during the measure and restored), then re-applies the player's choice. Shows average FPS, 1 % low, worst frame, date, map and resolution, and the previous run with the change in percent. Recommends, for a chosen target (60/90/120/144/240 FPS), the best-looking preset whose average reaches it and whose 1 % low reaches 75 % of it; "Appliquer <preset>" only on click. Runs saved in `graphics.json` (damaged reports dropped, choice kept); cancelled by closing the screen, choosing a setting or the data reset. API `StartBenchmark`, `CancelBenchmark`, `GetLastBenchmark`, `GetPreviousBenchmark`; test command `rixe.gfx.Bench`.
+
+**Evidence (GTX 1070, UE 5.8):** editor build OK; Automation `RIXE` 24/24 success (new `RIXE.GraphicsPresets.Benchmark`: measure, recommendation, JSON round trip, damaged report, reset; `.Panel` covers the benchmark view); CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load. Real clicks in `-game` on `Lvl_RixeRange` at 1600x900: two runs, results shown, comparison column, recommendation "Performance" at 60 FPS (avg 80-82, 1 % low 51-62), Équilibré re-applied after each run (log). Run 2 avg FPS: Ultra performance 126.9, Performance 82.3, Équilibré 58.9, Qualité élevée 50.4, Très haute qualité 42.5, Ultra 24.9.
+
+**Not verified:** packaged build with the benchmark (not rebuilt for this change); other GPUs; CPU/GPU split indicators (not exposed). The test uses a still view, not a scripted camera path: short measure, shown as such to the player.

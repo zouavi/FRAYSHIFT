@@ -1,9 +1,11 @@
 #include "RixeGraphicsPresets.h"
+#include "RixeGraphicsPanel.h"
 
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/FileManager.h"
@@ -126,6 +128,82 @@ namespace
 		O->TryGetBoolField(TEXT("HardwareRayTracing"), V.bHardwareRayTracing);	// absent in files written before 12 Dec 2026
 		Out = V;
 		return true;
+	}
+
+	const TCHAR* PresetKey(ERixeGraphicsPreset P);
+
+	TSharedRef<FJsonObject> BenchmarkToJson(const FRixeBenchmarkReport& B)
+	{
+		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+		O->SetStringField(TEXT("When"), B.When.ToIso8601());
+		O->SetNumberField(TEXT("ResX"), B.ResX);
+		O->SetNumberField(TEXT("ResY"), B.ResY);
+		O->SetNumberField(TEXT("Seconds"), B.SecondsPerPreset);
+		O->SetStringField(TEXT("Scene"), B.Scene);
+		TArray<TSharedPtr<FJsonValue>> List;
+		for (const FRixeBenchmarkResult& R : B.Results)
+		{
+			TSharedRef<FJsonObject> E = MakeShared<FJsonObject>();
+			E->SetStringField(TEXT("Preset"), PresetKey(R.Preset));
+			E->SetNumberField(TEXT("Frames"), R.Frames);
+			E->SetNumberField(TEXT("AvgFps"), R.AvgFps);
+			E->SetNumberField(TEXT("Low1Fps"), R.Low1Fps);
+			E->SetNumberField(TEXT("WorstFrameMs"), R.WorstFrameMs);
+			List.Add(MakeShared<FJsonValueObject>(E));
+		}
+		O->SetArrayField(TEXT("Results"), List);
+		return O;
+	}
+
+	// A damaged or partial report is dropped: the benchmark is only advice, never needed to play.
+	FRixeBenchmarkReport BenchmarkFromJson(const TSharedPtr<FJsonObject>& O)
+	{
+		FRixeBenchmarkReport B;
+		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+		FString When;
+		if (!O.IsValid() || !O->TryGetArrayField(TEXT("Results"), List) || !O->TryGetStringField(TEXT("When"), When) || !FDateTime::ParseIso8601(*When, B.When))
+		{
+			return FRixeBenchmarkReport();
+		}
+		double X = 0.0, Y = 0.0, S = 0.0;
+		O->TryGetNumberField(TEXT("ResX"), X);
+		O->TryGetNumberField(TEXT("ResY"), Y);
+		O->TryGetNumberField(TEXT("Seconds"), S);
+		O->TryGetStringField(TEXT("Scene"), B.Scene);
+		B.ResX = static_cast<int32>(X);
+		B.ResY = static_cast<int32>(Y);
+		B.SecondsPerPreset = static_cast<float>(S);
+		for (const TSharedPtr<FJsonValue>& Item : *List)
+		{
+			const TSharedPtr<FJsonObject>* E = nullptr;
+			FString Key;
+			if (!Item->TryGetObject(E) || !(*E)->TryGetStringField(TEXT("Preset"), Key))
+			{
+				return FRixeBenchmarkReport();
+			}
+			FRixeBenchmarkResult R;
+			bool bKnown = false;
+			for (uint8 I = 0; I < static_cast<uint8>(ERixeGraphicsPreset::Custom); ++I)
+			{
+				if (Key == PresetKey(static_cast<ERixeGraphicsPreset>(I)))
+				{
+					R.Preset = static_cast<ERixeGraphicsPreset>(I);
+					bKnown = true;
+				}
+			}
+			double Frames = 0.0, Avg = 0.0, Low = 0.0, Worst = 0.0;
+			if (!bKnown || !(*E)->TryGetNumberField(TEXT("Frames"), Frames) || !(*E)->TryGetNumberField(TEXT("AvgFps"), Avg)
+				|| !(*E)->TryGetNumberField(TEXT("Low1Fps"), Low) || !(*E)->TryGetNumberField(TEXT("WorstFrameMs"), Worst))
+			{
+				return FRixeBenchmarkReport();
+			}
+			R.Frames = static_cast<int32>(Frames);
+			R.AvgFps = static_cast<float>(Avg);
+			R.Low1Fps = static_cast<float>(Low);
+			R.WorstFrameMs = static_cast<float>(Worst);
+			B.Results.Add(R);
+		}
+		return B;
 	}
 
 	const TCHAR* PresetKey(ERixeGraphicsPreset P)
@@ -357,6 +435,49 @@ FRixeGraphicsCaps FRixeGraphicsCaps::Detect()
 	return C;
 }
 
+const FRixeBenchmarkResult* FRixeBenchmarkReport::Find(ERixeGraphicsPreset Preset) const
+{
+	return Results.FindByPredicate([Preset](const FRixeBenchmarkResult& R) { return R.Preset == Preset; });
+}
+
+FRixeBenchmarkResult FRixeGraphicsRules::MeasureFrames(ERixeGraphicsPreset Preset, const TArray<double>& FrameMs)
+{
+	FRixeBenchmarkResult R;
+	R.Preset = Preset;
+	R.Frames = FrameMs.Num();
+	if (FrameMs.Num() == 0)
+	{
+		return R;
+	}
+	TArray<double> Sorted = FrameMs;
+	Sorted.Sort();
+	double Sum = 0.0;
+	for (const double F : FrameMs)
+	{
+		Sum += F;
+	}
+	const double Avg = Sum / FrameMs.Num();
+	const double P99 = Sorted[FMath::Min(Sorted.Num() - 1, FMath::FloorToInt(Sorted.Num() * 0.99))];
+	R.AvgFps = Avg > 0.0 ? static_cast<float>(1000.0 / Avg) : 0.f;
+	R.Low1Fps = P99 > 0.0 ? static_cast<float>(1000.0 / P99) : 0.f;
+	R.WorstFrameMs = static_cast<float>(Sorted.Last());
+	return R;
+}
+
+ERixeGraphicsPreset FRixeGraphicsRules::RecommendPreset(const FRixeBenchmarkReport& Report, float TargetFps)
+{
+	ERixeGraphicsPreset Best = ERixeGraphicsPreset::UltraPerformance;
+	for (const FRixeBenchmarkResult& R : Report.Results)
+	{
+		const bool bMeets = R.Frames > 0 && R.AvgFps >= TargetFps && R.Low1Fps >= TargetFps * RecommendLowRatio;
+		if (bMeets && R.Preset < ERixeGraphicsPreset::Custom && R.Preset > Best)
+		{
+			Best = R.Preset;
+		}
+	}
+	return Best;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // State
 
@@ -366,6 +487,14 @@ void FRixeGraphicsState::ResetToDefault()
 	CustomName.Empty();
 	Values = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced);
 	CustomConfigs.Reset();
+	LastBenchmark = FRixeBenchmarkReport();
+	PreviousBenchmark = FRixeBenchmarkReport();
+}
+
+void FRixeGraphicsState::AddBenchmark(const FRixeBenchmarkReport& Report)
+{
+	PreviousBenchmark = LastBenchmark;
+	LastBenchmark = Report;
 }
 
 void FRixeGraphicsState::SelectPreset(ERixeGraphicsPreset InPreset)
@@ -490,6 +619,19 @@ FString FRixeGraphicsState::ToJson() const
 		List.Add(MakeShared<FJsonValueObject>(O));
 	}
 	Root->SetArrayField(TEXT("Custom"), List);
+	if (LastBenchmark.IsValid() || PreviousBenchmark.IsValid())
+	{
+		TSharedRef<FJsonObject> Bench = MakeShared<FJsonObject>();
+		if (LastBenchmark.IsValid())
+		{
+			Bench->SetObjectField(TEXT("Last"), BenchmarkToJson(LastBenchmark));
+		}
+		if (PreviousBenchmark.IsValid())
+		{
+			Bench->SetObjectField(TEXT("Previous"), BenchmarkToJson(PreviousBenchmark));
+		}
+		Root->SetObjectField(TEXT("Benchmark"), Bench);
+	}
 
 	FString Out;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Out);
@@ -542,6 +684,22 @@ bool FRixeGraphicsState::FromJson(const FString& Json)
 					Configs.Add(C);
 				}
 			}
+		}
+	}
+
+	LastBenchmark = FRixeBenchmarkReport();
+	PreviousBenchmark = FRixeBenchmarkReport();
+	const TSharedPtr<FJsonObject>* Bench = nullptr;
+	if (Root->TryGetObjectField(TEXT("Benchmark"), Bench))
+	{
+		const TSharedPtr<FJsonObject>* Run = nullptr;
+		if ((*Bench)->TryGetObjectField(TEXT("Last"), Run))
+		{
+			LastBenchmark = BenchmarkFromJson(*Run);
+		}
+		if ((*Bench)->TryGetObjectField(TEXT("Previous"), Run))
+		{
+			PreviousBenchmark = BenchmarkFromJson(*Run);
 		}
 	}
 
@@ -672,8 +830,31 @@ namespace
 	}
 }
 
+// Benchmark run state (spec 30.2), see StartBenchmark.
+struct URixeGraphicsSubsystem::FBenchRun
+{
+	float Seconds = 6.f;
+	int32 Step = 0;				// 0-5: preset being measured
+	double StepStart = 0.0;
+	TArray<double> Frames;
+	FRixeBenchmarkReport Report;
+	FTSTicker::FDelegateHandle Ticker;
+	// Frame limit and vertical sync, put back exactly as they were (same value, same priority).
+	struct FSavedCVar { IConsoleVariable* CVar = nullptr; FString Value; EConsoleVariableFlags SetBy = ECVF_SetByConstructor; };
+	TArray<FSavedCVar> Saved;
+};
+
 void URixeGraphicsSubsystem::Deinitialize()
 {
+	if (Bench.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(Bench->Ticker);
+		for (const FBenchRun::FSavedCVar& S : Bench->Saved)
+		{
+			S.CVar->Set(*S.Value, S.SetBy);
+		}
+		Bench.Reset();
+	}
 	CloseGraphicsPanel();
 	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
 	{
@@ -704,34 +885,41 @@ void URixeGraphicsSubsystem::HandleWidgetRemoved(UWidget* Widget)
 	}
 }
 
-void URixeGraphicsSubsystem::ApplyAndSave()
+void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bool bPersist)
 {
-	Caps = FRixeGraphicsCaps::Detect();
-	Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
-
 	if (GEngine)
 	{
 		if (UGameUserSettings* S = GEngine->GetGameUserSettings())
 		{
-			S->SetViewDistanceQuality(Applied.ViewDistance);
-			S->SetAntiAliasingQuality(Applied.AntiAliasing);
-			S->SetShadowQuality(Applied.Shadows);
-			S->SetGlobalIlluminationQuality(Applied.GlobalIllumination);
-			S->SetReflectionQuality(Applied.Reflections);
-			S->SetPostProcessingQuality(Applied.PostProcess);
-			S->SetTextureQuality(Applied.Textures);
-			S->SetVisualEffectQuality(Applied.Effects);
-			S->SetFoliageQuality(Applied.Foliage);
-			S->SetShadingQuality(Applied.Shading);
-			S->SetLandscapeQuality(Applied.Landscape);
-			S->SetResolutionScaleValueEx(Applied.ResolutionScale);
+			S->SetViewDistanceQuality(Values.ViewDistance);
+			S->SetAntiAliasingQuality(Values.AntiAliasing);
+			S->SetShadowQuality(Values.Shadows);
+			S->SetGlobalIlluminationQuality(Values.GlobalIllumination);
+			S->SetReflectionQuality(Values.Reflections);
+			S->SetPostProcessingQuality(Values.PostProcess);
+			S->SetTextureQuality(Values.Textures);
+			S->SetVisualEffectQuality(Values.Effects);
+			S->SetFoliageQuality(Values.Foliage);
+			S->SetShadingQuality(Values.Shading);
+			S->SetLandscapeQuality(Values.Landscape);
+			S->SetResolutionScaleValueEx(Values.ResolutionScale);
 			// Not ApplySettings: resolution, window mode and refresh rate are never changed by a preset.
 			S->ApplyNonResolutionSettings();
-			S->SaveSettings();
+			if (bPersist)
+			{
+				S->SaveSettings();
+			}
 		}
 	}
-	SyncLumenOverrides(Applied);
-	ApplyRayTracing(Applied.bHardwareRayTracing);
+	SyncLumenOverrides(Values);
+	ApplyRayTracing(Values.bHardwareRayTracing);
+}
+
+void URixeGraphicsSubsystem::ApplyAndSave()
+{
+	Caps = FRixeGraphicsCaps::Detect();
+	Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
+	ApplyToEngine(Applied, true);
 	RefreshMenuLabel();
 	if (!State.Save(StatePath()))
 	{
@@ -742,6 +930,133 @@ void URixeGraphicsSubsystem::ApplyAndSave()
 	{
 		UE_LOG(LogRixeGraphics, Log, TEXT("  %s: %s -> %s (%s)"), *F.Option, *F.Requested, *F.Applied, *F.Reason);
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Benchmark (spec 30.2)
+
+
+bool URixeGraphicsSubsystem::StartBenchmark(float SecondsPerPreset)
+{
+	if (Bench.IsValid())
+	{
+		return false;
+	}
+	Bench = MakeShared<FBenchRun>();
+	Bench->Seconds = FMath::Clamp(SecondsPerPreset, 2.f, 30.f);
+	Bench->Report.When = FDateTime::Now();
+	Bench->Report.SecondsPerPreset = Bench->Seconds;
+	if (const UGameInstance* GI = GetGameInstance())
+	{
+		if (const UWorld* World = GI->GetWorld())
+		{
+			Bench->Report.Scene = World->GetMapName();
+			Bench->Report.Scene.RemoveFromStart(World->StreamingLevelsPrefix);
+		}
+		if (const UGameViewportClient* Viewport = GI->GetGameViewportClient())
+		{
+			FVector2D Size;
+			Viewport->GetViewportSize(Size);
+			Bench->Report.ResX = FMath::RoundToInt(Size.X);
+			Bench->Report.ResY = FMath::RoundToInt(Size.Y);
+		}
+	}
+	for (const TCHAR* Name : { TEXT("t.MaxFPS"), TEXT("r.VSync") })
+	{
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			FBenchRun::FSavedCVar& S = Bench->Saved.AddDefaulted_GetRef();
+			S.CVar = CVar;
+			S.Value = CVar->GetString();
+			S.SetBy = static_cast<EConsoleVariableFlags>(CVar->GetFlags() & ECVF_SetByMask);
+			CVar->Set(TEXT("0"), S.SetBy);
+		}
+	}
+	UE_LOG(LogRixeGraphics, Log, TEXT("Benchmark started: %s, %dx%d, %.0f s per preset."), *Bench->Report.Scene, Bench->Report.ResX, Bench->Report.ResY, Bench->Seconds);
+	Bench->StepStart = FPlatformTime::Seconds();
+	Bench->Ticker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float Delta) { return TickBenchmark(Delta); }));
+	FRixeGraphicsCaps BenchCaps = FRixeGraphicsCaps::Detect();
+	TArray<FRixeGraphicsFallback> Ignored;
+	ApplyToEngine(FRixeGraphicsRules::Resolve(FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::UltraPerformance), BenchCaps, Ignored), false);
+	return true;
+}
+
+bool URixeGraphicsSubsystem::TickBenchmark(float Delta)
+{
+	if (!Bench.IsValid())
+	{
+		return false;
+	}
+	const double Elapsed = FPlatformTime::Seconds() - Bench->StepStart;
+	if (Elapsed > BenchmarkWarmUp)
+	{
+		Bench->Frames.Add(Delta * 1000.0);
+	}
+	if (Elapsed < BenchmarkWarmUp + Bench->Seconds)
+	{
+		return true;
+	}
+	const ERixeGraphicsPreset Done = static_cast<ERixeGraphicsPreset>(Bench->Step);
+	const FRixeBenchmarkResult R = FRixeGraphicsRules::MeasureFrames(Done, Bench->Frames);
+	Bench->Report.Results.Add(R);
+	UE_LOG(LogRixeGraphics, Display, TEXT("BENCH %s: frames=%d avgFPS=%.1f 1%%low=%.1f worstFrame=%.2fms"),
+		*FRixeGraphicsRules::DisplayName(Done), R.Frames, R.AvgFps, R.Low1Fps, R.WorstFrameMs);
+	++Bench->Step;
+	if (Bench->Step >= static_cast<int32>(ERixeGraphicsPreset::Custom))
+	{
+		FinishBenchmark(true);
+		return false;
+	}
+	Bench->Frames.Reset();
+	Bench->StepStart = FPlatformTime::Seconds();
+	TArray<FRixeGraphicsFallback> Ignored;
+	ApplyToEngine(FRixeGraphicsRules::Resolve(FRixeGraphicsRules::PresetValues(static_cast<ERixeGraphicsPreset>(Bench->Step)), FRixeGraphicsCaps::Detect(), Ignored), false);
+	return true;
+}
+
+void URixeGraphicsSubsystem::CancelBenchmark()
+{
+	if (Bench.IsValid())
+	{
+		UE_LOG(LogRixeGraphics, Log, TEXT("Benchmark cancelled."));
+		FinishBenchmark(false);
+	}
+}
+
+void URixeGraphicsSubsystem::FinishBenchmark(bool bCompleted)
+{
+	const TSharedPtr<FBenchRun> Run = Bench;
+	Bench.Reset();
+	FTSTicker::GetCoreTicker().RemoveTicker(Run->Ticker);
+	for (const FBenchRun::FSavedCVar& S : Run->Saved)
+	{
+		S.CVar->Set(*S.Value, S.SetBy);
+	}
+	if (bCompleted)
+	{
+		State.AddBenchmark(Run->Report);
+		UE_LOG(LogRixeGraphics, Display, TEXT("Benchmark done: recommended at 60 FPS: %s."),
+			*FRixeGraphicsRules::DisplayName(FRixeGraphicsRules::RecommendPreset(Run->Report, 60.f)));
+	}
+	ApplyAndSave();	// the player's own choice, unchanged; also writes the report
+	if (Panel.IsValid())
+	{
+		Panel->Refresh();
+	}
+	OnBenchmarkFinished.Broadcast();
+}
+
+bool URixeGraphicsSubsystem::GetBenchmarkProgress(ERixeGraphicsPreset& OutPreset, float& OutFraction) const
+{
+	if (!Bench.IsValid())
+	{
+		return false;
+	}
+	OutPreset = static_cast<ERixeGraphicsPreset>(Bench->Step);
+	const float Per = BenchmarkWarmUp + Bench->Seconds;
+	const float InStep = FMath::Clamp(static_cast<float>(FPlatformTime::Seconds() - Bench->StepStart) / Per, 0.f, 1.f);
+	OutFraction = (Bench->Step + InStep) / static_cast<float>(ERixeGraphicsPreset::Custom);
+	return true;
 }
 
 TArray<FRixeGraphicsPresetInfo> URixeGraphicsSubsystem::GetPresets()
@@ -765,6 +1080,7 @@ FRixeGraphicsValues URixeGraphicsSubsystem::GetPresetValues(ERixeGraphicsPreset 
 
 FRixeGraphicsActive URixeGraphicsSubsystem::ApplyPreset(ERixeGraphicsPreset Preset)
 {
+	CancelBenchmark();
 	State.SelectPreset(Preset);
 	ApplyAndSave();
 	return GetActive();
@@ -772,6 +1088,7 @@ FRixeGraphicsActive URixeGraphicsSubsystem::ApplyPreset(ERixeGraphicsPreset Pres
 
 FRixeGraphicsActive URixeGraphicsSubsystem::ApplyCustomValues(const FRixeGraphicsValues& Values)
 {
+	CancelBenchmark();
 	State.SelectCustomValues(Values);
 	ApplyAndSave();
 	return GetActive();
@@ -779,6 +1096,7 @@ FRixeGraphicsActive URixeGraphicsSubsystem::ApplyCustomValues(const FRixeGraphic
 
 bool URixeGraphicsSubsystem::ApplyCustomConfig(const FString& Name, FRixeGraphicsActive& OutActive)
 {
+	CancelBenchmark();
 	if (!State.SelectCustomConfig(Name))
 	{
 		OutActive = GetActive();
@@ -837,6 +1155,7 @@ bool URixeGraphicsSubsystem::DeleteCustomConfig(const FString& Name)
 
 void URixeGraphicsSubsystem::ResetToFirstInstall()
 {
+	CancelBenchmark();
 	State.ResetToDefault();
 	ApplyAndSave();
 }
@@ -962,6 +1281,31 @@ namespace
 			return true;
 		}
 	};
+
+	// Test-only: runs the player benchmark (same code as the "Tester les performances" button) and quits if asked.
+	FAutoConsoleCommandWithWorldAndArgs GfxBenchCmd(
+		TEXT("rixe.gfx.Bench"),
+		TEXT("rixe.gfx.Bench [seconds=6] [quit] : test only, runs the built-in benchmark of the graphics screen"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			URixeGraphicsSubsystem* G = FindGraphics(World);
+			if (!G)
+			{
+				return;
+			}
+			if (Args.Contains(TEXT("quit")))
+			{
+				TWeakObjectPtr<UWorld> WeakWorld = World;
+				G->OnBenchmarkFinished.AddLambda([WeakWorld]()
+				{
+					if (GEngine && WeakWorld.IsValid())
+					{
+						GEngine->Exec(WeakWorld.Get(), TEXT("quit"));
+					}
+				});
+			}
+			G->StartBenchmark(Args.Num() > 0 && FCString::Atof(*Args[0]) > 0.f ? FCString::Atof(*Args[0]) : 6.f);
+		}));
 
 	FAutoConsoleCommandWithWorldAndArgs GfxSweepCmd(
 		TEXT("rixe.gfx.Sweep"),

@@ -240,6 +240,12 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 		]
 	];
 
+	if (bShowBenchmark)
+	{
+		BuildBenchmark(Box);
+		return Box;
+	}
+
 	if (!bShowCustom)
 	{
 		// Default view: only the six presets and the "Personnaliser" entry.
@@ -276,6 +282,21 @@ TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
 			[
 				Line(LOCTEXT("CustomBtnHelp", "Toutes les options une par une (ombres, textures, ray tracing…), vos configurations enregistrées et ce que ce PC prend en charge."), bCustomActive ? Cyan : Grey)
+			]
+		];
+		Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 2.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SBox).WidthOverride(200.f)
+				[
+					Button(LOCTEXT("BenchBtn", "Tester les performances…"), [this]() { ShowBenchmark(true); })
+				]
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
+			[
+				Line(LOCTEXT("BenchBtnHelp", "Mesure les six préréglages sur ce PC (environ 45 s) et en conseille un. Rien n'est changé sans votre accord."), Grey)
 			]
 		];
 		TSharedRef<SButton> CloseP = Button(LOCTEXT("Close", "Fermer (Échap)"), [this]() { OnClose.ExecuteIfBound(); });
@@ -433,6 +454,157 @@ void SRixeGraphicsPanel::ShowCustom(bool bShow)
 	}
 	Status.Empty();
 	Refresh();
+}
+
+void SRixeGraphicsPanel::ShowBenchmark(bool bShow)
+{
+	if (!bShow && Graphics.IsValid())
+	{
+		Graphics->CancelBenchmark();
+	}
+	bShowBenchmark = bShow;
+	Status.Empty();
+	Refresh();
+}
+
+void SRixeGraphicsPanel::StartBenchmark()
+{
+	if (Graphics.IsValid() && Graphics->StartBenchmark())
+	{
+		Refresh();
+	}
+}
+
+void SRixeGraphicsPanel::SetBenchmarkTarget(float Fps)
+{
+	BenchTarget = Fps;
+	Refresh();
+}
+
+void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
+{
+	using namespace RixeGfxUI;
+	URixeGraphicsSubsystem* G = Graphics.Get();
+	const bool bRunning = G->IsBenchmarkRunning();
+	Box->AddSlot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f).HAlign(HAlign_Left)
+	[
+		Button(LOCTEXT("BenchBack", "‹ Retour aux préréglages"), [this]() { ShowBenchmark(false); })
+	];
+	Box->AddSlot().AutoHeight().Padding(0.f, 22.f, 0.f, 2.f)[Heading(LOCTEXT("BenchTitle", "Tester les performances"))];
+	Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+	[
+		Line(LOCTEXT("BenchHelp", "Le test applique chaque préréglage environ 7 secondes sur la vue actuelle, caméra immobile, limite d'images et synchro verticale coupées le temps de la mesure. À la fin, votre réglage est rétabli : rien n'est changé sans votre accord. Lancez-le de préférence hors partie (Stand de tir), sans toucher à rien."), Grey)
+	];
+
+	if (bRunning)
+	{
+		TWeakObjectPtr<URixeGraphicsSubsystem> Weak = G;
+		Box->AddSlot().AutoHeight().Padding(0.f, 6.f)
+		[
+			SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 14)).ColorAndOpacity(Cyan)
+			.Text_Lambda([Weak]()
+			{
+				ERixeGraphicsPreset P = ERixeGraphicsPreset::Balanced;
+				float Done = 0.f;
+				if (!Weak.IsValid() || !Weak->GetBenchmarkProgress(P, Done))
+				{
+					return LOCTEXT("BenchEnding", "Fin du test…");
+				}
+				return FText::Format(LOCTEXT("BenchRunning", "Mesure en cours : {0} ({1}/6), {2} % — ne touchez à rien."),
+					FText::FromString(FRixeGraphicsRules::DisplayName(P)), FText::AsNumber(static_cast<int32>(P) + 1), FText::AsNumber(FMath::RoundToInt(Done * 100.f)));
+			})
+		];
+		Box->AddSlot().AutoHeight().Padding(0.f, 6.f).HAlign(HAlign_Left)
+		[
+			Button(LOCTEXT("BenchCancel", "Annuler le test"), [this]() { if (Graphics.IsValid()) { Graphics->CancelBenchmark(); } Refresh(); })
+		];
+		return;
+	}
+
+	const FRixeBenchmarkReport Last = G->GetLastBenchmark();
+	const FRixeBenchmarkReport Prev = G->GetPreviousBenchmark();
+	Box->AddSlot().AutoHeight().Padding(0.f, 6.f).HAlign(HAlign_Left)
+	[
+		Button(Last.IsValid() ? LOCTEXT("BenchAgain", "Relancer le test") : LOCTEXT("BenchStart", "Lancer le test (environ 45 s)"), [this]() { StartBenchmark(); })
+	];
+	if (!Last.IsValid())
+	{
+		Box->AddSlot().AutoHeight().Padding(0.f, 6.f)[Line(LOCTEXT("BenchNone", "Aucun test enregistré sur ce PC."), Grey)];
+		return;
+	}
+
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 2.f)[Heading(LOCTEXT("BenchResults", "Résultats"))];
+	Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+	[
+		Line(FText::Format(LOCTEXT("BenchMeta", "Test du {0}, carte {1}, {2} × {3}, {4} s mesurées par préréglage. Images réellement calculées. Mesure courte sur une vue fixe : ce n'est pas une garantie en partie réelle."),
+			FText::FromString(Last.When.ToString(TEXT("%d/%m/%Y %H:%M"))), FText::FromString(Last.Scene), FText::FromString(FString::FromInt(Last.ResX)), FText::FromString(FString::FromInt(Last.ResY)),
+			FText::AsNumber(FMath::RoundToInt(Last.SecondsPerPreset))), Grey)
+	];
+	const bool bCompare = Prev.IsValid();
+	auto Row = [&Box](const FText& A, const FText& B, const FText& C, const FText& D, const FText& E, const FLinearColor& Color)
+	{
+		Box->AddSlot().AutoHeight().Padding(0.f, 1.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(0.30f)[SNew(STextBlock).Text(A).ColorAndOpacity(Color)]
+			+ SHorizontalBox::Slot().FillWidth(0.16f)[SNew(STextBlock).Text(B).ColorAndOpacity(Color)]
+			+ SHorizontalBox::Slot().FillWidth(0.16f)[SNew(STextBlock).Text(C).ColorAndOpacity(Color)]
+			+ SHorizontalBox::Slot().FillWidth(0.18f)[SNew(STextBlock).Text(D).ColorAndOpacity(Color)]
+			+ SHorizontalBox::Slot().FillWidth(0.20f)[SNew(STextBlock).Text(E).ColorAndOpacity(Color)]
+		];
+	};
+	Row(LOCTEXT("ColPreset", "Préréglage"), LOCTEXT("ColAvg", "Images/s moy."), LOCTEXT("ColLow", "1 % bas"), LOCTEXT("ColWorst", "Pire image"),
+		bCompare ? LOCTEXT("ColPrev", "Avant (écart)") : FText::GetEmpty(), Grey);
+	const ERixeGraphicsPreset Rec = FRixeGraphicsRules::RecommendPreset(Last, BenchTarget);
+	FNumberFormattingOptions OneDecimal;
+	OneDecimal.SetMaximumFractionalDigits(1).SetMinimumFractionalDigits(1);
+	for (const FRixeBenchmarkResult& R : Last.Results)
+	{
+		const FRixeBenchmarkResult* P = Prev.Find(R.Preset);
+		FText PrevText = FText::GetEmpty();
+		if (bCompare && P)
+		{
+			PrevText = FText::Format(LOCTEXT("PrevFmt", "{0} ({1}{2} %)"), FText::AsNumber(FMath::RoundToInt(P->AvgFps)),
+				FText::FromString(R.AvgFps >= P->AvgFps ? TEXT("+") : TEXT("")),
+				FText::AsNumber(P->AvgFps > 0.f ? FMath::RoundToInt((R.AvgFps - P->AvgFps) * 100.f / P->AvgFps) : 0));
+		}
+		Row(FText::FromString(FRixeGraphicsRules::DisplayName(R.Preset)), FText::AsNumber(FMath::RoundToInt(R.AvgFps)), FText::AsNumber(FMath::RoundToInt(R.Low1Fps)),
+			FText::Format(LOCTEXT("MsFmt", "{0} ms"), FText::AsNumber(R.WorstFrameMs, &OneDecimal)), PrevText, R.Preset == Rec ? Cyan : FLinearColor::White);
+	}
+
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 2.f)[Heading(LOCTEXT("BenchAdvice", "Conseil"))];
+	TSharedRef<SHorizontalBox> Targets = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[SNew(STextBlock).Text(LOCTEXT("Target", "Objectif d'images par seconde :")).ColorAndOpacity(Grey)];
+	for (const float T : { 60.f, 90.f, 120.f, 144.f, 240.f })
+	{
+		Targets->AddSlot().AutoWidth().Padding(2.f, 0.f)
+		[
+			Button(FText::AsNumber(FMath::RoundToInt(T)), [this, T]() { SetBenchmarkTarget(T); }, FMath::IsNearlyEqual(T, BenchTarget))
+		];
+	}
+	Box->AddSlot().AutoHeight().Padding(0.f, 2.f)[Targets];
+	const FRixeBenchmarkResult* RecResult = Last.Find(Rec);
+	const bool bMet = RecResult && RecResult->AvgFps >= BenchTarget && RecResult->Low1Fps >= BenchTarget * FRixeGraphicsRules::RecommendLowRatio;
+	Box->AddSlot().AutoHeight().Padding(0.f, 6.f)
+	[
+		Line(bMet
+			? FText::Format(LOCTEXT("RecYes", "Préréglage conseillé pour {0} images/s : {1} (le plus beau dont la moyenne atteint {0} et le 1 % bas au moins {2})."),
+				FText::AsNumber(FMath::RoundToInt(BenchTarget)), FText::FromString(FRixeGraphicsRules::DisplayName(Rec)), FText::AsNumber(FMath::RoundToInt(BenchTarget * FRixeGraphicsRules::RecommendLowRatio)))
+			: FText::Format(LOCTEXT("RecNo", "Aucun préréglage n'atteint {0} images/s sur cette vue : {1} est le plus fluide. Essayez un objectif plus bas ou une résolution d'écran plus faible."),
+				FText::AsNumber(FMath::RoundToInt(BenchTarget)), FText::FromString(FRixeGraphicsRules::DisplayName(Rec))),
+			bMet ? Cyan : Warning)
+	];
+	const bool bAlready = G->GetActive().Preset == Rec;
+	Box->AddSlot().AutoHeight().Padding(0.f, 4.f).HAlign(HAlign_Left)
+	[
+		Button(bAlready ? FText::Format(LOCTEXT("RecActive", "{0} est déjà actif"), FText::FromString(FRixeGraphicsRules::DisplayName(Rec)))
+			: FText::Format(LOCTEXT("RecApply", "Appliquer {0}"), FText::FromString(FRixeGraphicsRules::DisplayName(Rec))),
+			[this, Rec]() { ChoosePreset(Rec); }, false, !bAlready)
+	];
+	if (!Status.IsEmpty())
+	{
+		Box->AddSlot().AutoHeight().Padding(0.f, 4.f)[Line(FText::FromString(Status), Cyan)];
+	}
 }
 
 void SRixeGraphicsPanel::CancelDraft()
@@ -597,6 +769,7 @@ void URixeGraphicsSubsystem::CloseGraphicsPanel()
 	{
 		return;
 	}
+	CancelBenchmark();	// closing the screen ends a run and puts the player's choice back
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		if (UGameViewportClient* Viewport = GI->GetGameViewportClient())
