@@ -25,6 +25,7 @@ public class fps : ModuleRules
 			"UMG", "Slate", "SlateCore", // customisable crosshair overlay
 			"InputCore", // Escape key of the friends screen
 			"Json", "RenderCore", "RHI", // graphics presets: settings file, Lumen / shadow support checks
+			"EnhancedInput", // audio: keys bound to the fire action
 		});
 	}
 }
