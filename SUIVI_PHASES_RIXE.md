@@ -2843,3 +2843,10 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 - Review fixes (`c47976f`): mouse, double-click and keys stay inside the screen, gamepad focus starts on the first control, preview clipped.
 - `Tools/verify.ps1` (code `c47976f`, UE 5.8, one PC): editor and game builds OK, Automation `RIXE` 43/43, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
 - Not verified: on-screen look, mouse and gamepad navigation, packaged build.
+
+## 155. Loading-screen background chosen by the player (13 December 2026, spec 72)
+
+- Scope: owner request "build the missing interfaces"; spec section 72.
+- « Écran de chargement » button on the graphics page opens the panel: choose a PNG or JPEG, preview, veil, zoom, pan, confirm/cancel/remove. Stored under Saved/RixeLocal/, never sent; « Tout effacer » removes it. Shown by MoviePlayer on map loads and by a widget during seamless travel. Limits 20 MiB, 64 to 8192 px, no WebP.
+- Tools/verify.ps1 (code 19076d3, same Source tree as the verified 185e25f, one PC, UE 5.8): fpsEditor and fps builds succeeded, Automation RIXE 46/46 success, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- Not verified: on-screen look, actual display during loading, mouse/gamepad navigation, packaged build. Also not verified: that a hosted match keeps running while the file dialog is open. EXIF orientation is not handled.

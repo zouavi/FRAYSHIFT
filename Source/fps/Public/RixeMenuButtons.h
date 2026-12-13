@@ -48,6 +48,9 @@ private:
 	void OpenCrosshair();
 
 	UFUNCTION()
+	void OpenLoadingScreen();
+
+	UFUNCTION()
 	void ChooseArena();
 
 	UFUNCTION()

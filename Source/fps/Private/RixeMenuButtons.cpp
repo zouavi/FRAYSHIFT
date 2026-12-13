@@ -2,6 +2,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "RixeAudio.h"
 #include "RixeCrosshair.h"
+#include "RixeLoadingScreenSubsystem.h"
 #include "Engine/LocalPlayer.h"
 
 #include "Blueprint/GameViewportSubsystem.h"
@@ -198,13 +199,16 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		Sounds->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenSounds);
 		RixeMenuButtons::Append(AudioPage, SoundRow, Cast<UVerticalBoxSlot>(VolumeRow->Slot));
 	}
-	// The crosshair screen (spec 21) sits at the end of the Graphics tab.
+	// The crosshair (spec 21) and loading-screen (spec 72) screens sit at the end of the Graphics tab.
 	if (UVerticalBox* GraphicsPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageGfx"))))
 	{
 		UHorizontalBox* CrosshairRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowCrosshair"));
 		UButton* Crosshair = RixeMenuButtons::MakeButton(Tree, *CrosshairRow, TEXT("RixeBtnCrosshair"),
 			LOCTEXT("Crosshair", "Réticule"), *JoinButton, *JoinText);
 		Crosshair->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenCrosshair);
+		UButton* Loading = RixeMenuButtons::MakeButton(Tree, *CrosshairRow, TEXT("RixeBtnLoading"),
+			LOCTEXT("LoadingScreen", "Écran de chargement"), *JoinButton, *JoinText);
+		Loading->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenLoadingScreen);
 		RixeMenuButtons::Append(GraphicsPage, CrosshairRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
 	}
 	return true;
@@ -264,6 +268,14 @@ void URixeMenuButtonsSubsystem::OpenCrosshair()
 	if (URixeCrosshairSubsystem* Sub = Player ? Player->GetSubsystem<URixeCrosshairSubsystem>() : nullptr)
 	{
 		Sub->OpenPanel();
+	}
+}
+
+void URixeMenuButtonsSubsystem::OpenLoadingScreen()
+{
+	if (URixeLoadingScreenSubsystem* Loading = GetGameInstance()->GetSubsystem<URixeLoadingScreenSubsystem>())
+	{
+		Loading->OpenPanel();
 	}
 }
 
