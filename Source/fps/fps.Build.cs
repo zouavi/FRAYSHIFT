@@ -8,20 +8,13 @@ public class fps : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
 
-		// EOS: the platform handle comes from OnlineSubsystemEOS; the SDK headers from EOSSDK/EOSShared.
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"CoreOnline",
 			"NetCore",	// UNetConnection::Close (ENetCloseResult)
-			"OnlineSubsystem",
-			"OnlineSubsystemUtils",
-			"OnlineSubsystemEOS",
-			"EOSShared",
-			"EOSSDK",
-			"SocketSubsystemEOS", // EOS P2P transport (rixe.net.EOSP2P)
-			"Sockets",
+			"Sockets", // this PC's local address for connection codes
 			"EngineSettings",
-			"ApplicationCore", // clipboard for /code copy
+			"ApplicationCore", // clipboard for connection codes
 			"UMG", "Slate", "SlateCore", // customisable crosshair overlay
 			"InputCore", // Escape key of the friends screen
 			"Json", "RenderCore", "RHI", // graphics presets: settings file, Lumen / shadow support checks

@@ -1,36 +1,21 @@
-// RIXE test-only console commands (not compiled in Shipping). They drive the private-code flow from the
-// command line (-ExecCmds) so a headless host (VM, -nullrhi) and a client can run the EOS P2P test without
-// anyone typing /code or /join in the chat. Both wait for the EOS login to finish before acting.
-//   rixe.test.host [minutes]  host: after login, reopens the current map as a listen server (so it listens
-//                             through EOS P2P when rixe.net.EOSP2P=1), creates a code and writes it to
-//                             <ProjectLogDir>/rixe_code.txt (test machines only; the code is never logged).
-//   rixe.test.join CODE|file  player: after login, joins with CODE, or with the code read from that file.
-//   rixe.test.writepuid       after login, writes the local EOS product user id to <ProjectLogDir>/rixe_puid.txt.
-//   rixe.test.invite [party]  host: once its code exists (or, with "party", once it leads a group) and
-//                             rixe_puid.txt is there, invites that player (to the match or to the group).
-//   rixe.test.rehost S [G]    host: S s after the command, leaves to the offline map; G s later (default 15)
-//                             hosts again and creates a new code (tests that a group follows its leader again).
-//   rixe.test.accept          player: waits for an invitation, then accepts it (/accepter).
+// RIXE test-only console commands (not compiled in Shipping). They drive hosting, joining and moderation from
+// the command line (-ExecCmds) so a headless host (VM, -nullrhi) and a client can be tested without typing.
 //   rixe.test.report [S]      every S s (default 5) logs the map, the local pawn and the widgets on screen; a host
 //                             also logs every player's pawn and team (checks what survives a match restart).
 //   rixe.test.rename N NAME  player: once in a match, asks N times (one per second) to be renamed NAME1, NAME2...
 //                             (checks the server's name rules; NAME may contain ':', never ',').
-//   rixe.test.chat [delay] /cmd  runs a chat command (for example /epic, /amis) after the EOS login has finished
-//                             and delay more seconds, and logs the note the player would see.
-//   rixe.test.connecthost [R] [ADDRESS]  host, connection code (no EOS): reopens the current map as a listen server,
-//                             creates a code for ADDRESS (default 127.0.0.1) and writes it to rixe_code.txt;
+//   rixe.test.chat [delay] /cmd  runs a chat command after delay seconds and logs the note the player would see.
+//   rixe.test.connecthost [R] [ADDRESS]  host: reopens the current map as a listen server, creates a connection
+//                             code for ADDRESS (default 127.0.0.1) and writes it to rixe_code.txt;
 //                             with R > 0, revokes it R s later.
-//   rixe.test.connectjoin [S] player, connection code (no EOS): S s after the command, joins with the code of
-//                             rixe_code.txt and logs the message the player would see.
+//   rixe.test.connectjoin [S] player: S s after the command, joins with the code of rixe_code.txt and logs the
+//                             message the player would see.
 //   rixe.test.whenplayer NAME /cmd  host: once the remote player NAME has a pawn, runs the chat command, then logs
 //                             whether that pawn is gone and how many pawns of its class have no controller.
 #include "CoreMinimal.h"
 
 #if !UE_BUILD_SHIPPING
-#include "RixeOnlineSubsystem.h"
 #include "RixePrivateCodeSubsystem.h"
-#include "RixeInviteSubsystem.h"
-#include "RixePartySubsystem.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Containers/Ticker.h"
@@ -60,120 +45,6 @@ static FString CodeFile()
 	return FPaths::Combine(FPaths::ProjectLogDir(), TEXT("rixe_code.txt"));
 }
 
-/** True once the EOS login has finished, whatever the outcome; bOk tells whether it succeeded. */
-static bool LoginFinished(const UGameInstance* GI, bool& bOk)
-{
-	const URixeOnlineSubsystem* Online = GI ? GI->GetSubsystem<URixeOnlineSubsystem>() : nullptr;
-	if (!Online)
-	{
-		bOk = false;
-		return true;
-	}
-	const ERixeEOSLoginState State = Online->GetLoginState();
-	bOk = State == ERixeEOSLoginState::LoggedIn;
-	return State != ERixeEOSLoginState::NotLoggedIn && State != ERixeEOSLoginState::LoggingIn;
-}
-
-static bool P2PActive(const UGameInstance* GI)
-{
-	const URixeOnlineSubsystem* Online = GI ? GI->GetSubsystem<URixeOnlineSubsystem>() : nullptr;
-	return Online && Online->IsP2PActive();
-}
-
-static void Host(const TArray<FString>& Args, UWorld* World)
-{
-	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
-	const int32 Minutes = Args.Num() > 0 ? FMath::Max(1, FCString::Atoi(*Args[0])) : 30;
-	const double Start = FPlatformTime::Seconds();
-	IFileManager::Get().Delete(*CodeFile(), false, false, true);
-	int32 Stage = 0;	// 0: wait for login, 1: wait for the listen server, 2: wait for the code
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Minutes, Start, Stage](float) mutable -> bool
-	{
-		UGameInstance* GI = WeakGI.Get();
-		if (!GI || FPlatformTime::Seconds() - Start > MaxWaitSeconds)
-		{
-			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.host: gave up (stage %d)"), Stage);
-			return false;
-		}
-		UWorld* W = GI->GetWorld();
-		URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>();
-		if (Stage == 0)
-		{
-			bool bOk = false;
-			if (!LoginFinished(GI, bOk) || !W)
-			{
-				return true;
-			}
-			const FString Map = W->GetOutermost()->GetName();
-			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.host: login %s, P2P %s, opening %s?listen"),
-				bOk ? TEXT("OK") : TEXT("failed"), P2PActive(GI) ? TEXT("on") : TEXT("off"), *Map);
-			if (!bOk)
-			{
-				return false;
-			}
-			GEngine->Exec(W, *FString::Printf(TEXT("open %s?listen"), *Map));
-			Stage = 1;
-			return true;
-		}
-		if (Stage == 1)
-		{
-			if (!W || W->GetNetMode() != NM_ListenServer || !W->HasBegunPlay() || !Codes)
-			{
-				return true;
-			}
-			Codes->CreateCode(Minutes, URixePrivateCodeSubsystem::DefaultGuestSeats);
-			Stage = 2;
-			return true;
-		}
-		const FString Code = Codes ? Codes->GetCurrentCode() : FString();
-		if (Code.IsEmpty())
-		{
-			return true;
-		}
-		FFileHelper::SaveStringToFile(Code, *CodeFile());
-		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.host: code ready (written to %s)"), *CodeFile());
-		return false;
-	}), 1.0f);
-}
-
-static void Join(const TArray<FString>& Args, UWorld* World)
-{
-	if (Args.Num() < 1)
-	{
-		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.join CODE|file"));
-		return;
-	}
-	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
-	const FString Arg = Args[0];
-	const double Start = FPlatformTime::Seconds();
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Arg, Start](float) -> bool
-	{
-		UGameInstance* GI = WeakGI.Get();
-		if (!GI || FPlatformTime::Seconds() - Start > MaxWaitSeconds)
-		{
-			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.join: gave up"));
-			return false;
-		}
-		bool bOk = false;
-		if (!LoginFinished(GI, bOk))
-		{
-			return true;
-		}
-		FString Code = Arg;
-		if (Arg.Equals(TEXT("file"), ESearchCase::IgnoreCase) && !FFileHelper::LoadFileToString(Code, *CodeFile()))
-		{
-			return true;	// the host has not written its code yet
-		}
-		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.join: login %s, P2P %s, joining"),
-			bOk ? TEXT("OK") : TEXT("failed"), P2PActive(GI) ? TEXT("on") : TEXT("off"));
-		if (URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>())
-		{
-			Codes->JoinWithCode(Code.TrimStartAndEnd(), TEXT("Tester"));
-		}
-		return false;
-	}), 1.0f);
-}
-
 static void Chat(const TArray<FString>& Args, UWorld* World)
 {
 	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
@@ -186,24 +57,14 @@ static void Chat(const TArray<FString>& Args, UWorld* World)
 	}
 	const FString Msg = FString::Join(Rest, TEXT(" "));
 	const double Start = FPlatformTime::Seconds();
-	double LoggedInAt = 0.0;
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Msg, Delay, Start, LoggedInAt](float) mutable
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Msg, Delay, Start](float)
 	{
 		UGameInstance* GI = WeakGI.Get();
 		if (!GI || FPlatformTime::Seconds() - Start > MaxWaitSeconds + Delay)
 		{
 			return false;
 		}
-		bool bOk = false;
-		if (!LoginFinished(GI, bOk))
-		{
-			return true;
-		}
-		if (LoggedInAt == 0.0)
-		{
-			LoggedInAt = FPlatformTime::Seconds();
-		}
-		if (FPlatformTime::Seconds() - LoggedInAt < Delay)
+		if (FPlatformTime::Seconds() - Start < Delay || !GI->GetFirstLocalPlayerController())
 		{
 			return true;
 		}
@@ -213,11 +74,6 @@ static void Chat(const TArray<FString>& Args, UWorld* World)
 		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.chat %s: %s"), *Msg, bHandled ? *Note : TEXT("(not handled)"));
 		return false;
 	}), 1.0f);
-}
-
-static FString PuidFile()
-{
-	return FPaths::Combine(FPaths::ProjectLogDir(), TEXT("rixe_puid.txt"));
 }
 
 /** Runs Step every second for at most MaxWaitSeconds, until it returns true. */
@@ -298,101 +154,6 @@ static void WhenPlayer(const TArray<FString>& Args, UWorld* World)
 		const bool bHandled = Codes && Codes->HandleChatCommand(Msg, Note);
 		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.whenplayer %s: %s -> %s"), *Name, *Msg, bHandled ? *Note : TEXT("(not handled)"));
 		After = 0;
-		return true;
-	}), 1.0f);
-}
-
-static void WritePuid(const TArray<FString>&, UWorld* World)
-{
-	Every(World, [](UGameInstance* GI)
-	{
-		bool bOk = false;
-		const URixeOnlineSubsystem* Online = GI->GetSubsystem<URixeOnlineSubsystem>();
-		if (!LoginFinished(GI, bOk) || !Online)
-		{
-			return false;
-		}
-		FFileHelper::SaveStringToFile(Online->GetProductUserId(), *PuidFile());
-		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.writepuid: %s"), bOk ? TEXT("written") : TEXT("login failed"));
-		return true;
-	});
-}
-
-static void Invite(const TArray<FString>& Args, UWorld* World)
-{
-	const bool bParty = Args.Num() > 0 && Args[0].Equals(TEXT("party"), ESearchCase::IgnoreCase);
-	Every(World, [bParty](UGameInstance* GI)
-	{
-		URixeInviteSubsystem* Invites = GI->GetSubsystem<URixeInviteSubsystem>();
-		const URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>();
-		const URixePartySubsystem* Party = GI->GetSubsystem<URixePartySubsystem>();
-		const bool bReady = bParty ? (Party && Party->IsInParty()) : (Codes && !Codes->GetCurrentCode().IsEmpty());
-		FString Puid;
-		if (!Invites || !bReady || !FFileHelper::LoadFileToString(Puid, *PuidFile()))
-		{
-			return false;
-		}
-		FString Note;
-		const bool bSent = Invites->InviteProductUsers({ Puid.TrimStartAndEnd() }, TEXT("Tester"), Note);
-		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.invite: %s (%s)"), bSent ? TEXT("sent") : TEXT("not sent"), *Note);
-		return true;
-	});
-}
-
-static void Accept(const TArray<FString>&, UWorld* World)
-{
-	Every(World, [](UGameInstance* GI)
-	{
-		URixeInviteSubsystem* Invites = GI->GetSubsystem<URixeInviteSubsystem>();
-		if (!Invites || !Invites->HasPendingInvite())
-		{
-			return false;
-		}
-		FString Note;
-		Invites->HandleChatCommand(TEXT("/accepter"), Note);
-		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.accept: %s"), *Note);
-		return true;
-	});
-}
-
-static void Rehost(const TArray<FString>& Args, UWorld* World)
-{
-	const double LeaveAfter = Args.Num() > 0 ? FCString::Atod(*Args[0]) : 60.0;
-	const double Gap = Args.Num() > 1 ? FCString::Atod(*Args[1]) : 15.0;
-	const double Start = FPlatformTime::Seconds();
-	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
-	int32 Stage = 0;
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Start, LeaveAfter, Gap, Stage](float) mutable
-	{
-		UGameInstance* GI = WeakGI.Get();
-		UWorld* W = GI ? GI->GetWorld() : nullptr;
-		const double T = FPlatformTime::Seconds() - Start;
-		if (!GI || !W || T > LeaveAfter + Gap + MaxWaitSeconds)
-		{
-			return false;
-		}
-		const FString Map = W->GetOutermost()->GetName();
-		if (Stage == 0 && T >= LeaveAfter)
-		{
-			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.rehost: leaving the match (offline map)"));
-			GEngine->Exec(W, *FString::Printf(TEXT("open %s"), *Map));
-			Stage = 1;
-		}
-		else if (Stage == 1 && T >= LeaveAfter + Gap)
-		{
-			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.rehost: hosting again"));
-			GEngine->Exec(W, *FString::Printf(TEXT("open %s?listen"), *Map));
-			Stage = 2;
-		}
-		else if (Stage == 2 && W->GetNetMode() == NM_ListenServer && W->HasBegunPlay())
-		{
-			if (URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>())
-			{
-				Codes->CreateCode(30, URixePrivateCodeSubsystem::DefaultGuestSeats);
-				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.rehost: new code requested"));
-			}
-			return false;
-		}
 		return true;
 	}), 1.0f);
 }
@@ -569,36 +330,13 @@ static FAutoConsoleCommandWithWorldAndArgs RenameCmd(TEXT("rixe.test.rename"),
 	TEXT("Test only: once in a match, ask N times to be renamed NAME<i>. Args: N NAME"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Rename));
 
-static FAutoConsoleCommandWithWorldAndArgs RehostCmd(TEXT("rixe.test.rehost"),
-	TEXT("Test only: leave the hosted match after S seconds, host again G seconds later and create a new code. Args: S [G]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Rehost));
-
-static FAutoConsoleCommandWithWorldAndArgs WritePuidCmd(TEXT("rixe.test.writepuid"),
-	TEXT("Test only: after EOS login, write the local product user id to Saved/Logs/rixe_puid.txt."),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&WritePuid));
-
-static FAutoConsoleCommandWithWorldAndArgs InviteCmd(TEXT("rixe.test.invite"),
-	TEXT("Test only: host, once its code exists, invites the player whose id is in Saved/Logs/rixe_puid.txt."),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Invite));
-
-static FAutoConsoleCommandWithWorldAndArgs AcceptCmd(TEXT("rixe.test.accept"),
-	TEXT("Test only: wait for an invitation and accept it."),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Accept));
-
 static FAutoConsoleCommandWithWorldAndArgs ChatCmd(TEXT("rixe.test.chat"),
-	TEXT("Test only: after EOS login (+ optional delay in s), run a chat command such as /epic or /amis and log the result. Args: [delay] /command ..."),
+	TEXT("Test only: after an optional delay in s, run a chat command such as /profil and log the result. Args: [delay] /command ..."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Chat));
 
 static FAutoConsoleCommandWithWorldAndArgs WhenPlayerCmd(TEXT("rixe.test.whenplayer"),
 	TEXT("Test only: host, once the remote player NAME has a pawn, run a chat command. Args: NAME /command ..."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&WhenPlayer));
 
-static FAutoConsoleCommandWithWorldAndArgs HostCmd(TEXT("rixe.test.host"),
-	TEXT("Test only: after EOS login, reopen the current map as a listen server, create a private code and write it to Saved/Logs/rixe_code.txt. Args: [minutes]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Host));
-
-static FAutoConsoleCommandWithWorldAndArgs JoinCmd(TEXT("rixe.test.join"),
-	TEXT("Test only: after EOS login, join with a private code. Args: CODE | file (read Saved/Logs/rixe_code.txt)"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Join));
 }
 #endif

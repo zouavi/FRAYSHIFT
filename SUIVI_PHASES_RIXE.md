@@ -2804,3 +2804,10 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Not done:** no server password and no remote administration (the spec asks for neither).
 **Evidence** (one PC, UE 5.8.4, on the commit of this section): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 42/42, `CompileAllBlueprints` 0 errors, `Tools/net_moderation_test.py` PASSED over loopback (moderator and host removals, 7 day ban, refusal before and after a host restart).
 **Not verified:** dedicated server build, packaged build, two machines, typing the commands in the real chat window.
+
+## 150. Legacy EOS code removed (decision of 6 December, step 7; 13 December 2026)
+
+- Removed: the EOS online, matchmaking, party, invite and Epic account subsystems, the EOS tools and tests, the six EOS plugin entries and the EOS module dependencies; the player state no longer replicates an EOS identity. Connection codes, moderation and blocking by name remain. Rollback: tag `eos-last`.
+- Code 04d29c4, UE 5.8.4, one PC: fpsEditor and fps builds succeeded; RIXE automation 43/43; CompileAllBlueprints 0 errors.
+- Loopback network tests on the same code: `net_moderation_test.py` passed (kick, ban, moderator, bans kept after restart); a connection code was created by a listen host and a second process joined with it.
+- Not verified: two machines, voice chat, packaged build without the EOS plugins.

@@ -521,7 +521,7 @@ def main() -> None:
     # without credentials still plays over LAN/direct IP.
     require(
         re.search(r"^DefaultPlatformService=Null\s*$", engine_ini, re.M) is not None,
-        "DefaultEngine.ini: DefaultPlatformService must stay Null (EOS is enabled only in local user config)",
+        "DefaultEngine.ini: DefaultPlatformService must stay Null (no third-party online service)",
     )
     tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True).stdout.split("\n")
     require("secrets.eos.json" not in tracked, "secrets.eos.json must never be committed")

@@ -18,7 +18,7 @@
 DEFINE_LOG_CATEGORY_STATIC(LogRixeMatch, Log, All);
 
 // A match restart is a server travel to the same map. Seamless travel keeps every client connected through it:
-// no new join, and over EOS P2P no drop and retry (SUIVI 68). 0 goes back to the reconnecting restart.
+// no new join. 0 goes back to the reconnecting restart.
 static TAutoConsoleVariable<int32> CVarRixeMatchSeamlessRestart(TEXT("rixe.match.SeamlessRestart"), 1,
 	TEXT("Host: 1 = players stay connected when a match restarts (seamless travel), 0 = they reconnect."), ECVF_Default);
 
