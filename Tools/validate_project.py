@@ -354,6 +354,18 @@ def validate_asset_provenance_manifest() -> None:
             "asset provenance manifest asset_count does not match entries")
 
 
+def validate_package_provenance_auditor() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "Tools/release",
+         "-p", "test_audit_pak_provenance.py", "-v"],
+        cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
+    )
+    output = result.stdout + result.stderr
+    require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
+            f"package provenance checks failed or ran no tests:\n{output}")
+    print(output.strip())
+
+
 def validate_fab_private_gitignore() -> None:
     """Prevent accidentally publishing raw free Fab Standard sources or local reports."""
     for path_text in (
@@ -702,6 +714,8 @@ def main() -> None:
                 require(transparent_area[3] == 0, "scope lens interior should retain transparency")
         except OSError as exc:
             raise SystemExit(f"FAILED: cannot read generated scope texture: {exc}") from exc
+
+    validate_package_provenance_auditor()
 
     print(
         f"OK: UE {project['EngineAssociation']}; {len(python_files)} Python tools; "
