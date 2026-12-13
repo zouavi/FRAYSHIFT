@@ -5,6 +5,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeTeamColours.h"
+#include <limits>
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeTeamColoursTest, "RIXE.TeamColours",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -36,7 +37,7 @@ bool FRixeTeamColoursTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("on the red team too"), ForTeam(Pair, 0, 0).Equals(Pair.Ally));
 
 	Prefs->Preset = 200;
-	Prefs->AllyHue = TNumericLimits<float>::QuietNaN();
+	Prefs->AllyHue = std::numeric_limits<float>::quiet_NaN();
 	Prefs->EnemyHue = 500.f;
 	Prefs->Sanitize();
 	TestEqual(TEXT("an unknown palette becomes the official one"), static_cast<int32>(Prefs->Preset), 0);
