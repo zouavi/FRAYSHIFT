@@ -80,11 +80,22 @@ TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttrib
 {
 	return SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SRixeLoadingImage).Texture(Texture).Framing(Framing) ]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(32.f)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(48.f)
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ RixeLoadingText(LOCTEXT("Loading", "Chargement…"), 24) ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ SNew(SThrobber) ]
+			SNew(SBorder).BorderImage(RixePresentation::Panel()).Padding(FMargin(28,20))
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[ RixePresentation::Title(LOCTEXT("Brand","FRAYSHIFT")) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,14,0,0)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[ RixeLoadingText(LOCTEXT("Loading","Chargement de la partie"),16) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(18,0,0,0)
+					[ SNew(SThrobber).NumPieces(4) ]
+				]
+			]
 		];
 }
 

@@ -49,7 +49,7 @@ namespace
 			Blocks->SetAffectDynamicIndirectLighting(false);
 			Blocks->SetVisibleInRayTracing(false);
 			auto* Glass = UMaterialInstanceDynamic::Create(Surface, Blocks);
-			Glass->SetVectorParameterValue(TEXT("Alloy"), Ring ? FLinearColor(0.35f, 0.45f, 0.56f) : FLinearColor(0.13f, 0.21f, 0.29f));
+			Glass->SetVectorParameterValue(TEXT("Alloy"), Ring ? FLinearColor(0.37f, 0.51f, 0.64f) : FLinearColor(0.075f, 0.145f, 0.22f));
 			Glass->SetVectorParameterValue(TEXT("Inlay"), FLinearColor(0.48f, 0.7f, 0.82f));
 			Blocks->SetMaterial(0, Glass);
 			for (int32 Index = 0; Index < 32; ++Index)
@@ -67,6 +67,73 @@ namespace
 				if (Index % 3 == 0)
 				{
 					Stack(Height + 260.f, 720.f, 55.f, 55.f);
+				}
+			}
+			// Architectural landmarks outside the playable volume, batched with the distant city.
+			const bool Depot = World.GetMapName().EndsWith(TEXT("Lvl_RixeDepot"));
+			const bool Arena = World.GetMapName().EndsWith(TEXT("Lvl_ArenaShooter"));
+			const float R = Depot ? 3300.f : 8600.f;
+			const int32 N = Depot ? 4 : 32;
+			for (int32 I = 0; I < N; ++I)
+			{
+				const FRotator Heading(0, I * (360.f / N), 0);
+				auto Beam = [&](double X, double Y, double Z, double Depth, double Width, double Height, double Tilt = 0.)
+				{
+					Blocks->AddInstance(FTransform(Heading.Quaternion() * FRotator(0,0,Tilt).Quaternion(),
+						Heading.RotateVector(FVector(R+X,Y,Z)), FVector(Depth,Width,Height)/100.));
+				};
+				if (Depot)
+				{
+					// Service galleries and ventilated sawtooth warehouse roofs.
+					const double H = I % 2 ? 1390 : 1860;
+					if (!Ring)
+					{
+						Beam(600,0,(H-320)/2,900,5700,H-320);
+						Beam(410,0,H-130,670,5720,55);
+						for (int J=-7; J<=7; ++J)
+						{
+							Beam(125,J*374,H-238,40,346,146);
+							Beam(105,J*374+182,H-530,70,26,805);
+						}
+					}
+					else
+					{
+						for (int J=-3; J<=3; ++J)
+						{
+							Beam(500,J*810,H+33,930,840,35,19);
+							Beam(510,J*810-380,H+45,885,25,265);
+						}
+						Beam(90,0,H-345,140,5700,22);
+						Beam(20,0,H-265,8,5700,9);
+					}
+				}
+				else
+				{
+					const double H = Arena ? 2450 : 1540;
+					const double W = 2*R*FMath::Tan(PI/N);
+					if (!Ring)
+					{
+						Beam(0,0,H,520,W+8,160);
+						Beam(0,0,H-310,180,W+8,45);
+						if (I%2 == 0)
+						{
+							Beam(0,0,H/2,360,245,H);
+							Beam(-180,0,H-460,125,480,810);
+						}
+					}
+					else
+					{
+						Beam(-255,0,H+80,95,W,36);
+						for (int J=-1; J<=1; ++J)
+							Beam(0,J*W/3,H-183,65,41,580,J==0 ? 0 : J*57);
+						if (I%4==0)
+						{
+							Beam(0,0,H+440,80,85,750);
+							for (int Row=0; Row<3; ++Row)
+								for (int Col=-3; Col<=3; ++Col)
+									Beam(-58,Col*115,H+670+Row*116,90,104,104);
+						}
+					}
 				}
 			}
 			Blocks->RegisterComponent();
@@ -165,8 +232,14 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		{
 			// Leave adaptation active while protecting the bright outdoor yard.
 			S.bOverride_AutoExposureBias = true;
-			S.AutoExposureBias = -0.5f;
+			S.AutoExposureBias = -0.75f;
 		}
+		S.bOverride_ColorContrast = true;
+		S.ColorContrast = FVector4(1,1,1,1.045);
+		S.bOverride_ColorGainHighlights = true;
+		S.ColorGainHighlights = bArena ? FVector4(0.94,1.0,1.045,1.0) : FVector4(1.0,0.98,0.93,1.0);
+		S.bOverride_MotionBlurAmount = true;
+		S.MotionBlurAmount = 0.f;
 		S.bOverride_ColorGainShadows = true;
 		S.ColorGainShadows = FVector4(0.98, 1.035, 1.085, 1.0);
 		S.bOverride_ColorOffsetShadows = true;

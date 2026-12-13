@@ -3,7 +3,7 @@
   "generated_from_ref": "main",
   "generated_from_commit": "602259c89b8e846a689071608b50ada5458ac05d",
   "inventory_verified_against_commit": "5ee68118187b8684e2f7f545b0b51792ca14d1e7",
-  "asset_count": 574,
+  "asset_count": 576,
   "policy": "Inventory and file-level classification only. Each current entry records source evidence, rights holder, licence and a redistribution category. The 471 EPIC_EULA_TERMS_ONLY entries remain governed by Epic's applicable terms; the 76 RIXE_LICENCE entries are limited to the individually classified RIXE originals (31 PolyForm Noncommercial software assets and 45 CC BY-NC artwork/map assets). This manifest is not legal advice or blanket release clearance. Review the applicable terms, third-party notices and packaged-build requirements before each release; audit every new or changed asset before redistribution.",
   "assets": [
     {
@@ -2377,9 +2377,31 @@
       "clearance": "Owner decision of 1 December 2026 (licence resolution, PRIORITY_LICENCE_RESOLUTION_2026-11-29.md): authored only by the owner account and Claude Code sessions for the owner; references only /Engine/, Epic template and /Game/Rixe/ packages, which keep their own terms. Artwork/map: CC BY-NC 4.0."
     },
     {
+      "path": "Content/Rixe/Materials/M_FrayBrushed.uasset",
+      "git_blob_sha": "aa76caf54a03ce1b9c5f9fb354dc62a4bc1cb61c",
+      "bytes": 6478,
+      "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
+      "source_evidence": "Original FRAYSHIFT brushed finish. Procedural anisotropic grain in Material Maker, custom vector markings layered in Krita and Unreal 5.8 material. Created locally 13 December 2026.",
+      "rights_holder": null,
+      "license": "UNASSIGNED_PENDING_VERIFICATION",
+      "redistribution": "BLOCKED_PENDING_VERIFICATION",
+      "notes": "Owner review required before release. The 1 December clearance predates this asset."
+    },
+    {
+      "path": "Content/Rixe/Materials/T_FrayBrushed.uasset",
+      "git_blob_sha": "dc1be514402402372e52ada6fbc30bcc92088ea9",
+      "bytes": 872736,
+      "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
+      "source_evidence": "Original FRAYSHIFT brushed finish. Procedural anisotropic grain in Material Maker, custom vector markings layered in Krita and Unreal 5.8 material. Created locally 13 December 2026.",
+      "rights_holder": null,
+      "license": "UNASSIGNED_PENDING_VERIFICATION",
+      "redistribution": "BLOCKED_PENDING_VERIFICATION",
+      "notes": "Owner review required before release. The 1 December clearance predates this asset."
+    },
+    {
       "path": "Content/Rixe/Materials/M_FrayPanels.uasset",
-      "git_blob_sha": "946e4be16cc91dc1cbb20018584af4b643876ef9",
-      "bytes": 11187,
+      "git_blob_sha": "29d3d43e9de818e7bb3838aa77e8ccb88372bc5f",
+      "bytes": 14500,
       "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
       "source_evidence": "Generated for this project on 13 December 2026 in UE 5.8 by Tools/rixe_architecture.py. Procedural math and colour parameters only. No imported artwork, textures, Fab assets or Example geometry.",
       "rights_holder": null,

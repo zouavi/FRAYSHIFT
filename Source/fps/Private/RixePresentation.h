@@ -5,6 +5,7 @@
 
 class UUserWidget;
 class SWidget;
+class UTexture2D;
 
 namespace RixePresentation
 {
@@ -15,5 +16,6 @@ namespace RixePresentation
 	const FButtonStyle& Button();
 	const FSlateBrush* Panel();
 	TSharedRef<SWidget> Title(const FText& Label);
+	UTexture2D* MenuArt();
 	void Apply(UUserWidget& Screen);
 }

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "Containers/Ticker.h"
 #include "RixeMenuButtons.generated.h"
 
 class ULocalPlayer;
@@ -65,5 +66,23 @@ private:
 	int32 HostMapIndex = 0;
 	TWeakObjectPtr<class UButton> MapButtons[2];
 
+	UFUNCTION()
+	void NextRifle();
+	UFUNCTION()
+	void NextCompact();
+	UFUNCTION()
+	void NextSidearm();
+
+	void CycleModel(int32 Group);
+	void UpdateLobby();
+	TWeakObjectPtr<class UTextBlock> LobbySummary;
+	int32 LobbyTicks = 0;
+	void RefreshModels();
+	void ApplyModels();
+	int32 Selection[3] = {1,1,1};
+	TWeakObjectPtr<class UTextBlock> ModelLabels[3];
+	UPROPERTY(Transient)
+	TObjectPtr<class UStaticMesh> Chosen[3];
+	FTSTicker::FDelegateHandle ModelTicker;
 	FDelegateHandle WidgetAddedHandle;
 };
