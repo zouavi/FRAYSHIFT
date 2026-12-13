@@ -12,7 +12,7 @@
 There are three distinct states:
 
 1. **Published test build `v0.1.0-test.1` (commit `27b98e4`)**: direct-IP/listen-server multiplayer. Its packaged configuration uses `DefaultPlatformService=Null`; EOS account login, friends, presence, reports, invitations, lobbies, matchmaking and EOS voice are not enabled. Direct-IP networking still processes IP addresses.
-2. **Current source tree on 6 December 2026 (main merge commit `c78a35d`)**: legacy EOS Auth/Connect/Friends/Presence/Player Reports/P2P and EOS lobby prototypes remain in source. They are no longer the approved target and must be removed or disabled in controlled, tested steps before a future public build. The source also contains `URixeLocalProfileSubsystem` from PR #182.
+2. **Current source tree (13 December 2026)**: the legacy EOS Auth, Connect, friends, presence, player reports, P2P and lobby code, plugins and dependencies have been removed. The published test builds were made before this removal and were packaged without EOS settings.
 3. **Approved future design**: local identity, local friends, local progression, player-controlled export/import, player-hosted matches and community-hosted dedicated servers. The game itself does not connect to a publisher or third-party online service for those features.
 
 ## 1. Data in the currently published test build
@@ -74,7 +74,7 @@ A player may separately place an exported save in a folder synchronised by a clo
 6. Make export/import complete and versioned. Encrypt exports locally before recommending a cloud-synchronised folder; never request cloud credentials.
 7. The reset action must enumerate and test every game-managed player-data location. Clearly distinguish local game files from external copies.
 8. Keep local mute/block tools. Do not upload reports. Community server moderation is separate and server-specific.
-9. Keep the old EOS implementation out of future public packages; remove it from source/config/dependencies through tested changes, not by an untested bulk deletion.
+9. Do not reintroduce a publisher or third-party online service without a new owner decision.
 
 ## 6. Legal and release blockers
 
