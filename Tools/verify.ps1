@@ -51,26 +51,51 @@ try {
 
         $testLog = Join-Path $logs "tests.log"
         Remove-Item $testLog -ErrorAction SilentlyContinue
-        & $editor $project "-ExecCmds=`"Automation RunTests $Tests; Quit`"" "-testexit=`"Automation Test Queue Empty`"" -unattended -nullrhi -nop4 -nosplash "-abslog=`"$testLog`"" | Out-Null
-        $done = @(Select-String -Path $testLog -Pattern "Test Completed\. Result=\{(\w+)\}.*Path=\{([^}]*)\}")
+        # Pass one raw command line: pwsh's native argument binder can escape the
+        # embedded quotes around the UE option values a second time.
+        $testArgs = @(
+            ('"{0}"' -f $project)
+            ('-ExecCmds="Automation RunTests {0}; Quit"' -f $Tests)
+            '-testexit="Automation Test Queue Empty"'
+            '-unattended -nullrhi -nop4 -nosplash'
+            ('-abslog="{0}"' -f $testLog)
+        ) -join ' '
+        $testProcess = Start-Process -FilePath $editor -ArgumentList $testArgs -Wait -PassThru -NoNewWindow
+        $testExit = if ($null -ne $testProcess) { $testProcess.ExitCode } else { $null }
+        $done = @()
+        if (Test-Path -LiteralPath $testLog -PathType Leaf) {
+            $done = @(Select-String -LiteralPath $testLog -Pattern "Test Completed\. Result=\{(\w+)\}.*Path=\{([^}]*)\}")
+        }
         $failed = @($done | Where-Object { $_.Matches[0].Groups[1].Value -ne "Success" })
         foreach ($f in $failed) { Write-Output "FAILED TEST: $($f.Matches[0].Groups[2].Value)" }
         if ($failed.Count -gt 0) { Select-String -Path $testLog -Pattern "LogAutomationController: Error" | Select-Object -First 15 | ForEach-Object { Write-Output $_.Line } }
         $status = "$($done.Count - $failed.Count)/$($done.Count) success"
-        if ($done.Count -eq 0 -or $failed.Count -gt 0) { $status = "FAILED $status (see $testLog)" }
+        if ($null -eq $testExit -or $testExit -ne 0 -or $done.Count -eq 0 -or $failed.Count -gt 0) {
+            $status = "FAILED $status (exit $testExit; see $testLog)"
+        }
         $results["Automation RunTests $Tests"] = $status
 
         if (-not $SkipBlueprints) {
             $bpLog = Join-Path $logs "blueprints.log"
             Remove-Item $bpLog -ErrorAction SilentlyContinue
-            & $editor $project -run=CompileAllBlueprints -unattended -nullrhi -nop4 -nosplash "-abslog=`"$bpLog`"" | Out-Null
-            $exit = $LASTEXITCODE
-            $summary = Select-String -Path $bpLog -Pattern "Compiling Completed with (\d+) errors and (\d+) warnings and (\d+) blueprints that failed to load" | Select-Object -Last 1
+            $bpArgs = @(
+                ('"{0}"' -f $project)
+                '-run=CompileAllBlueprints -unattended -nullrhi -nop4 -nosplash'
+                ('-abslog="{0}"' -f $bpLog)
+            ) -join ' '
+            $bpProcess = Start-Process -FilePath $editor -ArgumentList $bpArgs -Wait -PassThru -NoNewWindow
+            $exit = if ($null -ne $bpProcess) { $bpProcess.ExitCode } else { $null }
+            $summary = $null
+            if (Test-Path -LiteralPath $bpLog -PathType Leaf) {
+                $summary = Select-String -LiteralPath $bpLog -Pattern "Compiling Completed with (\d+) errors and (\d+) warnings and (\d+) blueprints that failed to load" | Select-Object -Last 1
+            }
             if ($null -eq $summary) { $results["CompileAllBlueprints"] = "FAILED (no summary, exit $exit, see $bpLog)" }
             else {
                 $g = $summary.Matches[0].Groups
                 $text = "$($g[1].Value) errors, $($g[2].Value) warnings, $($g[3].Value) failed to load"
-                if ([int]$g[1].Value -gt 0 -or [int]$g[3].Value -gt 0) { $text = "FAILED $text (see $bpLog)" }
+                if ($null -eq $exit -or $exit -ne 0 -or [int]$g[1].Value -gt 0 -or [int]$g[3].Value -gt 0) {
+                    $text = "FAILED $text (exit $exit; see $bpLog)"
+                }
                 $results["CompileAllBlueprints"] = $text
             }
         }
@@ -79,7 +104,7 @@ try {
 finally { Exit-UeLock $lock }
 
 $sha = (git -C $repo rev-parse --short HEAD).Trim()
-if (git -C $repo status --porcelain -- Source Content Config fps.uproject) { $sha = "$sha + uncommitted changes" }
+if (git -C $repo status --porcelain -- Source Content Config fps.uproject Tools/verify.ps1 Tools/ue_lock.ps1) { $sha = "$sha + uncommitted changes" }
 $version = Get-Content "$Engine\Engine\Build\Build.version" -Raw | ConvertFrom-Json
 Write-Output ""
 Write-Output "Evidence (code $sha, UE $($version.MajorVersion).$($version.MinorVersion).$($version.PatchVersion), one PC):"
