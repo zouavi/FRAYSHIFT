@@ -278,7 +278,7 @@ void URixeCrosshairSubsystem::OpenPanel()
 	ClosePanel();
 	Panel = SNew(SRixeCrosshairPanel).Crosshair(this);
 	Viewport->AddViewportWidgetContent(Panel.ToSharedRef(), 100);
-	FSlateApplication::Get().SetKeyboardFocus(Panel);
+	FSlateApplication::Get().SetKeyboardFocus(Panel->GetFirstControl());
 }
 
 void URixeCrosshairSubsystem::ClosePanel()

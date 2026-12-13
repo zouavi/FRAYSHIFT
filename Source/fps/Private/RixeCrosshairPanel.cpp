@@ -31,9 +31,10 @@ namespace
 		{
 			Crosshair = InArgs._Crosshair;
 			ForceVolatile(true);
+			SetClipping(EWidgetClipping::ClipToBounds);
 		}
 
-		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(160.f, 160.f); }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(480.f, 240.f); }
 
 		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Culling,
 			FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override
@@ -98,12 +99,14 @@ void SRixeCrosshairPanel::Construct(const FArguments& InArgs)
 
 	auto Check = [&Line, Save](const FText& Label, TFunction<bool()> Read, TFunction<void(bool)> Write)
 	{
-		Line(SNew(SCheckBox)
+		TSharedRef<SCheckBox> Box = SNew(SCheckBox)
 			.IsChecked_Lambda([Read = MoveTemp(Read)]() { return Read() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
 			.OnCheckStateChanged_Lambda([Write = MoveTemp(Write), Save](ECheckBoxState State) { Write(State == ECheckBoxState::Checked); Save(); })
-			[ RixeXhairText(Label) ]);
+			[ RixeXhairText(Label) ];
+		Line(Box);
+		return Box;
 	};
-	Check(LOCTEXT("Enabled", "Afficher le réticule"), [C]() { return C.IsValid() && C->IsCrosshairEnabled(); },
+	FirstControl = Check(LOCTEXT("Enabled", "Afficher le réticule"), [C]() { return C.IsValid() && C->IsCrosshairEnabled(); },
 		[C](bool b) { if (C.IsValid()) { C->SetCrosshairEnabled(b); } });
 
 	Buttons(LOCTEXT("Shape", "Forme"), {
@@ -195,7 +198,9 @@ FReply SRixeCrosshairPanel::OnKeyDown(const FGeometry& MyGeometry, const FKeyEve
 		}
 		return FReply::Handled();
 	}
-	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
+	// Arrows and D-pad navigate; any other key stops here.
+	const FReply Reply = SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
+	return Reply.IsEventHandled() ? Reply : FReply::Handled();
 }
 
 #undef LOCTEXT_NAMESPACE
