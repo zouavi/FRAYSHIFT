@@ -1011,11 +1011,18 @@ namespace
 			if (Args.Contains(TEXT("panel")))
 			{
 				G->OpenGraphicsPanel();
-				if (const TSharedPtr<SRixeGraphicsPanel> Screen = G->GetPanel())
+				// The screen opens on a later frame: unfold the sections once it exists.
+				const bool bAll = Args.Contains(TEXT("all"));
+				const bool bSaved = Args.Contains(TEXT("saved"));
+				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(G, [G, bAll, bSaved](float)
 				{
-					Screen->ShowAllOptions(Args.Contains(TEXT("all")));
-					Screen->ShowSaved(Args.Contains(TEXT("saved")));
-				}
+					if (const TSharedPtr<SRixeGraphicsPanel> Screen = G->GetPanel())
+					{
+						Screen->ShowAllOptions(bAll);
+						Screen->ShowSaved(bSaved);
+					}
+					return false;
+				}), 1.f);
 				UE_LOG(LogTemp, Display, TEXT("RIXE gfx menu test: graphics screen opened"));
 				return;
 			}
