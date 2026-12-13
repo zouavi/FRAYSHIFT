@@ -466,7 +466,26 @@ def validate_spec_splitter_collisions() -> None:
             "spec splitter collision handling changed the source text")
 
 
+def validate_packaged_restart_maps() -> None:
+    from packaged_listen_restart_test import FINISHED, MAPS, map_after_each_restart
+
+    for key, path in MAPS.items():
+        asset = ROOT / "Content" / (path.removeprefix("/Game/") + ".umap")
+        require(asset.is_file(), f"Missing packaged restart map: {asset}")
+        name = asset.stem
+        for role in ("host", "client"):
+            report = f"Report: world=1 mode={role} map={name} time=3 pawn=Player"
+            transition = report.replace(name, "Untitled_1").replace("pawn=Player", "pawn=none")
+            valid = FINISHED.join([report, report + "\n" + transition, report])
+            require(map_after_each_restart(valid, role, name), f"{key}: rejected valid {role} reports")
+            for middle in ("", transition, report.replace(name, "WrongMap"), report.replace(role, "other")):
+                invalid = FINISHED.join([report, middle, report])
+                require(not map_after_each_restart(invalid, role, name),
+                        f"{key}: accepted missing or incorrect {role} report")
+
+
 def main() -> None:
+    validate_packaged_restart_maps()
     validate_spec_splitter_collisions()
     validate_asset_provenance_manifest()
     validate_fab_private_gitignore()
