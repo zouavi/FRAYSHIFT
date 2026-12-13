@@ -1,4 +1,5 @@
 #include "RixeMenuButtons.h"
+#include "RixeAudio.h"
 
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Blueprint/UserWidget.h"
@@ -141,7 +142,29 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	{
 		RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
 	}
+	// The sound screen (spec 77 and 76) sits under the volume slider of the Audio tab.
+	UWidget* VolumeRow = Tree.FindWidget(TEXT("SldVol"));
+	while (VolumeRow && VolumeRow->GetParent() && !VolumeRow->GetParent()->IsA<UVerticalBox>())
+	{
+		VolumeRow = VolumeRow->GetParent();
+	}
+	if (UVerticalBox* AudioPage = VolumeRow ? Cast<UVerticalBox>(VolumeRow->GetParent()) : nullptr)
+	{
+		UHorizontalBox* SoundRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowSounds"));
+		UButton* Sounds = RixeMenuButtons::MakeButton(Tree, *SoundRow, TEXT("RixeBtnSounds"), LOCTEXT("Sounds", "Sons et indicateur"),
+			*JoinButton, *JoinText);
+		Sounds->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenSounds);
+		RixeMenuButtons::Append(AudioPage, SoundRow, Cast<UVerticalBoxSlot>(VolumeRow->Slot));
+	}
 	return true;
+}
+
+void URixeMenuButtonsSubsystem::OpenSounds()
+{
+	if (URixeAudioSubsystem* Audio = GetGameInstance()->GetSubsystem<URixeAudioSubsystem>())
+	{
+		Audio->OpenSoundPanel();
+	}
 }
 
 void URixeMenuButtonsSubsystem::OpenFriends()

@@ -6,6 +6,7 @@
 #include "Containers/Ticker.h"
 #include "Engine/EngineTypes.h"
 #include "RixeAudioEvents.h"
+#include "RixeSoundIndicator.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeAudio.generated.h"
 
@@ -15,6 +16,8 @@ class APlayerController;
 class UAudioComponent;
 class UInputAction;
 class USoundAttenuation;
+class URixeSoundPrefs;
+class SRixeSoundPanel;
 class ARixeDoor;
 struct FHitResult;
 struct FKeyEvent;
@@ -31,6 +34,24 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
+	/** The player's choices and indicator settings, loaded on first use. */
+	URixeSoundPrefs* GetPrefs();
+	const URixeSoundPrefs* FindPrefs() const { return Prefs; }
+	void SavePrefs();
+	/** Back to the default sounds and settings. */
+	void ResetPrefs();
+	/** Reads the saved preferences again (after a restore or a reset of the player's data). */
+	void ReloadPrefs();
+
+	/** Plays one library sound for the settings screen. */
+	void Preview(ERixeSound Sound, float Volume);
+
+	/** Markers of the visual indicator (only filled while it is on). */
+	const TArray<FRixeSoundMarker>& GetMarkers() const { return Markers; }
+
+	void OpenSoundPanel();
+	void CloseSoundPanel();
+
 	/** Fills the snapshot of a character from its movement and Blueprint variables. */
 	static FRixePawnSnapshot Snapshot(const APawn* Pawn, bool bLocal);
 
@@ -45,6 +66,7 @@ private:
 	void EnterWorld(UWorld* World);
 	void LeaveWorld();
 	void Play(UWorld* World, const FRixeAudioEvent& Event);
+	void Mark(UWorld* World, const FRixeAudioEvent& Event);
 	void StopFinished(bool bAll);
 	void CheckTrigger(UWorld* World, APlayerController* PC, const FRixePawnSnapshot& Local);
 	void CheckDoors(UWorld* World, TArray<FRixeAudioEvent>& Out);
@@ -65,6 +87,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> Attenuation;
 
+	UPROPERTY(Transient)
+	TObjectPtr<URixeSoundPrefs> Prefs;
+
+	TArray<FRixeSoundMarker> Markers;
+	TSharedPtr<SRixeSoundPanel> SoundPanel;
 	FRixeAudioTracker Tracker;
 	TWeakObjectPtr<UWorld> TrackedWorld;
 	TWeakObjectPtr<const AActor> TrackedGameState;

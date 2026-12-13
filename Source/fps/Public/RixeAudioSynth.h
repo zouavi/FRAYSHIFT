@@ -45,6 +45,15 @@ enum class ERixeSound : uint8
 	MatchDraw,
 	UiClick,
 	ChatMessage,
+	// Other entries of the player's library (spec 77).
+	HitBodyB,
+	HitBodyC,
+	HitHeadB,
+	HitHeadC,
+	EliminationB,
+	EliminationC,
+	DamageTakenB,
+	DamageTakenC,
 	Count
 };
 
