@@ -3,6 +3,7 @@
 
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
+#include "RixeTeamColours.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -353,7 +354,8 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	{
 		const float X = Left0 + T * (PanelW + Gap);
 		Box(OutDrawElements, L, AllottedGeometry, X, Top, PanelW, PanelH, FLinearColor(0.02f, 0.03f, 0.05f, 0.78f));
-		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, HeaderH, TeamColors[T] * FLinearColor(1.f, 1.f, 1.f, 0.85f));
+		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, HeaderH,
+			RixeColours::InterfaceColour(this, T, TeamColors[T]) * FLinearColor(1.f, 1.f, 1.f, 0.85f));
 		Text(OutDrawElements, L + 2, AllottedGeometry, FString::Printf(TEXT("ÉQUIPE %s"), TeamNames[T]), HeaderFont, X + 14.f, Top + 9.f,
 			EAlign::Left, FLinearColor::White);
 		const int32 Score = RixeScore::ReadGameStateInt(GS, ScoreVars[T]);

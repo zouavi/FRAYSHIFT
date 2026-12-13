@@ -90,6 +90,7 @@ Current network model: **listen server** (one player hosts, the others join). Th
 - **No friendly fire:** `RixeFriendlyAuth` (`BP_ShooterProjectileBase`, server side) cancels damage between two members of the same team. The shooter's team is cached on the projectile from the authoritative `Team Byte`, and an unknown team counts as friendly. It replaced the old `RixeFriendly` in `bdce5e2` (SUIVI section 12).
 - **Colours:** players and bots are tinted red or blue (`ApplyTeamColor`, "Paint Tint" parameter of the mannequin), updated for everyone through `OnRep_Team Byte`.
 - **Interface:** "ÉQUIPE ROUGE" or "ÉQUIPE BLEUE" (RED TEAM / BLUE TEAM) under the score, in the team colour.
+- **Ally and enemy colours (spec 88, C++ `URixeTeamColoursSubsystem`):** "Couleurs d'équipe" at the end of the graphics page: official red/blue (default), three colour-blindness palettes, or two custom hues with a preview. Applied on this PC only, after the actor tick: "Paint Tint" of characters, overhead health bars and scoreboard team headers; a custom pair that fails the contrast check (`RixeColours::Check`) keeps the official colours. The HUD team label keeps the official colour. Saved in `RixeColours.sav`, included in the local profile backup, export and reset.
 
 ## XDefiant-style controls
 

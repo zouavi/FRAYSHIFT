@@ -45,6 +45,9 @@ private:
 	void OpenSounds();
 
 	UFUNCTION()
+	void OpenColours();
+
+	UFUNCTION()
 	void OpenCrosshair();
 
 	UFUNCTION()
