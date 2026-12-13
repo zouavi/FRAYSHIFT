@@ -3,6 +3,7 @@
 
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
@@ -23,7 +24,6 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
-#include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -31,9 +31,17 @@
 
 namespace RixeGfxUI
 {
-	const FLinearColor Grey(0.75f, 0.75f, 0.75f);
+	const FLinearColor Grey(0.55f, 0.58f, 0.62f);
 	const FLinearColor Warning(1.f, 0.75f, 0.2f);
 	const FLinearColor Cyan(0.1f, 0.85f, 1.f);
+	const FLinearColor Idle(0.07f, 0.095f, 0.13f);
+	const FLinearColor DarkText(0.f, 0.02f, 0.03f);
+
+	// Values of the 3D resolution buttons, in percent.
+	const int32 Resolutions[] = { 50, 65, 75, 90, 100 };
+	// Always on screen, in this order; the others are behind "Plus d'options".
+	const int32 Essential[] = { FRixeGraphicsRules::NumGroups, 2, 3, 4, 6, 7 };
+	const int32 Others[] = { 1, 5, 0, 8, 9, 10, FRixeGraphicsRules::RayTracingIndex };
 
 	static TSharedRef<STextBlock> Line(const FText& Text, const FLinearColor& Color)
 	{
@@ -42,16 +50,40 @@ namespace RixeGfxUI
 
 	static TSharedRef<STextBlock> Heading(const FText& Text)
 	{
-		return SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 16)).ColorAndOpacity(FLinearColor::White).Text(Text);
+		return SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 13)).ColorAndOpacity(Cyan).Text(Text);
 	}
 
-	static TSharedRef<SButton> Button(const FText& Text, TFunction<void()> OnClick, bool bActive = false, bool bEnabled = true)
+	/** Flat rounded button; its colour comes from ButtonColorAndOpacity, so one style serves every state. */
+	static const FButtonStyle& FlatStyle()
+	{
+		static const FButtonStyle Style = FButtonStyle()
+			.SetNormal(FSlateRoundedBoxBrush(FLinearColor(0.8f, 0.8f, 0.8f), 4.f))
+			.SetHovered(FSlateRoundedBoxBrush(FLinearColor(1.6f, 1.6f, 1.6f), 4.f))
+			.SetPressed(FSlateRoundedBoxBrush(FLinearColor(0.6f, 0.6f, 0.6f), 4.f))
+			.SetDisabled(FSlateRoundedBoxBrush(FLinearColor(0.45f, 0.45f, 0.45f, 0.4f), 4.f))
+			.SetNormalPadding(FMargin(0.f))
+			.SetPressedPadding(FMargin(0.f));
+		return Style;
+	}
+
+	/** IsOn and IsEnabled are read every frame: a value change repaints without rebuilding (focus is kept). */
+	static TSharedRef<SButton> Button(const TAttribute<FText>& Text, TFunction<void()> OnClick,
+		TFunction<bool()> IsOn = nullptr, TFunction<bool()> IsEnabled = nullptr, const FMargin& Padding = FMargin(10.f, 5.f))
 	{
 		return SNew(SButton)
-			.IsEnabled(bEnabled)
-			.ButtonColorAndOpacity(bActive ? Cyan : FLinearColor::White)
-			.Text(Text)
-			.OnClicked_Lambda([OnClick]() { OnClick(); return FReply::Handled(); });
+			.ButtonStyle(&FlatStyle())
+			.HAlign(HAlign_Fill)
+			.VAlign(VAlign_Center)
+			.ContentPadding(Padding)
+			.IsEnabled_Lambda([IsEnabled]() { return !IsEnabled || IsEnabled(); })
+			.ButtonColorAndOpacity_Lambda([IsOn]() { return FSlateColor(IsOn && IsOn() ? Cyan : Idle); })
+			.OnClicked_Lambda([OnClick]() { OnClick(); return FReply::Handled(); })
+			[
+				SNew(STextBlock)
+				.Justification(ETextJustify::Center)
+				.Text(Text)
+				.ColorAndOpacity_Lambda([IsOn]() { return FSlateColor(IsOn && IsOn() ? DarkText : FLinearColor::White); })
+			];
 	}
 }
 
@@ -60,17 +92,17 @@ FText SRixeGraphicsPanel::GroupName(int32 Group)
 	switch (Group)
 	{
 	case 0: return LOCTEXT("G0", "Distance d'affichage");
-	case 1: return LOCTEXT("G1", "Qualité de l'anticrénelage");
+	case 1: return LOCTEXT("G1", "Lissage des bords");
 	case 2: return LOCTEXT("G2", "Ombres");
-	case 3: return LOCTEXT("G3", "Éclairage global");
+	case 3: return LOCTEXT("G3", "Éclairage");
 	case 4: return LOCTEXT("G4", "Reflets");
-	case 5: return LOCTEXT("G5", "Post-traitement");
+	case 5: return LOCTEXT("G5", "Filtres d'image");
 	case 6: return LOCTEXT("G6", "Textures");
 	case 7: return LOCTEXT("G7", "Effets");
 	case 8: return LOCTEXT("G8", "Végétation");
 	case 9: return LOCTEXT("G9", "Matériaux");
 	case 10: return LOCTEXT("G10", "Terrain");
-	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("G12", "Ray tracing matériel");
+	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("G12", "Ray tracing");
 	default: return LOCTEXT("G11", "Résolution 3D");
 	}
 }
@@ -79,19 +111,19 @@ FText SRixeGraphicsPanel::GroupHelp(int32 Group)
 {
 	switch (Group)
 	{
-	case 0: return LOCTEXT("H0", "Niveau de détail des objets éloignés. Jamais sous Moyen : les adversaires lointains restent affichés.");
-	case 1: return LOCTEXT("H1", "Finesse du lissage des bords. La méthode (TSR, TAA, FXAA) se choisit dans le menu Graphismes.");
-	case 2: return LOCTEXT("H2", "Ombres des objets et des joueurs. Option parmi les plus coûteuses.");
+	case 0: return LOCTEXT("H0", "Détail des objets éloignés. Jamais sous Moyen : les adversaires lointains restent affichés.");
+	case 1: return LOCTEXT("H1", "Finesse du lissage. La méthode (TSR, TAA, FXAA) se choisit dans le menu Graphismes.");
+	case 2: return LOCTEXT("H2", "Ombres des objets et des joueurs. Parmi les options les plus coûteuses.");
 	case 3: return LOCTEXT("H3", "Lumière qui rebondit sur les surfaces (Lumen). Très coûteux ; Bas le désactive.");
-	case 4: return LOCTEXT("H4", "Reflets sur le sol, les vitres et le métal. Lumen à partir d'Élevé.");
-	case 5: return LOCTEXT("H5", "Flou de mouvement, éblouissement, profondeur de champ et autres filtres d'image.");
+	case 4: return LOCTEXT("H4", "Reflets sur le sol, les vitres et le métal.");
+	case 5: return LOCTEXT("H5", "Flou de mouvement, éblouissement, profondeur de champ.");
 	case 6: return LOCTEXT("H6", "Netteté des surfaces. Utilise surtout la mémoire de la carte graphique.");
 	case 7: return LOCTEXT("H7", "Fumées, explosions, traçantes. Jamais sous Moyen : les effets de jeu restent visibles.");
 	case 8: return LOCTEXT("H8", "Densité et distance de l'herbe et des plantes.");
-	case 9: return LOCTEXT("H9", "Précision des matériaux et de l'éclairage des surfaces.");
+	case 9: return LOCTEXT("H9", "Précision des matériaux.");
 	case 10: return LOCTEXT("H10", "Détail du sol extérieur.");
-	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("H12", "Éclairage et reflets Lumen calculés par les cœurs de ray tracing de la carte graphique : le plus beau et le plus exigeant. Cartes compatibles DXR seulement.");
-	default: return LOCTEXT("H11", "Résolution de la scène 3D (l'interface reste nette). Moins = plus d'images par seconde, image plus floue.");
+	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("H12", "Éclairage et reflets calculés par ray tracing matériel : le plus beau et le plus exigeant. Cartes DXR seulement.");
+	default: return LOCTEXT("H11", "Résolution de la scène 3D (l'interface reste nette). Moins = plus fluide, plus flou.");
 	}
 }
 
@@ -99,27 +131,14 @@ FText SRixeGraphicsPanel::PresetHelp(ERixeGraphicsPreset Preset)
 {
 	switch (Preset)
 	{
-	case ERixeGraphicsPreset::UltraPerformance: return LOCTEXT("P0", "Fluidité maximale : sans ombres, reflets ni éclairage avancé, résolution 3D 75 %.");
-	case ERixeGraphicsPreset::Performance: return LOCTEXT("P1", "Priorité aux images par seconde, effets simples conservés, résolution 3D 90 %.");
-	case ERixeGraphicsPreset::Balanced: return LOCTEXT("P2", "Compromis conseillé entre qualité et fluidité. Réglage par défaut.");
+	case ERixeGraphicsPreset::UltraPerformance: return LOCTEXT("P0", "Fluidité maximale : sans ombres, reflets ni éclairage avancé, résolution 75 %.");
+	case ERixeGraphicsPreset::Performance: return LOCTEXT("P1", "Priorité à la fluidité, effets simples conservés, résolution 90 %.");
+	case ERixeGraphicsPreset::Balanced: return LOCTEXT("P2", "Conseillé : bon compromis entre qualité et fluidité.");
 	case ERixeGraphicsPreset::High: return LOCTEXT("P3", "Textures, ombres et effets améliorés.");
 	case ERixeGraphicsPreset::VeryHigh: return LOCTEXT("P4", "Détails et éclairage poussés.");
-	case ERixeGraphicsPreset::Ultra: return LOCTEXT("P5", "Le maximum du jeu : tout en Cinématique, résolution native, ray tracing matériel. Pour les PC les plus puissants.");
-	default: return LOCTEXT("P6", "Vos propres réglages, option par option.");
+	case ERixeGraphicsPreset::Ultra: return LOCTEXT("P5", "Tout au maximum, avec ray tracing. Pour les PC les plus puissants.");
+	default: return LOCTEXT("P6", "Vos propres réglages.");
 	}
-}
-
-FText SRixeGraphicsPanel::ValueText(const FRixeGraphicsValues& Values, int32 Group)
-{
-	if (Group == FRixeGraphicsRules::NumGroups)
-	{
-		return FText::FromString(FString::Printf(TEXT("%.0f %%"), Values.ResolutionScale));
-	}
-	if (Group == FRixeGraphicsRules::RayTracingIndex)
-	{
-		return Values.bHardwareRayTracing ? LOCTEXT("On", "Activé") : LOCTEXT("Off", "Désactivé");
-	}
-	return LevelName(FRixeGraphicsRules::GroupLevel(Values, Group));
 }
 
 FText SRixeGraphicsPanel::LevelName(int32 Level)
@@ -138,11 +157,12 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 {
 	Graphics = InArgs._Graphics;
 	OnClose = InArgs._OnClose;
-	if (Graphics.IsValid())
-	{
-		Draft = Graphics->GetActive().Requested;
-	}
+	Choice = Shown = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced);
 	SAssignNew(NameBox, SEditableTextBox).HintText(LOCTEXT("NameHint", "Nom (ex. : Tournoi, Portable)"));
+	Sync();
+	OpenedPreset = Preset;
+	OpenedName = CustomName;
+	OpenedChoice = Choice;
 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	ChildSlot
@@ -151,16 +171,16 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 		.BorderImage(White)
 		.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.6f))
 		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Fill)
-		.Padding(0.f, 32.f)
+		.VAlign(VAlign_Center)
+		.Padding(0.f, 16.f)
 		[
 			SNew(SBox)
-			.WidthOverride(860.f)
+			.WidthOverride(900.f)
 			[
 				SNew(SBorder)
 				.BorderImage(White)
-				.BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.035f, 0.97f))
-				.Padding(24.f)
+				.BorderBackgroundColor(FLinearColor(0.018f, 0.023f, 0.033f, 0.98f))
+				.Padding(24.f, 18.f)
 				[
 					SNew(SScrollBox)
 					+ SScrollBox::Slot()
@@ -174,284 +194,302 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 	Refresh();
 }
 
-void SRixeGraphicsPanel::Refresh()
+void SRixeGraphicsPanel::Sync()
 {
-	if (Body.IsValid())
+	if (const URixeGraphicsSubsystem* G = Graphics.Get())
 	{
-		Body->ClearChildren();
-		Body->AddSlot().AutoHeight()[BuildContent()];
+		const FRixeGraphicsActive Active = G->GetActive();
+		Preset = Active.Preset;
+		CustomName = Active.CustomName;
+		Choice = Active.Requested;
+		Shown = Active.Applied;
+	}
+	else
+	{
+		Shown = Choice;
+	}
+	UpdateWarnings();
+}
+
+void SRixeGraphicsPanel::UpdateWarnings()
+{
+	using namespace RixeGfxUI;
+	if (!Warnings.IsValid())
+	{
+		return;
+	}
+	Warnings->ClearChildren();
+	const URixeGraphicsSubsystem* G = Graphics.Get();
+	if (!G)
+	{
+		return;
+	}
+	// Spec 30.1: every option this PC replaces is said out loud; the buttons show what is really used.
+	for (const FRixeGraphicsFallback& F : G->GetActive().Fallbacks)
+	{
+		const int32 Group = FRixeGraphicsRules::GroupIndex(F.Option);
+		const FText Option = Group == INDEX_NONE ? FText::FromString(F.Option) : GroupName(Group);
+		const bool bLevel = Group != FRixeGraphicsRules::NumGroups && F.Requested.IsNumeric() && F.Applied.IsNumeric();
+		const FText Requested = bLevel ? LevelName(FCString::Atoi(*F.Requested)) : FText::FromString(F.Requested);
+		const FText Applied = bLevel ? LevelName(FCString::Atoi(*F.Applied)) : FText::FromString(F.Applied);
+		Warnings->AddSlot().AutoHeight().Padding(0.f, 2.f)
+		[
+			Line(FText::Format(LOCTEXT("FallbackFmt", "Adapté à ce PC, {0} : {1} remplacé par {2} ({3})."), Option, Requested, Applied, FText::FromString(F.Reason)), Warning)
+		];
 	}
 }
 
-TSharedRef<SWidget> SRixeGraphicsPanel::BuildContent()
+int32 SRixeGraphicsPanel::MaxLevel() const
+{
+	const URixeGraphicsSubsystem* G = Graphics.Get();
+	return G ? G->GetActive().Caps.MaxLevel : 4;
+}
+
+void SRixeGraphicsPanel::Refresh()
 {
 	using namespace RixeGfxUI;
-	URixeGraphicsSubsystem* G = Graphics.Get();
-	if (!G)
+	if (!Body.IsValid())
 	{
-		return Line(LOCTEXT("NoSubsystem", "Réglages graphiques indisponibles."), Warning);
+		return;
 	}
-	const FRixeGraphicsActive Active = G->GetActive();
-	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
-	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
-	auto Section = [&Box](const FText& Title, const FText& Help)
-	{
-		Box->AddSlot().AutoHeight().Padding(0.f, 22.f, 0.f, 2.f)[Heading(Title)];
-		if (!Help.IsEmpty())
-		{
-			Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[Line(Help, Grey)];
-		}
-	};
+	// The rebuild drops the clicked button: keep the focus on the screen, or Escape stops closing it.
+	const bool bHadFocus = HasFocusedDescendants();
+	Body->ClearChildren();
+	Warnings.Reset();
+	Sync();
 
-	// Title and the active setting, always visible at the top.
-	Box->AddSlot().AutoHeight()
+	TSharedRef<SButton> Close = Button(LOCTEXT("Close", "Fermer (Échap)"), [this]() { OnClose.ExecuteIfBound(); });
+	CloseButton = Close;
+	if (bHadFocus)
+	{
+		FSlateApplication::Get().SetKeyboardFocus(Close);
+	}
+	Body->AddSlot().AutoHeight()
 	[
 		SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().FillWidth(1.f)
+		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 		[
-			SNew(STextBlock).Text(LOCTEXT("Title", "Graphismes")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 24)).ColorAndOpacity(FLinearColor::White)
+			SNew(STextBlock).Text(LOCTEXT("Title", "Graphismes")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 22)).ColorAndOpacity(FLinearColor::White)
 		]
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 		[
-			Button(LOCTEXT("CloseTop", "Fermer (Échap)"), [this]() { OnClose.ExecuteIfBound(); })
-		]
-	];
-	Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
-	[
-		SNew(SBorder).BorderImage(White).BorderBackgroundColor(FLinearColor(0.05f, 0.2f, 0.25f, 1.f)).Padding(12.f, 8.f)
-		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()
-			[
-				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 15)).ColorAndOpacity(FLinearColor::White)
-				.Text(FText::Format(LOCTEXT("ActiveNow", "Réglage actif : {0}"), FText::FromString(Active.DisplayName)))
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
-			[
-				Line(Active.Fallbacks.Num() == 0
-					? LOCTEXT("AllActive", "Toutes les options demandées sont actives sur ce PC.")
-					: FText::Format(LOCTEXT("SomeReplaced", "{0} option(s) adaptée(s) à ce PC : détail dans « Personnaliser », partie « Ce PC »."), FText::AsNumber(Active.Fallbacks.Num())),
-					Active.Fallbacks.Num() == 0 ? Grey : Warning)
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 0.f)
-			[
-				Line(LOCTEXT("Promise", "Les réglages graphiques ne changent jamais le gameplay ni la visibilité des adversaires, projectiles et effets de jeu. Ils s'appliquent tout de suite et sont enregistrés sur ce PC."), Grey)
-			]
+			Close
 		]
 	];
 
-	if (bShowBenchmark)
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	Body->AddSlot().AutoHeight()[Box];
+	if (bShowBenchmark && Graphics.IsValid())
 	{
 		BuildBenchmark(Box);
-		return Box;
 	}
-
-	if (!bShowCustom)
+	else
 	{
-		// Default view: only the six presets and the "Personnaliser" entry.
-		Section(LOCTEXT("S1", "Préréglages"), LOCTEXT("S1Help", "Cliquez sur un préréglage : il s'applique tout de suite. Ce sont des points de départ, pas une garantie d'images par seconde."));
-		for (const FRixeGraphicsPresetInfo& Info : URixeGraphicsSubsystem::GetPresets())
-		{
-			const ERixeGraphicsPreset P = Info.Preset;
-			const bool bOn = Active.Preset == P;
-			Box->AddSlot().AutoHeight().Padding(0.f, 2.f)
-			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()
-				[
-					SNew(SBox).WidthOverride(200.f)[Button(FText::FromString(bOn ? TEXT("\u2713 ") + Info.DisplayName : Info.DisplayName), [this, P]() { ChoosePreset(P); }, bOn)]
-				]
-				+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
-				[
-					Line(PresetHelp(P), bOn ? Cyan : Grey)
-				]
-			];
-		}
-
-		const bool bCustomActive = Active.Preset == ERixeGraphicsPreset::Custom;
-		Box->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 2.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				SNew(SBox).WidthOverride(200.f)
-				[
-					Button(bCustomActive ? LOCTEXT("CustomBtnOn", "\u2713 Personnaliser…") : LOCTEXT("CustomBtn", "Personnaliser…"), [this]() { ShowCustom(true); }, bCustomActive)
-				]
-			]
-			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
-			[
-				Line(LOCTEXT("CustomBtnHelp", "Toutes les options une par une (ombres, textures, ray tracing…), vos configurations enregistrées et ce que ce PC prend en charge."), bCustomActive ? Cyan : Grey)
-			]
-		];
-		Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 2.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				SNew(SBox).WidthOverride(200.f)
-				[
-					Button(LOCTEXT("BenchBtn", "Tester les performances…"), [this]() { ShowBenchmark(true); })
-				]
-			]
-			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
-			[
-				Line(LOCTEXT("BenchBtnHelp", "Mesure les six préréglages sur ce PC (environ 45 s) et en conseille un. Rien n'est changé sans votre accord."), Grey)
-			]
-		];
-		TSharedRef<SButton> CloseP = Button(LOCTEXT("Close", "Fermer (Échap)"), [this]() { OnClose.ExecuteIfBound(); });
-		CloseButton = CloseP;
-		Box->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 0.f).HAlign(HAlign_Right)[CloseP];
-		return Box;
+		BuildMain(Box);
 	}
+}
 
-	// Custom view: every option, saved configurations, what this PC supports.
-	Box->AddSlot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f).HAlign(HAlign_Left)
-	[
-		Button(LOCTEXT("Back", "‹ Retour aux préréglages"), [this]() { ShowCustom(false); })
-	];
-	// 2. Custom: the options grouped by theme, the player's choice and the active value.
-	Section(LOCTEXT("S2", "1. Personnaliser"), LOCTEXT("S2Help", "Les valeurs de départ sont celles du réglage actif (choisissez d'abord un préréglage si besoin). Changez les options avec − et +, puis cliquez sur « Appliquer mes réglages ». La colonne « Actif » montre ce qui est vraiment utilisé. Survolez un nom pour son explication."));
-	const bool bCustomOn = Active.Preset == ERixeGraphicsPreset::Custom;
-	Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
+void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
+{
+	using namespace RixeGfxUI;
+
+	// 1. The six presets, side by side, from the smoothest to the best looking.
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 6.f)
 	[
 		SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().FillWidth(0.42f)[SNew(STextBlock).Text(LOCTEXT("ColOption", "Option")).ColorAndOpacity(Grey)]
-		+ SHorizontalBox::Slot().FillWidth(0.33f).HAlign(HAlign_Center)[SNew(STextBlock).Text(LOCTEXT("ColChoice", "Votre choix")).ColorAndOpacity(Grey)]
-		+ SHorizontalBox::Slot().FillWidth(0.25f)[SNew(STextBlock).Text(LOCTEXT("ColActive", "Actif")).ColorAndOpacity(Grey)]
+		+ SHorizontalBox::Slot().FillWidth(1.f)[Heading(LOCTEXT("Presets", "PRÉRÉGLAGE"))]
+		+ SHorizontalBox::Slot().AutoWidth()[Line(LOCTEXT("Scale", "À gauche : plus fluide. À droite : plus beau."), Grey)]
 	];
-	struct FTheme { FText Name; TArray<int32> Groups; };
-	const FTheme Themes[] =
+	TSharedRef<SHorizontalBox> Tiles = SNew(SHorizontalBox);
+	for (int32 I = 0; I < static_cast<int32>(ERixeGraphicsPreset::Custom); ++I)
 	{
-		{ LOCTEXT("T1", "Image"), { FRixeGraphicsRules::NumGroups, 1, 5 } },
-		{ LOCTEXT("T2", "Lumière et ombres"), { 2, 3, 4, FRixeGraphicsRules::RayTracingIndex } },
-		{ LOCTEXT("T3", "Détails"), { 6, 9, 0, 8, 10 } },
-		{ LOCTEXT("T4", "Effets"), { 7 } },
-	};
-	for (const FTheme& Theme : Themes)
-	{
-		Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 2.f)
+		const ERixeGraphicsPreset P = static_cast<ERixeGraphicsPreset>(I);
+		Tiles->AddSlot().FillWidth(1.f).Padding(2.f, 0.f)
 		[
-			SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 12)).ColorAndOpacity(Cyan).Text(Theme.Name)
-		];
-		for (const int32 Gr : Theme.Groups)
-		{
-			const FText DraftText = ValueText(Draft, Gr);
-			const FText ActiveText = ValueText(Active.Applied, Gr);
-			const bool bDiffers = !DraftText.EqualTo(ActiveText);
-			Box->AddSlot().AutoHeight().Padding(0.f, 1.f)
+			SNew(SBox).HeightOverride(48.f).ToolTipText(PresetHelp(P))
 			[
-				SNew(SHorizontalBox)
-				.ToolTipText(GroupHelp(Gr))
-				+ SHorizontalBox::Slot().FillWidth(0.42f).VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)
-				[
-					SNew(STextBlock).Text(GroupName(Gr)).ColorAndOpacity(FLinearColor::White)
-				]
-				+ SHorizontalBox::Slot().FillWidth(0.33f)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth()[Button(LOCTEXT("Minus", "−"), [this, Gr]() { Step(Gr, -1); })]
-					+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Text(DraftText).ColorAndOpacity(bDiffers ? Warning : Cyan)]
-					+ SHorizontalBox::Slot().AutoWidth()[Button(LOCTEXT("Plus", "+"), [this, Gr]() { Step(Gr, +1); })]
-				]
-				+ SHorizontalBox::Slot().FillWidth(0.25f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
-				[
-					SNew(STextBlock).Text(ActiveText).ColorAndOpacity(Grey)
-				]
-			];
+				Button(FText::FromString(FRixeGraphicsRules::DisplayName(P)), [this, P]() { ChoosePreset(P); }, [this, P]() { return Preset == P; }, nullptr, FMargin(4.f))
+			]
+		];
+	}
+	Box->AddSlot().AutoHeight().Padding(-2.f, 0.f)[Tiles];
+	Box->AddSlot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+	[
+		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Grey)
+		.Text_Lambda([this]() { return PresetHelp(Preset); })
+	];
+	Box->AddSlot().AutoHeight()[SAssignNew(Warnings, SVerticalBox)];
+	UpdateWarnings();
+
+	// 2. Personnalise: the same page, one click per option.
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
+	[
+		SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 13)).ColorAndOpacity(Cyan)
+		.Text_Lambda([this]()
+		{
+			if (Preset != ERixeGraphicsPreset::Custom)
+			{
+				return LOCTEXT("Custom", "PERSONNALISÉ");
+			}
+			return CustomName.IsEmpty() ? LOCTEXT("CustomOn", "PERSONNALISÉ (actif)")
+				: FText::Format(LOCTEXT("CustomNamed", "PERSONNALISÉ (actif : {0})"), FText::FromString(CustomName));
+		})
+	];
+	for (const int32 Group : Essential)
+	{
+		AddOptionRow(Box, Group);
+	}
+	if (bShowAll)
+	{
+		for (const int32 Group : Others)
+		{
+			AddOptionRow(Box, Group);
 		}
 	}
-	Box->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
+
+	Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 	[
 		SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth()[Button(LOCTEXT("ApplyDraft", "Appliquer mes réglages"), [this]() { ApplyDraft(); }, false, bDraftDirty)]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			Button(bShowAll ? LOCTEXT("Less", "Moins d'options") : LOCTEXT("More", "Plus d'options"), [this]() { ShowAllOptions(!bShowAll); })
+		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 		[
-			Button(LOCTEXT("Undo", "Annuler les changements"), [this]() { CancelDraft(); }, false, bDraftDirty)
-		]
-		+ SHorizontalBox::Slot().FillWidth(1.f).Padding(12.f, 0.f, 0.f, 0.f).VAlign(VAlign_Center)
-		[
-			Line(bDraftDirty ? LOCTEXT("Pending", "Changements pas encore appliqués (en orange).")
-				: (bCustomOn ? LOCTEXT("CustomOn", "Réglages personnalisés actifs.") : FText::GetEmpty()), Warning)
+			Button(bShowSaved ? LOCTEXT("HideSaved", "Masquer mes configurations") : LOCTEXT("Saved", "Mes configurations"), [this]() { ShowSaved(!bShowSaved); })
 		]
 	];
+	if (bShowSaved)
+	{
+		BuildSaved(Box);
+	}
+	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+	[
+		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Warning)
+		.Text_Lambda([this]() { return FText::FromString(Status); })
+		.Visibility_Lambda([this]() { return Status.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; })
+	];
 
-	// 3. Saved custom configurations.
-	Section(LOCTEXT("S3", "2. Mes configurations"), LOCTEXT("S3Help", "Enregistrez vos réglages personnalisés sous un nom pour les retrouver plus tard (20 au maximum). Pour renommer : tapez le nouveau nom puis « Renommer »."));
-	Box->AddSlot().AutoHeight()
+	// 3. Footer.
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			Button(LOCTEXT("BenchBtn", "Tester mon PC (45 s)"), [this]() { ShowBenchmark(true); })
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+		[
+			Button(LOCTEXT("Undo", "Annuler mes changements"), [this]() { Undo(); }, nullptr, [this]() { return CanUndo(); })
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center)
+		[
+			SNew(STextBlock).ColorAndOpacity(Grey).Text(LOCTEXT("Promise", "Appliqué tout de suite. Sans effet sur le gameplay."))
+		]
+	];
+}
+
+void SRixeGraphicsPanel::AddOptionRow(const TSharedRef<SVerticalBox>& Box, int32 Group)
+{
+	using namespace RixeGfxUI;
+	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBox).WidthOverride(200.f).ToolTipText(GroupHelp(Group))
+			[
+				SNew(STextBlock).Text(GroupName(Group)).ColorAndOpacity(FLinearColor::White)
+			]
+		];
+	auto Add = [&Row](const TSharedRef<SWidget>& Widget)
+	{
+		Row->AddSlot().FillWidth(1.f).Padding(2.f, 0.f)[Widget];
+	};
+
+	if (Group == FRixeGraphicsRules::NumGroups)
+	{
+		for (const int32 Percent : Resolutions)
+		{
+			Add(Button(FText::Format(LOCTEXT("Percent", "{0} %"), FText::AsNumber(Percent)), [this, Group, Percent]() { SetValue(Group, Percent); },
+				[this, Percent]() { return FMath::IsNearlyEqual(Shown.ResolutionScale, static_cast<float>(Percent), 0.5f); }));
+		}
+	}
+	else if (Group == FRixeGraphicsRules::RayTracingIndex)
+	{
+		const bool bSupported = !Graphics.IsValid() || Graphics->GetActive().Caps.bHardwareRayTracing;
+		Add(Button(LOCTEXT("Off", "Désactivé"), [this, Group]() { SetValue(Group, 0); }, [this]() { return !Shown.bHardwareRayTracing; }));
+		Add(Button(bSupported ? LOCTEXT("On", "Activé") : LOCTEXT("NoRT", "Non pris en charge"), [this, Group]() { SetValue(Group, 1); },
+			[this]() { return Shown.bHardwareRayTracing; }, [bSupported]() { return bSupported; }));
+		Row->AddSlot().FillWidth(3.f).Padding(2.f, 0.f)[SNew(SBox)];
+	}
+	else
+	{
+		// The tactical floors are the lowest choice offered (Resolve would raise them anyway).
+		const int32 Floor = Group == 0 ? FRixeGraphicsRules::MinViewDistance : Group == 7 ? FRixeGraphicsRules::MinEffects : 0;
+		const int32 Max = MaxLevel();
+		for (int32 Level = 0; Level <= 4; ++Level)
+		{
+			const bool bOffered = Level >= Floor && Level <= FMath::Max(Floor, Max);
+			Add(Button(LevelName(Level), [this, Group, Level]() { SetValue(Group, Level); },
+				[this, Group, Level]() { return FRixeGraphicsRules::GroupLevel(Shown, Group) == Level; }, [bOffered]() { return bOffered; }));
+		}
+	}
+	Box->AddSlot().AutoHeight().Padding(0.f, 2.f)[Row];
+}
+
+void SRixeGraphicsPanel::BuildSaved(const TSharedRef<SVerticalBox>& Box)
+{
+	using namespace RixeGfxUI;
+	Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 2.f)
 	[
 		SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1.f)[NameBox.ToSharedRef()]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 		[
-			Button(LOCTEXT("Save", "Enregistrer « Votre choix »"), [this]() { SaveDraft(NameBox->GetText().ToString()); })
+			Button(LOCTEXT("Save", "Enregistrer les réglages actuels"), [this]() { SaveCurrent(NameBox->GetText().ToString()); })
 		]
 	];
-	const TArray<FRixeGraphicsCustomConfig> Configs = G->GetCustomConfigs();
+	const URixeGraphicsSubsystem* G = Graphics.Get();
+	const TArray<FRixeGraphicsCustomConfig> Configs = G ? G->GetCustomConfigs() : TArray<FRixeGraphicsCustomConfig>();
 	if (Configs.Num() == 0)
 	{
-		Box->AddSlot().AutoHeight().Padding(0.f, 4.f)[Line(LOCTEXT("NoConfig", "Aucune configuration enregistrée."), Grey)];
+		Box->AddSlot().AutoHeight()[Line(LOCTEXT("NoConfig", "Aucune configuration : tapez un nom puis « Enregistrer » (20 au maximum)."), Grey)];
+		return;
 	}
 	for (const FRixeGraphicsCustomConfig& C : Configs)
 	{
 		const FString Name = C.Name;
-		const bool bInUse = Active.CustomName == Name;
-		Box->AddSlot().AutoHeight().Padding(0.f, 3.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-			[
-				SNew(STextBlock).Text(FText::FromString(bInUse ? TEXT("\u2713 ") + Name + TEXT("  (actif)") : Name)).ColorAndOpacity(bInUse ? Cyan : FLinearColor::White)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(4.f, 0.f)[Button(LOCTEXT("Load", "Appliquer"), [this, Name]() { LoadConfig(Name); }, bInUse)]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(4.f, 0.f)[Button(LOCTEXT("Rename", "Renommer"), [this, Name]() { RenameConfig(Name, NameBox->GetText().ToString()); })]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(4.f, 0.f)[Button(LOCTEXT("Delete", "Supprimer"), [this, Name]() { DeleteConfig(Name); })]
-		];
-	}
-	if (!Status.IsEmpty())
-	{
-		Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[Line(FText::FromString(Status), Warning)];
-	}
-
-	// 4. What this PC supports and what was adapted.
-	Section(LOCTEXT("S4", "3. Ce PC"), FText::GetEmpty());
-	Box->AddSlot().AutoHeight()
-	[
-		Line(FText::Format(LOCTEXT("Support", "Pris en charge : éclairage Lumen {0}, ombres virtuelles {1}, ray tracing matériel {2}."),
-			Active.Caps.bLumen ? LOCTEXT("Yes", "oui") : LOCTEXT("No", "non"),
-			Active.Caps.bVirtualShadowMaps ? LOCTEXT("Yes", "oui") : LOCTEXT("No", "non"),
-			Active.Caps.bHardwareRayTracing ? LOCTEXT("Yes", "oui") : LOCTEXT("No", "non")), Grey)
-	];
-	if (Active.Fallbacks.Num() == 0)
-	{
-		Box->AddSlot().AutoHeight().Padding(0.f, 2.f)[Line(LOCTEXT("NoReplacement", "Aucune option adaptée : tout ce qui est demandé est actif."), Grey)];
-	}
-	for (const FRixeGraphicsFallback& F : Active.Fallbacks)
-	{
-		const int32 Gr = FRixeGraphicsRules::GroupIndex(F.Option);
-		const FText Option = Gr == INDEX_NONE ? FText::FromString(F.Option) : GroupName(Gr);
-		const bool bLevel = F.Requested.IsNumeric() && F.Applied.IsNumeric();
-		const FText Req = bLevel ? LevelName(FCString::Atoi(*F.Requested)) : FText::FromString(F.Requested);
-		const FText App = bLevel ? LevelName(FCString::Atoi(*F.Applied)) : FText::FromString(F.Applied);
 		Box->AddSlot().AutoHeight().Padding(0.f, 2.f)
 		[
-			Line(FText::Format(LOCTEXT("FallbackFmt", "{0} : {1} → {2}. {3}."), Option, Req, App, FText::FromString(F.Reason)), Warning)
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				Button(FText::FromString(Name), [this, Name]() { LoadConfig(Name); }, [this, Name]() { return CustomName == Name; })
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+			[
+				SNew(SBox).ToolTipText(LOCTEXT("RenameHelp", "Tapez le nouveau nom dans le champ, puis cliquez ici."))
+				[
+					Button(LOCTEXT("Rename", "Renommer"), [this, Name]() { RenameConfig(Name, NameBox->GetText().ToString()); })
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(4.f, 0.f, 0.f, 0.f)
+			[
+				Button(LOCTEXT("Delete", "Supprimer"), [this, Name]() { DeleteConfig(Name); })
+			]
 		];
 	}
-
-	TSharedRef<SButton> Close = Button(LOCTEXT("Close", "Fermer (Échap)"), [this]() { OnClose.ExecuteIfBound(); });
-	CloseButton = Close;
-	Box->AddSlot().AutoHeight().Padding(0.f, 20.f, 0.f, 0.f).HAlign(HAlign_Right)[Close];
-	return Box;
 }
 
-void SRixeGraphicsPanel::ShowCustom(bool bShow)
+void SRixeGraphicsPanel::ShowAllOptions(bool bShow)
 {
-	bShowCustom = bShow;
-	if (Graphics.IsValid() && !bDraftDirty)
-	{
-		Draft = Graphics->GetActive().Requested;
-	}
+	bShowAll = bShow;
+	Status.Empty();
+	Refresh();
+}
+
+void SRixeGraphicsPanel::ShowSaved(bool bShow)
+{
+	bShowSaved = bShow;
 	Status.Empty();
 	Refresh();
 }
@@ -485,18 +523,17 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 {
 	using namespace RixeGfxUI;
 	URixeGraphicsSubsystem* G = Graphics.Get();
-	const bool bRunning = G->IsBenchmarkRunning();
-	Box->AddSlot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f).HAlign(HAlign_Left)
+	Box->AddSlot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f).HAlign(HAlign_Left)
 	[
-		Button(LOCTEXT("BenchBack", "‹ Retour aux préréglages"), [this]() { ShowBenchmark(false); })
+		Button(LOCTEXT("BenchBack", "‹ Retour aux réglages"), [this]() { ShowBenchmark(false); })
 	];
-	Box->AddSlot().AutoHeight().Padding(0.f, 22.f, 0.f, 2.f)[Heading(LOCTEXT("BenchTitle", "Tester les performances"))];
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("BenchTitle", "TESTER MON PC"))];
 	Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 	[
-		Line(LOCTEXT("BenchHelp", "Le test applique chaque préréglage environ 7 secondes sur la vue actuelle, caméra immobile, limite d'images et synchro verticale coupées le temps de la mesure. À la fin, votre réglage est rétabli : rien n'est changé sans votre accord. Lancez-le de préférence hors partie (Stand de tir), sans toucher à rien."), Grey)
+		Line(LOCTEXT("BenchHelp", "Essaie les six préréglages sur la vue actuelle (environ 45 s), puis en conseille un. Votre réglage est rétabli à la fin. Ne touchez à rien pendant le test ; le stand de tir est idéal."), Grey)
 	];
 
-	if (bRunning)
+	if (G->IsBenchmarkRunning())
 	{
 		TWeakObjectPtr<URixeGraphicsSubsystem> Weak = G;
 		Box->AddSlot().AutoHeight().Padding(0.f, 6.f)
@@ -510,7 +547,7 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 				{
 					return LOCTEXT("BenchEnding", "Fin du test…");
 				}
-				return FText::Format(LOCTEXT("BenchRunning", "Mesure en cours : {0} ({1}/6), {2} % — ne touchez à rien."),
+				return FText::Format(LOCTEXT("BenchRunning", "Mesure : {0} ({1}/6), {2} %"),
 					FText::FromString(FRixeGraphicsRules::DisplayName(P)), FText::AsNumber(static_cast<int32>(P) + 1), FText::AsNumber(FMath::RoundToInt(Done * 100.f)));
 			})
 		];
@@ -525,21 +562,13 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 	const FRixeBenchmarkReport Prev = G->GetPreviousBenchmark();
 	Box->AddSlot().AutoHeight().Padding(0.f, 6.f).HAlign(HAlign_Left)
 	[
-		Button(Last.IsValid() ? LOCTEXT("BenchAgain", "Relancer le test") : LOCTEXT("BenchStart", "Lancer le test (environ 45 s)"), [this]() { StartBenchmark(); })
+		Button(Last.IsValid() ? LOCTEXT("BenchAgain", "Relancer le test") : LOCTEXT("BenchStart", "Lancer le test"), [this]() { StartBenchmark(); })
 	];
 	if (!Last.IsValid())
 	{
-		Box->AddSlot().AutoHeight().Padding(0.f, 6.f)[Line(LOCTEXT("BenchNone", "Aucun test enregistré sur ce PC."), Grey)];
 		return;
 	}
 
-	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 2.f)[Heading(LOCTEXT("BenchResults", "Résultats"))];
-	Box->AddSlot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-	[
-		Line(FText::Format(LOCTEXT("BenchMeta", "Test du {0}, carte {1}, {2} × {3}, {4} s mesurées par préréglage. Images réellement calculées. Mesure courte sur une vue fixe : ce n'est pas une garantie en partie réelle."),
-			FText::FromString(Last.When.ToString(TEXT("%d/%m/%Y %H:%M"))), FText::FromString(Last.Scene), FText::FromString(FString::FromInt(Last.ResX)), FText::FromString(FString::FromInt(Last.ResY)),
-			FText::AsNumber(FMath::RoundToInt(Last.SecondsPerPreset))), Grey)
-	];
 	const bool bCompare = Prev.IsValid();
 	auto Row = [&Box](const FText& A, const FText& B, const FText& C, const FText& D, const FText& E, const FLinearColor& Color)
 	{
@@ -553,7 +582,8 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 			+ SHorizontalBox::Slot().FillWidth(0.20f)[SNew(STextBlock).Text(E).ColorAndOpacity(Color)]
 		];
 	};
-	Row(LOCTEXT("ColPreset", "Préréglage"), LOCTEXT("ColAvg", "Images/s moy."), LOCTEXT("ColLow", "1 % bas"), LOCTEXT("ColWorst", "Pire image"),
+	Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[SNew(SBox)];
+	Row(LOCTEXT("ColPreset", "Préréglage"), LOCTEXT("ColAvg", "Images/s"), LOCTEXT("ColLow", "1 % bas"), LOCTEXT("ColWorst", "Pire image"),
 		bCompare ? LOCTEXT("ColPrev", "Avant (écart)") : FText::GetEmpty(), Grey);
 	const ERixeGraphicsPreset Rec = FRixeGraphicsRules::RecommendPreset(Last, BenchTarget);
 	FNumberFormattingOptions OneDecimal;
@@ -571,15 +601,21 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 		Row(FText::FromString(FRixeGraphicsRules::DisplayName(R.Preset)), FText::AsNumber(FMath::RoundToInt(R.AvgFps)), FText::AsNumber(FMath::RoundToInt(R.Low1Fps)),
 			FText::Format(LOCTEXT("MsFmt", "{0} ms"), FText::AsNumber(R.WorstFrameMs, &OneDecimal)), PrevText, R.Preset == Rec ? Cyan : FLinearColor::White);
 	}
+	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+	[
+		Line(FText::Format(LOCTEXT("BenchMeta", "Test du {0}, carte {1}, {2} × {3}, {4} s par préréglage, images réellement calculées. Vue fixe : pas une garantie en partie."),
+			FText::FromString(Last.When.ToString(TEXT("%d/%m/%Y %H:%M"))), FText::FromString(Last.Scene), FText::FromString(FString::FromInt(Last.ResX)), FText::FromString(FString::FromInt(Last.ResY)),
+			FText::AsNumber(FMath::RoundToInt(Last.SecondsPerPreset))), Grey)
+	];
 
-	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 2.f)[Heading(LOCTEXT("BenchAdvice", "Conseil"))];
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("BenchAdvice", "CONSEIL"))];
 	TSharedRef<SHorizontalBox> Targets = SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[SNew(STextBlock).Text(LOCTEXT("Target", "Objectif d'images par seconde :")).ColorAndOpacity(Grey)];
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)[SNew(STextBlock).Text(LOCTEXT("Target", "Images par seconde voulues :")).ColorAndOpacity(Grey)];
 	for (const float T : { 60.f, 90.f, 120.f, 144.f, 240.f })
 	{
 		Targets->AddSlot().AutoWidth().Padding(2.f, 0.f)
 		[
-			Button(FText::AsNumber(FMath::RoundToInt(T)), [this, T]() { SetBenchmarkTarget(T); }, FMath::IsNearlyEqual(T, BenchTarget))
+			Button(FText::AsNumber(FMath::RoundToInt(T)), [this, T]() { SetBenchmarkTarget(T); }, [this, T]() { return FMath::IsNearlyEqual(T, BenchTarget); })
 		];
 	}
 	Box->AddSlot().AutoHeight().Padding(0.f, 2.f)[Targets];
@@ -588,88 +624,131 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 	Box->AddSlot().AutoHeight().Padding(0.f, 6.f)
 	[
 		Line(bMet
-			? FText::Format(LOCTEXT("RecYes", "Préréglage conseillé pour {0} images/s : {1} (le plus beau dont la moyenne atteint {0} et le 1 % bas au moins {2})."),
-				FText::AsNumber(FMath::RoundToInt(BenchTarget)), FText::FromString(FRixeGraphicsRules::DisplayName(Rec)), FText::AsNumber(FMath::RoundToInt(BenchTarget * FRixeGraphicsRules::RecommendLowRatio)))
-			: FText::Format(LOCTEXT("RecNo", "Aucun préréglage n'atteint {0} images/s sur cette vue : {1} est le plus fluide. Essayez un objectif plus bas ou une résolution d'écran plus faible."),
+			? FText::Format(LOCTEXT("RecYes", "Conseillé pour {0} images/s : {1}."),
+				FText::AsNumber(FMath::RoundToInt(BenchTarget)), FText::FromString(FRixeGraphicsRules::DisplayName(Rec)))
+			: FText::Format(LOCTEXT("RecNo", "Aucun préréglage n'atteint {0} images/s ici : {1} est le plus fluide."),
 				FText::AsNumber(FMath::RoundToInt(BenchTarget)), FText::FromString(FRixeGraphicsRules::DisplayName(Rec))),
 			bMet ? Cyan : Warning)
 	];
-	const bool bAlready = G->GetActive().Preset == Rec;
+	const bool bAlready = Preset == Rec;
 	Box->AddSlot().AutoHeight().Padding(0.f, 4.f).HAlign(HAlign_Left)
 	[
 		Button(bAlready ? FText::Format(LOCTEXT("RecActive", "{0} est déjà actif"), FText::FromString(FRixeGraphicsRules::DisplayName(Rec)))
 			: FText::Format(LOCTEXT("RecApply", "Appliquer {0}"), FText::FromString(FRixeGraphicsRules::DisplayName(Rec))),
-			[this, Rec]() { ChoosePreset(Rec); }, false, !bAlready)
+			[this, Rec]() { ChoosePreset(Rec); }, nullptr, [bAlready]() { return !bAlready; })
 	];
-	if (!Status.IsEmpty())
-	{
-		Box->AddSlot().AutoHeight().Padding(0.f, 4.f)[Line(FText::FromString(Status), Cyan)];
-	}
 }
 
-void SRixeGraphicsPanel::CancelDraft()
-{
-	if (Graphics.IsValid())
-	{
-		Draft = Graphics->GetActive().Requested;
-	}
-	bDraftDirty = false;
-	Status.Empty();
-	Refresh();
-}
-
-void SRixeGraphicsPanel::ChoosePreset(ERixeGraphicsPreset Preset)
+void SRixeGraphicsPanel::ChoosePreset(ERixeGraphicsPreset InPreset)
 {
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
-		const FRixeGraphicsActive A = Preset == ERixeGraphicsPreset::Custom ? G->ApplyCustomValues(Draft) : G->ApplyPreset(Preset);
-		Draft = A.Requested;
-		bDraftDirty = false;
-		Status.Empty();
+		if (InPreset == ERixeGraphicsPreset::Custom)
+		{
+			G->ApplyCustomValues(Choice);
+		}
+		else
+		{
+			G->ApplyPreset(InPreset);
+		}
 	}
-	Refresh();
+	else
+	{
+		Preset = InPreset;
+		if (InPreset != ERixeGraphicsPreset::Custom)
+		{
+			Choice = FRixeGraphicsRules::PresetValues(InPreset);
+		}
+	}
+	Status.Empty();
+	Sync();
+	if (bShowBenchmark)
+	{
+		Refresh();	// the "apply the advice" button names the active preset
+	}
 }
 
-void SRixeGraphicsPanel::Step(int32 Group, int32 Delta)
+void SRixeGraphicsPanel::SetValue(int32 Group, int32 Value)
 {
+	FRixeGraphicsValues New = Choice;
 	if (Group == FRixeGraphicsRules::RayTracingIndex)
 	{
-		Draft.bHardwareRayTracing = Delta > 0;
+		New.bHardwareRayTracing = Value > 0;
 	}
 	else if (Group == FRixeGraphicsRules::NumGroups)
 	{
-		Draft.ResolutionScale = FMath::Clamp(Draft.ResolutionScale + 5.f * Delta, FRixeGraphicsRules::MinResolutionScale, FRixeGraphicsRules::MaxResolutionScale);
+		New.ResolutionScale = FMath::Clamp(static_cast<float>(Value), FRixeGraphicsRules::MinResolutionScale, FRixeGraphicsRules::MaxResolutionScale);
 	}
 	else if (Group >= 0 && Group < FRixeGraphicsRules::NumGroups)
 	{
-		// The tactical floors are the lowest choice offered (Resolve would raise them anyway).
 		const int32 Floor = Group == 0 ? FRixeGraphicsRules::MinViewDistance : Group == 7 ? FRixeGraphicsRules::MinEffects : 0;
-		const int32 Max = Graphics.IsValid() ? Graphics->GetActive().Caps.MaxLevel : 4;
-		int32& L = FRixeGraphicsRules::GroupLevel(Draft, Group);
-		L = FMath::Clamp(L + Delta, Floor, FMath::Max(Floor, Max));
+		FRixeGraphicsRules::GroupLevel(New, Group) = FMath::Clamp(Value, Floor, FMath::Max(Floor, MaxLevel()));
 	}
-	bDraftDirty = !Graphics.IsValid() || Draft != Graphics->GetActive().Requested;
-	Status.Empty();
-	Refresh();
-}
-
-void SRixeGraphicsPanel::ApplyDraft()
-{
+	if (New == Choice)
+	{
+		return;
+	}
+	// Values that are exactly a preset's are that preset again.
+	for (int32 I = 0; I < static_cast<int32>(ERixeGraphicsPreset::Custom); ++I)
+	{
+		const ERixeGraphicsPreset P = static_cast<ERixeGraphicsPreset>(I);
+		if (New == FRixeGraphicsRules::PresetValues(P))
+		{
+			ChoosePreset(P);
+			return;
+		}
+	}
+	Choice = New;
 	ChoosePreset(ERixeGraphicsPreset::Custom);
 }
 
-void SRixeGraphicsPanel::SaveDraft(const FString& Name)
+bool SRixeGraphicsPanel::CanUndo() const
+{
+	return Preset != OpenedPreset || CustomName != OpenedName || Choice != OpenedChoice;
+}
+
+void SRixeGraphicsPanel::Undo()
+{
+	if (URixeGraphicsSubsystem* G = Graphics.Get())
+	{
+		if (OpenedPreset != ERixeGraphicsPreset::Custom)
+		{
+			G->ApplyPreset(OpenedPreset);
+		}
+		else
+		{
+			// The named configuration may have been renamed, overwritten or deleted since: then its values.
+			const bool bSame = G->GetCustomConfigs().ContainsByPredicate([this](const FRixeGraphicsCustomConfig& C)
+			{
+				return C.Name == OpenedName && C.Values == OpenedChoice;
+			});
+			FRixeGraphicsActive Active;
+			if (!bSame || !G->ApplyCustomConfig(OpenedName, Active))
+			{
+				G->ApplyCustomValues(OpenedChoice);
+			}
+		}
+	}
+	else
+	{
+		Preset = OpenedPreset;
+		CustomName = OpenedName;
+		Choice = OpenedChoice;
+	}
+	Status.Empty();
+	Sync();
+}
+
+void SRixeGraphicsPanel::SaveCurrent(const FString& Name)
 {
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
 		FString Error;
-		if (G->SaveCustomConfig(Name, Draft, Error))
+		if (G->SaveCustomConfig(Name, Choice, Error))
 		{
 			FRixeGraphicsActive A;
 			G->ApplyCustomConfig(Name, A);
-			Draft = A.Requested;
-			bDraftDirty = false;
-			Status = FString::Printf(TEXT("Configuration « %s » enregistrée et appliquée."), *A.CustomName);
+			Status = FString::Printf(TEXT("Configuration « %s » enregistrée."), *A.CustomName);
 		}
 		else
 		{
@@ -684,11 +763,9 @@ void SRixeGraphicsPanel::LoadConfig(const FString& Name)
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
 		FRixeGraphicsActive A;
-		Status = G->ApplyCustomConfig(Name, A) ? FString::Printf(TEXT("%s appliqué."), *A.DisplayName) : TEXT("Configuration introuvable.");
-		Draft = A.Requested;
-		bDraftDirty = false;
+		Status = G->ApplyCustomConfig(Name, A) ? FString() : FString(TEXT("Configuration introuvable."));
 	}
-	Refresh();
+	Sync();
 }
 
 void SRixeGraphicsPanel::RenameConfig(const FString& OldName, const FString& NewName)
@@ -922,7 +999,7 @@ namespace
 	// the graphics screen directly.
 	FAutoConsoleCommandWithWorldAndArgs GfxMenuTestCmd(
 		TEXT("rixe.gfx.MenuTest"),
-		TEXT("rixe.gfx.MenuTest [panel] : test only, shows the menu on its graphics page (or the graphics screen)"),
+		TEXT("rixe.gfx.MenuTest [panel [all] [saved]] : test only, shows the menu on its graphics page (or the graphics screen)"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
@@ -934,6 +1011,18 @@ namespace
 			if (Args.Contains(TEXT("panel")))
 			{
 				G->OpenGraphicsPanel();
+				// The screen opens on a later frame: unfold the sections once it exists.
+				const bool bAll = Args.Contains(TEXT("all"));
+				const bool bSaved = Args.Contains(TEXT("saved"));
+				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(G, [G, bAll, bSaved](float)
+				{
+					if (const TSharedPtr<SRixeGraphicsPanel> Screen = G->GetPanel())
+					{
+						Screen->ShowAllOptions(bAll);
+						Screen->ShowSaved(bSaved);
+					}
+					return false;
+				}), 1.f);
 				UE_LOG(LogTemp, Display, TEXT("RIXE gfx menu test: graphics screen opened"));
 				return;
 			}
