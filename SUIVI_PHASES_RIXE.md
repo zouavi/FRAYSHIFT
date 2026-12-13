@@ -2606,7 +2606,7 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not verified:** packaged build with the benchmark (not rebuilt for this change); other GPUs; CPU/GPU split indicators (not exposed). The test uses a still view, not a scripted camera path: short measure, shown as such to the player.
 
-## 150. One-page graphics settings: immediate apply and undo (13 December 2026)
+## 151. One-page graphics settings: immediate apply and undo (13 December 2026)
 
 **Owner request (12 Dec 2026):** redo the graphics settings interface: not clear, fast or simple enough.
 
