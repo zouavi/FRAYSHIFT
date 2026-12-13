@@ -11,7 +11,7 @@ FRAYSHIFT is a free test build made by a small project. There is no guaranteed r
 | Suggest something | [Open a feature request](https://github.com/zouavi/FRAYSHIFT/issues/new?template=feature_request.yml) |
 | Report a security problem | Follow [SECURITY.md](SECURITY.md) — never in a public issue |
 
-In the game, **Friends screen → « Signaler un bug »** (builds after 0.1.0-test.2) writes a text file on your PC.
+In the game, **Friends screen → « Signaler un bug »** (build 0.1.0-test.3 and later) writes a text file on your PC.
 Read it, then attach it to your issue if you want to.
 
 Never post IP addresses, connection codes, passwords or other personal data.
