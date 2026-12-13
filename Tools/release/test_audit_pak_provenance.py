@@ -1,0 +1,98 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+from unittest.mock import patch
+
+from audit_pak_provenance import audit, listed_packages, main, manifest_entries
+
+DATA = {
+    "schema_version": 1, "asset_count": 2, "assets": [
+        {"path": "Content/Maps/Arena.umap", "redistribution": "RIXE_LICENCE"},
+        {"path": "Content/Materials/Pending.uasset", "redistribution": "BLOCKED_PENDING_VERIFICATION"},
+    ],
+}
+
+
+class AuditPakTest(unittest.TestCase):
+    def test_mount_paths_and_sidecars(self):
+        packages = listed_packages(
+            'LogPakFile: Display: Mount point ../../../fps/\n'
+            'LogPakFile: Display: "Content/Maps/Arena.umap" offset: 1\n'
+            'LogPakFile: Display: "Content\\Materials\\PENDING.uexp" offset: 2\n'
+            'LogPakFile: Display: "../../../Engine/Content/Skipped.uasset" offset: 3\n'
+            'LogPakFile: Display: Mount point ../../../Engine/\n'
+            'LogPakFile: Display: "Content/Materials/Another.uexp" offset: 4\n'
+        )
+        self.assertEqual(audit(manifest_entries(DATA), packages), {
+            "project_packages_checked": 2, "blocked": ["Content/Materials/Pending.uasset"], "unlisted": [],
+        })
+
+    def test_manifest_status_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "unknown redistribution"):
+            manifest_entries(dict(DATA, assets=[dict(DATA["assets"][0], redistribution="maybe"), DATA["assets"][1]]))
+
+    def test_manifest_rejects_case_collision(self):
+        with self.assertRaisesRegex(ValueError, "colliding package"):
+            manifest_entries(dict(DATA, assets=[DATA["assets"][0], dict(DATA["assets"][0], path="Content/Maps/ARENA.umap")]))
+
+    def invoke(self, primary: str, *other: str) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "assets.json"
+            manifest.write_text(json.dumps(DATA), encoding="utf-8")
+            argv = ["audit", "--manifest", str(manifest)]
+            for index, listing in enumerate((primary, *other)):
+                path = root / f"pak-{index}.txt"
+                path.write_text(listing, encoding="utf-16" if index == 0 else "utf-8")
+                argv += ["--pak-list", str(path)]
+            out = io.StringIO()
+            with (patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out)):
+                code = main()
+            return code, out.getvalue()
+
+    def test_cli_clear(self):
+        code, output = self.invoke('Display: "../../../fps/Content/Maps/Arena.umap" offset: 42')
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["project_packages_checked"], 1)
+
+    def test_cli_blocked_in_second_pak(self):
+        code, output = self.invoke('Display: "/Game/Maps/Arena.umap"', 'Display: "/Game/Materials/Pending.ubulk"')
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(output)["blocked"], ["Content/Materials/Pending.uasset"])
+
+    def test_cli_unlisted_inconclusive(self):
+        code, output = self.invoke('Display: "../../../fps/Content/New.umap"')
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(output)["unlisted"], ["Content/new"])
+
+    def test_cli_empty_or_failed_list_is_inconclusive(self):
+        code, output = self.invoke('Display: "../../../fps/Content/Maps/Arena.umap"', 'LogPakFile: Error: list failed')
+        self.assertEqual(code, 2)
+        self.assertIn("INCONCLUSIVE", output)
+
+    def test_archive_iostore_is_not_cleared_by_clean_pak_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "assets.json"
+            manifest.write_text(json.dumps(DATA), encoding="utf-8")
+            zip_path, pak_list = root / "test.zip", root / "pak.txt"
+            pak_list.write_text('Display: "/Game/Maps/Arena.umap"', encoding="utf-8")
+            with zipfile.ZipFile(zip_path, "w") as archive:
+                for path in ("README_FIRST.txt", "licences/LICENSE", "licences/LICENSE-ARTWORK.md",
+                             "licences/THIRD_PARTY_NOTICES.md", "fps/Content/Paks/fps-Windows.utoc"):
+                    archive.writestr(path.replace("/", "\\"), "")
+            out = io.StringIO()
+            args = ["audit", "--manifest", str(manifest), "--archive", str(zip_path), "--pak-list", str(pak_list)]
+            with patch("sys.argv", args), contextlib.redirect_stdout(out):
+                self.assertEqual(main(), 2)
+            result = json.loads(out.getvalue())
+            self.assertEqual(result["archive_inventory"]["missing_notices"], [])
+            self.assertEqual(result["archive_inventory"]["iostore_files"], ["fps/Content/Paks/fps-Windows.utoc"])
+
+
+if __name__ == "__main__":
+    unittest.main()
