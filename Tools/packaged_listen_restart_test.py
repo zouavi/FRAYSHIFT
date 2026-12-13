@@ -23,7 +23,7 @@ It only proves loopback behaviour on one machine. It does not test separate
 machines, Internet latency, the in-game "Heberger" button or a dedicated server.
 
 Example:
-  python Tools/packaged_listen_restart_test.py --build D:/RIXE_Builds/dev-<sha>/Windows
+  python Tools/packaged_listen_restart_test.py --build D:/RIXE_Builds/dev-<sha>/Windows --map depot
 """
 from __future__ import annotations
 
@@ -34,7 +34,10 @@ import sys
 import time
 from pathlib import Path
 
-MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
+MAPS = {
+    "arena": "/Game/Variant_Shooter/Lvl_ArenaShooter",
+    "depot": "/Game/Rixe/Maps/Lvl_RixeDepot",
+}
 # Standard matches go to 100 eliminations or 10 minutes (owner decision of 3 Dec 2026). This test needs
 # match restarts, so its host plays to 20 instead (test-only override, Development builds only).
 SHORT_MATCH = "-ini:Engine:[ConsoleVariables]:rixe.match.ScoreLimit=20"
@@ -64,6 +67,14 @@ def after_last_travel(path: Path) -> tuple[str, str]:
     t = text(path)
     first, last = t.find(FINISHED), t.rfind(FINISHED)
     return (t[:first], t[last:]) if first >= 0 else (t, "")
+
+
+def map_after_each_restart(log: str, role: str, expected: str) -> bool:
+    """Require a report on the chosen map before and after each seamless travel."""
+    # During travel Unreal may report an empty transition world (Untitled_1).
+    # Check only playable worlds, requiring at least one per round.
+    report = re.compile(rf"Report: world=\d+ mode={role} map=(\S+) time=\d+ pawn=(?!none\b)\S+")
+    return all(set(report.findall(part)) == {expected} for part in log.split(FINISHED))
 
 
 def seamless_checks(host_log: Path, client_log: Path) -> dict[str, bool]:
@@ -107,12 +118,17 @@ def seamless_checks(host_log: Path, client_log: Path) -> dict[str, bool]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", required=True, type=Path, help="Packaged Windows folder containing fps.exe")
+    ap.add_argument("--map", choices=MAPS, default="arena", help="Map to host and restart")
     ap.add_argument("--travels", type=int, default=2, help="Server travels to wait for (default 2)")
     ap.add_argument("--timeout", type=int, default=900, help="Seconds before giving up (default 900)")
     ap.add_argument("--tag", default="restart_test", help="Log file prefix")
     ap.add_argument("--reconnect", action="store_true",
                     help="Check the previous behaviour: seamless travel off, the client reconnects")
     args = ap.parse_args()
+    if args.travels < 1:
+        ap.error("--travels must be positive")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.tag):
+        ap.error("--tag must be a plain log prefix")
 
     # Launch the real game binary: the root fps.exe is a bootstrap that spawns it and
     # exits, so killing the bootstrap would leave the game running on port 7777.
@@ -122,16 +138,16 @@ def main() -> int:
         return 2
     logs = args.build / "fps" / "Saved" / "Logs"
     host_log, client_log = logs / f"{args.tag}_host.log", logs / f"{args.tag}_client.log"
-    for old in (host_log, client_log):
-        old.unlink(missing_ok=True)
-
     busy = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout
     if "fps.exe" in busy:
         print("FAILED: another fps.exe is already running (it may hold port 7777); close it first", file=sys.stderr)
         return 2
 
+    for old in (host_log, client_log):
+        old.unlink(missing_ok=True)
+
     mode = f" {RECONNECT}" if args.reconnect else ""
-    host = subprocess.Popen(f'"{exe}" fps {MAP}?listen -windowed -ResX=640 -ResY=360 -WinX=0 -WinY=0 '
+    host = subprocess.Popen(f'"{exe}" fps {MAPS[args.map]}?listen -windowed -ResX=640 -ResY=360 -WinX=0 -WinY=0 '
                             f'{SHORT_MATCH}{mode} {REPORT} -log={host_log.name}')
 
     def caught_up() -> bool:
@@ -140,6 +156,7 @@ def main() -> int:
         return count(client_log, FINISHED) >= args.travels and count(host_log, FINISHED) >= args.travels
     client = None
     client_alive = False
+    completed = False
     try:
         deadline = time.time() + args.timeout
         while count(host_log, r"listening on port 7777") < 1:
@@ -153,6 +170,8 @@ def main() -> int:
             if time.time() > deadline or host.poll() is not None or client.poll() is not None:
                 break
             time.sleep(2)
+        else:
+            completed = True
         time.sleep(20)  # play on after the last restart (stops before the next one: a match lasts about 60 s)
         client_alive = client.poll() is None and host.poll() is None
     finally:
@@ -173,6 +192,7 @@ def main() -> int:
         "short_match_override": "Match rules: first team to 20," in text(host_log),
         "travels": travels >= args.travels,
         "alive": client_alive,
+        "completed_in_time": completed,
         "no_errors": not bad,
     }
     if args.reconnect:
@@ -187,6 +207,9 @@ def main() -> int:
         checks["client_travelled"] = client_done >= args.travels
         checks["client_never_reconnected"] = listens == 1 and welcomes == 1 and count(host_log, "Join succeeded") == 1
         checks["new_match_each_time"] = count(host_log, r"Match rules: first team to") >= args.travels + 1
+        expected = MAPS[args.map].rsplit("/", 1)[1]
+        for role, log in (("host", host_log), ("client", client_log)):
+            checks[f"{role}_stayed_on_{args.map}"] = map_after_each_restart(text(log), role, expected)
         checks.update(seamless_checks(host_log, client_log))
     print(" ".join(f"{k}={v}" for k, v in checks.items()))
     ok = all(checks.values())

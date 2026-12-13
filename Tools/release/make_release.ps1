@@ -43,6 +43,9 @@ try {
             ForEach-Object { if ($_ -match 'Display: "([^"]+)"') { $Matches[1] } }
     }
     if ($listed.Count -eq 0) { Fail "could not list the paks" }
+    if (($listed -match '(^|/)EOSSDK[^/]*\.dll$') -or (Get-ChildItem $stage -Recurse -File -Filter 'EOSSDK*.dll')) {
+        Fail "unexpected Epic Online Services runtime in package"
+    }
     $bad = @($listed | Where-Object { $_ -match $forbidden }) + @(Get-ChildItem $stage -Recurse -File | ForEach-Object FullName | Where-Object { $_ -match $forbidden })
     if ($bad.Count -gt 0) { Fail ("private files staged: " + ($bad -join ", ")) }
     Write-Output ("Config files in the paks: " + (@($listed | Where-Object { $_ -match "\.ini$" -and $_ -match "fps/Config" }) -join ", "))
@@ -78,14 +81,16 @@ foreach ($run in @(@("default", $null), @("depot", "/Game/Rixe/Maps/Lvl_RixeDepo
 # 5. Host, client and two match restarts on the packaged game (one PC, loopback)
 $ErrorActionPreference = "Continue"
 $python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
-$netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $stage --travels 2 --tag "pub$sha"
-$netExit = $LASTEXITCODE
-Write-Output ($netTest | Select-Object -Last 3)
-if ($netExit -ne 0) { Fail "packaged network test failed" }
+foreach ($map in "arena", "depot") {
+    $netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $stage --map $map --travels 2 --tag "pub${sha}_$map"
+    $netExit = $LASTEXITCODE
+    Write-Output ($netTest | Select-Object -Last 3)
+    if ($netExit -ne 0) { Fail "packaged network test failed on $map" }
+}
 
 Write-Output ""
 Write-Output "Release files for code $sha (one PC):"
 Write-Output "- zip: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB)) MB)"
 Write-Output "- SHA-256: $hash"
-Write-Output "- package, private-file check, clean start on both maps and listen/restart test: passed"
+Write-Output "- package, private-file check, clean start and listen/restart tests on both maps: passed"
 exit 0
