@@ -195,7 +195,10 @@ FString SRixeSavePanel::StatsText() const
 	{
 		return FString();
 	}
-	return FString::Printf(TEXT("Statistiques de ce PC (non vérifiées) : parties %lld, victoires %lld, défaites %lld, nuls %lld, éliminations %lld, morts %lld."),
+	const int64 Xp = P->GetCounter(RixeCareerCounters::Xp);
+	return FString::Printf(TEXT("Niveau %lld : %lld XP, encore %lld pour le suivant.\n")
+		TEXT("Statistiques de ce PC (non vérifiées) : parties %lld, victoires %lld, défaites %lld, nuls %lld, éliminations %lld, morts %lld."),
+		RixeCareerCounters::Level(Xp), Xp, RixeCareerCounters::XpPerLevel - Xp % RixeCareerCounters::XpPerLevel,
 		P->GetCounter(RixeCareerCounters::MatchesPlayed), P->GetCounter(RixeCareerCounters::Wins), P->GetCounter(RixeCareerCounters::Losses),
 		P->GetCounter(RixeCareerCounters::Draws), P->GetCounter(RixeCareerCounters::Kills), P->GetCounter(RixeCareerCounters::Deaths));
 }

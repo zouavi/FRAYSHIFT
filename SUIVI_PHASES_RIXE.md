@@ -2771,3 +2771,16 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Result:** the archive contains no file with the build PC's computer name. The user name (4 characters) appears only as 14 random byte matches in the compressed `.ucas`, none inside a path. The game logs record the Windows user name and computer name (standard engine start lines); they stay on the player's PC. No e-mail address, password or connection code was found in the logs.
 **Change:** the player notice now says what the logs contain (next build).
 **Not checked:** network traffic capture; logs after a real two-PC session.
+
+## 124. Local XP and levels (phase 5 item 1, 12 December 2026)
+
+**Owner decision, 12 December 2026** (answer « Oui, valide » given to the coordinating session and relayed to this work lane): 10 XP per elimination, 100 XP per finished match, 50 XP more for a win, one level every 1000 XP.
+**Changes:** `RixeCareerStats` adds the XP to the versioned local career save (counter `xp`) with the statistics it follows; the « Mes données » page shows the level, the XP and what is left for the next level. XP counts from this change on: earlier statistics are not converted. Local and unverified like the other statistics; no unlock or reward depends on it.
+**Not done:** challenges, mastery and cosmetic unlocks (no approved values); no level display during a match.
+
+## 133. Phase 4 — community server administration: kept bans, moderators, admin log (12 December 2026)
+**Scope:** spec 27.7 and spec 012 phase 4, what SUIVI 107 left out. Owner request of 12 December, relayed by the coordinating session.
+**Changes:** graduated action (`/kick`, `/ban` for the run, `/ban NOM 7j`, `/ban NOM toujours`); kept bans in `Saved/RixeLocal/ServerBans.txt` as a salted digest, never the address (`PRIVACY_RULES.md` section 5 rule 3), with `/bans` and `/unban NOM`; moderators (`/modo`, `/demodo`) who can only remove a player, checked by the server; server console commands `rixe.players/kick/ban/bans/unban/mod/unmod`; one-line administration log `ServerAdmin.log` with rotation; `docs/DEDICATED_SERVER.md` section 10, `docs/PLAYER_HOSTING.md` section 6, `PRIVACY_RULES.md` section 2.
+**Not done:** no server password and no remote administration (the spec asks for neither).
+**Evidence** (one PC, UE 5.8.4, on the commit of this section): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 42/42, `CompileAllBlueprints` 0 errors, `Tools/net_moderation_test.py` PASSED over loopback (moderator and host removals, 7 day ban, refusal before and after a host restart).
+**Not verified:** dedicated server build, packaged build, two machines, typing the commands in the real chat window.

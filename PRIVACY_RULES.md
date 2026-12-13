@@ -37,6 +37,8 @@ PR #182 added `URixeLocalProfileSubsystem`:
 | Complete export and backup | Encrypted code beginning `RIXE2:` | The above plus graphics, crosshair and game settings; an import keeps replaced files as `.bak` |
 | Profile reset | `ResetAllData()` | Deletes only this subsystem's `Saved/RixeLocal/` directory and creates a new local identifier |
 | Match alias | In-memory generated alias | A helper exists; end-to-end per-match use has not been verified |
+| Server bans (host or server operator only) | `Saved/RixeLocal/ServerBans.txt` | Salted digest of the banned address (no address), match alias, end date; written only for a ban with a duration; brute-forceable by someone who has the file |
+| Server admin log (host or server operator only) | `Saved/RixeLocal/ServerAdmin.log` (+ `.old`) | Time, who acted, action, player name; no address; 256 KB per file |
 
 This subsystem does **not** yet prove that the player-facing friends interface works end to end. It does not implement progression persistence, a complete save export, cloud synchronisation, or a comprehensive deletion of every game-managed file. No UE build, Blueprint compilation, packaged test, or cross-device restore is claimed for PR #182 in this record.
 
