@@ -248,6 +248,7 @@ public:
 	void OpenGraphicsPanel();
 
 	void CloseGraphicsPanel();
+	TSharedPtr<SRixeGraphicsPanel> GetPanel() const { return Panel; }
 
 	/**
 	 * Replaces the prototype 4-level quality row of WBP_RixeMenu (PageGfx/RowQuality, hidden) with a "Preset" row

@@ -255,36 +255,48 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 		AddInfo(TEXT("No Slate application: panel test skipped."));
 		return true;
 	}
-	// Without a subsystem the panel edits its draft only (nothing is applied).
+	// Without a subsystem the panel edits its choice only (nothing is applied).
 	TSharedRef<SRixeGraphicsPanel> Panel = SNew(SRixeGraphicsPanel);
-	TestFalse(TEXT("opens on the presets only"), Panel->IsShowingCustom());
+	const FRixeGraphicsValues Start = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced);
+	TestFalse(TEXT("opens with the essential options only"), Panel->IsShowingAllOptions());
+	TestFalse(TEXT("nothing to undo"), Panel->CanUndo());
 	Panel->ShowBenchmark(true);
 	TestTrue(TEXT("benchmark view opens"), Panel->IsShowingBenchmark());
 	Panel->SetBenchmarkTarget(120.f);
 	TestEqual(TEXT("target kept"), Panel->GetBenchmarkTarget(), 120.f);
 	Panel->ShowBenchmark(false);
-	TestFalse(TEXT("back to the presets"), Panel->IsShowingBenchmark());
-	Panel->ShowCustom(true);
-	TestTrue(TEXT("Personnaliser shows every option"), Panel->IsShowingCustom());
-	TestTrue(TEXT("draft starts at Equilibre values"), Panel->GetDraft() == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced));
-	Panel->Step(0, -1);
-	Panel->Step(0, -1);
-	TestEqual(TEXT("view distance stops at its floor"), Panel->GetDraft().ViewDistance, FRixeGraphicsRules::MinViewDistance);
-	Panel->Step(7, -1);
-	Panel->Step(7, -1);
-	TestEqual(TEXT("effects stop at their floor"), Panel->GetDraft().Effects, FRixeGraphicsRules::MinEffects);
-	for (int32 I = 0; I < 5; ++I) { Panel->Step(2, +1); }
-	TestEqual(TEXT("shadows stop at the best level"), Panel->GetDraft().Shadows, 4);
-	Panel->Step(2, -4);
-	TestEqual(TEXT("shadows can go to 0"), Panel->GetDraft().Shadows, 0);
-	for (int32 I = 0; I < 20; ++I) { Panel->Step(FRixeGraphicsRules::NumGroups, +1); }
-	TestEqual(TEXT("resolution stops at 100"), Panel->GetDraft().ResolutionScale, 100.f);
-	for (int32 I = 0; I < 20; ++I) { Panel->Step(FRixeGraphicsRules::NumGroups, -1); }
-	TestEqual(TEXT("resolution stops at 50"), Panel->GetDraft().ResolutionScale, 50.f);
-	Panel->Step(FRixeGraphicsRules::RayTracingIndex, +1);
-	TestTrue(TEXT("ray tracing switched on"), Panel->GetDraft().bHardwareRayTracing);
-	Panel->Step(FRixeGraphicsRules::RayTracingIndex, -1);
-	TestFalse(TEXT("ray tracing switched off"), Panel->GetDraft().bHardwareRayTracing);
+	TestFalse(TEXT("back to the settings"), Panel->IsShowingBenchmark());
+	Panel->ShowAllOptions(true);
+	TestTrue(TEXT("all options shown"), Panel->IsShowingAllOptions());
+	TestTrue(TEXT("choice starts at Equilibre values"), Panel->GetChoice() == Start);
+
+	Panel->ChoosePreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("a preset applies at once"), Panel->GetShown() == FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Ultra));
+	Panel->ChoosePreset(ERixeGraphicsPreset::Balanced);
+	Panel->SetValue(2, 0);
+	TestEqual(TEXT("a changed option is the custom choice"), Panel->GetPreset(), ERixeGraphicsPreset::Custom);
+	TestTrue(TEXT("can be undone"), Panel->CanUndo());
+	Panel->SetValue(2, Start.Shadows);
+	TestEqual(TEXT("a preset's exact values are that preset again"), Panel->GetPreset(), ERixeGraphicsPreset::Balanced);
+
+	Panel->SetValue(0, 0);
+	TestEqual(TEXT("view distance stops at its floor"), Panel->GetChoice().ViewDistance, FRixeGraphicsRules::MinViewDistance);
+	Panel->SetValue(7, 0);
+	TestEqual(TEXT("effects stop at their floor"), Panel->GetChoice().Effects, FRixeGraphicsRules::MinEffects);
+	Panel->SetValue(2, 9);
+	TestEqual(TEXT("shadows stop at the best level"), Panel->GetChoice().Shadows, 4);
+	Panel->SetValue(2, 0);
+	TestEqual(TEXT("shadows can go to 0"), Panel->GetChoice().Shadows, 0);
+	Panel->SetValue(FRixeGraphicsRules::NumGroups, 200);
+	TestEqual(TEXT("resolution stops at 100"), Panel->GetChoice().ResolutionScale, 100.f);
+	Panel->SetValue(FRixeGraphicsRules::NumGroups, 10);
+	TestEqual(TEXT("resolution stops at 50"), Panel->GetChoice().ResolutionScale, 50.f);
+	Panel->SetValue(FRixeGraphicsRules::RayTracingIndex, 1);
+	TestTrue(TEXT("ray tracing switched on"), Panel->GetChoice().bHardwareRayTracing);
+	Panel->SetValue(FRixeGraphicsRules::RayTracingIndex, 0);
+	TestFalse(TEXT("ray tracing switched off"), Panel->GetChoice().bHardwareRayTracing);
+	Panel->Undo();
+	TestTrue(TEXT("undo puts back the opening choice"), Panel->GetChoice() == Start && Panel->GetPreset() == ERixeGraphicsPreset::Balanced);
 	for (int32 G = 0; G <= FRixeGraphicsRules::RayTracingIndex; ++G)
 	{
 		TestFalse(*FString::Printf(TEXT("group %d has a name"), G), SRixeGraphicsPanel::GroupName(G).IsEmpty());

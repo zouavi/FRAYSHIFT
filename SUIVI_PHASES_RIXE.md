@@ -2606,6 +2606,16 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not verified:** packaged build with the benchmark (not rebuilt for this change); other GPUs; CPU/GPU split indicators (not exposed). The test uses a still view, not a scripted camera path: short measure, shown as such to the player.
 
+## 151. One-page graphics settings: immediate apply and undo (13 December 2026)
+
+**Owner request (12 Dec 2026):** redo the graphics settings interface: not clear, fast or simple enough.
+
+**Change:** one page instead of two views: the six presets side by side, the six main options below (one click per value, applied at once), « Plus d'options » and « Mes configurations » unfold in place, « Annuler mes changements » restores what was active on opening. No Apply step. All spec 30.1 features are kept; Escape still closes after a section is unfolded.
+
+**Evidence (code `f7ac516`, UE 5.8.4, one PC):** editor and game builds OK; Automation `RIXE` 42/42; CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load; off-screen captures at 1280x720 in `-game` on `Lvl_RixeRange` (folded and unfolded).
+
+**Not verified:** mouse and keyboard use by a player; packaged build; other resolutions; the benchmark view was not captured.
+
 ## 105. Arsenal series 1: ten original weapon models from Blender (11 December 2026)
 
 **Scope:** owner request of 11 Dec 2026 ("crée les armes dites dans le GitHub, maximum 10, avec Blender"): spec 71.3 first series (8) plus the first two of the next series. Gameplay references only (spec 71.1); every design and name is original RIXE. Sheet: `docs/ARSENAL_SERIE1.md`.
