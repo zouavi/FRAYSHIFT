@@ -1,6 +1,7 @@
 #include "RixeMenuButtons.h"
 #include "Kismet/GameplayStatics.h"
 #include "RixeAudio.h"
+#include "RixePresentation.h"
 #include "RixeTeamColours.h"
 #include "RixeCrosshair.h"
 #include "RixeLoadingScreenSubsystem.h"
@@ -106,6 +107,7 @@ void URixeMenuButtonsSubsystem::HandleWidgetAdded(UWidget* Widget, ULocalPlayer*
 	if (Menu && Menu->GetGameInstance() == GetGameInstance())
 	{
 		AddToMenu(Menu);
+		RixePresentation::Apply(*Menu);
 	}
 }
 

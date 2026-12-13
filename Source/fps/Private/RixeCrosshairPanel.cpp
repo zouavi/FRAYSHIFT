@@ -5,6 +5,7 @@
 
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SSlider.h"
@@ -55,7 +56,7 @@ namespace
 
 	TSharedRef<SButton> RixeXhairButton(const FText& Text, TFunction<void()> Action)
 	{
-		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
+		return SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
 			.OnClicked_Lambda([Action = MoveTemp(Action)]() { Action(); return FReply::Handled(); });
 	}
 }
@@ -93,7 +94,7 @@ void SRixeCrosshairPanel::Construct(const FArguments& InArgs)
 		Line(Row);
 	};
 
-	Line(RixeXhairText(LOCTEXT("Title", "Réticule"), 24));
+	Line(RixePresentation::Title(LOCTEXT("Title", "Réticule")));
 	Line(SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.12f, 0.14f, 0.18f, 1.f))
 		.HAlign(HAlign_Center)[ SNew(SRixeCrosshairPreview).Crosshair(C) ]);
 
@@ -122,7 +123,7 @@ void SRixeCrosshairPanel::Construct(const FArguments& InArgs)
 			[
 				SNew(SBox).WidthOverride(220.f)
 				[
-					SNew(SSlider)
+					SNew(SSlider).SliderBarColor(RixePresentation::Edge).SliderHandleColor(RixePresentation::Signal)
 					.Value_Lambda([Get, Min, Max, Member]() { return (Get().*Member - Min) / (Max - Min); })
 					.OnValueChanged_Lambda([Edit, Min, Max, Member](float V)
 						{ Edit([&](FRixeCrosshairStyle& S) { S.*Member = Min + V * (Max - Min); }); })
@@ -180,7 +181,7 @@ void SRixeCrosshairPanel::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.01f, 0.01f, 0.015f, 0.97f))
+		SNew(SBorder).BorderImage(RixePresentation::Panel())
 		.HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(32.f)
 		[
 			SNew(SScrollBox) + SScrollBox::Slot()[ Page ]

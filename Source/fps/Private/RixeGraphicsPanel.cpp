@@ -19,6 +19,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -33,8 +34,8 @@ namespace RixeGfxUI
 {
 	const FLinearColor Grey(0.55f, 0.58f, 0.62f);
 	const FLinearColor Warning(1.f, 0.75f, 0.2f);
-	const FLinearColor Cyan(0.1f, 0.85f, 1.f);
-	const FLinearColor Idle(0.07f, 0.095f, 0.13f);
+	const FLinearColor Cyan = RixePresentation::Signal;
+	const FLinearColor Idle(0.042f, 0.08f, 0.12f);
 	const FLinearColor DarkText(0.f, 0.02f, 0.03f);
 
 	// Values of the 3D resolution buttons, in percent.
@@ -58,7 +59,7 @@ namespace RixeGfxUI
 	{
 		static const FButtonStyle Style = FButtonStyle()
 			.SetNormal(FSlateRoundedBoxBrush(FLinearColor(0.8f, 0.8f, 0.8f), 4.f))
-			.SetHovered(FSlateRoundedBoxBrush(FLinearColor(1.6f, 1.6f, 1.6f), 4.f))
+			.SetHovered(FSlateRoundedBoxBrush(FLinearColor(1.6f, 1.6f, 1.6f), 4.f, FLinearColor::White, 1.5f))
 			.SetPressed(FSlateRoundedBoxBrush(FLinearColor(0.6f, 0.6f, 0.6f), 4.f))
 			.SetDisabled(FSlateRoundedBoxBrush(FLinearColor(0.45f, 0.45f, 0.45f, 0.4f), 4.f))
 			.SetNormalPadding(FMargin(0.f))
@@ -68,7 +69,7 @@ namespace RixeGfxUI
 
 	/** IsOn and IsEnabled are read every frame: a value change repaints without rebuilding (focus is kept). */
 	static TSharedRef<SButton> Button(const TAttribute<FText>& Text, TFunction<void()> OnClick,
-		TFunction<bool()> IsOn = nullptr, TFunction<bool()> IsEnabled = nullptr, const FMargin& Padding = FMargin(10.f, 5.f))
+		TFunction<bool()> IsOn = nullptr, TFunction<bool()> IsEnabled = nullptr, const FMargin& Padding = FMargin(10.f, 7.f))
 	{
 		return SNew(SButton)
 			.ButtonStyle(&FlatStyle())
@@ -80,6 +81,7 @@ namespace RixeGfxUI
 			.OnClicked_Lambda([OnClick]() { OnClick(); return FReply::Handled(); })
 			[
 				SNew(STextBlock)
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 11))
 				.Justification(ETextJustify::Center)
 				.Text(Text)
 				.ColorAndOpacity_Lambda([IsOn]() { return FSlateColor(IsOn && IsOn() ? DarkText : FLinearColor::White); })
@@ -133,10 +135,10 @@ FText SRixeGraphicsPanel::PresetHelp(ERixeGraphicsPreset Preset)
 	{
 	case ERixeGraphicsPreset::UltraPerformance: return LOCTEXT("P0", "Fluidité maximale : sans ombres, reflets ni éclairage avancé, résolution 75 %.");
 	case ERixeGraphicsPreset::Performance: return LOCTEXT("P1", "Priorité à la fluidité, effets simples conservés, résolution 75 %.");
-	case ERixeGraphicsPreset::Balanced: return LOCTEXT("P2", "Conseillé : bon compromis entre qualité et fluidité.");
+	case ERixeGraphicsPreset::Balanced: return LOCTEXT("P2", "Conseillé · Image à 75 %, textures filtrées et contours renforcés.");
 	case ERixeGraphicsPreset::High: return LOCTEXT("P3", "Textures, ombres et effets améliorés.");
 	case ERixeGraphicsPreset::VeryHigh: return LOCTEXT("P4", "Détails et éclairage poussés.");
-	case ERixeGraphicsPreset::Ultra: return LOCTEXT("P5", "Tout au maximum, avec ray tracing. Pour les PC les plus puissants.");
+	case ERixeGraphicsPreset::Ultra: return LOCTEXT("P5", "Rendu cinématique à 100 %, ray tracing si compatible.");
 	default: return LOCTEXT("P6", "Vos propres réglages.");
 	}
 }
@@ -175,11 +177,10 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 		.Padding(0.f, 16.f)
 		[
 			SNew(SBox)
-			.WidthOverride(900.f)
+			.WidthOverride(1040.f)
 			[
 				SNew(SBorder)
-				.BorderImage(White)
-				.BorderBackgroundColor(FLinearColor(0.018f, 0.023f, 0.033f, 0.98f))
+				.BorderImage(RixePresentation::Panel())
 				.Padding(24.f, 18.f)
 				[
 					SNew(SScrollBox)
@@ -269,7 +270,7 @@ void SRixeGraphicsPanel::Refresh()
 		SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 		[
-			SNew(STextBlock).Text(LOCTEXT("Title", "Graphismes")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 22)).ColorAndOpacity(FLinearColor::White)
+			RixePresentation::Title(LOCTEXT("Title", "Graphismes"))
 		]
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 		[
@@ -297,8 +298,8 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 6.f)
 	[
 		SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().FillWidth(1.f)[Heading(LOCTEXT("Presets", "PRÉRÉGLAGE"))]
-		+ SHorizontalBox::Slot().AutoWidth()[Line(LOCTEXT("Scale", "À gauche : plus fluide. À droite : plus beau."), Grey)]
+		+ SHorizontalBox::Slot().FillWidth(1.f)[Heading(LOCTEXT("Presets", "PRÉRÉGLAGE  /  RÉSOLUTION 3D"))]
+		+ SHorizontalBox::Slot().AutoWidth()[Line(LOCTEXT("Scale", "FLUIDITÉ    →    DÉTAILS"), Grey)]
 	];
 	TSharedRef<SHorizontalBox> Tiles = SNew(SHorizontalBox);
 	for (int32 I = 0; I < static_cast<int32>(ERixeGraphicsPreset::Custom); ++I)
@@ -306,9 +307,10 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 		const ERixeGraphicsPreset P = static_cast<ERixeGraphicsPreset>(I);
 		Tiles->AddSlot().FillWidth(1.f).Padding(2.f, 0.f)
 		[
-			SNew(SBox).HeightOverride(48.f).ToolTipText(PresetHelp(P))
+			SNew(SBox).HeightOverride(68.f).ToolTipText(PresetHelp(P))
 			[
-				Button(FText::FromString(FRixeGraphicsRules::DisplayName(P)), [this, P]() { ChoosePreset(P); }, [this, P]() { return Preset == P; }, nullptr, FMargin(4.f))
+				Button(FText::Format(LOCTEXT("Tile", "{0}\n{1} %"), FText::FromString(FRixeGraphicsRules::DisplayName(P)),
+					FText::AsNumber(FRixeGraphicsRules::PresetValues(P).ResolutionScale)), [this, P]() { ChoosePreset(P); }, [this, P]() { return Preset == P; }, nullptr, FMargin(4.f))
 			]
 		];
 	}

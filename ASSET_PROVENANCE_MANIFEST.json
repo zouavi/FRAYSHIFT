@@ -3,7 +3,7 @@
   "generated_from_ref": "main",
   "generated_from_commit": "602259c89b8e846a689071608b50ada5458ac05d",
   "inventory_verified_against_commit": "5ee68118187b8684e2f7f545b0b51792ca14d1e7",
-  "asset_count": 573,
+  "asset_count": 574,
   "policy": "Inventory and file-level classification only. Each current entry records source evidence, rights holder, licence and a redistribution category. The 471 EPIC_EULA_TERMS_ONLY entries remain governed by Epic's applicable terms; the 76 RIXE_LICENCE entries are limited to the individually classified RIXE originals (31 PolyForm Noncommercial software assets and 45 CC BY-NC artwork/map assets). This manifest is not legal advice or blanket release clearance. Review the applicable terms, third-party notices and packaged-build requirements before each release; audit every new or changed asset before redistribution.",
   "assets": [
     {
@@ -2375,6 +2375,17 @@
       "redistribution": "RIXE_LICENCE",
       "notes": "Original RIXE asset, licence assigned by the owner on 1 Dec 2026 (see clearance). Engine and Epic Example content it references keeps Epic's terms.",
       "clearance": "Owner decision of 1 December 2026 (licence resolution, PRIORITY_LICENCE_RESOLUTION_2026-11-29.md): authored only by the owner account and Claude Code sessions for the owner; references only /Engine/, Epic template and /Game/Rixe/ packages, which keep their own terms. Artwork/map: CC BY-NC 4.0."
+    },
+    {
+      "path": "Content/Rixe/Materials/M_FrayPanels.uasset",
+      "git_blob_sha": "946e4be16cc91dc1cbb20018584af4b643876ef9",
+      "bytes": 11187,
+      "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
+      "source_evidence": "Generated for this project on 13 December 2026 in UE 5.8 by Tools/rixe_architecture.py. Procedural math and colour parameters only. No imported artwork, textures, Fab assets or Example geometry.",
+      "rights_holder": null,
+      "license": "UNASSIGNED_PENDING_VERIFICATION",
+      "redistribution": "BLOCKED_PENDING_VERIFICATION",
+      "notes": "Owner review required before release. The 1 December clearance predates this asset."
     },
     {
       "path": "Content/Rixe/Materials/M_RixeSurface.uasset",

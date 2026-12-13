@@ -1,0 +1,175 @@
+#include "RixeArtDirection.h"
+
+#include "Components/DirectionalLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+	struct FPanelFinish
+	{
+		const TCHAR* Name;
+		FLinearColor Alloy;
+		FLinearColor Inlay;
+	};
+
+	// Beyond both playable footprints. Batch the silhouettes into two instance groups
+	// and keep them out of shadows, collision, navigation and indirect light.
+	void AddSkyline(UWorld& World, UMaterialInterface* Surface)
+	{
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!Cube)
+		{
+			return;
+		}
+		FActorSpawnParameters Spawn;
+		Spawn.ObjectFlags |= RF_Transient;
+		AActor* Backdrop = World.SpawnActor<AActor>(Spawn);
+		if (!Backdrop)
+		{
+			return;
+		}
+		FRandomStream Random(412);
+		for (int32 Ring = 0; Ring < 2; ++Ring)
+		{
+			auto* Blocks = NewObject<UInstancedStaticMeshComponent>(Backdrop);
+			Blocks->SetStaticMesh(Cube);
+			Blocks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Blocks->SetGenerateOverlapEvents(false);
+			Blocks->SetCanEverAffectNavigation(false);
+			Blocks->SetCastShadow(false);
+			Blocks->SetAffectDistanceFieldLighting(false);
+			Blocks->SetAffectDynamicIndirectLighting(false);
+			Blocks->SetVisibleInRayTracing(false);
+			auto* Glass = UMaterialInstanceDynamic::Create(Surface, Blocks);
+			Glass->SetVectorParameterValue(TEXT("Alloy"), Ring ? FLinearColor(0.35f, 0.45f, 0.56f) : FLinearColor(0.13f, 0.21f, 0.29f));
+			Glass->SetVectorParameterValue(TEXT("Inlay"), FLinearColor(0.48f, 0.7f, 0.82f));
+			Blocks->SetMaterial(0, Glass);
+			for (int32 Index = 0; Index < 32; ++Index)
+			{
+				const FRotator Yaw(0, Index * 11.25f + Ring * 5.f, 0);
+				const FVector Site = Yaw.Vector() * (Ring ? 24000.f : 15000.f);
+				const float Height = Random.FRandRange(1400.f, 4500.f) * (Ring ? 1.65f : 1.f);
+				const float Width = Random.FRandRange(800.f, 2100.f);
+				auto Stack = [&](float Z, float H, float W, float Depth)
+				{
+					Blocks->AddInstance(FTransform(Yaw, Site + FVector(0, 0, Z + H * 0.5f), FVector(Depth, W, H) / 100.f));
+				};
+				Stack(-1500.f, Height + 1500.f, Width, 1200.f);
+				Stack(Height, 260.f, Width * 0.68f, 880.f);
+				if (Index % 3 == 0)
+				{
+					Stack(Height + 260.f, 720.f, 55.f, 55.f);
+				}
+			}
+			Blocks->RegisterComponent();
+		}
+	}
+
+
+	void DressArchitecture(UWorld& World)
+	{
+		UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Rixe/Materials/M_FrayPanels.M_FrayPanels"));
+		if (!Surface)
+		{
+			return;
+		}
+
+		AddSkyline(World, Surface);
+		const FLinearColor Ice(0.42f, 0.81f, 0.91f);
+		const FLinearColor Amber(0.97f, 0.43f, 0.04f);
+		const FPanelFinish Finishes[] = {
+			{ TEXT("MI_Rixe_Floor"), {0.095f, 0.13f, 0.17f}, Ice },
+			{ TEXT("MI_Rixe_Wall"), {0.29f, 0.38f, 0.46f}, Amber },
+			{ TEXT("MI_Rixe_Gold"), {0.58f, 0.255f, 0.042f}, {0.02f, 0.03f, 0.05f} },
+			{ TEXT("MI_Rixe_Red"), {0.56f, 0.034f, 0.025f}, FLinearColor::White },
+			{ TEXT("MI_Rixe_Blue"), {0.023f, 0.13f, 0.56f}, Ice },
+			{ TEXT("MI_PrototypeGrid_Gray"), {0.26f, 0.34f, 0.41f}, Ice },
+			{ TEXT("MI_PrototypeGrid_Gray_02"), {0.18f, 0.24f, 0.32f}, Amber },
+			{ TEXT("MI_PrototypeGrid_Gray_Round"), {0.19f, 0.27f, 0.34f}, Ice },
+			{ TEXT("MI_PrototypeGrid_TopDark"), {0.12f, 0.16f, 0.21f}, Ice },
+			{ TEXT("M_PrototypeGrid"), {0.27f, 0.36f, 0.45f}, Amber },
+			{ TEXT("MI_Depot_Steel"), {0.25f, 0.31f, 0.36f}, Amber },
+			{ TEXT("MI_Depot_SteelDark"), {0.06f, 0.092f, 0.13f}, Ice },
+			{ TEXT("MI_Depot_Teal"), {0.02f, 0.21f, 0.25f}, Ice },
+			{ TEXT("MI_Depot_Olive"), {0.17f, 0.19f, 0.084f}, Amber },
+		};
+
+		// Share a single material instance per finish, including repeated depot parts.
+		TMap<FName, UMaterialInstanceDynamic*> Library;
+		for (const FPanelFinish& Finish : Finishes)
+		{
+			auto* Instance = UMaterialInstanceDynamic::Create(Surface, &World);
+			Instance->SetVectorParameterValue(TEXT("Alloy"), Finish.Alloy);
+			Instance->SetVectorParameterValue(TEXT("Inlay"), Finish.Inlay);
+			Library.Add(FName(Finish.Name), Instance);
+		}
+		for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
+		{
+			UStaticMeshComponent* Mesh = It->GetStaticMeshComponent();
+			for (int32 Slot = 0; Mesh && Slot < Mesh->GetNumMaterials(); ++Slot)
+			{
+				if (const UMaterialInterface* Source = Mesh->GetMaterial(Slot))
+				{
+					if (auto* Finish = Library.FindRef(Source->GetFName()))
+					{
+						Mesh->SetMaterial(Slot, Finish);
+					}
+				}
+			}
+		}
+	}
+}
+
+void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
+{
+	Super::OnWorldBeginPlay(World);
+	if (!World.IsGameWorld() || World.GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const FString Map = World.GetMapName();
+	const bool bArena = Map.EndsWith(TEXT("Lvl_ArenaShooter"));
+	if (!bArena && !Map.EndsWith(TEXT("Lvl_RixeDepot")) && !Map.EndsWith(TEXT("Lvl_RixeRange")))
+	{
+		return;
+	}
+
+	DressArchitecture(World);
+	if (bArena)
+	{
+		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
+		{
+			It->GetLightComponent()->SetTemperature(5850.f);
+		}
+	}
+
+	FActorSpawnParameters Params;
+	Params.ObjectFlags |= RF_Transient;
+	if (APostProcessVolume* Grade = World.SpawnActor<APostProcessVolume>(Params))
+	{
+		Grade->bUnbound = true;
+		Grade->Priority = 5.f;
+		FPostProcessSettings& S = Grade->Settings;
+		S.bOverride_ColorGainShadows = true;
+		S.ColorGainShadows = FVector4(0.98, 1.035, 1.085, 1.0);
+		S.bOverride_ColorOffsetShadows = true;
+		S.ColorOffsetShadows = FVector4(0.003, 0.007, 0.013, 0.0);
+		S.bOverride_ColorSaturation = true;
+		S.ColorSaturation = FVector4(1, 1, 1, 0.92);
+		S.bOverride_BloomIntensity = true;
+		S.BloomIntensity = 0.26f;
+		S.bOverride_VignetteIntensity = true;
+		S.VignetteIntensity = 0.16f;
+		S.bOverride_SceneFringeIntensity = true;
+		S.SceneFringeIntensity = 0.f;
+	}
+}

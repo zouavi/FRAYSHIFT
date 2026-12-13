@@ -5,6 +5,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeMenuButtons.h"
+#include "RixePresentation.h"
+#include "Components/TextBlock.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -54,6 +56,11 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s does something when clicked"), Name), Button && Button->OnClicked.IsBound());
 	}
 
+	RixePresentation::Apply(*Menu);
+	RixePresentation::Apply(*Menu);
+	const UTextBlock* Title = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("Title")));
+	TestTrue(TEXT("the live menu uses the project name"), Title && Title->GetText().ToString() == TEXT("FRAYSHIFT"));
+	TestTrue(TEXT("the panel material is available"), FPackageName::DoesPackageExist(TEXT("/Game/Rixe/Materials/M_FrayPanels")));
 	TestFalse(TEXT("opening the menu again adds nothing"), Buttons->AddToMenu(Menu));
 	TestEqual(TEXT("still two rows more"), Page->GetChildrenCount(), Before + 2);
 

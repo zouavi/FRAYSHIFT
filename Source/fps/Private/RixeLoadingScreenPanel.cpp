@@ -9,6 +9,7 @@
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateBrush.h"
 #include "Widgets/Images/SThrobber.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
@@ -98,7 +99,7 @@ void SRixeLoadingPanel::Construct(const FArguments& InArgs)
 
 	auto Button = [S](const FText& Text, TFunction<void(URixeLoadingScreenSubsystem&)> Action)
 	{
-		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
+		return SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
 			.OnClicked_Lambda([S, Action = MoveTemp(Action)]() { if (S.IsValid()) { Action(*S); } return FReply::Handled(); });
 	};
 	TSharedRef<SVerticalBox> Page = SNew(SVerticalBox);
@@ -108,7 +109,7 @@ void SRixeLoadingPanel::Construct(const FArguments& InArgs)
 		[](URixeLoadingScreenSubsystem& Sub) { Sub.ChooseFile(); });
 	FirstControl = Choose;
 
-	Line(RixeLoadingText(LOCTEXT("Title", "Écran de chargement"), 24));
+	Line(RixePresentation::Title(LOCTEXT("Title", "Écran de chargement")));
 	Line(SNew(SBox).WidthOverride(640.f).HeightOverride(360.f)
 	[
 		RixeMakeLoadingView(
@@ -139,7 +140,7 @@ void SRixeLoadingPanel::Construct(const FArguments& InArgs)
 			[
 				SNew(SBox).WidthOverride(260.f)
 				[
-					SNew(SSlider)
+					SNew(SSlider).SliderBarColor(RixePresentation::Edge).SliderHandleColor(RixePresentation::Signal)
 					.Value_Lambda([S, Min, Max, Field]()
 					{
 						FRixeLoadingFraming F = S.IsValid() ? S->GetFraming() : FRixeLoadingFraming();
@@ -180,7 +181,7 @@ void SRixeLoadingPanel::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.01f, 0.01f, 0.015f, 0.97f))
+		SNew(SBorder).BorderImage(RixePresentation::Panel())
 		.HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(32.f)
 		[
 			SNew(SScrollBox) + SScrollBox::Slot()[ Page ]
