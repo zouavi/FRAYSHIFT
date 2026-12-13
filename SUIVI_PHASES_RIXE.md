@@ -2828,3 +2828,9 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Change:** Équilibré = view 2, AA 1, shadows 1, GI 1, reflections 1, post 2, textures 2, effects 2, foliage 2, shading 2, landscape 2, 75 %. Performance 90 % -> 75 % so it does not cost more than the default.
 
 **Result:** GPU (<= 14 ms) and frame p95 (<= 16.7 ms) within budget for Équilibré. **Still over budget:** 1 % low (38.5, needs 45) and game thread (12.8 ms, needs 8) - CPU side, not addressed here; issue 251 stays open.
+
+## 151. Map choice in the menu: Arena or Depot (13 December 2026, issue 256)
+
+- Play page: a "Carte" row (Arène / Dépôt), added from C++ (`URixeMenuButtonsSubsystem`); "Héberger" opens the chosen map in listen mode. `WBP_RixeMenu` change: the host `Open Level` node reads its level name from `HostMapName`. Arena stays the default; the choice lasts until the game is closed.
+- Loopback host + client on one PC (`-game`, UE 5.8, code of this branch), host started through the menu buttons by a temporary command removed before commit: for each of Depot and Arena, the host listened and the client joined, loaded the same map and had a Blueprint pawn (`BP_...`) in both.
+- Not verified: two machines, packaged build, the look of the row on screen.

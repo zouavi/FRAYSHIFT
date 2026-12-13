@@ -2474,8 +2474,8 @@
     },
     {
       "path": "Content/Rixe/UI/WBP_RixeMenu.uasset",
-      "git_blob_sha": "a5d14c3df32cc67dc5152ed373efc0689ff1ef23",
-      "bytes": 2046850,
+      "git_blob_sha": "91aa027cf390d412c2f7656033b718332650ca8e",
+      "bytes": 2056694,
       "source_classification": "RIXE_ORIGINAL_OWNER_APPROVED",
       "source_evidence": "No binary or path match in the UE 5.8 First Person BP + Arena Shooter reference (2026-12-01). Git history: added only by the repository owner account and Claude Code sessions. Import-table scan (2026-12-01): references only /Engine/ content, /Game/Rixe/ and Epic template paths (FirstPerson, LevelPrototyping, Variant_Shooter, Weapons); no third-party paths. Private match code join branch in BtnJoin, 2 Dec 2026. Interactive doors wiring (SUIVI 57.1, 2 Dec 2026) by a Claude Code session; import scan still clean (/Engine/, Epic template paths, /Game/Rixe/, /Script/fps only). Interact key row added.",
       "rights_holder": "RIXE rights holder (project owner)",

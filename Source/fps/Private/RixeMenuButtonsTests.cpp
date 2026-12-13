@@ -11,6 +11,7 @@
 #include "Components/VerticalBox.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Misc/PackageName.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMenuButtonsTest, "RIXE.MenuButtons",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -39,7 +40,7 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("nothing to do without a widget"), Buttons->AddToMenu(nullptr));
 	TestTrue(TEXT("the row is added to the menu"), Buttons->AddToMenu(Menu));
-	TestEqual(TEXT("one row more"), Page->GetChildrenCount(), Before + 1);
+	TestEqual(TEXT("two rows more"), Page->GetChildrenCount(), Before + 2);
 
 	const int32 Row = Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowSocial")));
 	TestEqual(TEXT("under the multiplayer help text"), Row,
@@ -54,7 +55,20 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	}
 
 	TestFalse(TEXT("opening the menu again adds nothing"), Buttons->AddToMenu(Menu));
-	TestEqual(TEXT("still one row more"), Page->GetChildrenCount(), Before + 1);
+	TestEqual(TEXT("still two rows more"), Page->GetChildrenCount(), Before + 2);
+
+	UButton* Arena = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnMapArena")));
+	UButton* Depot = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnMapDepot")));
+	if (!TestNotNull(TEXT("an Arena button"), Arena) || !TestNotNull(TEXT("a Depot button"), Depot))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Arena is chosen at start"), Buttons->GetHostMap().EndsWith(TEXT("Lvl_ArenaShooter")));
+	Depot->OnClicked.Broadcast();
+	TestTrue(TEXT("Depot is chosen"), Buttons->GetHostMap().EndsWith(TEXT("Lvl_RixeDepot")));
+	TestTrue(TEXT("the Depot map exists"), FPackageName::DoesPackageExist(Buttons->GetHostMap()));
+	Arena->OnClicked.Broadcast();
+	TestTrue(TEXT("back to Arena"), Buttons->GetHostMap().EndsWith(TEXT("Lvl_ArenaShooter")));
 	return true;
 }
 
