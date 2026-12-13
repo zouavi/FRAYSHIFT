@@ -299,7 +299,7 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 	[
 		SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1.f)[Heading(LOCTEXT("Presets", "PRÉRÉGLAGE  /  RÉSOLUTION 3D"))]
-		+ SHorizontalBox::Slot().AutoWidth()[Line(LOCTEXT("Scale", "FLUIDITÉ    →    DÉTAILS"), Grey)]
+		+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Text(LOCTEXT("Scale", "FLUIDITÉ    →    DÉTAILS")).ColorAndOpacity(Grey)]
 	];
 	TSharedRef<SHorizontalBox> Tiles = SNew(SHorizontalBox);
 	for (int32 I = 0; I < static_cast<int32>(ERixeGraphicsPreset::Custom); ++I)

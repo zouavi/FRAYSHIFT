@@ -97,6 +97,8 @@ namespace
 			{ TEXT("MI_PrototypeGrid_Gray_Round"), {0.19f, 0.27f, 0.34f}, Ice },
 			{ TEXT("MI_PrototypeGrid_TopDark"), {0.12f, 0.16f, 0.21f}, Ice },
 			{ TEXT("M_PrototypeGrid"), {0.27f, 0.36f, 0.45f}, Amber },
+			{ TEXT("MI_Depot_Concrete"), {0.14f, 0.19f, 0.24f}, Amber },
+			{ TEXT("MI_Depot_ConcreteDark"), {0.055f, 0.085f, 0.115f}, Ice },
 			{ TEXT("MI_Depot_Steel"), {0.25f, 0.31f, 0.36f}, Amber },
 			{ TEXT("MI_Depot_SteelDark"), {0.06f, 0.092f, 0.13f}, Ice },
 			{ TEXT("MI_Depot_Teal"), {0.02f, 0.21f, 0.25f}, Ice },
@@ -159,6 +161,12 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		Grade->bUnbound = true;
 		Grade->Priority = 5.f;
 		FPostProcessSettings& S = Grade->Settings;
+		if (Map.EndsWith(TEXT("Lvl_RixeDepot")))
+		{
+			// Leave adaptation active while protecting the bright outdoor yard.
+			S.bOverride_AutoExposureBias = true;
+			S.AutoExposureBias = -0.5f;
+		}
 		S.bOverride_ColorGainShadows = true;
 		S.ColorGainShadows = FVector4(0.98, 1.035, 1.085, 1.0);
 		S.bOverride_ColorOffsetShadows = true;
