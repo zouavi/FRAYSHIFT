@@ -277,7 +277,7 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("shadows stop at the best level"), Panel->GetDraft().Shadows, 4);
 	Panel->Step(2, -4);
 	TestEqual(TEXT("shadows can go to 0"), Panel->GetDraft().Shadows, 0);
-	Panel->Step(FRixeGraphicsRules::NumGroups, +1);
+	for (int32 I = 0; I < 20; ++I) { Panel->Step(FRixeGraphicsRules::NumGroups, +1); }
 	TestEqual(TEXT("resolution stops at 100"), Panel->GetDraft().ResolutionScale, 100.f);
 	for (int32 I = 0; I < 20; ++I) { Panel->Step(FRixeGraphicsRules::NumGroups, -1); }
 	TestEqual(TEXT("resolution stops at 50"), Panel->GetDraft().ResolutionScale, 50.f);

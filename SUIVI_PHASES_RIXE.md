@@ -2801,3 +2801,20 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 - Code 04d29c4, UE 5.8.4, one PC: fpsEditor and fps builds succeeded; RIXE automation 43/43; CompileAllBlueprints 0 errors.
 - Loopback network tests on the same code: `net_moderation_test.py` passed (kick, ban, moderator, bans kept after restart); a connection code was created by a listen host and a second process joined with it.
 - Not verified: two machines, voice chat, packaged build without the EOS plugins.
+
+## 144. Default graphics preset back within the GPU budget (13 December 2026, issue 251)
+
+**Cause:** the prototype `BP_RixeGameInstance` forced Lumen off; the graphics subsystem re-enables it because Équilibré used GI and reflections at level 2, and it also forced 100 % 3D resolution (the larger share).
+
+**Method:** packaged Development build `pub-52d02a5`, `Lvl_ArenaShooter` listen host, 20 pawns, 1920x1080, i5-4670K / GTX 1070, `Tools/perf_baseline.py --teams 10 --seconds 60`, preset values applied with `--exec` overrides (not a rebuilt package). One run per line.
+
+| Setting | avg FPS | 1 % low | frame p95 ms | game thread ms | GPU ms |
+|---|---|---|---|---|---|
+| no Lumen, 100 % | 42.3 | 38.5 | 24.46 | 11.17 | 22.91 |
+| no Lumen, 75 % | 55.4 | 39.4 | 19.16 | 12.71 | 17.33 |
+| new Équilibré (also AA 1, shadows 1) | 70.2 | 38.5 | 16.1 | 12.8 | 13.43 |
+| new Performance (all groups 1, textures 2, 75 %) | 69.4 | 42.1 | 17.85 | 14.19 | 13.25 |
+
+**Change:** Équilibré = view 2, AA 1, shadows 1, GI 1, reflections 1, post 2, textures 2, effects 2, foliage 2, shading 2, landscape 2, 75 %. Performance 90 % -> 75 % so it does not cost more than the default.
+
+**Result:** GPU (<= 14 ms) and frame p95 (<= 16.7 ms) within budget for Équilibré. **Still over budget:** 1 % low (38.5, needs 45) and game thread (12.8 ms, needs 8) - CPU side, not addressed here; issue 251 stays open.

@@ -100,7 +100,7 @@ FText SRixeGraphicsPanel::PresetHelp(ERixeGraphicsPreset Preset)
 	switch (Preset)
 	{
 	case ERixeGraphicsPreset::UltraPerformance: return LOCTEXT("P0", "Fluidité maximale : sans ombres, reflets ni éclairage avancé, résolution 3D 75 %.");
-	case ERixeGraphicsPreset::Performance: return LOCTEXT("P1", "Priorité aux images par seconde, effets simples conservés, résolution 3D 90 %.");
+	case ERixeGraphicsPreset::Performance: return LOCTEXT("P1", "Priorité aux images par seconde, effets simples conservés, résolution 3D 75 %.");
 	case ERixeGraphicsPreset::Balanced: return LOCTEXT("P2", "Compromis conseillé entre qualité et fluidité. Réglage par défaut.");
 	case ERixeGraphicsPreset::High: return LOCTEXT("P3", "Textures, ombres et effets améliorés.");
 	case ERixeGraphicsPreset::VeryHigh: return LOCTEXT("P4", "Détails et éclairage poussés.");
@@ -141,6 +141,10 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 	if (Graphics.IsValid())
 	{
 		Draft = Graphics->GetActive().Requested;
+	}
+	else
+	{
+		Draft = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced);
 	}
 	SAssignNew(NameBox, SEditableTextBox).HintText(LOCTEXT("NameHint", "Nom (ex. : Tournoi, Portable)"));
 
