@@ -7,6 +7,8 @@ Evidence lives in [SUIVI_PHASES_RIXE.md](../SUIVI_PHASES_RIXE.md). Open work is 
 
 **Goal:** the validated, complete Windows PC version (phase 7). Steam Deck and consoles start only after that.
 
+For the Phase 2 graphics measurements, use the [Windows performance validation procedure](PHASE2_BENCHMARK.md).
+
 ## 1. Where each phase stands
 
 | Phase | Exists today (checked on one PC) | Missing before it can be validated |
