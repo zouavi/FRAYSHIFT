@@ -4,7 +4,7 @@
 
 FRAYSHIFT is a free team-based arena FPS. All official content and updates are free. The approved online direction is local-first and service-free: no publisher-operated player accounts, game servers, matchmaking, relays, cloud saves, player databases or telemetry. Players and communities operate any servers they choose to use. See [DECISIONS_ZERO_DATA_2026-12-06.md](DECISIONS_ZERO_DATA_2026-12-06.md).
 
-The current free, non-commercial Windows test build is [v0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2), published on 12 December 2026 from commit `52d02a5`. It is a playable prototype, not a finished game or alpha.
+The current free, non-commercial Windows test build is [v0.1.0-test.3](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.3), published on 13 December 2026 from commit `5471f1d`. It is a playable prototype, not a finished game or alpha.
 
 
 **Engine decision (owner clarification, 6 Dec 2026):** retain Unreal Engine 5.8 as FRAYSHIFT's game engine; its high-end visual capabilities are the reason for this choice. Keep the engine/runtime systems needed by the game. Remove dependencies on Epic online products (EOS/Epic Account Services and their identity, social, matchmaking, relay and voice features) through the tested migration sequence below. Unreal Engine's EULA and third-party asset/plugin licences remain applicable.

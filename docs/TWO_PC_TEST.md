@@ -11,7 +11,7 @@ Status: **procedure only, never run.** It covers the open network criteria of ph
 
 ## 2. Prepare the build
 
-Simplest: on both PCs, download the zip of [v0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2), check its SHA-256 and extract it; `fps.exe` is at the top of the folder. To test a newer commit, make a package:
+Simplest: on both PCs, download the zip of [v0.1.0-test.3](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.3), check its SHA-256 and extract it; `fps.exe` is at the top of the folder. To test a newer commit, make a package:
 
 ```powershell
 <UE_5.8>\Engine\Build\BatchFiles\RunUAT.bat BuildCookRun -project="<repo>\fps.uproject" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory="<output folder>"

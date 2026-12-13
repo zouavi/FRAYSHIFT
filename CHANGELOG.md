@@ -3,9 +3,16 @@
 Player-facing changes. Every build below is a free, non-commercial test build for Windows x64, not a finished
 game. Evidence and limits are in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md).
 
-## Unreleased (on `main`, not in a downloadable build)
+## [0.1.0-test.3](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.3) — 13 December 2026
 
+- Crosshair settings screen with a preview, presets and three profiles.
+- Your own PNG or JPEG image as the loading-screen background.
+- Map choice (Arena or Depot) in the menu.
+- Graphics settings on one page, applied at once with undo; lighter default preset.
+- Chosen sounds and an on-screen sound indicator.
+- Local XP and levels.
 - Local bug report file that you read and send yourself; the game sends nothing.
+- Graduated host moderation: kept bans and an admin log.
 
 ## [0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2) — 12 December 2026
 

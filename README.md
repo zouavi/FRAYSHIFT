@@ -15,27 +15,31 @@ Aucun contenu payant n'est prévu : ni skins payants, ni cosmétiques payants, n
 
 ## Télécharger et essayer le jeu
 
-**[Télécharger la version de test Windows — v0.1.0-test.2](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2)**
+**[Télécharger la version de test Windows — v0.1.0-test.3](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.3)**
 
-Pré-version Windows x64 publiée le **12 décembre 2026**, construite à partir du commit **52d02a5**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
+Pré-version Windows x64 publiée le **13 décembre 2026**, construite à partir du commit **5471f1d**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
 
 ### Installation
 
-1. Télécharger l'archive **FRAYSHIFT-test-52d02a5-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
+1. Télécharger l'archive **FRAYSHIFT-test-5471f1d-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
 2. Lancer **fps.exe**.
 3. Le joueur arrive dans l'arène avec des bots. Appuyer sur **M** pour ouvrir le menu.
 4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Ne continuer que si le fichier provient de la release officielle et si son empreinte SHA-256 correspond à celle-ci :
 
-**aca9f5a391412ed6139ab328228c1dbab828712ca0975b24af726ea657cfc29e**
+**c98a4df94694679799481615e23a67bec528ac3ff80efbe5a620b2fc7782aa63**
 
 ### Ce qui est disponible dans cette build
 
-- Une arène avec des bots, et une seconde carte « Dépôt » (console : `open Lvl_RixeDepot`).
+- Une arène et une seconde carte, « Dépôt », avec des bots ; le choix se fait dans le menu (**M**).
 - Des effets sonores originaux synthétisés par le jeu.
 - Jouer à plusieurs : un joueur héberge, les autres le rejoignent avec un code de connexion temporaire (menu **M → Partie privée**) ou son adresse IP. Port **UDP 7777**.
 - Écran des amis, pseudonyme, serveurs favoris ; l'hôte peut exclure ou bannir (`/joueurs`, `/kick`, `/ban`).
 - Sauvegardes locales, export chiffré, restauration et effacement (menu **M → Amis → Mes données**).
-- Tableau des scores (Tab), préréglages graphiques.
+- Tableau des scores (Tab), réglages graphiques sur une page avec annulation.
+- Réticule personnalisable avec aperçu, préréglages et 3 profils (**M → Graphismes → Réticule**).
+- Image de fond des écrans de chargement au choix (**M → Graphismes → Écran de chargement**).
+- Sons au choix avec indicateur visuel, XP et niveaux enregistrés sur le PC, fichier de rapport de bogue local.
+- Côté hôte : sanctions graduées, bannissements conservés et journal.
 
 **Avertissement réseau :** l'hôte voit l'adresse IP des joueurs qui le rejoignent, et un code de connexion contient la sienne. Ne jouez qu'avec des personnes de confiance. Voir les [conditions d'utilisation](TERMS_OF_USE.md) et le [guide de l'hôte](docs/PLAYER_HOSTING.md).
 
@@ -45,9 +49,9 @@ Pré-version Windows x64 publiée le **12 décembre 2026**, construite à partir
 
 - L'archive a été extraite dans un dossier propre et le jeu a démarré sur les deux cartes.
 - L'hôte et le client ont été testés sur le même PC, en boucle locale, avec deux redémarrages de partie.
-- **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.** Les sons n'ont pas été jugés à l'oreille.
+- **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.** Les sons n'ont pas été jugés à l'oreille, et les nouveaux écrans n'ont pas été essayés à la souris ni à la manette.
 
-Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.2) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
+Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.3) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
 
 ## État du développement
 
@@ -65,7 +69,7 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 **Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. Depuis le 6 décembre 2026, le profil local, l'écran des amis, le code de connexion temporaire, l'export/import chiffré, le dossier de sauvegarde, la sauvegarde de carrière et la réinitialisation locale complète ont été ajoutés et contrôlés par des tests automatisés et des essais locaux sur un seul PC (preuves et limites : entrées 80 à 92 et 95 du [suivi](SUIVI_PHASES_RIXE.md)). Les connexions entre deux machines, la restauration sur un autre appareil, et les règles de progression en vraie partie ne sont pas vérifiés. L'ancien code EOS est retiré du code source.
 
-**Ajouts récents sur la branche principale** (vérifiés sur un seul PC, inclus dans la build test.2) : tableau des scores avec Tab (PR #205), seconde carte originale `Lvl_RixeDepot`, qui n'est pas la carte par défaut (PR #206), correction des bots qui n'attaquaient plus (PR #204), six préréglages graphiques et leur écran dans le menu (PR #210 à #216). Détails et limites : entrées 93 à 103 du [suivi](SUIVI_PHASES_RIXE.md).
+**Ajouts depuis la build test.2, inclus dans la build test.3** (vérifiés sur un seul PC) : rapport de bogue local (PR #248), XP et niveaux (PR #267), modération graduée (PR #268), sons au choix (PR #269), réglages graphiques sur une page (PR #270 et #272), choix de la carte (PR #274), réticule (PR #275), image d'écran de chargement (PR #276). Détails et limites : [suivi](SUIVI_PHASES_RIXE.md).
 
 Consulter la [feuille de route](ROADMAP.md) pour l'ordre des phases et le [suivi vérifiable](SUIVI_PHASES_RIXE.md) pour les tests, les preuves et les blocages.
 
