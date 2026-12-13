@@ -7,7 +7,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-from audit_pak_provenance import audit, listed_packages, main, manifest_entries
+from audit_pak_provenance import audit, listed_iostore_packages, listed_packages, main, manifest_entries
 
 DATA = {
     "schema_version": 1, "asset_count": 2, "assets": [
@@ -92,6 +92,15 @@ class AuditPakTest(unittest.TestCase):
             result = json.loads(out.getvalue())
             self.assertEqual(result["archive_inventory"]["missing_notices"], [])
             self.assertEqual(result["archive_inventory"]["iostore_files"], ["fps/Content/Paks/fps-Windows.utoc"])
+
+    def test_iostore_positive_findings(self):
+        packages = listed_iostore_packages(
+            "fps-Windows 2aea669b6d505f3300000001 ExportBundleData ../../../fps/Content/Materials/Pending.uasset\n"
+            "fps-Windows f2877ffee9dc43c200000009 ShaderCode -\n"
+        )
+        self.assertEqual(audit(manifest_entries(DATA), packages)["blocked"], ["Content/Materials/Pending.uasset"])
+        with self.assertRaisesRegex(ValueError, "no recognizable"):
+            listed_iostore_packages("failed to open directory index")
 
 
 if __name__ == "__main__":

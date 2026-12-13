@@ -94,6 +94,23 @@ def audit(entries: dict[str, tuple[str, str]], packages: set[str]) -> dict:
     }
 
 
+def listed_iostore_packages(text: str) -> set[str]:
+    """Collect named package paths from retoc list --path output (positive findings only)."""
+    entries = set()
+    seen = False
+    for line in text.splitlines():
+        fields = line.split(maxsplit=3)
+        if len(fields) != 4 or re.fullmatch(r"[a-fA-F0-9]{24}", fields[1]) is None:
+            continue
+        seen = True
+        key = content_key(fields[3])
+        if key is not None:
+            entries.add(key)
+    if not seen:
+        raise ValueError("no recognizable retoc directory rows")
+    return entries
+
+
 def archive_inventory(path: Path) -> dict:
     with zipfile.ZipFile(path) as archive:
         paths = {i.filename.replace("\\", "/") for i in archive.infolist()
@@ -112,9 +129,11 @@ def main() -> int:
     parser.add_argument("--archive", type=Path, help="Optional Windows ZIP for outer inventory and IoStore detection")
     parser.add_argument("--pak-list", type=Path, action="append", default=[],
                         help="Output of UnrealPak -List; pass once per .pak")
+    parser.add_argument("--iostore-list", type=Path, action="append", default=[],
+                        help="Output of retoc list --path; detects matches but cannot clear an IoStore package")
     args = parser.parse_args()
-    if not args.archive and not args.pak_list:
-        parser.error("provide --archive, --pak-list, or both")
+    if not args.archive and not args.pak_list and not args.iostore_list:
+        parser.error("provide --archive, --pak-list, or --iostore-list")
     try:
         archive = archive_inventory(args.archive) if args.archive else None
         entries = manifest_entries(json.loads(args.manifest.read_text(encoding="utf-8-sig")))
@@ -126,19 +145,21 @@ def main() -> int:
             if not any(ENTRY.fullmatch(line.split("Display:", 1)[-1].strip()) for line in text.splitlines()):
                 raise ValueError(f"{path.name}: no recognizable UnrealPak entries")
             packages.update(listed_packages(text))
-        if args.pak_list and not packages and not (archive and archive["iostore_files"]):
+        for path in args.iostore_list:
+            packages.update(listed_iostore_packages(path.read_text(encoding="utf-8-sig")))
+        if (args.pak_list or args.iostore_list) and not packages and not (archive and archive["iostore_files"]):
             raise ValueError("no recognizable FRAYSHIFT project packages in the supplied lists")
     except (OSError, ValueError, zipfile.BadZipFile) as exc:
         print(f"INCONCLUSIVE: {exc}", file=sys.stderr)
         return 2
     report = audit(entries, packages)
-    report["scope"] = "supplied UnrealPak lists only"
+    report["scope"] = "supplied listings only; IoStore paths are positive evidence, not clearance"
     if archive is not None:
         report["archive_inventory"] = archive
     print(json.dumps(report, indent=2))
     if report["blocked"] or (archive and archive["missing_notices"]):
         return 1
-    if not packages or report["unlisted"] or (archive and archive["iostore_files"]):
+    if not packages or report["unlisted"] or args.iostore_list or (archive and archive["iostore_files"]):
         return 2
     return 0
 
