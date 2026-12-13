@@ -2848,7 +2848,7 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 - Spec 88, sections 88.1 and 88.2. Graphics page: "Couleurs d'équipe" (added from C++, no asset change): official colours, palettes for deuteranopia, protanopia and tritanopia, or two custom hues, with a preview over three backgrounds. Local only: no network or rules change.
 - Custom pairs are checked (CIELAB distance between both colours and against dark, middle and light greys, Machado 2009 simulation). Refused pairs keep the official colours; weak ones show a warning. The thresholds are provisional.
-- `Tools/verify.ps1`: not run yet; the code has not been compiled.
+- `Tools/verify.ps1` (code `529ba41`, UE 5.8.4, one PC): editor and game builds OK, Automation `RIXE` 47/47, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
 - Not done: paint mode (88.3), tracers, radar or map, spectator view; palettes not tried on the maps with a colour-blindness simulation (88.4). Not verified: on-screen look, gamepad navigation, two machines, packaged build.
 
 ## 155. Loading-screen background chosen by the player (13 December 2026, spec 72)
