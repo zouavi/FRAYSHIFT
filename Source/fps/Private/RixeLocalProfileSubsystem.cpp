@@ -28,6 +28,7 @@
 #include "RixeCrosshair.h"
 #include "RixeSafetySubsystem.h"
 #include "RixeGraphicsPresets.h"
+#include "RixeLoadingScreenSubsystem.h"
 #include "RixeTeamColours.h"
 
 namespace
@@ -1481,6 +1482,10 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 			if (URixeTeamColoursSubsystem* Colours = GI->GetSubsystem<URixeTeamColoursSubsystem>())
 			{
 				Colours->ReloadPrefs();
+			}
+			if (URixeLoadingScreenSubsystem* Loading = GI->GetSubsystem<URixeLoadingScreenSubsystem>())
+			{
+				Loading->Refresh();	// the player's image was deleted with Saved/RixeLocal
 			}
 			for (ULocalPlayer* LP : GI->GetLocalPlayers())
 			{

@@ -48,6 +48,12 @@ private:
 	void OpenColours();
 
 	UFUNCTION()
+	void OpenCrosshair();
+
+	UFUNCTION()
+	void OpenLoadingScreen();
+
+	UFUNCTION()
 	void ChooseArena();
 
 	UFUNCTION()

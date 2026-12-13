@@ -2836,9 +2836,34 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 - `Tools/verify.ps1` (code `75b08b5`): editor and game builds OK, Automation `RIXE` 43/43, CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load.
 - Not verified: two machines, packaged build, the look of the row on screen.
 
+## 153. Crosshair settings screen (13 December 2026, issue 264)
+
+- Scope: owner request "build the missing interfaces"; spec section 21, issue 264.
+- « Réticule » button at the end of the graphics page (added from C++ by `URixeMenuButtonsSubsystem`) opens `SRixeCrosshairPanel`: live preview drawn by the in-game paint function, every existing setting, presets, 3 profiles, reset; Escape or gamepad B closes. No new setting, no asset change.
+- Review fixes (`c47976f`): mouse, double-click and keys stay inside the screen, gamepad focus starts on the first control, preview clipped.
+- `Tools/verify.ps1` (code `c47976f`, UE 5.8, one PC): editor and game builds OK, Automation `RIXE` 43/43, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- Not verified: on-screen look, mouse and gamepad navigation, packaged build.
+
 ## 154. Ally and enemy colours chosen by the player (13 December 2026, issue 263)
 
 - Spec 88, sections 88.1 and 88.2. Graphics page: "Couleurs d'équipe" (added from C++, no asset change): official colours, palettes for deuteranopia, protanopia and tritanopia, or two custom hues, with a preview over three backgrounds. Local only: no network or rules change.
 - Custom pairs are checked (CIELAB distance between both colours and against dark, middle and light greys, Machado 2009 simulation). Refused pairs keep the official colours; weak ones show a warning. The thresholds are provisional.
 - `Tools/verify.ps1`: not run yet; the code has not been compiled.
 - Not done: paint mode (88.3), tracers, radar or map, spectator view; palettes not tried on the maps with a colour-blindness simulation (88.4). Not verified: on-screen look, gamepad navigation, two machines, packaged build.
+
+## 155. Loading-screen background chosen by the player (13 December 2026, spec 72)
+
+- Scope: owner request "build the missing interfaces"; spec section 72.
+- « Écran de chargement » button on the graphics page opens the panel: choose a PNG or JPEG, preview, veil, zoom, pan, confirm/cancel/remove. Stored under Saved/RixeLocal/, never sent; « Tout effacer » removes it. Shown by MoviePlayer on map loads and by a widget during seamless travel. Limits 20 MiB, 64 to 8192 px, no WebP.
+- Tools/verify.ps1 (code 19076d3, same Source tree as the verified 185e25f, one PC, UE 5.8): fpsEditor and fps builds succeeded, Automation RIXE 46/46 success, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- Not verified: on-screen look, actual display during loading, mouse/gamepad navigation, packaged build. Also not verified: that a hosted match keeps running while the file dialog is open. EXIF orientation is not handled.
+
+## 156. Test build 0.1.0-test.3 published (13 December 2026)
+
+**Commit:** main `5471f1d`. **Procedure:** `Tools/release/make_release.ps1` on one PC, output `pub-5471f1d`.
+
+**Results:** packaging successful; private-file check passed; clean start on both maps passed; packaged listen/restart test passed (all flags true, 2 travels, one-PC loopback). `FRAYSHIFT-test-5471f1d-win64.zip`, 434,274,234 bytes, SHA-256 `c98a4df94694679799481615e23a67bec528ac3ff80efbe5a620b2fc7782aa63`. Compared with the test.2 archive: 49 to 48 files, the only removal is the legacy `EOSSDK-Win64-Shipping.dll` (PR #271), nothing added.
+
+**Publication:** pre-release https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.3 (both assets listed with `gh release view`, archive digest matches the local file, download link answers 200). README and website updated (PR #277); the live website shows test.3.
+
+**Not verified:** play between two PCs or over the Internet; a player has not tried the new screens with a mouse; sounds not judged by ear. **Open:** `Tools/release/PLAYER_NOTICE.txt` still mentions Epic Online Services SDK runtime files although no EOS DLL ships.
