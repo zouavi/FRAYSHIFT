@@ -67,7 +67,7 @@ For changes touching `Source/`, `Content/` or `Config/`, follow the Unreal build
 - Never apply PolyForm Noncommercial or CC BY-NC to Unreal Engine, Epic Examples, Fab assets, plugins or other third-party content.
 - Fab source files under the Fab Standard licence must stay in the ignored local folders described in `.gitignore`. CC BY material needs its required attribution and licence record.
 - Check every new or changed Unreal package against the provenance manifest and the documented licence workflow.
-- Never commit EOS credentials, API tokens, private keys or local MCP settings. Use `Tools/eos_secrets.example.json` only as a blank template; keep real values in ignored local files or environment variables.
+- Never commit credentials, API tokens, private keys or local MCP settings. The game needs none: keep any local value in ignored files or environment variables.
 - The website (spec 83) lives in `website/` and is served from the `gh-pages` branch. After merging a change to it, and once the owner has read it, publish with `git push origin "$(git commit-tree origin/main:website -p origin/gh-pages -m "site: publish")":refs/heads/gh-pages`.
 - The game has no paid skins, paid cosmetics, paid DLC, packs, premium currency or paid gameplay advantages.
 

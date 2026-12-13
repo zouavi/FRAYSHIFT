@@ -1,4 +1,4 @@
-// RIXE phase 3 (community safety): player state that carries the EOS product user id.
+// RIXE player state: scoreboard counters, team and cleaned player names.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -6,10 +6,8 @@
 #include "RixePlayerState.generated.h"
 
 /**
- * Replicates each player's EOS product user id so other players can report or block a stable identity
- * instead of a display name. The owning client sends its id together with its EOS Connect ID token; the
- * host accepts the id only after EOS verifies the token, and never for an id another player already holds.
- * The id is not secret but must never be shown in the UI; the token is never replicated or logged.
+ * Replicates the scoreboard and team of each player. The server also cleans and rate-limits player names.
+ * No online account identity is carried (decision of 6 December 2026: no third-party online service).
  */
 UCLASS()
 class FPS_API ARixePlayerState : public APlayerState
@@ -41,20 +39,11 @@ public:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerRixeModeratorKick(const FString& TargetName);
 
-	/** Empty in LAN/direct mode (no EOS login). */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|EOS")
-	FString RixeProductUserId;
-
-	UFUNCTION(Server, Reliable, WithValidation)
-	void ServerSetProductUserId(const FString& Id, const FString& IdToken);
-
-	static bool IsValidProductUserId(const FString& Id);
-
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/**
-	 * Seamless match restart (same connection, new controller and player state): keeps the verified id and takes
-	 * the replaced controller out of the team count.
+	 * Seamless match restart (same connection, new controller and player state): takes the replaced controller
+	 * out of the team count.
 	 */
 	virtual void CopyProperties(APlayerState* PlayerState) override;
 
@@ -64,22 +53,11 @@ public:
 	/** No spaces, control or formatting characters, ':' or the chat line marker; at most 20 characters. */
 	static FString CleanPlayerName(const FString& In);
 
-	/** Called on the owning client (by URixeSafetySubsystem's periodic check): sends the local id if it changed. */
-	void PushProductUserId(const FString& LocalId, const FString& IdToken);
-
 private:
-	bool IsIdHeldByOtherPlayer(const FString& Id) const;
 	bool IsNameHeldByOtherPlayer(const FString& Name) const;
 	/** Server: times of the recent name changes. */
 	TArray<double> RenameTimes;
 	int32 RefusedRenames = 0;
 	/** Server: at most one /kick request a second from this player. */
 	double LastModeratorKickTime = -1.0;
-
-	/** Owning client: last id sent and how many times, so a rejected id is not resent every tick. */
-	FString LastSentId;
-	int32 SendCount = 0;
-	/** Server: a verification is in flight; further requests are ignored until it completes. */
-	bool bVerifyPending = false;
-	int32 VerifyRequests = 0;
 };

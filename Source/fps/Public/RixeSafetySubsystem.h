@@ -1,4 +1,4 @@
-// RIXE phase 3 item 6 (minimal community safety): local block list and player reports.
+// RIXE phase 3 item 6 (minimal community safety): local block list.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -9,12 +9,12 @@
 class APlayerState;
 
 /**
- * Client-side safety tools (spec sections 12 phase 3 item 6 and 17.2):
- * - Block: hides a player's chat lines and mutes their voice locally. The list is saved on this PC
- *   (Saved/RixeSafety/Blocked.txt, display name and EOS product user id when known) and nothing is sent.
- * - Report: one of five categories plus up to 200 characters of context, sent to EOS Player Reports
- *   when both players have an EOS identity. Rate-limited on the client. No sanction is applied by the game.
- * Chat commands: /block name, /unblock name, /blocks, /report name category [context].
+ * Client-side safety tools (spec 17.2 as limited by the zero-data decision of 6 December 2026):
+ * - Block: hides a player's chat lines and mutes their voice on this PC only. The list is saved on this PC
+ *   (Saved/RixeSafety/Blocked.txt, display names) and nothing is sent. A blocked player who changes name
+ *   stays blocked until they leave.
+ * - There is no central report service. Community server operators moderate their own servers.
+ * Chat commands: /block name, /unblock name, /blocks.
  */
 UCLASS()
 class FPS_API URixeSafetySubsystem : public UGameInstanceSubsystem
@@ -41,30 +41,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|Safety")
 	TArray<FString> GetBlockedNames() const;
 
-	/** True when PS matches a block entry: by verified EOS id when both sides have one, otherwise by display name. */
+	/** True when PS is a blocked player: by display name, or seen under a blocked name earlier in this session. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|Safety")
 	bool IsPlayerStateBlocked(const APlayerState* PS) const;
-
-	/** True when an entry of the local block list holds this EOS product user id (used by private codes). */
-	bool IsProductUserIdBlocked(const FString& ProductUserId) const;
-
-	/** Category: harcelement, triche, spam, inapproprie, sabotage (English names accepted too). */
-	UFUNCTION(BlueprintCallable, Category = "RIXE|Safety")
-	FString ReportPlayer(const FString& Name, const FString& Category, const FString& Context);
-
-	/** Internal: EOS report callback. */
-	void HandleReportResult(int32 ResultCode);
 
 	/** Reads the block list file again (empty when it is missing). Used after a full local data reset. */
 	void ReloadFromDisk() { Load(); }
 
 private:
-	struct FBlockEntry
-	{
-		FString Name;	// lower case
-		FString ProductUserId;
-	};
-
 	void Load();
 	void Save() const;
 	void Tick();
@@ -73,17 +57,15 @@ private:
 	/** Another (non-local, non-bot) player with this display name; null and bOutAmbiguous when several match. */
 	APlayerState* FindPlayer(const FString& Name, bool* bOutAmbiguous = nullptr) const;
 	APlayerState* LocalPlayerState() const;
-	bool IsLocalIdentity(const FString& Id) const;
-	static bool EntryMatches(const FBlockEntry& E, const APlayerState* PS);
 	static FString CleanName(const FString& Name);
 	FString FilePath() const;
 
-	TArray<FBlockEntry> Blocked;
-	TMap<FString, double> LastReportByTarget;
-	TArray<double> ReportTimes;
+	TArray<FString> Blocked;	// lower case
 	FTimerHandle TickHandle;
 	/** Unique net ids muted locally by this subsystem (string key -> id), so unblocking unmutes exactly them. */
 	TMap<FString, FUniqueNetIdRepl> VoiceMuted;
-	/** Current display names added to RixeMutedNames because their EOS id is blocked. */
-	TArray<FString> NamesAddedById;
+	/** Players seen under a blocked name, so a rename does not lift the block. */
+	TMap<TWeakObjectPtr<const APlayerState>, FString> SeenBlocked;
+	/** New display names of those players, added to RixeMutedNames. */
+	TArray<FString> RenamedNames;
 };

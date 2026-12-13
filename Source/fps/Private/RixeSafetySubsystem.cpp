@@ -1,7 +1,5 @@
-// RIXE phase 3 item 6 (minimal community safety): local block list and player reports.
+// RIXE phase 3 item 6 (minimal community safety): local block list.
 #include "RixeSafetySubsystem.h"
-#include "RixeOnlineSubsystem.h"
-#include "RixePlayerState.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeCrosshair.h"
 
@@ -14,52 +12,11 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "OnlineSubsystem.h"
-#include "OnlineSubsystemUtils.h"
-#include "IOnlineSubsystemEOS.h"
-#include "IEOSSDKManager.h"
 #include "TimerManager.h"
 #include "UObject/UnrealType.h"
 
-#include "eos_sdk.h"
-#include "eos_reports.h"
-
-DEFINE_LOG_CATEGORY_STATIC(LogRixeSafety, Log, All);
-
 namespace RixeSafety
 {
-	constexpr double TargetCooldown = 600.0;	// one report per target per 10 minutes
-	constexpr double WindowSeconds = 3600.0;	// at most 5 reports per hour
-	constexpr int32 MaxPerWindow = 5;
-	constexpr int32 MaxContext = 200;
-
-	using FWeakSub = TWeakObjectPtr<URixeSafetySubsystem>;
-
-	static void EOS_CALL OnReportSent(const EOS_Reports_SendPlayerBehaviorReportCompleteCallbackInfo* Data)
-	{
-		if (!EOS_EResult_IsOperationComplete(Data->ResultCode))
-		{
-			return;	// EOS calls again with the final result and the same ClientData
-		}
-		FWeakSub* Weak = static_cast<FWeakSub*>(Data->ClientData);
-		if (URixeSafetySubsystem* Sub = Weak->Get())
-		{
-			Sub->HandleReportResult(static_cast<int32>(Data->ResultCode));
-		}
-		delete Weak;
-	}
-
-	static bool ParseCategory(const FString& In, EOS_EPlayerReportsCategory& Out, FString& Canonical)
-	{
-		const FString C = In.ToLower();
-		if (C == TEXT("harcelement") || C == TEXT("harassment")) { Out = EOS_EPlayerReportsCategory::EOS_PRC_VerbalAbuse; Canonical = TEXT("harassment"); return true; }
-		if (C == TEXT("triche") || C == TEXT("cheating")) { Out = EOS_EPlayerReportsCategory::EOS_PRC_Cheating; Canonical = TEXT("cheating"); return true; }
-		if (C == TEXT("spam")) { Out = EOS_EPlayerReportsCategory::EOS_PRC_Spamming; Canonical = TEXT("spam"); return true; }
-		if (C == TEXT("inapproprie") || C == TEXT("inappropriate")) { Out = EOS_EPlayerReportsCategory::EOS_PRC_OffensiveProfile; Canonical = TEXT("inappropriate"); return true; }
-		if (C == TEXT("sabotage")) { Out = EOS_EPlayerReportsCategory::EOS_PRC_Other; Canonical = TEXT("sabotage"); return true; }
-		return false;
-	}
-
 	static FString Sanitize(const FString& In, int32 MaxLen)
 	{
 		FString Out;
@@ -111,27 +68,23 @@ void URixeSafetySubsystem::Load()
 	}
 	for (const FString& Line : Lines)
 	{
-		FString Name, Id;
-		if (!Line.Split(TEXT("\t"), &Name, &Id))
+		// Older builds wrote "name<TAB>id": only the name is kept.
+		FString Name, Rest;
+		if (!Line.Split(TEXT("\t"), &Name, &Rest))
 		{
 			Name = Line;
 		}
 		Name = CleanName(Name);
 		if (!Name.IsEmpty())
 		{
-			Blocked.Add({Name, ARixePlayerState::IsValidProductUserId(Id) ? Id : FString()});
+			Blocked.AddUnique(Name);
 		}
 	}
 }
 
 void URixeSafetySubsystem::Save() const
 {
-	TArray<FString> Lines;
-	for (const FBlockEntry& E : Blocked)
-	{
-		Lines.Add(E.Name + TEXT("\t") + E.ProductUserId);
-	}
-	FFileHelper::SaveStringArrayToFile(Lines, *FilePath());
+	FFileHelper::SaveStringArrayToFile(Blocked, *FilePath());
 }
 
 APlayerState* URixeSafetySubsystem::FindPlayer(const FString& Name, bool* bOutAmbiguous) const
@@ -175,54 +128,24 @@ APlayerState* URixeSafetySubsystem::LocalPlayerState() const
 	return PC ? PC->PlayerState : nullptr;
 }
 
-bool URixeSafetySubsystem::IsLocalIdentity(const FString& Id) const
+bool URixeSafetySubsystem::IsPlayerStateBlocked(const APlayerState* PS) const
 {
-	const URixeOnlineSubsystem* EOS = GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeOnlineSubsystem>() : nullptr;
-	return EOS && !Id.IsEmpty() && Id.Equals(EOS->GetProductUserId(), ESearchCase::IgnoreCase);
-}
-
-bool URixeSafetySubsystem::EntryMatches(const FBlockEntry& E, const APlayerState* PS)
-{
-	if (!PS || PS->IsABot())
+	if (!PS || PS->IsABot() || PS == LocalPlayerState())
 	{
 		return false;
 	}
-	// The verified EOS id wins over the display name when both sides have one.
-	const ARixePlayerState* R = Cast<ARixePlayerState>(PS);
-	if (!E.ProductUserId.IsEmpty() && R && !R->RixeProductUserId.IsEmpty())
-	{
-		return E.ProductUserId.Equals(R->RixeProductUserId, ESearchCase::IgnoreCase);
-	}
-	return E.Name == CleanName(PS->GetPlayerName());
-}
-
-bool URixeSafetySubsystem::IsPlayerStateBlocked(const APlayerState* PS) const
-{
-	return PS && PS != LocalPlayerState() && Blocked.ContainsByPredicate([PS](const FBlockEntry& E) { return EntryMatches(E, PS); });
-}
-
-bool URixeSafetySubsystem::IsProductUserIdBlocked(const FString& ProductUserId) const
-{
-	return !ProductUserId.IsEmpty() && Blocked.ContainsByPredicate([&ProductUserId](const FBlockEntry& E)
-	{
-		return !E.ProductUserId.IsEmpty() && E.ProductUserId.Equals(ProductUserId, ESearchCase::IgnoreCase);
-	});
+	const FString* Seen = SeenBlocked.Find(PS);
+	return Blocked.Contains(CleanName(PS->GetPlayerName())) || (Seen && Blocked.Contains(*Seen));
 }
 
 bool URixeSafetySubsystem::IsBlocked(const FString& Name) const
 {
-	const FString N = CleanName(Name);
-	return Blocked.ContainsByPredicate([&N](const FBlockEntry& E) { return E.Name == N; });
+	return Blocked.Contains(CleanName(Name));
 }
 
 TArray<FString> URixeSafetySubsystem::GetBlockedNames() const
 {
-	TArray<FString> Names;
-	for (const FBlockEntry& E : Blocked)
-	{
-		Names.Add(E.Name);
-	}
-	return Names;
+	return Blocked;
 }
 
 FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
@@ -238,23 +161,8 @@ FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
 		return TEXT("Blocage : impossible de se bloquer soi-meme.");
 	}
 	bool bAmbiguous = false;
-	FString Id;
-	if (const ARixePlayerState* PS = Cast<ARixePlayerState>(FindPlayer(N, &bAmbiguous)))
-	{
-		Id = PS->RixeProductUserId;
-	}
-	if (IsLocalIdentity(Id))
-	{
-		return TEXT("Blocage : impossible de se bloquer soi-meme.");
-	}
-	if (FBlockEntry* E = Blocked.FindByPredicate([&N](const FBlockEntry& X) { return X.Name == N; }))
-	{
-		if (!Id.IsEmpty()) { E->ProductUserId = Id; }
-	}
-	else
-	{
-		Blocked.Add({N, Id});
-	}
+	FindPlayer(N, &bAmbiguous);
+	Blocked.AddUnique(N);
 	Save();
 	SyncMutedNames();
 	ApplyVoiceMutes();
@@ -266,7 +174,7 @@ FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
 FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
 {
 	const FString N = CleanName(Name);
-	const int32 Removed = Blocked.RemoveAll([&N](const FBlockEntry& E) { return E.Name == N; });
+	const int32 Removed = Blocked.Remove(N);
 	Save();
 	if (Removed == 0)
 	{
@@ -281,14 +189,14 @@ FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
 			{
 				TArray<FString>* Arr = Prop->ContainerPtrToValuePtr<TArray<FString>>(GI);
 				Arr->Remove(N);
-				for (const FString& Extra : NamesAddedById)
+				for (const FString& Extra : RenamedNames)
 				{
 					Arr->Remove(Extra);
 				}
 			}
 		}
 	}
-	NamesAddedById.Reset();
+	RenamedNames.Reset();
 	SyncMutedNames();
 	ApplyVoiceMutes();
 	return FString::Printf(TEXT("Joueur debloque : %s."), *N);
@@ -304,26 +212,32 @@ void URixeSafetySubsystem::SyncMutedNames()
 		return;
 	}
 	TArray<FString>* Arr = Prop->ContainerPtrToValuePtr<TArray<FString>>(GI);
-	for (const FBlockEntry& E : Blocked)
+	for (const FString& Name : Blocked)
 	{
-		Arr->AddUnique(E.Name);
+		Arr->AddUnique(Name);
 	}
-	// A blocked player who changed display name is still matched by EOS id: hide the new name too.
+	// A blocked player who changes display name is still recognised: hide the new name too.
 	const UWorld* World = GI->GetWorld();
 	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
-	if (GS)
+	if (!GS)
 	{
-		for (const APlayerState* PS : GS->PlayerArray)
+		return;
+	}
+	for (const APlayerState* PS : GS->PlayerArray)
+	{
+		if (!PS || !IsPlayerStateBlocked(PS))
 		{
-			if (IsPlayerStateBlocked(PS))
-			{
-				const FString Current = CleanName(PS->GetPlayerName());
-				if (!Current.IsEmpty() && !Arr->Contains(Current))
-				{
-					Arr->Add(Current);
-					NamesAddedById.AddUnique(Current);
-				}
-			}
+			continue;
+		}
+		const FString Current = CleanName(PS->GetPlayerName());
+		if (Blocked.Contains(Current))
+		{
+			SeenBlocked.Add(PS, Current);
+		}
+		else if (!Current.IsEmpty() && !Arr->Contains(Current))
+		{
+			Arr->Add(Current);
+			RenamedNames.AddUnique(Current);
 		}
 	}
 }
@@ -368,108 +282,6 @@ void URixeSafetySubsystem::Tick()
 {
 	SyncMutedNames();
 	ApplyVoiceMutes();
-
-	// Publish the local EOS identity on our own player state so others can report or block it reliably.
-	UGameInstance* GI = GetGameInstance();
-	URixeOnlineSubsystem* EOS = GI ? GI->GetSubsystem<URixeOnlineSubsystem>() : nullptr;
-	APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
-	if (EOS && EOS->IsLoggedIn() && PC)
-	{
-		ARixePlayerState* PS = PC->GetPlayerState<ARixePlayerState>();
-		if (PS && PS->RixeProductUserId != EOS->GetProductUserId())
-		{
-			PS->PushProductUserId(EOS->GetProductUserId(), EOS->CopyIdToken());
-		}
-	}
-}
-
-FString URixeSafetySubsystem::ReportPlayer(const FString& Name, const FString& Category, const FString& Context)
-{
-	EOS_EPlayerReportsCategory EosCategory;
-	FString Canonical;
-	if (!RixeSafety::ParseCategory(Category, EosCategory, Canonical))
-	{
-		return TEXT("Signalement : categorie inconnue. Choix : harcelement, triche, spam, inapproprie, sabotage.");
-	}
-	UGameInstance* GI = GetGameInstance();
-	APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
-	bool bAmbiguous = false;
-	const ARixePlayerState* Target = Cast<ARixePlayerState>(FindPlayer(Name, &bAmbiguous));
-	if (bAmbiguous)
-	{
-		return TEXT("Signalement : plusieurs joueurs portent ce nom ; signalement non envoye pour eviter une erreur de cible.");
-	}
-	if (!Target)
-	{
-		const APlayerState* LocalPS = LocalPlayerState();
-		if (LocalPS && CleanName(LocalPS->GetPlayerName()) == CleanName(Name))
-		{
-			return TEXT("Signalement : impossible de se signaler soi-meme.");
-		}
-		return FString::Printf(TEXT("Signalement : aucun joueur nomme %s dans cette partie."), *CleanName(Name));
-	}
-	URixeOnlineSubsystem* EOS = GI ? GI->GetSubsystem<URixeOnlineSubsystem>() : nullptr;
-	if ((PC && Target == PC->PlayerState) || IsLocalIdentity(Target->RixeProductUserId))
-	{
-		return TEXT("Signalement : impossible de se signaler soi-meme.");
-	}
-
-	const double Now = FPlatformTime::Seconds();
-	ReportTimes.RemoveAll([Now](double T) { return Now - T > RixeSafety::WindowSeconds; });
-	const FString Key = Target->RixeProductUserId.IsEmpty() ? CleanName(Name) : Target->RixeProductUserId;
-	if (const double* Last = LastReportByTarget.Find(Key); Last && Now - *Last < RixeSafety::TargetCooldown)
-	{
-		return TEXT("Signalement deja envoye pour ce joueur recemment.");
-	}
-	if (ReportTimes.Num() >= RixeSafety::MaxPerWindow)
-	{
-		return TEXT("Trop de signalements en peu de temps : reessaie plus tard.");
-	}
-
-	if (!EOS || !EOS->IsLoggedIn() || !ARixePlayerState::IsValidProductUserId(Target->RixeProductUserId))
-	{
-		return TEXT("Signalement non envoye : il faut que les deux joueurs soient connectes a EOS (mode LAN sans service de signalement).");
-	}
-
-	EOS_HReports Reports = nullptr;
-	if (IOnlineSubsystem* OSS = Online::GetSubsystem(GI->GetWorld(), FName(TEXT("EOS"))))
-	{
-		IEOSPlatformHandlePtr Platform = static_cast<IOnlineSubsystemEOS*>(OSS)->GetEOSPlatformHandle();
-		if (Platform.IsValid())
-		{
-			const EOS_HPlatform PlatformHandle = *Platform;
-			Reports = PlatformHandle ? EOS_Platform_GetReportsInterface(PlatformHandle) : nullptr;
-		}
-	}
-	if (!Reports)
-	{
-		return TEXT("Signalement non envoye : service EOS indisponible.");
-	}
-
-	const FString Message = FString::Printf(TEXT("[%s] %s"), *Canonical, *RixeSafety::Sanitize(Context, RixeSafety::MaxContext));
-	const FTCHARToUTF8 Reporter(*EOS->GetProductUserId());
-	const FTCHARToUTF8 Reported(*Target->RixeProductUserId);
-	const FTCHARToUTF8 MessageUtf8(*Message);
-
-	EOS_Reports_SendPlayerBehaviorReportOptions Options = {};
-	Options.ApiVersion = EOS_REPORTS_SENDPLAYERBEHAVIORREPORT_API_LATEST;
-	Options.ReporterUserId = EOS_ProductUserId_FromString(Reporter.Get());
-	Options.ReportedUserId = EOS_ProductUserId_FromString(Reported.Get());
-	Options.Category = EosCategory;
-	Options.Message = MessageUtf8.Get();
-	Options.Context = nullptr;
-	EOS_Reports_SendPlayerBehaviorReport(Reports, &Options, new RixeSafety::FWeakSub(this), &RixeSafety::OnReportSent);
-
-	LastReportByTarget.Add(Key, Now);
-	ReportTimes.Add(Now);
-	UE_LOG(LogRixeSafety, Log, TEXT("Report sent to EOS: category=%s, context length=%d."), *Canonical, Message.Len());
-	return FString::Printf(TEXT("Signalement envoye (%s). Merci, il sera examine ; aucune sanction automatique."), *Canonical);
-}
-
-void URixeSafetySubsystem::HandleReportResult(int32 ResultCode)
-{
-	const EOS_EResult Result = static_cast<EOS_EResult>(ResultCode);
-	UE_LOG(LogRixeSafety, Log, TEXT("EOS report result: %s"), UTF8_TO_TCHAR(EOS_EResult_ToString(Result)));
 }
 
 bool URixeSafetySubsystem::HandleChatCommand(const FString& Msg, FString& OutNote)
@@ -525,17 +337,7 @@ bool URixeSafetySubsystem::HandleChatCommand(const FString& Msg, FString& OutNot
 	}
 	if (Cmd == TEXT("/report"))
 	{
-		if (Parts.Num() < 3)
-		{
-			OutNote = TEXT("Usage : /report nom categorie [contexte]. Categories : harcelement, triche, spam, inapproprie, sabotage.");
-			return true;
-		}
-		FString Context;
-		for (int32 i = 3; i < Parts.Num(); ++i)
-		{
-			Context += (i > 3 ? TEXT(" ") : TEXT("")) + Parts[i];
-		}
-		OutNote = ReportPlayer(Parts[1], Parts[2], Context);
+		OutNote = TEXT("Il n'y a pas de service de signalement. Bloquez le joueur (/block nom) ; sur un serveur communautaire, contactez son administrateur.");
 		return true;
 	}
 	return false;
