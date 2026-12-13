@@ -2835,3 +2835,10 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 - Loopback host + client on one PC (`-game`, UE 5.8, code of this branch), host started through the menu buttons by a temporary command removed before commit: for each of Depot and Arena, the host listened and the client joined, loaded the same map and had a Blueprint pawn (`BP_...`) in both.
 - `Tools/verify.ps1` (code `75b08b5`): editor and game builds OK, Automation `RIXE` 43/43, CompileAllBlueprints 0 errors / 0 warnings / 0 failed to load.
 - Not verified: two machines, packaged build, the look of the row on screen.
+
+## 154. Ally and enemy colours chosen by the player (13 December 2026, issue 263)
+
+- Spec 88, sections 88.1 and 88.2. Graphics page: "Couleurs d'équipe" (added from C++, no asset change): official colours, palettes for deuteranopia, protanopia and tritanopia, or two custom hues, with a preview over three backgrounds. Local only: no network or rules change.
+- Custom pairs are checked (CIELAB distance between both colours and against dark, middle and light greys, Machado 2009 simulation). Refused pairs keep the official colours; weak ones show a warning. The thresholds are provisional.
+- `Tools/verify.ps1`: not run yet; the code has not been compiled.
+- Not done: paint mode (88.3), tracers, radar or map, spectator view; palettes not tried on the maps with a colour-blindness simulation (88.4). Not verified: on-screen look, gamepad navigation, two machines, packaged build.

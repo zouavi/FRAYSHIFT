@@ -1,0 +1,113 @@
+// RIXE ally and enemy colours (spec 88): a personal choice saved on this PC only. It changes what this player sees,
+// never the rules, the server or what others see.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "Engine/EngineBaseTypes.h"
+#include "GameFramework/SaveGame.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "RixeTeamColours.generated.h"
+
+class UMaterialInstanceDynamic;
+class SRixeTeamColourPanel;
+
+/** Official red/blue, one palette per main type of colour blindness, or the player's own two hues. */
+enum class ERixeColourPreset : uint8 { Official, Deuteranopia, Protanopia, Tritanopia, Custom, Count };
+
+UCLASS()
+class FPS_API URixeColourPrefs : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	static const TCHAR* const SlotName;
+
+	UPROPERTY()
+	uint8 Preset = 0;
+
+	/** Custom choice: hues in degrees. Saturation and brightness are fixed, so a colour is never dimmed or glowing. */
+	UPROPERTY()
+	float AllyHue = 220.f;
+
+	UPROPERTY()
+	float EnemyHue = 30.f;
+
+	/** Brings every value back into range (a save file can be edited by hand). */
+	void Sanitize();
+
+	ERixeColourPreset GetPreset() const { return static_cast<ERixeColourPreset>(Preset); }
+};
+
+namespace RixeColours
+{
+	struct FPair
+	{
+		FLinearColor Ally;
+		FLinearColor Enemy;
+	};
+
+	enum class EVerdict : uint8 { Ok, Warning, Refused };
+
+	/** The official team colours ("Paint Tint"): 0 red, 1 blue. */
+	FPS_API FLinearColor Official(int32 Team);
+
+	FPS_API FPair PresetPair(ERixeColourPreset Preset);
+	FPS_API FLinearColor HueColour(float Hue);
+	FPS_API FPair PairOf(const URixeColourPrefs& Prefs);
+
+	/**
+	 * Contrast check (spec 88.2): refused when the two colours are too close, or when the enemy would stand out from
+	 * the backgrounds less than the official red does; warned when they get close under a colour blindness.
+	 */
+	FPS_API EVerdict Check(const FPair& Pair);
+
+	/** Colour of a team as seen by a player of ViewerTeam: ally or enemy. */
+	FPS_API FLinearColor ForTeam(const FPair& Pair, int32 Team, int32 ViewerTeam);
+
+	/** For C++ interface elements: the player's colour for a team, or Default while the official colours are on. */
+	FPS_API FLinearColor InterfaceColour(const UObject* WorldContext, int32 Team, const FLinearColor& Default);
+}
+
+/** Loads the choice and applies it, on this PC only, to the characters and health bars this player sees. */
+UCLASS()
+class FPS_API URixeTeamColoursSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	URixeColourPrefs* GetPrefs();
+	void SavePrefs();
+	void ResetPrefs();
+	/** Reads the save again (after an import). */
+	void ReloadPrefs();
+
+	/** False while the official colours are on, including when a saved custom choice is refused. */
+	bool GetActivePair(RixeColours::FPair& Out);
+
+	void OpenPanel();
+	void ClosePanel();
+
+private:
+	void HandlePostActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds);
+	void Apply(UWorld* World, const RixeColours::FPair& Pair);
+	void Restore(UWorld* World);
+
+	UPROPERTY()
+	TObjectPtr<URixeColourPrefs> Prefs;
+
+	struct FTint
+	{
+		FLinearColor Original;
+		FLinearColor Set;
+	};
+	TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FTint> Tints;
+	bool bApplied = false;
+
+	TSharedPtr<SRixeTeamColourPanel> Panel;
+	FDelegateHandle TickHandle;
+};

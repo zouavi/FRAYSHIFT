@@ -1,6 +1,7 @@
 #include "RixeMenuButtons.h"
 #include "Kismet/GameplayStatics.h"
 #include "RixeAudio.h"
+#include "RixeTeamColours.h"
 
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Blueprint/UserWidget.h"
@@ -196,6 +197,15 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		Sounds->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenSounds);
 		RixeMenuButtons::Append(AudioPage, SoundRow, Cast<UVerticalBoxSlot>(VolumeRow->Slot));
 	}
+	// The team colour screen (spec 88) sits at the end of the graphics page.
+	if (UVerticalBox* GraphicsPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageGfx"))))
+	{
+		UHorizontalBox* ColourRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowColours"));
+		UButton* Colours = RixeMenuButtons::MakeButton(Tree, *ColourRow, TEXT("RixeBtnColours"),
+			LOCTEXT("Colours", "Couleurs d'équipe"), *JoinButton, *JoinText);
+		Colours->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenColours);
+		RixeMenuButtons::Append(GraphicsPage, ColourRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+	}
 	return true;
 }
 
@@ -244,6 +254,14 @@ void URixeMenuButtonsSubsystem::OpenSounds()
 	if (URixeAudioSubsystem* Audio = GetGameInstance()->GetSubsystem<URixeAudioSubsystem>())
 	{
 		Audio->OpenSoundPanel();
+	}
+}
+
+void URixeMenuButtonsSubsystem::OpenColours()
+{
+	if (URixeTeamColoursSubsystem* Colours = GetGameInstance()->GetSubsystem<URixeTeamColoursSubsystem>())
+	{
+		Colours->OpenPanel();
 	}
 }
 
