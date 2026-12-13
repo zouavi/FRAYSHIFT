@@ -9,6 +9,7 @@ class UUserWidget;
 class UWidget;
 
 /**
+ * Map choice (Arena or Depot) for the hosted match, and
  * "Amis" and "Partie privée" buttons in the multiplayer section of the pause menu (WBP_RixeMenu).
  * Added from C++ when the menu is shown; they open the friends screen and the connection code screen.
  */
@@ -24,6 +25,13 @@ public:
 	/** True if the row was added. False for any other widget, or when the menu already has it. */
 	bool AddToMenu(UUserWidget* Menu);
 
+	/** Package name of the map the player chose to host. Kept until the game is closed. */
+	const FString& GetHostMap() const;
+
+	/** The node the menu's Host button gives to Open Level: the chosen map, Arena outside a game. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Menu", meta = (WorldContext = "WorldContext"))
+	static FName HostMapName(const UObject* WorldContext);
+
 private:
 	void HandleWidgetAdded(UWidget* Widget, ULocalPlayer* Player);
 
@@ -35,6 +43,18 @@ private:
 
 	UFUNCTION()
 	void OpenSounds();
+
+	UFUNCTION()
+	void ChooseArena();
+
+	UFUNCTION()
+	void ChooseDepot();
+
+	void ChooseMap(int32 Index);
+	void ShowChosenMap();
+
+	int32 HostMapIndex = 0;
+	TWeakObjectPtr<class UButton> MapButtons[2];
 
 	FDelegateHandle WidgetAddedHandle;
 };

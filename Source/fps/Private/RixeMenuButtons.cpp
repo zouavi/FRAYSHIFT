@@ -1,4 +1,5 @@
 #include "RixeMenuButtons.h"
+#include "Kismet/GameplayStatics.h"
 #include "RixeAudio.h"
 
 #include "Blueprint/GameViewportSubsystem.h"
@@ -19,6 +20,11 @@
 
 namespace RixeMenuButtons
 {
+	/** The two maps of PC 1.0, in the order of the buttons. Both are in MapsToCook (DefaultGame.ini). */
+	static const FString HostMaps[] = {
+		TEXT("/Game/Variant_Shooter/Lvl_ArenaShooter"),
+		TEXT("/Game/Rixe/Maps/Lvl_RixeDepot") };
+
 	/** The new widgets look and line up like the "join" row of the menu. */
 	static void CopySlot(UHorizontalBoxSlot* To, const UWidget* Like)
 	{
@@ -142,6 +148,40 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	{
 		RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
 	}
+	// The map choice sits just above the host button.
+	UWidget* HostRow = Tree.FindWidget(TEXT("BtnHost"));
+	while (HostRow && HostRow->GetParent() && HostRow->GetParent() != Page)
+	{
+		HostRow = HostRow->GetParent();
+	}
+	const int32 HostAt = HostRow ? Page->GetChildIndex(HostRow) : INDEX_NONE;
+	if (HostAt != INDEX_NONE)
+	{
+		UHorizontalBox* MapRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowMap"));
+		UTextBlock* MapLabel = RixeMenuButtons::MakeText(Tree, LOCTEXT("MapLabel", "Carte"), *JoinLabel);
+		MapLabel->SetMinDesiredWidth(JoinLabel->GetMinDesiredWidth());
+		RixeMenuButtons::CopySlot(MapRow->AddChildToHorizontalBox(MapLabel), JoinLabel);
+		MapButtons[0] = RixeMenuButtons::MakeButton(Tree, *MapRow, TEXT("RixeBtnMapArena"), LOCTEXT("Arena", "Arène"),
+			*JoinButton, *JoinText);
+		MapButtons[0]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ChooseArena);
+		MapButtons[1] = RixeMenuButtons::MakeButton(Tree, *MapRow, TEXT("RixeBtnMapDepot"), LOCTEXT("Depot", "Dépôt"),
+			*JoinButton, *JoinText);
+		MapButtons[1]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ChooseDepot);
+		ShowChosenMap();
+
+		TArray<TPair<UWidget*, const UVerticalBoxSlot*>> Below;
+		while (HostAt < Page->GetChildrenCount())
+		{
+			UWidget* Child = Page->GetChildAt(HostAt);
+			Below.Emplace(Child, Cast<UVerticalBoxSlot>(Child->Slot));
+			Page->RemoveChildAt(HostAt);
+		}
+		RixeMenuButtons::Append(Page, MapRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+		for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
+		{
+			RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
+		}
+	}
 	// The sound screen (spec 77 and 76) sits under the volume slider of the Audio tab.
 	UWidget* VolumeRow = Tree.FindWidget(TEXT("SldVol"));
 	while (VolumeRow && VolumeRow->GetParent() && !VolumeRow->GetParent()->IsA<UVerticalBox>())
@@ -157,6 +197,46 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		RixeMenuButtons::Append(AudioPage, SoundRow, Cast<UVerticalBoxSlot>(VolumeRow->Slot));
 	}
 	return true;
+}
+
+const FString& URixeMenuButtonsSubsystem::GetHostMap() const
+{
+	return RixeMenuButtons::HostMaps[HostMapIndex];
+}
+
+FName URixeMenuButtonsSubsystem::HostMapName(const UObject* WorldContext)
+{
+	const UGameInstance* Game = UGameplayStatics::GetGameInstance(WorldContext);
+	const URixeMenuButtonsSubsystem* Menu = Game ? Game->GetSubsystem<URixeMenuButtonsSubsystem>() : nullptr;
+	return FName(*(Menu ? Menu->GetHostMap() : RixeMenuButtons::HostMaps[0]));
+}
+
+void URixeMenuButtonsSubsystem::ChooseArena()
+{
+	ChooseMap(0);
+}
+
+void URixeMenuButtonsSubsystem::ChooseDepot()
+{
+	ChooseMap(1);
+}
+
+void URixeMenuButtonsSubsystem::ChooseMap(int32 Index)
+{
+	HostMapIndex = Index;
+	ShowChosenMap();
+}
+
+void URixeMenuButtonsSubsystem::ShowChosenMap()
+{
+	for (int32 i = 0; i < UE_ARRAY_COUNT(MapButtons); ++i)
+	{
+		if (UButton* Button = MapButtons[i].Get())
+		{
+			// The other map is dimmed.
+			Button->SetRenderOpacity(i == HostMapIndex ? 1.f : 0.45f);
+		}
+	}
 }
 
 void URixeMenuButtonsSubsystem::OpenSounds()
