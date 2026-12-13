@@ -1,6 +1,6 @@
 # PC completion plan — working directive
 
-**As of 12 December 2026.** This orders already-approved work. It adds no feature and changes no scope:
+**Evidence updated 13 December 2026.** The 12 December work order and approved scope are unchanged:
 [spec/012](../spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md) and the owner decision records stay authoritative.
 Evidence lives in [SUIVI_PHASES_RIXE.md](../SUIVI_PHASES_RIXE.md). Open work is tracked in the
 [GitHub milestones](https://github.com/zouavi/FRAYSHIFT/milestones).
@@ -13,10 +13,10 @@ For the Phase 2 graphics measurements, use the [Windows performance validation p
 
 | Phase | Exists today (checked on one PC) | Missing before it can be validated |
 |---|---|---|
-| 2 Combat and network | Server-side combat fixes, bots, sprint, slide, mantle, doors | Test on two physical PCs and two networks; performance within the provisional budgets |
-| 3 Local identity and connection | Profile, friends, connection code, pseudonym | Two-PC validation; removal of the legacy EOS code |
+| 2 Combat and network | Server-side combat fixes, bots, movement, doors; packaged listen/restart checked on both maps over one-PC loopback ([#280](https://github.com/zouavi/FRAYSHIFT/pull/280)) | Test on two physical PCs and two networks; measure performance against the provisional budgets ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)) |
+| 3 Local identity and connection | Local profile, friends, connection code, pseudonym; legacy EOS integration removed ([#271](https://github.com/zouavi/FRAYSHIFT/pull/271)) | Validate direct code-based connections across two physical PCs and separate networks ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)) |
 | 4 Community hosting | Listen host, favourite servers, kick and ban, server target and guide | A built dedicated-server executable (needs a source-built engine); clients from several networks |
-| 5 Local progression | Versioned atomic saves, encrypted export, full reset, career stats | Restore on a second PC; XP and levels verified in a real match |
+| 5 Local progression | Versioned atomic saves, encrypted export, full reset, career stats, XP and levels ([#267](https://github.com/zouavi/FRAYSHIFT/pull/267)) | Restore on a second PC ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254)); verify XP and levels in a real match ([#255](https://github.com/zouavi/FRAYSHIFT/issues/255)) |
 | 6 Quality and alpha | Graphics presets, benchmark, packaged Development build | Shipping build on a clean machine; measurements on other hardware |
 | 7 Complete PC version | — | Owner-approved release scope; every retained feature finished and tested |
 
@@ -26,14 +26,12 @@ Only phases 0 and 1 are formally validated.
 
 One main item at a time (spec 12.1). Each item ends in a merged PR with evidence.
 
-1. **Land work in flight:** XP and levels, server moderation, chosen sounds and sound indicator, performance baseline.
-2. **Remove the legacy EOS code and configuration** (decision of 6 December, step 7). Tag a rollback point first.
-   Done when: no EOS module, plugin or config is left; editor and game targets build; automation tests and
-   `CompileAllBlueprints` pass; hosting and joining by code still work.
+1. **Work in flight has landed in source:** XP and levels, server moderation, chosen sounds and sound indicator, and the performance baseline tool. This is not a sign-off on real-match, two-PC or listening tests.
+2. **Legacy EOS removal landed** ([#271](https://github.com/zouavi/FRAYSHIFT/pull/271), rollback tag `eos-last`). The legacy EOS SDK DLL is absent from the test.3 ZIP. Direct code-based hosting still needs a two-physical-PC and separate-network check; one-PC loopback does not meet that requirement.
 3. **Performance:** find why the default preset lost frame time since 3 December and bring it within budget.
 4. **Second-machine evidence** with Windows Sandbox: join by code, match restart, disconnect and reconnect,
    encrypted restore on a clean system. This is partial evidence, not a substitute for two physical PCs.
-5. **Map choice in the menu** (Arena / Depot, owner request of 12 December).
+5. **Arena / Depot map choice has landed** ([#274](https://github.com/zouavi/FRAYSHIFT/pull/274)). Both remain in the approved PC scope. Menu hosting was checked over loopback on one PC, not between two separate PCs.
 6. **Shipping build** checked on a clean system, then a new pre-release when the changes are large.
 7. **Features of the PC 1.0 scope** (section 4): Gun Game, team colours, crosshair settings in the menu.
 
