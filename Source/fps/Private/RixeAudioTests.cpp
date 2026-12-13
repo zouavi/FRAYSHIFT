@@ -5,6 +5,8 @@
 #include "RixeAudio.h"
 #include "RixeAudioEvents.h"
 #include "RixeAudioSynth.h"
+#include "RixeSoundIndicator.h"
+#include "RixeSoundPrefs.h"
 
 #include "UObject/UnrealType.h"
 
@@ -200,6 +202,57 @@ bool FRixeAudioEventsTest::RunTest(const FString&)
 	T.ObserveHit(6, 7, 1, ERixeSound::ShotAR, E);
 	T.ObserveHit(6, 8, 1, ERixeSound::ShotShotgun, E);
 	TestTrue(TEXT("each weapon has its hit signature"), E.Num() == 2 && E[0].Pitch != E[1].Pitch);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeAudioPrefsTest, "RIXE.Audio.Choices",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRixeAudioPrefsTest::RunTest(const FString&)
+{
+	URixeSoundPrefs* P = NewObject<URixeSoundPrefs>();
+	auto Event = [](ERixeSound Sound) { FRixeAudioEvent E; E.Sound = Sound; return E; };
+
+	FRixeAudioEvent E = Event(ERixeSound::HitBody);
+	TestTrue(TEXT("default is the base sound"), P->Apply(E) && E.Sound == ERixeSound::HitBody && E.Volume == 1.f);
+	P->Choice(ERixeSoundCategory::HitBody).Choice = 2;
+	P->Choice(ERixeSoundCategory::HitBody).Volume = 0.5f;
+	E = Event(ERixeSound::HitBody);
+	TestTrue(TEXT("chosen sound and volume"), P->Apply(E) && E.Sound == ERixeSound::HitBodyC && E.Volume == 0.5f);
+	P->Choice(ERixeSoundCategory::Elimination).bEnabled = false;
+	E = Event(ERixeSound::Elimination);
+	TestFalse(TEXT("turned off"), P->Apply(E));
+	E = Event(ERixeSound::Footstep);
+	TestTrue(TEXT("game sounds cannot be turned off here"), P->Apply(E) && E.Sound == ERixeSound::Footstep);
+
+	P->Choice(ERixeSoundCategory::HitHead).Volume = 9.f;
+	P->Choice(ERixeSoundCategory::HitHead).Choice = -4;
+	P->Size = NAN;
+	P->Sanitize();
+	TestTrue(TEXT("edited values are clamped"), P->Choice(ERixeSoundCategory::HitHead).Volume == 1.f
+		&& P->Choice(ERixeSoundCategory::HitHead).Choice == 0 && P->Size == 1.f);
+
+	// Indicator: off by default, never more than the audio.
+	TestFalse(TEXT("indicator off by default"), P->Shows(ERixeIndicatorCategory::Steps));
+	P->bIndicator = true;
+	P->Categories = 1 << static_cast<int32>(ERixeIndicatorCategory::Shots);
+	TestTrue(TEXT("category filter"), P->Shows(ERixeIndicatorCategory::Shots) && !P->Shows(ERixeIndicatorCategory::Steps));
+	using namespace RixeSoundMarkers;
+	TestEqual(TEXT("out of earshot"), Audibility(InnerRadius + Falloff, 1.f, false), 0.f);
+	TestTrue(TEXT("walls weaken"), Audibility(500.f, 1.f, true) < Audibility(500.f, 1.f, false));
+	TestEqual(TEXT("ahead"), Sector(90.f, FVector::ZeroVector, FVector(0.0, 100.0, 0.0)), 0);
+	TestEqual(TEXT("right"), Sector(0.f, FVector::ZeroVector, FVector(0.0, 100.0, 0.0)), 2);
+	TestEqual(TEXT("behind"), Sector(0.f, FVector::ZeroVector, FVector(-100.0, 0.0, 0.0)), 4);
+	TestTrue(TEXT("own hit feedback has no marker"), RixeSoundMarkers::CategoryOf(ERixeSound::HitBody) == ERixeIndicatorCategory::Count);
+
+	TArray<FRixeSoundMarker> M;
+	RixeSoundMarkers::Add(M, ERixeIndicatorCategory::Shots, 2, 0.01f, 1.0);
+	TestEqual(TEXT("too quiet to show"), M.Num(), 0);
+	RixeSoundMarkers::Add(M, ERixeIndicatorCategory::Shots, 2, 0.1f, 1.0);
+	RixeSoundMarkers::Add(M, ERixeIndicatorCategory::Shots, 2, 0.9f, 1.1);
+	TestTrue(TEXT("one marker per category and sector"), M.Num() == 1 && M[0].Strength == 3);
+	RixeSoundMarkers::Add(M, ERixeIndicatorCategory::Steps, 0, 0.2f, 5.0);
+	TestTrue(TEXT("old markers go"), M.Num() == 1 && M[0].Category == ERixeIndicatorCategory::Steps);
 	return true;
 }
 

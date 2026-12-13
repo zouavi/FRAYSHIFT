@@ -316,7 +316,7 @@ bool FRixeSaveResetTest::RunTest(const FString& Parameters)
 		TEXT("RixeEpic.txt"), FString::Printf(TEXT("Config/%s/GameUserSettings.ini"), *Platform),
 		TEXT("Crashes/UECC-1/CrashContext.runtime-xml"), TEXT("Logs/fps.log"), TEXT("Logs/rixe_code.txt"), TEXT("Logs/rixe_puid.txt"),
 		TEXT("RixeLocal/graphics.json"), TEXT("RixeLocal/Friends.txt.tmp") };
-	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("EnhancedInputUserSettings.sav") })
+	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("RixeSounds.sav"), TEXT("EnhancedInputUserSettings.sav") })
 	{
 		for (const TCHAR* Suffix : { TEXT(""), TEXT(".bak"), TEXT(".tmp"), TEXT(".bak.tmp") })
 		{

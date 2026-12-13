@@ -33,5 +33,8 @@ private:
 	UFUNCTION()
 	void OpenPrivateMatch();
 
+	UFUNCTION()
+	void OpenSounds();
+
 	FDelegateHandle WidgetAddedHandle;
 };
