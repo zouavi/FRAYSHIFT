@@ -240,7 +240,7 @@ void URixeLoadingScreenSubsystem::ChooseFile()
 void URixeLoadingScreenSubsystem::SetCandidate(const FImage& Image)
 {
 	Candidate = FImageUtils::CreateTexture2DFromImage(Image);
-	CandidateImage = Candidate ? MakeShared<FImage>(Image) : nullptr;
+	CandidateImage = Candidate ? MakeShared<FImage>(Image).ToSharedPtr() : nullptr;
 	Status = LOCTEXT("Preview", "Aperçu : « Valider » pour garder cette image.");
 }
 
