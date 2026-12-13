@@ -1,5 +1,8 @@
 #include "RixeCrosshair.h"
+#include "RixeCrosshairPanel.h"
 
+#include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -261,6 +264,34 @@ void URixeCrosshairSubsystem::SetStyle(const FRixeCrosshairStyle& NewStyle)
 void URixeCrosshairSubsystem::SetCrosshairEnabled(bool bInEnabled)
 {
 	bEnabled = bInEnabled;
+	SaveSettings();
+}
+
+void URixeCrosshairSubsystem::OpenPanel()
+{
+	UGameViewportClient* Viewport = GetLocalPlayer() ? GetLocalPlayer()->ViewportClient.Get() : nullptr;
+	if (!Viewport)
+	{
+		return;
+	}
+	// A level change removes viewport widgets without telling us: always start from a new one.
+	ClosePanel();
+	Panel = SNew(SRixeCrosshairPanel).Crosshair(this);
+	Viewport->AddViewportWidgetContent(Panel.ToSharedRef(), 100);
+	FSlateApplication::Get().SetKeyboardFocus(Panel);
+}
+
+void URixeCrosshairSubsystem::ClosePanel()
+{
+	if (!Panel)
+	{
+		return;
+	}
+	if (UGameViewportClient* Viewport = GetLocalPlayer() ? GetLocalPlayer()->ViewportClient.Get() : nullptr)
+	{
+		Viewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
+	}
+	Panel.Reset();
 	SaveSettings();
 }
 
