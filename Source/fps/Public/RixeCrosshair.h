@@ -147,6 +147,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Crosshair")
 	bool LoadProfile(int32 Slot);
 
+	/** Applies (clamped) without saving, for a slider being dragged. SaveStyle writes it. */
+	void PreviewStyle(const FRixeCrosshairStyle& NewStyle) { Style = Sanitize(NewStyle); }
+	void SaveStyle() const { SaveSettings(); }
+
+	/** The crosshair screen with its live preview. ClosePanel saves. */
+	void OpenPanel();
+	void ClosePanel();
+
 	/** Handles "/xhair ..." typed in the chat box (local only, never sent). */
 	bool HandleChatCommand(const FString& Line, FString& OutNote);
 
@@ -171,4 +179,6 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<URixeCrosshairWidget> Widget;
+
+	TSharedPtr<class SRixeCrosshairPanel> Panel;
 };

@@ -1,6 +1,8 @@
 #include "RixeMenuButtons.h"
 #include "Kismet/GameplayStatics.h"
 #include "RixeAudio.h"
+#include "RixeCrosshair.h"
+#include "Engine/LocalPlayer.h"
 
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Blueprint/UserWidget.h"
@@ -196,6 +198,15 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		Sounds->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenSounds);
 		RixeMenuButtons::Append(AudioPage, SoundRow, Cast<UVerticalBoxSlot>(VolumeRow->Slot));
 	}
+	// The crosshair screen (spec 21) sits at the end of the Graphics tab.
+	if (UVerticalBox* GraphicsPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageGfx"))))
+	{
+		UHorizontalBox* CrosshairRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowCrosshair"));
+		UButton* Crosshair = RixeMenuButtons::MakeButton(Tree, *CrosshairRow, TEXT("RixeBtnCrosshair"),
+			LOCTEXT("Crosshair", "Réticule"), *JoinButton, *JoinText);
+		Crosshair->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenCrosshair);
+		RixeMenuButtons::Append(GraphicsPage, CrosshairRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+	}
 	return true;
 }
 
@@ -244,6 +255,15 @@ void URixeMenuButtonsSubsystem::OpenSounds()
 	if (URixeAudioSubsystem* Audio = GetGameInstance()->GetSubsystem<URixeAudioSubsystem>())
 	{
 		Audio->OpenSoundPanel();
+	}
+}
+
+void URixeMenuButtonsSubsystem::OpenCrosshair()
+{
+	const ULocalPlayer* Player = GetGameInstance()->GetFirstGamePlayer();
+	if (URixeCrosshairSubsystem* Sub = Player ? Player->GetSubsystem<URixeCrosshairSubsystem>() : nullptr)
+	{
+		Sub->OpenPanel();
 	}
 }
 

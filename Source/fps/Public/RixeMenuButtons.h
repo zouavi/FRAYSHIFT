@@ -45,6 +45,9 @@ private:
 	void OpenSounds();
 
 	UFUNCTION()
+	void OpenCrosshair();
+
+	UFUNCTION()
 	void ChooseArena();
 
 	UFUNCTION()
