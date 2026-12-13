@@ -232,7 +232,7 @@ FRixeGraphicsValues FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset Preset)
 	// No shadows, no Lumen, screen-space reflections off, minimal post-process; view distance and effects stay at
 	// their floors (1) so enemy silhouettes and gameplay effects are unchanged in meaning.
 	case ERixeGraphicsPreset::UltraPerformance: return MakeGfx(1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 75.f);
-	case ERixeGraphicsPreset::Performance:      return MakeGfx(1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 90.f);
+	case ERixeGraphicsPreset::Performance:      return MakeGfx(1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 75.f);
 	case ERixeGraphicsPreset::High:             return MakeGfx(3, 3, 3, 2, 2, 3, 3, 3, 3, 3, 3, 100.f);
 	case ERixeGraphicsPreset::VeryHigh:         return MakeGfx(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 100.f);
 	// Ultra is the best the game can render, not tuned to one PC: every group at Cinematic, native resolution and
@@ -243,8 +243,10 @@ FRixeGraphicsValues FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset Preset)
 		V.bHardwareRayTracing = true;
 		return V;
 	}
+	// Default: no Lumen (GI and reflections 1), low anti-aliasing and shadows, 75 % 3D resolution, to keep the GPU
+	// within budget on a GTX 1070 class card at 1080p with 20 pawns (issue 251, SUIVI 144).
 	case ERixeGraphicsPreset::Balanced:
-	default:                                    return MakeGfx(2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 100.f);
+	default:                                    return MakeGfx(2, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 75.f);
 	}
 }
 

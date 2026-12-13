@@ -132,7 +132,7 @@ FText SRixeGraphicsPanel::PresetHelp(ERixeGraphicsPreset Preset)
 	switch (Preset)
 	{
 	case ERixeGraphicsPreset::UltraPerformance: return LOCTEXT("P0", "Fluidité maximale : sans ombres, reflets ni éclairage avancé, résolution 75 %.");
-	case ERixeGraphicsPreset::Performance: return LOCTEXT("P1", "Priorité à la fluidité, effets simples conservés, résolution 90 %.");
+	case ERixeGraphicsPreset::Performance: return LOCTEXT("P1", "Priorité à la fluidité, effets simples conservés, résolution 75 %.");
 	case ERixeGraphicsPreset::Balanced: return LOCTEXT("P2", "Conseillé : bon compromis entre qualité et fluidité.");
 	case ERixeGraphicsPreset::High: return LOCTEXT("P3", "Textures, ombres et effets améliorés.");
 	case ERixeGraphicsPreset::VeryHigh: return LOCTEXT("P4", "Détails et éclairage poussés.");
