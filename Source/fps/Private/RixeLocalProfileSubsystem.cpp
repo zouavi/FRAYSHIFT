@@ -24,6 +24,7 @@
 #include "Engine/LocalPlayer.h"
 #include "TimerManager.h"
 #include "GameFramework/GameUserSettings.h"
+#include "RixeAudio.h"
 #include "RixeCrosshair.h"
 #include "RixeSafetySubsystem.h"
 #include "RixeGraphicsPresets.h"
@@ -36,13 +37,13 @@ namespace
 	constexpr int32 MaxSectionBytes = 64 * 1024;
 
 	// File sections of an export code, "@<key>:<bytes>=<base64>". Settings ones travel in encrypted codes only.
-	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages") };
-	bool IsSettingsSection(const FString& Key) { return Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages"); }
+	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages"), TEXT("sons") };
+	bool IsSettingsSection(const FString& Key) { return Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons"); }
 
 	// A save game starts with "GVAS"; graphics.json is one JSON object. Text files are cleaned by their own loaders.
 	bool IsUsableSection(const FString& Key, const TArray<uint8>& Bytes)
 	{
-		if (Key == TEXT("viseur") || Key == TEXT("reglages"))
+		if (Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons"))
 		{
 			return Bytes.Num() > 4 && FMemory::Memcmp(Bytes.GetData(), "GVAS", 4) == 0;
 		}
@@ -713,6 +714,7 @@ FString URixeLocalProfileSubsystem::ExportFilePath(const FString& Key) const
 	if (Key == TEXT("graphismes")) { return FPaths::Combine(ProfileDir(), TEXT("graphics.json")); }
 	if (Key == TEXT("blocages")) { return FPaths::Combine(SavedRoot(), TEXT("RixeSafety"), TEXT("Blocked.txt")); }
 	if (Key == TEXT("viseur")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeCrosshair.sav")); }
+	if (Key == TEXT("sons")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeSounds.sav")); }
 	if (Key == TEXT("reglages")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeReglages.sav")); }
 	return FString();
 }
@@ -944,6 +946,10 @@ void URixeLocalProfileSubsystem::ReloadImportedState()
 		if (URixeGraphicsSubsystem* Graphics = GI->GetSubsystem<URixeGraphicsSubsystem>())
 		{
 			Graphics->ReloadFromDisk();
+		}
+		if (URixeAudioSubsystem* Audio = GI->GetSubsystem<URixeAudioSubsystem>())
+		{
+			Audio->ReloadPrefs();
 		}
 		for (ULocalPlayer* LP : GI->GetLocalPlayers())
 		{
@@ -1386,7 +1392,7 @@ TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
 	L.Add(FPaths::Combine(Root, TEXT("RixeSafety")));								// local block list
 	// Settings (BP_RixeGameInstance), crosshair and Enhanced Input key settings saves, with what an import keeps (.bak)
 	// and what an interrupted write can leave behind (.tmp).
-	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("EnhancedInputUserSettings.sav") })
+	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("RixeSounds.sav"), TEXT("EnhancedInputUserSettings.sav") })
 	{
 		for (const TCHAR* Suffix : { TEXT(""), TEXT(".bak"), TEXT(".tmp"), TEXT(".bak.tmp") })
 		{
@@ -1461,6 +1467,10 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 			if (URixeGraphicsSubsystem* Graphics = GI->GetSubsystem<URixeGraphicsSubsystem>())
 			{
 				Graphics->ResetToFirstInstall();	// graphics.json was deleted with Saved/RixeLocal: back to Equilibre
+			}
+			if (URixeAudioSubsystem* Audio = GI->GetSubsystem<URixeAudioSubsystem>())
+			{
+				Audio->ReloadPrefs();
 			}
 			for (ULocalPlayer* LP : GI->GetLocalPlayers())
 			{

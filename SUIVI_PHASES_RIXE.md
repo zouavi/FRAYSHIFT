@@ -2788,6 +2788,16 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Changes:** `RixeCareerStats` adds the XP to the versioned local career save (counter `xp`) with the statistics it follows; the « Mes données » page shows the level, the XP and what is left for the next level. XP counts from this change on: earlier statistics are not converted. Local and unverified like the other statistics; no unlock or reward depends on it.
 **Not done:** challenges, mastery and cosmetic unlocks (no approved values); no level display during a match.
 
+## 143. Chosen hit sounds and visual sound indicator (12 December 2026)
+
+**Scope:** spec 77 and spec 76. Phases stay **Non vérifiées**.
+
+**Change (C++ only):** `RixeSoundPrefs`, `RixeSoundPanel` (opened from the Audio tab of the pause menu), `RixeSoundIndicator`. Three original sounds per category (hit, head hit, elimination, damage taken) with preview, volume capped at the default, on/off and reset. Indicator: eight directions, three strengths, one shape per category, same range and wall muffling as the audio, never the player's own sounds; off by default. The `RixeSounds` save is in the export/import sections and in the full reset.
+
+**Evidence** (code `438e647`, UE 5.8.4, one PC): `Tools/verify.ps1`: `fpsEditor` and `fps` builds succeeded, `Automation RunTests RIXE` 42/42 success (new: `RIXE.Audio.Choices`), `CompileAllBlueprints` 0 errors. The merged head is in the PR body.
+
+**Not run / not verified:** the screen and the indicator seen or used in a running game; sounds by ear; frame cost; Steam Deck resolutions; several clients. **Limits:** no assist sound (the game does not track assists); spec 76.3 comparison with the audio by a person not done.
+
 ## 133. Phase 4 — community server administration: kept bans, moderators, admin log (12 December 2026)
 **Scope:** spec 27.7 and spec 012 phase 4, what SUIVI 107 left out. Owner request of 12 December, relayed by the coordinating session.
 **Changes:** graduated action (`/kick`, `/ban` for the run, `/ban NOM 7j`, `/ban NOM toujours`); kept bans in `Saved/RixeLocal/ServerBans.txt` as a salted digest, never the address (`PRIVACY_RULES.md` section 5 rule 3), with `/bans` and `/unban NOM`; moderators (`/modo`, `/demodo`) who can only remove a player, checked by the server; server console commands `rixe.players/kick/ban/bans/unban/mod/unmod`; one-line administration log `ServerAdmin.log` with rotation; `docs/DEDICATED_SERVER.md` section 10, `docs/PLAYER_HOSTING.md` section 6, `PRIVACY_RULES.md` section 2.

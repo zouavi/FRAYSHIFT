@@ -175,6 +175,38 @@ namespace
 			Note(L, 0.00f, 0.08f, 1047.f, 0.22f);
 			Note(L, 0.06f, 0.10f, 1319.f, 0.18f);
 			return L;
+		case ERixeSound::HitBodyB:		// a dry tick
+			L.Add({ EWave::Noise, 0.f, 0.025f, 6500.f, 3000.f, 0.75f, 110.f });
+			L.Add({ EWave::Sine, 0.f, 0.040f, 620.f, 520.f, 0.35f, 70.f });
+			return L;
+		case ERixeSound::HitBodyC:		// a soft knock
+			L.Add({ EWave::Sine, 0.f, 0.090f, 520.f, 430.f, 0.65f, 32.f });
+			return L;
+		case ERixeSound::HitHeadB:		// a small bell
+			L.Add({ EWave::Sine, 0.f, 0.200f, 2350.f, 2340.f, 0.45f, 18.f });
+			L.Add({ EWave::Sine, 0.f, 0.200f, 3530.f, 3520.f, 0.20f, 22.f });
+			return L;
+		case ERixeSound::HitHeadC:
+			Note(L, 0.00f, 0.05f, 1760.f, 0.45f, EWave::Square);
+			Note(L, 0.04f, 0.09f, 2637.f, 0.40f);
+			return L;
+		case ERixeSound::EliminationB:	// three rising notes
+			Note(L, 0.00f, 0.09f, 659.f, 0.35f);
+			Note(L, 0.07f, 0.09f, 880.f, 0.35f);
+			Note(L, 0.14f, 0.25f, 1319.f, 0.40f);
+			return L;
+		case ERixeSound::EliminationC:	// a low drum
+			L.Add({ EWave::Sine, 0.f, 0.28f, 210.f, 70.f, 0.75f, 9.f });
+			L.Add({ EWave::Noise, 0.f, 0.05f, 4000.f, 1500.f, 0.45f, 60.f });
+			Note(L, 0.09f, 0.18f, 988.f, 0.25f);
+			return L;
+		case ERixeSound::DamageTakenB:
+			L.Add({ EWave::Noise, 0.f, 0.14f, 700.f, 200.f, 0.80f, 24.f });
+			return L;
+		case ERixeSound::DamageTakenC:
+			L.Add({ EWave::Square, 0.f, 0.12f, 130.f, 80.f, 0.45f, 20.f });
+			L.Add({ EWave::Sine, 0.f, 0.18f, 90.f, 55.f, 0.55f, 16.f });
+			return L;
 		default:
 			return L;
 		}
@@ -243,7 +275,9 @@ const TCHAR* RixeAudioSynth::Name(ERixeSound Sound)
 		TEXT("Elimination"), TEXT("DamageTaken"), TEXT("Death"), TEXT("OtherDeath"), TEXT("Respawn"),
 		TEXT("Footstep"), TEXT("Jump"), TEXT("Land"), TEXT("Slide"), TEXT("Mantle"), TEXT("DoorOpen"),
 		TEXT("DoorClose"), TEXT("Impact"), TEXT("Explosion"), TEXT("MatchStart"), TEXT("CountdownTick"),
-		TEXT("MatchWin"), TEXT("MatchLose"), TEXT("MatchDraw"), TEXT("UiClick"), TEXT("ChatMessage") };
+		TEXT("MatchWin"), TEXT("MatchLose"), TEXT("MatchDraw"), TEXT("UiClick"), TEXT("ChatMessage"), TEXT("HitBodyB"),
+		TEXT("HitBodyC"), TEXT("HitHeadB"), TEXT("HitHeadC"), TEXT("EliminationB"), TEXT("EliminationC"),
+		TEXT("DamageTakenB"), TEXT("DamageTakenC") };
 	static_assert(UE_ARRAY_COUNT(Names) == static_cast<int32>(ERixeSound::Count), "one name per sound");
 	return Sound < ERixeSound::Count ? Names[static_cast<int32>(Sound)] : TEXT("?");
 }
