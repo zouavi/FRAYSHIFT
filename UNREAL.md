@@ -171,6 +171,10 @@ Menu screen (issue 264): a « Réticule » button at the end of the graphics pag
 
 Not done yet: reaction to firing, per-weapon settings, cross-platform sync (no account system yet).
 
+## Loading-screen background (C++, spec 72, SUIVI 155)
+
+`URixeLoadingScreenSubsystem` (game instance; not created on dedicated servers or commandlets). The « Écran de chargement » button next to « Réticule » on the graphics page opens `SRixeLoadingPanel`: pick a PNG or JPEG with the Windows file selector, preview, confirm or cancel, veil, zoom and framing, back to the default background. `RixeLoadingImage` checks the real format from the header, the file size and 64-8192 pixels per side. The stored copy is `Saved/RixeLocal/LoadingScreen.jpg` (longest side 2560), the framing is in `LoadingScreen.txt`. MoviePlayer shows it during a map load, a viewport widget during seamless travel. WebP is not accepted.
+
 ## Sound effects (C++, SUIVI 140)
 
 Every sound is original and synthesized at run time (`RixeAudioSynth`), with no asset. `URixeAudioSubsystem` (GameInstance, not on a dedicated server) reads what the machine already knows (replicated Blueprint variables such as `Current HP`, `Current Weapon`, `Current Bullets`, `RixeHitSeq`, movement, doors, match state, chat) and plays through the master submix, so the menu's master volume applies. Sounds in the world are spatialized and muffled by walls. No RPC is added. Console: `rixe.audio.Enabled`, `rixe.audio.Log`. Renaming one of those Blueprint variables silences its sound: `RIXE.Audio.BlueprintNames` fails.

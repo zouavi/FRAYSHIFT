@@ -28,6 +28,7 @@
 #include "RixeCrosshair.h"
 #include "RixeSafetySubsystem.h"
 #include "RixeGraphicsPresets.h"
+#include "RixeLoadingScreenSubsystem.h"
 
 namespace
 {
@@ -1471,6 +1472,10 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 			if (URixeAudioSubsystem* Audio = GI->GetSubsystem<URixeAudioSubsystem>())
 			{
 				Audio->ReloadPrefs();
+			}
+			if (URixeLoadingScreenSubsystem* Loading = GI->GetSubsystem<URixeLoadingScreenSubsystem>())
+			{
+				Loading->Refresh();	// the player's image was deleted with Saved/RixeLocal
 			}
 			for (ULocalPlayer* LP : GI->GetLocalPlayers())
 			{
