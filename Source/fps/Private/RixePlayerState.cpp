@@ -1,5 +1,6 @@
 // RIXE phase 3 (community safety): player state that carries the EOS product user id.
 #include "RixePlayerState.h"
+#include "RixeModeration.h"
 #include "Net/UnrealNetwork.h"
 #include "RixeOnlineSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -16,6 +17,26 @@ void ARixePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ARixePlayerState, RixeDeaths);
 	DOREPLIFETIME(ARixePlayerState, RixeTeamKills);
 	DOREPLIFETIME(ARixePlayerState, RixeTeam);
+	DOREPLIFETIME_CONDITION(ARixePlayerState, bRixeModerator, COND_OwnerOnly);
+}
+
+bool ARixePlayerState::ServerRixeModeratorKick_Validate(const FString& TargetName)
+{
+	return TargetName.Len() <= 64;
+}
+
+void ARixePlayerState::ServerRixeModeratorKick_Implementation(const FString& TargetName)
+{
+	const UWorld* World = GetWorld();
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeModerationSubsystem* Moderation = GI ? GI->GetSubsystem<URixeModerationSubsystem>() : nullptr;
+	const double Now = World ? World->GetRealTimeSeconds() : 0.0;
+	if (!Moderation || (LastModeratorKickTime >= 0.0 && Now - LastModeratorKickTime < 1.0))
+	{
+		return;
+	}
+	LastModeratorKickTime = Now;
+	Moderation->HandleModeratorKick(Cast<APlayerController>(GetOwner()), TargetName);
 }
 
 void ARixePlayerState::CopyProperties(APlayerState* PlayerState)
@@ -24,6 +45,8 @@ void ARixePlayerState::CopyProperties(APlayerState* PlayerState)
 	if (ARixePlayerState* Next = Cast<ARixePlayerState>(PlayerState))
 	{
 		Next->RixeProductUserId = RixeProductUserId;
+		// Only the hint: the right itself is kept by connection on the server.
+		Next->bRixeModerator = bRixeModerator;
 		// The scoreboard counters are not copied: a match restart starts them again from 0.
 	}
 	// Seamless match restart: the engine keeps a remote player's replaced controller until the client has

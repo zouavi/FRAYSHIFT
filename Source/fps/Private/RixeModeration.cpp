@@ -1,15 +1,25 @@
 // RIXE server moderation, see RixeModeration.h.
 #include "RixeModeration.h"
+#include "RixePlayerState.h"
+#include "RixeSaveFile.h"
 
+#include "Containers/Ticker.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetConnection.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameSession.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Misc/SecureHash.h"
 #include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeModeration, Log, All);
@@ -17,6 +27,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogRixeModeration, Log, All);
 namespace RixeModeration
 {
 static const TCHAR* HostOnly = TEXT("Réservé à l'hôte de la partie.");
+/** The log is cut here; the previous one is kept once. */
+static constexpr int64 MaxLogBytes = 256 * 1024;
 
 /** The server's players that came through the network (never the host's own controller, never a bot). */
 static TArray<APlayerController*> RemotePlayers(const UWorld* World)
@@ -31,6 +43,18 @@ static TArray<APlayerController*> RemotePlayers(const UWorld* World)
 		}
 	}
 	return Players;
+}
+
+static APlayerController* FindRemotePlayer(const UWorld* World, const FString& Name)
+{
+	for (APlayerController* Player : RemotePlayers(World))
+	{
+		if (Player->PlayerState->GetPlayerName().Equals(Name, ESearchCase::IgnoreCase))
+		{
+			return Player;
+		}
+	}
+	return nullptr;
 }
 
 static void Remove(APlayerController* Player)
@@ -50,105 +74,262 @@ static void Remove(APlayerController* Player)
 	}
 }
 
-static void Command(const TArray<FString>& Args, UWorld* World, const TCHAR* Name)
+static URixeModerationSubsystem* Find(const UWorld* World)
 {
 	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
-	URixeModerationSubsystem* Moderation = GI ? GI->GetSubsystem<URixeModerationSubsystem>() : nullptr;
+	return GI ? GI->GetSubsystem<URixeModerationSubsystem>() : nullptr;
+}
+
+static void Command(const TArray<FString>& Args, UWorld* World, const TCHAR* Name)
+{
+	URixeModerationSubsystem* Moderation = Find(World);
 	FString Note;
-	if (Moderation && Moderation->HandleChatCommand(FString::Printf(TEXT("%s %s"), Name, *FString::Join(Args, TEXT(" "))), Note))
+	if (Moderation && Moderation->HandleChatCommand(FString::Printf(TEXT("%s %s"), Name, *FString::Join(Args, TEXT(" "))), Note, TEXT("console")))
 	{
 		UE_LOG(LogRixeModeration, Display, TEXT("%s"), *Note);
 	}
 }
 
-static FAutoConsoleCommandWithWorldAndArgs GPlayers(TEXT("rixe.players"), TEXT("Server: lists the remote players."),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) { Command(A, W, TEXT("/joueurs")); }));
-static FAutoConsoleCommandWithWorldAndArgs GKick(TEXT("rixe.kick"), TEXT("Server: rixe.kick NAME removes a player."),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) { Command(A, W, TEXT("/kick")); }));
-static FAutoConsoleCommandWithWorldAndArgs GBan(TEXT("rixe.ban"), TEXT("Server: rixe.ban NAME removes a player until the process stops."),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) { Command(A, W, TEXT("/ban")); }));
-static FAutoConsoleCommandWithWorldAndArgs GUnban(TEXT("rixe.unban"), TEXT("Server: forgets every ban."),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) { Command(A, W, TEXT("/unban")); }));
+#define RIXE_ADMIN_COMMAND(Var, ConsoleName, Chat, Help) \
+	static FAutoConsoleCommandWithWorldAndArgs Var(TEXT(ConsoleName), TEXT(Help), \
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* W) { Command(A, W, TEXT(Chat)); }))
+
+RIXE_ADMIN_COMMAND(GPlayers, "rixe.players", "/joueurs", "Server: lists the remote players.");
+RIXE_ADMIN_COMMAND(GKick, "rixe.kick", "/kick", "Server: rixe.kick NAME removes a player.");
+RIXE_ADMIN_COMMAND(GBan, "rixe.ban", "/ban", "Server: rixe.ban NAME [Nj|toujours] removes and bans a player.");
+RIXE_ADMIN_COMMAND(GBans, "rixe.bans", "/bans", "Server: lists the bans.");
+RIXE_ADMIN_COMMAND(GUnban, "rixe.unban", "/unban", "Server: rixe.unban [NAME] lifts one ban, or every ban.");
+RIXE_ADMIN_COMMAND(GMod, "rixe.mod", "/modo", "Server: rixe.mod NAME lets a player use /kick.");
+RIXE_ADMIN_COMMAND(GUnmod, "rixe.unmod", "/demodo", "Server: takes that right back.");
+#undef RIXE_ADMIN_COMMAND
+
+#if !UE_BUILD_SHIPPING
+// Test only (Tools/net_moderation_test.py): on a client, types /kick NAME once the host has made this player a
+// moderator and NAME is in the game.
+static FAutoConsoleCommandWithWorldAndArgs GTestModKick(TEXT("rixe.test.modkick"), TEXT("rixe.test.modkick NAME"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (Args.Num() < 1 || !World)
+		{
+			return;
+		}
+		TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+		const FString Target = Args[0];
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Target](float)
+		{
+			UGameInstance* GI = WeakGI.Get();
+			const UWorld* W = GI ? GI->GetWorld() : nullptr;
+			if (!GI)
+			{
+				return false;
+			}
+			const APlayerController* Local = GI->GetFirstLocalPlayerController();
+			const ARixePlayerState* Mine = Local ? Local->GetPlayerState<ARixePlayerState>() : nullptr;
+			if (!W || !W->GetGameState() || !Mine || !Mine->bRixeModerator)
+			{
+				return true;
+			}
+			const bool bThere = W->GetGameState()->PlayerArray.ContainsByPredicate(
+				[&Target](const APlayerState* PS) { return PS && PS->GetPlayerName() == Target; });
+			if (!bThere)
+			{
+				return true;
+			}
+			FString Note;
+			const bool bHandled = Find(W)->HandleChatCommand(TEXT("/kick ") + Target, Note);
+			UE_LOG(LogRixeModeration, Log, TEXT("rixe.test.modkick %s: %s"), *Target, bHandled ? *Note : TEXT("(not handled)"));
+			return false;
+		}), 1.0f);
+	}));
+#endif
 }
 
-bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& OutNote)
+bool URixeModerationSubsystem::ParseBanDuration(const FString& Text, int32& OutDays)
+{
+	const FString Value = Text.TrimStartAndEnd().ToLower();
+	if (Value.IsEmpty())
+	{
+		OutDays = UntilStop;
+		return true;
+	}
+	if (Value == TEXT("toujours"))
+	{
+		OutDays = NoEnd;
+		return true;
+	}
+	const FString Number = Value.LeftChop(1);
+	if (!Value.EndsWith(TEXT("j")) || Number.IsEmpty() || Number.Len() > 4)
+	{
+		return false;
+	}
+	for (const TCHAR Char : Number)
+	{
+		if (!FChar::IsDigit(Char))
+		{
+			return false;
+		}
+	}
+	OutDays = FCString::Atoi(*Number);
+	return OutDays >= 1 && OutDays <= MaxDays;
+}
+
+bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& OutNote, const FString& Actor)
 {
 	const FString Line = Msg.TrimStartAndEnd();
 	FString Cmd = Line;
-	FString Name;
-	Line.Split(TEXT(" "), &Cmd, &Name);
-	Name.TrimStartAndEndInline();
+	FString Args;
+	Line.Split(TEXT(" "), &Cmd, &Args);
+	Args.TrimStartAndEndInline();
 	Cmd.ToLowerInline();
+
+	const bool bNeedsName = Cmd == TEXT("/kick") || Cmd == TEXT("/ban") || Cmd == TEXT("/modo") || Cmd == TEXT("/demodo");
+	if (!bNeedsName && Cmd != TEXT("/joueurs") && Cmd != TEXT("/bans") && Cmd != TEXT("/unban"))
+	{
+		return false;
+	}
+
+	// A player name may hold spaces: only a duration at the end of /ban is not part of it.
+	FString Name = Args;
+	int32 Days = UntilStop;
+	int32 Space = INDEX_NONE;
+	if (Cmd == TEXT("/ban") && Args.FindLastChar(TEXT(' '), Space) && ParseBanDuration(Args.Mid(Space + 1), Days))
+	{
+		Name = Args.Left(Space).TrimEnd();
+	}
+	if (bNeedsName && Name.IsEmpty())
+	{
+		OutNote = FString::Printf(TEXT("Usage : %s NOM (/joueurs pour la liste)"), *Cmd);
+		return true;
+	}
+
+	const UWorld* World = GetGameInstance()->GetWorld();
+	if (!World || !World->GetAuthGameMode())
+	{
+		// Not the server. A moderator may ask it to remove someone; it checks the right itself.
+		OutNote = RixeModeration::HostOnly;
+		const APlayerController* Local = World ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
+		ARixePlayerState* Mine = Local ? Local->GetPlayerState<ARixePlayerState>() : nullptr;
+		if (Cmd == TEXT("/kick") && !Args.IsEmpty() && Mine && Mine->bRixeModerator)
+		{
+			Mine->ServerRixeModeratorKick(Args.Left(64));
+			OutNote = TEXT("Demande d'exclusion envoyée au serveur.");
+		}
+		return true;
+	}
 
 	if (Cmd == TEXT("/joueurs"))
 	{
 		OutNote = ListPlayers();
 	}
-	else if (Cmd == TEXT("/kick") || Cmd == TEXT("/ban"))
+	else if (Cmd == TEXT("/bans"))
 	{
-		OutNote = Name.IsEmpty() ? FString::Printf(TEXT("Usage : %s NOM (/joueurs pour la liste)"), *Cmd) : Kick(Name, Cmd == TEXT("/ban"));
+		OutNote = DescribeBans();
 	}
-	else if (Cmd == TEXT("/unban"))
+	else if (Cmd == TEXT("/kick"))
 	{
-		OutNote = Unban();
+		OutNote = Kick(Name, false, UntilStop, Actor);
+	}
+	else if (Cmd == TEXT("/ban"))
+	{
+		OutNote = Kick(Name, true, Days, Actor);
+	}
+	else if (Cmd == TEXT("/modo") || Cmd == TEXT("/demodo"))
+	{
+		OutNote = SetModerator(Name, Cmd == TEXT("/modo"), Actor);
 	}
 	else
 	{
-		return false;
+		const int32 Count = LiftBans(Args);
+		Trace(Actor, TEXT("unban"), Args.IsEmpty() ? FString(TEXT("*")) : Args);
+		OutNote = FString::Printf(TEXT("Bannissements levés : %d."), Count);
 	}
 	return true;
 }
 
-FString URixeModerationSubsystem::Kick(const FString& PlayerName, bool bBan)
+FString URixeModerationSubsystem::Kick(const FString& PlayerName, bool bBan, int32 Days, const FString& Actor)
 {
 	const UWorld* World = GetGameInstance()->GetWorld();
-	if (!World || !World->GetAuthGameMode())
+	APlayerController* Player = RixeModeration::FindRemotePlayer(World, PlayerName);
+	if (!Player)
 	{
-		return RixeModeration::HostOnly;
+		return FString::Printf(TEXT("Aucun joueur distant nommé %s (/joueurs pour la liste)."), *PlayerName);
 	}
-	for (APlayerController* Player : RixeModeration::RemotePlayers(World))
+	const FString Found = Player->PlayerState->GetPlayerName();
+	if (bBan)
 	{
-		const FString Found = Player->PlayerState->GetPlayerName();
-		if (!Found.Equals(PlayerName, ESearchCase::IgnoreCase))
-		{
-			continue;
-		}
-		if (bBan)
-		{
-			Ban(Player->GetPlayerNetworkAddress());
-		}
-		RixeModeration::Remove(Player);
-		UE_LOG(LogRixeModeration, Log, TEXT("Removed %s%s."), *Found, bBan ? TEXT(" and banned the address") : TEXT(""));
-		return bBan ? FString::Printf(TEXT("%s est exclu et banni jusqu'à l'arrêt du jeu."), *Found)
-			: FString::Printf(TEXT("%s est exclu."), *Found);
+		Ban(Player->GetPlayerNetworkAddress(), Found, Days);
 	}
-	return FString::Printf(TEXT("Aucun joueur distant nommé %s (/joueurs pour la liste)."), *PlayerName);
+	RixeModeration::Remove(Player);
+	const FString Action = !bBan ? FString(TEXT("kick"))
+		: Days == UntilStop ? FString(TEXT("ban")) : Days == NoEnd ? FString(TEXT("ban toujours")) : FString::Printf(TEXT("ban %dj"), Days);
+	Trace(Actor, *Action, Found);
+	UE_LOG(LogRixeModeration, Log, TEXT("Removed %s%s."), *Found, bBan ? TEXT(" and banned the address") : TEXT(""));
+	if (!bBan)
+	{
+		return FString::Printf(TEXT("%s est exclu."), *Found);
+	}
+	if (Days == UntilStop)
+	{
+		return FString::Printf(TEXT("%s est exclu et banni jusqu'à l'arrêt du jeu."), *Found);
+	}
+	return Days == NoEnd ? FString::Printf(TEXT("%s est exclu et banni sans limite de durée."), *Found)
+		: FString::Printf(TEXT("%s est exclu et banni pour %d jour(s)."), *Found, Days);
 }
 
-FString URixeModerationSubsystem::Unban()
+FString URixeModerationSubsystem::SetModerator(const FString& PlayerName, bool bModerator, const FString& Actor)
 {
 	const UWorld* World = GetGameInstance()->GetWorld();
-	if (!World || !World->GetAuthGameMode())
+	APlayerController* Player = RixeModeration::FindRemotePlayer(World, PlayerName);
+	ARixePlayerState* State = Player ? Player->GetPlayerState<ARixePlayerState>() : nullptr;
+	if (!State)
 	{
-		return RixeModeration::HostOnly;
+		return FString::Printf(TEXT("Aucun joueur distant nommé %s (/joueurs pour la liste)."), *PlayerName);
 	}
-	const int32 Count = BannedAddresses.Num();
-	BannedAddresses.Reset();
-	UE_LOG(LogRixeModeration, Log, TEXT("Bans cleared (%d)."), Count);
-	return FString::Printf(TEXT("Bannissements levés : %d."), Count);
+	if (bModerator)
+	{
+		Moderators.Add(Cast<UNetConnection>(Player->Player));
+	}
+	else
+	{
+		Moderators.Remove(Cast<UNetConnection>(Player->Player));
+	}
+	State->bRixeModerator = bModerator;
+	State->ForceNetUpdate();
+	Trace(Actor, bModerator ? TEXT("modo") : TEXT("demodo"), State->GetPlayerName());
+	return State->GetPlayerName() + (bModerator ? TEXT(" peut utiliser /kick.") : TEXT(" n'est plus modérateur."));
+}
+
+bool URixeModerationSubsystem::IsModerator(const APlayerController* Player) const
+{
+	UNetConnection* Connection = Player ? Cast<UNetConnection>(Player->Player) : nullptr;
+	return Connection && Moderators.Contains(Connection);
+}
+
+void URixeModerationSubsystem::HandleModeratorKick(APlayerController* Moderator, const FString& TargetName)
+{
+	const UWorld* World = GetGameInstance()->GetWorld();
+	if (!World || !World->GetAuthGameMode() || !IsModerator(Moderator) || !Moderator->PlayerState)
+	{
+		UE_LOG(LogRixeModeration, Log, TEXT("Refused a kick request from a player who is not a moderator."));
+		return;
+	}
+	const FString Actor = Moderator->PlayerState->GetPlayerName();
+	// A moderator cannot remove another one (or themselves); the host is never in the remote players.
+	if (IsModerator(RixeModeration::FindRemotePlayer(World, TargetName)))
+	{
+		Trace(Actor, TEXT("kick refused (moderator)"), TargetName);
+		return;
+	}
+	Kick(TargetName, false, UntilStop, Actor);
 }
 
 FString URixeModerationSubsystem::ListPlayers() const
 {
 	const UWorld* World = GetGameInstance()->GetWorld();
-	if (!World || !World->GetAuthGameMode())
-	{
-		return RixeModeration::HostOnly;
-	}
 	TArray<FString> Names;
 	for (const APlayerController* Player : RixeModeration::RemotePlayers(World))
 	{
-		Names.Add(Player->PlayerState->GetPlayerName());
+		Names.Add(Player->PlayerState->GetPlayerName() + (IsModerator(Player) ? TEXT(" (modo)") : TEXT("")));
 	}
 	return Names.IsEmpty() ? FString(TEXT("Aucun joueur distant.")) : TEXT("Joueurs : ") + FString::Join(Names, TEXT(", "));
 }
@@ -167,15 +348,155 @@ void URixeModerationSubsystem::HandlePostLogin(APlayerController* Player)
 	}));
 }
 
-void URixeModerationSubsystem::Ban(const FString& Address)
+FString URixeModerationSubsystem::DataDir() const
 {
-	if (!Address.IsEmpty())
+	if (!DataDirOverride.IsEmpty())
 	{
-		BannedAddresses.Add(Address);
+		return DataDirOverride;
+	}
+#if !UE_BUILD_SHIPPING
+	FString FromCommandLine;
+	if (FParse::Value(FCommandLine::Get(), TEXT("RixeAdminDir="), FromCommandLine))
+	{
+		return FromCommandLine;
+	}
+#endif
+	// Inside the local profile folder, so the player's data reset removes these files too.
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"));
+}
+
+TArray<URixeModerationSubsystem::FStoredBan> URixeModerationSubsystem::LoadStoredBans() const
+{
+	TArray<FString> Lines;
+	FFileHelper::LoadFileToStringArray(Lines, *FPaths::Combine(DataDir(), TEXT("ServerBans.txt")));
+	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
+	TArray<FStoredBan> Bans;
+	for (const FString& Line : Lines)
+	{
+		TArray<FString> Fields;
+		if (Line.ParseIntoArray(Fields, TEXT("\t"), false) != 4 || Fields[1].IsEmpty())
+		{
+			continue;
+		}
+		const int64 Expiry = FCString::Atoi64(*Fields[3]);
+		if (Expiry == 0 || Expiry > Now)
+		{
+			Bans.Add({ Fields[0], Fields[1], Fields[2], Expiry });
+		}
+	}
+	return Bans;
+}
+
+bool URixeModerationSubsystem::SaveStoredBans(const TArray<FStoredBan>& Bans) const
+{
+	const FString Path = FPaths::Combine(DataDir(), TEXT("ServerBans.txt"));
+	if (Bans.IsEmpty())
+	{
+		return !IFileManager::Get().FileExists(*Path) || IFileManager::Get().Delete(*Path, false, true, true);
+	}
+	FString Text;
+	for (const FStoredBan& Ban : Bans)
+	{
+		Text += FString::Printf(TEXT("%s\t%s\t%s\t%lld\n"), *Ban.Salt, *Ban.Digest, *Ban.Name, Ban.Expiry);
+	}
+	return RixeSaveFile::WriteText(Path, Text);
+}
+
+void URixeModerationSubsystem::Ban(const FString& Address, const FString& Name, int32 Days)
+{
+	if (Address.IsEmpty())
+	{
+		return;
+	}
+	// The player chose this name: it must not break the line that holds the ban.
+	const FString Stored = Name.Replace(TEXT("\r"), TEXT(" ")).Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\t"), TEXT(" "));
+	if (Days == UntilStop)
+	{
+		SessionBans.Add(Address, Name);
+		return;
+	}
+	TArray<FStoredBan> Bans = LoadStoredBans();
+	Bans.RemoveAll([&Address](const FStoredBan& B) { return B.Matches(Address); });
+	const FString Salt = FGuid::NewGuid().ToString();
+	Bans.Add({ Salt, AddressDigest(Salt, Address), Stored,
+		Days == NoEnd ? 0 : FDateTime::UtcNow().ToUnixTimestamp() + static_cast<int64>(Days) * 86400 });
+	if (!SaveStoredBans(Bans))
+	{
+		// Still refused until the process stops.
+		SessionBans.Add(Address, Name);
+		UE_LOG(LogRixeModeration, Warning, TEXT("Could not write the ban list; this ban ends when the game stops."));
 	}
 }
 
 bool URixeModerationSubsystem::IsBanned(const FString& Address) const
 {
-	return BannedAddresses.Contains(Address);
+	return !Address.IsEmpty() && (SessionBans.Contains(Address)
+		|| LoadStoredBans().ContainsByPredicate([&Address](const FStoredBan& B) { return B.Matches(Address); }));
+}
+
+int32 URixeModerationSubsystem::LiftBans(const FString& Name)
+{
+	auto Matches = [&Name](const FString& Banned) { return Name.IsEmpty() || Banned.Equals(Name, ESearchCase::IgnoreCase); };
+	int32 Freed = 0;
+	for (auto It = SessionBans.CreateIterator(); It; ++It)
+	{
+		if (Matches(It.Value()))
+		{
+			++Freed;
+			It.RemoveCurrent();
+		}
+	}
+	TArray<FStoredBan> Bans = LoadStoredBans();
+	const int32 FromDisk = Bans.RemoveAll([&Matches](const FStoredBan& B) { return Matches(B.Name); });
+	// Also rewrites the file without the expired entries.
+	if (SaveStoredBans(Bans))
+	{
+		Freed += FromDisk;
+	}
+	return Freed;
+}
+
+FString URixeModerationSubsystem::AddressDigest(const FString& Salt, const FString& Address)
+{
+	const FTCHARToUTF8 Key(*Salt);
+	const FTCHARToUTF8 Data(*Address);
+	uint8 Hash[FSHA1::DigestSize];
+	FSHA1::HMACBuffer(Key.Get(), Key.Length(), Data.Get(), Data.Length(), Hash);
+	return BytesToHex(Hash, FSHA1::DigestSize);
+}
+
+bool URixeModerationSubsystem::FStoredBan::Matches(const FString& Address) const
+{
+	return AddressDigest(Salt, Address) == Digest;
+}
+
+FString URixeModerationSubsystem::DescribeBans() const
+{
+	TArray<FString> Entries;	// names and ends only
+	for (const TPair<FString, FString>& Ban : SessionBans)
+	{
+		Entries.Add(Ban.Value + TEXT(" (jusqu'à l'arrêt)"));
+	}
+	for (const FStoredBan& Ban : LoadStoredBans())
+	{
+		Entries.Add(Ban.Name + (Ban.Expiry == 0 ? FString(TEXT(" (sans fin)"))
+			: TEXT(" (jusqu'au ") + FDateTime::FromUnixTimestamp(Ban.Expiry).ToString(TEXT("%Y-%m-%d")) + TEXT(")")));
+	}
+	return Entries.IsEmpty() ? FString(TEXT("Aucun bannissement.")) : TEXT("Bannissements : ") + FString::Join(Entries, TEXT(", "));
+}
+
+void URixeModerationSubsystem::Trace(const FString& Actor, const TCHAR* Action, const FString& Target) const
+{
+	const FString Path = FPaths::Combine(DataDir(), TEXT("ServerAdmin.log"));
+	if (IFileManager::Get().FileSize(*Path) > RixeModeration::MaxLogBytes)
+	{
+		IFileManager::Get().Move(*(Path + TEXT(".old")), *Path, true, true);
+	}
+	// One line per action: what a player typed cannot start a second one.
+	auto Clean = [](FString Text) { return Text.Left(64).Replace(TEXT("\r"), TEXT(" ")).Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\t"), TEXT(" ")); };
+	const FString Line = FString::Printf(TEXT("%s\t%s\t%s\t%s\n"), *FDateTime::UtcNow().ToIso8601(), *Clean(Actor), Action, *Clean(Target));
+	if (!FFileHelper::SaveStringToFile(Line, *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append))
+	{
+		UE_LOG(LogRixeModeration, Warning, TEXT("Could not write the admin log."));
+	}
 }

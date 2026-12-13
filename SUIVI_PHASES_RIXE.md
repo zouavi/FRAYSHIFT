@@ -2787,3 +2787,10 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Evidence** (code `438e647`, UE 5.8.4, one PC): `Tools/verify.ps1`: `fpsEditor` and `fps` builds succeeded, `Automation RunTests RIXE` 42/42 success (new: `RIXE.Audio.Choices`), `CompileAllBlueprints` 0 errors. The merged head is in the PR body.
 
 **Not run / not verified:** the screen and the indicator seen or used in a running game; sounds by ear; frame cost; Steam Deck resolutions; several clients. **Limits:** no assist sound (the game does not track assists); spec 76.3 comparison with the audio by a person not done.
+
+## 133. Phase 4 — community server administration: kept bans, moderators, admin log (12 December 2026)
+**Scope:** spec 27.7 and spec 012 phase 4, what SUIVI 107 left out. Owner request of 12 December, relayed by the coordinating session.
+**Changes:** graduated action (`/kick`, `/ban` for the run, `/ban NOM 7j`, `/ban NOM toujours`); kept bans in `Saved/RixeLocal/ServerBans.txt` as a salted digest, never the address (`PRIVACY_RULES.md` section 5 rule 3), with `/bans` and `/unban NOM`; moderators (`/modo`, `/demodo`) who can only remove a player, checked by the server; server console commands `rixe.players/kick/ban/bans/unban/mod/unmod`; one-line administration log `ServerAdmin.log` with rotation; `docs/DEDICATED_SERVER.md` section 10, `docs/PLAYER_HOSTING.md` section 6, `PRIVACY_RULES.md` section 2.
+**Not done:** no server password and no remote administration (the spec asks for neither).
+**Evidence** (one PC, UE 5.8.4, on the commit of this section): `Build.bat fpsEditor` and `Build.bat fps` (Win64 Development) succeeded, `Automation RunTests RIXE` 42/42, `CompileAllBlueprints` 0 errors, `Tools/net_moderation_test.py` PASSED over loopback (moderator and host removals, 7 day ban, refusal before and after a host restart).
+**Not verified:** dedicated server build, packaged build, two machines, typing the commands in the real chat window.
