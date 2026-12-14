@@ -9,6 +9,7 @@
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateBrush.h"
 #include "Widgets/Images/SThrobber.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
@@ -75,15 +76,44 @@ namespace
 	}
 }
 
-TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttribute<FRixeLoadingFraming> Framing)
+TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttribute<FRixeLoadingFraming> Framing,
+	const FString& Destination)
 {
+	// Only show known destinations. A travel URL can contain private session options.
+	FString Map = Destination;
+	int32 Options;
+	if (Map.FindChar('?', Options))
+	{
+		Map.LeftInline(Options);
+	}
+	FText Heading = LOCTEXT("Brand", "FRAYSHIFT");
+	if (Map.EndsWith(TEXT("Lvl_RixeDepot")))
+	{
+		Heading = LOCTEXT("Depot", "DÉPÔT");
+	}
+	else if (Map.EndsWith(TEXT("Lvl_ArenaShooter")))
+	{
+		Heading = LOCTEXT("Arena", "ARÈNE");
+	}
+	else if (Map.EndsWith(TEXT("Lvl_RixeRange")))
+	{
+		Heading = LOCTEXT("Range", "STAND DE TIR");
+	}
+
 	return SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SRixeLoadingImage).Texture(Texture).Framing(Framing) ]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(32.f)
+		+ SOverlay::Slot().VAlign(VAlign_Bottom)
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ RixeLoadingText(LOCTEXT("Loading", "Chargementâ€¦"), 24) ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ SNew(SThrobber) ]
+			SNew(SBorder).BorderImage(RixePresentation::Panel()).Padding(FMargin(32, 18))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().VAlign(VAlign_Center)
+				[ RixePresentation::Title(Heading) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[ RixeLoadingText(LOCTEXT("Loading", "Chargement de la partie"), 14) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(15, 0, 0, 0)
+				[ SNew(SThrobber).NumPieces(3) ]
+			]
 		];
 }
 
@@ -98,7 +128,7 @@ void SRixeLoadingPanel::Construct(const FArguments& InArgs)
 
 	auto Button = [S](const FText& Text, TFunction<void(URixeLoadingScreenSubsystem&)> Action)
 	{
-		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
+		return SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
 			.OnClicked_Lambda([S, Action = MoveTemp(Action)]() { if (S.IsValid()) { Action(*S); } return FReply::Handled(); });
 	};
 	TSharedRef<SVerticalBox> Page = SNew(SVerticalBox);
@@ -108,7 +138,7 @@ void SRixeLoadingPanel::Construct(const FArguments& InArgs)
 		[](URixeLoadingScreenSubsystem& Sub) { Sub.ChooseFile(); });
 	FirstControl = Choose;
 
-	Line(RixeLoadingText(LOCTEXT("Title", "Ã‰cran de chargement"), 24));
+	Line(RixePresentation::Title(LOCTEXT("Title", "Ã‰cran de chargement")));
 	Line(SNew(SBox).WidthOverride(640.f).HeightOverride(360.f)
 	[
 		RixeMakeLoadingView(
@@ -139,7 +169,7 @@ void SRixeLoadingPanel::Construct(const FArguments& InArgs)
 			[
 				SNew(SBox).WidthOverride(260.f)
 				[
-					SNew(SSlider)
+					SNew(SSlider).SliderBarColor(RixePresentation::Edge).SliderHandleColor(RixePresentation::Signal)
 					.Value_Lambda([S, Min, Max, Field]()
 					{
 						FRixeLoadingFraming F = S.IsValid() ? S->GetFraming() : FRixeLoadingFraming();
@@ -180,7 +210,7 @@ void SRixeLoadingPanel::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.01f, 0.01f, 0.015f, 0.97f))
+		SNew(SBorder).BorderImage(RixePresentation::Panel())
 		.HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(32.f)
 		[
 			SNew(SScrollBox) + SScrollBox::Slot()[ Page ]

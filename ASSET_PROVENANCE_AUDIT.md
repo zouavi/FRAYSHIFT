@@ -1,5 +1,12 @@
 # RIXE — audit de provenance et comparaison des assets Unreal
 
+## Mise à jour du 14 décembre 2026
+
+Le manifeste recense 576 paquets. Les 471 paquets relevant des conditions d’Epic conservent leur classement. Parmi les 105 créations du projet, 31 relèvent de PolyForm Noncommercial et 74 de CC BY-NC 4.0. Le propriétaire a autorisé la diffusion des dix modèles de la série 1, des trois ressources Fray, de la carte Dépôt et de ses quinze matériaux. Les comparaisons ci-dessous décrivent les inventaires antérieurs.
+
+## Historique
+
+
 **Inventaire :** arbre Git de main au 28 novembre 2026  
 **Moteur du projet :** Unreal Engine 5.8  
 **Statut :** inventaire exhaustif des chemins binaires ; provenance exacte à confirmer par comparaison à un projet UE 5.8 vierge.

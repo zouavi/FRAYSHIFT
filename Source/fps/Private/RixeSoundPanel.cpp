@@ -6,6 +6,7 @@
 
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SSlider.h"
@@ -26,7 +27,7 @@ namespace
 
 	TSharedRef<SButton> RixeSoundButton(TAttribute<FText> Text, TFunction<void()> Action)
 	{
-		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
+		return SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
 			.OnClicked_Lambda([Action = MoveTemp(Action)]() { Action(); return FReply::Handled(); });
 	}
 
@@ -44,7 +45,7 @@ namespace
 		TFunction<void()> Released = Commit;
 		return SNew(SBox).WidthOverride(180.f)
 		[
-			SNew(SSlider)
+			SNew(SSlider).SliderBarColor(RixePresentation::Edge).SliderHandleColor(RixePresentation::Signal)
 			.Value_Lambda([Get = MoveTemp(Get), Min, Max]() { return (Get() - Min) / (Max - Min); })
 			.OnValueChanged_Lambda([Set = MoveTemp(Set), Min, Max](float V) { Set(Min + V * (Max - Min)); })
 			.OnMouseCaptureEnd_Lambda([Released = MoveTemp(Released)]() { Released(); })
@@ -68,7 +69,7 @@ void SRixeSoundPanel::Construct(const FArguments& InArgs)
 	TSharedRef<SVerticalBox> Page = SNew(SVerticalBox);
 	auto Line = [&Page](const TSharedRef<SWidget>& Widget) { Page->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Widget ]; };
 
-	Line(RixeSoundText(LOCTEXT("Title", "Sons"), 24));
+	Line(RixePresentation::Title(LOCTEXT("Title", "Sons")));
 	const FText Names[] = { LOCTEXT("Body", "Touche"), LOCTEXT("Head", "Touche à la tête"), LOCTEXT("Elim", "Élimination"), LOCTEXT("Damage", "Dégâts subis") };
 	for (int32 i = 0; i < static_cast<int32>(ERixeSoundCategory::Count); ++i)
 	{
@@ -142,7 +143,7 @@ void SRixeSoundPanel::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.01f, 0.01f, 0.015f, 0.97f))
+		SNew(SBorder).BorderImage(RixePresentation::Panel())
 		.HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(32.f)
 		[
 			SNew(SScrollBox) + SScrollBox::Slot()[ Page ]

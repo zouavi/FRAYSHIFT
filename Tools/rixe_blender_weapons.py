@@ -344,6 +344,7 @@ def vex3(g):
     for s in (1, -1):
         g.box((s * 0.65, -3.8, 12.4), (0.45, 0.8, 0.9), D, 0.06, 'Sights')
     g.socket('Muzzle', (0, 19.6, 9.6))
+    series_inlay(g, 1.55, 9.55, 4.2, 0.72)
     return dict(sight=(0, -3.8, 12.7), eye=18, fov=0.9, cls='Pistol')
 
 
@@ -366,6 +367,7 @@ def kora(g):
     g.box((0, 15.6, 13.15), (0.35, 0.4, 0.3), A, 0.05, 'Sights')
     g.box((0, -3.2, 12.6), (2.2, 1.0, 1.0), D, 0.12, 'Sights')
     g.socket('Muzzle', (0, 17.6, 9.7))
+    series_inlay(g, 1.6, 9.7, 4.4, 0.65)
     return dict(sight=(0, -3.2, 13.0), eye=18, fov=0.9, cls='Pistol')
 
 
@@ -391,6 +393,7 @@ def bastion(g):
         g.box((s * 0.8, -4.6, 14.5), (0.5, 1.0, 1.1), D, 0.06, 'Sights')
     g.box((0, -6.1, 10.5), (0.9, 1.2, 1.6), D, 0.15, 'Hammer')
     g.socket('Muzzle', (0, 22.4, 10.3))
+    series_inlay(g, 1.9, 9.65, 4.8, 0.82)
     return dict(sight=(0, -4.6, 15.0), eye=18, fov=0.85, cls='Pistol')
 
 
@@ -401,9 +404,29 @@ def receiver_ar(g, y0, y1, w=2.6, top=13.6, bot=3.0, mat=B):
     return r
 
 
+def series_inlay(g, width, height, center=0.0, scale=1.0):
+    """Layered enamel badge with a satin border and three inset chevrons."""
+    for side in (-1, 1):
+        def plate(points, near, far, finish):
+            left, right = sorted((side * (width + near), side * (width + far)))
+            g.profile([(center + y * scale, height + z * scale) for y, z in points], left, right,
+                      finish, 0.035, 'Enamel')
+
+        plate([(-4, 0), (-3.4, -1.05), (2, -1.05), (3.4, 1.05), (-3.4, 1.05)], -0.12, 0.14, D)
+        plate([(-3.7, 0), (-3.2, -0.84), (1.9, -0.84), (3, 0.84), (-3.2, 0.84)], 0.11, 0.21, B)
+        for index in range(3):
+            y = -2.75 + index * 0.86
+            plate([(y, -0.52), (y + 0.43, -0.52), (y + 1.08, 0.52), (y + 0.65, 0.52)],
+                  0.19, 0.25, A if index == 0 else D)
+        for z in (-0.32, 0.05, 0.42):
+            g.box((side * (width + 0.24), center + 1.25 * scale, height + z * scale),
+                  (0.08, (1.12 + z) * scale, 0.09 * scale), D, 0.025, 'Enamel')
+
+
 def duet(g):
     """DUET : fusil d'assaut a rafale de deux, corps compact, crosse squelette, garde-main a events."""
     rc = receiver_ar(g, -6, 20, 2.6)
+    series_inlay(g, 2.6, 11.35)
     g.slots(rc, 2, 14, 4, 11.4, 1.0, 1.2, axis='x')  # fenetre d'ejection stylisee
     g.box((2.75, 8.5, 10.5), (0.3, 7, 2.6), D, 0.1, 'Bolt')
     g.box((0, -1, 14.3), (1.4, 3.0, 1.2), D, 0.2, 'ChargingHandle')
@@ -438,6 +461,7 @@ def duet(g):
 def kestrel(g):
     """KESTREL : fusil d'assaut a corps superieur plat, crosse fixe pleine, garde-main octogonal."""
     rc = receiver_ar(g, -5, 21, 2.7, 13.0, 3.2)
+    series_inlay(g, 2.7, 9.1)
     g.box((0, 8, 13.6), (5.2, 26, 1.2), D, 0.3, 'Receiver')
     g.box((2.85, 9, 9.8), (0.3, 6.5, 2.4), D, 0.1, 'Bolt')
     g.cyl((0, 33, 9.9), 2.9, 23, B, 0.3, 'Handguard', 8)  # octogonal
@@ -495,6 +519,7 @@ def ormeau(g):
     g.socket('Muzzle', (0, 53.6, 9.9))
     g.socket('Sight', (0, 8, 15.4))
     g.socket('Under', (0, 31.5, 4.2))
+    series_inlay(g, 2.8, 10.1, 0.6)
     return dict(sight=(0, 0.0, 18.6), eye=14, fov=0.85, cls='AR', needs_optic=True)
 
 
@@ -523,6 +548,7 @@ def carreau(g):
     g.socket('Muzzle', (0, 50.5, 9.9))
     g.socket('Sight', (0, 9, 15.6))
     g.socket('Under', (0, 29, 4.8))
+    series_inlay(g, 2.7, 9.3, 0.8)
     return dict(sight=(0, -1.0, 18.6), eye=14, fov=0.85, cls='AR')
 
 
@@ -553,6 +579,7 @@ def flamberge(g):
     g.socket('Muzzle', (0, 56.0, 9.9))
     g.socket('Sight', (0, 9, 16.6))
     g.socket('Under', (0, 34, 5.6))
+    series_inlay(g, 3.0, 10.3, 0.4)
     return dict(sight=(0, -1.0, 19.6), eye=14, fov=0.85, cls='AR')
 
 
@@ -586,6 +613,7 @@ def mouche(g):
     g.accent_strip(4, 6.0, 14, 0.35, 2.32)
     g.socket('Muzzle', (0, 28.3, 9.4))
     g.socket('Sight', (0, 6, 14.6))
+    series_inlay(g, 2.3, 10.25, -0.75, 0.74)
     return dict(sight=(0, -2.0, 16.7), eye=14, fov=0.85, cls='SMG')
 
 
@@ -615,6 +643,7 @@ def vapeur(g):
     g.socket('Muzzle', (0, 33.3, 10.2))
     g.socket('Sight', (0, 8, 13.6))
     g.socket('Under', (0, 21, 4.0))
+    series_inlay(g, 2.2, 6.65, 0.3, 0.84)
     return dict(sight=(0, -1.0, 15.5), eye=14, fov=0.85, cls='SMG')
 
 

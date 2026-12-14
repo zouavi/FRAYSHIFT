@@ -4,6 +4,7 @@
 #include "RixeLocalProfileSubsystem.h"
 
 #include "Styling/CoreStyle.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -23,7 +24,7 @@ namespace
 
 	TSharedRef<SButton> RixeSaveButton(const FText& Text, TFunction<void()> Action)
 	{
-		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
+		return SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
 			.OnClicked_Lambda([Action = MoveTemp(Action)]() { Action(); return FReply::Handled(); });
 	}
 }
@@ -39,7 +40,7 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(LOCTEXT("Title", "Mes données")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 24)).ColorAndOpacity(FLinearColor::White)
+			RixePresentation::Title(LOCTEXT("Title", "Mes données"))
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f)
 		[
@@ -87,7 +88,7 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SButton)
+			SNew(SButton).ButtonStyle(&RixePresentation::Button())
 			.HAlign(HAlign_Center)
 			.OnClicked_Lambda([this]() { Erase(); return FReply::Handled(); })
 			[

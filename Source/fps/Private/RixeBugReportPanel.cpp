@@ -12,6 +12,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -29,7 +30,7 @@ namespace
 {
 	TSharedRef<SButton> RixeBugButton(const FText& Text, TFunction<void()> Action)
 	{
-		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
+		return SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
 			.OnClicked_Lambda([Action = MoveTemp(Action)]() { Action(); return FReply::Handled(); });
 	}
 
@@ -59,7 +60,7 @@ void SRixeBugReportPanel::Construct(const FArguments& InArgs)
 	{
 		Kinds->AddSlot().Padding(0.f, 0.f, 4.f, 4.f)
 		[
-			SNew(SButton)
+			SNew(SButton).ButtonStyle(&RixePresentation::Button())
 			.ButtonColorAndOpacity_Lambda([this, i]() { return Category == i ? FLinearColor(1.f, 0.6f, 0.1f) : FLinearColor::White; })
 			.Text(FText::FromString(RixeBugReport::Categories()[i]))
 			.OnClicked_Lambda([this, i]() { SetCategory(i); return FReply::Handled(); })
@@ -71,7 +72,7 @@ void SRixeBugReportPanel::Construct(const FArguments& InArgs)
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(LOCTEXT("Title", "Signaler un bug")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 24)).ColorAndOpacity(FLinearColor::White)
+			RixePresentation::Title(LOCTEXT("Title", "Signaler un bug"))
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 8.f)
 		[

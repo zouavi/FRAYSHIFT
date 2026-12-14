@@ -2868,7 +2868,17 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not verified:** play between two PCs or over the Internet; a player has not tried the new screens with a mouse; sounds not judged by ear. **Open:** `Tools/release/PLAYER_NOTICE.txt` still mentions Epic Online Services SDK runtime files although no EOS DLL ships.
 
-## 157. Phase 2 — Lumen on the default preset (13 December 2026, #251)
+## 157. Bot "stuck" warnings on Arena (14 December 2026, issue 292)
+
+**Build:** existing local packaged Development build of main `7c604ec`, one PC, `Tools/packaged_listen_restart_test.py --map arena` (loopback, 2 travels): PASSED.
+
+**Observed:** host log 1 `is stuck and failed to move` warning, client log 4; never two for the same character. The host has one too, at the same spot as the client (30 cm into `StaticMeshActor_UAID_F4A475FF15A38E6A02_1934405442`, X -56 Y 1304), so it is not a client-only artefact. Unreal logs at most one such warning per second and character, so these were passing overlaps: no stall of 2 s or more was reproduced.
+
+**Change:** the test now fails (`no_stalled_character`) when a character logs 3 warnings with gaps of 2 s or less. Checked on the two logs above and on synthetic lines; the full packaged run was not repeated with the new check.
+
+**Not verified:** movement judged by eye, longer matches, Depot, separate PCs. Issue 292 stays open.
+
+## 158. Phase 2 — Lumen on the default preset (13 December 2026, #251)
 
 Section 144 measured console overrides. The released test.3 binary actually logs GI 1 and sets `r.Lumen.DiffuseIndirect.Allow=1` on this GTX 1070. UE 5.8 enables diffuse Lumen at GI 1. Balanced and Performance now request GI 0 with reflections 1. This keeps Performance below Balanced in the preset ordering. Custom settings and higher presets are unchanged.
 
