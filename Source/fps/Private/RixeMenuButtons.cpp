@@ -390,15 +390,15 @@ namespace
 		FVector Align;
 	};
 	// Offsets for the visual component only, relative to each profile's camera anchor.
-	const FSeriesLook Looks[][6] = {
+	const FSeriesLook SeriesModelLooks[][6] = {
 		{{TEXT("STANDARD"),{}},{TEXT("DUET"),{0,1.5,1.2}},{TEXT("KESTREL"),{0,1,1.6}},
 		 {TEXT("ORMEAU"),{0,1.5,0.4}},{TEXT("CARREAU"),{0,2.5,0.4}},{TEXT("FLAMBERGE"),{0,2.5,-0.6}}},
 		{{TEXT("STANDARD"),{}},{TEXT("MOUCHE"),{0,2,0.9}},{TEXT("VAPEUR"),{0,1,2.1}}},
 		{{TEXT("STANDARD"),{}},{TEXT("VEX3"),{0,0.2,0}},{TEXT("KORA"),{0,-0.4,-0.3}},{TEXT("BASTION"),{0,1,-2.3}}}
 	};
-	const int32 Counts[] = {6,3,4};
-	const TCHAR* Classes[] = {TEXT("AR"),TEXT("SMG"),TEXT("Pistol")};
-	const TCHAR* Tags[] = {TEXT("AR"),TEXT("PM"),TEXT("PIST.")};
+	const int32 SeriesModelCounts[] = {6,3,4};
+	const TCHAR* SeriesModelClasses[] = {TEXT("AR"),TEXT("SMG"),TEXT("Pistol")};
+	const TCHAR* SeriesModelTags[] = {TEXT("AR"),TEXT("PM"),TEXT("PIST.")};
 }
 
 namespace
@@ -427,7 +427,7 @@ void URixeMenuButtonsSubsystem::NextSidearm() { CycleModel(2); }
 
 void URixeMenuButtonsSubsystem::CycleModel(int32 Group)
 {
-	Selection[Group] = (Selection[Group]+1)%Counts[Group];
+	Selection[Group] = (Selection[Group]+1)%SeriesModelCounts[Group];
 	Chosen[Group] = nullptr;
 	RefreshModels();
 	ApplyModels();
@@ -437,7 +437,7 @@ void URixeMenuButtonsSubsystem::RefreshModels()
 {
 	for (int32 Group = 0; Group < 3; ++Group)
 	{
-		const TCHAR* Id = Looks[Group][Selection[Group]].Id;
+		const TCHAR* Id = SeriesModelLooks[Group][Selection[Group]].Id;
 		if (Selection[Group] && !Chosen[Group])
 		{
 			Chosen[Group] = LoadObject<UStaticMesh>(nullptr,*FString::Printf(
@@ -445,12 +445,12 @@ void URixeMenuButtonsSubsystem::RefreshModels()
 			if (!Chosen[Group])
 			{
 				Selection[Group] = 0;
-				Id = Looks[Group][0].Id;
+				Id = SeriesModelLooks[Group][0].Id;
 			}
 		}
 		if (UTextBlock* Label = ModelLabels[Group].Get())
 		{
-			Label->SetText(FText::FromString(FString::Printf(TEXT("%s   %s  ›"),Tags[Group],Id)));
+			Label->SetText(FText::FromString(FString::Printf(TEXT("%s   %s  ›"),SeriesModelTags[Group],Id)));
 			Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",14));
 			Label->SetColorAndOpacity(Selection[Group] ? RixePresentation::Signal : FLinearColor::White);
 		}
@@ -472,10 +472,10 @@ void URixeMenuButtonsSubsystem::ApplyModels()
 		if (!IsValid(Weapon) || Weapon->GetOwner()!=Pawn) continue;
 		for (int32 Group=0; Group<3; ++Group)
 		{
-			if (Weapon->GetClass()->GetName()!=FString::Printf(TEXT("BP_Rixe_%s_C"),Classes[Group])) continue;
+			if (Weapon->GetClass()->GetName()!=FString::Printf(TEXT("BP_Rixe_%s_C"),SeriesModelClasses[Group])) continue;
 			UStaticMesh* Model = Chosen[Group];
-			const auto& Look = Looks[Group][Selection[Group]];
-			const FString Base = FString::Printf(TEXT("SM_Wpn_%s"),Classes[Group]);
+			const auto& Look = SeriesModelLooks[Group][Selection[Group]];
+			const FString Base = FString::Printf(TEXT("SM_Wpn_%s"),SeriesModelClasses[Group]);
 			const TInlineComponentArray<UStaticMeshComponent*> Components(Weapon);
 			for (auto* C : Components)
 			{
