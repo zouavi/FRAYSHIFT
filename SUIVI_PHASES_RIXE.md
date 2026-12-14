@@ -2890,3 +2890,5 @@ Section 144 measured console overrides. The released test.3 binary actually logs
 | test.3 with GI 0 overrides | 67.6 | 60.4 | 43.2 | 17.57 | 11.71 / 14.46 | 15.89 |
 
 One capture per setting. The default capture included a 322 ms hitch, so the low FPS difference cannot be attributed to GI alone. GPU time fell by 5.97 ms but remains above 14 ms. Frame p95, 1% low and game thread still miss section 53 targets. These runs do not measure a rebuilt package or the Performance preset. Recheck both on a fresh package, including lighting on both maps. Issue #251 and phase 2 remain open.
+
+The code change itself reached `main` with #297; #281 now only records this measurement.
