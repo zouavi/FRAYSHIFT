@@ -68,6 +68,14 @@ bool FRixeGraphicsMappingTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("UP post-process low"), UP.PostProcess, 0);
 	TestTrue(TEXT("UP reduced resolution"), UP.ResolutionScale < 100.f);
 
+	for (const auto Preset : { ERixeGraphicsPreset::Performance, ERixeGraphicsPreset::Balanced })
+	{
+		const FRixeGraphicsValues V = FRixeGraphicsRules::PresetValues(Preset);
+		const FString Label = FRixeGraphicsRules::DisplayName(Preset);
+		TestEqual(Label + TEXT(" disables Lumen GI"), V.GlobalIllumination, 0);
+		TestEqual(Label + TEXT(" keeps screen-space reflections"), V.Reflections, 1);
+	}
+
 	// Ultra is the best level everywhere at full resolution.
 	const FRixeGraphicsValues U = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Ultra);
 	TestEqual(TEXT("Ultra = cinematic everywhere"), GfxSum(U), 4 * 11);

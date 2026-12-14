@@ -14,6 +14,7 @@ class FPS_API ARixeCharacter : public ACharacter
 	GENERATED_BODY()
 
 public:
+	virtual void Tick(float DeltaSeconds) override;
 	ARixeCharacter(const FObjectInitializer& ObjectInitializer);
 
 	// --- Interaction (phase 2 item 3, spec 43.3). Provisional Claude defaults, see SUIVI section 57. ---
@@ -57,6 +58,22 @@ protected:
 	void ServerRixeInteract(ARixeDoor* Door);
 
 private:
+	// Apply the viewmodel pose relative to the pose supplied by the Blueprint each frame.
+	TWeakObjectPtr<USkeletalMeshComponent> ViewArms;
+	TWeakObjectPtr<AActor> LastVisualItem;
+	TWeakObjectPtr<class UCameraComponent> ViewCamera;
+	FTransform RestCamera;
+	FTransform LastCamera;
+	bool bPoseActive = false;
+	FTransform RestPose;
+	FTransform LastPose;
+	float EquipTime = 0.f;
+	float ReloadBlend = 0.f;
+	float StridePhase = 0.f;
+	float StrideWeight = 0.f;
+
+	void AnimateView(float DeltaSeconds);
+
 	/** Server: reach and line-of-sight check from the server's own view point of this pawn. */
 	bool RixeServerCanReach(const ARixeDoor* Door) const;
 

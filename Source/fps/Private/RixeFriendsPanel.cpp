@@ -13,6 +13,7 @@
 #include "HAL/PlatformApplicationMisc.h"
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -44,8 +45,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 			.WidthOverride(620.f)
 			[
 				SNew(SBorder)
-				.BorderImage(White)
-				.BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.035f, 0.97f))
+				.BorderImage(RixePresentation::Panel())
 				.Padding(24.f)
 				[
 					SAssignNew(Pages, SWidgetSwitcher)
@@ -54,10 +54,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(STextBlock)
-						.Text(LOCTEXT("Title", "Amis"))
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 24))
-						.ColorAndOpacity(FLinearColor::White)
+						RixePresentation::Title(LOCTEXT("Title", "Amis"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 16.f)
 					[
@@ -85,7 +82,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 						]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 						[
-							SNew(SButton)
+							SNew(SButton).ButtonStyle(&RixePresentation::Button())
 							.VAlign(VAlign_Center)
 							.Text(LOCTEXT("Save", "Enregistrer"))
 							.OnClicked_Lambda([this]() { SavePseudonym(PseudonymBox->GetText().ToString()); return FReply::Handled(); })
@@ -93,7 +90,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)
 					[
-						SNew(SButton)
+						SNew(SButton).ButtonStyle(&RixePresentation::Button())
 						.HAlign(HAlign_Center)
 						.Text(LOCTEXT("Copy", "Copier mon code ami"))
 						.OnClicked_Lambda([this]() { CopyOwnCode(); return FReply::Handled(); })
@@ -116,7 +113,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 						]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 						[
-							SNew(SButton)
+							SNew(SButton).ButtonStyle(&RixePresentation::Button())
 							.VAlign(VAlign_Center)
 							.Text(LOCTEXT("Add", "Ajouter"))
 							.OnClicked_Lambda([this]() { SubmitCode(CodeBox->GetText().ToString()); return FReply::Handled(); })
@@ -146,19 +143,19 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().AutoWidth()
 						[
-							SNew(SButton)
+							SNew(SButton).ButtonStyle(&RixePresentation::Button())
 							.Text(LOCTEXT("Data", "Mes données (sauvegarde, effacement)"))
 							.OnClicked_Lambda([this]() { ShowDataPage(true); return FReply::Handled(); })
 						]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 						[
-							SNew(SButton)
+							SNew(SButton).ButtonStyle(&RixePresentation::Button())
 							.Text(LOCTEXT("Bug", "Signaler un bug"))
 							.OnClicked_Lambda([this]() { ShowBugPage(); return FReply::Handled(); })
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right)
 						[
-							SNew(SButton)
+							SNew(SButton).ButtonStyle(&RixePresentation::Button())
 							.Text(LOCTEXT("Close", "Fermer (Échap)"))
 							.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
 						]
@@ -282,7 +279,7 @@ void SRixeFriendsPanel::RebuildList()
 				]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 12.f, 0.f)
 				[
-					SNew(SButton)
+					SNew(SButton).ButtonStyle(&RixePresentation::Button())
 					.Text(LOCTEXT("Remove", "Retirer"))
 					.OnClicked_Lambda([this, Id]() { RemoveById(Id); return FReply::Handled(); })
 				]
