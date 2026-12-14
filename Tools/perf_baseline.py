@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Packaged performance baseline (phase 2 item 6, spec sections 8 and 30, Windows).
 
-Runs a packaged Development build of Lvl_ArenaShooter as a listen host with the
+Runs a packaged Development build of Arena or Depot as a listen host with the
 Unreal CSV profiler, once per requested pawn count, then summarises each capture:
 average FPS, 1% low FPS, frame time percentiles, spikes, game/render/GPU thread
 times and memory when the CSV contains them.
@@ -11,6 +11,8 @@ fills (or trims) each team to N, so N=1 gives 2 pawns, N=5 gives 10 and N=10 giv
 the local player included. The player stays idle at spawn; bots fight each other.
 
 The first --warmup seconds of each capture (loading, bot spawning) are discarded.
+Live runs measure at most the final --seconds of the remaining capture, so the
+launcher start-up allowance does not extend the reported window.
 Frame rate is uncapped (t.MaxFPS 0, r.VSync 0).
 
 It only measures one machine, one scene, an idle local player and a listen host with
@@ -19,6 +21,7 @@ uses the same CPU and GPU). It is not a Shipping, dedicated-server or Internet m
 
 Example:
   python Tools/perf_baseline.py --build D:/RIXE_Builds/dev-<sha>/Windows --teams 1 5 10
+  python Tools/perf_baseline.py --build D:/RIXE_Builds/dev-<sha>/Windows --map depot --teams 10
   python Tools/perf_baseline.py --summarise path/to/capture.csv
 """
 from __future__ import annotations
@@ -26,13 +29,17 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import statistics
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
+MAPS = {
+    "arena": "/Game/Variant_Shooter/Lvl_ArenaShooter",
+    "depot": "/Game/Rixe/Maps/Lvl_RixeDepot",
+}
 THREADS = ("GameThreadTime", "RenderThreadTime", "RHIThreadTime", "GPUTime")
 MEMORY = ("PhysicalUsedMB", "VirtualUsedMB")
 # Network rates (bytes/s) are only written when `stat net` runs on the host (--exec "stat net"),
@@ -68,7 +75,7 @@ def pct(values: list[float], p: float) -> float:
     return s[min(len(s) - 1, max(0, int(round(p / 100 * (len(s) - 1)))))]
 
 
-def summarise(path: Path, warmup: float) -> dict:
+def summarise(path: Path, warmup: float, seconds: int | None = None) -> dict:
     cols = read_csv(path)
     ft = cols.get("FrameTime", [])
     if not ft:
@@ -78,6 +85,18 @@ def summarise(path: Path, warmup: float) -> dict:
     while start < len(ft) and acc < warmup * 1000:
         acc += ft[start]
         start += 1
+    if seconds is not None:
+        budget_ms = seconds * 1000
+        captured_ms = math.fsum(ft[start:])
+        if captured_ms < budget_ms:
+            raise SystemExit(f"{path}: only {captured_ms / 1000:.2f}s after warmup; need {seconds}s")
+        # Work back from the end: keep the launch allowance out of the report.
+        # Keep whole frames, and use the same starting row for every CSV column.
+        i, remaining = len(ft), budget_ms
+        while i > start and ft[i - 1] <= remaining:
+            i -= 1
+            remaining -= ft[i]
+        start = i
     ft = ft[start:]
     if len(ft) < 100:
         raise SystemExit(f"{path}: only {len(ft)} frames after warmup")
@@ -125,7 +144,7 @@ def summarise(path: Path, warmup: float) -> dict:
 
 
 def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool, extra: str, port: int,
-        user_dir: Path | None) -> Path:
+        user_dir: Path | None, *, map_name: str = "arena") -> Path:
     saved = user_dir / "Saved" if user_dir else exe.parents[2] / "Saved"
     csv_dir = saved / "Profiling" / "CSV"
     before = set(csv_dir.glob("*.csv")) if csv_dir.is_dir() else set()
@@ -134,9 +153,10 @@ def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool,
     host_dirs = [f"-UserDir={user_dir.as_posix()}"] if user_dir else []
     client_dirs = [f"-UserDir={user_dir.as_posix()}/client"] if user_dir else []
     # -csvCaptureFrames is a frame budget; give it far more than needed and stop by time.
-    proc = subprocess.Popen([str(exe), "fps", f"{MAP}?listen", f"-port={port}", "-windowed", f"-ResX={w}", f"-ResY={h}",
+    log_name = f"perf_{map_name}_team{team}"
+    proc = subprocess.Popen([str(exe), "fps", f"{MAPS[map_name]}?listen", f"-port={port}", "-windowed", f"-ResX={w}", f"-ResY={h}",
                              "-WinX=0", "-WinY=0", "-nosound", f"-ExecCmds={cmds}",
-                             "-csvCaptureFrames=1000000", f"-log=perf_team{team}{'_net' if client else ''}.log", *host_dirs])
+                             "-csvCaptureFrames=1000000", f"-log={log_name}{'_net' if client else ''}.log", *host_dirs])
     cli = None
     try:
         if client:
@@ -144,7 +164,7 @@ def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool,
             time.sleep(LOAD_ALLOWANCE)
             cli = subprocess.Popen([str(exe), "fps", f"127.0.0.1:{port}", "-windowed", "-ResX=640", "-ResY=360",
                                     "-WinX=0", "-WinY=0", "-nosound",
-                                    f"-log=perf_team{team}_client.log", *client_dirs])
+                                    f"-log={log_name}_client.log", *client_dirs])
             time.sleep(warmup + seconds)
         else:
             time.sleep(warmup + seconds + LOAD_ALLOWANCE)
@@ -168,8 +188,10 @@ def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool,
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", type=Path, help="Packaged Windows folder containing fps/")
+    ap.add_argument("--map", choices=MAPS, default="arena", help="Map to profile (default: arena)")
     ap.add_argument("--teams", type=int, nargs="+", default=[1, 5, 10], help="TeamSize values (pawns = 2 x N)")
-    ap.add_argument("--seconds", type=int, default=90, help="Measured seconds per run")
+    ap.add_argument("--seconds", type=int,
+                    help="Measurement window in seconds (live default: 90; CSV summary default: unbounded)")
     ap.add_argument("--warmup", type=int, default=45, help="Seconds discarded at start")
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--client", action="store_true", help="Also run a loopback client (network load)")
@@ -179,10 +201,14 @@ def main() -> int:
                     help="Folder without spaces for the game's Saved data, so the package is left untouched")
     ap.add_argument("--summarise", type=Path, nargs="*", help="Only summarise existing CSV files")
     args = ap.parse_args()
+    if args.seconds is not None and args.seconds <= 0:
+        ap.error("--seconds must be positive")
+    if args.warmup < 0:
+        ap.error("--warmup cannot be negative")
 
     if args.summarise:
         for p in args.summarise:
-            print(json.dumps(summarise(p, args.warmup)))
+            print(json.dumps(summarise(p, args.warmup, args.seconds)))
         return 0
     if not args.build:
         ap.error("--build is required unless --summarise is given")
@@ -193,10 +219,12 @@ def main() -> int:
     if "fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout:
         print("FAILED: another fps.exe is already running; close it first", file=sys.stderr)
         return 2
+    seconds = args.seconds if args.seconds is not None else 90
     for team in args.teams:
-        path = run(exe, team, args.seconds, args.warmup, args.res, args.client, args.exec, args.port,
-                   args.user_dir.resolve() if args.user_dir else None)
-        result = {"team_size": team, "client": args.client, "res": args.res, **summarise(path, args.warmup)}
+        path = run(exe, team, seconds, args.warmup, args.res, args.client, args.exec, args.port,
+                   args.user_dir.resolve() if args.user_dir else None, map_name=args.map)
+        result = {"map": args.map, "team_size": team, "client": args.client, "res": args.res,
+                  **summarise(path, args.warmup, seconds)}
         print(json.dumps(result), flush=True)
         time.sleep(5)
     return 0
