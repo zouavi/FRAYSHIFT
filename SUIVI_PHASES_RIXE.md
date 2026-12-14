@@ -2892,3 +2892,20 @@ Section 144 measured console overrides. The released test.3 binary actually logs
 One capture per setting. The default capture included a 322 ms hitch, so the low FPS difference cannot be attributed to GI alone. GPU time fell by 5.97 ms but remains above 14 ms. Frame p95, 1% low and game thread still miss section 53 targets. These runs do not measure a rebuilt package or the Performance preset. Recheck both on a fresh package, including lighting on both maps. Issue #251 and phase 2 remain open.
 
 The code change itself reached `main` with #297; #281 now only records this measurement.
+
+## 159. Phase 2 — fresh-package measurement of the default preset (14 December 2026, #251)
+
+**Build:** local Win64 Development package `surface-7c604ec` (`Source/`, `Content/`, `Config/` identical to main `5273cd3`), UE 5.8, i5-4670K / GTX 1070, one PC. Fresh profile per run; the log reports Équilibré as the first-start default.
+
+**Procedure:** `Tools/perf_baseline.py --map <map> --teams 10 --warmup 25 --seconds 60 --exec "r.GPUCsvStatsEnabled 1"`, 1920x1080, listen host, median 20 moving pawns, three runs per map. Raw data: `D:\RIXE_Builds\perf-7c604ec-1214` (local only).
+
+| Median of 3 runs | FPS avg | 1% low (>= 45) | Frame p95 ms (<= 16.7) | Game thread avg / p95 ms (<= 8 / 10) | GPU avg ms (<= 14) |
+|---|---:|---:|---:|---:|---:|
+| Arena | 54.3 | 41.7 | 19.35 | 11.38 / 13.74 | 17.70 |
+| Depot | 78.9 | 47.7 | 15.88 | 12.18 / 16.04 | 11.39 |
+
+Frames above 50 ms: 1 in Arena runs 1 and 3, none elsewhere.
+
+**Result:** Depot meets the frame, 1% low and GPU budgets. Arena misses all of them (GPU bound: render thread and GPU about 18 ms). The game thread misses on both maps. Phase 2 and #251 stay open.
+
+**Not verified:** Performance preset, lighting by eye, a remote client, other hardware, reference-commit comparison, screenshots.
