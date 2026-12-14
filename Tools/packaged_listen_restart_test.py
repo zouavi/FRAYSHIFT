@@ -12,7 +12,10 @@ stays connected through every restart):
   * after the last restart the client has a pawn again and no widget on its
     screen is duplicated or missing;
   * no network failure, travel failure, Blueprint runtime error or
-    Accessed None appears in either log.
+    Accessed None appears in either log;
+  * no character stays stuck in geometry (host or client view). Unreal logs at
+    most one "stuck and failed to move" warning per second and character, so one
+    warning is a passing overlap and three in a row are a stall of 2 s or more.
 
 With --reconnect (rixe.match.SeamlessRestart=0, the previous behaviour):
 
@@ -32,6 +35,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 MAPS = {
@@ -48,6 +52,8 @@ REPORT = '-ExecCmds="rixe.test.report 3"'
 FINISHED = "----SeamlessTravel finished"
 CLIENT_REPORT = re.compile(r"Report: world=\d+ mode=client map=\S+ time=\d+ pawn=(\S+) team=(-?\d+) widgets\[(.*)\]")
 HOST_PLAYERS = re.compile(r"Report: players=(\d+) \[(.*)\]")
+STUCK = re.compile(r"^\[([\d.\-:]+)\]\[[ \d]*\]LogCharacterMovement: (\S+) is stuck and failed to move!", re.M)
+STALL_WARNINGS, STALL_GAP_SECONDS = 3, 2.0
 
 
 def text(path: Path) -> str:
@@ -60,6 +66,23 @@ def count(path: Path, pattern: str) -> int:
 
 def widgets(listing: str) -> dict[str, int]:
     return {name: int(n) for name, n in (item.rsplit("=", 1) for item in listing.split())}
+
+
+def stalled_characters(log: str) -> tuple[int, list[str]]:
+    """Number of stuck warnings, and the characters that stayed stuck (consecutive warnings)."""
+    last: dict[str, datetime] = {}
+    run: dict[str, int] = {}
+    stalled = set()
+    total = 0
+    for m in STUCK.finditer(log):
+        total += 1
+        when, name = datetime.strptime(m.group(1), "%Y.%m.%d-%H.%M.%S:%f"), m.group(2)
+        near = name in last and (when - last[name]).total_seconds() <= STALL_GAP_SECONDS
+        run[name] = run[name] + 1 if near else 1
+        last[name] = when
+        if run[name] >= STALL_WARNINGS:
+            stalled.add(name)
+    return total, sorted(stalled)
 
 
 def after_last_travel(path: Path) -> tuple[str, str]:
@@ -193,7 +216,12 @@ def main() -> int:
     print(f"travels={travels} host_listens={listens} client_welcomes={welcomes} bad_lines={len(bad)}")
     for line in bad[:10]:
         print("  " + line[:200])
+    stalls = {}
+    for role, log in (("host", host_log), ("client", client_log)):
+        total, stalls[role] = stalled_characters(text(log))
+        print(f"stuck_warnings {role}={total} stalled={stalls[role]}")
     checks = {
+        "no_stalled_character": not any(stalls.values()),
         "short_match_override": "Match rules: first team to 20," in text(host_log),
         "travels": travels >= args.travels,
         "alive": client_alive,
