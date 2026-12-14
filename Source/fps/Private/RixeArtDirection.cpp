@@ -63,10 +63,20 @@ namespace
 					Blocks->AddInstance(FTransform(Yaw, Site + FVector(0, 0, Z + H * 0.5f), FVector(Depth, W, H) / 100.f));
 				};
 				Stack(-1500.f, Height + 1500.f, Width, 1200.f);
-				Stack(Height, 260.f, Width * 0.68f, 880.f);
+				// Break up the roofline with stepped towers and narrow service floors.
+				const float Crown = Width * (Index % 2 ? 0.52f : 0.74f);
+				Stack(Height, 260.f, Crown, 880.f);
 				if (Index % 3 == 0)
 				{
 					Stack(Height + 260.f, 720.f, 55.f, 55.f);
+				}
+				else if (Index % 3 == 1)
+				{
+					Stack(Height + 260.f, 510.f, Crown * 0.72f, 580.f);
+				}
+				for (float Level = 750.f; Level < Height; Level += 950.f)
+				{
+					Stack(Level, 55.f, Width + 95.f, 1280.f);
 				}
 			}
 			// Architectural landmarks outside the playable volume, batched with the distant city.
@@ -103,6 +113,12 @@ namespace
 							Beam(500,J*810,H+33,930,840,35,19);
 							Beam(510,J*810-380,H+45,885,25,265);
 						}
+						// Roof exhausts with separate caps, clear of the playable courtyard.
+						for (int32 Bay = -2; Bay <= 2; Bay += 2)
+						{
+							Beam(680, Bay * 825, H + 200, 190, 230, 290);
+							Beam(680, Bay * 825, H + 372, 235, 280, 34);
+						}
 						Beam(90,0,H-345,140,5700,22);
 						Beam(20,0,H-265,8,5700,9);
 					}
@@ -126,6 +142,23 @@ namespace
 						Beam(-255,0,H+80,95,W,36);
 						for (int J=-1; J<=1; ++J)
 							Beam(0,J*W/3,H-183,65,41,580,J==0 ? 0 : J*57);
+						if (Arena && I % 4 != 0)
+						{
+							// Cantilevered canopy between the light towers.
+							Beam(-290, 0, H + 245, 1090, W - 25, 45);
+							Beam(-815, 0, H + 215, 54, W - 25, 93);
+							Beam(-115, 0, H + 155, 90, 90, 155);
+						}
+						else if (!Arena && I % 2 == 0)
+						{
+							// The range uses open observation bays below its roof ring.
+							Beam(-375, 0, H - 765, 550, 940, 48);
+							for (int32 Post = -2; Post <= 2; ++Post)
+							{
+								Beam(-605, Post * 220, H - 600, 20, 20, 328);
+							}
+							Beam(-605, 0, H - 440, 26, 910, 22);
+						}
 						if (I%4==0)
 						{
 							Beam(0,0,H+440,80,85,750);
@@ -151,19 +184,20 @@ namespace
 		}
 
 		AddSkyline(World, Surface);
+		const bool bRange = World.GetMapName().EndsWith(TEXT("Lvl_RixeRange"));
 		const FLinearColor Ice(0.42f, 0.81f, 0.91f);
 		const FLinearColor Amber(0.97f, 0.43f, 0.04f);
 		const FPanelFinish Finishes[] = {
 			{ TEXT("MI_Rixe_Floor"), {0.095f, 0.13f, 0.17f}, Ice },
-			{ TEXT("MI_Rixe_Wall"), {0.29f, 0.38f, 0.46f}, Amber },
+			{ TEXT("MI_Rixe_Wall"), bRange ? FLinearColor(0.095f, 0.16f, 0.19f) : FLinearColor(0.23f, 0.29f, 0.35f), Amber },
 			{ TEXT("MI_Rixe_Gold"), {0.58f, 0.255f, 0.042f}, {0.02f, 0.03f, 0.05f} },
 			{ TEXT("MI_Rixe_Red"), {0.56f, 0.034f, 0.025f}, FLinearColor::White },
 			{ TEXT("MI_Rixe_Blue"), {0.023f, 0.13f, 0.56f}, Ice },
-			{ TEXT("MI_PrototypeGrid_Gray"), {0.26f, 0.34f, 0.41f}, Ice },
+			{ TEXT("MI_PrototypeGrid_Gray"), {0.14f, 0.195f, 0.235f}, Ice },
 			{ TEXT("MI_PrototypeGrid_Gray_02"), {0.18f, 0.24f, 0.32f}, Amber },
 			{ TEXT("MI_PrototypeGrid_Gray_Round"), {0.19f, 0.27f, 0.34f}, Ice },
 			{ TEXT("MI_PrototypeGrid_TopDark"), {0.12f, 0.16f, 0.21f}, Ice },
-			{ TEXT("M_PrototypeGrid"), {0.27f, 0.36f, 0.45f}, Amber },
+			{ TEXT("M_PrototypeGrid"), {0.19f, 0.245f, 0.29f}, Amber },
 			{ TEXT("MI_Depot_Concrete"), {0.14f, 0.19f, 0.24f}, Amber },
 			{ TEXT("MI_Depot_ConcreteDark"), {0.055f, 0.085f, 0.115f}, Ice },
 			{ TEXT("MI_Depot_Steel"), {0.25f, 0.31f, 0.36f}, Amber },
