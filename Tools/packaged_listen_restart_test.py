@@ -175,6 +175,11 @@ def main() -> int:
         time.sleep(20)  # play on after the last restart (stops before the next one: a match lasts about 60 s)
         client_alive = client.poll() is None and host.poll() is None
     finally:
+        # Record failures before cleanup so taskkill cannot mask the original exit status.
+        for role, proc in (("host", host), ("client", client)):
+            if proc is not None and (code := proc.poll()) is not None:
+                print(f"Early {role} exit on {args.map}: {code} (0x{code & 0xFFFFFFFF:08X})",
+                      file=sys.stderr, flush=True)
         for proc in (client, host):
             if proc is not None and proc.poll() is None:
                 subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)

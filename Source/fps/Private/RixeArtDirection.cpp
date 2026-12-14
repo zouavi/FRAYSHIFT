@@ -94,6 +94,31 @@ namespace
 				};
 				if (Depot)
 				{
+					// Cantilever cranes beyond the side walls mark the two loading lanes.
+					if (I % 2 == 1)
+					{
+						constexpr double Mast = -1050.;
+						if (Ring == 0)
+						{
+							for (int32 Side : {-1, 1})
+							{
+								Beam(Mast, Side * 930., 625, 115, 115, 1250);
+								Beam(Mast, Side * 930., 1240, 230, 200, 80);
+							}
+							Beam(Mast, 0, 1360, 150, 3020, 100);
+							Beam(Mast, 0, 1580, 75, 3000, 52);
+							Beam(Mast, -550, 1240, 185, 345, 135);
+						}
+						else
+						{
+							for (int32 Brace = 0; Brace < 16; ++Brace)
+							{
+								Beam(Mast, -1350 + 180 * Brace, 1460, 35, 29, 277, Brace % 2 ? 41 : -41);
+							}
+							Beam(Mast, -550, 965, 54, 95, 445);
+							Beam(Mast, -550, 748, 90, 245, 60);
+						}
+					}
 					// Service galleries and ventilated sawtooth warehouse roofs.
 					const double H = I % 2 ? 1390 : 1860;
 					if (!Ring)
@@ -188,6 +213,8 @@ namespace
 		const FLinearColor Ice(0.42f, 0.81f, 0.91f);
 		const FLinearColor Amber(0.97f, 0.43f, 0.04f);
 		const FPanelFinish Finishes[] = {
+			{ TEXT("MI_Depot_Rust"), {0.39f, 0.095f, 0.038f}, Amber },
+			{ TEXT("MI_Depot_Wrap"), {0.35f, 0.36f, 0.32f}, Ice },
 			{ TEXT("MI_Rixe_Floor"), {0.095f, 0.13f, 0.17f}, Ice },
 			{ TEXT("MI_Rixe_Wall"), bRange ? FLinearColor(0.095f, 0.16f, 0.19f) : FLinearColor(0.23f, 0.29f, 0.35f), Amber },
 			{ TEXT("MI_Rixe_Gold"), {0.58f, 0.255f, 0.042f}, {0.02f, 0.03f, 0.05f} },
@@ -214,6 +241,23 @@ namespace
 			Instance->SetVectorParameterValue(TEXT("Alloy"), Finish.Alloy);
 			Instance->SetVectorParameterValue(TEXT("Inlay"), Finish.Inlay);
 			Library.Add(FName(Finish.Name), Instance);
+		}
+		// The training props use a single white material in the original arena.
+		if (World.GetMapName().EndsWith(TEXT("Lvl_ArenaShooter")))
+		{
+			for (TActorIterator<AActor> It(&World); It; ++It)
+			{
+				if (It->GetClass()->GetFName() == TEXT("BP_WobbleTarget_C"))
+				{
+					for (UStaticMeshComponent* Part : TInlineComponentArray<UStaticMeshComponent*>(*It))
+					{
+						if (Part->GetFName() == TEXT("Dummy"))
+						{
+							Part->SetMaterial(0, Library.FindChecked(TEXT("MI_Rixe_Gold")));
+						}
+					}
+				}
+			}
 		}
 		for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
 		{
@@ -266,12 +310,12 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		{
 			// Leave adaptation active while protecting the bright outdoor yard.
 			S.bOverride_AutoExposureBias = true;
-			S.AutoExposureBias = -0.75f;
+			S.AutoExposureBias = -0.95f;
 		}
 		S.bOverride_ColorContrast = true;
 		S.ColorContrast = FVector4(1,1,1,1.045);
 		S.bOverride_ColorGainHighlights = true;
-		S.ColorGainHighlights = bArena ? FVector4(0.94,1.0,1.045,1.0) : FVector4(1.0,0.98,0.93,1.0);
+		S.ColorGainHighlights = bArena ? FVector4(0.94,1.0,1.045,1.0) : FVector4(0.96,0.975,1.0,0.94);
 		S.bOverride_MotionBlurAmount = true;
 		S.MotionBlurAmount = 0.f;
 		S.bOverride_ColorGainShadows = true;

@@ -4,7 +4,10 @@
 #include "RixeMatchClock.h"
 #include "RixeScoreboard.h"
 
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "UObject/UnrealType.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/GameStateBase.h"
@@ -12,6 +15,83 @@
 ARixeCharacter::ARixeCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<URixeCharacterMovement>(ACharacter::CharacterMovementComponentName))
 {
+}
+
+void ARixeCharacter::Tick(float DeltaSeconds)
+{
+	// Remove only our own additive pose before the existing Blueprint updates the arms.
+	if (USkeletalMeshComponent* Arms = ViewArms.Get(); Arms && Arms->GetRelativeTransform().Equals(LastPose))
+	{
+		Arms->SetRelativeTransform(RestPose);
+	}
+	Super::Tick(DeltaSeconds);
+	if (IsPlayerControlled() && IsLocallyControlled() && !IsActorBeingDestroyed())
+	{
+		AnimateView(DeltaSeconds);
+	}
+}
+
+void ARixeCharacter::AnimateView(float DeltaSeconds)
+{
+	USkeletalMeshComponent* Arms = ViewArms.Get();
+	if (!Arms)
+	{
+		const FObjectPropertyBase* Field = FindFProperty<FObjectPropertyBase>(GetClass(), TEXT("FirstPersonMesh"));
+		Arms = Field ? Cast<USkeletalMeshComponent>(Field->GetObjectPropertyValue_InContainer(this)) : nullptr;
+		if (!IsValid(Arms) || Arms == GetMesh())
+		{
+			return;
+		}
+		for (UCameraComponent* Camera : TInlineComponentArray<UCameraComponent*>(this))
+		{
+			if (Camera->IsAttachedTo(Arms))
+			{
+				return;
+			}
+		}
+		ViewArms = Arms;
+	}
+
+	const FObjectPropertyBase* ItemField = FindFProperty<FObjectPropertyBase>(GetClass(), TEXT("Current Weapon"));
+	AActor* Item = ItemField ? Cast<AActor>(ItemField->GetObjectPropertyValue_InContainer(this)) : nullptr;
+	if (!IsValid(Item))
+	{
+		LastVisualItem.Reset();
+		return;
+	}
+	if (Item != LastVisualItem.Get())
+	{
+		LastVisualItem = Item;
+		EquipTime = 0.f;
+		ReloadBlend = 0.f;
+	}
+	const FBoolProperty* Reload = FindFProperty<FBoolProperty>(Item->GetClass(), TEXT("RixeReloading"));
+	const bool bReload = Reload && Reload->GetPropertyValue_InContainer(Item);
+	const auto* Movement = Cast<URixeCharacterMovement>(GetCharacterMovement());
+	if (!Movement)
+	{
+		return;
+	}
+
+	// Distance-driven gait, soft entry and recovery, and a short eased equip arc.
+	const float Speed = GetVelocity().Size2D();
+	const float Gait = Movement->IsMovingOnGround() ? FMath::Clamp(Speed / 700.f, 0.f, 1.f) : 0.f;
+	StrideWeight = FMath::Lerp(StrideWeight, Gait, 1.f - FMath::Exp(-11.f * DeltaSeconds));
+	StridePhase = FMath::Fmod(StridePhase + Speed * DeltaSeconds * 0.021f, 2.f * PI);
+	EquipTime = FMath::Min(EquipTime + DeltaSeconds, 0.32f);
+	const float Draw = 1.f - FMath::SmoothStep(0.f, 0.32f, EquipTime);
+	ReloadBlend = FMath::FInterpConstantTo(ReloadBlend, bReload ? 1.f : 0.f, DeltaSeconds, 4.f);
+	const float Tilt = FMath::SmoothStep(0.f, 1.f, ReloadBlend);
+	const float Weight = 1.f - FMath::Clamp(Movement->RixeGetAdsAlpha(), 0.f, 1.f);
+	const float Sway = FMath::Sin(StridePhase) * StrideWeight;
+	const float Rise = FMath::Cos(2.f * StridePhase) * StrideWeight;
+	const FVector Offset(-1.6f * Draw, 0.65f * Sway - 2.f * Tilt, 0.4f * Rise - 4.f * Draw - 1.1f * Tilt);
+	const FRotator Rotation(3.f * Tilt - 4.f * Draw, 0.55f * Sway, -10.f * Tilt + 3.f * Draw);
+	RestPose = Arms->GetRelativeTransform();
+	LastPose = RestPose;
+	LastPose.AddToTranslation(Offset * Weight);
+	LastPose.SetRotation((Rotation * Weight).Quaternion() * RestPose.GetRotation());
+	Arms->SetRelativeTransform(LastPose);
 }
 
 namespace
