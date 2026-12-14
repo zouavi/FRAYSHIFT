@@ -327,7 +327,7 @@ void URixeLoadingScreenSubsystem::PrepareMovieScreen()
 	GetMoviePlayer()->SetupLoadingScreen(Screen);
 }
 
-void URixeLoadingScreenSubsystem::ShowTravelScreen(UWorld* World, const FString&)
+void URixeLoadingScreenSubsystem::ShowTravelScreen(UWorld* World, const FString& Destination)
 {
 	UGameViewportClient* Viewport = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr;
 	if (!Viewport || !World || World->GetGameInstance() != GetGameInstance())
@@ -336,7 +336,7 @@ void URixeLoadingScreenSubsystem::ShowTravelScreen(UWorld* World, const FString&
 	}
 	HideTravelScreen(nullptr);
 	Refresh();
-	TravelScreen = RixeMakeLoadingView(Current ? Current.Get() : OfficialArt.Get(), Current ? Framing : FRixeLoadingFraming());
+	TravelScreen = RixeMakeLoadingView(Current ? Current.Get() : OfficialArt.Get(), Current ? Framing : FRixeLoadingFraming(), Destination);
 	Viewport->AddViewportWidgetContent(TravelScreen.ToSharedRef(), 200);
 }
 
