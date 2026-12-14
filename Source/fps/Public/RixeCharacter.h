@@ -61,6 +61,10 @@ private:
 	// Apply the viewmodel pose relative to the pose supplied by the Blueprint each frame.
 	TWeakObjectPtr<USkeletalMeshComponent> ViewArms;
 	TWeakObjectPtr<AActor> LastVisualItem;
+	TWeakObjectPtr<class UCameraComponent> ViewCamera;
+	FTransform RestCamera;
+	FTransform LastCamera;
+	bool bPoseActive = false;
 	FTransform RestPose;
 	FTransform LastPose;
 	float EquipTime = 0.f;

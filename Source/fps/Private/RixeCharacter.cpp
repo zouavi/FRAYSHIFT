@@ -20,10 +20,15 @@ ARixeCharacter::ARixeCharacter(const FObjectInitializer& ObjectInitializer)
 void ARixeCharacter::Tick(float DeltaSeconds)
 {
 	// Remove only our own additive pose before the existing Blueprint updates the arms.
-	if (USkeletalMeshComponent* Arms = ViewArms.Get(); Arms && Arms->GetRelativeTransform().Equals(LastPose))
+	if (USkeletalMeshComponent* Arms = ViewArms.Get(); bPoseActive && Arms && Arms->GetRelativeTransform().Equals(LastPose))
 	{
 		Arms->SetRelativeTransform(RestPose);
+		if (UCameraComponent* Camera = ViewCamera.Get(); Camera && Camera->GetRelativeTransform().Equals(LastCamera))
+		{
+			Camera->SetRelativeTransform(RestCamera);
+		}
 	}
+	bPoseActive = false;
 	Super::Tick(DeltaSeconds);
 	if (IsPlayerControlled() && IsLocallyControlled() && !IsActorBeingDestroyed())
 	{
@@ -42,11 +47,13 @@ void ARixeCharacter::AnimateView(float DeltaSeconds)
 		{
 			return;
 		}
+		ViewCamera.Reset();
 		for (UCameraComponent* Camera : TInlineComponentArray<UCameraComponent*>(this))
 		{
 			if (Camera->IsAttachedTo(Arms))
 			{
-				return;
+				ViewCamera = Camera;
+				break;
 			}
 		}
 		ViewArms = Arms;
@@ -87,11 +94,31 @@ void ARixeCharacter::AnimateView(float DeltaSeconds)
 	const float Rise = FMath::Cos(2.f * StridePhase) * StrideWeight;
 	const FVector Offset(-1.6f * Draw, 0.65f * Sway - 2.f * Tilt, 0.4f * Rise - 4.f * Draw - 1.1f * Tilt);
 	const FRotator Rotation(3.f * Tilt - 4.f * Draw, 0.55f * Sway, -10.f * Tilt + 3.f * Draw);
+	if (Weight <= KINDA_SMALL_NUMBER || Draw + Tilt + StrideWeight <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+	// The first-person camera is socketed to the arms. Preserve its world pose
+	// while moving the model, then restore its exact socket offset next tick.
+	UCameraComponent* Camera = ViewCamera.Get();
+	if (Camera)
+	{
+		RestCamera = Camera->GetRelativeTransform();
+	}
+	const FQuat Basis = Arms->GetAttachParent() ? Arms->GetAttachParent()->GetComponentQuat().Inverse() * GetActorQuat() : FQuat::Identity;
 	RestPose = Arms->GetRelativeTransform();
 	LastPose = RestPose;
-	LastPose.AddToTranslation(Offset * Weight);
-	LastPose.SetRotation((Rotation * Weight).Quaternion() * RestPose.GetRotation());
-	Arms->SetRelativeTransform(LastPose);
+	LastPose.AddToTranslation(Basis.RotateVector(Offset * Weight));
+	LastPose.SetRotation(Basis * (Rotation * Weight).Quaternion() * Basis.Inverse() * RestPose.GetRotation());
+	{
+		FScopedPreventAttachedComponentMove KeepView(Camera);
+		Arms->SetRelativeTransform(LastPose);
+	}
+	if (Camera)
+	{
+		LastCamera = Camera->GetRelativeTransform();
+	}
+	bPoseActive = true;
 }
 
 namespace
