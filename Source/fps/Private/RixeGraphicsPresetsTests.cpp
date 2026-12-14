@@ -266,6 +266,8 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	// Without a subsystem the panel edits its choice only (nothing is applied).
 	TSharedRef<SRixeGraphicsPanel> Panel = SNew(SRixeGraphicsPanel);
 	const FRixeGraphicsValues Start = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Balanced);
+	TestEqual(TEXT("Balanced uses temporal AA"), FRixeGraphicsRules::AntiAliasingMethod(Start.AntiAliasing), 2);
+	TestEqual(TEXT("higher anti-aliasing levels keep TSR"), FRixeGraphicsRules::AntiAliasingMethod(2), 4);
 	TestFalse(TEXT("opens with the essential options only"), Panel->IsShowingAllOptions());
 	TestFalse(TEXT("nothing to undo"), Panel->CanUndo());
 	Panel->ShowBenchmark(true);
