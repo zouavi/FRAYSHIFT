@@ -287,9 +287,9 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			if (Group == 2) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextSidearm);
 		}
 		Arsenal->AddChildToVerticalBox(Bar)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
-		for (const auto& Row : Rows)
+		for (const auto& ArsenalRow : Rows)
 		{
-			RixeMenuButtons::Append(Arsenal, Row.Key, Row.Value);
+			RixeMenuButtons::Append(Arsenal, ArsenalRow.Key, ArsenalRow.Value);
 		}
 		RefreshModels();
 	}
