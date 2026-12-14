@@ -24,4 +24,3 @@ if not task.imported_object_paths or texture is None:
 if (texture.blueprint_get_size_x(), texture.blueprint_get_size_y()) != (256, 256):
     raise RuntimeError("The reimport did not update the texture dimensions.")
 unreal.log("FRAYSHIFT_SERIES_SURFACE_IMPORTED")
-

@@ -45,4 +45,3 @@ if __name__ == "__main__":
     png += chunk(b"sRGB", b"\x00")
     png += chunk(b"IDAT", zlib.compress(texture_bytes(), level=9)) + chunk(b"IEND", b"")
     Path(sys.argv[1]).write_bytes(png)
-
