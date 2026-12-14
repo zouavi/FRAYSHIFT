@@ -84,6 +84,7 @@ $python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
 foreach ($map in "arena", "depot") {
     $netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $stage --map $map --travels 2 --tag "pub${sha}_$map"
     $netExit = $LASTEXITCODE
+    Write-Output ($netTest | Select-Object -First 1)
     Write-Output ($netTest | Select-Object -Last 3)
     if ($netExit -ne 0) { Fail "packaged network test failed on $map" }
 }
