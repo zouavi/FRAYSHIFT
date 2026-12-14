@@ -2877,3 +2877,18 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Change:** the test now fails (`no_stalled_character`) when a character logs 3 warnings with gaps of 2 s or less. Checked on the two logs above and on synthetic lines; the full packaged run was not repeated with the new check.
 
 **Not verified:** movement judged by eye, longer matches, Depot, separate PCs. Issue 292 stays open.
+
+## 158. Phase 2 — Lumen on the default preset (13 December 2026, #251)
+
+Section 144 measured console overrides. The released test.3 binary actually logs GI 1 and sets `r.Lumen.DiffuseIndirect.Allow=1` on this GTX 1070. UE 5.8 enables diffuse Lumen at GI 1. Balanced and Performance now request GI 0 with reflections 1. This keeps Performance below Balanced in the preset ordering. Custom settings and higher presets are unchanged.
+
+**Reproduction** — Development package `pub-5471f1d`, Arena listen host, 1920×1080 requested, idle local player, median 20 moving pawns. Run `Tools/perf_baseline.py --build <Windows> --teams 10 --warmup 25 --seconds 30 --user-dir <fresh-folder> --exec "r.GPUCsvStatsEnabled 1"`. For the second run use another fresh folder and append `, sg.GlobalIlluminationQuality 0, r.Lumen.DiffuseIndirect.Allow 0` inside the command string. The second switch overrides the prototype's console priority. The tool includes unused startup allowance in measured time.
+
+| Balanced | Measured s | FPS | 1% low | Frame p95 ms | Game thread avg / p95 ms | GPU avg ms |
+|---|---:|---:|---:|---:|---:|---:|
+| test.3 default | 66.4 | 43.8 | 20.8 | 23.96 | 12.02 / 14.83 | 21.86 |
+| test.3 with GI 0 overrides | 67.6 | 60.4 | 43.2 | 17.57 | 11.71 / 14.46 | 15.89 |
+
+One capture per setting. The default capture included a 322 ms hitch, so the low FPS difference cannot be attributed to GI alone. GPU time fell by 5.97 ms but remains above 14 ms. Frame p95, 1% low and game thread still miss section 53 targets. These runs do not measure a rebuilt package or the Performance preset. Recheck both on a fresh package, including lighting on both maps. Issue #251 and phase 2 remain open.
+
+The code change itself reached `main` with #297; #281 now only records this measurement.
