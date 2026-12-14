@@ -216,6 +216,27 @@ def validate_web_prototype_syntax() -> None:
             )
 
 
+def validate_phase_matrix(chronology: str, section_numbers: list[int]) -> None:
+    """Keep the section 12.3 coverage table in step with the numbered specification."""
+    header = re.search(r"^\|\s*Sections\s*\|\s*Phase\(s\)[^\n]*\n\|[-| :]+\|\n", chronology, re.M)
+    require(header is not None, "missing phase matrix in specification section 12")
+    covered = set()
+    expected = set(section_numbers)
+    for row in chronology[header.end():].splitlines():
+        if not row.startswith("|"):
+            break
+        fields = [cell.strip() for cell in row[1:-1].split("|")] if row.endswith("|") else []
+        require(len(fields) == 5 and all(fields), f"incomplete phase matrix row: {row}")
+        span = re.fullmatch(r"(\d+)(?:\s*[-–]\s*(\d+))?", fields[0])
+        require(span is not None, f"invalid section range in phase matrix: {fields[0]}")
+        first, last = int(span[1]), int(span[2] or span[1])
+        require(1 <= first <= last <= section_numbers[-1], f"invalid phase matrix range: {fields[0]}")
+        for number in range(first, last + 1):
+            require(number not in covered, f"section {number} repeated in phase matrix")
+            covered.add(number)
+    require(covered == expected, f"missing sections in phase matrix: {sorted(expected - covered)}")
+
+
 def validate_spec_structure() -> None:
     """Guard the generated specification against missing sections, stale indexes and joined bullets."""
     spec_dir = ROOT / "spec"
@@ -241,6 +262,9 @@ def validate_spec_structure() -> None:
                 section_numbers.append(int(match.group(1)))
     require(section_numbers, "the aggregate specification has no numbered sections")
     require(section_numbers == list(range(1, max(section_numbers) + 1)), "numbered specification sections contain duplicates or gaps")
+    chronology = [name for name in order if name.startswith("012-")]
+    require(len(chronology) == 1, "expected one section 12 chronology")
+    validate_phase_matrix((spec_dir / chronology[0]).read_text(encoding="utf-8"), section_numbers)
     index = (spec_dir / "INDEX.md").read_text(encoding="utf-8")
     for name in order:
         require(f"[{name}]({name})" in index, f"spec/INDEX.md is missing an entry for {name}")
