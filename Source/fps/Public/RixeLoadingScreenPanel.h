@@ -7,7 +7,8 @@
 #include "RixeLoadingScreenSubsystem.h"
 
 /** Background, veil and loading text. Holds no reference: the caller keeps the texture alive. */
-FPS_API TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttribute<FRixeLoadingFraming> Framing);
+FPS_API TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttribute<FRixeLoadingFraming> Framing,
+	const FString& Destination = FString());
 
 class FPS_API SRixeLoadingPanel : public SCompoundWidget
 {

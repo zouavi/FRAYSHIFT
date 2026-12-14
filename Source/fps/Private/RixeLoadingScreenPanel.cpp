@@ -76,25 +76,43 @@ namespace
 	}
 }
 
-TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttribute<FRixeLoadingFraming> Framing)
+TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttribute<FRixeLoadingFraming> Framing,
+	const FString& Destination)
 {
+	// Only show known destinations. A travel URL can contain private session options.
+	FString Map = Destination;
+	int32 Options;
+	if (Map.FindChar('?', Options))
+	{
+		Map.LeftInline(Options);
+	}
+	FText Heading = LOCTEXT("Brand", "FRAYSHIFT");
+	if (Map.EndsWith(TEXT("Lvl_RixeDepot")))
+	{
+		Heading = LOCTEXT("Depot", "DÉPÔT");
+	}
+	else if (Map.EndsWith(TEXT("Lvl_ArenaShooter")))
+	{
+		Heading = LOCTEXT("Arena", "ARÈNE");
+	}
+	else if (Map.EndsWith(TEXT("Lvl_RixeRange")))
+	{
+		Heading = LOCTEXT("Range", "STAND DE TIR");
+	}
+
 	return SNew(SOverlay)
 		+ SOverlay::Slot()[ SNew(SRixeLoadingImage).Texture(Texture).Framing(Framing) ]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(48.f)
+		+ SOverlay::Slot().VAlign(VAlign_Bottom)
 		[
-			SNew(SBorder).BorderImage(RixePresentation::Panel()).Padding(FMargin(28,20))
+			SNew(SBorder).BorderImage(RixePresentation::Panel()).Padding(FMargin(32, 18))
 			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[ RixePresentation::Title(LOCTEXT("Brand","FRAYSHIFT")) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0,14,0,0)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-					[ RixeLoadingText(LOCTEXT("Loading","Chargement de la partie"),16) ]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(18,0,0,0)
-					[ SNew(SThrobber).NumPieces(4) ]
-				]
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().VAlign(VAlign_Center)
+				[ RixePresentation::Title(Heading) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[ RixeLoadingText(LOCTEXT("Loading", "Chargement de la partie"), 14) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(15, 0, 0, 0)
+				[ SNew(SThrobber).NumPieces(3) ]
 			]
 		];
 }

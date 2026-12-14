@@ -100,11 +100,13 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 		if (!TestNotNull(TEXT("model selector"), Pick)) return false;
 		auto* Label = Cast<UTextBlock>(Pick->GetContent());
 		if (!TestNotNull(TEXT("model label"), Label)) return false;
+		TestTrue(TEXT("stock sight and model at startup"), Label->GetText().ToString().Contains(TEXT("STANDARD")));
 		for (const FString& Id : Catalog[Group])
 		{
-			TestTrue(FString::Printf(TEXT("%s selected"), *Id), Label->GetText().ToString().Contains(Id));
 			Pick->OnClicked.Broadcast();
+			TestTrue(FString::Printf(TEXT("%s selected"), *Id), Label->GetText().ToString().Contains(Id));
 		}
+		Pick->OnClicked.Broadcast();
 		TestTrue(TEXT("loop back to series one"), Label->GetText().ToString().Contains(Catalog[Group][0]));
 	}
 	UButton* Arena = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnMapArena")));
@@ -115,6 +117,8 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Arena is chosen at start"), Buttons->GetHostMap().EndsWith(TEXT("Lvl_ArenaShooter")));
 	Depot->OnClicked.Broadcast();
+	const UTextBlock* DepotLabel = Cast<UTextBlock>(Depot->GetContent());
+	TestTrue(TEXT("the selected map has a visible marker"), DepotLabel && DepotLabel->GetText().ToString().EndsWith(TEXT("✓")));
 	TestTrue(TEXT("Depot is chosen"), Buttons->GetHostMap().EndsWith(TEXT("Lvl_RixeDepot")));
 	TestTrue(TEXT("the Depot map exists"), FPackageName::DoesPackageExist(Buttons->GetHostMap()));
 	Arena->OnClicked.Broadcast();

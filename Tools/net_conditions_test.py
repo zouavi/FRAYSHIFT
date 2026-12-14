@@ -20,6 +20,8 @@ Scenario:
 
 Checks are log based. Engine packet simulation adds lag/loss inside the game,
 it does not reproduce a real Internet path, NAT or a firewall.
+Each run uses fresh log names by default; an explicit --tag must not reuse logs.
+Run only one network test at a time against a private, disposable test build.
 
 Example (one PC):
   python Tools/net_conditions_test.py --build D:/RIXE_Builds/dev-<sha>/Windows
@@ -38,6 +40,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from net_test_log_paths import plan_log_paths
 
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
 # Raw command-line text: Unreal reads -ExecCmds="..." only when the quotes surround the value.
@@ -162,7 +166,7 @@ def main() -> int:
     ap.add_argument("--play-after", type=int, default=30, help="Seconds A2 and B play before the host leaves")
     ap.add_argument("--after-host", type=int, default=75, help="Seconds clients are watched after the host left")
     ap.add_argument("--timeout", type=int, default=180, help="Seconds allowed for each start/join step")
-    ap.add_argument("--tag", default="netcond", help="Log file prefix")
+    ap.add_argument("--tag", help="Unused log prefix (default: unique prefix per run)")
     args = ap.parse_args()
 
     exe = args.build / "fps" / "Binaries" / "Win64" / "fps.exe"
@@ -175,10 +179,11 @@ def main() -> int:
     if remote and not args.host_log:
         print("FAILED: --host-log is required with --host-addr", file=sys.stderr)
         return 2
-    host_log = args.host_log if remote else logs / f"{args.tag}_host.log"
-    a_log, b_log, a2_log = (logs / f"{args.tag}_{n}.log" for n in ("clientA", "clientB", "clientA2"))
-    for old in (a_log, b_log, a2_log) + (() if remote else (host_log,)):
-        old.unlink(missing_ok=True)
+    try:
+        host_log, a_log, b_log, a2_log = plan_log_paths(logs, args.tag, args.host_log if remote else None)
+    except ValueError as exc:
+        print(f"FAILED: {exc}", file=sys.stderr)
+        return 2
     if "fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout:
         print("FAILED: another fps.exe is already running; close it first", file=sys.stderr)
         return 2

@@ -75,14 +75,18 @@ private:
 
 	void CycleModel(int32 Group);
 	void UpdateLobby();
+	TWeakObjectPtr<UUserWidget> LobbyMenu;
 	TWeakObjectPtr<class UTextBlock> LobbySummary;
 	int32 LobbyTicks = 0;
 	void RefreshModels();
 	void ApplyModels();
-	int32 Selection[3] = {1,1,1};
+	int32 Selection[3] = {};
 	TWeakObjectPtr<class UTextBlock> ModelLabels[3];
 	UPROPERTY(Transient)
 	TObjectPtr<class UStaticMesh> Chosen[3];
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInterface> SatinSurface;
+	bool bCheckedSurface = false;
 	FTSTicker::FDelegateHandle ModelTicker;
 	FDelegateHandle WidgetAddedHandle;
 };
