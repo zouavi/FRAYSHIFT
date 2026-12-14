@@ -2909,3 +2909,22 @@ Frames above 50 ms: 1 in Arena runs 1 and 3, none elsewhere.
 **Result:** Depot meets the frame, 1% low and GPU budgets. Arena misses all of them (GPU bound: render thread and GPU about 18 ms). The game thread misses on both maps. Phase 2 and #251 stay open.
 
 **Not verified:** Performance preset, lighting by eye, a remote client, other hardware, reference-commit comparison, screenshots.
+
+## 160. Phase 2 — temporal AA on the low anti-aliasing levels (14 December 2026, #251)
+
+**Change:** the graphics presets now set `r.AntiAliasingMethod`: anti-aliasing level 0-1 (Ultra performance to Équilibré) uses temporal AA (2), higher levels keep TSR (4). The prototype sets the CVar from the console, so it is written at the existing priority.
+
+**Cause:** per-pass GPU stats on Arena showed TSR at 4.5 ms (Depot 4.9 ms). Cheaper clouds and shadows added nothing once TSR was replaced.
+
+**Build:** package `dev-taa2` (main `a528009` plus this change), same PC and procedure as section 159, three runs per map.
+
+| Median of 3 runs | FPS avg | 1% low (>= 45) | Frame p95 ms (<= 16.7) | Game thread avg / p95 ms (<= 8 / 10) | GPU avg ms (<= 14) |
+|---|---:|---:|---:|---:|---:|
+| Arena | 73.1 | 45.2 | 16.93 | 12.94 / 17.26 | 12.53 |
+| Depot | 81.8 | 51.3 | 15.00 | 12.00 / 15.01 | 6.96 |
+
+No frame above 50 ms. `Tools/verify.ps1`: editor and game builds succeeded, RIXE automation 47/47, `CompileAllBlueprints` 0 errors and 0 warnings.
+
+**Result:** Arena now meets GPU and 1% low; frame p95 is still 0.23 ms over budget (runs 17.61 / 16.93 / 15.61). Game thread stays over budget on both maps. #251 stays open.
+
+**Image:** one Arena screenshot per method at the same spot looks nearly identical at rest. Motion ghosting and fine-detail shimmer: **not verified**. Also not verified: remote client, other hardware.

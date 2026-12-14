@@ -171,6 +171,8 @@ struct FPS_API FRixeGraphicsRules
 	static constexpr float RecommendLowRatio = 0.75f;
 
 	static FRixeGraphicsValues PresetValues(ERixeGraphicsPreset Preset);
+	/** r.AntiAliasingMethod value for an anti-aliasing quality level. */
+	static int32 AntiAliasingMethod(int32 Level);
 	/** Scalability level of group 0..NumGroups-1, in the order of FRixeGraphicsValues. */
 	static int32& GroupLevel(FRixeGraphicsValues& Values, int32 Group);
 	static int32 GroupLevel(const FRixeGraphicsValues& Values, int32 Group);

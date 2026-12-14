@@ -224,6 +224,11 @@ namespace
 // ---------------------------------------------------------------------------------------------------------------
 // Rules
 
+int32 FRixeGraphicsRules::AntiAliasingMethod(int32 Level)
+{
+	return Level <= 1 ? 2 /* temporal AA */ : 4 /* TSR */;
+}
+
 FRixeGraphicsValues FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset Preset)
 {
 	//                                                VD AA Sh GI Rf PP Tx FX Fo Sd La  Res
@@ -777,6 +782,22 @@ void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 namespace
 {
+	// TSR costs about 5 ms of GPU time more than temporal AA on the reference GTX 1070 (issue 251), so the low
+	// anti-aliasing levels (Ultra performance to Balanced) use temporal AA; higher levels keep TSR.
+	void SyncAntiAliasingMethod(const FRixeGraphicsValues& V)
+	{
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
+		{
+			const int32 Method = FRixeGraphicsRules::AntiAliasingMethod(V.AntiAliasing);
+			const EConsoleVariableFlags SetBy = static_cast<EConsoleVariableFlags>(CVar->GetFlags() & ECVF_SetByMask);
+			if (CVar->GetInt() != Method)
+			{
+				// The prototype game instance sets it from the console: write at that priority or the call is ignored.
+				CVar->Set(Method, FMath::Max(SetBy, ECVF_SetByCode));
+			}
+		}
+	}
+
 	// The prototype BP_RixeGameInstance.ApplyGraphicsPrefs runs before this subsystem and sets the Lumen switches from
 	// the console, which outranks the scalability groups. When that happened, set them again (same priority) to what
 	// the resolved GI / reflection levels mean, so the active preset really decides (BaseScalability.ini values).
@@ -903,6 +924,7 @@ void URixeGraphicsSubsystem::HandleWidgetRemoved(UWidget* Widget)
 	if (Menu && Menu->GetGameInstance() == GetGameInstance() && Menu->GetClass()->GetName() == TEXT("WBP_RixeMenu_C"))
 	{
 		SyncLumenOverrides(Applied);
+		SyncAntiAliasingMethod(Applied);
 	}
 }
 
@@ -933,6 +955,7 @@ void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bo
 		}
 	}
 	SyncLumenOverrides(Values);
+	SyncAntiAliasingMethod(Values);
 	ApplyRayTracing(Values.bHardwareRayTracing);
 }
 
