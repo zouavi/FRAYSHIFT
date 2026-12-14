@@ -100,7 +100,7 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this](float)
 		{
-			if (Chosen[0] || Chosen[1] || Chosen[2]) ApplyModels();
+			ApplyModels();
 			if (const UUserWidget* Menu = LobbyMenu.Get();
 				Menu && Menu->IsInViewport() && Menu->IsVisible() && ++LobbyTicks >= 10)
 			{
@@ -414,19 +414,13 @@ namespace
 namespace
 {
 	// Imported FBX sections use a different order than the original meshes.
-	void SwapFinish(UStaticMeshComponent& Component, UStaticMesh* Mesh, bool bSeries)
+	void SwapFinish(UStaticMeshComponent& Component, UStaticMesh* Mesh)
 	{
 		auto* Body = Component.GetMaterialByName(TEXT("BodyMat"));
 		auto* Accent = Component.GetMaterialByName(TEXT("AccentMat"));
 		if (!Component.SetStaticMesh(Mesh)) return;
 		Component.EmptyOverrideMaterials();
-		if (bSeries && Body && Body->GetFName()==TEXT("MI_Skin0_Body"))
-		{
-			if (auto* Brushed = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Rixe/Materials/M_FrayBrushed.M_FrayBrushed")))
-				Body = Brushed;
-		}
-		if (Body && (bSeries || Body->GetFName()!=TEXT("M_FrayBrushed")))
-			Component.SetMaterialByName(TEXT("BodyMat"),Body);
+		if (Body) Component.SetMaterialByName(TEXT("BodyMat"),Body);
 		if (Accent) Component.SetMaterialByName(TEXT("AccentMat"),Accent);
 	}
 }
@@ -480,13 +474,27 @@ void URixeMenuButtonsSubsystem::ApplyModels()
 	for (AActor* Weapon : Weapons)
 	{
 		if (!IsValid(Weapon) || Weapon->GetOwner()!=Pawn) continue;
+		// Share the satin finish across all eight stock models and the ten variants.
+		// Match the original body only, leaving selected skins and accents alone.
+		const TInlineComponentArray<UStaticMeshComponent*> Components(Weapon);
+		for (auto* C : Components)
+		{
+			if (!IsValid(C) || !C->GetStaticMesh()) continue;
+			auto* Body = C->GetMaterialByName(TEXT("BodyMat"));
+			if (!Body || Body->GetFName() != TEXT("MI_Skin0_Body")) continue;
+			if (!bCheckedSurface)
+			{
+				bCheckedSurface = true;
+				SatinSurface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Rixe/Materials/M_FrayBrushed.M_FrayBrushed"));
+			}
+			if (SatinSurface) C->SetMaterialByName(TEXT("BodyMat"),SatinSurface);
+		}
 		for (int32 Group=0; Group<3; ++Group)
 		{
 			if (Weapon->GetClass()->GetFName() != SeriesWeaponClasses[Group]) continue;
 			UStaticMesh* Model = Chosen[Group];
 			const auto& Look = SeriesModelLooks[Group][Selection[Group]];
 			const FName Base = SeriesStockMeshes[Group];
-			const TInlineComponentArray<UStaticMeshComponent*> Components(Weapon);
 			for (auto* C : Components)
 			{
 				if (!IsValid(C) || !C->GetStaticMesh()) continue;
@@ -497,7 +505,7 @@ void URixeMenuButtonsSubsystem::ApplyModels()
 				{
 					if (Model)
 					{
-						SwapFinish(*C,Model,true);
+						SwapFinish(*C,Model);
 						C->SetRelativeLocation(Look.Align);
 					}
 					else if (!Model && Name!=Base)
@@ -505,7 +513,7 @@ void URixeMenuButtonsSubsystem::ApplyModels()
 						if (auto* Stock = LoadObject<UStaticMesh>(nullptr,*FString::Printf(
 							TEXT("/Game/Rixe/Weapons/Meshes/%s.%s"),*Base.ToString(), *Base.ToString())))
 						{
-							SwapFinish(*C,Stock,false);
+							SwapFinish(*C,Stock);
 							C->SetRelativeLocation(FVector::ZeroVector);
 						}
 					}
