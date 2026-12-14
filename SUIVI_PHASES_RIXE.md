@@ -2867,3 +2867,13 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Publication:** pre-release https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.3 (both assets listed with `gh release view`, archive digest matches the local file, download link answers 200). README and website updated (PR #277); the live website shows test.3.
 
 **Not verified:** play between two PCs or over the Internet; a player has not tried the new screens with a mouse; sounds not judged by ear. **Open:** `Tools/release/PLAYER_NOTICE.txt` still mentions Epic Online Services SDK runtime files although no EOS DLL ships.
+
+## 157. Bot "stuck" warnings on Arena (14 December 2026, issue 292)
+
+**Build:** existing local packaged Development build of main `7c604ec`, one PC, `Tools/packaged_listen_restart_test.py --map arena` (loopback, 2 travels): PASSED.
+
+**Observed:** host log 1 `is stuck and failed to move` warning, client log 4; never two for the same character. The host has one too, at the same spot as the client (30 cm into `StaticMeshActor_UAID_F4A475FF15A38E6A02_1934405442`, X -56 Y 1304), so it is not a client-only artefact. Unreal logs at most one such warning per second and character, so these were passing overlaps: no stall of 2 s or more was reproduced.
+
+**Change:** the test now fails (`no_stalled_character`) when a character logs 3 warnings with gaps of 2 s or less. Checked on the two logs above and on synthetic lines; the full packaged run was not repeated with the new check.
+
+**Not verified:** movement judged by eye, longer matches, Depot, separate PCs. Issue 292 stays open.
