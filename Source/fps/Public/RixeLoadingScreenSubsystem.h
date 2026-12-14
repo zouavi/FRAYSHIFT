@@ -68,6 +68,9 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTexture2D> Current;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> OfficialArt;
+
 	UPROPERTY()
 	TObjectPtr<UTexture2D> Candidate;
 

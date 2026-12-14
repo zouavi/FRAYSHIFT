@@ -6,6 +6,12 @@ Source of the list: spec section 71.3 (first series of 8, then the first two of 
 This file is the production sheet required by spec 71.4. It does **not** prove that the weapons are playable:
 see "Status" below.
 
+## Integration on the development branch
+
+The Arsenal header cycles local session models for three existing gameplay profiles. AR offers DUET, KESTREL, ORMEAU, CARREAU and FLAMBERGE. SMG offers MOUCHE and VAPEUR. Pistol offers VEX3, KORA and BASTION. Each selector includes STANDARD to restore the previous mesh. The visual choice does not replicate to peers or change the loadout, ammo, fire intervals, damage or hit detection. These are cosmetic options, not independent weapons with reference-specific gameplay.
+
+BodyMat and AccentMat are resolved by slot name because the FBX and stock meshes order their slots differently. The default series finish uses the project’s own brushed-metal texture from Material Maker and Krita. Dedicated animation sets, a full attachment fit check and DUET-specific gameplay remain outstanding.
+
 ## Rule applied (spec 71.1)
 
 The third-party weapons named in 71.3 are **gameplay references only**. Every model here is an original RIXE

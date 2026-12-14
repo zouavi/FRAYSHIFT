@@ -1,5 +1,7 @@
 // RIXE team deathmatch standard (owner decision of 3 Dec 2026): first to 100, or the higher score after 10 minutes.
 #include "RixeMatchClock.h"
+#include "RixePresentation.h"
+#include "Brushes/SlateColorBrush.h"
 
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -276,6 +278,20 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	const float CentreX = AllottedGeometry.GetLocalSize().X * 0.5f;
 	// Under the HUD's score box and team label (WBP_RixeHUD, top centre, same DPI-scaled units).
 	float Top = 100.f;
+	if (Left >= 0 || GS->MatchScoreLimit > 0)
+	{
+		static const FSlateColorBrush White(FLinearColor::White);
+		const float Height = (Left >= 0 ? 32.f : 0.f) + (GS->MatchScoreLimit > 0 ? 22.f : 0.f);
+		const auto Plate = [&](float X, float Y, float W, float H, const FLinearColor& Tint)
+		{
+			FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1,
+				AllottedGeometry.ToPaintGeometry(FVector2f(W, H), FSlateLayoutTransform(FVector2f(X, Y))),
+				&White, ESlateDrawEffect::None, Tint);
+		};
+		Plate(CentreX - 68.f, Top, 136.f, Height, FLinearColor(0.004f, 0.01f, 0.02f, 0.8f));
+		const bool bUrgent = Left >= 0 && Left <= 60;
+		Plate(CentreX - 22.f, Top + Height, 44.f, 2.f, bUrgent ? FLinearColor(1.f, 0.45f, 0.08f) : RixePresentation::Signal);
+	}
 	if (Left >= 0)
 	{
 		const FLinearColor Color = Left <= 60 ? FLinearColor(1.f, 0.6f, 0.15f) : FLinearColor::White;

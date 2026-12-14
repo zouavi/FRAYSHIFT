@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -57,8 +58,7 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 			.WidthOverride(640.f)
 			[
 				SNew(SBorder)
-				.BorderImage(White)
-				.BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.035f, 0.97f))
+				.BorderImage(RixePresentation::Panel())
 				.Padding(24.f)
 				[
 					SNew(SVerticalBox)
@@ -73,10 +73,7 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(STextBlock)
-						.Text(LOCTEXT("Title", "Partie privée"))
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 24))
-						.ColorAndOpacity(FLinearColor::White)
+						RixePresentation::Title(LOCTEXT("Title", "Partie privée"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 16.f)
 					[
@@ -109,7 +106,7 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 						]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 						[
-							SNew(SButton)
+							SNew(SButton).ButtonStyle(&RixePresentation::Button())
 							.VAlign(VAlign_Center)
 							.Text(LOCTEXT("Join", "Rejoindre"))
 							.OnClicked_Lambda([this]() { SubmitCode(CodeBox->GetText().ToString()); return FReply::Handled(); })
@@ -137,14 +134,14 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.f)
 						[
-							SNew(SButton)
+							SNew(SButton).ButtonStyle(&RixePresentation::Button())
 							.HAlign(HAlign_Center)
 							.Text(LOCTEXT("Create", "Créer et copier le code"))
 							.OnClicked_Lambda([this]() { CreateAndCopy(AddressBox->GetText().ToString()); return FReply::Handled(); })
 						]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 						[
-							SNew(SButton)
+							SNew(SButton).ButtonStyle(&RixePresentation::Button())
 							.Text(LOCTEXT("Revoke", "Révoquer"))
 							.OnClicked_Lambda([this]() { Revoke(); return FReply::Handled(); })
 						]
@@ -174,7 +171,7 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 							]
 							+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 							[
-								SNew(SButton)
+								SNew(SButton).ButtonStyle(&RixePresentation::Button())
 								.VAlign(VAlign_Center)
 								.Text(LOCTEXT("ServerAdd", "Ajouter"))
 								.OnClicked_Lambda([this]() { AddServer(ServerNameBox->GetText().ToString(), ServerAddressBox->GetText().ToString()); return FReply::Handled(); })
@@ -197,7 +194,7 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
 					[
-						SNew(SButton)
+						SNew(SButton).ButtonStyle(&RixePresentation::Button())
 						.Text(LOCTEXT("Close", "Fermer (Échap)"))
 						.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
 					]
@@ -226,13 +223,13 @@ void SRixeConnectPanel::RebuildServers()
 				]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
 				[
-					SNew(SButton)
+					SNew(SButton).ButtonStyle(&RixePresentation::Button())
 					.Text(LOCTEXT("ServerJoin", "Rejoindre"))
 					.OnClicked_Lambda([this, Name]() { JoinServer(Name); return FReply::Handled(); })
 				]
 				+ SHorizontalBox::Slot().AutoWidth()
 				[
-					SNew(SButton)
+					SNew(SButton).ButtonStyle(&RixePresentation::Button())
 					.Text(LOCTEXT("ServerRemove", "Retirer"))
 					.OnClicked_Lambda([this, Name]() { RemoveServer(Name); return FReply::Handled(); })
 				]

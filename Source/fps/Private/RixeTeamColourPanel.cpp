@@ -5,6 +5,7 @@
 
 #include "InputCoreTypes.h"
 #include "Styling/CoreStyle.h"
+#include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
@@ -24,7 +25,7 @@ namespace
 
 	TSharedRef<SButton> RixeColourButton(TAttribute<FText> Text, TFunction<void()> Action)
 	{
-		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
+		return SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center).Text(Text)
 			.OnClicked_Lambda([Action = MoveTemp(Action)]() { Action(); return FReply::Handled(); });
 	}
 
@@ -68,7 +69,7 @@ void SRixeTeamColourPanel::Construct(const FArguments& InArgs)
 	TSharedRef<SVerticalBox> Page = SNew(SVerticalBox);
 	auto Line = [&Page](const TSharedRef<SWidget>& Widget) { Page->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Widget ]; };
 
-	Line(RixeColourText(LOCTEXT("Title", "Couleurs d'équipe"), 24));
+	Line(RixePresentation::Title(LOCTEXT("Title", "Couleurs d'équipe")));
 	Line(RixeColourText(LOCTEXT("Scope", "Visibles sur ce PC seulement."), 11));
 
 	const FText Names[] = { LOCTEXT("Official", "Officielles (rouge / bleu)"), LOCTEXT("Deutan", "Deutéranopie"), LOCTEXT("Protan", "Protanopie"),
@@ -93,7 +94,7 @@ void SRixeTeamColourPanel::Construct(const FArguments& InArgs)
 			[
 				SNew(SBox).WidthOverride(260.f)
 				[
-					SNew(SSlider)
+					SNew(SSlider).SliderBarColor(RixePresentation::Edge).SliderHandleColor(RixePresentation::Signal)
 					.StepSize(1.f / 72.f)	// keyboard and controller: 5 degrees
 					.Value_Lambda([Prefs, Value]() { return Prefs()->*Value / 359.f; })
 					.OnValueChanged_Lambda([Prefs, Value](float V) { Prefs()->*Value = V * 359.f; })
@@ -143,7 +144,7 @@ void SRixeTeamColourPanel::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.01f, 0.01f, 0.015f, 0.97f))
+		SNew(SBorder).BorderImage(RixePresentation::Panel())
 		.HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(32.f)
 		[
 			SNew(SScrollBox) + SScrollBox::Slot()[ Page ]
