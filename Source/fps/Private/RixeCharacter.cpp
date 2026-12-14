@@ -109,7 +109,15 @@ void ARixeCharacter::AnimateView(float DeltaSeconds)
 	RestPose = Arms->GetRelativeTransform();
 	LastPose = RestPose;
 	LastPose.AddToTranslation(Basis.RotateVector(Offset * Weight));
-	LastPose.SetRotation(Basis * (Rotation * Weight).Quaternion() * Basis.Inverse() * RestPose.GetRotation());
+	// Rotate about the viewer instead of sweeping the arms around the feet.
+	const FQuat Delta = Basis * (Rotation * Weight).Quaternion() * Basis.Inverse();
+	if (Camera && Arms->GetAttachParent())
+	{
+		const FVector Pivot = Arms->GetAttachParent()->GetComponentTransform().InverseTransformPosition(Camera->GetComponentLocation());
+		const FVector Lever = Pivot - RestPose.GetTranslation();
+		LastPose.AddToTranslation(Lever - Delta.RotateVector(Lever));
+	}
+	LastPose.SetRotation(Delta * RestPose.GetRotation());
 	{
 		FScopedPreventAttachedComponentMove KeepView(Camera);
 		Arms->SetRelativeTransform(LastPose);
