@@ -15,28 +15,28 @@ Aucun contenu payant n'est prévu : ni skins payants, ni cosmétiques payants, n
 
 ## Télécharger et essayer le jeu
 
-**[Télécharger la version de test Windows — v0.1.0-test.5](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.5)**
+**[Télécharger la version de test Windows — v0.1.0-test.6](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.6)**
 
-Pré-version Windows x64 publiée le **14 décembre 2026**, construite à partir du commit **9886362**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
+Pré-version Windows x64 publiée le **14 décembre 2026**, construite à partir du commit **b667976**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
 
-[Télécharger directement le ZIP Windows x64 (437 Mo)](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.5/FRAYSHIFT-test-9886362-win64.zip) · [Empreinte SHA-256](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.5/FRAYSHIFT-test-9886362-win64.zip.sha256)
+[Télécharger directement le ZIP Windows x64 (437 Mo)](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.6/FRAYSHIFT-test-b667976-win64.zip) · [Empreinte SHA-256](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.6/FRAYSHIFT-test-b667976-win64.zip.sha256)
 
-### Nouveautés de la version test.5
+### Nouveautés de la version test.6
 
 ![L’Arène dans FRAYSHIFT](website/arena.png)
 
-- Les armes démarrent avec leur modèle et leur visée d’origine. Dans **M → Arsenal**, les dix variantes sont accessibles sur une rangée dédiée.
-- Dans **M → Jouer**, une coche indique la carte à héberger et le résumé du salon passe à la ligne.
-- La mise à jour du salon s’arrête quand le menu est fermé. Le jeu charge les variantes quand vous les choisissez.
+- Dans **M → Arsenal**, sélectionnez une variante de la série 1 pour voir la nouvelle finition graphite. Le modèle STANDARD est équipé au démarrage.
+- L’Arène accueille un auvent, le Dépôt des cheminées et le stand de tir des balcons d’observation.
+- Le bandeau de chargement affiche le nom de la carte lors des transitions en continu quand la destination est connue.
 
 ### Installation
 
-1. Télécharger l'archive **FRAYSHIFT-test-9886362-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
+1. Télécharger l'archive **FRAYSHIFT-test-b667976-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
 2. Lancer **fps.exe**.
 3. Le joueur arrive dans l'arène avec des bots. Appuyer sur **M** pour ouvrir le menu.
 4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Ne continuer que si le fichier provient de la release officielle et si son empreinte SHA-256 correspond à celle-ci :
 
-**65ae632b2dda744e53b4dcaa03be244a763dab07191f2399a0f0be364792d689**
+**92b35138cbad089aa58438ae054f0b18955fbfbeef5463484647ded529ffd1a2**
 
 ### Ce qui est disponible dans cette build
 
@@ -61,7 +61,7 @@ Pré-version Windows x64 publiée le **14 décembre 2026**, construite à partir
 - L'hôte et le client ont été testés sur le même PC, en boucle locale, avec deux redémarrages de partie sur chaque carte.
 - **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.** Les sons n'ont pas été jugés à l'oreille, et les nouveaux écrans n'ont pas été essayés à la souris ni à la manette.
 
-Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.5) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
+Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.6) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
 
 ## État du développement
 
