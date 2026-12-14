@@ -1,5 +1,6 @@
 // RIXE scoreboard: server-side kill/death credit and the Tab overlay.
 #include "RixeScoreboard.h"
+#include "RixePresentation.h"
 
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
@@ -353,9 +354,10 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	for (int32 T = 0; T < 2; ++T)
 	{
 		const float X = Left0 + T * (PanelW + Gap);
-		Box(OutDrawElements, L, AllottedGeometry, X, Top, PanelW, PanelH, FLinearColor(0.02f, 0.03f, 0.05f, 0.78f));
+		Box(OutDrawElements, L, AllottedGeometry, X, Top, PanelW, PanelH, RixePresentation::Ink);
 		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, HeaderH,
-			RixeColours::InterfaceColour(this, T, TeamColors[T]) * FLinearColor(1.f, 1.f, 1.f, 0.85f));
+			RixeColours::InterfaceColour(this, T, TeamColors[T]) * FLinearColor(0.36f, 0.36f, 0.36f, 1.f));
+		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, 3.f, RixeColours::InterfaceColour(this, T, TeamColors[T]));
 		Text(OutDrawElements, L + 2, AllottedGeometry, FString::Printf(TEXT("ÉQUIPE %s"), TeamNames[T]), HeaderFont, X + 14.f, Top + 9.f,
 			EAlign::Left, FLinearColor::White);
 		const int32 Score = RixeScore::ReadGameStateInt(GS, ScoreVars[T]);
@@ -379,7 +381,8 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 			const float Y = Top + HeaderH + ColumnsH + RowH * I;
 			if (Row.bLocal)
 			{
-				Box(OutDrawElements, L + 1, AllottedGeometry, X + 4.f, Y, PanelW - 8.f, RowH - 2.f, FLinearColor(1.f, 1.f, 1.f, 0.14f));
+				Box(OutDrawElements, L + 1, AllottedGeometry, X + 4.f, Y, PanelW - 8.f, RowH - 2.f, FLinearColor(0.025f, 0.16f, 0.17f, 0.9f));
+				Box(OutDrawElements, L + 1, AllottedGeometry, X + 4.f, Y, 3.f, RowH - 2.f, RixePresentation::Signal);
 			}
 			else if (I % 2 == 1)
 			{

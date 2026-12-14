@@ -2867,3 +2867,28 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 **Publication:** pre-release https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.3 (both assets listed with `gh release view`, archive digest matches the local file, download link answers 200). README and website updated (PR #277); the live website shows test.3.
 
 **Not verified:** play between two PCs or over the Internet; a player has not tried the new screens with a mouse; sounds not judged by ear. **Open:** `Tools/release/PLAYER_NOTICE.txt` still mentions Epic Online Services SDK runtime files although no EOS DLL ships.
+
+## 157. Bot "stuck" warnings on Arena (14 December 2026, issue 292)
+
+**Build:** existing local packaged Development build of main `7c604ec`, one PC, `Tools/packaged_listen_restart_test.py --map arena` (loopback, 2 travels): PASSED.
+
+**Observed:** host log 1 `is stuck and failed to move` warning, client log 4; never two for the same character. The host has one too, at the same spot as the client (30 cm into `StaticMeshActor_UAID_F4A475FF15A38E6A02_1934405442`, X -56 Y 1304), so it is not a client-only artefact. Unreal logs at most one such warning per second and character, so these were passing overlaps: no stall of 2 s or more was reproduced.
+
+**Change:** the test now fails (`no_stalled_character`) when a character logs 3 warnings with gaps of 2 s or less. Checked on the two logs above and on synthetic lines; the full packaged run was not repeated with the new check.
+
+**Not verified:** movement judged by eye, longer matches, Depot, separate PCs. Issue 292 stays open.
+
+## 158. Phase 2 — Lumen on the default preset (13 December 2026, #251)
+
+Section 144 measured console overrides. The released test.3 binary actually logs GI 1 and sets `r.Lumen.DiffuseIndirect.Allow=1` on this GTX 1070. UE 5.8 enables diffuse Lumen at GI 1. Balanced and Performance now request GI 0 with reflections 1. This keeps Performance below Balanced in the preset ordering. Custom settings and higher presets are unchanged.
+
+**Reproduction** — Development package `pub-5471f1d`, Arena listen host, 1920×1080 requested, idle local player, median 20 moving pawns. Run `Tools/perf_baseline.py --build <Windows> --teams 10 --warmup 25 --seconds 30 --user-dir <fresh-folder> --exec "r.GPUCsvStatsEnabled 1"`. For the second run use another fresh folder and append `, sg.GlobalIlluminationQuality 0, r.Lumen.DiffuseIndirect.Allow 0` inside the command string. The second switch overrides the prototype's console priority. The tool includes unused startup allowance in measured time.
+
+| Balanced | Measured s | FPS | 1% low | Frame p95 ms | Game thread avg / p95 ms | GPU avg ms |
+|---|---:|---:|---:|---:|---:|---:|
+| test.3 default | 66.4 | 43.8 | 20.8 | 23.96 | 12.02 / 14.83 | 21.86 |
+| test.3 with GI 0 overrides | 67.6 | 60.4 | 43.2 | 17.57 | 11.71 / 14.46 | 15.89 |
+
+One capture per setting. The default capture included a 322 ms hitch, so the low FPS difference cannot be attributed to GI alone. GPU time fell by 5.97 ms but remains above 14 ms. Frame p95, 1% low and game thread still miss section 53 targets. These runs do not measure a rebuilt package or the Performance preset. Recheck both on a fresh package, including lighting on both maps. Issue #251 and phase 2 remain open.
+
+The code change itself reached `main` with #297; #281 now only records this measurement.
