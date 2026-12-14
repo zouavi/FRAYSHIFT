@@ -20,7 +20,11 @@ def texture_bytes():
         return a + (b - a) * alpha
 
     result = bytearray()
+    # Low-contrast satin brushing. Vary stroke length across the tile and
+    # wrap the samples so small UV islands never meet a hard seam.
     for y in range(SIZE):
+        row = randomizer.uniform(-3, 3)
+        strokes = [randomizer.uniform(-4, 4) for _ in range(8)]
         result.append(0)
         grid_y, dy = divmod(y * cell_count, SIZE)
         for x in range(SIZE):
@@ -30,8 +34,10 @@ def texture_bytes():
             sx, sy = smooth(dx / SIZE), smooth(dy / SIZE)
             top = mix(grid[grid_y][grid_x], grid[grid_y][right], sx)
             lower = mix(grid[bottom][grid_x], grid[bottom][right], sx)
-            grain = round(11 * (mix(top, lower, sy) - 0.5) + randomizer.uniform(-2, 2))
-            result += bytes(channel + grain for channel in (56, 63, 66))
+            stroke, phase = divmod(x * len(strokes), SIZE)
+            streak = mix(strokes[stroke], strokes[(stroke + 1) % len(strokes)], smooth(phase / SIZE))
+            grain = round(14 * (mix(top, lower, sy) - 0.5) + row + streak + randomizer.uniform(-2, 2))
+            result += bytes(channel + grain for channel in (58, 62, 64))
     return result
 
 
