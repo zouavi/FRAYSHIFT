@@ -19,6 +19,17 @@ Aucun contenu payant n'est prévu : ni skins payants, ni cosmétiques payants, n
 
 Pré-version Windows x64 publiée le **13 décembre 2026**, construite à partir du commit **5471f1d**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
 
+[Télécharger directement le ZIP Windows x64 (434 Mo)](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.3/FRAYSHIFT-test-5471f1d-win64.zip) · [Empreinte SHA-256](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.3/FRAYSHIFT-test-5471f1d-win64.zip.sha256)
+
+### Nouveautés de la branche de développement
+
+Ces changements ne sont pas inclus dans la pré-version test.3.
+
+- Les décors de l’Arène, du Dépôt et du stand ont reçu de nouveaux matériaux et éclairages.
+- **M → Jouer** affiche le salon actuel, la carte et les joueurs présents. L’écran de chargement conserve votre image personnalisée.
+- Dans **M → Arsenal**, cliquez sur **AR**, **PM** ou **PIST.** pour parcourir les dix modèles de la série 1. Équipez ensuite la catégorie correspondante. **STANDARD** rétablit le modèle d’origine.
+- Les variantes changent l’apparence sur votre PC pendant la session. Elles utilisent les statistiques existantes. Le comparatif affiche les cadences théoriques et les dégâts de base des huit profils.
+
 ### Installation
 
 1. Télécharger l'archive **FRAYSHIFT-test-5471f1d-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.

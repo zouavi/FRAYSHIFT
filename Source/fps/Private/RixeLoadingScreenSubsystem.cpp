@@ -2,6 +2,7 @@
 #include "RixeLoadingScreenSubsystem.h"
 
 #include "RixeLoadingImage.h"
+#include "RixePresentation.h"
 #include "RixeLoadingScreenPanel.h"
 #include "RixeSaveFile.h"
 
@@ -62,6 +63,7 @@ bool URixeLoadingScreenSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void URixeLoadingScreenSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	OfficialArt = RixePresentation::MenuArt();
 	// Loaded here so worker threads can decode.
 	FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
 	Refresh();
@@ -321,7 +323,7 @@ void URixeLoadingScreenSubsystem::PrepareMovieScreen()
 	Refresh();
 	FLoadingScreenAttributes Screen;
 	Screen.bAutoCompleteWhenLoadingCompletes = true;
-	Screen.WidgetLoadingScreen = RixeMakeLoadingView(Current.Get(), Framing);
+	Screen.WidgetLoadingScreen = RixeMakeLoadingView(Current ? Current.Get() : OfficialArt.Get(), Current ? Framing : FRixeLoadingFraming());
 	GetMoviePlayer()->SetupLoadingScreen(Screen);
 }
 
@@ -334,7 +336,7 @@ void URixeLoadingScreenSubsystem::ShowTravelScreen(UWorld* World, const FString&
 	}
 	HideTravelScreen(nullptr);
 	Refresh();
-	TravelScreen = RixeMakeLoadingView(Current.Get(), Framing);
+	TravelScreen = RixeMakeLoadingView(Current ? Current.Get() : OfficialArt.Get(), Current ? Framing : FRixeLoadingFraming());
 	Viewport->AddViewportWidgetContent(TravelScreen.ToSharedRef(), 200);
 }
 

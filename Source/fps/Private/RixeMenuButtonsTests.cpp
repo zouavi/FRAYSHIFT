@@ -5,6 +5,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeMenuButtons.h"
+#include "RixePresentation.h"
+#include "Components/TextBlock.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -40,13 +42,14 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("nothing to do without a widget"), Buttons->AddToMenu(nullptr));
 	TestTrue(TEXT("the row is added to the menu"), Buttons->AddToMenu(Menu));
-	TestEqual(TEXT("two rows more"), Page->GetChildrenCount(), Before + 2);
+	TestEqual(TEXT("three rows more"), Page->GetChildrenCount(), Before + 3);
 
 	const int32 Row = Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowSocial")));
 	TestEqual(TEXT("under the multiplayer help text"), Row,
 		Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("TxtNetHelp"))) + 1);
+	TestNotNull(TEXT("lobby summary"),Page->GetChildAt(Before+2));
 	TestEqual(TEXT("before the training title"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("HdrRange"))), Row + 1);
-	TestEqual(TEXT("the training buttons stay last"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RowRange"))), Row + 2);
+	TestEqual(TEXT("training buttons precede the lobby"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RowRange"))), Row + 2);
 
 	for (const TCHAR* Name : { TEXT("RixeBtnFriends"), TEXT("RixeBtnPrivate"), TEXT("RixeBtnCrosshair"), TEXT("RixeBtnColours") })
 	{
@@ -54,9 +57,56 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s does something when clicked"), Name), Button && Button->OnClicked.IsBound());
 	}
 
+	RixePresentation::Apply(*Menu);
+	RixePresentation::Apply(*Menu);
+	// Lock the displayed defaults to the live roster, including per-pellet damage.
+	const TArray<FString> Expected = {
+		TEXT("AR   720/min   22 pts"), TEXT("SMG   900/min   17 pts"),
+		TEXT("DMR   300/min   40 pts"), TEXT("LMG   600/min   24 pts"),
+		TEXT("Pistol   400/min   20 pts"), TEXT("Revolver   143/min   45 pts"),
+		TEXT("Shotgun   71/min   9 × 13 pts"), TEXT("Sniper   50/min   90 pts")
+	};
+	int32 Profiles = 0, Tables = 0;
+	TSet<FString> Matched;
+	Menu->WidgetTree->ForEachWidget([&](UWidget* Item)
+	{
+		if (Item->GetFName() == TEXT("BaseComparison")) ++Tables;
+		const UTextBlock* RowText = Cast<UTextBlock>(Item);
+		if (RowText && RowText->GetText().ToString().Contains(TEXT("/min   ")))
+		{
+			++Profiles;
+			for (const FString& Prefix : Expected)
+				if (RowText->GetText().ToString().StartsWith(Prefix)) Matched.Add(Prefix);
+		}
+	});
+	TestEqual(TEXT("rate and damage for every profile"), Matched.Num(), Expected.Num());
+	TestEqual(TEXT("one comparison after reopening"), Tables, 1);
+	TestEqual(TEXT("eight valid gameplay profiles"), Profiles, 8);
+	const UTextBlock* Title = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("Title")));
+	TestTrue(TEXT("the live menu uses the project name"), Title && Title->GetText().ToString() == TEXT("FRAYSHIFT"));
+	TestTrue(TEXT("the panel material is available"), FPackageName::DoesPackageExist(TEXT("/Game/Rixe/Materials/M_FrayPanels")));
 	TestFalse(TEXT("opening the menu again adds nothing"), Buttons->AddToMenu(Menu));
-	TestEqual(TEXT("still two rows more"), Page->GetChildrenCount(), Before + 2);
+	TestEqual(TEXT("still three rows more"), Page->GetChildrenCount(), Before + 3);
 
+	// Walk each selector in the actual menu, including the stock reset and wraparound.
+	const TArray<TArray<FString>> Catalog = {
+		{TEXT("DUET"), TEXT("KESTREL"), TEXT("ORMEAU"), TEXT("CARREAU"), TEXT("FLAMBERGE"), TEXT("STANDARD")},
+		{TEXT("MOUCHE"), TEXT("VAPEUR"), TEXT("STANDARD")},
+		{TEXT("VEX3"), TEXT("KORA"), TEXT("BASTION"), TEXT("STANDARD")}
+	};
+	for (int32 Group = 0; Group < Catalog.Num(); ++Group)
+	{
+		auto* Pick = Cast<UButton>(Menu->WidgetTree->FindWidget(*FString::Printf(TEXT("Model%d"),Group)));
+		if (!TestNotNull(TEXT("model selector"), Pick)) return false;
+		auto* Label = Cast<UTextBlock>(Pick->GetContent());
+		if (!TestNotNull(TEXT("model label"), Label)) return false;
+		for (const FString& Id : Catalog[Group])
+		{
+			TestTrue(FString::Printf(TEXT("%s selected"), *Id), Label->GetText().ToString().Contains(Id));
+			Pick->OnClicked.Broadcast();
+		}
+		TestTrue(TEXT("loop back to series one"), Label->GetText().ToString().Contains(Catalog[Group][0]));
+	}
 	UButton* Arena = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnMapArena")));
 	UButton* Depot = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnMapDepot")));
 	if (!TestNotNull(TEXT("an Arena button"), Arena) || !TestNotNull(TEXT("a Depot button"), Depot))

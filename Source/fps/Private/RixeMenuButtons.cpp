@@ -1,6 +1,17 @@
 #include "RixeMenuButtons.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
+#include "Components/Border.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
+#include "Styling/CoreStyle.h"
 #include "Kismet/GameplayStatics.h"
 #include "RixeAudio.h"
+#include "RixePresentation.h"
 #include "RixeTeamColours.h"
 #include "RixeCrosshair.h"
 #include "RixeLoadingScreenSubsystem.h"
@@ -84,6 +95,20 @@ namespace RixeMenuButtons
 void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	if (!IsRunningDedicatedServer() && !IsRunningCommandlet())
+	{
+		RefreshModels();
+		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this](float)
+		{
+			if (Chosen[0] || Chosen[1] || Chosen[2]) ApplyModels();
+			if (LobbySummary.IsValid() && ++LobbyTicks >= 10)
+			{
+				LobbyTicks = 0;
+				UpdateLobby();
+			}
+			return true;
+		}),0.1f);
+	}
 	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
 	{
 		WidgetAddedHandle = Viewport->OnWidgetAdded.AddUObject(this, &URixeMenuButtonsSubsystem::HandleWidgetAdded);
@@ -96,6 +121,7 @@ void URixeMenuButtonsSubsystem::Deinitialize()
 	{
 		Viewport->OnWidgetAdded.Remove(WidgetAddedHandle);
 	}
+	FTSTicker::GetCoreTicker().RemoveTicker(ModelTicker);
 	Super::Deinitialize();
 }
 
@@ -106,6 +132,7 @@ void URixeMenuButtonsSubsystem::HandleWidgetAdded(UWidget* Widget, ULocalPlayer*
 	if (Menu && Menu->GetGameInstance() == GetGameInstance())
 	{
 		AddToMenu(Menu);
+		RixePresentation::Apply(*Menu);
 	}
 }
 
@@ -221,6 +248,48 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		Colours->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenColours);
 		RixeMenuButtons::Append(GraphicsPage, ColourRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
 	}
+	// The Blueprint keeps ownership of host / join. This strip reflects the current session.
+	auto* Summary = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LobbySummary"));
+	Summary->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
+	Summary->SetColorAndOpacity(RixePresentation::Signal);
+	Summary->SetClipping(EWidgetClipping::ClipToBounds);
+	auto* Strip = Tree.ConstructWidget<UBorder>();
+	Strip->SetBrush(FSlateRoundedBoxBrush(RixePresentation::Ink,3.f,RixePresentation::Edge,1.f));
+	Strip->SetPadding(FMargin(12,7));
+	Strip->SetContent(Summary);
+	Page->AddChildToVerticalBox(Strip)->SetPadding(FMargin(0,12,0,0));
+	LobbySummary=Summary;
+	UpdateLobby();
+	// Keep the Blueprint's row references and place the selectors beside its headline.
+	auto* Arsenal = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageArsenal")));
+	auto* Head = Cast<UTextBlock>(Tree.FindWidget(TEXT("TxtArsenal")));
+	if (Arsenal && Head && Arsenal->GetChildIndex(Head) == 0)
+	{
+		TArray<TPair<UWidget*,const UVerticalBoxSlot*>> Rows;
+		while (Arsenal->GetChildrenCount())
+		{
+			auto* Child = Arsenal->GetChildAt(0);
+			Rows.Emplace(Child, Cast<UVerticalBoxSlot>(Child->Slot));
+			Arsenal->RemoveChildAt(0);
+		}
+		auto* Bar = Tree.ConstructWidget<UHorizontalBox>();
+		Bar->AddChildToHorizontalBox(Head)->SetVerticalAlignment(VAlign_Center);
+		for (int32 Group = 0; Group < 3; ++Group)
+		{
+			auto* Pick = RixeMenuButtons::MakeButton(Tree, *Bar, *FString::Printf(TEXT("Model%d"),Group),
+				FText::GetEmpty(), *JoinButton, *JoinText);
+			Pick->SetToolTipText(LOCTEXT("NextLook","Changer de modèle local. Équipe la catégorie correspondante ci-dessous. Les statistiques restent celles de la catégorie."));
+			CastChecked<UHorizontalBoxSlot>(Pick->Slot)->SetPadding(FMargin(Group ? 6.f : 18.f,0.f,0.f,0.f));
+			ModelLabels[Group] = Cast<UTextBlock>(Pick->GetContent());
+			if (Group == 0) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextRifle);
+			if (Group == 1) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextCompact);
+			if (Group == 2) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextSidearm);
+		}
+		RixeMenuButtons::Append(Arsenal, Bar, Rows[0].Value);
+		for (int32 Index = 1; Index < Rows.Num(); ++Index)
+			RixeMenuButtons::Append(Arsenal, Rows[Index].Key, Rows[Index].Value);
+		RefreshModels();
+	}
 	return true;
 }
 
@@ -311,6 +380,166 @@ void URixeMenuButtonsSubsystem::OpenPrivateMatch()
 	{
 		Codes->OpenConnectPanel(FString());
 	}
+}
+
+namespace
+{
+	struct FSeriesLook
+	{
+		const TCHAR* Id;
+		FVector Align;
+	};
+	// Offsets for the visual component only, relative to each profile's camera anchor.
+	const FSeriesLook SeriesModelLooks[][6] = {
+		{{TEXT("STANDARD"),{}},{TEXT("DUET"),{0,1.5,1.2}},{TEXT("KESTREL"),{0,1,1.6}},
+		 {TEXT("ORMEAU"),{0,1.5,0.4}},{TEXT("CARREAU"),{0,2.5,0.4}},{TEXT("FLAMBERGE"),{0,2.5,-0.6}}},
+		{{TEXT("STANDARD"),{}},{TEXT("MOUCHE"),{0,2,0.9}},{TEXT("VAPEUR"),{0,1,2.1}}},
+		{{TEXT("STANDARD"),{}},{TEXT("VEX3"),{0,0.2,0}},{TEXT("KORA"),{0,-0.4,-0.3}},{TEXT("BASTION"),{0,1,-2.3}}}
+	};
+	const int32 SeriesModelCounts[] = {6,3,4};
+	const TCHAR* SeriesModelClasses[] = {TEXT("AR"),TEXT("SMG"),TEXT("Pistol")};
+	const TCHAR* SeriesModelTags[] = {TEXT("AR"),TEXT("PM"),TEXT("PIST.")};
+}
+
+namespace
+{
+	// Imported FBX sections use a different order than the original meshes.
+	void SwapFinish(UStaticMeshComponent& Component, UStaticMesh* Mesh, bool bSeries)
+	{
+		auto* Body = Component.GetMaterialByName(TEXT("BodyMat"));
+		auto* Accent = Component.GetMaterialByName(TEXT("AccentMat"));
+		if (!Component.SetStaticMesh(Mesh)) return;
+		Component.EmptyOverrideMaterials();
+		if (bSeries && Body && Body->GetFName()==TEXT("MI_Skin0_Body"))
+		{
+			if (auto* Brushed = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Rixe/Materials/M_FrayBrushed.M_FrayBrushed")))
+				Body = Brushed;
+		}
+		if (Body && (bSeries || Body->GetFName()!=TEXT("M_FrayBrushed")))
+			Component.SetMaterialByName(TEXT("BodyMat"),Body);
+		if (Accent) Component.SetMaterialByName(TEXT("AccentMat"),Accent);
+	}
+}
+
+void URixeMenuButtonsSubsystem::NextRifle() { CycleModel(0); }
+void URixeMenuButtonsSubsystem::NextCompact() { CycleModel(1); }
+void URixeMenuButtonsSubsystem::NextSidearm() { CycleModel(2); }
+
+void URixeMenuButtonsSubsystem::CycleModel(int32 Group)
+{
+	Selection[Group] = (Selection[Group]+1)%SeriesModelCounts[Group];
+	Chosen[Group] = nullptr;
+	RefreshModels();
+	ApplyModels();
+}
+
+void URixeMenuButtonsSubsystem::RefreshModels()
+{
+	for (int32 Group = 0; Group < 3; ++Group)
+	{
+		const TCHAR* Id = SeriesModelLooks[Group][Selection[Group]].Id;
+		if (Selection[Group] && !Chosen[Group])
+		{
+			Chosen[Group] = LoadObject<UStaticMesh>(nullptr,*FString::Printf(
+				TEXT("/Game/Rixe/Weapons/Meshes/Series1/SM_Wpn_%s.SM_Wpn_%s"),Id,Id));
+			if (!Chosen[Group])
+			{
+				Selection[Group] = 0;
+				Id = SeriesModelLooks[Group][0].Id;
+			}
+		}
+		if (UTextBlock* Label = ModelLabels[Group].Get())
+		{
+			Label->SetText(FText::FromString(FString::Printf(TEXT("%s   %s  ›"),SeriesModelTags[Group],Id)));
+			Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",14));
+			Label->SetColorAndOpacity(Selection[Group] ? RixePresentation::Signal : FLinearColor::White);
+		}
+	}
+}
+
+// Only the local pawn's visual components. Never rebuild a loadout, touch ammo,
+// mutate Blueprint defaults, or change another player's replicated weapon.
+void URixeMenuButtonsSubsystem::ApplyModels()
+{
+	UGameInstance* GI = GetGameInstance();
+	APlayerController* PC = GI && GI->GetWorld() ? GI->GetFirstLocalPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC->GetPawn().Get() : nullptr;
+	if (!Pawn) return;
+	TArray<AActor*> Weapons;
+	Pawn->GetAttachedActors(Weapons);
+	for (AActor* Weapon : Weapons)
+	{
+		if (!IsValid(Weapon) || Weapon->GetOwner()!=Pawn) continue;
+		for (int32 Group=0; Group<3; ++Group)
+		{
+			if (Weapon->GetClass()->GetName()!=FString::Printf(TEXT("BP_Rixe_%s_C"),SeriesModelClasses[Group])) continue;
+			UStaticMesh* Model = Chosen[Group];
+			const auto& Look = SeriesModelLooks[Group][Selection[Group]];
+			const FString Base = FString::Printf(TEXT("SM_Wpn_%s"),SeriesModelClasses[Group]);
+			const TInlineComponentArray<UStaticMeshComponent*> Components(Weapon);
+			for (auto* C : Components)
+			{
+				if (!IsValid(C) || !C->GetStaticMesh()) continue;
+				const FString Name = C->GetStaticMesh()->GetName();
+				if (Name == Base || C->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Game/Rixe/Weapons/Meshes/Series1/")))
+				{
+					if (Model && C->GetStaticMesh()!=Model)
+					{
+						SwapFinish(*C,Model,true);
+						C->SetRelativeLocation(Look.Align);
+					}
+					else if (!Model && Name!=Base)
+					{
+						if (auto* Stock = LoadObject<UStaticMesh>(nullptr,*FString::Printf(
+							TEXT("/Game/Rixe/Weapons/Meshes/%s.%s"),*Base,*Base)))
+						{
+							SwapFinish(*C,Stock,false);
+							C->SetRelativeLocation(FVector::ZeroVector);
+						}
+					}
+				}
+				else if (Name == Base+TEXT("_Irons"))
+				{
+					const bool Hide = Model && Selection[Group]!=0 && FString(Look.Id)!=TEXT("ORMEAU");
+					if (Hide && !C->bHiddenInGame)
+					{
+						C->ComponentTags.AddUnique(TEXT("RixeSeriesHidden"));
+						C->SetHiddenInGame(true);
+					}
+					else if (!Hide && C->ComponentTags.Remove(TEXT("RixeSeriesHidden")))
+					{
+						C->SetHiddenInGame(false);
+					}
+				}
+			}
+		}
+	}
+}
+
+void URixeMenuButtonsSubsystem::UpdateLobby()
+{
+	auto* Label = LobbySummary.Get();
+	auto* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	if (!Label || !World) return;
+	const auto* GS = World->GetGameState();
+	TArray<FString> Players;
+	if (GS)
+	{
+		for (const APlayerState* PS : GS->PlayerArray)
+			if (IsValid(PS) && !PS->IsABot()) Players.Add(PS->GetPlayerName().Left(15));
+	}
+	const FString Map = World->GetMapName();
+	const TCHAR* Place = Map.EndsWith(TEXT("Lvl_RixeDepot")) ? TEXT("DÉPÔT") :
+		Map.EndsWith(TEXT("Lvl_RixeRange")) ? TEXT("STAND DE TIR") : TEXT("ARÈNE");
+	const TCHAR* Mode = World->GetNetMode()==NM_Standalone ? TEXT("LOCAL") :
+		World->GetNetMode()==NM_ListenServer ? TEXT("HÔTE") : TEXT("EN LIGNE");
+	FString Summary = FString::Printf(TEXT("SALON   /   %s     ·     %s     ·     %d JOUEUR%s"),Mode,Place,Players.Num(),
+		Players.Num()>1 ? TEXT("S") : TEXT(""));
+	const int32 More = Players.Num()-3;
+	if (More>0) Players.SetNum(3);
+	if (Players.Num()) Summary += TEXT("     /     ") + FString::Join(Players,TEXT("    "));
+	if (More>0) Summary += FString::Printf(TEXT("   +%d"),More);
+	if (Label->GetText().ToString()!=Summary) Label->SetText(FText::FromString(Summary));
 }
 
 #undef LOCTEXT_NAMESPACE
