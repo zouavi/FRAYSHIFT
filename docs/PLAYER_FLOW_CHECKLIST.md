@@ -10,6 +10,20 @@ On a Windows PC, extract the ZIP into a clean folder. Use a separate test profil
 - [ ] **Loading → match.** The requested map opens. The loading screen disappears when the game starts and the player gets mouse and controls back. With a custom image, check that it appears and does not block entry.
 - [ ] **Match → menu → new match.** After leaving and starting again, the cursor, controls and lobby information match the new state. Repeat after a match restart.
 
+### Loopback movement check on Arena
+
+For [#292](https://github.com/zouavi/FRAYSHIFT/issues/292), use a Win64 Development test package and record both viewpoints before and after each restart. Save both logs from the same run before repeating it. Replace the sample paths below with the files printed by the runner.
+
+```powershell
+python Tools/packaged_listen_restart_test.py --build "D:/Builds/Windows" --map arena --travels 2
+python Tools/packaged_listen_restart_test.py --movement-logs "D:/QA/host.log" "D:/QA/client.log" --map arena
+```
+
+The second command reads existing logs locally. It checks the roles, map and time overlap, then orders warnings by timestamp. Each row gives the role and line number, character, coordinates and penetration depth when available (`?` otherwise). A streak counts consecutive warnings for one character in one view with gaps of at most two seconds. Travel and reconnect markers reset the count. Exit 1 flags three or more for review, 2 means invalid input, and 0 means no such sequence in the supplied logs.
+
+- [ ] Compare both recordings near the reported times, especially around Arena coordinates (-1366, -1530, 98) and (-56, 1304). Distinguish a brief overlap from a bot that stops moving. Actor names can differ across processes.
+- [ ] Record the build, role, time, location, nearby obstacle and observed duration. Keep raw logs private. Warnings alone cannot confirm a visible stall or normal movement.
+
 ## P1: a readable, predictable Arsenal
 
 - [ ] Test one AR, one SMG and one pistol. The selected model is distinct from the equipped one, and the visible model matches the selection after equipping.

@@ -456,6 +456,49 @@ def validate_template_provenance_auditor() -> None:
                 "template provenance auditor must not alter redistribution status")
 
 
+def validate_movement_warnings() -> None:
+    """Check the live gate and the read-only, two-view replay of #292."""
+    from packaged_listen_restart_test import FINISHED, stalled_characters
+
+    def warning(second: int, actor: str = "Bot", prefix: str = "") -> str:
+        return (f"[2026.12.15-10.00.{second:02d}:001][ 42]LogCharacterMovement: {prefix}{actor} "
+                "is stuck and failed to move! Location X=-1366.5 Y=-1530 Z=98 PenetrationDepth 26.0\n")
+
+    pair = warning(1) + warning(2)
+    for boundary in (FINISHED, "ProcessServerTravel", "Welcomed by server", "Match rules: first team to 20"):
+        require(stalled_characters(pair + boundary + "\n" + warning(3)) == (3, []),
+                f"movement warnings crossed {boundary}")
+    for log in (pair + warning(5), pair + warning(3, "Other"), pair + warning(1), warning(1) * 3):
+        require(not stalled_characters(log)[1], "unrelated warnings triggered a stall")
+    streak = pair + warning(3, "Other") + warning(4, prefix="Warning: ")
+    require(stalled_characters(streak + FINISHED) == (4, ["Bot"]), "missed stall before travel")
+
+    with tempfile.TemporaryDirectory() as temp:
+        host, client = Path(temp) / "host.log", Path(temp) / "client.log"
+
+        def inspect() -> subprocess.CompletedProcess[str]:
+            return subprocess.run([sys.executable, str(TOOLS / "packaged_listen_restart_test.py"),
+                                   "--movement-logs", str(host), str(client), "--map", "arena"],
+                                  capture_output=True, text=True, timeout=10)
+
+        report = ("[2026.12.15-10.00.00:001][ 0]LogRixeTest: Report: world=7 "
+                  "mode=host map=Lvl_ArenaShooter time=0 pawn=Player\n")
+        host.write_text(report + warning(3) + "unrelated private text\n", encoding="utf-8")
+        client_report = report.replace("mode=host", "mode=client")
+        client.write_text(client_report + pair, encoding="utf-8")
+        result = inspect()
+        require(result.returncode == 0 and result.stdout.index("client:2") < result.stdout.index("host:2")
+                and "xyz=-1366.5,-1530,98 depth=26.0" in result.stdout and "private text" not in result.stdout,
+                "movement review mixed roles, lost coordinates or printed unrelated log text")
+        client.write_text(client_report + streak, encoding="utf-8")
+        result = inspect()
+        require(result.returncode == 1 and "streak=3 REVIEW" in result.stdout, "movement review missed client stall")
+        for invalid in (report, client_report.replace("Lvl_ArenaShooter", "Lvl_RixeDepot"),
+                        client_report.replace("10.00.", "11.00."), client_report + warning(9)[3:]):
+            client.write_text(invalid, encoding="utf-8")
+            require(inspect().returncode == 2, "accepted mismatched or damaged movement logs")
+
+
 def validate_spec_splitter_collisions() -> None:
     """Regression-test repeated section headings without touching the working tree."""
     from split_spec import split_text
@@ -511,6 +554,7 @@ def validate_performance_runner() -> None:
 def main() -> None:
     validate_performance_runner()
     validate_packaged_restart_maps()
+    validate_movement_warnings()
     validate_spec_splitter_collisions()
     validate_asset_provenance_manifest()
     validate_fab_private_gitignore()

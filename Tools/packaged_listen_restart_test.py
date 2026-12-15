@@ -13,9 +13,11 @@ stays connected through every restart):
     screen is duplicated or missing;
   * no network failure, travel failure, Blueprint runtime error or
     Accessed None appears in either log;
-  * no character stays stuck in geometry (host or client view). Unreal logs at
-    most one "stuck and failed to move" warning per second and character, so one
-    warning is a passing overlap and three in a row are a stall of 2 s or more.
+  * flag three consecutive movement warnings for the same character within
+    one world, at most two seconds apart. Verify visible stalls in both views.
+
+Use --movement-logs HOST CLIENT --map arena to review two existing loopback
+logs by timestamp without launching the game. Keep logs local. See #292.
 
 With --reconnect (rixe.match.SeamlessRestart=0, the previous behaviour):
 
@@ -37,6 +39,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 MAPS = {
     "arena": "/Game/Variant_Shooter/Lvl_ArenaShooter",
@@ -52,7 +55,12 @@ REPORT = '-ExecCmds="rixe.test.report 3"'
 FINISHED = "----SeamlessTravel finished"
 CLIENT_REPORT = re.compile(r"Report: world=\d+ mode=client map=\S+ time=\d+ pawn=(\S+) team=(-?\d+) widgets\[(.*)\]")
 HOST_PLAYERS = re.compile(r"Report: players=(\d+) \[(.*)\]")
-STUCK = re.compile(r"^\[([\d.\-:]+)\]\[[ \d]*\]LogCharacterMovement: (\S+) is stuck and failed to move!", re.M)
+TIMESTAMP = re.compile(r"^\[([\d.\-:]+)\]\[[ \d]*\]", re.M)
+TIME_FORMAT = "%Y.%m.%d-%H.%M.%S:%f"
+STUCK = re.compile(TIMESTAMP.pattern + r"LogCharacterMovement: (?:Warning: )?(\S+) is stuck and failed to move!")
+NUMBER = r"([-+]?\d+(?:\.\d+)?)"
+LOCATION = re.compile(rf"\bLocation[:= ]+\(?X={NUMBER},?\s*Y={NUMBER},?\s*Z={NUMBER}")
+DEPTH = re.compile(rf"\bPenetrationDepth[:= ]+{NUMBER}")
 STALL_WARNINGS, STALL_GAP_SECONDS = 3, 2.0
 
 
@@ -68,21 +76,76 @@ def widgets(listing: str) -> dict[str, int]:
     return {name: int(n) for name, n in (item.rsplit("=", 1) for item in listing.split())}
 
 
+class MovementWarning(NamedTuple):
+    when: datetime
+    line: int
+    name: str
+    streak: int
+    location: str
+    depth: str
+
+
+def movement_warnings(log: str) -> list[MovementWarning]:
+    """Track independent warning sequences within each world of a single role."""
+    last: dict[str, MovementWarning] = {}
+    warnings = []
+    for line_number, line in enumerate(log.splitlines(), 1):
+        if any(marker in line for marker in (FINISHED, "ProcessServerTravel", "Welcomed by server",
+                                              "Match rules: first team to")):
+            last.clear()  # a new world can reuse the previous world's actor names
+        if "LogCharacterMovement:" not in line or "is stuck and failed to move!" not in line:
+            continue
+        match = STUCK.match(line.lstrip("\ufeff"))
+        if not match:
+            raise ValueError(f"unrecognised movement warning at line {line_number}")
+        when = datetime.strptime(match[1], TIME_FORMAT)
+        name = match[2]
+        previous = last.get(name)
+        if previous and when == previous.when:
+            continue  # duplicate line, not another second of evidence
+        consecutive = previous and 0 < (when - previous.when).total_seconds() <= STALL_GAP_SECONDS
+        streak = previous.streak + 1 if consecutive else 1
+        location = LOCATION.search(line)
+        depth = DEPTH.search(line)
+        warning = MovementWarning(when, line_number, name, streak,
+                                  ",".join(location.groups()) if location else "?",
+                                  depth[1] if depth else "?")
+        last[name] = warning
+        warnings.append(warning)
+    return warnings
+
+
 def stalled_characters(log: str) -> tuple[int, list[str]]:
-    """Number of stuck warnings, and the characters that stayed stuck (consecutive warnings)."""
-    last: dict[str, datetime] = {}
-    run: dict[str, int] = {}
-    stalled = set()
-    total = 0
-    for m in STUCK.finditer(log):
-        total += 1
-        when, name = datetime.strptime(m.group(1), "%Y.%m.%d-%H.%M.%S:%f"), m.group(2)
-        near = name in last and (when - last[name]).total_seconds() <= STALL_GAP_SECONDS
-        run[name] = run[name] + 1 if near else 1
-        last[name] = when
-        if run[name] >= STALL_WARNINGS:
-            stalled.add(name)
-    return total, sorted(stalled)
+    warnings = movement_warnings(log)
+    return len(warnings), sorted({w.name for w in warnings if w.streak >= STALL_WARNINGS})
+
+
+def inspect_movement(host: Path, client: Path, map_name: str) -> int:
+    """Interleave local reports by wall time without assuming shared actor names."""
+    if not host.is_file() or not client.is_file() or host.samefile(client):
+        raise ValueError("provide two distinct host and client log files")
+    timeline = []
+    spans = []
+    expected = MAPS[map_name].rsplit("/", 1)[1]
+    for role, path in (("host", host), ("client", client)):
+        log = text(path).lstrip("\ufeff")
+        reports = re.findall(r"Report: world=\d+ mode=(\S+) map=(\S+) time=\d+ pawn=(?!none\b)\S+", log)
+        if set(reports) != {(role, expected)}:
+            raise ValueError(f"{path}: missing or mismatched {role} report for {expected}")
+        stamps = TIMESTAMP.findall(log)
+        if not stamps:
+            raise ValueError(f"{path}: no timestamped entries")
+        spans.append((datetime.strptime(stamps[0], TIME_FORMAT), datetime.strptime(stamps[-1], TIME_FORMAT)))
+        timeline.extend((warning, role) for warning in movement_warnings(log))
+    if max(start for start, _ in spans) > min(end for _, end in spans):
+        raise ValueError("the two logs do not overlap in time")
+    print("Movement warnings only. Check both views in the same loopback run.")
+    for warning, role in sorted(timeline, key=lambda item: item[0].when):
+        label = " REVIEW" if warning.streak >= STALL_WARNINGS else ""
+        print(f"{warning.when.isoformat(timespec='milliseconds')} {role}:{warning.line} "
+              f"{warning.name} xyz={warning.location} depth={warning.depth} streak={warning.streak}{label}")
+    print(f"warnings={len(timeline)}")
+    return int(any(w.streak >= STALL_WARNINGS for w, _ in timeline))
 
 
 def after_last_travel(path: Path) -> tuple[str, str]:
@@ -140,7 +203,10 @@ def seamless_checks(host_log: Path, client_log: Path) -> dict[str, bool]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--build", required=True, type=Path, help="Packaged Windows folder containing fps.exe")
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--build", type=Path, help="Packaged Windows folder containing fps.exe")
+    source.add_argument("--movement-logs", type=Path, nargs=2, metavar=("HOST", "CLIENT"),
+                      help="Review movement warnings from two local logs without launching the game")
     ap.add_argument("--map", choices=MAPS, default="arena", help="Map to host and restart")
     ap.add_argument("--travels", type=int, default=2, help="Server travels to wait for (default 2)")
     ap.add_argument("--timeout", type=int, default=900, help="Seconds before giving up (default 900)")
@@ -148,6 +214,11 @@ def main() -> int:
     ap.add_argument("--reconnect", action="store_true",
                     help="Check the previous behaviour: seamless travel off, the client reconnects")
     args = ap.parse_args()
+    if args.movement_logs:
+        try:
+            return inspect_movement(*args.movement_logs, args.map)
+        except (ValueError, OSError) as exc:
+            ap.error(str(exc))
     if args.travels < 1:
         ap.error("--travels must be positive")
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.tag):
@@ -218,7 +289,11 @@ def main() -> int:
         print("  " + line[:200])
     stalls = {}
     for role, log in (("host", host_log), ("client", client_log)):
-        total, stalls[role] = stalled_characters(text(log))
+        try:
+            total, stalls[role] = stalled_characters(text(log))
+        except ValueError as exc:
+            print(f"FAILED: {role} {log}: {exc}", file=sys.stderr)
+            return 1
         print(f"stuck_warnings {role}={total} stalled={stalls[role]}")
     checks = {
         "no_stalled_character": not any(stalls.values()),
