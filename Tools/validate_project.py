@@ -511,7 +511,7 @@ def validate_packaged_restart_maps() -> None:
 def validate_performance_runner() -> None:
     """Run the portable benchmark regressions as part of the existing static CI."""
     result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", "test_perf_baseline.py", "-v"],
+        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", "test_perf_*.py", "-v"],
         cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
     )
     output = result.stdout + result.stderr

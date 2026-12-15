@@ -2928,3 +2928,15 @@ No frame above 50 ms. `Tools/verify.ps1`: editor and game builds succeeded, RIXE
 **Result:** Arena now meets GPU and 1% low; frame p95 is still 0.23 ms over budget (runs 17.61 / 16.93 / 15.61). Game thread stays over budget on both maps. #251 stays open.
 
 **Image:** one Arena screenshot per method at the same spot looks nearly identical at rest. Motion ghosting and fine-detail shimmer: **not verified**. Also not verified: remote client, other hardware.
+
+## 161. Phase 2 — paired performance measurements (15 December 2026, #251)
+
+**Scope.** Spec 8, 12.2 item 2.6, 22.9 and 30.1. Tool commit `8c47dcb` on top of `34ca7cf`. No runtime or preset changes.
+
+**Reproduction.** A synthetic CSV with 200 frames, alternating a 12 ms game thread sample and an empty cell, produced a false 6 ms average on `34ca7cf`. The updated reader reports the 100 missing samples and omits the incomplete timing. This does not establish that any earlier real capture had gaps.
+
+**Procedure.** [The paired runner](docs/PHASE2_BENCHMARK.md) collects three runs per package with separate profiles and checks the requested case against host logs and movement ticks. It reports per-run data and median differences. Re-capture both builds with the same test-only score limit.
+
+**Checked locally.** Linux, Python 3.12.14. `python Tools/split_spec.py check` and `python Tools/validate_project.py` passed. `python -m unittest discover -s Tools` passed 29 tests including 22 performance tests. `python -m unittest discover -s Tools/release` passed 18. An additional local simulation exercised both maps and both presets with 24 synthetic child processes and simulated Windows task commands.
+
+**Not run / not verified.** No Win64 or Unreal runtime here. Actual engine logs, gameplay, image quality, performance and the cause of the residual game-thread cost need packaged trials on the reference PC. Section 160 remains the latest real measurement. Phase 2 and #251 remain open.
