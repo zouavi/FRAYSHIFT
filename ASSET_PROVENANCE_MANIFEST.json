@@ -1738,8 +1738,8 @@
     },
     {
       "path": "Content/LevelPrototyping/Interactable/Target/BP_WobbleTarget.uasset",
-      "git_blob_sha": "528790d3891423ecfb377823de82f88ff4e52fff",
-      "bytes": 45478,
+      "git_blob_sha": "61a412b35846e975cf12c4250cd7d187519ce531",
+      "bytes": 46023,
       "source_classification": "EPIC_EXAMPLE_DERIVATIVE_MODIFIED",
       "source_evidence": "Same path as LevelPrototyping/Interactable/Target/BP_WobbleTarget.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ (modified or resaved in this project). Tools/audit_template_provenance.py, 2026-12-01.",
       "rights_holder": "Epic Games, Inc. (base Example); project modifications",
