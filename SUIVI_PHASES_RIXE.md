@@ -2850,6 +2850,7 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 - Custom pairs are checked (CIELAB distance between both colours and against dark, middle and light greys, Machado 2009 simulation). Refused pairs keep the official colours; weak ones show a warning. The thresholds are provisional.
 - `Tools/verify.ps1` (code `529ba41`, UE 5.8.4, one PC): editor and game builds OK, Automation `RIXE` 47/47, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
 - Not done: paint mode (88.3), tracers, radar or map, spectator view; palettes not tried on the maps with a colour-blindness simulation (88.4). Not verified: on-screen look, gamepad navigation, two machines, packaged build.
+- Update (15 December 2026, issue 263): on-screen look checked through the Unreal MCP (editor PIE, Arena, UE 5.8.4, one PC, code `c8fa996`). Menu M, Graphismes, «Couleurs d'équipe» opens: five presets (official, deuteranopia, protanopia, tritanopia, custom), allied and enemy hue sliders, preview over three backgrounds, Reset and Back buttons. Not checked: gamepad/mouse navigation, preset effect in the match, maps under a colour-blindness simulation (88.4), two machines, packaged build.
 
 ## 155. Loading-screen background chosen by the player (13 December 2026, spec 72)
 
