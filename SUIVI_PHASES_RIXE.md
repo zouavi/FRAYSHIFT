@@ -2878,6 +2878,8 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Not verified:** movement judged by eye, longer matches, Depot, separate PCs. Issue 292 stays open.
 
+**15 December 2026 follow-up, #292** (tool commit `82628ea` on `34ca7cf`). On Linux with Python 3.12.14, synthetic logs reproduced false stalls across travel, repeated timestamps and reversed clocks. The updated checker isolates warning streaks by role, character and travel, recognises the optional warning prefix and supports [local review by timestamp](docs/PLAYER_FLOW_CHECKLIST.md#loopback-movement-check-on-arena). `python Tools/validate_project.py` covered gaps, duplicate lines, reconnects, travel, the two log roles, coordinates, mismatched maps and disjoint timestamps. It passed, as did `python Tools/split_spec.py check`. No Windows game run or real logs available here. The warnings are cues for visual review. The underlying movement and phase status remain unverified.
+
 ## 158. Phase 2 — Lumen on the default preset (13 December 2026, #251)
 
 Section 144 measured console overrides. The released test.3 binary actually logs GI 1 and sets `r.Lumen.DiffuseIndirect.Allow=1` on this GTX 1070. UE 5.8 enables diffuse Lumen at GI 1. Balanced and Performance now request GI 0 with reflections 1. This keeps Performance below Balanced in the preset ordering. Custom settings and higher presets are unchanged.
