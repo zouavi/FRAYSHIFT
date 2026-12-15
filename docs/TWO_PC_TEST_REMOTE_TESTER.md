@@ -39,7 +39,7 @@ A public IP address identifies a connection and approximate location. Share it o
 
 1. Owner hosts (menu M, "Héberger une partie") and gives the address for the chosen route.
 2. Tester joins (A1) and says aloud what is on screen at each step.
-3. Run A2 to A7 from TWO_PC_TEST.md. A8 and A9 need both PCs on the same LAN and are **not** covered by a remote run: mark them "not run".
+3. Run A2 to A7 from TWO_PC_TEST.md. TWO_PC_TEST.md repeats only A1 to A7 on a second network (test B); A8 and A9 are same-network steps there. In a remote run, mark A8 and A9 "not run" unless both PCs are on the same LAN.
 4. For A6 the tester disables their network for 10 seconds with a timer and reports the time until the game recovers.
 5. Run Test C (C1 to C6) only with disposable profiles and a test-only password. The owner sends the backup file privately.
 
@@ -57,6 +57,6 @@ Owner then removes the port forwarding rule, if any, and transcribes the result 
 
 ## 6. What a remote run does not prove
 
-- Same-LAN behaviour (A8, A9).
+- A8 and A9 (match restart, sound check): not part of the test B repeat in TWO_PC_TEST.md.
 - 12 players, IPv6, a dedicated server, the Shipping configuration.
 - That the hardware of one tester represents other players.
