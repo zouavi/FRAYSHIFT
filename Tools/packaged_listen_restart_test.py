@@ -25,15 +25,25 @@ With --reconnect (rixe.match.SeamlessRestart=0, the previous behaviour):
 It only proves loopback behaviour on one machine. It does not test separate
 machines, Internet latency, the in-game "Heberger" button or a dedicated server.
 
-Example:
-  python Tools/packaged_listen_restart_test.py --build D:/RIXE_Builds/dev-<sha>/Windows --map depot
+For #296, run Arena then Depot, then repeat Depot alone from a cold start.
+Each invocation retains separate user directories, logs, process status and
+any Unreal dumps written there under a fresh local temporary directory.
+Keep dumps private. A missing dump does not rule out a crash.
+
+Example (PowerShell):
+  $build = "D:/RIXE_Builds/dev-<sha>/Windows"
+  python Tools/packaged_listen_restart_test.py --build $build --map arena --tag sequence
+  python Tools/packaged_listen_restart_test.py --build $build --map depot --tag sequence
+  python Tools/packaged_listen_restart_test.py --build $build --map depot --tag standalone
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -138,6 +148,19 @@ def seamless_checks(host_log: Path, client_log: Path) -> dict[str, bool]:
     }
 
 
+def role_options(root: Path, role: str) -> tuple[Path, str]:
+    user = root / role
+    user.mkdir()
+    log = user / "game.log"
+    return log, f'-UserDir="{user.as_posix()}" -abslog="{log.as_posix()}"'
+
+
+def exit_record(pid: int, before: int | None, final: int | None) -> dict:
+    # A zero exit before cleanup is still an unexpected exit.
+    return {"pid": pid, "exited_before_cleanup": before is not None, "exit_code": final,
+            "exit_hex": None if final is None else f"0x{final & 0xFFFFFFFF:08X}"}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", required=True, type=Path, help="Packaged Windows folder containing fps.exe")
@@ -159,19 +182,19 @@ def main() -> int:
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    logs = args.build / "fps" / "Saved" / "Logs"
-    host_log, client_log = logs / f"{args.tag}_host.log", logs / f"{args.tag}_client.log"
     busy = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout
     if "fps.exe" in busy:
         print("FAILED: another fps.exe is already running (it may hold port 7777); close it first", file=sys.stderr)
         return 2
 
-    for old in (host_log, client_log):
-        old.unlink(missing_ok=True)
+    root = Path(tempfile.mkdtemp(prefix=f"frayshift_{args.tag}_{args.map}_")).resolve()
+    print(f"Local evidence: {root}", flush=True)
+    host_log, host_options = role_options(root, "host")
+    client_log, client_options = role_options(root, "client")
 
     mode = f" {RECONNECT}" if args.reconnect else ""
     host = subprocess.Popen(f'"{exe}" fps {MAPS[args.map]}?listen -windowed -ResX=640 -ResY=360 -WinX=0 -WinY=0 '
-                            f'{SHORT_MATCH}{mode} {REPORT} -log={host_log.name}')
+                            f'{SHORT_MATCH}{mode} {REPORT} {host_options}')
 
     def caught_up() -> bool:
         if args.reconnect:
@@ -188,7 +211,7 @@ def main() -> int:
                 return 1
             time.sleep(2)
         client = subprocess.Popen(f'"{exe}" fps 127.0.0.1 -windowed -ResX=640 -ResY=360 -WinX=660 -WinY=0 '
-                                  f'{REPORT} -log={client_log.name}')
+                                  f'{REPORT} {client_options}')
         while count(host_log, r"ProcessServerTravel") < args.travels or not caught_up():
             if time.time() > deadline or host.poll() is not None or client.poll() is not None:
                 break
@@ -199,14 +222,29 @@ def main() -> int:
         client_alive = client.poll() is None and host.poll() is None
     finally:
         # Record failures before cleanup so taskkill cannot mask the original exit status.
-        for role, proc in (("host", host), ("client", client)):
-            if proc is not None and (code := proc.poll()) is not None:
+        processes = {"client": client, "host": host}
+        before = {role: proc.poll() for role, proc in processes.items() if proc is not None}
+        for role, code in before.items():
+            if code is not None:
+                client_alive = False
                 print(f"Early {role} exit on {args.map}: {code} (0x{code & 0xFFFFFFFF:08X})",
                       file=sys.stderr, flush=True)
-        for proc in (client, host):
-            if proc is not None and proc.poll() is None:
+        records = {}
+        for role, proc in processes.items():
+            if proc is None:
+                records[role] = None
+                continue
+            if proc.poll() is None:
                 subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
-        time.sleep(2)
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                client_alive = False
+                print(f"FAILED: {role} still running after cleanup", file=sys.stderr)
+            records[role] = exit_record(proc.pid, before[role], proc.returncode)
+        evidence = {"map": args.map, "requested_travels": args.travels, "reconnect": args.reconnect,
+                    "processes": records, "dumps": [str(p.relative_to(root)) for p in root.rglob("*.dmp")]}
+        (root / "processes.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
 
     travels = count(host_log, r"ProcessServerTravel")
     listens = count(host_log, r"listening on port 7777")

@@ -479,7 +479,19 @@ def validate_spec_splitter_collisions() -> None:
 
 
 def validate_packaged_restart_maps() -> None:
-    from packaged_listen_restart_test import FINISHED, MAPS, map_after_each_restart
+    from packaged_listen_restart_test import FINISHED, MAPS, exit_record, map_after_each_restart, role_options
+
+    with tempfile.TemporaryDirectory(prefix="restart evidence ") as directory:
+        root = Path(directory)
+        for role in ("host", "client"):
+            log, options = role_options(root, role)
+            user = root / role
+            require(user.is_dir() and log.parent == user and f'-UserDir="{user.as_posix()}"' in options
+                    and f'-abslog="{log.as_posix()}"' in options, f"{role}: expected isolated user and log paths")
+    require(exit_record(1, 0, 0)["exited_before_cleanup"], "Early clean exit was ignored")
+    require(not exit_record(2, None, 1)["exited_before_cleanup"], "Cleanup mistaken for early exit")
+    require(exit_record(3, -1073741819, -1073741819)["exit_hex"] == "0xC0000005",
+            "Windows exception code lost")
 
     for key, path in MAPS.items():
         asset = ROOT / "Content" / (path.removeprefix("/Game/") + ".umap")
