@@ -42,6 +42,11 @@ MAPS = {
 }
 THREADS = ("GameThreadTime", "RenderThreadTime", "RHIThreadTime", "GPUTime")
 MEMORY = ("PhysicalUsedMB", "VirtualUsedMB")
+POPULATION = {
+    "ActorCount/AIController": "ai_controllers",
+    "ActorCount/RixeCharacter": "characters",
+    "Ticks/RixeCharacterMovement": "pawns_moving",
+}
 # Network rates (bytes/s) are only written when `stat net` runs on the host (--exec "stat net"),
 # and only on some frames, so they are averaged over their non-zero samples.
 NET = ("Replication/OutRate", "Replication/InRate", "Replication/ServerReplicateActorTimeMS")
@@ -52,21 +57,40 @@ SPIKE_MS = 50.0  # spike threshold: a frame longer than this is visible as a hit
 def read_csv(path: Path) -> dict[str, list[float]]:
     """Return per-frame columns of an Unreal CSV profiler capture (metadata rows dropped)."""
     csv.field_size_limit(2**31 - 1)  # the trailing metadata row holds very long fields
-    with path.open(newline="", encoding="utf-8", errors="replace") as fh:
-        rows = list(csv.reader(fh))
-    # Stats that appear mid-capture extend later rows, so the complete header is the
-    # last header row (written at the end); earlier rows are a prefix of it.
-    headers = [i for i, r in enumerate(rows) if "FrameTime" in (c.strip() for c in r)]
-    header = [h.strip() for h in rows[headers[-1]]]
-    cols: dict[str, list[float]] = {h: [] for h in header}
-    for i, row in enumerate(rows):
-        if i in headers or not row or row[0].lstrip().startswith("["):
-            continue  # header copy or metadata row
-        for j, h in enumerate(header):
-            try:
-                cols[h].append(float(row[j]) if j < len(row) and row[j].strip() else 0.0)
-            except ValueError:
-                cols[h].append(0.0)  # text columns such as EVENTS
+    # UE can add counters while capturing. Use the final header, retaining only
+    # the columns we need instead of all per-frame strings and profiler fields.
+    with path.open(newline="", encoding="utf-8-sig", errors="replace") as fh:
+        header = []
+        headers = set()
+        for i, row in enumerate(csv.reader(fh)):
+            if any(cell.strip() == "FrameTime" for cell in row):
+                current = [cell.strip() for cell in row]
+                if current[:len(header)] != header:
+                    raise SystemExit(f"{path}: inconsistent FrameTime headers")
+                header = current
+                headers.add(i)
+        if not header:
+            raise SystemExit(f"{path}: no FrameTime column")
+        indices = {}
+        for name in ("FrameTime", *THREADS, *MEMORY, *POPULATION, *NET):
+            if name in header:
+                if header.count(name) != 1:
+                    raise SystemExit(f"{path}: ambiguous {name} column")
+                indices[name] = header.index(name)
+
+        fh.seek(0)
+        cols = {name: [] for name in indices}
+        for i, row in enumerate(csv.reader(fh)):
+            if i in headers or not row or row[0].strip().lower() == "[metadata]":
+                continue
+            for name, j in indices.items():
+                try:
+                    value = float(row[j])
+                except (IndexError, ValueError):
+                    value = math.nan
+                if name == "FrameTime" and (not math.isfinite(value) or value <= 0):
+                    raise SystemExit(f"{path}: invalid FrameTime at CSV record {i + 1}")
+                cols[name].append(value)
     return cols
 
 
@@ -75,11 +99,16 @@ def pct(values: list[float], p: float) -> float:
     return s[min(len(s) - 1, max(0, int(round(p / 100 * (len(s) - 1)))))]
 
 
-def summarise(path: Path, warmup: float, seconds: int | None = None) -> dict:
+def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise: bool = False) -> dict:
+    def report(value: float, digits: int) -> float:
+        # Keep the original display precision for summaries. Compare raw values
+        # against budgets so e.g. 16.704 ms cannot round down to a pass.
+        return value if precise else round(value, digits)
+
     cols = read_csv(path)
     ft = cols.get("FrameTime", [])
     if not ft:
-        raise SystemExit(f"{path}: no FrameTime column")
+        raise SystemExit(f"{path}: no FrameTime samples")
     # Drop frames until `warmup` seconds of game time have passed.
     start, acc = 0, 0.0
     while start < len(ft) and acc < warmup * 1000:
@@ -96,67 +125,89 @@ def summarise(path: Path, warmup: float, seconds: int | None = None) -> dict:
         while i > start and ft[i - 1] <= remaining:
             i -= 1
             remaining -= ft[i]
+        # A long stall on the left boundary could otherwise turn a requested
+        # minute into a few seconds of apparently smooth frames.
+        if remaining > SPIKE_MS:
+            raise SystemExit(f"{path}: measurement window cut short by a frame over {SPIKE_MS:g} ms")
         start = i
     ft = ft[start:]
     if len(ft) < 100:
         raise SystemExit(f"{path}: only {len(ft)} frames after warmup")
-    total_s = sum(ft) / 1000
+    total_s = math.fsum(ft) / 1000
     worst = sorted(ft, reverse=True)
     low1 = worst[: max(1, len(ft) // 100)]
     out = {
         "csv": path.name,
         "frames": len(ft),
-        "seconds": round(total_s, 1),
-        "avg_fps": round(len(ft) / total_s, 1),
-        "low1_fps": round(1000 / statistics.mean(low1), 1),
-        "frame_ms_avg": round(statistics.mean(ft), 2),
-        "frame_ms_p50": round(pct(ft, 50), 2),
-        "frame_ms_p95": round(pct(ft, 95), 2),
-        "frame_ms_p99": round(pct(ft, 99), 2),
-        "frame_ms_max": round(max(ft), 2),
+        "seconds": report(total_s, 1),
+        "avg_fps": report(len(ft) / total_s, 1),
+        "low1_fps": report(1000 / statistics.mean(low1), 1),
+        "frame_ms_avg": report(statistics.mean(ft), 2),
+        "frame_ms_p50": report(pct(ft, 50), 2),
+        "frame_ms_p95": report(pct(ft, 95), 2),
+        "frame_ms_p99": report(pct(ft, 99), 2),
+        "frame_ms_max": report(max(ft), 2),
         f"spikes_over_{int(SPIKE_MS)}ms": sum(1 for v in ft if v > SPIKE_MS),
     }
-    for name in THREADS:
-        if cols.get(name):
-            v = cols[name][start:]
-            out[name + "_avg"] = round(statistics.mean(v), 2)
-            out[name + "_p95"] = round(pct(v, 95), 2)
-    for name in MEMORY:
-        if cols.get(name):
-            v = cols[name][start:]
-            out[name + "_max"] = round(max(v), 1)
-    # Observed population: AI controller and character actors alive (dead ones included) and
-    # ticking character movement components (live pawns).
-    for name, key in (("ActorCount/AIController", "ai_controllers"), ("ActorCount/RixeCharacter", "characters"),
-                      ("Ticks/RixeCharacterMovement", "pawns_moving")):
-        if cols.get(name):
-            v = cols[name][start:]
+    # Missing counters must not lower a measured cost. Only check the selected
+    # window, as counters added during warm-up need not exist in earlier rows.
+    for name in (*THREADS, *MEMORY, *POPULATION):
+        if name not in cols:
+            continue
+        v = cols[name][start:]
+        missing = sum(not math.isfinite(x) or x < 0 or (x == 0 and name not in POPULATION) for x in v)
+        if missing:
+            out.setdefault("missing_samples", {})[name] = missing
+            continue
+        if name in THREADS:
+            out[name + "_avg"] = report(statistics.mean(v), 2)
+            out[name + "_p95"] = report(pct(v, 95), 2)
+        elif name in MEMORY:
+            out[name + "_max"] = report(max(v), 1)
+        else:
+            key = POPULATION[name]
             out[key + "_median"] = statistics.median(v)
             out[key + "_min"] = min(v)
             out[key + "_max"] = max(v)
     for name in NET:
         if cols.get(name):
-            v = [x for x in cols[name][start:] if x]
+            v = [x for x in cols[name][start:] if math.isfinite(x) and x > 0]
             if v:
-                out[name.split("/")[1] + "_avg"] = round(statistics.mean(v), 2)
-                out[name.split("/")[1] + "_max"] = round(max(v), 2)
+                out[name.split("/")[1] + "_avg"] = report(statistics.mean(v), 2)
+                out[name.split("/")[1] + "_max"] = report(max(v), 2)
     return out
 
 
+def check_idle() -> None:
+    tasks = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True)
+    if tasks.returncode:
+        raise SystemExit("FAILED: could not check for a running fps.exe")
+    if "fps.exe" in tasks.stdout.lower():
+        raise SystemExit("FAILED: another fps.exe is already running; close it first")
+
+
 def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool, extra: str, port: int,
-        user_dir: Path | None, *, map_name: str = "arena") -> Path:
+        user_dir: Path | None, *, map_name: str = "arena", single_match: bool = False) -> Path:
     saved = user_dir / "Saved" if user_dir else exe.parents[2] / "Saved"
     csv_dir = saved / "Profiling" / "CSV"
     before = set(csv_dir.glob("*.csv")) if csv_dir.is_dir() else set()
     w, h = res.split("x")
-    cmds = f"t.MaxFPS 0, r.VSync 0, set BP_RixeBotDirector_C TeamSize {team}" + (f", {extra}" if extra else "")
-    host_dirs = [f"-UserDir={user_dir.as_posix()}"] if user_dir else []
+    cmds = f"t.MaxFPS 0, r.VSync 0, set BP_RixeBotDirector_C TeamSize {team}"
+    if extra:
+        # Applying a preset can change the frame cap. In controlled runs,
+        # always uncap last. Leave ordinary --exec overrides in control.
+        cmds = f"{extra}, {cmds}" if single_match else f"{cmds}, {extra}"
+    host_options = [f"-UserDir={user_dir.as_posix()}"] if user_dir else []
     client_dirs = [f"-UserDir={user_dir.as_posix()}/client"] if user_dir else []
+    if single_match:
+        # Same non-Shipping override as match_rules_test.py. The log must still
+        # confirm that the limit took effect and the match never restarted.
+        host_options.append("-ini:Engine:[ConsoleVariables]:rixe.match.ScoreLimit=1000")
     # -csvCaptureFrames is a frame budget; give it far more than needed and stop by time.
     log_name = f"perf_{map_name}_team{team}"
     proc = subprocess.Popen([str(exe), "fps", f"{MAPS[map_name]}?listen", f"-port={port}", "-windowed", f"-ResX={w}", f"-ResY={h}",
                              "-WinX=0", "-WinY=0", "-nosound", f"-ExecCmds={cmds}",
-                             "-csvCaptureFrames=1000000", f"-log={log_name}{'_net' if client else ''}.log", *host_dirs])
+                             "-csvCaptureFrames=1000000", f"-log={log_name}{'_net' if client else ''}.log", *host_options])
     cli = None
     try:
         if client:
@@ -168,21 +219,30 @@ def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool,
             time.sleep(warmup + seconds)
         else:
             time.sleep(warmup + seconds + LOAD_ALLOWANCE)
+        for role, child in (("host", proc), ("client", cli)):
+            if child is not None and (code := child.poll()) is not None:
+                raise SystemExit(f"team {team}: early {role} exit ({code})")
     finally:
-        if cli is not None:
-            subprocess.run(["taskkill", "/F", "/PID", str(cli.pid)], capture_output=True)
-            cli.wait()
-        # Ask the game to exit so the CSV is flushed; kill only if it ignores the request.
-        subprocess.run(["taskkill", "/PID", str(proc.pid)], capture_output=True)
         try:
-            proc.wait(timeout=60)
-        except subprocess.TimeoutExpired:
-            subprocess.run(["taskkill", "/F", "/PID", str(proc.pid)], capture_output=True)
-            proc.wait()
-    new = sorted(set(csv_dir.glob("*.csv")) - before, key=lambda p: p.stat().st_mtime)
-    if not new:
-        raise SystemExit(f"team {team}: no CSV written in {csv_dir}")
-    return new[-1]
+            if cli is not None and cli.poll() is None:
+                cli.kill()
+                cli.wait(timeout=10)
+        finally:
+            # Request a graceful close to flush the CSV. Never score a forced exit.
+            if proc.poll() is None:
+                subprocess.run(["taskkill", "/PID", str(proc.pid)], capture_output=True)
+                try:
+                    code = proc.wait(timeout=60)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=10)
+                    raise SystemExit(f"team {team}: forced host exit; CSV may be incomplete")
+                if code:
+                    raise SystemExit(f"team {team}: host exited with code {code} during shutdown")
+    new = set(csv_dir.glob("*.csv")) - before
+    if len(new) != 1:
+        raise SystemExit(f"team {team}: expected one new CSV in {csv_dir}, found {len(new)}")
+    return new.pop()
 
 
 def main() -> int:
@@ -199,7 +259,7 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=7791, help="Host port (default 7791)")
     ap.add_argument("--user-dir", type=Path,
                     help="Folder without spaces for the game's Saved data, so the package is left untouched")
-    ap.add_argument("--summarise", type=Path, nargs="*", help="Only summarise existing CSV files")
+    ap.add_argument("--summarise", type=Path, nargs="+", help="Only summarise existing CSV files")
     args = ap.parse_args()
     if args.seconds is not None and args.seconds <= 0:
         ap.error("--seconds must be positive")
@@ -216,11 +276,9 @@ def main() -> int:
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    if "fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout:
-        print("FAILED: another fps.exe is already running; close it first", file=sys.stderr)
-        return 2
     seconds = args.seconds if args.seconds is not None else 90
     for team in args.teams:
+        check_idle()
         path = run(exe, team, seconds, args.warmup, args.res, args.client, args.exec, args.port,
                    args.user_dir.resolve() if args.user_dir else None, map_name=args.map)
         result = {"map": args.map, "team_size": team, "client": args.client, "res": args.res,
