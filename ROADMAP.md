@@ -41,4 +41,17 @@ Community protection is local (mute/block) and server-specific. There is no publ
 
 Everything else in `spec/` remains subject to the 6 December 2026 decision wherever an older requirement conflicts with the service-free architecture. An approved feature is not considered implemented until its acceptance criteria are demonstrated.
 
+## Idea for later: side tools in Rust
+
+Owner idea of 16 December 2026, to look at only after the first playable version. It is not an approved feature, has no date and changes no priority above. The owner picks the first tool before any work starts.
+
+Rust would be used only for standalone programs next to the game. Gameplay, bots, match networking and replays stay in Unreal C++. Candidates, in suggested order:
+
+1. Repair and update the game: check the files, replace only the damaged ones, download only what changed (spec 44.1 and 66).
+2. Help a community install, configure and restart its own server (spec 12, phase 4), once the dedicated server is ready.
+3. Test the connection to a player host before joining (spec 61).
+4. Prepare a local bug report without personal data, sent only by the player (spec 69).
+
+The service-free decision of 6 December 2026 applies to these tools too: no central server, matchmaking, global leaderboard, account or telemetry. The budget stays EUR 0, and the licence of every Rust library is checked before use.
+
 For evidence, blockers and next verifiable actions, see [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md). The current work order and what the owner must do are in [docs/PC_COMPLETION_PLAN.md](docs/PC_COMPLETION_PLAN.md).
