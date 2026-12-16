@@ -135,6 +135,7 @@ void FRixeAudioTracker::ObserveWeapon(const FRixePawnSnapshot& Snap, double Delt
 		return;
 	}
 	W->Age += DeltaTime;
+	W->Unseen = 0.0;
 	if (Snap.Bullets >= 0 && W->Bullets >= 0)
 	{
 		if (Snap.Bullets < W->Bullets && Snap.Shot != ERixeSound::None)
@@ -213,8 +214,16 @@ bool FRixeAudioTracker::IsEmptyTrigger(const FRixePawnSnapshot& Local)
 	return Local.bLocal && !Local.bDead && (!Local.bHpKnown || Local.Hp > 0.0) && Local.WeaponKey != 0 && Local.Bullets == 0;
 }
 
-void FRixeAudioTracker::Prune()
+void FRixeAudioTracker::Prune(double DeltaTime)
 {
+	for (auto It = Weapons.CreateIterator(); It; ++It)
+	{
+		It.Value().Unseen += DeltaTime;
+		if (It.Value().Unseen > WeaponMemory)
+		{
+			It.RemoveCurrent();
+		}
+	}
 	for (auto It = Pawns.CreateIterator(); It; ++It)
 	{
 		if (!It.Value().bSeen)

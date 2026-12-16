@@ -266,6 +266,18 @@ TArray<int16> RixeAudioSynth::Render(ERixeSound Sound)
 	return Out;
 }
 
+const TArray<int16>& RixeAudioSynth::Samples(ERixeSound Sound)
+{
+	check(IsInGameThread() && Sound < ERixeSound::Count);
+	static TArray<int16> Kept[static_cast<int32>(ERixeSound::Count)];
+	TArray<int16>& Entry = Kept[static_cast<int32>(Sound)];
+	if (Entry.IsEmpty())
+	{
+		Entry = Render(Sound);
+	}
+	return Entry;
+}
+
 const TCHAR* RixeAudioSynth::Name(ERixeSound Sound)
 {
 	static const TCHAR* const Names[] = {

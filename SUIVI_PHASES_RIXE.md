@@ -2984,3 +2984,11 @@ No frame above 50 ms. `Tools/verify.ps1`: editor and game builds succeeded, RIXE
 **What this shows.** The exit happens with no editor open and on Arena too, so neither the editor nor Depot explains it. It was seen on the first run of the series only, which fits a cold-start effect but does not prove it: `-forcelogflush` also changes timing. Cause still unproven; #296 and phase 2 stay open.
 
 **Test script.** New `--client-args` option for diagnostic switches; the wait after `taskkill` is now 30 s instead of 5 s. **Not run:** a cold rerun after a reboot, two machines.
+
+## 166. Phase 2/3 — audio, team colour panel and weapon detail per graphics level (16 December 2026)
+
+**Code audit, owner request.** Most of `Source/fps/Private` was read; `RixeSafetySubsystem`, the bug report files, part of `RixeLocalProfileSubsystem` and the Blueprints were not. Fixed: synthesised sounds were rebuilt on every request; the kill-feed scan ran every frame (now 5 times a second); audio and team colour state kept entries for actors that were gone; the team colour panel did not come back after a level change.
+
+**Graphics presets.** All six presets (Ultra performance, Performance, Balanced, High, Very high, Ultra) have values and tests. Each one now also chooses the level of detail of the weapon models through `r.StaticMesh.MinLodQualityLevel`. The current weapon models have one level only, so nothing changes on screen until the new models land.
+
+**Evidence, code commit `32af5de`, UE 5.8.4, one PC.** `fpsEditor` and `fps` builds succeeded, `RIXE` automation 48/48, `CompileAllBlueprints` 0 errors and 0 warnings. **Not run:** frame time before and after, the six presets on screen, multi-client (no network code changed).

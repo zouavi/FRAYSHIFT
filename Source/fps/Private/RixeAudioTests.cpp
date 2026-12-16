@@ -34,6 +34,38 @@ namespace
 	}
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeAudioWeaponMemoryTest, "RIXE.Audio.WeaponMemory",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRixeAudioWeaponMemoryTest::RunTest(const FString&)
+{
+	FRixeAudioTracker T;
+	TArray<FRixeAudioEvent> E;
+	T.ObservePawn(Soldier(7, false), 0.1, E);
+	T.Prune(0.1);
+	TestEqual(TEXT("known"), T.NumWeapons(), 1);
+	T.Prune(FRixeAudioTracker::WeaponMemory * 0.5);
+	TestEqual(TEXT("a holstered weapon is remembered"), T.NumWeapons(), 1);
+	T.Prune(FRixeAudioTracker::WeaponMemory);
+	TestEqual(TEXT("a destroyed weapon is forgotten"), T.NumWeapons(), 0);
+
+	// A new weapon with a reused id and fewer rounds must not sound like a shot.
+	E.Reset();
+	FRixePawnSnapshot New = Soldier(7, false);
+	New.Bullets = 8;
+	T.ObservePawn(New, 0.1, E);
+	TestFalse(TEXT("no shot from a reused id"), Has(E, ERixeSound::ShotAR));
+
+	// A weapon in hand is never forgotten.
+	for (int32 i = 0; i < 50; ++i)
+	{
+		T.ObservePawn(New, 1.0, E);
+		T.Prune(1.0);
+	}
+	TestEqual(TEXT("in hand"), T.NumWeapons(), 1);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeAudioSynthTest, "RIXE.Audio.Synth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -53,6 +85,7 @@ bool FRixeAudioSynthTest::RunTest(const FString&)
 		TestTrue(Name + TEXT(": audible and not clipped"), Peak > 1500 && Peak < 32000);
 		TestTrue(Name + TEXT(": starts and ends near silence"), A.Num() > 1 && FMath::Abs(static_cast<int32>(A[0])) < 200 && FMath::Abs(static_cast<int32>(A.Last())) < 600);
 		TestTrue(Name + TEXT(": deterministic"), A == RixeAudioSynth::Render(Sound));
+		TestTrue(Name + TEXT(": kept samples are the rendered ones"), RixeAudioSynth::Samples(Sound) == A && RixeAudioSynth::Samples(Sound).GetData() == RixeAudioSynth::Samples(Sound).GetData());
 		for (int32 j = 1; j < i; ++j)
 		{
 			TestFalse(Name + TEXT(": differs from ") + RixeAudioSynth::Name(static_cast<ERixeSound>(j)), A == RixeAudioSynth::Render(static_cast<ERixeSound>(j)));

@@ -64,6 +64,9 @@ namespace RixeAudioSynth
 	/** Mono 16-bit PCM of one sound. Deterministic: the same sound always gives the same samples. Empty for None. */
 	FPS_API TArray<int16> Render(ERixeSound Sound);
 
+	/** The same samples, synthesised on first use and kept (a few hundred KB for the whole library). Game thread only. */
+	FPS_API const TArray<int16>& Samples(ERixeSound Sound);
+
 	/** Short name for logs. */
 	FPS_API const TCHAR* Name(ERixeSound Sound);
 }
