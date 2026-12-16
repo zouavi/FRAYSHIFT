@@ -170,6 +170,8 @@ def main() -> int:
     ap.add_argument("--tag", default="restart_test", help="Log file prefix")
     ap.add_argument("--reconnect", action="store_true",
                     help="Check the previous behaviour: seamless travel off, the client reconnects")
+    ap.add_argument("--client-args", default="",
+                    help="Extra client switches for diagnosis, e.g. --client-args=-forcelogflush")
     args = ap.parse_args()
     if args.travels < 1:
         ap.error("--travels must be positive")
@@ -211,7 +213,7 @@ def main() -> int:
                 return 1
             time.sleep(2)
         client = subprocess.Popen(f'"{exe}" fps 127.0.0.1 -windowed -ResX=640 -ResY=360 -WinX=660 -WinY=0 '
-                                  f'{REPORT} {client_options}')
+                                  f'{REPORT} {client_options} {args.client_args}')
         while count(host_log, r"ProcessServerTravel") < args.travels or not caught_up():
             if time.time() > deadline or host.poll() is not None or client.poll() is not None:
                 break
@@ -237,7 +239,7 @@ def main() -> int:
             if proc.poll() is None:
                 subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
             try:
-                proc.wait(timeout=5)
+                proc.wait(timeout=30)  # a force-killed game can take over 5 s to leave on a slow disk
             except subprocess.TimeoutExpired:
                 client_alive = False
                 print(f"FAILED: {role} still running after cleanup", file=sys.stderr)

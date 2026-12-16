@@ -2967,3 +2967,20 @@ No frame above 50 ms. `Tools/verify.ps1`: editor and game builds succeeded, RIXE
 **Save stall.** Each elimination caused two full career saves on the game thread. A script repeating the same disk steps on the project drive (hard disk, 30 samples) measured a median of 122 ms per elimination (maximum 155 ms); this is an emulation, not an in-game measurement. One save per report now runs on a worker thread, and every other use of the career waits for it. Build, `RIXE` automation (47/47) and `CompileAllBlueprints` passed on UE 5.8.4. The frame time in game after the change was not measured.
 
 **#296.** Not rerun: an Unreal editor this session did not start was open, so the cold condition could not be met. Cause still unproven.
+
+## 165. Phase 2 — early client exit rerun with no editor open (16 December 2026, #296)
+
+**Procedure.** `dev-taa2` packaged build, this PC, host plus loopback client, 640x360, two restarts per run, no editor open (the owner's was closed first). NVIDIA driver 582.78.
+
+| Run | Result |
+|---|---|
+| Arena, first run of the series | **Failed**: client exited with code 1 about 15 to 20 s after launch |
+| Depot, run 1 | Passed |
+| Depot, run 2 (same command) | All game checks true; reported failed because the client had not left 5 s after `taskkill` |
+| Arena x4, client with `-forcelogflush` | Passed 4/4 |
+
+**The failure.** The host stayed up. The client log stops after a normal report line, shortly after a burst of pipeline-state compilations (`PSOPrecacheState: Missed`; passing runs log about as many). No fatal line, no dump, and no crash, display-driver or memory event in the Windows System and Application logs. At least 8.6 GB of RAM and 6 GB of commit stayed free.
+
+**What this shows.** The exit happens with no editor open and on Arena too, so neither the editor nor Depot explains it. It was seen on the first run of the series only, which fits a cold-start effect but does not prove it: `-forcelogflush` also changes timing. Cause still unproven; #296 and phase 2 stay open.
+
+**Test script.** New `--client-args` option for diagnostic switches; the wait after `taskkill` is now 30 s instead of 5 s. **Not run:** a cold rerun after a reboot, two machines.
