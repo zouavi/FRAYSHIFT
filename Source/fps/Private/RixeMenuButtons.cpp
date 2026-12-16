@@ -474,21 +474,7 @@ void URixeMenuButtonsSubsystem::ApplyModels()
 	for (AActor* Weapon : Weapons)
 	{
 		if (!IsValid(Weapon) || Weapon->GetOwner()!=Pawn) continue;
-		// Share the satin finish across all eight stock models and the ten variants.
-		// Match the original body only, leaving selected skins and accents alone.
 		const TInlineComponentArray<UStaticMeshComponent*> Components(Weapon);
-		for (auto* C : Components)
-		{
-			if (!IsValid(C) || !C->GetStaticMesh()) continue;
-			auto* Body = C->GetMaterialByName(TEXT("BodyMat"));
-			if (!Body || Body->GetFName() != TEXT("MI_Skin0_Body")) continue;
-			if (!bCheckedSurface)
-			{
-				bCheckedSurface = true;
-				SatinSurface = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Rixe/Materials/M_FrayBrushed.M_FrayBrushed"));
-			}
-			if (SatinSurface) C->SetMaterialByName(TEXT("BodyMat"),SatinSurface);
-		}
 		for (int32 Group=0; Group<3; ++Group)
 		{
 			if (Weapon->GetClass()->GetFName() != SeriesWeaponClasses[Group]) continue;

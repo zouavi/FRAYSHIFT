@@ -298,7 +298,7 @@ bool FRixeAudioNamesTest::RunTest(const FString&)
 	const TCHAR* const Expected[][2] = {
 		{ TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterCharacter.BP_ShooterCharacter_C"), TEXT("Current HP,bDeadRep,Team Byte,Current Weapon,Owned Weapons") },
 		{ TEXT("/Game/Variant_Shooter/Blueprints/AI/BP_ShooterNPC.BP_ShooterNPC_C"), TEXT("Current HP,bDeadRep,Team Byte,Weapon") },
-		{ TEXT("/Game/Variant_Shooter/Blueprints/Pickups/BP_ShooterWeaponBase.BP_ShooterWeaponBase_C"), TEXT("Current Bullets,RixeReloading") },
+		{ TEXT("/Game/Variant_Shooter/Blueprints/Pickups/BP_ShooterWeaponBase.BP_ShooterWeaponBase_C"), TEXT("Current Bullets,Mag Size,RixeReloading") },
 		{ TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterPlayerController.BP_ShooterPlayerController_C"), TEXT("RixeHitSeq,RixeHitKind") },
 		{ TEXT("/Game/Rixe/Blueprints/BP_RixeGameState.BP_RixeGameState_C"), TEXT("ChatLog,WinningTeam") },
 	};
