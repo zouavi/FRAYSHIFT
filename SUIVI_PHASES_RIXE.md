@@ -3045,3 +3045,61 @@ Average frames per second, shooting range, 1600x900, editor build in game mode:
 The defect is already in test.8, so test.9 did not introduce it. The samples are too small to compare the rates. It is not limited to the first join of a series. One test.8 join was never welcomed, and one test.8 late-join run failed on a script warning ("Accessed None") during a map change; neither was investigated. Cause of #296 still unproven.
 
 **Not run:** two machines or Internet, a test.8 player on a test.9 host.
+
+## 170. Phase 2 — game thread cost of a 20-pawn match (16 December 2026, #251)
+
+**Goal:** game thread at most 8 ms on average and 10 ms at p95 on Arena and Depot (`docs/PHASE2_BENCHMARK.md`), with no change to gameplay, hits, bots, replication or visuals.
+
+**Changed** (C++ and one setting, no asset):
+
+- `URixeFrameCostSubsystem`, bullets: both bullet meshes were navigation obstacles, so on Depot (dynamic navmesh) every shot rebuilt the tiles it crossed. One Depot run logged 23,552 such requests, all from bullets. They no longer affect navigation; their collision is untouched. Arena never had this (0 requests).
+- `URixeFrameCostSubsystem`, weapons: the hidden skeletal meshes under the RIXE weapon models stop ticking. They have no animation, so each tick wrote the same pose again. Muzzle sockets still follow the hand.
+- `P.Chaos.SyncKinematicOnGameThread=0` (`Config/DefaultEngine.ini`): animated bodies are placed by the game, so their position is no longer copied back from physics every frame. Ragdolls are simulated and still copied.
+
+**Build and procedure:** game target Win64 Development of `3e9f900` plus this change, UE 5.8.4, reference PC (i5-4670K, GTX 1070, 16 GB). Before = published test.9 package (`c01a10d`, same `Source`, `Content` and `Config` as `3e9f900`). After = the same package with the new `fps.exe`; its pak was not cooked again, so the setting was given on the console. `Tools/perf_baseline.py` as in section 159 (10 per team, 25 s warm-up, 60 s), before and after alternated in the same session.
+
+| Median of 3 runs | FPS avg | 1% low (>= 45) | Frame p95 ms (<= 16.7) | Game thread avg / p95 ms (<= 8 / 10) | GPU avg ms (<= 14) |
+|---|---:|---:|---:|---:|---:|
+| Arena, before | 69.6 | 45.5 | 17.10 | 12.64 / 17.28 | 13.65 |
+| Arena, after | 75.2 | 46.4 | 14.81 | 11.58 / 14.06 | 12.48 |
+| Depot, before | 81.5 | 45.7 | 15.02 | 11.82 / 14.25 | 6.81 |
+| Depot, after | 88.0 | 52.3 | 13.52 | 11.13 / 13.32 | 6.90 |
+
+Game thread average per run, ms: Arena 11.72 / 12.64 / 14.14 before, 11.58 / 11.10 / 11.60 after; Depot 11.98 / 11.82 / 11.65 before, 11.51 / 10.85 / 11.13 after. Every "after" average is below every "before" average of its map, but run-to-run noise (up to 2.4 ms on Arena before) is as large as the gain. One frame above 50 ms in Depot run 1 before, Depot run 1 after and Arena run 1 after (the last two have 1% lows of 36.3 and 40.9).
+
+**Result:** the game thread target is **not met**. The median average falls by 1.06 ms on Arena and 0.69 ms on Depot. Frame p95, 1% low and GPU medians are within budget on both maps. #251 stays open.
+
+**Where the time goes** (CSV, exclusive game thread ms, mean of the 3 runs, before / after):
+
+| System | Arena | Depot |
+|---|---:|---:|
+| Wait for the physics step | 2.55 / 2.46 | 2.54 / 2.51 |
+| Animation | 2.60 / 2.33 | 2.40 / 2.37 |
+| Character movement | 1.81 / 1.65 | 1.65 / 1.63 |
+| Actor, Blueprint and StateTree ticks | 1.79 / 1.63 | 1.52 / 1.57 |
+| Other waits on worker and render threads | 1.38 / 2.20 | 0.51 / 0.36 |
+| HUD and UMG | 0.71 / 0.66 | 0.58 / 0.62 |
+| Copy back from physics | 0.71 / 0.22 | 0.60 / 0.19 |
+| Physics, other | 0.35 / 0.33 | 0.34 / 0.33 |
+| End-of-frame updates | 0.29 / 0.30 | 0.28 / 0.27 |
+| Bot perception | 0.18 / 0.18 | 0.16 / 0.16 |
+| Navigation rebuild | not listed | 0.15 / 0.01 |
+
+The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are clearly attributable to the changes. The other differences are within noise.
+
+**What remains, and why it stays.** Waits alone take about 3 ms on Depot and 4.7 on Arena, and the rest is spread over several systems. An Unreal Insights trace of Depot shows the largest single item: moving about 860 animated collision bodies to each pose, about 1,500 updates per frame (2.4 ms with tracing on). Part of it is the bodies of the first-person arms, present on every pawn and invisible to others. They stick out of the capsule and stop bullets, so removing them would change hit registration: **not done, owner decision**. Also not done because they would change behaviour or visuals: slower animation or bot updates, asynchronous physics.
+
+**Checks on this change** (one PC, 16 December 2026):
+
+- `Tools/verify.ps1` passed: `fpsEditor` and `fps` (game) build, `RIXE` automation tests 57 of 57, `CompileAllBlueprints` 0 errors and 0 warnings.
+- `Tools/match_rules_test.py --case score` passed with the new `fps.exe` (packaged host and client on loopback, setting left at the engine default): red 10, blue 4, every death on the scoreboard, same scoreboard on the client, no error.
+- Depot after the change: 0 navmesh rebuild requests with 43 bot deaths.
+- Bot kills per run are comparable: Arena 88 / 89 / 89 before, 84 / 90 / 94 after; Depot 81 / 86 / 85 before, 83 / 78 / 81 after. No script error in any of the 12 runs.
+
+**Limits:**
+
+- Depot bots no longer react to the short-lived holes bullets cut in the navmesh. This is how Arena always worked; kills are the only bot measure compared.
+- All 12 runs, published build included, ended with exit code 777003: the crash monitor process failed at shutdown, the game log closed cleanly. It cut the last line of the captures, which was removed; the 60 s windows are complete.
+- Development build only: the installed engine has no Test configuration, so the figures include development overhead. Host only, one PC.
+
+**Not run:** a newly cooked package reading the setting from the ini (it was measured from the console; the automation test only checks the editor reads it), a host and client match with the setting at 0, two machines or Internet.
