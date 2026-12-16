@@ -53,6 +53,13 @@ bool FRixeGraphicsMappingTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("custom entry name"), FRixeGraphicsRules::DisplayName(ERixeGraphicsPreset::Custom), FString(TEXT("Personnalisé")));
 
+	// The weapon model follows the preset: its own from Ultra performance to High, shared by High and Very high, best in Ultra.
+	const int32 WeaponLevels[] = { 0, 1, 2, 3, 3, 4 };
+	for (int32 I = 0; I < Presets.Num(); ++I)
+	{
+		TestEqual(FString::Printf(TEXT("weapon model of preset %d"), I), FRixeGraphicsRules::WeaponDetail(Presets[I].Values), WeaponLevels[I]);
+	}
+
 	// Strictly increasing cost from Ultra performance to Ultra.
 	for (int32 I = 1; I < Presets.Num(); ++I)
 	{

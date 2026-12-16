@@ -100,6 +100,7 @@ private:
 	TMap<TWeakObjectPtr<const ARixeDoor>, bool> Doors;
 	FString LastChat;
 	bool bChatKnown = false;
+	double NextChatCheck = 0.0;
 	TArray<FRixePawnSnapshot> LocalSnapshot;	// 0 or 1 entry: this frame's local player
 	TArray<FRixeAudioEvent> Pending;			// from engine callbacks, played on the next tick
 	FTSTicker::FDelegateHandle TickHandle;

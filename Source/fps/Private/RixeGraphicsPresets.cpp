@@ -229,6 +229,11 @@ int32 FRixeGraphicsRules::AntiAliasingMethod(int32 Level)
 	return Level <= 1 ? 2 /* temporal AA */ : 4 /* TSR */;
 }
 
+int32 FRixeGraphicsRules::WeaponDetail(const FRixeGraphicsValues& Values)
+{
+	return FMath::Clamp(Values.Shading, 0, 4);
+}
+
 FRixeGraphicsValues FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset Preset)
 {
 	//                                                VD AA Sh GI Rf PP Tx FX Fo Sd La  Res
@@ -798,6 +803,21 @@ namespace
 		}
 	}
 
+	// The view-distance sections of DefaultScalability.ini also hold this variable (the cooker reads the supported levels
+	// there); code outranks them, so the weapons follow the materials level alone.
+	void SyncWeaponDetail(const FRixeGraphicsValues& V)
+	{
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.StaticMesh.MinLodQualityLevel")))
+		{
+			const EConsoleVariableFlags SetBy = static_cast<EConsoleVariableFlags>(CVar->GetFlags() & ECVF_SetByMask);
+			const int32 Level = FRixeGraphicsRules::WeaponDetail(V);
+			if (CVar->GetInt() != Level || SetBy < ECVF_SetByCode)
+			{
+				CVar->Set(Level, FMath::Max(SetBy, ECVF_SetByCode));
+			}
+		}
+	}
+
 	// The prototype BP_RixeGameInstance.ApplyGraphicsPrefs runs before this subsystem and sets the Lumen switches from
 	// the console, which outranks the scalability groups. When that happened, set them again (same priority) to what
 	// the resolved GI / reflection levels mean, so the active preset really decides (BaseScalability.ini values).
@@ -956,6 +976,7 @@ void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bo
 	}
 	SyncLumenOverrides(Values);
 	SyncAntiAliasingMethod(Values);
+	SyncWeaponDetail(Values);
 	ApplyRayTracing(Values.bHardwareRayTracing);
 }
 
@@ -1233,6 +1254,8 @@ namespace
 		const IConsoleVariable* LumenRefl = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
 		UE_LOG(LogRixeGraphics, Display, TEXT("  cvars:     r.Lumen.DiffuseIndirect.Allow=%d r.Lumen.Reflections.Allow=%d"),
 			LumenGI ? LumenGI->GetInt() : -1, LumenRefl ? LumenRefl->GetInt() : -1);
+		const IConsoleVariable* Weapons = IConsoleManager::Get().FindConsoleVariable(TEXT("r.StaticMesh.MinLodQualityLevel"));
+		UE_LOG(LogRixeGraphics, Display, TEXT("  weapon models: level %d of 4"), Weapons ? Weapons->GetInt() : -1);
 		const IConsoleVariable* RTEnable = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Enable"));
 		const IConsoleVariable* LumenHWRT = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"));
 		UE_LOG(LogRixeGraphics, Display, TEXT("  ray tracing: r.RayTracing.Enable=%d r.Lumen.HardwareRayTracing=%d IsRayTracingEnabled=%d"),

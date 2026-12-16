@@ -113,6 +113,7 @@ private:
 	TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FTint> Tints;
 	TMap<TWeakObjectPtr<UTextBlock>, FTint> Labels;
 	bool bApplied = false;
+	double NextPrune = 0.0;
 
 	TSharedPtr<SRixeTeamColourPanel> Panel;
 	FDelegateHandle TickHandle;

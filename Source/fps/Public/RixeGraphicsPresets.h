@@ -173,6 +173,11 @@ struct FPS_API FRixeGraphicsRules
 	static FRixeGraphicsValues PresetValues(ERixeGraphicsPreset Preset);
 	/** r.AntiAliasingMethod value for an anti-aliasing quality level. */
 	static int32 AntiAliasingMethod(int32 Level);
+	/**
+	 * r.StaticMesh.MinLodQualityLevel: which model of the weapons is drawn, 0 (Ultra performance) to 4 (Ultra). It
+	 * follows the materials level, the one that tells the presets apart; the meshes hold one model per level.
+	 */
+	static int32 WeaponDetail(const FRixeGraphicsValues& Values);
 	/** Scalability level of group 0..NumGroups-1, in the order of FRixeGraphicsValues. */
 	static int32& GroupLevel(FRixeGraphicsValues& Values, int32 Group);
 	static int32 GroupLevel(const FRixeGraphicsValues& Values, int32 Group);

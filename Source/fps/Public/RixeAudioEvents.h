@@ -68,8 +68,13 @@ public:
 	/** True when the local trigger press must click: a weapon in hand with no round in it. */
 	static bool IsEmptyTrigger(const FRixePawnSnapshot& Local);
 
-	/** Forget the characters not observed since the last call. */
-	void Prune();
+	/** A weapon out of sight this long is forgotten: engine object ids are reused, and a new weapon must not inherit it. */
+	static constexpr double WeaponMemory = 20.0;
+
+	/** Forget the characters not observed since the last call, and the weapons not seen for WeaponMemory seconds. */
+	void Prune(double DeltaTime = 0.0);
+
+	int32 NumWeapons() const { return Weapons.Num(); }
 
 private:
 	struct FPawnState
@@ -85,6 +90,7 @@ private:
 		int32 Bullets = -1;
 		bool bReloading = false;
 		double Age = 0.0;
+		double Unseen = 0.0;
 	};
 
 	void ObserveWeapon(const FRixePawnSnapshot& Snap, double DeltaTime, TArray<FRixeAudioEvent>& Out);

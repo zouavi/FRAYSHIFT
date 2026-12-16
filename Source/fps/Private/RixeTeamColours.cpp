@@ -300,6 +300,25 @@ void URixeTeamColoursSubsystem::Apply(UWorld* World, const RixeColours::FPair& P
 		return;
 	}
 	bApplied = true;
+	// Materials of respawned characters and labels of a closed HUD.
+	if (const double Now = FPlatformTime::Seconds(); Now >= NextPrune)
+	{
+		NextPrune = Now + 5.0;
+		for (auto It = Tints.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+		for (auto It = Labels.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+	}
 	static const FName Tint(TEXT("Paint Tint"));
 	for (TActorIterator<ACharacter> It(World); It; ++It)
 	{
@@ -406,10 +425,12 @@ void URixeTeamColoursSubsystem::Restore(UWorld* World)
 void URixeTeamColoursSubsystem::OpenPanel()
 {
 	UGameViewportClient* Viewport = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr;
-	if (!Viewport || Panel)
+	if (!Viewport)
 	{
 		return;
 	}
+	// A level change removes viewport widgets without telling us: always start from a new one.
+	ClosePanel();
 	Panel = SNew(SRixeTeamColourPanel).Colours(this);
 	Viewport->AddViewportWidgetContent(Panel.ToSharedRef(), 100);
 	FSlateApplication::Get().SetKeyboardFocus(Panel);

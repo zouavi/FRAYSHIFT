@@ -428,7 +428,7 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 			LocalSnapshot.Add(S);
 		}
 	}
-	Tracker.Prune();
+	Tracker.Prune(DeltaTime);
 	const FRixePawnSnapshot Local = LocalSnapshot.Num() > 0 ? LocalSnapshot[0] : FRixePawnSnapshot();
 
 	if (const ARixeGameState* Match = Cast<ARixeGameState>(GS))
@@ -462,8 +462,15 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 
 	CheckDoors(World, Events);
 
+	// The whole log is exported to text to compare it: a few times a second is enough for a notification.
 	FString Chat;
-	if (RixeAudio::ReadText(GS, TEXT("ChatLog"), Chat))
+	const double Now = FPlatformTime::Seconds();
+	const bool bCheckChat = !bChatKnown || Now >= NextChatCheck;
+	if (bCheckChat)
+	{
+		NextChatCheck = Now + 0.2;
+	}
+	if (bCheckChat && RixeAudio::ReadText(GS, TEXT("ChatLog"), Chat))
 	{
 		if (bChatKnown && Chat != LastChat)
 		{
@@ -591,7 +598,7 @@ void URixeAudioSubsystem::Play(UWorld* World, const FRixeAudioEvent& Event)
 		RixeAudio::LogPlay(Event, TEXT("no audio"));
 		return;
 	}
-	const TArray<int16> Samples = RixeAudioSynth::Render(Event.Sound);
+	const TArray<int16>& Samples = RixeAudioSynth::Samples(Event.Sound);
 	const float Seconds = static_cast<float>(Samples.Num()) / RixeAudioSynth::SampleRate;
 
 	USoundWaveProcedural* Wave = NewObject<USoundWaveProcedural>(this);

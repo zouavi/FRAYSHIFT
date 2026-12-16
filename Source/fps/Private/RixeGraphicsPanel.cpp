@@ -102,7 +102,7 @@ FText SRixeGraphicsPanel::GroupName(int32 Group)
 	case 6: return LOCTEXT("G6", "Textures");
 	case 7: return LOCTEXT("G7", "Effets");
 	case 8: return LOCTEXT("G8", "Végétation");
-	case 9: return LOCTEXT("G9", "Matériaux");
+	case 9: return LOCTEXT("G9", "Matériaux et armes");
 	case 10: return LOCTEXT("G10", "Terrain");
 	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("G12", "Ray tracing");
 	default: return LOCTEXT("G11", "Résolution 3D");
