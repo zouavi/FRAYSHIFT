@@ -2992,3 +2992,21 @@ No frame above 50 ms. `Tools/verify.ps1`: editor and game builds succeeded, RIXE
 **Graphics presets.** All six presets (Ultra performance, Performance, Balanced, High, Very high, Ultra) have values and tests. Each one now also chooses the level of detail of the weapon models through `r.StaticMesh.MinLodQualityLevel`. The current weapon models have one level only, so nothing changes on screen until the new models land.
 
 **Evidence, code commit `32af5de`, UE 5.8.4, one PC.** `fpsEditor` and `fps` builds succeeded, `RIXE` automation 48/48, `CompileAllBlueprints` 0 errors and 0 warnings. **Not run:** frame time before and after, the six presets on screen, multi-client (no network code changed).
+
+## 167. Phase 3 — detailed base weapons, one model per graphics level (16 December 2026)
+
+**Owner request.** Base weapons must already look good below Ultra, and weapon quality must follow the chosen graphics preset.
+
+**Done.** The 28 weapon, iron sight and attachment meshes (Series 1 included) were rebuilt with Blender scripts. Each has five models, chosen by the preset: Ultra, High and Very high, Balanced, Performance, Ultra performance. Triangle counts and rebuild steps: `docs/ARSENAL_SERIE1.md`. New shared material `M_RixeWeapon` with its own grain texture; the run-time material swap in `RixeMenuButtons` is gone. `NearClipPlane` went from 5 to 2 cm because the rear of the weapon was cut while aiming.
+
+**Bug fixed.** The ammunition counter stayed hidden until the first shot. It now gets the held weapon's values when it appears.
+
+**Evidence, code commit `8160bae`, UE 5.8.4, one PC.** `fpsEditor` and `fps` builds succeeded, `RIXE` automation 48/48, `CompileAllBlueprints` 0 errors and 0 warnings. In the shooting range: the eight stock weapons seen from the hip and while aiming, sights aligned and scopes clear; red dot, 2x scope and skins 3 to 5 on some weapons. Depot with bots for about 120 s: normal fights and respawns. Loopback `Tools/net_moderation_test.py`: passed.
+
+Average frames per second, shooting range, 1600x900, editor build in game mode:
+
+| Ultra performance | Performance | Balanced | High | Very high | Ultra |
+|---|---|---|---|---|---|
+| 141.6 | 130.6 | 102.6 | 54.0 | 44.4 | 24.3 |
+
+**Provenance.** The asset manifest was updated on 16 Dec 2026 with the owner's agreement, by a script the owner ran (43 entries updated, 2 added pending owner verification); `Tools/validate_project.py` then passed, generator smoke tests skipped locally. The totals in `ASSET_PROVENANCE_AUDIT.md` are not updated. **Not run:** frame rate with the old models for comparison, Series 1 models and the arsenal preview on screen, the counter after a respawn or weapon swap, two machines, packaged build.

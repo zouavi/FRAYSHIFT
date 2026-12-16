@@ -12,6 +12,8 @@
 //                             message the player would see.
 //   rixe.test.whenplayer NAME /cmd  host: once the remote player NAME has a pawn, runs the chat command, then logs
 //                             whether that pawn is gone and how many pawns of its class have no controller.
+//   rixe.test.after S COMMAND  runs any console command S s after the local player has a pawn, for example
+//                             "rixe.test.after 2 Input.+key RightMouseButton 1" to hold the aim button.
 #include "CoreMinimal.h"
 
 #if !UE_BUILD_SHIPPING
@@ -90,6 +92,41 @@ static void Every(UWorld* World, TFunction<bool(UGameInstance*)> Step)
 		}
 		return !Step(GI);
 	}), 1.0f);
+}
+
+static void After(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 2 || !Args[0].IsNumeric() || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.after SECONDS COMMAND ..."));
+		return;
+	}
+	const double Delay = FCString::Atod(*Args[0]);
+	const FString Command = FString::Join(TArrayView<const FString>(Args).RightChop(1), TEXT(" "));
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	const double Start = FPlatformTime::Seconds();
+	double PawnTime = -1.0;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Command, Delay, Start, PawnTime](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		const double Now = FPlatformTime::Seconds();
+		if (!GI || (PawnTime < 0.0 && Now - Start > MaxWaitSeconds))
+		{
+			return false;
+		}
+		const APlayerController* PC = GI->GetFirstLocalPlayerController();
+		if (PawnTime < 0.0 && PC && PC->GetPawn())
+		{
+			PawnTime = Now;
+		}
+		if (PawnTime < 0.0 || Now - PawnTime < Delay)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.after %.1f: %s"), Delay, *Command);
+		GEngine->Exec(GI->GetWorld(), *Command);
+		return false;
+	}), 0.1f);
 }
 
 static void WhenPlayer(const TArray<FString>& Args, UWorld* World)
@@ -333,6 +370,10 @@ static FAutoConsoleCommandWithWorldAndArgs RenameCmd(TEXT("rixe.test.rename"),
 static FAutoConsoleCommandWithWorldAndArgs ChatCmd(TEXT("rixe.test.chat"),
 	TEXT("Test only: after an optional delay in s, run a chat command such as /profil and log the result. Args: [delay] /command ..."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Chat));
+
+static FAutoConsoleCommandWithWorldAndArgs AfterCmd(TEXT("rixe.test.after"),
+	TEXT("Test only: run a console command S s after the local player has a pawn. Args: S COMMAND ..."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&After));
 
 static FAutoConsoleCommandWithWorldAndArgs WhenPlayerCmd(TEXT("rixe.test.whenplayer"),
 	TEXT("Test only: host, once the remote player NAME has a pawn, run a chat command. Args: NAME /command ..."),

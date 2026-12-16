@@ -150,6 +150,10 @@ Current network model: **listen server** (one player hosts, the others join). Th
 
 **Code:** `URixeGraphicsSubsystem` (GameInstance, not on dedicated servers, not auto-applied in PIE; `RixeGraphicsPresets.*`) owns the state; `FRixeGraphicsRules` is the pure preset table (11 scalability groups + 3D resolution) and `Resolve` (support checks, floors, recorded replacements). Applied with `UGameUserSettings::ApplyNonResolutionSettings`; saved in `Saved/RixeLocal/graphics.json` (cleared by the local data reset → Équilibré). The prototype `BP_RixeGameInstance.ApplyGraphicsPrefs` and the menu's `ApplyGfx` set the Lumen switches from the console: the subsystem re-sets them after each apply and when the menu closes. Blueprint API: `GetPresets`, `GetPresetValues`, `ApplyPreset`, `ApplyCustomValues`, `ApplyCustomConfig`, `GetActive`, `GetCustomConfigs`, `Save/Rename/DeleteCustomConfig`, `OpenGraphicsPanel`. Console: `rixe.gfx.List`, `rixe.gfx.Preset <0-5|name>`, `rixe.gfx.Show`; test only `rixe.gfx.Sweep`, `rixe.gfx.MenuTest [panel]`, `rixe.gfx.Shot PATH [s] [quit]`. Tests `RIXE.GraphicsPresets.*`.
 
+**Weapon detail per preset (16 Dec 2026, SUIVI section 167):** every weapon, iron sight and attachment mesh has five models: LOD0 Ultra, LOD1 High and Very high, LOD2 Balanced, LOD3 Performance, LOD4 Ultra performance. `SyncWeaponDetail` selects the minimum level through `r.StaticMesh.MinLodQualityLevel`. Triangle counts and the rebuild steps are in `docs/ARSENAL_SERIE1.md`. `NearClipPlane` is 2 cm (was 5), so the rear of the weapon is not cut while aiming.
+
+**Ammunition counter:** the player controller creates it after the first weapon is active, so `RixePresentation::SyncBulletCounter` gives it the held weapon's values when it appears.
+
 ## Aiming through the sight
 
 While aiming, `RixeAdsTick` (`BP_ShooterCharacter`, every frame, local player) places the camera behind the weapon's sight point (`RixeSightOffset`, `RixeEyeDist`) and reduces the field of view (`RixeAdsFov`), with a smooth transition. The server knows the aim state (actions 7 / 8): movement slowed to 420.

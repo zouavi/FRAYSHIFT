@@ -84,9 +84,6 @@ private:
 	TWeakObjectPtr<class UTextBlock> ModelLabels[3];
 	UPROPERTY(Transient)
 	TObjectPtr<class UStaticMesh> Chosen[3];
-	UPROPERTY(Transient)
-	TObjectPtr<class UMaterialInterface> SatinSurface;
-	bool bCheckedSurface = false;
 	FTSTicker::FDelegateHandle ModelTicker;
 	FDelegateHandle WidgetAddedHandle;
 };
