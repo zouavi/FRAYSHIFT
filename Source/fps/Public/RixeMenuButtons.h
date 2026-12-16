@@ -36,6 +36,10 @@ public:
 private:
 	void HandleWidgetAdded(UWidget* Widget, ULocalPlayer* Player);
 
+	/** Takes push-to-talk out of the menu's key list while voice chat is off (RixeVoice.h). */
+	UFUNCTION()
+	void HideTalkKey();
+
 	UFUNCTION()
 	void OpenFriends();
 

@@ -123,7 +123,7 @@ Current network model: **listen server** (one player hosts, the others join). Th
 
 `WBP_RixeMenu` is organised in tabs **Play / Arsenal / Graphics / Controls / Keys / Sound** (labels are French on screen), in a futuristic style (dark background, cyan borders). The button of the active option is highlighted (`RefreshOptions`).
 
-- **Rebindable keys:** Enhanced Input user settings enabled (`DefaultInput.ini`, `bEnableUserSettings`). Every keyboard/mouse key has a name (`MoveForward`, `Sprint`, `Aim`…) in `IMC_Default`, `IMC_Weapons` and the new `IMC_Rixe` (`Content/Rixe/Input`, actions `IA_Sprint`, `IA_Aim`, `IA_Reload`, `IA_Weapon1/2`, `IA_CrouchToggle/Hold`, `IA_Chat`, `IA_Voice`). One `WBP_RixeKeyRow` row per action, with two `InputKeySelector` boxes (primary / secondary); the change is applied immediately and saved (`SaveSettings` of Enhanced Input). "Reset keys" button.
+- **Rebindable keys:** Enhanced Input user settings enabled (`DefaultInput.ini`, `bEnableUserSettings`). Every keyboard/mouse key has a name (`MoveForward`, `Sprint`, `Aim`…) in `IMC_Default`, `IMC_Weapons` and the new `IMC_Rixe` (`Content/Rixe/Input`, actions `IA_Sprint`, `IA_Aim`, `IA_Reload`, `IA_Weapon1/2`, `IA_CrouchToggle/Hold`, `IA_Chat`, `IA_Voice`, the last one off: see "Voice chat"). One `WBP_RixeKeyRow` row per action, with two `InputKeySelector` boxes (primary / secondary); the change is applied immediately and saved (`SaveSettings` of Enhanced Input). "Reset keys" button.
 - **Sensitivity:** normal and while aiming (multiplier, adjusted according to the weapon zoom), axis inversion, aim mode hold / toggle.
 - **Saving:** `BP_RixeSaveSettings` (slot `RixeReglages`) keeps sensitivities, field of view, volume, inversion, aim mode, FPS counter and nickname; the graphics go through `GameUserSettings`.
 
@@ -190,23 +190,18 @@ The pause menu's Audio tab opens a "Sons" screen (C++ Slate, `RixeSoundPanel`): 
 
 **Enter** opens the input area, **Enter** sends, **Esc** cancels. The server appends "Nickname: message" to the GameState's `ChatLog` (last 8 lines), replicated to everyone. Server-side protection: message cut to 100 characters, at most one message every 0.5 seconds per player. Since `c7de2a4` (phase 3 item 6, SUIVI section 32) `RixeChatLine` also replaces newlines and carriage returns, trims, drops empty messages, allows at most 5 messages per player per 10 s, refuses the same message (case-insensitive) within 10 s, and takes the sender name from the server `PlayerState` with `:` and control characters replaced (24 characters when written; names are limited to 20 characters by the server since SUIVI section 77). Player lines are stored as `¦Name : text`; system lines have no marker.
 
-**Local text-chat mute:** typing `/mute <name>`, `/unmute <name>` or `/mutes` in the chat box is handled on the client only (`WBP_RixeHUD.RixeChatCommand`) and never sent. `RixeChatText` hides the muted senders' lines and shows a local note. The list lives in `BP_RixeGameInstance.RixeMutedNames` for the session (it survives match restarts, it is not saved). Names are not a stable identity: a renamed player is no longer muted. Blocking and reporting (SUIVI section 45): `/block`, `/unblock`, `/blocks` and `/report name category [context]` are handled by the C++ `URixeSafetySubsystem` through `WBP_RixeHUD.RixeChatCommand2`. The block list is saved locally by display name (`Saved/RixeSafety/Blocked.txt`), follows a rename for as long as the player stays, and also mutes voice. There is no report service: `/report` says so and points to `/block` or the server's administrator.
+**Local text-chat mute:** typing `/mute <name>`, `/unmute <name>` or `/mutes` in the chat box is handled on the client only (`WBP_RixeHUD.RixeChatCommand`) and never sent. `RixeChatText` hides the muted senders' lines and shows a local note. The list lives in `BP_RixeGameInstance.RixeMutedNames` for the session (it survives match restarts, it is not saved). Names are not a stable identity: a renamed player is no longer muted. Blocking and reporting (SUIVI section 45): `/block`, `/unblock`, `/blocks` and `/report name category [context]` are handled by the C++ `URixeSafetySubsystem` through `WBP_RixeHUD.RixeChatCommand2`. The block list is saved locally by display name (`Saved/RixeSafety/Blocked.txt`) and follows a rename for as long as the player stays. There is no report service: `/report` says so and points to `/block` or the server's administrator.
 
-## Voice chat
+## Voice chat (off)
 
-Hold **V** to talk (`ToggleSpeaking 1` / `0`); the "● Micro ouvert" (microphone open) indicator is shown. Configuration:
+There is no voice chat. Unreal writes the sender's platform id in every voice packet, and with the `Null` platform that id is "<PC name>-<Windows login id>", which the host relays to everyone: this breaks the zero-data decision (`DECISIONS_ZERO_DATA_2026-12-06.md`). It was on in the test builds up to `v0.1.0-test.8`.
 
-- `DefaultEngine.ini`: `[OnlineSubsystem] DefaultPlatformService=Null`, `bHasVoiceEnabled=true`; `[Voice] bEnabled=true`;
-- `DefaultGame.ini`: `[/Script/Engine.GameSession] bRequiresPushToTalk=true`.
+- `DefaultEngine.ini`: `[OnlineSubsystem] bHasVoiceEnabled=false` and `[Voice] bEnabled=false`, read when the editor or the game starts. With them the `Null` platform has no voice interface: nothing is captured, sent, played or relayed.
+- The Blueprints still contain the feature: `IA_Voice` (key V) runs `ToggleSpeaking`, the key list has its row, the HUD's help line names it, and the menu (Host / Join) and `RixeVoiceSession` in `BP_ShooterPlayerController` open an online session that only the engine's voice needs. `RixeVoice.cpp` follows the setting and takes this away at run time: the key is unbound for each player controller (`URixeLocalPlayer`), its row and its hint are hidden (`URixeMenuButtonsSubsystem`), and every session is closed as soon as it is created (`URixeSafetySubsystem`, dedicated servers included). An open `Null` session also answers searches on the local network with the PC name and the Windows login id.
+- A player whose build still has voice on (`v0.1.0-test.8` or older) is disconnected by a newer host when they press V, because the host treats the packet as corrupted (read in the engine code, not tested). Everyone in a match should use the same version.
+- Automation test: `RIXE.VoiceOff`.
 
-These settings are read when the editor or the game starts.
-
-Unreal's voice only registers the players ("talkers") in an **online session**. The game therefore creates one (`Null` subsystem, local network, 8 slots):
-
-- before hosting and before joining an IP address (menu buttons), so that the session exists when the other players arrive;
-- at the start of every match (`RixeVoiceSession` in `BP_ShooterPlayerController`, retried every 0.5 seconds while the player state has not arrived), useful for tests in the editor.
-
-Tested in the editor: microphone opened then closed without error on the server and on the client (`StartLocalProcessing(0) returned 0x00000000`), the server registers the client as a talker, and the client registers the server from the second round. With the Host / Join buttons, registration is done from the first round. Not tested: voice on a dedicated server over the Internet (the `Null` session is local-network only).
+Switching voice back on needs a sender id that does not come from the PC, and an owner decision.
 
 ## Movement, connection codes and moderation
 

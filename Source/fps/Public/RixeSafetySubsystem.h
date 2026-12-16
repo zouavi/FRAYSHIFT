@@ -10,9 +10,9 @@ class APlayerState;
 
 /**
  * Client-side safety tools (spec 17.2 as limited by the zero-data decision of 6 December 2026):
- * - Block: hides a player's chat lines and mutes their voice on this PC only. The list is saved on this PC
- *   (Saved/RixeSafety/Blocked.txt, display names) and nothing is sent. A blocked player who changes name
- *   stays blocked until they leave.
+ * - Block: hides a player's chat lines on this PC only (and mutes their voice if voice chat is ever switched on,
+ *   RixeVoice.h). The list is saved on this PC (Saved/RixeSafety/Blocked.txt, display names) and nothing is sent.
+ *   A blocked player who changes name stays blocked until they leave.
  * - There is no central report service. Community server operators moderate their own servers.
  * Chat commands: /block name, /unblock name, /blocks.
  */

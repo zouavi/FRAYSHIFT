@@ -2,6 +2,7 @@
 #include "RixeSafetySubsystem.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeCrosshair.h"
+#include "RixeVoice.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
@@ -36,6 +37,10 @@ void URixeSafetySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		GI->GetTimerManager().SetTimer(TickHandle, FTimerDelegate::CreateUObject(this, &URixeSafetySubsystem::Tick), 2.0f, true, 1.0f);
+		if (!RixeVoice::IsEnabled())
+		{
+			RixeVoice::CloseSessions(*GI);
+		}
 	}
 }
 
@@ -168,7 +173,7 @@ FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
 	ApplyVoiceMutes();
 	return bAmbiguous
 		? FString::Printf(TEXT("Joueur bloque : %s (plusieurs joueurs portent ce nom : tous sont masques sur ce PC)."), *N)
-		: FString::Printf(TEXT("Joueur bloque : %s (chat masque et voix coupee sur ce PC)."), *N);
+		: FString::Printf(TEXT("Joueur bloque : %s (chat masque sur ce PC)."), *N);
 }
 
 FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
