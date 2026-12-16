@@ -5,6 +5,7 @@
 #include "RixeDoor.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
+#include "RixeReflect.h"
 #include "RixeSoundPanel.h"
 #include "RixeSoundPrefs.h"
 
