@@ -15,28 +15,31 @@ Aucun contenu payant n'est prévu : ni skins payants, ni cosmétiques payants, n
 
 ## Télécharger et essayer le jeu
 
-**[Télécharger la version de test Windows — v0.1.0-test.8](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.8)**
+**[Télécharger la version de test Windows — v0.1.0-test.9](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.9)**
 
-Pré-version Windows x64 publiée le **14 décembre 2026**, construite à partir du commit **276222d**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
+Pré-version Windows x64 publiée le **16 décembre 2026**, construite à partir du commit **c01a10d**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
 
-[Télécharger directement le ZIP Windows x64 (437 Mo)](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.8/FRAYSHIFT-test-276222d-win64.zip) · [Empreinte SHA-256](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.8/FRAYSHIFT-test-276222d-win64.zip.sha256)
+[Télécharger directement le ZIP Windows x64 (468 Mo)](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.9/FRAYSHIFT-test-c01a10d-win64.zip) · [Empreinte SHA-256](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.9/FRAYSHIFT-test-c01a10d-win64.zip.sha256)
 
-### Nouveautés de la version test.8
+### Nouveautés de la version test.9
 
 ![L’Arène dans FRAYSHIFT](website/arena.png)
 
-- Les huit modèles standard et les dix variantes de **M → Arsenal** partagent une finition graphite satinée sur l’habillage par défaut. Les autres coloris restent disponibles.
-- Les huit variantes restantes reçoivent un écusson émaillé en relief. Les animations et les statistiques de test.7 sont conservées.
-- La [fermeture intermittente du client sur Dépôt](https://github.com/zouavi/FRAYSHIFT/issues/296) reste à surveiller.
+- Armes de base plus détaillées, avec une finesse adaptée au niveau graphique choisi.
+- Chat vocal désactivé pour protéger la vie privée ; console et touches de débogage du moteur fermées.
+- Parties privées : dès qu'un code est affiché, l'adresse IP seule ne suffit plus pour entrer.
+- Le chronomètre attend le premier joueur prêt ; un échec de sauvegarde est signalé.
+- Tous les joueurs d'une même partie doivent avoir la test.9.
+- Défaut connu, déjà présent dans la test.8 : le jeu d'un joueur qui rejoint une partie [se ferme parfois tout seul](https://github.com/zouavi/FRAYSHIFT/issues/296) (2 fois sur 30 essais). Relancer le jeu et rejoindre la partie.
 
 ### Installation
 
-1. Télécharger l'archive **FRAYSHIFT-test-276222d-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
+1. Télécharger l'archive **FRAYSHIFT-test-c01a10d-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
 2. Lancer **fps.exe**.
 3. Le joueur arrive dans l'arène avec des bots. Appuyer sur **M** pour ouvrir le menu.
 4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Ne continuer que si le fichier provient de la release officielle et si son empreinte SHA-256 correspond à celle-ci :
 
-**274130ef1154e64fa69d7cdfdd258a791afd968aed6b6e422e0a19650c8230b3**
+**0396779e98bc77739a888a9f36731257abdc13fb7965218df209a47f77a25044**
 
 ### Ce qui est disponible dans cette build
 
@@ -57,11 +60,11 @@ Pré-version Windows x64 publiée le **14 décembre 2026**, construite à partir
 
 ### Tests réellement effectués
 
-- L'archive a été extraite dans un dossier propre et le jeu a démarré sur les deux cartes et au stand de tir.
-- L'hôte et le client ont été testés sur le même PC, en boucle locale, avec deux redémarrages de partie sur chaque carte.
+- L'archive a été extraite dans un dossier propre et le jeu a démarré sur les deux cartes.
+- L'hôte et le client ont été testés sur le même PC, en boucle locale, avec deux redémarrages de partie sur chaque carte. Partie privée, pseudonymes, arrivée en cours de partie et fin de match ont aussi été vérifiés ainsi.
 - **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.** Les sons n'ont pas été jugés à l'oreille, et les nouveaux écrans n'ont pas été essayés à la souris ni à la manette.
 
-Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.8) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
+Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.9) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
 
 ## État du développement
 
