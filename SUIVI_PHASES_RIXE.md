@@ -3009,4 +3009,4 @@ Average frames per second, shooting range, 1600x900, editor build in game mode:
 |---|---|---|---|---|---|
 | 141.6 | 130.6 | 102.6 | 54.0 | 44.4 | 24.3 |
 
-**Open.** `ASSET_PROVENANCE_MANIFEST.json` is not updated: the project settings forbid it without the owner, so the static check fails until then. **Not run:** frame rate with the old models for comparison, Series 1 models and the arsenal preview on screen, the counter after a respawn or weapon swap, two machines, packaged build.
+**Provenance.** The asset manifest was updated on 16 Dec 2026 with the owner's agreement, by a script the owner ran (43 entries updated, 2 added pending owner verification); `Tools/validate_project.py` then passed, generator smoke tests skipped locally. The totals in `ASSET_PROVENANCE_AUDIT.md` are not updated. **Not run:** frame rate with the old models for comparison, Series 1 models and the arsenal preview on screen, the counter after a respawn or weapon swap, two machines, packaged build.
