@@ -378,11 +378,12 @@ bool FRixeSaveFailureTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("server saved"), P->AddServer(TEXT("Club"), TEXT("203.0.113.5"), Note));
 	const FString Id = P->GetLocalId();
 
-	// A folder in place of the file: no write can succeed, as with a full or protected disk.
+	// Held open by another program: the files can be read but not replaced, as with a protected disk.
+	TArray<TUniquePtr<IFileHandle>> Locks;
 	for (const FString& File : { FriendsFile, ServersFile })
 	{
-		IFileManager::Get().Delete(*File);
-		IFileManager::Get().MakeDirectory(*File, true);
+		Locks.Emplace(FPlatformFileManager::Get().GetPlatformFile().OpenRead(*File));
+		TestTrue(TEXT("file locked"), Locks.Last().IsValid());
 	}
 	const FString Refused = TEXT("criture ");	// "écriture impossible" or "écriture refusée"
 	TestFalse(TEXT("unsaved friend refused"), P->AddFriend(TEXT("Bob"), BobId, Note));
@@ -401,10 +402,7 @@ bool FRixeSaveFailureTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("friends kept after the refused import"), P->IsFriendId(AliceId) && !P->IsFriendId(BobId));
 
 	// Writing works again: the same actions succeed.
-	for (const FString& File : { FriendsFile, ServersFile })
-	{
-		IFileManager::Get().DeleteDirectory(*File, false, true);
-	}
+	Locks.Empty();
 	TestTrue(TEXT("friend saved again"), P->AddFriend(TEXT("Bob"), BobId, Note));
 	TestTrue(TEXT("server removed again"), P->TryRemoveServer(TEXT("Club"), Note));
 	P->ReloadFromDisk();
