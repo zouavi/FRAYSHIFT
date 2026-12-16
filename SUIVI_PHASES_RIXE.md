@@ -2941,3 +2941,13 @@ No frame above 50 ms. `Tools/verify.ps1`: editor and game builds succeeded, RIXE
 **Checked locally.** Linux, Python 3.12.14. `python Tools/split_spec.py check` and `python Tools/validate_project.py` passed. `python -m unittest discover -s Tools` passed 29 tests including 22 performance tests. `python -m unittest discover -s Tools/release` passed 18. An additional local simulation exercised both maps and both presets with 24 synthetic child processes and simulated Windows task commands.
 
 **Not run / not verified.** No Win64 or Unreal runtime here. Actual engine logs, gameplay, image quality, performance and the cause of the residual game-thread cost need packaged trials on the reference PC. Section 160 remains the latest real measurement. Phase 2 and #251 remain open.
+
+## 162. Phase 2 — early client exit, retained evidence and night run (16 December 2026, #296)
+
+**Retained local evidence, 15 December, `dev-taa2`.** After the failed cold sequence and the standalone retry recorded on #296, a second sequence (`seq2`, 15:41-15:47 local) finished 2 of 2 seamless travels on host and client, on Arena and on Depot, with no early exit. Its check summary was not retained and the editor state is unknown. In the two failed runs the client exited with code 1, its log stops without an exit sequence, and a query of the Windows Application and System logs for that window found no matching crash, display or resource event.
+
+**16 December, `dev-taa2`, editor closed, 640x360, test-only `t.MaxFPS=30`, BelowNormal.** Arena then Depot: **not usable**. Both processes exited with code 0 after `UGameEngine::Tick.ViewportClosed`, meaning their windows were closed; the run does not reproduce or rule out #296. Not repeated.
+
+**State.** Cause still unproven; #296 and phase 2 stay open. Next: rerun the cold sequence when nobody is using the PC.
+
+**Handoff.** Open and not merged by this session: #305 and draft #310 (other agents). Worktree `.claude/worktrees/festive-almeida-ca1965` holds uncommitted `Content/` changes, left untouched.
