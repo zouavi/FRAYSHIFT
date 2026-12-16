@@ -88,10 +88,15 @@ void ARixeGameState::BeginPlay()
 
 void ARixeGameState::ServerTick()
 {
-	// Retries until the map's rules actor is found, then stops: the end of the time is a one-shot timer.
-	if (StartClock())
+	// Retries until the map's rules actor is found, then waits for the players, then stops: the end of the time is a
+	// one-shot timer.
+	if (Rules.IsValid() || ApplyRules())
 	{
-		GetWorldTimerManager().ClearTimer(TickHandle);
+		if (PlayersReady())
+		{
+			GetWorldTimerManager().ClearTimer(TickHandle);
+			StartClock();
+		}
 	}
 	else if (++StartAttempts >= 20)
 	{
@@ -109,7 +114,34 @@ void ARixeGameState::OnTimeUp()
 	}
 }
 
-bool ARixeGameState::StartClock()
+bool ARixeGameState::PlayersReady() const
+{
+	int32 Ready = 0, Loading = 0;
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* PC = It->Get())
+		{
+			++(PC->HasClientLoadedCurrentWorld() ? Ready : Loading);
+		}
+	}
+	return URixeMatchLibrary::CanStartClock(Ready, Loading, GetWorld()->GetTimeSeconds() - RulesAppliedAt);
+}
+
+void ARixeGameState::StartClock()
+{
+	const double Seconds = URixeMatchLibrary::ResolveTimeLimit(MatchTimeLimit);
+	if (Seconds <= 0.0)
+	{
+		return;
+	}
+	MatchEndTime = GetServerWorldTimeSeconds() + Seconds;
+	// One-shot timer at the exact end time (frame precision), not a poll: a kill after the end must not count.
+	GetWorldTimerManager().SetTimer(EndHandle, this, &ARixeGameState::OnTimeUp, static_cast<float>(Seconds), false);
+	ForceNetUpdate();
+	UE_LOG(LogRixeMatch, Log, TEXT("Match clock started %.1f s after the rules."), GetWorld()->GetTimeSeconds() - RulesAppliedAt);
+}
+
+bool ARixeGameState::ApplyRules()
 {
 	AActor* Found = nullptr;
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -130,12 +162,7 @@ bool ARixeGameState::StartClock()
 	LimitProp->SetPropertyValue_InContainer(Found, Limit);
 	const double Seconds = URixeMatchLibrary::ResolveTimeLimit(MatchTimeLimit);
 	MatchScoreLimit = Limit;
-	MatchEndTime = Seconds > 0.0 ? GetServerWorldTimeSeconds() + Seconds : 0.0;
-	if (Seconds > 0.0)
-	{
-		// One-shot timer at the exact end time (frame precision), not a poll: a kill after the end must not count.
-		GetWorldTimerManager().SetTimer(EndHandle, this, &ARixeGameState::OnTimeUp, static_cast<float>(Seconds), false);
-	}
+	RulesAppliedAt = GetWorld()->GetTimeSeconds();
 	ForceNetUpdate();
 	UE_LOG(LogRixeMatch, Log, TEXT("Match rules: first team to %d, time limit %d s."), Limit, FMath::RoundToInt32(Seconds));
 	// Read by the game mode when the match rules restart the match.
@@ -212,6 +239,12 @@ double URixeMatchLibrary::ResolveTimeLimit(double DefaultSeconds)
 	}
 #endif
 	return Seconds > 0.0 ? Seconds : 0.0;
+}
+
+bool URixeMatchLibrary::CanStartClock(int32 Ready, int32 Loading, double WaitedSeconds)
+{
+	constexpr double MaxWaitSeconds = 20.0;	// a player who never finishes loading must not hold the match
+	return (Ready > 0 && Loading == 0) || WaitedSeconds >= MaxWaitSeconds;
 }
 
 int32 URixeMatchLibrary::TimeUpResult(int32 RedScore, int32 BlueScore)

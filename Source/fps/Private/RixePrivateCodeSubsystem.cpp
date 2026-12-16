@@ -141,7 +141,7 @@ void URixePrivateCodeSubsystem::RevokeConnectCode()
 	ConnectGate.Revoke();
 	ConnectCode.Reset();
 	ConnectExpiry = 0;
-	LastMessage = TEXT("Code révoqué : plus personne ne peut rejoindre avec.");
+	LastMessage = TEXT("Code révoqué : plus personne ne peut rejoindre avec. La partie reste privée.");
 }
 
 FString URixePrivateCodeSubsystem::GetConnectCode() const
@@ -162,6 +162,12 @@ bool URixePrivateCodeSubsystem::CopyConnectCode() const
 
 FString URixePrivateCodeSubsystem::ApproveConnect(const FString& Options)
 {
+	// The engine also asks for the host's own player, before it has a controller: never refused.
+	const UGameInstance* GI = GetGameInstance();
+	if (!GI || !GI->GetFirstLocalPlayerController())
+	{
+		return FString();
+	}
 	const FString Refusal = ConnectGate.Admit(Options, FDateTime::UtcNow().ToUnixTimestamp());
 	if (!Refusal.IsEmpty())
 	{
@@ -259,6 +265,10 @@ void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriv
 	else if (Error.Contains(RixeConnect::RefusedFull))
 	{
 		Note = TEXT("Ce code a déjà servi au nombre maximum de joueurs.");
+	}
+	else if (Error.Contains(RixeConnect::RefusedPrivate))
+	{
+		Note = TEXT("Partie privée : demandez un code à l'hôte, l'adresse seule ne suffit pas.");
 	}
 	else if (Error.Contains(TEXT("Server full"), ESearchCase::IgnoreCase))
 	{

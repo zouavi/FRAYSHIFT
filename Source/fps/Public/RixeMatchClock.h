@@ -14,8 +14,8 @@
  *
  * The score, WinningTeam (0 = running, 1 = red, 2 = blue, 3 = draw) and the chat log stay Blueprint variables of
  * BP_RixeGameState; the score limit, the score-limit victory and the restart stay in BP_RixeMatchRules (placed in
- * the map). When the match starts, the server finds that rules actor, applies the test overrides, publishes the
- * score limit and the end time, then ends the match when the time runs out: the higher score wins, equal scores
+ * the map). When the match starts, the server finds that rules actor, applies the test overrides and publishes the
+ * score limit. The time starts once every connected player has loaded the map (20 s at most), then ends the match when the time runs out: the higher score wins, equal scores
  * are a draw, and the rules' RestartMatch runs 6 s later, exactly as after a score-limit victory.
  */
 UCLASS()
@@ -28,7 +28,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RIXE|Match")
 	double MatchTimeLimit = 600.0;
 
-	/** Server world time (GetServerWorldTimeSeconds) at which the match time runs out; 0 = no time limit. */
+	/** Server world time (GetServerWorldTimeSeconds) at which the match time runs out; 0 = no time limit, or not started. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Match")
 	double MatchEndTime = 0.0;
 
@@ -36,7 +36,7 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Match")
 	int32 MatchScoreLimit = 0;
 
-	/** Seconds left (rounded up), or -1 without a time limit. */
+	/** Seconds left (rounded up), or -1 without a time limit or while players are still loading. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|Match")
 	int32 GetRemainingSeconds() const;
 
@@ -51,7 +51,9 @@ public:
 
 private:
 	void ServerTick();
-	bool StartClock();
+	bool ApplyRules();
+	bool PlayersReady() const;
+	void StartClock();
 	void OnTimeUp();
 	void EndOnTime();
 	void RestartAfterTimeUp();
@@ -63,6 +65,7 @@ private:
 	TWeakObjectPtr<AActor> Rules;
 	bool bTimeUp = false;
 	int32 StartAttempts = 0;
+	double RulesAppliedAt = 0.0;
 };
 
 /** Match helpers shared by the game state, the overlay and WBP_RixeHUD. */
@@ -84,6 +87,9 @@ public:
 
 	/** The time limit in seconds (0 = none), or the test override rixe.match.TimeLimit (non-Shipping builds only). */
 	static double ResolveTimeLimit(double DefaultSeconds);
+
+	/** True when the match time may start: somebody is ready and nobody is loading, or the wait lasted long enough. */
+	static bool CanStartClock(int32 Ready, int32 Loading, double WaitedSeconds);
 
 	/** "9:41" style text for a number of seconds (negative = empty). */
 	static FString FormatClock(int32 Seconds);

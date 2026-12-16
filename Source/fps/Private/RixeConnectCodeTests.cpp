@@ -131,10 +131,12 @@ bool FRixeConnectGateTest::RunTest(const FString& Parameters)
 	const TCHAR* C = TEXT("000000000000000c");
 
 	FRixeConnectGate Gate;
-	TestTrue(TEXT("a direct IP login is not affected"), Gate.Admit(TEXT("?Name=Bob"), Now).IsEmpty());
+	TestTrue(TEXT("public game: joining by address works"), Gate.Admit(TEXT("?Name=Bob"), Now).IsEmpty());
 	TestEqual(TEXT("no code created: refused"), Gate.Admit(Login(A), Now), FString(RefusedRevoked));
 
 	Gate.Open(In.Secret, In.Expiry, 2);
+	TestEqual(TEXT("private game: an address alone is refused"), Gate.Admit(TEXT("?Name=Bob"), Now), FString(RefusedPrivate));
+	TestEqual(TEXT("still private after expiry"), Gate.Admit(TEXT("?Name=Bob"), In.Expiry + 10), FString(RefusedPrivate));
 	TestEqual(TEXT("wrong secret"), Gate.Admit(TEXT("?RixeKey=ffffffffffffffff?RixeSeat=000000000000000a"), Now), FString(RefusedRevoked));
 	TestEqual(TEXT("empty secret"), Gate.Admit(TEXT("?RixeKey=?RixeSeat=000000000000000a"), Now), FString(RefusedRevoked));
 	TestEqual(TEXT("no seat"), Gate.Admit(TEXT("?RixeKey=0000000000000042"), Now), FString(RefusedRevoked));
@@ -146,12 +148,14 @@ bool FRixeConnectGateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("reconnection after expiry"), Gate.Admit(Login(A), In.Expiry + 10).IsEmpty());
 
 	Gate.Revoke();
+	TestEqual(TEXT("still private once revoked"), Gate.Admit(TEXT("?Name=Bob"), Now), FString(RefusedPrivate));
 	TestEqual(TEXT("revoked: no new player"), Gate.Admit(Login(C), Now), FString(RefusedRevoked));
 	TestTrue(TEXT("revoked: a player already in can reconnect"), Gate.Admit(Login(B), Now).IsEmpty());
 	Gate.Open(0x1111222233334444ULL, In.Expiry, 2);
 	TestEqual(TEXT("a new code replaces the old one"), Gate.Admit(Login(C), Now), FString(RefusedRevoked));
 	Gate.Reset();
 	TestEqual(TEXT("hosting stopped: nobody is remembered"), Gate.Admit(Login(A), Now), FString(RefusedRevoked));
+	TestTrue(TEXT("hosting stopped: the next game is public again"), Gate.Admit(TEXT("?Name=Bob"), Now).IsEmpty());
 	return true;
 }
 
