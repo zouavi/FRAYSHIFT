@@ -1,5 +1,6 @@
 #include "RixeCrosshair.h"
 #include "RixeCrosshairPanel.h"
+#include "RixeReflect.h"
 
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
@@ -18,16 +19,12 @@ namespace RixeCrosshair
 	/** Reads a numeric Blueprint variable of the local pawn (BP floats are doubles in UE5). */
 	static bool ReadPawnNumber(const UObject* Obj, FName Name, double& Out)
 	{
-		if (!Obj)
-		{
-			return false;
-		}
-		if (const FDoubleProperty* D = FindFProperty<FDoubleProperty>(Obj->GetClass(), Name))
+		if (const FDoubleProperty* D = RixeReflect::Find<FDoubleProperty>(Obj, Name))
 		{
 			Out = D->GetPropertyValue_InContainer(Obj);
 			return true;
 		}
-		if (const FFloatProperty* F = FindFProperty<FFloatProperty>(Obj->GetClass(), Name))
+		if (const FFloatProperty* F = RixeReflect::Find<FFloatProperty>(Obj, Name))
 		{
 			Out = F->GetPropertyValue_InContainer(Obj);
 			return true;

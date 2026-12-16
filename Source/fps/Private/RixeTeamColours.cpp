@@ -2,6 +2,7 @@
 #include "RixeTeamColours.h"
 
 #include "RixePlayerState.h"
+#include "RixeReflect.h"
 #include "RixeTeamColourPanel.h"
 
 #include "Blueprint/UserWidget.h"
@@ -82,7 +83,8 @@ namespace
 
 	int32 RixeColourPawnTeam(const APawn* Pawn)
 	{
-		const FByteProperty* Prop = Pawn ? FindFProperty<FByteProperty>(Pawn->GetClass(), TEXT("Team Byte")) : nullptr;
+		static const FName TeamByte(TEXT("Team Byte"));
+		const FByteProperty* Prop = RixeReflect::Find<FByteProperty>(Pawn, TeamByte);
 		return Prop ? Prop->GetPropertyValue_InContainer(Pawn) : -1;
 	}
 
@@ -101,11 +103,12 @@ namespace
 	/** Fill colour of every overhead health bar of a character. */
 	void TintHealthBar(AActor* Character, const FLinearColor& Colour)
 	{
+		static const FName HealthBarClass(TEXT("WBP_RixeHealthBar_C"));
 		TInlineComponentArray<UWidgetComponent*> Widgets(Character);
 		for (UWidgetComponent* Component : Widgets)
 		{
 			UUserWidget* Widget = Component->GetUserWidgetObject();
-			if (!Widget || !Widget->WidgetTree || Widget->GetClass()->GetName() != TEXT("WBP_RixeHealthBar_C"))
+			if (!Widget || !Widget->WidgetTree || Widget->GetClass()->GetFName() != HealthBarClass)
 			{
 				continue;
 			}
@@ -362,37 +365,56 @@ void URixeTeamColoursSubsystem::Apply(UWorld* World, const RixeColours::FPair& P
 
 void URixeTeamColoursSubsystem::TintHud(UWorld* World, const RixeColours::FPair& Pair, int32 Viewer)
 {
-	for (TObjectIterator<UUserWidget> It; It; ++It)
+	// The search walks every widget of the process: only for a new world, a closed HUD, or four times a second.
+	const double Now = FPlatformTime::Seconds();
+	if (HudWorld.Get() != World || HudLabels.IsEmpty() || Now >= NextHudSearch
+		|| HudLabels.ContainsByPredicate([](const TWeakObjectPtr<UTextBlock>& Label) { return !Label.IsValid(); }))
 	{
-		if (It->GetWorld() != World || !It->WidgetTree || It->GetClass()->GetName() != TEXT("WBP_RixeHUD_C"))
+		static const FName HudClass(TEXT("WBP_RixeHUD_C"));
+		HudWorld = World;
+		NextHudSearch = Now + 0.25;
+		HudLabels.Reset();
+		for (TObjectIterator<UUserWidget> It; It; ++It)
+		{
+			if (It->GetClass()->GetFName() != HudClass || It->GetWorld() != World || !It->WidgetTree)
+			{
+				continue;
+			}
+			It->WidgetTree->ForEachWidget([this, &Pair, Viewer](UWidget* Widget)
+			{
+				UTextBlock* Text = Cast<UTextBlock>(Widget);
+				FLinearColor Colour;
+				if (Text && RixeColours::HudLabelColour(Text->GetFName(), Pair, Viewer, Colour))
+				{
+					HudLabels.Add(Text);
+				}
+			});
+		}
+	}
+	for (const TWeakObjectPtr<UTextBlock>& Label : HudLabels)
+	{
+		UTextBlock* Text = Label.Get();
+		FLinearColor Colour;
+		if (!Text || !RixeColours::HudLabelColour(Text->GetFName(), Pair, Viewer, Colour))
 		{
 			continue;
 		}
-		It->WidgetTree->ForEachWidget([this, &Pair, Viewer](UWidget* Widget)
+		const FLinearColor Current = Text->GetColorAndOpacity().GetSpecifiedColor();
+		FTint* Known = Labels.Find(Text);
+		if (!Known)
 		{
-			UTextBlock* Text = Cast<UTextBlock>(Widget);
-			FLinearColor Colour;
-			if (!Text || !RixeColours::HudLabelColour(Text->GetFName(), Pair, Viewer, Colour))
-			{
-				return;
-			}
-			const FLinearColor Current = Text->GetColorAndOpacity().GetSpecifiedColor();
-			FTint* Known = Labels.Find(Text);
-			if (!Known)
-			{
-				Known = &Labels.Add(Text, { Current, Current });
-			}
-			else if (!Current.Equals(Known->Set))
-			{
-				Known->Original = Current;	// the HUD set its own colour again
-			}
-			Colour.A = Current.A;
-			Known->Set = Colour;
-			if (!Current.Equals(Colour))
-			{
-				Text->SetColorAndOpacity(FSlateColor(Colour));
-			}
-		});
+			Known = &Labels.Add(Text, { Current, Current });
+		}
+		else if (!Current.Equals(Known->Set))
+		{
+			Known->Original = Current;	// the HUD set its own colour again
+		}
+		Colour.A = Current.A;
+		Known->Set = Colour;
+		if (!Current.Equals(Colour))
+		{
+			Text->SetColorAndOpacity(FSlateColor(Colour));
+		}
 	}
 }
 

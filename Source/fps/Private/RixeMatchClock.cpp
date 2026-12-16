@@ -1,6 +1,7 @@
 // RIXE team deathmatch standard (owner decision of 3 Dec 2026): first to 100, or the higher score after 10 minutes.
 #include "RixeMatchClock.h"
 #include "RixePresentation.h"
+#include "RixeReflect.h"
 #include "Brushes/SlateColorBrush.h"
 
 #include "Engine/LocalPlayer.h"
@@ -65,7 +66,7 @@ int32 ARixeGameState::GetRemainingSeconds() const
 
 int32 ARixeGameState::ReadInt(const UObject* Obj, FName Name, bool& bFound) const
 {
-	const FIntProperty* Prop = Obj ? FindFProperty<FIntProperty>(Obj->GetClass(), Name) : nullptr;
+	const FIntProperty* Prop = RixeReflect::Find<FIntProperty>(Obj, Name);
 	bFound = Prop != nullptr;
 	return Prop ? Prop->GetPropertyValue_InContainer(Obj) : 0;
 }

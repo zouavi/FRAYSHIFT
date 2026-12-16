@@ -115,6 +115,10 @@ private:
 	};
 	TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FTint> Tints;
 	TMap<TWeakObjectPtr<UTextBlock>, FTint> Labels;
+	/** Team labels of the open HUD, so that the search does not run every frame. */
+	TArray<TWeakObjectPtr<UTextBlock>> HudLabels;
+	TWeakObjectPtr<UWorld> HudWorld;
+	double NextHudSearch = 0.0;
 	bool bApplied = false;
 	double NextPrune = 0.0;
 

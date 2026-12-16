@@ -2,6 +2,7 @@
 #include "RixeCharacterMovement.h"
 #include "RixeDoor.h"
 #include "RixeMatchClock.h"
+#include "RixeReflect.h"
 #include "RixeScoreboard.h"
 
 #include "Camera/CameraComponent.h"
@@ -59,7 +60,9 @@ void ARixeCharacter::AnimateView(float DeltaSeconds)
 		ViewArms = Arms;
 	}
 
-	const FObjectPropertyBase* ItemField = FindFProperty<FObjectPropertyBase>(GetClass(), TEXT("Current Weapon"));
+	static const FName CurrentWeapon(TEXT("Current Weapon"));
+	static const FName Reloading(TEXT("RixeReloading"));
+	const FObjectPropertyBase* ItemField = RixeReflect::Find<FObjectPropertyBase>(this, CurrentWeapon);
 	AActor* Item = ItemField ? Cast<AActor>(ItemField->GetObjectPropertyValue_InContainer(this)) : nullptr;
 	if (!IsValid(Item))
 	{
@@ -72,7 +75,7 @@ void ARixeCharacter::AnimateView(float DeltaSeconds)
 		EquipTime = 0.f;
 		ReloadBlend = 0.f;
 	}
-	const FBoolProperty* Reload = FindFProperty<FBoolProperty>(Item->GetClass(), TEXT("RixeReloading"));
+	const FBoolProperty* Reload = RixeReflect::Find<FBoolProperty>(Item, Reloading);
 	const bool bReload = Reload && Reload->GetPropertyValue_InContainer(Item);
 	const auto* Movement = Cast<URixeCharacterMovement>(GetCharacterMovement());
 	if (!Movement)

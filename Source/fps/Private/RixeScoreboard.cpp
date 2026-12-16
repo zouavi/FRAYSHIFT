@@ -1,6 +1,7 @@
 // RIXE scoreboard: server-side kill/death credit and the Tab overlay.
 #include "RixeScoreboard.h"
 #include "RixePresentation.h"
+#include "RixeReflect.h"
 
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
@@ -32,16 +33,19 @@ static TAutoConsoleVariable<float> CVarRixeScoreboardLogEvery(TEXT("rixe.scorebo
 
 namespace RixeScore
 {
+	static const FName TeamByte(TEXT("Team Byte"));
+	static const FName CurrentHp(TEXT("Current HP"));
+
 	/** Blueprint variable "Team Byte" of a pawn (0 red, 1 blue), or -1. */
 	static int32 ReadPawnTeam(const APawn* Pawn)
 	{
-		const FByteProperty* Prop = Pawn ? FindFProperty<FByteProperty>(Pawn->GetClass(), TEXT("Team Byte")) : nullptr;
+		const FByteProperty* Prop = RixeReflect::Find<FByteProperty>(Pawn, TeamByte);
 		return Prop ? static_cast<int32>(Prop->GetPropertyValue_InContainer(Pawn)) : -1;
 	}
 
 	bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
 	{
-		const FNumericProperty* Prop = Pawn ? CastField<FNumericProperty>(Pawn->GetClass()->FindPropertyByName(TEXT("Current HP"))) : nullptr;
+		const FNumericProperty* Prop = RixeReflect::Find<FNumericProperty>(Pawn, CurrentHp);
 		if (!Prop)
 		{
 			return false;
@@ -54,7 +58,7 @@ namespace RixeScore
 	/** Blueprint int variable of the game state (RedScore, BlueScore), or -1. */
 	static int32 ReadGameStateInt(const AActor* GS, const TCHAR* Name)
 	{
-		const FIntProperty* Prop = GS ? FindFProperty<FIntProperty>(GS->GetClass(), Name) : nullptr;
+		const FIntProperty* Prop = RixeReflect::Find<FIntProperty>(GS, Name);
 		return Prop ? Prop->GetPropertyValue_InContainer(GS) : -1;
 	}
 }
