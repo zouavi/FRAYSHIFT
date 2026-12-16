@@ -1,5 +1,9 @@
 # RIXE — audit de provenance et comparaison des assets Unreal
 
+## Mise à jour du 16 décembre 2026
+
+Le manifeste recense 578 paquets : les 471 paquets relevant des conditions d’Epic, inchangés, et 107 créations du projet, dont 31 sous PolyForm Noncommercial et 76 sous CC BY-NC 4.0. Les deux ajouts, `M_RixeWeapon` et `T_RixeWeaponGrain`, sont produits par les scripts du projet ; le propriétaire a approuvé leur licence le 16 décembre 2026.
+
 ## Mise à jour du 14 décembre 2026
 
 Le manifeste recense 576 paquets. Les 471 paquets relevant des conditions d’Epic conservent leur classement. Parmi les 105 créations du projet, 31 relèvent de PolyForm Noncommercial et 74 de CC BY-NC 4.0. Le propriétaire a autorisé la diffusion des dix modèles de la série 1, des trois ressources Fray, de la carte Dépôt et de ses quinze matériaux. Les comparaisons ci-dessous décrivent les inventaires antérieurs.

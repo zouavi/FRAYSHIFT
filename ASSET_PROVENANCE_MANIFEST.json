@@ -2852,23 +2852,25 @@
       "path": "Content/Rixe/Weapons/Materials/M_RixeWeapon.uasset",
       "git_blob_sha": "c30827b6f130497ee44241e02d2400d99fc9aa4f",
       "bytes": 48553,
-      "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
+      "source_classification": "RIXE_ORIGINAL_OWNER_APPROVED",
       "source_evidence": "Built node by node by Tools/rixe_import_base_weapons.py in a Claude Code session on 2026-12-16; no third-party file used.",
-      "rights_holder": "RIXE rights holder (project owner), pending owner confirmation",
-      "license": "UNASSIGNED_PENDING_VERIFICATION",
-      "redistribution": "BLOCKED_PENDING_VERIFICATION",
-      "notes": "New original RIXE weapon asset; licence to be assigned by the owner."
+      "rights_holder": "RIXE rights holder (project owner)",
+      "license": "CC_BY_NC_4_0",
+      "redistribution": "RIXE_LICENCE",
+      "notes": "Original RIXE weapon asset.",
+      "clearance": "Owner decision of 16 Dec 2026 (Claude Code session): original RIXE weapon artwork, CC BY-NC 4.0."
     },
     {
       "path": "Content/Rixe/Weapons/Materials/T_RixeWeaponGrain.uasset",
       "git_blob_sha": "11280a3689ce14bc3160beb1a9c6bf43e949fc71",
       "bytes": 747608,
-      "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
+      "source_classification": "RIXE_ORIGINAL_OWNER_APPROVED",
       "source_evidence": "Baked by Tools/art/bake_weapon_grain.py (original procedural noise) in a Claude Code session on 2026-12-16; no third-party file used.",
-      "rights_holder": "RIXE rights holder (project owner), pending owner confirmation",
-      "license": "UNASSIGNED_PENDING_VERIFICATION",
-      "redistribution": "BLOCKED_PENDING_VERIFICATION",
-      "notes": "New original RIXE weapon asset; licence to be assigned by the owner."
+      "rights_holder": "RIXE rights holder (project owner)",
+      "license": "CC_BY_NC_4_0",
+      "redistribution": "RIXE_LICENCE",
+      "notes": "Original RIXE weapon asset.",
+      "clearance": "Owner decision of 16 Dec 2026 (Claude Code session): original RIXE weapon artwork, CC BY-NC 4.0."
     },
     {
       "path": "Content/Rixe/Weapons/Meshes/SM_Att_Comp.uasset",
