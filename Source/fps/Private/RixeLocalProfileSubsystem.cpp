@@ -3,6 +3,7 @@
 #include "RixeSaveFile.h"
 #include "RixeSecureExport.h"
 #include "RixeConnectCode.h"
+#include "RixePrivateCodeSubsystem.h"
 
 #include "Dom/JsonObject.h"
 #include "Misc/Base64.h"
@@ -171,12 +172,14 @@ void URixeLocalProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection
 void URixeLocalProfileSubsystem::Deinitialize()
 {
 	CloseFriendsPanel();
+	DropSecureJob();
 	FinishCareerWrite();
 	Super::Deinitialize();
 }
 
 void URixeLocalProfileSubsystem::BeginDestroy()
 {
+	DropSecureJob();
 	FinishCareerWrite();
 	Super::BeginDestroy();
 }
@@ -1050,6 +1053,7 @@ void URixeLocalProfileSubsystem::ResetAllData()
 
 bool URixeLocalProfileSubsystem::ResetProfile()
 {
+	DropSecureJob();
 	FinishCareerWrite();
 	const bool bDeleted = IFileManager::Get().DeleteDirectory(*ProfileDir(), false, true);
 	bReadOnly = false;	// the player asked for everything to go
@@ -1167,15 +1171,24 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	{
 		// The passphrase is typed in the chat box of this PC only; nothing is sent to other players.
 		const FString Pass = Parts.Num() > 2 ? Parts[2] : FString();
-		const FString Code = ExportEncryptedCode(Pass);
-		if (Code.IsEmpty())
+		if (Pass.Len() < RixeSecureExport::MinPassphraseLength)
 		{
 			OutNote = FString::Printf(TEXT("Usage : /profil exporter-chiffre MOTDEPASSE (au moins %d caracteres, sans espace)."), RixeSecureExport::MinPassphraseLength);
 		}
 		else
 		{
-			FPlatformApplicationMisc::ClipboardCopy(*Code);
-			OutNote = TEXT("Code d'export chiffre copie dans le presse-papiers. Sans le mot de passe, il est illisible : ne le perdez pas, il n'existe aucune recuperation.");
+			StartSecureJob(OutNote, [Plain = BuildExport(true), Pass]()
+			{
+				FSecureResult Result;
+				Result.Text = RixeSecureExport::Encrypt(Plain, Pass);
+				Result.bOk = !Result.Text.IsEmpty();
+				return Result;
+			},
+			[](FSecureResult& Result)
+			{
+				FPlatformApplicationMisc::ClipboardCopy(*Result.Text);
+				Result.Note = TEXT("Code d'export chiffre copie dans le presse-papiers. Sans le mot de passe, il est illisible : ne le perdez pas, il n'existe aucune recuperation.");
+			}, ChatNote());
 		}
 	}
 	else if (Sub == TEXT("importer-chiffre"))
@@ -1186,7 +1199,16 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		}
 		else
 		{
-			ImportEncryptedCode(FString::Join(TArrayView<const FString>(Parts).RightChop(3), TEXT("")), Parts[2], OutNote);
+			StartSecureJob(OutNote, [Code = FString::Join(TArrayView<const FString>(Parts).RightChop(3), TEXT("")), Pass = Parts[2]]()
+			{
+				FSecureResult Result;
+				Result.bOk = RixeSecureExport::Decrypt(Code, Pass, Result.Text, Result.Note);
+				return Result;
+			},
+			[this](FSecureResult& Result)
+			{
+				Result.bOk = Result.bOk && ApplyImport(Result.Text, true, Result.Note);
+			}, ChatNote());
 		}
 	}
 	else if (Sub == TEXT("dossier"))
@@ -1207,8 +1229,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	}
 	else if (Sub == TEXT("sauvegarder"))
 	{
-		FString File;
-		BackupToFolder(Parts.Num() > 2 ? Parts[2] : FString(), File, OutNote);
+		BackupInBackground(Parts.Num() > 2 ? Parts[2] : FString(), OutNote, ChatNote());
 	}
 	else if (Sub == TEXT("restaurer"))
 	{
@@ -1220,7 +1241,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		{
 			const FString Trimmed = Msg.TrimStartAndEnd();
 			const int32 PassAt = Trimmed.Find(Parts[2], ESearchCase::CaseSensitive, ESearchDir::FromStart, Trimmed.Find(Parts[1], ESearchCase::IgnoreCase, ESearchDir::FromStart, Parts[0].Len()) + Parts[1].Len());
-			RestoreFromBackup(Parts[2], Trimmed.Mid(PassAt + Parts[2].Len()).TrimStartAndEnd(), OutNote);
+			RestoreInBackground(Parts[2], Trimmed.Mid(PassAt + Parts[2].Len()).TrimStartAndEnd(), OutNote, ChatNote());
 		}
 	}
 	else if (Sub == TEXT("effacer"))
@@ -1382,53 +1403,79 @@ bool URixeLocalProfileSubsystem::SetBackupFolder(const FString& Folder, FString&
 	return true;
 }
 
-bool URixeLocalProfileSubsystem::BackupToFolder(const FString& Passphrase, FString& OutFile, FString& OutNote)
+bool URixeLocalProfileSubsystem::CanBackup(const FString& Passphrase, FString& OutNote) const
 {
-	OutFile.Empty();
 	if (BackupFolder.IsEmpty() || !IFileManager::Get().DirectoryExists(*BackupFolder))
 	{
 		OutNote = TEXT("Aucun dossier de sauvegarde valide. Choisissez-en un avec /profil dossier CHEMIN.");
 		return false;
 	}
-	const FString Code = ExportEncryptedCode(Passphrase);
-	if (Code.IsEmpty())
+	if (Passphrase.Len() < RixeSecureExport::MinPassphraseLength)
 	{
 		OutNote = FString::Printf(TEXT("Mot de passe trop court (au moins %d caracteres, sans espace)."), RixeSecureExport::MinPassphraseLength);
 		return false;
 	}
-	const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
-	FString Path = FPaths::Combine(BackupFolder, BackupPrefix + Stamp + BackupExt);
-	for (int32 N = 2; IFileManager::Get().FileExists(*Path); ++N)
-	{
-		Path = FPaths::Combine(BackupFolder, FString::Printf(TEXT("%s%s-%d%s"), BackupPrefix, *Stamp, N, BackupExt));
-	}
-	FString Check;
-	if (!RixeSaveFile::WriteText(Path, Code) || !FFileHelper::LoadFileToString(Check, *Path) || !Check.Equals(Code, ESearchCase::CaseSensitive))
-	{
-		OutNote = TEXT("Echec de l'ecriture de la sauvegarde (dossier en lecture seule ou plein ?).");
-		return false;
-	}
-	OutFile = Path;
-	OutNote = FString::Printf(TEXT("Sauvegarde chiffree ecrite : %s. Sans le mot de passe elle est illisible et aucune recuperation n'existe."), *FPaths::GetCleanFilename(Path));
 	return true;
 }
 
-bool URixeLocalProfileSubsystem::RestoreFromBackup(const FString& Passphrase, const FString& File, FString& OutNote)
+URixeLocalProfileSubsystem::FSecureResult URixeLocalProfileSubsystem::WriteBackup(const FString& Folder, const FString& Plain, const FString& Passphrase)
 {
+	FSecureResult Result;
+	const FString Code = RixeSecureExport::Encrypt(Plain, Passphrase);
+	const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
+	FString Path = FPaths::Combine(Folder, BackupPrefix + Stamp + BackupExt);
+	for (int32 N = 2; IFileManager::Get().FileExists(*Path); ++N)
+	{
+		Path = FPaths::Combine(Folder, FString::Printf(TEXT("%s%s-%d%s"), BackupPrefix, *Stamp, N, BackupExt));
+	}
+	FString Check;
+	if (Code.IsEmpty() || !RixeSaveFile::WriteText(Path, Code) || !FFileHelper::LoadFileToString(Check, *Path) || !Check.Equals(Code, ESearchCase::CaseSensitive))
+	{
+		Result.Note = TEXT("Echec de l'ecriture de la sauvegarde (dossier en lecture seule ou plein ?).");
+		return Result;
+	}
+	Result.bOk = true;
+	Result.File = Path;
+	Result.Note = FString::Printf(TEXT("Sauvegarde chiffree ecrite : %s. Sans le mot de passe elle est illisible et aucune recuperation n'existe."), *FPaths::GetCleanFilename(Path));
+	return Result;
+}
+
+bool URixeLocalProfileSubsystem::BackupToFolder(const FString& Passphrase, FString& OutFile, FString& OutNote)
+{
+	OutFile.Empty();
+	if (!CanBackup(Passphrase, OutNote))
+	{
+		return false;
+	}
+	const FSecureResult Result = WriteBackup(BackupFolder, BuildExport(true), Passphrase);
+	OutFile = Result.File;
+	OutNote = Result.Note;
+	return Result.bOk;
+}
+
+bool URixeLocalProfileSubsystem::BackupInBackground(const FString& Passphrase, FString& OutNote, FSecureDone Done)
+{
+	return CanBackup(Passphrase, OutNote) && StartSecureJob(OutNote,
+		[Folder = BackupFolder, Plain = BuildExport(true), Passphrase]() { return WriteBackup(Folder, Plain, Passphrase); }, nullptr, MoveTemp(Done));
+}
+
+URixeLocalProfileSubsystem::FSecureResult URixeLocalProfileSubsystem::ReadBackup(const FString& Folder, const FString& File, const FString& Passphrase)
+{
+	FSecureResult Result;
 	FString Path = File.TrimStartAndEnd().TrimQuotes();
 	if (Path.IsEmpty())
 	{
-		if (BackupFolder.IsEmpty())
+		if (Folder.IsEmpty())
 		{
-			OutNote = TEXT("Aucun dossier de sauvegarde choisi. Utilisez /profil dossier CHEMIN ou indiquez le fichier.");
-			return false;
+			Result.Note = TEXT("Aucun dossier de sauvegarde choisi. Utilisez /profil dossier CHEMIN ou indiquez le fichier.");
+			return Result;
 		}
 		TArray<FString> Found;
-		IFileManager::Get().FindFiles(Found, *FPaths::Combine(BackupFolder, FString(BackupPrefix) + TEXT("*") + BackupExt), true, false);
+		IFileManager::Get().FindFiles(Found, *FPaths::Combine(Folder, FString(BackupPrefix) + TEXT("*") + BackupExt), true, false);
 		if (Found.Num() == 0)
 		{
-			OutNote = TEXT("Aucune sauvegarde RIXE-Backup-*.rixe dans le dossier de sauvegarde.");
-			return false;
+			Result.Note = TEXT("Aucune sauvegarde RIXE-Backup-*.rixe dans le dossier de sauvegarde.");
+			return Result;
 		}
 		// Order by the UTC time in the name, then by the "-2", "-3"... suffix of backups made in the same second.
 		Found.Sort([](const FString& A, const FString& B)
@@ -1442,29 +1489,125 @@ bool URixeLocalProfileSubsystem::RestoreFromBackup(const FString& Passphrase, co
 			}
 			return A.Len() != B.Len() ? A.Len() < B.Len() : A < B;
 		});
-		Path = FPaths::Combine(BackupFolder, Found.Last());
+		Path = FPaths::Combine(Folder, Found.Last());
 	}
 	else if (FPaths::IsRelative(Path))
 	{
-		if (BackupFolder.IsEmpty())
+		if (Folder.IsEmpty())
 		{
-			OutNote = TEXT("Indiquez le chemin complet du fichier de sauvegarde.");
-			return false;
+			Result.Note = TEXT("Indiquez le chemin complet du fichier de sauvegarde.");
+			return Result;
 		}
-		Path = FPaths::Combine(BackupFolder, Path);
+		Path = FPaths::Combine(Folder, Path);
 	}
 	FString Code;
 	if (!FFileHelper::LoadFileToString(Code, *Path))
 	{
-		OutNote = TEXT("Fichier de sauvegarde introuvable ou illisible.");
+		Result.Note = TEXT("Fichier de sauvegarde introuvable ou illisible.");
+		return Result;
+	}
+	Result.bOk = RixeSecureExport::Decrypt(Code.TrimStartAndEnd(), Passphrase, Result.Text, Result.Note);
+	Result.File = Path;
+	return Result;
+}
+
+void URixeLocalProfileSubsystem::ApplyBackup(FSecureResult& Result)
+{
+	if (!Result.bOk)
+	{
+		return;
+	}
+	Result.bOk = ApplyImport(Result.Text, true, Result.Note);
+	if (Result.bOk)
+	{
+		Result.Note = FString::Printf(TEXT("Restaure depuis %s. "), *FPaths::GetCleanFilename(Result.File)) + Result.Note;
+	}
+}
+
+bool URixeLocalProfileSubsystem::RestoreFromBackup(const FString& Passphrase, const FString& File, FString& OutNote)
+{
+	FSecureResult Result = ReadBackup(BackupFolder, File, Passphrase);
+	ApplyBackup(Result);
+	OutNote = Result.Note;
+	return Result.bOk;
+}
+
+bool URixeLocalProfileSubsystem::RestoreInBackground(const FString& Passphrase, const FString& File, FString& OutNote, FSecureDone Done)
+{
+	return StartSecureJob(OutNote,
+		[Folder = BackupFolder, File, Passphrase]() { return ReadBackup(Folder, File, Passphrase); },
+		[this](FSecureResult& Result) { ApplyBackup(Result); }, MoveTemp(Done));
+}
+
+bool URixeLocalProfileSubsystem::StartSecureJob(FString& OutNote, TFunction<FSecureResult()> Work, TFunction<void(FSecureResult&)> Apply, FSecureDone Done)
+{
+	if (SecureJob.IsSet())
+	{
+		OutNote = TEXT("Une sauvegarde ou une restauration est déjà en cours.");
 		return false;
 	}
-	if (!ImportEncryptedCode(Code.TrimStartAndEnd(), Passphrase, OutNote))
+	OutNote = TEXT("Chiffrement en cours…");
+	SecureJob.Emplace();
+	SecureJob->Task = UE::Tasks::Launch(TEXT("RixeSecureExport"), MoveTemp(Work));
+	SecureJob->Apply = MoveTemp(Apply);
+	SecureJob->Done = MoveTemp(Done);
+	// The core ticker also runs in menus and while a level loads.
+	SecureTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+	{
+		if (SecureJob.IsSet() && !SecureJob->Task.IsCompleted())
+		{
+			return true;
+		}
+		FinishSecureJob();
+		return false;
+	}));
+	return true;
+}
+
+bool URixeLocalProfileSubsystem::FinishSecureJob(FString* OutNote)
+{
+	if (!SecureJob.IsSet())
 	{
 		return false;
 	}
-	OutNote = FString::Printf(TEXT("Restaure depuis %s. "), *FPaths::GetCleanFilename(Path)) + OutNote;
-	return true;
+	// Out of the member first: Done may start another operation.
+	FSecureJob Job = MoveTemp(SecureJob.GetValue());
+	SecureJob.Reset();
+	FTSTicker::RemoveTicker(SecureTicker);
+	SecureTicker.Reset();
+	FSecureResult Result = MoveTemp(Job.Task.GetResult());	// waits
+	if (Job.Apply)
+	{
+		Job.Apply(Result);
+	}
+	if (OutNote)
+	{
+		*OutNote = Result.Note;
+	}
+	if (Job.Done)
+	{
+		Job.Done(Result.bOk, Result.Note);
+	}
+	return Result.bOk;
+}
+
+void URixeLocalProfileSubsystem::DropSecureJob()
+{
+	if (SecureJob.IsSet())
+	{
+		SecureJob->Task.Wait();
+		SecureJob.Reset();
+		FTSTicker::RemoveTicker(SecureTicker);
+		SecureTicker.Reset();
+	}
+}
+
+URixeLocalProfileSubsystem::FSecureDone URixeLocalProfileSubsystem::ChatNote() const
+{
+	return [Game = TWeakObjectPtr<const UGameInstance>(GetGameInstance())](bool, const FString& Note)
+	{
+		RixeCode::ShowNote(Game.Get(), Note);
+	};
 }
 
 // ---- Full local data reset (DECISIONS_ZERO_DATA section 5) ----

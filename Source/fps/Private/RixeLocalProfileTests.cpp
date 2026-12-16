@@ -455,7 +455,7 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 
 	P->AddFriend(TEXT("Bob"), B, Note);
 	P->AddToCounter(TEXT("xp"), 2);
-	TestTrue(TEXT("second backup from chat"), P->HandleChatCommand(FString::Printf(TEXT("/profil sauvegarder %s"), *Pass), Note));
+	TestTrue(TEXT("second backup from chat"), P->HandleChatCommand(FString::Printf(TEXT("/profil sauvegarder %s"), *Pass), Note) && P->FinishSecureJob(&Note));
 	TestEqual(TEXT("two backups (a backup in the same second gets a -2 suffix)"), CountBackups(), 2);
 
 	// Reset: local data gone, external backups kept.
@@ -470,7 +470,7 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("wrong passphrase refused"), P->RestoreFromBackup(TEXT("mauvaismdp"), FString(), Note));
 	TestEqual(TEXT("nothing changed on wrong passphrase"), P->GetLocalId(), IdAfterReset);
 
-	TestTrue(TEXT("restore newest from chat"), P->HandleChatCommand(FString::Printf(TEXT("/profil restaurer %s"), *Pass), Note));
+	TestTrue(TEXT("restore newest from chat"), P->HandleChatCommand(FString::Printf(TEXT("/profil restaurer %s"), *Pass), Note) && P->FinishSecureJob(&Note));
 	TestEqual(TEXT("id restored"), P->GetLocalId(), Id1);
 	TestEqual(TEXT("newest backup has two friends"), P->GetFriendNames().Num(), 2);
 	TestEqual(TEXT("newest backup has xp 42"), P->GetCounter(TEXT("xp")), (int64)42);

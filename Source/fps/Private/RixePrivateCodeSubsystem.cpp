@@ -29,9 +29,7 @@ namespace RixeCode
 	constexpr double AttemptWindow = 60.0;
 	constexpr int32 MaxAttempts = 5;
 
-	/** Shows an asynchronous result in this game instance's chat box (WBP_RixeHUD.RixeLocalNote, shown as "> note").
-	 *  Returns false when no chat box exists yet in the current world. */
-	static bool ShowNote(const UGameInstance* GI, const FString& Note)
+	bool ShowNote(const UGameInstance* GI, const FString& Note)
 	{
 		UClass* HudClass = LoadClass<UObject>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeHUD.WBP_RixeHUD_C"));
 		const FStrProperty* Prop = HudClass ? FindFProperty<FStrProperty>(HudClass, TEXT("RixeLocalNote")) : nullptr;

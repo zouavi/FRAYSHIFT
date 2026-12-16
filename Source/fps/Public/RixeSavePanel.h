@@ -22,9 +22,9 @@ public:
 
 	/** Remembers the backup folder; empty forgets it. */
 	bool ChooseFolder(const FString& Folder);
-	/** Writes an encrypted backup in the folder. */
+	/** Starts an encrypted backup in the folder; the result is shown when it ends. False when nothing started. */
 	bool Backup(const FString& Passphrase);
-	/** Restores the newest backup of the folder. */
+	/** Starts the restore of the newest backup of the folder; same rules. */
 	bool RestoreLatest(const FString& Passphrase);
 	/** The first call only arms the button, the second erases. True when the data was erased. */
 	bool Erase();
@@ -37,6 +37,9 @@ public:
 	const FString& GetStatus() const { return Status; }
 
 private:
+	/** A backup or a restore ended. */
+	void ShowResult(bool bOk, const FString& Note);
+
 	TWeakObjectPtr<URixeLocalProfileSubsystem> Profile;
 	FString Status;
 	bool bEraseArmed = false;

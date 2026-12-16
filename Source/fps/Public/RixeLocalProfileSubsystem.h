@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "RixeCareerSave.h"
 #include "Tasks/Pipe.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -182,6 +183,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool RestoreFromBackup(const FString& Passphrase, const FString& File, FString& OutNote);
 
+	/**
+	 * The same two operations for the screen and the chat: the passphrase work (slow on purpose, RixeSecureExport.h) and the
+	 * backup file are handled on a worker thread, so the game keeps running; Done is called later on the game thread.
+	 * False (with a note, and Done never called) when nothing could start: no folder, short passphrase, or one already running.
+	 */
+	using FSecureDone = TFunction<void(bool bOk, const FString& Note)>;
+	bool BackupInBackground(const FString& Passphrase, FString& OutNote, FSecureDone Done);
+	bool RestoreInBackground(const FString& Passphrase, const FString& File, FString& OutNote, FSecureDone Done);
+	bool IsSecureBusy() const { return SecureJob.IsSet(); }
+	/** Waits for the running operation, completes it now and returns its success. False when none runs. For tests. */
+	bool FinishSecureJob(FString* OutNote = nullptr);
+
 	/** Reads the profile files again (the damaged-file rules of Load apply). For tests and a future "restore" screen. */
 	void ReloadFromDisk();
 
@@ -238,6 +251,35 @@ private:
 
 	/** Deletes the logs of earlier runs left behind by a reset (the running log is locked while the game runs). */
 	void FinishPendingLogCleanup();
+
+	/** What the worker thread hands back: the encrypted code or the decrypted export in Text, the backup file in File. */
+	struct FSecureResult
+	{
+		bool bOk = false;
+		FString Note;
+		FString File;
+		FString Text;
+	};
+	struct FSecureJob
+	{
+		UE::Tasks::TTask<FSecureResult> Task;
+		/** Game thread part; may change bOk and Note. */
+		TFunction<void(FSecureResult&)> Apply;
+		FSecureDone Done;
+	};
+	TOptional<FSecureJob> SecureJob;
+	FTSTicker::FDelegateHandle SecureTicker;
+	/** Work runs on a worker thread and must not touch this object. */
+	bool StartSecureJob(FString& OutNote, TFunction<FSecureResult()> Work, TFunction<void(FSecureResult&)> Apply, FSecureDone Done);
+	/** Waits for the worker and forgets its result: after a reset, a restore must not bring the data back. */
+	void DropSecureJob();
+	/** Shows the result of a chat command that ended later. */
+	FSecureDone ChatNote() const;
+	/** False (with a note) without a valid folder or with a short passphrase. */
+	bool CanBackup(const FString& Passphrase, FString& OutNote) const;
+	static FSecureResult WriteBackup(const FString& Folder, const FString& Plain, const FString& Passphrase);
+	static FSecureResult ReadBackup(const FString& Folder, const FString& File, const FString& Passphrase);
+	void ApplyBackup(FSecureResult& Result);
 
 	TSharedPtr<SRixeFriendsPanel> FriendsPanel;
 	/** What the friends screen covered (a menu or the game), restored when it closes. */
