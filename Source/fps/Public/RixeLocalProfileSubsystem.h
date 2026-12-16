@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "RixeCareerSave.h"
+#include "Tasks/Pipe.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeLocalProfileSubsystem.generated.h"
 
@@ -27,6 +28,7 @@ class FPS_API URixeLocalProfileSubsystem : public UGameInstanceSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
+	virtual void BeginDestroy() override;
 
 	/** This installation's random id (32 hex digits). Never show it in the UI; share it only through a friend code. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
@@ -145,6 +147,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool AddToCounter(const FString& Name, int64 Delta);
 
+	/**
+	 * Adds each delta and saves once, on a worker thread: a save takes tens of milliseconds on a hard disk, too long for
+	 * the frame of an elimination. Every other use of the career waits for it first.
+	 */
+	void AddToCountersInBackground(TMap<FString, int64> Deltas);
+
 	/** Counter names, sorted. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	TArray<FString> GetCounterNames() const;
@@ -228,6 +236,10 @@ private:
 	bool bCursorBeforeFriendsPanel = false;
 	TWeakPtr<SWidget> FocusBeforeFriendsPanel;
 	FRixeCareerSave Career;
+	/** Background career saves, in order. */
+	mutable UE::Tasks::FPipe CareerPipe{ TEXT("RixeCareer") };
+	/** Waits for them. Call before touching Career or its files. */
+	void FinishCareerWrite() const { CareerPipe.WaitUntilEmpty(); }
 	FString SavedRootOverride;
 	bool bReadOnly = false;
 	FString BackupFolder;	// empty: none chosen

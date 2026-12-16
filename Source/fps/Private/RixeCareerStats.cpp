@@ -39,16 +39,18 @@ namespace RixeCareerCounters
 
 	void Record(URixeLocalProfileSubsystem& Profile, const TArray<FString>& Entries)
 	{
+		TMap<FString, int64> Deltas;
 		int64 Earned = 0;
 		for (const FString& Name : Entries)
 		{
-			Profile.AddToCounter(Name, 1);
+			++Deltas.FindOrAdd(Name);
 			Earned += XpFor(Name);
 		}
 		if (Earned > 0)
 		{
-			Profile.AddToCounter(Xp, Earned);
+			Deltas.FindOrAdd(Xp) += Earned;
 		}
+		Profile.AddToCountersInBackground(MoveTemp(Deltas));	// one save for the lot
 	}
 }
 

@@ -152,6 +152,17 @@ bool FRixeCareerStatsXpTest::RunTest(const FString& Parameters)
 
 	URixeLocalProfileSubsystem* Again = Open();
 	TestEqual(TEXT("kept after a restart"), Again->GetCounter(Xp), (int64)380);
+
+	// Saves run on a worker thread: back-to-back reports all land, and a reset is not undone by one still pending.
+	for (int32 i = 0; i < 5; ++i)
+	{
+		Record(*Again, { Kills });
+	}
+	TestEqual(TEXT("back-to-back reports"), Again->GetCounter(Xp), (int64)430);
+	TestEqual(TEXT("written to disk"), Open()->GetCounter(Kills), (int64)8);
+	Record(*Again, { Kills });
+	Again->ResetAllData();
+	TestEqual(TEXT("reset after a pending save"), Open()->GetCounter(Xp), (int64)0);
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
 	return true;
 }

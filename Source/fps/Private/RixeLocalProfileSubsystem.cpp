@@ -171,7 +171,14 @@ void URixeLocalProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection
 void URixeLocalProfileSubsystem::Deinitialize()
 {
 	CloseFriendsPanel();
+	FinishCareerWrite();
 	Super::Deinitialize();
+}
+
+void URixeLocalProfileSubsystem::BeginDestroy()
+{
+	FinishCareerWrite();
+	Super::BeginDestroy();
 }
 
 void URixeLocalProfileSubsystem::CreateNewId()
@@ -220,6 +227,7 @@ bool URixeLocalProfileSubsystem::ReadFriendsFile(const FString& Path, TArray<FFr
 
 void URixeLocalProfileSubsystem::Load()
 {
+	FinishCareerWrite();
 	LocalId.Empty();
 	Friends.Reset();
 	bReadOnly = false;
@@ -854,6 +862,7 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 	{
 		return !NewFriends.ContainsByPredicate([&Old](const FFriend& F) { return F.Id == Old.Id && F.Name.Equals(Old.Name, ESearchCase::CaseSensitive); });
 	});
+	FinishCareerWrite();
 	if (Career.ChangedOnDisk(ProfileDir()))
 	{
 		Career.Load(ProfileDir(), !bReadOnly);
@@ -975,6 +984,7 @@ void URixeLocalProfileSubsystem::ResetAllData()
 
 bool URixeLocalProfileSubsystem::ResetProfile()
 {
+	FinishCareerWrite();
 	const bool bDeleted = IFileManager::Get().DeleteDirectory(*ProfileDir(), false, true);
 	bReadOnly = false;	// the player asked for everything to go
 	Career = FRixeCareerSave();
@@ -1174,11 +1184,33 @@ bool URixeLocalProfileSubsystem::ImportEncryptedCode(const FString& Code, const 
 
 int64 URixeLocalProfileSubsystem::GetCounter(const FString& Name) const
 {
+	FinishCareerWrite();
 	return Career.Get(Name);
+}
+
+void URixeLocalProfileSubsystem::AddToCountersInBackground(TMap<FString, int64> Deltas)
+{
+	CareerPipe.Launch(UE_SOURCE_LOCATION, [this, Deltas = MoveTemp(Deltas), Dir = ProfileDir(), bMayWrite = !bReadOnly]
+	{
+		if (Career.ChangedOnDisk(Dir))
+		{
+			Career.Load(Dir, bMayWrite);
+		}
+		bool bAdded = false;
+		for (const TPair<FString, int64>& Delta : Deltas)
+		{
+			bAdded |= Career.Add(Delta.Key, Delta.Value);
+		}
+		if (bAdded && !Career.Save(Dir))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Career.txt"));
+		}
+	});
 }
 
 bool URixeLocalProfileSubsystem::AddToCounter(const FString& Name, int64 Delta)
 {
+	FinishCareerWrite();
 	// A second copy of the game counted since we read the file: add to its totals, not over them.
 	if (Career.ChangedOnDisk(ProfileDir()))
 	{
@@ -1197,6 +1229,7 @@ bool URixeLocalProfileSubsystem::AddToCounter(const FString& Name, int64 Delta)
 
 TArray<FString> URixeLocalProfileSubsystem::GetCounterNames() const
 {
+	FinishCareerWrite();
 	TArray<FString> Names;
 	Career.Counters.GetKeys(Names);
 	Names.Sort();
@@ -1416,6 +1449,7 @@ TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
 
 FString URixeLocalProfileSubsystem::ResetAllGameData()
 {
+	FinishCareerWrite();
 	const FString Root = SavedRoot();
 	const FString LogsDir = FPaths::Combine(Root, TEXT("Logs"));
 	const FString RunningLog = SavedRootOverride.IsEmpty() ? RunningLogFile() : FString();

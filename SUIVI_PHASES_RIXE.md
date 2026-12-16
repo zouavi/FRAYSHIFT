@@ -2957,3 +2957,13 @@ No frame above 50 ms. `Tools/verify.ps1`: editor and game builds succeeded, RIXE
 **Change.** `TxtTeam`, `LblRed` and `LblBlue` of `WBP_RixeHUD` are tinted from C++ with the chosen team colours; the asset is unchanged.
 
 **Not verified.** No on-screen check of the tinted HUD. Build, automation and Blueprint results are recorded in the pull request. #263 stays open.
+
+## 164. Phase 2/3 — team colours seen on screen, XP checked, save stall removed (16 December 2026, #263, #255)
+
+**#263, editor PIE, two clients on Arena with bots.** Official colours: red and blue HUD headings and team labels. Protanopia selected on client 2 applied live to client 2 only (ally blue, enemy yellow on headings, team label, enemy character and bars); client 1 kept the official colours; returning to the official preset restored red and blue. The words "ROUGE" and "BLEU" still name the teams whatever the preset. The team label sits tight under the score box in a small window (cosmetic). Not checked: gamepad navigation, map colours under colour blindness, two machines, packaged build.
+
+**#255.** Editor PIE, with the server `RixeKills` counter set by hand (not real shots): 1 gave 10 XP and 100 gave 1000 XP in `Career.txt`. The level on the "Mes données" screen was not checked. Test career files were moved out of the profile folder afterwards.
+
+**Save stall.** Each elimination caused two full career saves on the game thread. A script repeating the same disk steps on the project drive (hard disk, 30 samples) measured a median of 122 ms per elimination (maximum 155 ms); this is an emulation, not an in-game measurement. One save per report now runs on a worker thread, and every other use of the career waits for it. Build, `RIXE` automation (47/47) and `CompileAllBlueprints` passed on UE 5.8.4. The frame time in game after the change was not measured.
+
+**#296.** Not rerun: an Unreal editor this session did not start was open, so the cold condition could not be met. Cause still unproven.
