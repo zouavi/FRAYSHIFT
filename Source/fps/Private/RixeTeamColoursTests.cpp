@@ -5,6 +5,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeTeamColours.h"
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetBlueprintGeneratedClass.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/TextBlock.h"
 #include <limits>
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeTeamColoursTest, "RIXE.TeamColours",
@@ -35,6 +39,23 @@ bool FRixeTeamColoursTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the viewer's team is the ally"), ForTeam(Pair, 1, 1).Equals(Pair.Ally));
 	TestTrue(TEXT("the other team is the enemy"), ForTeam(Pair, 0, 1).Equals(Pair.Enemy));
 	TestTrue(TEXT("on the red team too"), ForTeam(Pair, 0, 0).Equals(Pair.Ally));
+
+	FLinearColor Label;
+	TestTrue(TEXT("the HUD team label takes the ally colour"),
+		HudLabelColour(TEXT("TxtTeam"), Pair, 0, Label) && Label.Equals(Pair.Ally));
+	TestTrue(TEXT("the other team's score heading takes the enemy colour"),
+		HudLabelColour(TEXT("LblBlue"), Pair, 0, Label) && Label.Equals(Pair.Enemy));
+	TestFalse(TEXT("other HUD texts are left alone"), HudLabelColour(TEXT("TxtHelp"), Pair, 0, Label));
+
+	// The labels are found by name: a renamed widget in the HUD must fail here.
+	const UWidgetBlueprintGeneratedClass* Hud = Cast<UWidgetBlueprintGeneratedClass>(
+		LoadClass<UUserWidget>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeHUD.WBP_RixeHUD_C")));
+	const UWidgetTree* Tree = Hud ? Hud->GetWidgetTreeArchetype() : nullptr;
+	for (const TCHAR* Name : { TEXT("TxtTeam"), TEXT("LblRed"), TEXT("LblBlue") })
+	{
+		TestTrue(FString::Printf(TEXT("WBP_RixeHUD has the text %s"), Name),
+			Tree && Cast<UTextBlock>(Tree->FindWidget(FName(Name))) != nullptr);
+	}
 
 	Prefs->Preset = 200;
 	Prefs->AllyHue = std::numeric_limits<float>::quiet_NaN();

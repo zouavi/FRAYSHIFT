@@ -2951,3 +2951,9 @@ No frame above 50 ms. `Tools/verify.ps1`: editor and game builds succeeded, RIXE
 **State.** Cause still unproven; #296 and phase 2 stay open. Next: rerun the cold sequence when nobody is using the PC.
 
 **Handoff.** Open and not merged by this session: #305 and draft #310 (other agents). Worktree `.claude/worktrees/festive-almeida-ca1965` holds uncommitted `Content/` changes, left untouched.
+
+## 163. Phase 2 — HUD team label follows the chosen team colours (16 December 2026, #263)
+
+**Change.** `TxtTeam`, `LblRed` and `LblBlue` of `WBP_RixeHUD` are tinted from C++ with the chosen team colours; the asset is unchanged.
+
+**Not verified.** No on-screen check of the tinted HUD. Build, automation and Blueprint results are recorded in the pull request. #263 stays open.

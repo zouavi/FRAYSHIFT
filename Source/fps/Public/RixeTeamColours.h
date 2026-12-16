@@ -10,6 +10,7 @@
 #include "RixeTeamColours.generated.h"
 
 class UMaterialInstanceDynamic;
+class UTextBlock;
 class SRixeTeamColourPanel;
 
 /** Official red/blue, one palette per main type of colour blindness, or the player's own two hues. */
@@ -65,11 +66,14 @@ namespace RixeColours
 	/** Colour of a team as seen by a player of ViewerTeam: ally or enemy. */
 	FPS_API FLinearColor ForTeam(const FPair& Pair, int32 Team, int32 ViewerTeam);
 
+	/** Colour of a team label of WBP_RixeHUD for this viewer; false for the texts that are not one. */
+	FPS_API bool HudLabelColour(FName Widget, const FPair& Pair, int32 ViewerTeam, FLinearColor& Out);
+
 	/** For C++ interface elements: the player's colour for a team, or Default while the official colours are on. */
 	FPS_API FLinearColor InterfaceColour(const UObject* WorldContext, int32 Team, const FLinearColor& Default);
 }
 
-/** Loads the choice and applies it, on this PC only, to the characters and health bars this player sees. */
+/** Loads the choice and applies it, on this PC only, to the characters, health bars and HUD team labels this player sees. */
 UCLASS()
 class FPS_API URixeTeamColoursSubsystem : public UGameInstanceSubsystem
 {
@@ -96,6 +100,7 @@ private:
 	void HandlePostActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds);
 	void Apply(UWorld* World, const RixeColours::FPair& Pair);
 	void Restore(UWorld* World);
+	void TintHud(UWorld* World, const RixeColours::FPair& Pair, int32 Viewer);
 
 	UPROPERTY()
 	TObjectPtr<URixeColourPrefs> Prefs;
@@ -106,6 +111,7 @@ private:
 		FLinearColor Set;
 	};
 	TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FTint> Tints;
+	TMap<TWeakObjectPtr<UTextBlock>, FTint> Labels;
 	bool bApplied = false;
 
 	TSharedPtr<SRixeTeamColourPanel> Panel;
