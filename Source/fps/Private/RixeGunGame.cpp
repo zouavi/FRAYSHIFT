@@ -1,0 +1,124 @@
+// RIXE Gun Game rules (spec 52, DECISIONS_GUN_GAME_2026-12-15.md): free-for-all weapon ladder.
+#include "RixeGunGame.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogRixeGunGame, Log, All);
+
+bool FRixeGunGameMatch::Start(const TArray<FName>& WeaponSequence)
+{
+	*this = FRixeGunGameMatch();
+	if (WeaponSequence.IsEmpty() || WeaponSequence.Contains(NAME_None))
+	{
+		UE_LOG(LogRixeGunGame, Warning, TEXT("Gun Game not started: the weapon sequence is empty or has an unnamed step."));
+		return false;
+	}
+	Sequence = WeaponSequence;
+	return true;
+}
+
+void FRixeGunGameMatch::Join(const FString& Player)
+{
+	if (Sequence.Num() > 0 && !Player.IsEmpty())
+	{
+		Players.FindOrAdd(Player).bConnected = true;
+	}
+}
+
+void FRixeGunGameMatch::Leave(const FString& Player)
+{
+	if (FRixeGunGamePlayer* Found = Players.Find(Player))
+	{
+		Found->bConnected = false;
+	}
+}
+
+bool FRixeGunGameMatch::ReportDeath(const FString& Victim, const FString& Killer, ERixeGunGameDeath Cause, FName Weapon, uint64 Tick)
+{
+	// Right after the winning kill, only the rest of the same tick still counts.
+	if (Sequence.IsEmpty() || (bOver && IsResultFinal(Tick)))
+	{
+		return false;
+	}
+	FRixeGunGamePlayer* VictimState = Players.Find(Victim);
+	if (!VictimState)
+	{
+		return false;
+	}
+
+	if (Cause == ERixeGunGameDeath::Suicide || Killer == Victim)
+	{
+		// No credit to anyone, even to an enemy who damaged the victim just before.
+		VictimState->Step = FMath::Max(VictimState->Step - 1, 0);
+		UE_LOG(LogRixeGunGame, Log, TEXT("%s died alone: step %d."), *Victim, VictimState->Step + 1);
+		return true;
+	}
+
+	FRixeGunGamePlayer* KillerState = Players.Find(Killer);
+	if (!KillerState)
+	{
+		return false;
+	}
+	++KillerState->Eliminations;
+
+	if (Cause == ERixeGunGameDeath::Melee)
+	{
+		VictimState->Step = FMath::Max(VictimState->Step - 1, 0);
+		UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s in melee: victim at step %d."), *Killer, *Victim, VictimState->Step + 1);
+		return true;
+	}
+
+	if (Weapon != Sequence[KillerState->Step])
+	{
+		UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s with %s, not the weapon of step %d: no progress."),
+			*Killer, *Victim, *Weapon.ToString(), KillerState->Step + 1);
+		return true;
+	}
+	if (KillerState->Step < Sequence.Num() - 1)
+	{
+		++KillerState->Step;
+		UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s: step %d of %d."), *Killer, *Victim, KillerState->Step + 1, Sequence.Num());
+		return true;
+	}
+
+	bOver = true;
+	WinningTick = Tick;
+	Winners.AddUnique(Killer);
+	UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s with the last weapon: %s."), *Killer, *Victim,
+		Winners.Num() > 1 ? TEXT("draw, same tick") : TEXT("match won"));
+	return true;
+}
+
+void FRixeGunGameMatch::TimeUp()
+{
+	if (!IsRunning())
+	{
+		return;
+	}
+	bOver = true;
+	bEndedOnTime = true;
+	const FRixeGunGamePlayer* Best = nullptr;
+	for (const TPair<FString, FRixeGunGamePlayer>& Entry : Players)
+	{
+		const FRixeGunGamePlayer& Player = Entry.Value;
+		if (!Player.bConnected)
+		{
+			continue;
+		}
+		const int32 Lead = !Best ? 1 : (Player.Step != Best->Step ? Player.Step - Best->Step : Player.Eliminations - Best->Eliminations);
+		if (Lead > 0)
+		{
+			Winners.Reset();
+			Best = &Player;
+		}
+		if (Lead >= 0)
+		{
+			Winners.Add(Entry.Key);
+		}
+	}
+	UE_LOG(LogRixeGunGame, Log, TEXT("Gun Game time up: %s."), Winners.Num() == 1 ? *Winners[0] : TEXT("draw"));
+}
+
+FName FRixeGunGameMatch::WeaponAt(const FString& Player, int32 Offset) const
+{
+	const FRixeGunGamePlayer* Found = Players.Find(Player);
+	return Found && Sequence.IsValidIndex(Found->Step + Offset) ? Sequence[Found->Step + Offset] : FName();
+}
