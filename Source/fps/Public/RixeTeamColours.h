@@ -86,6 +86,8 @@ public:
 
 	URixeColourPrefs* GetPrefs();
 	void SavePrefs();
+	/** True when the last save could not be written: the settings screen says so. */
+	bool IsSaveFailed() const { return bSaveFailed; }
 	void ResetPrefs();
 	/** Reads the save again (after an import). */
 	void ReloadPrefs();
@@ -104,6 +106,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<URixeColourPrefs> Prefs;
+	bool bSaveFailed = false;
 
 	struct FTint
 	{

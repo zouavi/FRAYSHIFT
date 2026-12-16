@@ -1,7 +1,6 @@
 // Automation test of the local zero-data profile and its /profil chat commands (no network, no EOS).
 // Run: UnrealEditor-Cmd fps.uproject -ExecCmds="Automation RunTests RIXE.LocalProfile; Quit" -nullrhi -unattended
-// The test writes to and deletes <ProjectSaved>/RixeLocal, so run it on a development checkout, not on a PC whose
-// profile you want to keep. The clipboard commands (/profil code, /profil exporter) are not exercised.
+// The tests write to and delete <ProjectSaved>/RixeResetTest, never the profile in RixeLocal. The clipboard commands (/profil code, /profil exporter) are not exercised.
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -17,6 +16,12 @@
 #include "Misc/Paths.h"
 #include "Engine/GameInstance.h"
 #include "UObject/Package.h"
+
+/** A test that resets everything must never run on the profile of the project it runs in. */
+static FString RixeProfileTestRoot()
+{
+	return FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeResetTest")));
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeLocalProfileCommandsTest, "RIXE.LocalProfile.ChatCommands",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -170,6 +175,7 @@ bool FRixeSecureExportTest::RunTest(const FString& Parameters)
 
 	// Through the profile: export encrypted, wipe, import encrypted.
 	URixeLocalProfileSubsystem* Prof = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	Prof->SetSavedRootForTests(RixeProfileTestRoot());	// never the profile of this project
 	Prof->ResetAllData();
 	const FString OwnId = Prof->GetLocalId();
 	FString N;
@@ -295,6 +301,7 @@ bool FRixeCareerSaveTest::RunTest(const FString& Parameters)
 
 	// Through the profile: counters in the export code, friend names that look like career parts, reset.
 	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(RixeProfileTestRoot());	// never the profile of this project
 	P->ResetAllData();
 	const FString Id = TEXT("0123456789abcdef0123456789abcdef");
 	FString Note;
@@ -305,7 +312,7 @@ bool FRixeCareerSaveTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("export carries the career"), Export.Contains(TEXT(";#v1;#xp=150")));
 	P->ResetAllData();
 	TestEqual(TEXT("reset clears counters"), P->GetCounter(TEXT("xp")), (int64)0);
-	TestFalse(TEXT("reset removes Career.txt"), IFileManager::Get().FileExists(*FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("Career.txt"))));
+	TestFalse(TEXT("reset removes Career.txt"), IFileManager::Get().FileExists(*FPaths::Combine(RixeProfileTestRoot(), TEXT("RixeLocal"), TEXT("Career.txt"))));
 	TestTrue(TEXT("import"), P->ImportCode(Export, Note));
 	TestEqual(TEXT("import restores xp"), P->GetCounter(TEXT("xp")), (int64)150);
 	TestTrue(TEXT("a friend named like a career part survives"), P->GetFriendNames().Contains(TEXT("#v1")));
@@ -333,7 +340,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeProfileDamagedFilesTest, "RIXE.LocalProfil
 
 bool FRixeProfileDamagedFilesTest::RunTest(const FString& Parameters)
 {
-	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"));
+	const FString Dir = FPaths::Combine(RixeProfileTestRoot(), TEXT("RixeLocal"));
 	const FString ProfileFile = FPaths::Combine(Dir, TEXT("Profile.txt"));
 	const FString ProfileBak = FPaths::Combine(Dir, TEXT("Profile.bak"));
 	const FString FriendsFile = FPaths::Combine(Dir, TEXT("Friends.txt"));
@@ -347,6 +354,7 @@ bool FRixeProfileDamagedFilesTest::RunTest(const FString& Parameters)
 	const FString B = TEXT("fedcba9876543210fedcba9876543210");
 
 	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(RixeProfileTestRoot());	// never the profile of this project
 	P->ResetAllData();
 	const FString Id1 = P->GetLocalId();
 	FString Note;
@@ -702,6 +710,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFriendsPanelTest, "RIXE.LocalProfile.Frien
 bool FRixeFriendsPanelTest::RunTest(const FString& Parameters)
 {
 	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(RixeProfileTestRoot());	// never the profile of this project
 	P->ResetAllData();
 	const FString A = TEXT("0123456789abcdef0123456789abcdef");
 	int32 Closed = 0;

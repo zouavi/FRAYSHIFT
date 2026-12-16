@@ -255,10 +255,15 @@ bool SRixeConnectPanel::AddServer(const FString& Name, const FString& Address)
 void SRixeConnectPanel::RemoveServer(FString Name)
 {
 	URixeLocalProfileSubsystem* P = Profile.Get();
-	if (P && P->RemoveServer(Name))
+	FString Why;
+	if (P && P->TryRemoveServer(Name, Why))
 	{
 		Status = TEXT("Serveur retiré.");
 		RebuildServers();
+	}
+	else if (!Why.IsEmpty())
+	{
+		Status = Why;
 	}
 }
 

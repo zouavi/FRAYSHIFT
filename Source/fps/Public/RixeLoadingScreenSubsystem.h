@@ -46,7 +46,8 @@ public:
 	const FRixeLoadingFraming& GetFraming() const { return Framing; }
 	/** Clamped; SaveFraming writes it. */
 	void SetFraming(const FRixeLoadingFraming& Value);
-	void SaveFraming() const;
+	/** False when it could not be written; GetStatus then says so. */
+	bool SaveFraming();
 	const FText& GetStatus() const { return Status; }
 
 	void OpenPanel();
@@ -78,6 +79,7 @@ private:
 	TSharedPtr<FImage> CandidateImage;
 	FRixeLoadingFraming Framing;
 	FText Status;
+	bool bFramingFailed = false;
 	FString RootOverride;
 	TSharedPtr<SWidget> Panel;
 	TSharedPtr<SWidget> TravelScreen;

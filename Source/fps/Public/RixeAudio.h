@@ -38,6 +38,8 @@ public:
 	URixeSoundPrefs* GetPrefs();
 	const URixeSoundPrefs* FindPrefs() const { return Prefs; }
 	void SavePrefs();
+	/** True when the last save could not be written: the settings screen says so. */
+	bool IsSaveFailed() const { return bSaveFailed; }
 	/** Back to the default sounds and settings. */
 	void ResetPrefs();
 	/** Reads the saved preferences again (after a restore or a reset of the player's data). */
@@ -89,6 +91,7 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<URixeSoundPrefs> Prefs;
+	bool bSaveFailed = false;
 
 	TArray<FRixeSoundMarker> Markers;
 	TSharedPtr<SRixeSoundPanel> SoundPanel;

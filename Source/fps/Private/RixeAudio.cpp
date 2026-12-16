@@ -513,7 +513,7 @@ URixeSoundPrefs* URixeAudioSubsystem::GetPrefs()
 void URixeAudioSubsystem::SavePrefs()
 {
 	GetPrefs()->Sanitize();
-	UGameplayStatics::SaveGameToSlot(Prefs, URixeSoundPrefs::SlotName, 0);
+	bSaveFailed = !UGameplayStatics::SaveGameToSlot(Prefs, URixeSoundPrefs::SlotName, 0);
 }
 
 void URixeAudioSubsystem::ResetPrefs()

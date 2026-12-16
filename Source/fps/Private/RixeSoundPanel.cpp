@@ -20,7 +20,7 @@
 
 namespace
 {
-	TSharedRef<STextBlock> RixeSoundText(const FText& Text, int32 Size = 14)
+	TSharedRef<STextBlock> RixeSoundText(TAttribute<FText> Text, int32 Size = 14)
 	{
 		return SNew(STextBlock).Text(Text).ColorAndOpacity(FLinearColor::White).Font(FCoreStyle::GetDefaultFontStyle("Regular", Size));
 	}
@@ -136,6 +136,11 @@ void SRixeSoundPanel::Construct(const FArguments& InArgs)
 		Line(RixeSoundCheck(Kinds[i], [Prefs, Bit]() { return (Prefs()->Categories & Bit) != 0; },
 			[Prefs, Save, Bit](bool b) { uint8& C = Prefs()->Categories; C = b ? (C | Bit) : (C & ~Bit); Save(); }));
 	}
+
+	Line(RixeSoundText(TAttribute<FText>::CreateLambda([A]()
+		{
+			return A.IsValid() && A->IsSaveFailed() ? LOCTEXT("NotSaved", "Réglages non enregistrés (écriture impossible).") : FText::GetEmpty();
+		})));
 
 	Line(SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth()[ RixeSoundButton(LOCTEXT("Reset", "Réinitialiser"), [A]() { if (A.IsValid()) { A->ResetPrefs(); } }) ]

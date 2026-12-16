@@ -252,7 +252,7 @@ void URixeCrosshairSubsystem::SaveSettings() const
 	Save->Active = Style;
 	Save->Profiles = Profiles;
 	Save->bEnabled = bEnabled;
-	UGameplayStatics::SaveGameToSlot(Save, RixeCrosshair::SlotName, 0);
+	bSaveFailed = !UGameplayStatics::SaveGameToSlot(Save, RixeCrosshair::SlotName, 0);
 }
 
 void URixeCrosshairSubsystem::SetStyle(const FRixeCrosshairStyle& NewStyle)

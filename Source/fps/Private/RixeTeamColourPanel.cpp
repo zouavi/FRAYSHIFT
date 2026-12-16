@@ -138,6 +138,11 @@ void SRixeTeamColourPanel::Construct(const FArguments& InArgs)
 			}
 		}), 14, FSlateColor(FLinearColor(1.f, 0.85f, 0.4f))));
 
+	Line(RixeColourText(TAttribute<FText>::CreateLambda([C]()
+		{
+			return C.IsValid() && C->IsSaveFailed() ? LOCTEXT("NotSaved", "Réglages non enregistrés (écriture impossible).") : FText::GetEmpty();
+		})));
+
 	Line(SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth()[ RixeColourButton(LOCTEXT("Reset", "Réinitialiser"), [C]() { if (C.IsValid()) { C->ResetPrefs(); } }) ]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f)[ RixeColourButton(LOCTEXT("Back", "Retour"), [C]() { if (C.IsValid()) { C->ClosePanel(); } }) ]);

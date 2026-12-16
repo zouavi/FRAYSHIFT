@@ -362,6 +362,57 @@ bool FRixeSaveResetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveFailureTest, "RIXE.Save.FailureIsReported",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveFailureTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Saved = Root(TEXT("Failure"));
+	const FString Dir = FPaths::Combine(Saved, TEXT("RixeLocal"));
+	const FString FriendsFile = FPaths::Combine(Dir, TEXT("Friends.txt"));
+	const FString ServersFile = FPaths::Combine(Dir, TEXT("Servers.txt"));
+	FString Note;
+	URixeLocalProfileSubsystem* P = Profile(Saved);
+	TestTrue(TEXT("friend saved"), P->AddFriend(TEXT("Alice"), AliceId, Note));
+	TestTrue(TEXT("server saved"), P->AddServer(TEXT("Club"), TEXT("203.0.113.5"), Note));
+	const FString Id = P->GetLocalId();
+
+	// A folder in place of the file: no write can succeed, as with a full or protected disk.
+	for (const FString& File : { FriendsFile, ServersFile })
+	{
+		IFileManager::Get().Delete(*File);
+		IFileManager::Get().MakeDirectory(*File, true);
+	}
+	const FString Refused = TEXT("criture ");	// "écriture impossible" or "écriture refusée"
+	TestFalse(TEXT("unsaved friend refused"), P->AddFriend(TEXT("Bob"), BobId, Note));
+	TestTrue(TEXT("the friend note says why"), Note.Contains(Refused));
+	TestFalse(TEXT("unsaved friend not listed"), P->IsFriendId(BobId));
+	TestFalse(TEXT("unsaved friend removal refused"), P->TryRemoveFriend(TEXT("Alice"), Note));
+	TestTrue(TEXT("the removal note says why"), Note.Contains(Refused));
+	TestTrue(TEXT("the friend is still there"), P->IsFriendId(AliceId));
+	TestFalse(TEXT("unsaved server refused"), P->AddServer(TEXT("Deux"), TEXT("203.0.113.6"), Note));
+	TestTrue(TEXT("the server note says why"), Note.Contains(Refused));
+	TestFalse(TEXT("unsaved server removal refused"), P->TryRemoveServer(TEXT("Club"), Note));
+	TestTrue(TEXT("the server removal note says why"), Note.Contains(Refused));
+	TestFalse(TEXT("unsaved import refused"), P->ImportCode(FString::Printf(TEXT("RIXE1;%s;Carl~%s"), BobId, BobId), Note));
+	TestTrue(TEXT("the import note says why"), Note.Contains(Refused));
+	TestEqual(TEXT("identity kept after the refused import"), P->GetLocalId(), Id);
+	TestTrue(TEXT("friends kept after the refused import"), P->IsFriendId(AliceId) && !P->IsFriendId(BobId));
+
+	// Writing works again: the same actions succeed.
+	for (const FString& File : { FriendsFile, ServersFile })
+	{
+		IFileManager::Get().DeleteDirectory(*File, false, true);
+	}
+	TestTrue(TEXT("friend saved again"), P->AddFriend(TEXT("Bob"), BobId, Note));
+	TestTrue(TEXT("server removed again"), P->TryRemoveServer(TEXT("Club"), Note));
+	P->ReloadFromDisk();
+	TestTrue(TEXT("both friends on disk"), P->IsFriendId(AliceId) && P->IsFriendId(BobId));
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveScreenTest, "RIXE.Save.DataScreen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 

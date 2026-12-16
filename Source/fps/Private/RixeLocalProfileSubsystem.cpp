@@ -351,11 +351,11 @@ void URixeLocalProfileSubsystem::RefreshFromDisk()
 	LoadExtras();
 }
 
-void URixeLocalProfileSubsystem::Save() const
+bool URixeLocalProfileSubsystem::Save() const
 {
 	if (bReadOnly)
 	{
-		return;
+		return false;
 	}
 	const FString Dir = ProfileDir();
 	IFileManager::Get().MakeDirectory(*Dir, true);
@@ -375,8 +375,10 @@ void URixeLocalProfileSubsystem::Save() const
 		RixeSaveFile::Copy(FPaths::Combine(Dir, TEXT("Friends.bak")), FriendsPath);
 	}
 
+	bool bSaved = true;
 	if (!RixeSaveFile::WriteText(ProfilePath, LocalId))
 	{
+		bSaved = false;
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Profile.txt"));
 	}
 
@@ -387,8 +389,10 @@ void URixeLocalProfileSubsystem::Save() const
 	}
 	if (!RixeSaveFile::WriteText(FriendsPath, FriendsText))
 	{
+		bSaved = false;
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Friends.txt"));
 	}
+	return bSaved;
 }
 
 void URixeLocalProfileSubsystem::ReloadFromDisk()
@@ -448,12 +452,22 @@ bool URixeLocalProfileSubsystem::AddFriend(const FString& DisplayName, const FSt
 		Name = TEXT("Joueur");
 	}
 
+	const TArray<FFriend> Before = Friends;
+	const auto Undo = [this, &Before, &OutNote]()
+	{
+		Friends = Before;
+		OutNote = TEXT("Ami non enregistré (écriture impossible).");
+		return false;
+	};
 	for (FFriend& F : Friends)
 	{
 		if (F.Id == Id)
 		{
 			F.Name = Name;
-			Save();
+			if (!Save())
+			{
+				return Undo();
+			}
 			OutNote = FString::Printf(TEXT("Ami mis à jour : %s."), *Name);
 			return true;
 		}
@@ -464,15 +478,25 @@ bool URixeLocalProfileSubsystem::AddFriend(const FString& DisplayName, const FSt
 		return false;
 	}
 	Friends.Add({Name, Id});
-	Save();
+	if (!Save())
+	{
+		return Undo();
+	}
 	OutNote = FString::Printf(TEXT("Ami ajouté : %s."), *Name);
 	return true;
 }
 
 bool URixeLocalProfileSubsystem::RemoveFriend(const FString& NameOrId)
 {
+	FString Note;
+	return TryRemoveFriend(NameOrId, Note);
+}
+
+bool URixeLocalProfileSubsystem::TryRemoveFriend(const FString& NameOrId, FString& OutNote)
+{
+	OutNote.Reset();
 	RefreshFromDisk();
-	if (bReadOnly)
+	if (!CanChange(OutNote))
 	{
 		return false;
 	}
@@ -483,8 +507,14 @@ bool URixeLocalProfileSubsystem::RemoveFriend(const FString& NameOrId)
 	{
 		if ((bIsId && Friends[i].Id == Id) || Friends[i].Name.Equals(Name, ESearchCase::IgnoreCase))
 		{
+			const FFriend Removed = Friends[i];
 			Friends.RemoveAt(i);
-			Save();
+			if (!Save())
+			{
+				Friends.Insert(Removed, i);
+				OutNote = TEXT("Ami non retiré (écriture impossible).");
+				return false;
+			}
 			return true;
 		}
 	}
@@ -619,11 +649,11 @@ bool URixeLocalProfileSubsystem::SetPseudonym(const FString& Name, FString& OutN
 	return true;
 }
 
-void URixeLocalProfileSubsystem::SaveServers() const
+bool URixeLocalProfileSubsystem::SaveServers() const
 {
 	if (bReadOnly)
 	{
-		return;
+		return false;
 	}
 	const FString Path = FPaths::Combine(ProfileDir(), TEXT("Servers.txt"));
 	TArray<TPair<FString, FString>> Old;
@@ -640,7 +670,9 @@ void URixeLocalProfileSubsystem::SaveServers() const
 	if (!RixeSaveFile::WriteText(Path, Text))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Servers.txt"));
+		return false;
 	}
+	return true;
 }
 
 bool URixeLocalProfileSubsystem::AddServer(const FString& Name, const FString& Address, FString& OutNote)
@@ -664,6 +696,7 @@ bool URixeLocalProfileSubsystem::AddServer(const FString& Name, const FString& A
 		return false;
 	}
 	const FString Endpoint = FString::Printf(TEXT("%u.%u.%u.%u:%u"), Ip >> 24, (Ip >> 16) & 255, (Ip >> 8) & 255, Ip & 255, (uint32)Port);
+	const TArray<TPair<FString, FString>> Before = Servers;
 	if (TPair<FString, FString>* Known = Servers.FindByPredicate([&Clean](const TPair<FString, FString>& S) { return S.Key.Equals(Clean, ESearchCase::IgnoreCase); }))
 	{
 		Known->Value = Endpoint;
@@ -677,22 +710,37 @@ bool URixeLocalProfileSubsystem::AddServer(const FString& Name, const FString& A
 	{
 		Servers.Emplace(Clean, Endpoint);
 	}
-	SaveServers();
+	if (!SaveServers())
+	{
+		Servers = Before;
+		OutNote = TEXT("Serveur non enregistré (écriture impossible).");
+		return false;
+	}
 	OutNote = FString::Printf(TEXT("Serveur enregistré : %s"), *Clean);
 	return true;
 }
 
 bool URixeLocalProfileSubsystem::RemoveServer(const FString& Name)
 {
+	FString Note;
+	return TryRemoveServer(Name, Note);
+}
+
+bool URixeLocalProfileSubsystem::TryRemoveServer(const FString& Name, FString& OutNote)
+{
+	OutNote.Reset();
 	RefreshFromDisk();
-	if (bReadOnly)
+	if (!CanChange(OutNote))
 	{
 		return false;
 	}
+	const TArray<TPair<FString, FString>> Before = Servers;
 	const int32 Removed = Servers.RemoveAll([&Name](const TPair<FString, FString>& S) { return S.Key.Equals(Name.TrimStartAndEnd(), ESearchCase::IgnoreCase); });
-	if (Removed > 0)
+	if (Removed > 0 && !SaveServers())
 	{
-		SaveServers();
+		Servers = Before;
+		OutNote = TEXT("Serveur non retiré (écriture impossible).");
+		return false;
 	}
 	return Removed > 0;
 }
@@ -890,9 +938,19 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 		}
 	}
 
+	const FString OldId = LocalId;
+	const TArray<FFriend> OldFriends = Friends;
 	LocalId = NewId;
 	Friends = MoveTemp(NewFriends);
-	Save();
+	if (!Save())
+	{
+		// One of the two files may have been written: put the current profile back.
+		LocalId = OldId;
+		Friends = OldFriends;
+		Save();
+		OutNote = TEXT("Import impossible : écriture refusée. Le profil actuel est conservé.");
+		return false;
+	}
 	int32 Restored = 0;
 	bool bSettingsRestored = false;
 	for (const TPair<FString, TArray<uint8>>& File : Files)
@@ -922,9 +980,17 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 		}
 		else
 		{
+			const TMap<FString, int64> OldCounters = Career.Counters;
 			Career.Counters = MoveTemp(NewCounters);
-			Career.Save(ProfileDir());
-			CareerNote = FString::Printf(TEXT(" Progression : %d compteur(s)."), Career.Counters.Num());
+			if (Career.Save(ProfileDir()))
+			{
+				CareerNote = FString::Printf(TEXT(" Progression : %d compteur(s)."), Career.Counters.Num());
+			}
+			else
+			{
+				Career.Counters = OldCounters;
+				CareerNote = TEXT(" Progression non enregistrée (écriture impossible).");
+			}
 		}
 	}
 	OutNote = FString::Printf(TEXT("Profil importé : %d ami(s)."), Friends.Num()) + CareerNote;
@@ -1055,7 +1121,15 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	}
 	else if (Sub == TEXT("retirer"))
 	{
-		OutNote = (!Rest.IsEmpty() && RemoveFriend(Rest)) ? TEXT("Ami retire.") : TEXT("Usage : /profil retirer NOM (ami introuvable ou nom manquant).");
+		FString Why;
+		if (!Rest.IsEmpty() && TryRemoveFriend(Rest, Why))
+		{
+			OutNote = TEXT("Ami retire.");
+		}
+		else
+		{
+			OutNote = Why.IsEmpty() ? FString(TEXT("Usage : /profil retirer NOM (ami introuvable ou nom manquant).")) : Why;
+		}
 	}
 	else if (Sub == TEXT("liste"))
 	{
@@ -1222,7 +1296,9 @@ bool URixeLocalProfileSubsystem::AddToCounter(const FString& Name, int64 Delta)
 	}
 	if (!Career.Save(ProfileDir()))
 	{
+		// Kept in memory: the next successful save writes it.
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Career.txt"));
+		return false;
 	}
 	return true;
 }

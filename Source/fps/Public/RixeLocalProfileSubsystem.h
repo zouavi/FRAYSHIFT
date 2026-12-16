@@ -56,6 +56,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool RemoveServer(const FString& Name);
 
+	/** Same, with the reason when nothing was removed for another cause than an unknown name (empty in that case). */
+	bool TryRemoveServer(const FString& Name, FString& OutNote);
+
 	/** Favourite servers as (name, "a.b.c.d:port"), in the order they were added. */
 	TArray<TPair<FString, FString>> GetServers() const { return Servers; }
 
@@ -74,6 +77,9 @@ public:
 	/** Removes a friend by display name (case-insensitive) or by id. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool RemoveFriend(const FString& NameOrId);
+
+	/** Same, with the reason when nothing was removed for another cause than an unknown name (empty in that case). */
+	bool TryRemoveFriend(const FString& NameOrId, FString& OutNote);
 
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	bool IsFriendId(const FString& FriendId) const;
@@ -143,7 +149,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	int64 GetCounter(const FString& Name) const;
 
-	/** Adds Delta to a counter and saves. False for an invalid name, a full table, or a career written by a newer game. */
+	/** Adds Delta to a counter and saves. False for an invalid name, a full table, a career written by a newer game or a failed write. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool AddToCounter(const FString& Name, int64 Delta);
 
@@ -203,7 +209,8 @@ private:
 	void Load();
 	/** Pseudonym and favourite servers. */
 	void LoadExtras();
-	void SaveServers() const;
+	/** False when nothing could be written (read-only profile, full or protected disk). */
+	bool SaveServers() const;
 	/** Before changing a list or the identity: starts from what is on disk (a second copy of the game may have written). */
 	void RefreshFromDisk();
 	/** False (with a note for the player) when the profile is read-only. */
@@ -220,7 +227,8 @@ private:
 	static bool ReadProfileId(const FString& Path, FString& OutId);
 	/** True when the file could be read. bOutBad is set when a non-empty line is not "<id><TAB><name>". */
 	static bool ReadFriendsFile(const FString& Path, TArray<FFriend>& Out, bool& bOutBad);
-	void Save() const;
+	/** False when the profile or the friend list could not be written. */
+	bool Save() const;
 	void CreateNewId();
 	/** Deletes Saved/RixeLocal and starts a new profile. False when something could not be deleted. */
 	bool ResetProfile();

@@ -371,6 +371,12 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 		.Text_Lambda([this]() { return FText::FromString(Status); })
 		.Visibility_Lambda([this]() { return Status.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; })
 	];
+	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+	[
+		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Warning)
+		.Text(FText::FromString(TEXT("Réglages graphiques non enregistrés (écriture impossible).")))
+		.Visibility_Lambda([this]() { return Graphics.IsValid() && Graphics->IsSaveFailed() ? EVisibility::Visible : EVisibility::Collapsed; })
+	];
 
 	// 3. Footer.
 	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
@@ -784,7 +790,8 @@ void SRixeGraphicsPanel::DeleteConfig(const FString& Name)
 {
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
-		Status = G->DeleteCustomConfig(Name) ? FString::Printf(TEXT("« %s » supprimée."), *Name) : TEXT("Configuration introuvable.");
+		Status = G->DeleteCustomConfig(Name) ? FString::Printf(TEXT("« %s » supprimée."), *Name)
+			: FString(G->IsSaveFailed() ? TEXT("Configuration non supprimée (écriture impossible).") : TEXT("Configuration introuvable."));
 	}
 	Refresh();
 }

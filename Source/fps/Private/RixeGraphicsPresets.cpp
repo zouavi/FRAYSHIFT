@@ -1,5 +1,7 @@
 #include "RixeGraphicsPresets.h"
 #include "RixeGraphicsPanel.h"
+#include "RixeCareerSave.h"
+#include "RixeSaveFile.h"
 
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Blueprint/UserWidget.h"
@@ -84,11 +86,10 @@ namespace
 		F.Reason = Reason;
 	}
 
-	bool SaveGraphicsTextAtomic(const FString& Text, const FString& Path)
+	/** The last valid graphics.json, written before each save. */
+	FString GraphicsBackupPath(const FString& Path)
 	{
-		const FString TempPath = Path + TEXT(".tmp");
-		return FFileHelper::SaveStringToFile(Text, *TempPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
-			&& IFileManager::Get().Move(*Path, *TempPath, true, true);
+		return Path + TEXT(".bak");
 	}
 
 	TSharedRef<FJsonObject> ValuesToJson(const FRixeGraphicsValues& V)
@@ -730,25 +731,50 @@ bool FRixeGraphicsState::FromJson(const FString& Json)
 
 bool FRixeGraphicsState::Load(const FString& Path)
 {
+	bKeepFile = false;
 	FString Json;
-	if (!FFileHelper::LoadFileToString(Json, *Path))
+	if (IFileManager::Get().FileExists(*Path))
 	{
-		ResetToDefault();
-		return false;
+		if (!FFileHelper::LoadFileToString(Json, *Path))
+		{
+			// Locked, not damaged: the player's configurations are still in it.
+			UE_LOG(LogRixeGraphics, Warning, TEXT("The graphics settings file cannot be opened: it is left alone for this session."));
+			ResetToDefault();
+			bKeepFile = true;
+			return false;
+		}
+		if (FromJson(Json))
+		{
+			return true;
+		}
+		const FString Kept = RixeLocalFiles::SetAsideDamaged(Path, true);
+		UE_LOG(LogRixeGraphics, Warning, TEXT("Damaged graphics settings file, kept as '%s'."), *FPaths::GetCleanFilename(Kept));
+		bKeepFile = Kept.IsEmpty();
 	}
-	if (!FromJson(Json))
+	if (FFileHelper::LoadFileToString(Json, *GraphicsBackupPath(Path), FFileHelper::EHashOptions::None, FILEREAD_Silent) && FromJson(Json))
 	{
-		UE_LOG(LogRixeGraphics, Warning, TEXT("Unreadable graphics settings file, back to the default preset."));
-		ResetToDefault();
-		return false;
+		UE_LOG(LogRixeGraphics, Warning, TEXT("Graphics settings restored from the last valid copy."));
+		return true;
 	}
-	return true;
+	ResetToDefault();
+	return false;
 }
 
 bool FRixeGraphicsState::Save(const FString& Path) const
 {
+	if (bKeepFile)
+	{
+		return false;
+	}
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
-	return SaveGraphicsTextAtomic(ToJson(), Path);
+	// The previous file becomes the backup, but only while it is itself valid.
+	FString Old;
+	FRixeGraphicsState Check;
+	if (FFileHelper::LoadFileToString(Old, *Path, FFileHelper::EHashOptions::None, FILEREAD_Silent) && Check.FromJson(Old))
+	{
+		RixeSaveFile::Copy(GraphicsBackupPath(Path), Path);
+	}
+	return RixeSaveFile::WriteText(Path, ToJson());
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -980,16 +1006,23 @@ void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bo
 	ApplyRayTracing(Values.bHardwareRayTracing);
 }
 
+bool URixeGraphicsSubsystem::SaveState()
+{
+	bSaveFailed = !State.Save(StatePath());
+	if (bSaveFailed)
+	{
+		UE_LOG(LogRixeGraphics, Warning, TEXT("Could not save the graphics choice."));
+	}
+	return !bSaveFailed;
+}
+
 void URixeGraphicsSubsystem::ApplyAndSave()
 {
 	Caps = FRixeGraphicsCaps::Detect();
 	Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
 	ApplyToEngine(Applied, true);
 	RefreshMenuLabel();
-	if (!State.Save(StatePath()))
-	{
-		UE_LOG(LogRixeGraphics, Warning, TEXT("Could not save the graphics choice."));
-	}
+	SaveState();
 	UE_LOG(LogRixeGraphics, Log, TEXT("Applied %s: %s"), *GetActive().DisplayName, *Applied.ToString());
 	for (const FRixeGraphicsFallback& F : Fallbacks)
 	{
@@ -1185,32 +1218,49 @@ FRixeGraphicsActive URixeGraphicsSubsystem::GetActive() const
 
 bool URixeGraphicsSubsystem::SaveCustomConfig(const FString& Name, const FRixeGraphicsValues& Values, FString& OutError)
 {
+	const FRixeGraphicsState Before = State;
 	if (!State.SaveCustomConfig(Name, Values, OutError))
 	{
 		return false;
 	}
-	State.Save(StatePath());
+	if (!SaveState())
+	{
+		State = Before;
+		OutError = TEXT("Configuration non enregistrée (écriture impossible).");
+		return false;
+	}
 	return true;
 }
 
 bool URixeGraphicsSubsystem::RenameCustomConfig(const FString& OldName, const FString& NewName, FString& OutError)
 {
+	const FRixeGraphicsState Before = State;
 	if (!State.RenameCustomConfig(OldName, NewName, OutError))
 	{
 		return false;
 	}
-	State.Save(StatePath());
+	if (!SaveState())
+	{
+		State = Before;
+		OutError = TEXT("Configuration non renommée (écriture impossible).");
+		return false;
+	}
 	RefreshMenuLabel();
 	return true;
 }
 
 bool URixeGraphicsSubsystem::DeleteCustomConfig(const FString& Name)
 {
+	const FRixeGraphicsState Before = State;
 	if (!State.DeleteCustomConfig(Name))
 	{
 		return false;
 	}
-	State.Save(StatePath());
+	if (!SaveState())
+	{
+		State = Before;
+		return false;
+	}
 	RefreshMenuLabel();
 	return true;
 }
@@ -1219,6 +1269,7 @@ void URixeGraphicsSubsystem::ResetToFirstInstall()
 {
 	CancelBenchmark();
 	State.ResetToDefault();
+	State.bKeepFile = false;	// the player asked for everything to go
 	ApplyAndSave();
 }
 

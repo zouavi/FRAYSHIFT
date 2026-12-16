@@ -50,7 +50,8 @@ public:
 
 private:
 	void Load();
-	void Save() const;
+	/** False when the list could not be written: the change then only holds until the game closes. */
+	bool Save() const;
 	void Tick();
 	void SyncMutedNames();
 	void ApplyVoiceMutes();

@@ -150,6 +150,8 @@ public:
 	/** Applies (clamped) without saving, for a slider being dragged. SaveStyle writes it. */
 	void PreviewStyle(const FRixeCrosshairStyle& NewStyle) { Style = Sanitize(NewStyle); }
 	void SaveStyle() const { SaveSettings(); }
+	/** True when the last save could not be written: the settings screen says so. */
+	bool IsSaveFailed() const { return bSaveFailed; }
 
 	/** The crosshair screen with its live preview. ClosePanel saves. */
 	void OpenPanel();
@@ -168,6 +170,8 @@ private:
 	FString Describe() const;
 	static bool ParseColor(const FString& Text, FLinearColor& Out);
 	static bool ParseOnOff(const FString& Text, bool& Out);
+
+	mutable bool bSaveFailed = false;
 
 	UPROPERTY()
 	FRixeCrosshairStyle Style;

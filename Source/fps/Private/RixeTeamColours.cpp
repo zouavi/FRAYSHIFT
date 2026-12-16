@@ -248,7 +248,7 @@ URixeColourPrefs* URixeTeamColoursSubsystem::GetPrefs()
 void URixeTeamColoursSubsystem::SavePrefs()
 {
 	GetPrefs()->Sanitize();
-	UGameplayStatics::SaveGameToSlot(Prefs, URixeColourPrefs::SlotName, 0);
+	bSaveFailed = !UGameplayStatics::SaveGameToSlot(Prefs, URixeColourPrefs::SlotName, 0);
 }
 
 void URixeTeamColoursSubsystem::ResetPrefs()
