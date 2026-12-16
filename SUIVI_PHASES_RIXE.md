@@ -3028,3 +3028,20 @@ Average frames per second, shooting range, 1600x900, editor build in game mode:
 **Evidence, code commit `86dc75b`, UE 5.8.4, one PC.** `fpsEditor` and `fps` builds succeeded, `RIXE` automation 54/54, `CompileAllBlueprints` 0 errors and 0 warnings. Local packaged Development build, loopback, all passed: `net_private_game_test.py` (new), `net_name_test.py` (host and three clients), `packaged_late_join_test.py`, `match_rules_test.py` (time and score), `packaged_listen_restart_test.py` (Arena, two restarts). With the editor binary: `net_moderation_test.py`. The packaged logs examined say the voice interface is disabled by config.
 
 **Not run:** two machines or Internet, a `test.8` player on a new host (the engine code says pressing V disconnects them), the closed console and debug keys by hand in the packaged build, the frame-time gain of the lookup cache. The 8 ms game-thread budget of section 160 is still not shown to be met.
+
+## 169. Phase 2 — v0.1.0-test.9 pre-release and early client exit frequency (16 December 2026, #296)
+
+**Release.** Owner-approved Development pre-release built from `c01a10d`: 468,340,777 bytes, SHA-256 `0396779e98bc77739a888a9f36731257abdc13fb7965218df209a47f77a25044`. The public ZIP was downloaded back and has the same hash.
+
+**Evidence on this exact build, one PC, loopback.** Passed: `make_release.ps1` (clean start and two restarts on Arena and Depot), `check_windows_zip.py`, licence check of 266 cooked packages, `net_private_game_test.py`, `net_name_test.py`, `match_rules_test.py` (time and score).
+
+**#296, client that closes by itself soon after joining** (exit code 1, host stays up, no fatal line):
+
+| Test on Arena | test.8 | test.9 |
+|---|---:|---:|
+| `packaged_late_join_test.py` | 0 of 6 | 3 of 12 |
+| 20 s joins, builds alternated | 3 of 30 | 2 of 30 |
+
+The defect is already in test.8, so test.9 did not introduce it. The samples are too small to compare the rates. It is not limited to the first join of a series. One test.8 join was never welcomed, and one test.8 late-join run failed on a script warning ("Accessed None") during a map change; neither was investigated. Cause of #296 still unproven.
+
+**Not run:** two machines or Internet, a test.8 player on a test.9 host.
