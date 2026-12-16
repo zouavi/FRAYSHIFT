@@ -182,6 +182,23 @@ FLinearColor RixeColours::ForTeam(const FPair& Pair, int32 Team, int32 Viewer)
 	return Team == Viewer ? Pair.Ally : Pair.Enemy;
 }
 
+bool RixeColours::HudLabelColour(FName Widget, const FPair& Pair, int32 Viewer, FLinearColor& Out)
+{
+	// TxtTeam names the viewer's own team; LblRed and LblBlue head the two scores.
+	if (Widget == TEXT("TxtTeam"))
+	{
+		Out = Pair.Ally;
+		return true;
+	}
+	const bool bRed = Widget == TEXT("LblRed");
+	if (bRed || Widget == TEXT("LblBlue"))
+	{
+		Out = ForTeam(Pair, bRed ? 0 : 1, Viewer);
+		return true;
+	}
+	return false;
+}
+
 FLinearColor RixeColours::InterfaceColour(const UObject* WorldContext, int32 Team, const FLinearColor& Default)
 {
 	const UWorld* World = WorldContext && GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
@@ -321,6 +338,43 @@ void URixeTeamColoursSubsystem::Apply(UWorld* World, const RixeColours::FPair& P
 		}
 		TintHealthBar(*It, Colour);
 	}
+	TintHud(World, Pair, Viewer);
+}
+
+void URixeTeamColoursSubsystem::TintHud(UWorld* World, const RixeColours::FPair& Pair, int32 Viewer)
+{
+	for (TObjectIterator<UUserWidget> It; It; ++It)
+	{
+		if (It->GetWorld() != World || !It->WidgetTree || It->GetClass()->GetName() != TEXT("WBP_RixeHUD_C"))
+		{
+			continue;
+		}
+		It->WidgetTree->ForEachWidget([this, &Pair, Viewer](UWidget* Widget)
+		{
+			UTextBlock* Text = Cast<UTextBlock>(Widget);
+			FLinearColor Colour;
+			if (!Text || !RixeColours::HudLabelColour(Text->GetFName(), Pair, Viewer, Colour))
+			{
+				return;
+			}
+			const FLinearColor Current = Text->GetColorAndOpacity().GetSpecifiedColor();
+			FTint* Known = Labels.Find(Text);
+			if (!Known)
+			{
+				Known = &Labels.Add(Text, { Current, Current });
+			}
+			else if (!Current.Equals(Known->Set))
+			{
+				Known->Original = Current;	// the HUD set its own colour again
+			}
+			Colour.A = Current.A;
+			Known->Set = Colour;
+			if (!Current.Equals(Colour))
+			{
+				Text->SetColorAndOpacity(FSlateColor(Colour));
+			}
+		});
+	}
 }
 
 void URixeTeamColoursSubsystem::Restore(UWorld* World)
@@ -334,6 +388,14 @@ void URixeTeamColoursSubsystem::Restore(UWorld* World)
 		}
 	}
 	Tints.Reset();
+	for (const TPair<TWeakObjectPtr<UTextBlock>, FTint>& Pair : Labels)
+	{
+		if (UTextBlock* Text = Pair.Key.Get())
+		{
+			Text->SetColorAndOpacity(FSlateColor(Pair.Value.Original));
+		}
+	}
+	Labels.Reset();
 	const int32 Viewer = ViewerTeam(World);
 	for (TActorIterator<ACharacter> It(World); It; ++It)
 	{
