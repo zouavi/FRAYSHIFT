@@ -55,12 +55,14 @@ namespace RixeConnect
 	inline const TCHAR* const RefusedRevoked = TEXT("RIXE_CODE_REVOKED");
 	inline const TCHAR* const RefusedExpired = TEXT("RIXE_CODE_EXPIRED");
 	inline const TCHAR* const RefusedFull = TEXT("RIXE_CODE_FULL");
+	inline const TCHAR* const RefusedPrivate = TEXT("RIXE_CODE_REQUIRED");
 }
 
 /**
- * Host side: decides which logins that present a code are let in. Logins without a code are not its business
- * (the direct IP path stays open). A player already let in can reconnect (match restart, lost connection)
- * even after the code expired or was revoked; that does not count as another use.
+ * Host side: decides which logins are let in. Until the host creates a code, anyone can join by address. From the
+ * first code on the game is private until hosting stops, even once the code expired or was revoked: a login without
+ * a code is refused. A player already let in with a code can reconnect (match restart, lost connection) even after
+ * it expired or was revoked; that does not count as another use.
  */
 class FPS_API FRixeConnectGate
 {
@@ -69,12 +71,13 @@ public:
 	/** No new player gets in with the code. */
 	void Revoke() { bOpen = false; }
 	/** Hosting stopped: forgets the code and the players let in. */
-	void Reset() { bOpen = false; Seats.Reset(); }
+	void Reset() { bOpen = false; bPrivate = false; Seats.Reset(); }
 	/** Options is the login URL. Returns an empty string to let the player in, else a RixeConnect::Refused* tag. */
 	FString Admit(const FString& Options, int64 Now);
 
 private:
 	bool bOpen = false;
+	bool bPrivate = false;	// a code was created since hosting started
 	FString Key;
 	int64 Expiry = 0;
 	int32 MaxUses = 0;

@@ -212,9 +212,15 @@ public:
 	FRixeBenchmarkReport LastBenchmark;
 	FRixeBenchmarkReport PreviousBenchmark;
 
-	/** Returns false if the file is missing or unreadable: the state is then the first-install default (Balanced). */
+	/**
+	 * A damaged file is set aside and the last valid copy ("<Path>.bak") is used instead. Returns false without any
+	 * usable file: the state is then the first-install default (Balanced).
+	 */
 	bool Load(const FString& Path);
+	/** Keeps the previous valid file as "<Path>.bak". False when it could not be written, or bKeepFile is set. */
 	bool Save(const FString& Path) const;
+	/** Set by Load when the file on disk could be neither read nor set aside: Save must not replace it. */
+	bool bKeepFile = false;
 	void ResetToDefault();
 
 	void SelectPreset(ERixeGraphicsPreset InPreset);
@@ -259,7 +265,8 @@ public:
 
 	/**
 	 * Replaces the prototype 4-level quality row of WBP_RixeMenu (PageGfx/RowQuality, hidden) with a "Preset" row
-	 * whose button shows the active preset and opens the graphics screen. True if the row was added.
+	 * whose button shows the active preset and opens the graphics screen. The prototype anti-aliasing row (RowAA) is
+	 * hidden too: the anti-aliasing level sets the method. True if the row was added.
 	 */
 	bool AddToMenu(UUserWidget* Menu);
 
@@ -288,8 +295,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
 	bool RenameCustomConfig(const FString& OldName, const FString& NewName, FString& OutError);
 
+	/** False when the name is unknown or the change could not be written (IsSaveFailed). */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
 	bool DeleteCustomConfig(const FString& Name);
+
+	/** True when the last save could not be written: the graphics screen says so. */
+	bool IsSaveFailed() const { return bSaveFailed; }
 
 	/** After the local data reset: back to the first-install default (Balanced), no saved configurations. */
 	void ResetToFirstInstall();
@@ -332,6 +343,7 @@ public:
 private:
 	struct FBenchRun;
 	void ApplyAndSave();
+	bool SaveState();
 	/** Sends resolved values to the engine; bPersist also writes GameUserSettings.ini. */
 	void ApplyToEngine(const FRixeGraphicsValues& Values, bool bPersist);
 	bool TickBenchmark(float Delta);
@@ -352,6 +364,7 @@ private:
 	TWeakObjectPtr<UTextBlock> MenuLabel;
 
 	FRixeGraphicsState State;
+	bool bSaveFailed = false;
 	FRixeGraphicsValues Applied;
 	TArray<FRixeGraphicsFallback> Fallbacks;
 	FRixeGraphicsCaps Caps;

@@ -29,9 +29,7 @@ namespace RixeCode
 	constexpr double AttemptWindow = 60.0;
 	constexpr int32 MaxAttempts = 5;
 
-	/** Shows an asynchronous result in this game instance's chat box (WBP_RixeHUD.RixeLocalNote, shown as "> note").
-	 *  Returns false when no chat box exists yet in the current world. */
-	static bool ShowNote(const UGameInstance* GI, const FString& Note)
+	bool ShowNote(const UGameInstance* GI, const FString& Note)
 	{
 		UClass* HudClass = LoadClass<UObject>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeHUD.WBP_RixeHUD_C"));
 		const FStrProperty* Prop = HudClass ? FindFProperty<FStrProperty>(HudClass, TEXT("RixeLocalNote")) : nullptr;
@@ -141,7 +139,7 @@ void URixePrivateCodeSubsystem::RevokeConnectCode()
 	ConnectGate.Revoke();
 	ConnectCode.Reset();
 	ConnectExpiry = 0;
-	LastMessage = TEXT("Code révoqué : plus personne ne peut rejoindre avec.");
+	LastMessage = TEXT("Code révoqué : plus personne ne peut rejoindre avec. La partie reste privée.");
 }
 
 FString URixePrivateCodeSubsystem::GetConnectCode() const
@@ -162,6 +160,12 @@ bool URixePrivateCodeSubsystem::CopyConnectCode() const
 
 FString URixePrivateCodeSubsystem::ApproveConnect(const FString& Options)
 {
+	// The engine also asks for the host's own player, before it has a controller: never refused.
+	const UGameInstance* GI = GetGameInstance();
+	if (!GI || !GI->GetFirstLocalPlayerController())
+	{
+		return FString();
+	}
 	const FString Refusal = ConnectGate.Admit(Options, FDateTime::UtcNow().ToUnixTimestamp());
 	if (!Refusal.IsEmpty())
 	{
@@ -259,6 +263,10 @@ void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriv
 	else if (Error.Contains(RixeConnect::RefusedFull))
 	{
 		Note = TEXT("Ce code a déjà servi au nombre maximum de joueurs.");
+	}
+	else if (Error.Contains(RixeConnect::RefusedPrivate))
+	{
+		Note = TEXT("Partie privée : demandez un code à l'hôte, l'adresse seule ne suffit pas.");
 	}
 	else if (Error.Contains(TEXT("Server full"), ESearchCase::IgnoreCase))
 	{

@@ -2,6 +2,8 @@
 #include "RixeSafetySubsystem.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeCrosshair.h"
+#include "RixeSaveFile.h"
+#include "RixeVoice.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
@@ -9,6 +11,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -27,6 +30,12 @@ namespace RixeSafety
 		Out.TrimStartAndEndInline();
 		return Out.Left(MaxLen);
 	}
+
+	/** Added to the player's message when the change only holds in memory. */
+	static const TCHAR* SavedNote(bool bSaved)
+	{
+		return bSaved ? TEXT("") : TEXT(" Non enregistre (ecriture impossible) : valable jusqu'a la fermeture du jeu.");
+	}
 }
 
 void URixeSafetySubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -36,6 +45,10 @@ void URixeSafetySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		GI->GetTimerManager().SetTimer(TickHandle, FTimerDelegate::CreateUObject(this, &URixeSafetySubsystem::Tick), 2.0f, true, 1.0f);
+		if (!RixeVoice::IsEnabled())
+		{
+			RixeVoice::CloseSessions(*GI);
+		}
 	}
 }
 
@@ -82,9 +95,15 @@ void URixeSafetySubsystem::Load()
 	}
 }
 
-void URixeSafetySubsystem::Save() const
+bool URixeSafetySubsystem::Save() const
 {
-	FFileHelper::SaveStringArrayToFile(Blocked, *FilePath());
+	FString Text;
+	for (const FString& Name : Blocked)
+	{
+		Text += Name + TEXT("\n");
+	}
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(FilePath()), true);
+	return RixeSaveFile::WriteText(FilePath(), Text);
 }
 
 APlayerState* URixeSafetySubsystem::FindPlayer(const FString& Name, bool* bOutAmbiguous) const
@@ -163,23 +182,22 @@ FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
 	bool bAmbiguous = false;
 	FindPlayer(N, &bAmbiguous);
 	Blocked.AddUnique(N);
-	Save();
+	const bool bSaved = Save();
 	SyncMutedNames();
 	ApplyVoiceMutes();
-	return bAmbiguous
+	return (bAmbiguous
 		? FString::Printf(TEXT("Joueur bloque : %s (plusieurs joueurs portent ce nom : tous sont masques sur ce PC)."), *N)
-		: FString::Printf(TEXT("Joueur bloque : %s (chat masque et voix coupee sur ce PC)."), *N);
+		: FString::Printf(TEXT("Joueur bloque : %s (chat masque sur ce PC)."), *N)) + RixeSafety::SavedNote(bSaved);
 }
 
 FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
 {
 	const FString N = CleanName(Name);
-	const int32 Removed = Blocked.Remove(N);
-	Save();
-	if (Removed == 0)
+	if (Blocked.Remove(N) == 0)
 	{
 		return FString::Printf(TEXT("%s n'est pas bloque."), *N);
 	}
+	const bool bSaved = Save();
 	// Remove from the Blueprint mute list too; ApplyVoiceMutes restores voice for players no longer blocked.
 	if (UGameInstance* GI = GetGameInstance())
 	{
@@ -199,7 +217,7 @@ FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
 	RenamedNames.Reset();
 	SyncMutedNames();
 	ApplyVoiceMutes();
-	return FString::Printf(TEXT("Joueur debloque : %s."), *N);
+	return FString::Printf(TEXT("Joueur debloque : %s."), *N) + RixeSafety::SavedNote(bSaved);
 }
 
 void URixeSafetySubsystem::SyncMutedNames()

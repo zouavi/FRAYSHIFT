@@ -591,7 +591,10 @@ def main() -> None:
         raw = path.read_bytes()
         if b"\0" in raw:
             continue
-        text = raw.decode("utf-8", errors="replace")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise SystemExit(f"FAILED: {name}: not valid UTF-8 at byte {error.start} (accents would be shown wrong in the game)")
         require(find_eos_secret(text) is None, f"{name}: looks like an EOS client secret or encryption key; keep it in secrets.eos.json")
         require(not name.endswith(".ini") or "+Artifacts=" not in text,
                 f"{name}: EOS artifacts (credentials) must not be committed")

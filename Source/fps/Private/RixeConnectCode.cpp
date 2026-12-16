@@ -257,6 +257,7 @@ namespace RixeConnect
 void FRixeConnectGate::Open(uint64 Secret, int64 InExpiry, int32 InMaxUses)
 {
 	bOpen = true;
+	bPrivate = true;
 	Key = RixeConnect::Hex(Secret);
 	Expiry = InExpiry;
 	MaxUses = InMaxUses;
@@ -266,7 +267,7 @@ FString FRixeConnectGate::Admit(const FString& Options, int64 Now)
 {
 	if (!UGameplayStatics::HasOption(Options, RixeConnect::KeyOption))
 	{
-		return FString();	// direct IP join
+		return bPrivate ? FString(RixeConnect::RefusedPrivate) : FString();	// join by address
 	}
 	const FString InKey = UGameplayStatics::ParseOption(Options, RixeConnect::KeyOption);
 	const FString Seat = UGameplayStatics::ParseOption(Options, RixeConnect::SeatOption);

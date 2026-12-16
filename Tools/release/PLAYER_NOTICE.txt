@@ -13,8 +13,7 @@ PRIVACY - THIS TEST BUILD
 -------------------------
 No account, no central game server, no matchmaking, no analytics and no in-game
 report service. The game does not use Epic Online Services: there are no online
-lobbies, invitations or friend presence. Voice chat has not been tested in this
-build.
+lobbies, invitations or friend presence. There is no voice chat.
 
 Your pseudonym, friend list, settings and progress stay on your PC. The menu
 M > "Amis" > "Mes donnees" exports an encrypted copy, restores it or erases
@@ -76,7 +75,7 @@ KNOWN LIMITS
 - Network play was tested on one PC (loopback) only; separate machines and
   Internet play are not verified yet.
 - The scoring is a provisional elimination counter.
-- Unsigned build, Development configuration (diagnostic console available).
+- Unsigned build, Development configuration (the in-game console is disabled).
 
 LICENCES AND NOTICES
 --------------------

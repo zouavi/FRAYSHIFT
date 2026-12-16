@@ -5,6 +5,7 @@
 #include "RixeDoor.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
+#include "RixeReflect.h"
 #include "RixeSoundPanel.h"
 #include "RixeSoundPrefs.h"
 
@@ -49,9 +50,18 @@ namespace RixeAudio
 		}
 	}
 
-	static bool ReadNumber(const UObject* Obj, const TCHAR* Name, double& Out)
+	// Read for every character, every frame.
+	static const FName CurrentHp(TEXT("Current HP"));
+	static const FName DeadRep(TEXT("bDeadRep"));
+	static const FName CurrentWeapon(TEXT("Current Weapon"));
+	static const FName BotWeapon(TEXT("Weapon"));
+	static const FName CurrentBullets(TEXT("Current Bullets"));
+	static const FName Reloading(TEXT("RixeReloading"));
+	static const FName OwnedWeapons(TEXT("Owned Weapons"));
+
+	static bool ReadNumber(const UObject* Obj, FName Name, double& Out)
 	{
-		const FNumericProperty* P = Obj ? CastField<FNumericProperty>(Obj->GetClass()->FindPropertyByName(Name)) : nullptr;
+		const FNumericProperty* P = RixeReflect::Find<FNumericProperty>(Obj, Name);
 		if (!P)
 		{
 			return false;
@@ -61,15 +71,15 @@ namespace RixeAudio
 		return true;
 	}
 
-	static bool ReadBool(const UObject* Obj, const TCHAR* Name)
+	static bool ReadBool(const UObject* Obj, FName Name)
 	{
-		const FBoolProperty* P = Obj ? FindFProperty<FBoolProperty>(Obj->GetClass(), Name) : nullptr;
+		const FBoolProperty* P = RixeReflect::Find<FBoolProperty>(Obj, Name);
 		return P && P->GetPropertyValue_InContainer(Obj);
 	}
 
-	static const UObject* ReadObject(const UObject* Obj, const TCHAR* Name)
+	static const UObject* ReadObject(const UObject* Obj, FName Name)
 	{
-		const FObjectPropertyBase* P = Obj ? FindFProperty<FObjectPropertyBase>(Obj->GetClass(), Name) : nullptr;
+		const FObjectPropertyBase* P = RixeReflect::Find<FObjectPropertyBase>(Obj, Name);
 		return P ? P->GetObjectPropertyValue_InContainer(Obj) : nullptr;
 	}
 
@@ -197,8 +207,8 @@ FRixePawnSnapshot URixeAudioSubsystem::Snapshot(const APawn* Pawn, bool bLocal)
 	S.bLocal = bLocal;
 	S.Location = Pawn->GetActorLocation();
 	S.Velocity = Pawn->GetVelocity();
-	S.bHpKnown = RixeAudio::ReadNumber(Pawn, TEXT("Current HP"), S.Hp);
-	S.bDead = RixeAudio::ReadBool(Pawn, TEXT("bDeadRep"));
+	S.bHpKnown = RixeAudio::ReadNumber(Pawn, RixeAudio::CurrentHp, S.Hp);
+	S.bDead = RixeAudio::ReadBool(Pawn, RixeAudio::DeadRep);
 
 	if (const ACharacter* Character = Cast<ACharacter>(Pawn))
 	{
@@ -215,23 +225,23 @@ FRixePawnSnapshot URixeAudioSubsystem::Snapshot(const APawn* Pawn, bool bLocal)
 		S.bCrouched = Character->bIsCrouched;
 	}
 
-	const UObject* Weapon = RixeAudio::ReadObject(Pawn, TEXT("Current Weapon"));
+	const UObject* Weapon = RixeAudio::ReadObject(Pawn, RixeAudio::CurrentWeapon);
 	if (!Weapon)
 	{
-		Weapon = RixeAudio::ReadObject(Pawn, TEXT("Weapon"));	// bots carry one weapon
+		Weapon = RixeAudio::ReadObject(Pawn, RixeAudio::BotWeapon);	// bots carry one weapon
 	}
 	if (Weapon)
 	{
 		S.WeaponKey = Weapon->GetUniqueID();
 		S.Shot = ShotFor(Weapon->GetClass());
 		double Bullets = 0.0;
-		if (RixeAudio::ReadNumber(Weapon, TEXT("Current Bullets"), Bullets))
+		if (RixeAudio::ReadNumber(Weapon, RixeAudio::CurrentBullets, Bullets))
 		{
 			S.Bullets = static_cast<int32>(Bullets);
 		}
-		S.bReloading = RixeAudio::ReadBool(Weapon, TEXT("RixeReloading"));
+		S.bReloading = RixeAudio::ReadBool(Weapon, RixeAudio::Reloading);
 	}
-	if (const FArrayProperty* Owned = FindFProperty<FArrayProperty>(Pawn->GetClass(), TEXT("Owned Weapons")))
+	if (const FArrayProperty* Owned = RixeReflect::Find<FArrayProperty>(Pawn, RixeAudio::OwnedWeapons))
 	{
 		S.NumWeapons = FScriptArrayHelper(Owned, Owned->ContainerPtrToValuePtr<void>(Pawn)).Num();
 	}
@@ -513,7 +523,7 @@ URixeSoundPrefs* URixeAudioSubsystem::GetPrefs()
 void URixeAudioSubsystem::SavePrefs()
 {
 	GetPrefs()->Sanitize();
-	UGameplayStatics::SaveGameToSlot(Prefs, URixeSoundPrefs::SlotName, 0);
+	bSaveFailed = !UGameplayStatics::SaveGameToSlot(Prefs, URixeSoundPrefs::SlotName, 0);
 }
 
 void URixeAudioSubsystem::ResetPrefs()

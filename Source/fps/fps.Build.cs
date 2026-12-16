@@ -20,6 +20,7 @@ public class fps : ModuleRules
 			"Json", "RenderCore", "RHI", // graphics presets: settings file, Lumen / shadow support checks
 			"EnhancedInput", // audio: keys bound to the fire action
 			"ImageCore", "ImageWrapper", "MoviePlayer", // personal loading-screen background
+			"OnlineSubsystem", "OnlineSubsystemUtils", // close the session the Blueprints open for voice chat
 		});
 
 		if (Target.Platform == UnrealTargetPlatform.Win64)

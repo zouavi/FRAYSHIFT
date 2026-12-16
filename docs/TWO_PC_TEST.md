@@ -41,6 +41,7 @@ On PC A, find its IPv4 address with `ipconfig`, then host from the game menu (M,
 | A3 | PC B: close the game, restart it, join again | Join works; note what happens to the score (a restarted game is a new player) |
 | A4 | PC B leaves. PC A: pause menu, "Partie privée", "Créer et copier le code". Send the code to PC B, which pastes it and selects "Rejoindre" | PC B joins; the PC A log shows `Connection code created` |
 | A5 | PC A: "Révoquer", then PC B leaves and tries the same code again | Refused with a French message; the PC A log shows `RIXE_CODE_REVOKED` |
+| A5b | PC B: enter the address of PC A without a code, "Rejoindre" | Refused: "Partie privée…"; the PC A log shows `RIXE_CODE_REQUIRED` |
 | A6 | PC B: disable its network for 10 seconds, then enable it | Note: reconnection or message shown, and how long it takes |
 | A7 | PC A: quit the game while PC B is connected | PC B returns to the menu with a message, no crash |
 | A8 | Restart PC A's game with the same `-UserDir` and `-ExecCmds="rixe.net.LogStats 5,rixe.match.TimeLimit 60"`, host, join PC B, wait for the match to end | The match restarts and PC B stays connected |

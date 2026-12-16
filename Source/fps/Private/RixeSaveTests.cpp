@@ -362,6 +362,55 @@ bool FRixeSaveResetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveFailureTest, "RIXE.Save.FailureIsReported",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveFailureTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Saved = Root(TEXT("Failure"));
+	const FString Dir = FPaths::Combine(Saved, TEXT("RixeLocal"));
+	const FString FriendsFile = FPaths::Combine(Dir, TEXT("Friends.txt"));
+	const FString ServersFile = FPaths::Combine(Dir, TEXT("Servers.txt"));
+	FString Note;
+	URixeLocalProfileSubsystem* P = Profile(Saved);
+	TestTrue(TEXT("friend saved"), P->AddFriend(TEXT("Alice"), AliceId, Note));
+	TestTrue(TEXT("server saved"), P->AddServer(TEXT("Club"), TEXT("203.0.113.5"), Note));
+	const FString Id = P->GetLocalId();
+
+	// Held open by another program: the files can be read but not replaced, as with a protected disk.
+	TArray<TUniquePtr<IFileHandle>> Locks;
+	for (const FString& File : { FriendsFile, ServersFile })
+	{
+		Locks.Emplace(FPlatformFileManager::Get().GetPlatformFile().OpenRead(*File));
+		TestTrue(TEXT("file locked"), Locks.Last().IsValid());
+	}
+	const FString Refused = TEXT("criture ");	// "écriture impossible" or "écriture refusée"
+	TestFalse(TEXT("unsaved friend refused"), P->AddFriend(TEXT("Bob"), BobId, Note));
+	TestTrue(TEXT("the friend note says why"), Note.Contains(Refused));
+	TestFalse(TEXT("unsaved friend not listed"), P->IsFriendId(BobId));
+	TestFalse(TEXT("unsaved friend removal refused"), P->TryRemoveFriend(TEXT("Alice"), Note));
+	TestTrue(TEXT("the removal note says why"), Note.Contains(Refused));
+	TestTrue(TEXT("the friend is still there"), P->IsFriendId(AliceId));
+	TestFalse(TEXT("unsaved server refused"), P->AddServer(TEXT("Deux"), TEXT("203.0.113.6"), Note));
+	TestTrue(TEXT("the server note says why"), Note.Contains(Refused));
+	TestFalse(TEXT("unsaved server removal refused"), P->TryRemoveServer(TEXT("Club"), Note));
+	TestTrue(TEXT("the server removal note says why"), Note.Contains(Refused));
+	TestFalse(TEXT("unsaved import refused"), P->ImportCode(FString::Printf(TEXT("RIXE1;%s;Carl~%s"), BobId, BobId), Note));
+	TestTrue(TEXT("the import note says why"), Note.Contains(Refused));
+	TestEqual(TEXT("identity kept after the refused import"), P->GetLocalId(), Id);
+	TestTrue(TEXT("friends kept after the refused import"), P->IsFriendId(AliceId) && !P->IsFriendId(BobId));
+
+	// Writing works again: the same actions succeed.
+	Locks.Empty();
+	TestTrue(TEXT("friend saved again"), P->AddFriend(TEXT("Bob"), BobId, Note));
+	TestTrue(TEXT("server removed again"), P->TryRemoveServer(TEXT("Club"), Note));
+	P->ReloadFromDisk();
+	TestTrue(TEXT("both friends on disk"), P->IsFriendId(AliceId) && P->IsFriendId(BobId));
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveScreenTest, "RIXE.Save.DataScreen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
@@ -386,7 +435,11 @@ bool FRixeSaveScreenTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the reason points to the field, not to a chat command"), Page->GetStatus().Contains(TEXT("ci-dessus")) && !Page->GetStatus().Contains(TEXT("/profil")));
 	TestTrue(TEXT("folder chosen"), Page->ChooseFolder(External));
 	TestFalse(TEXT("short passphrase refused"), Page->Backup(TEXT("court")));
-	TestTrue(TEXT("backup"), Page->Backup(TEXT("motdepasse1")));
+	TestTrue(TEXT("backup started"), Page->Backup(TEXT("motdepasse1")));
+	TestFalse(TEXT("one at a time"), Page->Backup(TEXT("motdepasse1")) || Page->RestoreLatest(TEXT("motdepasse1")));
+	TestTrue(TEXT("the reason is shown"), Page->GetStatus().Contains(TEXT("en cours")));
+	TestTrue(TEXT("backup written"), P->FinishSecureJob() && !P->IsSecureBusy());
+	TestTrue(TEXT("the result is shown"), Page->GetStatus().Contains(TEXT("RIXE-Backup-")));
 	TestEqual(TEXT("one backup file"), Count(External, TEXT("RIXE-Backup-*.rixe")), 1);
 
 	TestFalse(TEXT("first click only arms"), Page->Erase());
@@ -400,8 +453,16 @@ bool FRixeSaveScreenTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("external backup kept"), Count(External, TEXT("RIXE-Backup-*.rixe")) == 1);
 
 	TestTrue(TEXT("folder chosen again"), Page->ChooseFolder(External));
-	TestFalse(TEXT("wrong passphrase"), Page->RestoreLatest(TEXT("mauvaismdp")));
-	TestTrue(TEXT("restore"), Page->RestoreLatest(TEXT("motdepasse1")));
+	TestTrue(TEXT("restore started"), Page->RestoreLatest(TEXT("mauvaismdp")));
+	TestFalse(TEXT("wrong passphrase"), P->FinishSecureJob());
+	TestTrue(TEXT("the refusal is shown"), Page->GetStatus().Contains(TEXT("incorrect")));
+	// A reset during a restore wins: the data does not come back.
+	TestTrue(TEXT("restore started before a reset"), Page->RestoreLatest(TEXT("motdepasse1")));
+	P->ResetAllData();
+	TestFalse(TEXT("nothing left to finish after the reset"), P->IsSecureBusy() || P->FinishSecureJob());
+	TestFalse(TEXT("the reset is not undone"), P->IsFriendId(AliceId));
+	TestTrue(TEXT("folder chosen after the reset"), Page->ChooseFolder(External));
+	TestTrue(TEXT("restore"), Page->RestoreLatest(TEXT("motdepasse1")) && P->FinishSecureJob());
 	TestTrue(TEXT("friend back"), P->IsFriendId(AliceId));
 	TestEqual(TEXT("statistics back"), P->GetCounter(TEXT("kills")), (int64)7);
 	TestEqual(TEXT("friends page updated"), Friends->NumRows(), 1);

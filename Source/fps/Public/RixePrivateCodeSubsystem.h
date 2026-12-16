@@ -11,6 +11,13 @@
 class AGameModeBase;
 class SRixeConnectPanel;
 
+namespace RixeCode
+{
+	/** Shows an asynchronous result in this game instance's chat box (WBP_RixeHUD.RixeLocalNote, shown as "> note").
+	 *  Returns false when no chat box exists yet in the current world. */
+	bool ShowNote(const UGameInstance* GI, const FString& Note);
+}
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FRixeCodeResult, bool, bSuccess, const FString&, CodeOrMessage);
 
 /**

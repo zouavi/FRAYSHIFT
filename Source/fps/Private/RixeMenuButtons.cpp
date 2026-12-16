@@ -31,6 +31,7 @@
 #include "Engine/GameInstance.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixePrivateCodeSubsystem.h"
+#include "RixeVoice.h"
 
 #define LOCTEXT_NAMESPACE "RixeMenuButtons"
 
@@ -133,7 +134,20 @@ void URixeMenuButtonsSubsystem::HandleWidgetAdded(UWidget* Widget, ULocalPlayer*
 	if (Menu && Menu->GetGameInstance() == GetGameInstance())
 	{
 		AddToMenu(Menu);
+		HideTalkKey();
+		if (!RixeVoice::IsEnabled())
+		{
+			RixeVoice::HideTalkKeyHint(*Menu);
+		}
 		RixePresentation::Apply(*Menu);
+	}
+}
+
+void URixeMenuButtonsSubsystem::HideTalkKey()
+{
+	if (const UUserWidget* Menu = LobbyMenu.Get(); Menu && !RixeVoice::IsEnabled())
+	{
+		RixeVoice::HideTalkKeyRow(*Menu);
 	}
 }
 
@@ -262,6 +276,11 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	LobbyMenu = Menu;
 	LobbySummary = Summary;
 	UpdateLobby();
+	// The menu fills its key list again on a reset, before this handler: the Blueprint's own comes first.
+	if (UButton* ResetKeys = Cast<UButton>(Tree.FindWidget(TEXT("BtnResetKeys"))))
+	{
+		ResetKeys->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::HideTalkKey);
+	}
 	// Keep the Blueprint’s row references and keep the heading on its own line.
 	auto* Arsenal = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageArsenal")));
 	auto* Head = Cast<UTextBlock>(Tree.FindWidget(TEXT("TxtArsenal")));

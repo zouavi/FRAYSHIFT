@@ -132,7 +132,50 @@ bool FRixeGraphicsDefaultTest::RunTest(const FString& Parameters)
 	S.SelectPreset(ERixeGraphicsPreset::Ultra);
 	TestFalse(TEXT("corrupt file rejected"), S.Load(Path));
 	TestTrue(TEXT("corrupt file -> Equilibre"), S.Preset == ERixeGraphicsPreset::Balanced);
+	IFileManager::Get().DeleteDirectory(*FPaths::GetPath(Path), false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGraphicsDamagedFileTest, "RIXE.GraphicsPresets.DamagedFile", GfxTestFlags)
+
+bool FRixeGraphicsDamagedFileTest::RunTest(const FString& Parameters)
+{
+	const FString Dir = FPaths::Combine(FPaths::AutomationTransientDir(), TEXT("RixeGraphicsDamaged"));
+	const FString Path = FPaths::Combine(Dir, TEXT("graphics.json"));
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	auto Kept = [&Dir]()
+	{
+		TArray<FString> Found;
+		IFileManager::Get().FindFiles(Found, *FPaths::Combine(Dir, TEXT("graphics.corrupt-*.json")), true, false);
+		return Found.Num();
+	};
+	FRixeGraphicsState S;
+	FString Err;
+	TestTrue(TEXT("config"), S.SaveCustomConfig(TEXT("Tournoi"), FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Performance), Err));
+	TestTrue(TEXT("first save"), S.Save(Path));
+	TestTrue(TEXT("second save keeps the first as a backup"), S.Save(Path));
+
+	// Damaged: the configurations come back from the last valid copy and the damaged file is kept.
+	FFileHelper::SaveStringToFile(TEXT("{ cut"), *Path);
+	FRixeGraphicsState L;
+	TestTrue(TEXT("restored from the backup"), L.Load(Path));
+	TestEqual(TEXT("configurations kept"), L.CustomConfigs.Num(), 1);
+	TestEqual(TEXT("damaged file kept aside"), Kept(), 1);
+	TestTrue(TEXT("saving works again"), L.Save(Path));
+	FRixeGraphicsState Again;
+	TestTrue(TEXT("clean file"), Again.Load(Path) && Again.CustomConfigs.Num() == 1);
+
+	// A damaged file never becomes the backup.
+	FFileHelper::SaveStringToFile(TEXT("{ cut"), *Path);
+	TestTrue(TEXT("save over a damaged file"), Again.Save(Path));
+	FFileHelper::SaveStringToFile(TEXT("{ cut"), *Path);
+	TestTrue(TEXT("the backup is still valid"), L.Load(Path) && L.CustomConfigs.Num() == 1);
+
+	// A failed write is reported.
 	IFileManager::Get().Delete(*Path);
+	IFileManager::Get().MakeDirectory(*Path, true);
+	TestFalse(TEXT("failed write reported"), L.Save(Path));
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
 	return true;
 }
 
@@ -200,6 +243,7 @@ bool FRixeGraphicsCustomTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("limit"), M.SaveCustomConfig(TEXT("one more"), V, Err));
 	IFileManager::Get().Delete(*Path);
+	IFileManager::Get().Delete(*(Path + TEXT(".bak")));
 	return true;
 }
 

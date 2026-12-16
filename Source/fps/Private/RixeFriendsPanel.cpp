@@ -245,10 +245,15 @@ bool SRixeFriendsPanel::SavePseudonym(const FString& Name)
 void SRixeFriendsPanel::RemoveById(FString FriendId)
 {
 	URixeLocalProfileSubsystem* P = Profile.Get();
-	if (P && P->RemoveFriend(FriendId))
+	FString Why;
+	if (P && P->TryRemoveFriend(FriendId, Why))
 	{
 		Status = TEXT("Ami retiré.");
 		RebuildList();
+	}
+	else if (!Why.IsEmpty())
+	{
+		Status = Why;
 	}
 }
 

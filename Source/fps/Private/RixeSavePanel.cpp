@@ -136,18 +136,18 @@ bool SRixeSavePanel::Backup(const FString& Passphrase)
 {
 	bEraseArmed = false;
 	URixeLocalProfileSubsystem* P = Profile.Get();
-	FString File;
 	if (P && P->GetBackupFolder().IsEmpty())
 	{
 		Status = RixeSaveNoFolder;
 		return false;
 	}
-	if (!P || !P->BackupToFolder(Passphrase, File, Status))
+	return P && P->BackupInBackground(Passphrase, Status, [Page = TWeakPtr<SRixeSavePanel>(SharedThis(this))](bool bOk, const FString& Note)
 	{
-		return false;
-	}
-	PassphraseBox->SetText(FText::GetEmpty());
-	return true;
+		if (const TSharedPtr<SRixeSavePanel> Self = Page.Pin())
+		{
+			Self->ShowResult(bOk, Note);
+		}
+	});
 }
 
 bool SRixeSavePanel::RestoreLatest(const FString& Passphrase)
@@ -159,13 +159,26 @@ bool SRixeSavePanel::RestoreLatest(const FString& Passphrase)
 		Status = RixeSaveNoFolder;
 		return false;
 	}
-	if (!P || !P->RestoreFromBackup(Passphrase, FString(), Status))
+	return P && P->RestoreInBackground(Passphrase, FString(), Status, [Page = TWeakPtr<SRixeSavePanel>(SharedThis(this))](bool bOk, const FString& Note)
 	{
-		return false;
+		if (const TSharedPtr<SRixeSavePanel> Self = Page.Pin())
+		{
+			Self->ShowResult(bOk, Note);
+			if (bOk)
+			{
+				Self->OnDataChanged.ExecuteIfBound();
+			}
+		}
+	});
+}
+
+void SRixeSavePanel::ShowResult(bool bOk, const FString& Note)
+{
+	Status = Note;
+	if (bOk)
+	{
+		PassphraseBox->SetText(FText::GetEmpty());
 	}
-	PassphraseBox->SetText(FText::GetEmpty());
-	OnDataChanged.ExecuteIfBound();
-	return true;
 }
 
 bool SRixeSavePanel::Erase()

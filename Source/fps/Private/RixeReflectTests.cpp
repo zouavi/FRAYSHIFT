@@ -1,0 +1,44 @@
+// Automation tests of the cached Blueprint variable lookup and of the start of the match clock.
+#include "RixeMatchClock.h"
+#include "RixeReflect.h"
+
+#include "GameFramework/Pawn.h"
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeReflectCacheTest, "RIXE.Reflect.CachedLookup",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeReflectCacheTest::RunTest(const FString& Parameters)
+{
+	const UClass* PawnBP = LoadClass<APawn>(nullptr, TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterCharacter.BP_ShooterCharacter_C"));
+	if (!TestNotNull(TEXT("BP_ShooterCharacter loads"), PawnBP))
+	{
+		return false;
+	}
+	for (const TCHAR* Text : { TEXT("Team Byte"), TEXT("Current HP"), TEXT("Current Weapon"), TEXT("No Such Variable") })
+	{
+		const FName Name(Text);
+		const FProperty* Direct = PawnBP->FindPropertyByName(Name);
+		TestTrue(FString::Printf(TEXT("%s: first lookup"), Text), RixeReflect::FindCached(PawnBP, Name) == Direct);
+		TestTrue(FString::Printf(TEXT("%s: remembered lookup"), Text), RixeReflect::FindCached(PawnBP, Name) == Direct);
+	}
+	TestNull(TEXT("another class keeps its own answer"), RixeReflect::FindCached(APawn::StaticClass(), TEXT("Team Byte")));
+	TestNull(TEXT("no class"), RixeReflect::FindCached(nullptr, TEXT("Team Byte")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMatchClockStartTest, "RIXE.MatchClock.Start",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeMatchClockStartTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("everybody loaded"), URixeMatchLibrary::CanStartClock(2, 0, 0.0));
+	TestFalse(TEXT("one player still loading"), URixeMatchLibrary::CanStartClock(1, 1, 5.0));
+	TestFalse(TEXT("nobody there yet"), URixeMatchLibrary::CanStartClock(0, 0, 5.0));
+	TestTrue(TEXT("a player who never loads does not block the match"), URixeMatchLibrary::CanStartClock(1, 1, 20.0));
+	return true;
+}
+
+#endif

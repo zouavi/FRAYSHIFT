@@ -17,7 +17,9 @@ Status: the steps below match the current source. Play between two real machines
 3. Open "Partie privée" and choose "Créer et copier le code". The code is valid for 60 minutes. Send it to your friends by any means you like.
 4. "Révoquer" cancels the code, so it cannot be used to join again.
 
-Your friends paste the code in "Partie privée" and choose "Rejoindre". They can also join with your address, and keep it as a favourite server.
+From the first code you create until you stop hosting, the game is private: joining needs a code, your address alone is refused. This stays true once the code has expired or been revoked; create a new one to invite someone else.
+
+Your friends paste the code in "Partie privée" and choose "Rejoindre". If you never created a code, they can also join with your address, and keep it as a favourite server.
 
 ## 3. Same network or Internet
 

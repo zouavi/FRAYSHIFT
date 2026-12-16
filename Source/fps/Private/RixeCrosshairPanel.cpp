@@ -49,7 +49,7 @@ namespace
 		TWeakObjectPtr<URixeCrosshairSubsystem> Crosshair;
 	};
 
-	TSharedRef<STextBlock> RixeXhairText(const FText& Text, int32 Size = 14)
+	TSharedRef<STextBlock> RixeXhairText(TAttribute<FText> Text, int32 Size = 14)
 	{
 		return SNew(STextBlock).Text(Text).ColorAndOpacity(FLinearColor::White).Font(FCoreStyle::GetDefaultFontStyle("Regular", Size));
 	}
@@ -174,6 +174,11 @@ void SRixeCrosshairPanel::Construct(const FArguments& InArgs)
 			RixeXhairButton(LOCTEXT("SaveProfile", "Enregistrer"), [C, Slot]() { if (C.IsValid()) { C->SaveProfile(Slot); } }),
 			RixeXhairButton(LOCTEXT("LoadProfile", "Charger"), [C, Slot]() { if (C.IsValid()) { C->LoadProfile(Slot); } }) });
 	}
+
+	Line(RixeXhairText(TAttribute<FText>::CreateLambda([C]()
+		{
+			return C.IsValid() && C->IsSaveFailed() ? LOCTEXT("NotSaved", "Réglages non enregistrés (écriture impossible).") : FText::GetEmpty();
+		})));
 
 	Line(SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth()[ RixeXhairButton(LOCTEXT("Reset", "Réinitialiser"), [C]() { if (C.IsValid()) { C->ResetToDefault(); } }) ]

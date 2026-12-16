@@ -1,7 +1,9 @@
 // RIXE local player, see RixeLocalPlayer.h.
 #include "RixeLocalPlayer.h"
 
+#include "GameFramework/PlayerController.h"
 #include "Net/OnlineEngineInterface.h"
+#include "RixeVoice.h"
 
 namespace
 {
@@ -28,4 +30,13 @@ FUniqueNetIdRepl URixeLocalPlayer::GetPreferredUniqueNetId() const
 FString URixeLocalPlayer::GetNickname() const
 {
 	return IsIdentityFromThisPc() ? FString() : Super::GetNickname();
+}
+
+void URixeLocalPlayer::ReceivedPlayerController(APlayerController* NewController)
+{
+	Super::ReceivedPlayerController(NewController);
+	if (NewController && !RixeVoice::IsEnabled())
+	{
+		RixeVoice::RemoveTalkKey(NewController->InputComponent);
+	}
 }

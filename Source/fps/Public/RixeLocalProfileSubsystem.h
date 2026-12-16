@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "RixeCareerSave.h"
 #include "Tasks/Pipe.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -56,6 +57,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool RemoveServer(const FString& Name);
 
+	/** Same, with the reason when nothing was removed for another cause than an unknown name (empty in that case). */
+	bool TryRemoveServer(const FString& Name, FString& OutNote);
+
 	/** Favourite servers as (name, "a.b.c.d:port"), in the order they were added. */
 	TArray<TPair<FString, FString>> GetServers() const { return Servers; }
 
@@ -74,6 +78,9 @@ public:
 	/** Removes a friend by display name (case-insensitive) or by id. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool RemoveFriend(const FString& NameOrId);
+
+	/** Same, with the reason when nothing was removed for another cause than an unknown name (empty in that case). */
+	bool TryRemoveFriend(const FString& NameOrId, FString& OutNote);
 
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	bool IsFriendId(const FString& FriendId) const;
@@ -143,7 +150,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	int64 GetCounter(const FString& Name) const;
 
-	/** Adds Delta to a counter and saves. False for an invalid name, a full table, or a career written by a newer game. */
+	/** Adds Delta to a counter and saves. False for an invalid name, a full table, a career written by a newer game or a failed write. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool AddToCounter(const FString& Name, int64 Delta);
 
@@ -176,6 +183,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	bool RestoreFromBackup(const FString& Passphrase, const FString& File, FString& OutNote);
 
+	/**
+	 * The same two operations for the screen and the chat: the passphrase work (slow on purpose, RixeSecureExport.h) and the
+	 * backup file are handled on a worker thread, so the game keeps running; Done is called later on the game thread.
+	 * False (with a note, and Done never called) when nothing could start: no folder, short passphrase, or one already running.
+	 */
+	using FSecureDone = TFunction<void(bool bOk, const FString& Note)>;
+	bool BackupInBackground(const FString& Passphrase, FString& OutNote, FSecureDone Done);
+	bool RestoreInBackground(const FString& Passphrase, const FString& File, FString& OutNote, FSecureDone Done);
+	bool IsSecureBusy() const { return SecureJob.IsSet(); }
+	/** Waits for the running operation, completes it now and returns its success. False when none runs. For tests. */
+	bool FinishSecureJob(FString* OutNote = nullptr);
+
 	/** Reads the profile files again (the damaged-file rules of Load apply). For tests and a future "restore" screen. */
 	void ReloadFromDisk();
 
@@ -203,7 +222,8 @@ private:
 	void Load();
 	/** Pseudonym and favourite servers. */
 	void LoadExtras();
-	void SaveServers() const;
+	/** False when nothing could be written (read-only profile, full or protected disk). */
+	bool SaveServers() const;
 	/** Before changing a list or the identity: starts from what is on disk (a second copy of the game may have written). */
 	void RefreshFromDisk();
 	/** False (with a note for the player) when the profile is read-only. */
@@ -220,7 +240,8 @@ private:
 	static bool ReadProfileId(const FString& Path, FString& OutId);
 	/** True when the file could be read. bOutBad is set when a non-empty line is not "<id><TAB><name>". */
 	static bool ReadFriendsFile(const FString& Path, TArray<FFriend>& Out, bool& bOutBad);
-	void Save() const;
+	/** False when the profile or the friend list could not be written. */
+	bool Save() const;
 	void CreateNewId();
 	/** Deletes Saved/RixeLocal and starts a new profile. False when something could not be deleted. */
 	bool ResetProfile();
@@ -230,6 +251,35 @@ private:
 
 	/** Deletes the logs of earlier runs left behind by a reset (the running log is locked while the game runs). */
 	void FinishPendingLogCleanup();
+
+	/** What the worker thread hands back: the encrypted code or the decrypted export in Text, the backup file in File. */
+	struct FSecureResult
+	{
+		bool bOk = false;
+		FString Note;
+		FString File;
+		FString Text;
+	};
+	struct FSecureJob
+	{
+		UE::Tasks::TTask<FSecureResult> Task;
+		/** Game thread part; may change bOk and Note. */
+		TFunction<void(FSecureResult&)> Apply;
+		FSecureDone Done;
+	};
+	TOptional<FSecureJob> SecureJob;
+	FTSTicker::FDelegateHandle SecureTicker;
+	/** Work runs on a worker thread and must not touch this object. */
+	bool StartSecureJob(FString& OutNote, TFunction<FSecureResult()> Work, TFunction<void(FSecureResult&)> Apply, FSecureDone Done);
+	/** Waits for the worker and forgets its result: after a reset, a restore must not bring the data back. */
+	void DropSecureJob();
+	/** Shows the result of a chat command that ended later. */
+	FSecureDone ChatNote() const;
+	/** False (with a note) without a valid folder or with a short passphrase. */
+	bool CanBackup(const FString& Passphrase, FString& OutNote) const;
+	static FSecureResult WriteBackup(const FString& Folder, const FString& Plain, const FString& Passphrase);
+	static FSecureResult ReadBackup(const FString& Folder, const FString& File, const FString& Passphrase);
+	void ApplyBackup(FSecureResult& Result);
 
 	TSharedPtr<SRixeFriendsPanel> FriendsPanel;
 	/** What the friends screen covered (a menu or the game), restored when it closes. */

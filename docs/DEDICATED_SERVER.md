@@ -56,7 +56,7 @@ fpsServer.exe /Game/Variant_Shooter/Lvl_ArenaShooter -log -port=7777
 
 ## 6. How players connect
 
-- In the game menu (menu M, Multiplayer), "Rejoindre" with `<server address>:<port>` (for example `203.0.113.10:7777`; port 7777 can be omitted), or the console command `open <address>:<port>`.
+- In the game menu (menu M, Multiplayer), "Rejoindre" with `<server address>:<port>` (for example `203.0.113.10:7777`; port 7777 can be omitted).
 - The temporary connection codes (`/code`, `RIXE-…`) are created by a **host player** in a running game and checked by that host. A dedicated server has no local player, so it does not create codes: give players the address and port directly. Using codes with a dedicated server is not implemented and not verified.
 
 ## 7. Logs
@@ -111,4 +111,4 @@ The engine's own logs can still record the addresses that connect (`Saved/Logs/`
 - No packaged dedicated server has been built: the steps in sections 3, 4 and 7 follow Epic's documented procedure and the project configuration, but have **not** been run on this project.
 - Not tested: two machines, LAN, Internet, router port forwarding, Windows firewall rules, CGNAT, Linux server, long-running servers, a full 12-player match, match restart (`servertravel`) on a dedicated server, bots on a dedicated server.
 - There is no server password and no remote administration: apart from a moderator's `/kick`, commands are typed on the machine that runs the server. Keep a community server's address private. The engine does not check a `?Password=` option by itself, so none is offered. The commands of section 10 have not been tried on a packaged dedicated server. Security audit of 11 Dec 2026: the `ModelContextProtocol` and `MCPClientToolset` plugins are `Editor`-only in `fps.uproject`, so the server target does not load them.
-- Voice chat uses the `Null` online platform, which is local-network only (`UNREAL.md`).
+- There is no voice chat (`UNREAL.md`).

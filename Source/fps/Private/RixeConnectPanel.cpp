@@ -118,7 +118,7 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
 					[
-						Line(LOCTEXT("HostWarning", "En hébergeant, vous voyez l'adresse IP de ceux qui vous rejoignent, et votre code contient la vôtre : envoyez-le seulement à des amis."), Warning)
+						Line(LOCTEXT("HostWarning", "En hébergeant, vous voyez l'adresse IP de ceux qui vous rejoignent, et votre code contient la vôtre : envoyez-le seulement à des amis. Dès le premier code, la partie est privée : il faut un code pour la rejoindre, l'adresse seule ne suffit plus."), Warning)
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
@@ -255,10 +255,15 @@ bool SRixeConnectPanel::AddServer(const FString& Name, const FString& Address)
 void SRixeConnectPanel::RemoveServer(FString Name)
 {
 	URixeLocalProfileSubsystem* P = Profile.Get();
-	if (P && P->RemoveServer(Name))
+	FString Why;
+	if (P && P->TryRemoveServer(Name, Why))
 	{
 		Status = TEXT("Serveur retiré.");
 		RebuildServers();
+	}
+	else if (!Why.IsEmpty())
+	{
+		Status = Why;
 	}
 }
 

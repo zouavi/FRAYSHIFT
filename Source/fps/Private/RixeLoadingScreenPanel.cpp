@@ -89,11 +89,11 @@ TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttrib
 	FText Heading = LOCTEXT("Brand", "FRAYSHIFT");
 	if (Map.EndsWith(TEXT("Lvl_RixeDepot")))
 	{
-		Heading = LOCTEXT("Depot", "DÉPÔT");
+		Heading = LOCTEXT("Depot", "DÃ‰PÃ”T");
 	}
 	else if (Map.EndsWith(TEXT("Lvl_ArenaShooter")))
 	{
-		Heading = LOCTEXT("Arena", "ARÈNE");
+		Heading = LOCTEXT("Arena", "ARÃˆNE");
 	}
 	else if (Map.EndsWith(TEXT("Lvl_RixeRange")))
 	{

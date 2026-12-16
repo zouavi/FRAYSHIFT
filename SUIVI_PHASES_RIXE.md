@@ -3010,3 +3010,21 @@ Average frames per second, shooting range, 1600x900, editor build in game mode:
 | 141.6 | 130.6 | 102.6 | 54.0 | 44.4 | 24.3 |
 
 **Provenance.** The asset manifest was updated on 16 Dec 2026 with the owner's agreement, by a script the owner ran (43 entries updated, 2 added pending owner verification); `Tools/validate_project.py` then passed, generator smoke tests skipped locally. The totals in `ASSET_PROVENANCE_AUDIT.md` are not updated. **Not run:** frame rate with the old models for comparison, Series 1 models and the arsenal preview on screen, the counter after a respawn or weapon swap, two machines, packaged build.
+
+## 168. Phase 2/3 — fixes for the eleven priority items of the global audit (16 December 2026)
+
+**Owner request.** Fix the eleven priority items of the 16 December audit. Its 35 minor items are not part of this work.
+
+**Privacy.** Voice chat is off: every voice packet carried "<PC name>-<Windows login id>", relayed by the host, against `DECISIONS_ZERO_DATA_2026-12-06.md`. The online session the menu opened answered local network queries with the same text; it is now closed as soon as it is created. Both were read in the engine code, not captured on a network.
+
+**Fair play.** Packaged builds no longer open the console or run the engine's debug keys (F1 wireframe and others). Limit: `-ExecCmds` still works in a Development build; only a Shipping build closes it (#257).
+
+**Matches.** A host who shows a connection code has a private game until hosting stops: an address alone is refused. The match clock waits for the first ready player while nobody is loading, 20 s at most.
+
+**Saves.** A failed save is reported instead of passing for a success, a damaged graphics file is set aside and its backup used, and encrypted backups no longer run on the game thread. The tests use their own files.
+
+**Other.** Blueprint variable lookups are cached, the anti-aliasing menu row whose choice did not hold is hidden, two map names have their accents, and `Tools/validate_project.py` refuses text files that are not UTF-8.
+
+**Evidence, code commit `86dc75b`, UE 5.8.4, one PC.** `fpsEditor` and `fps` builds succeeded, `RIXE` automation 54/54, `CompileAllBlueprints` 0 errors and 0 warnings. Local packaged Development build, loopback, all passed: `net_private_game_test.py` (new), `net_name_test.py` (host and three clients), `packaged_late_join_test.py`, `match_rules_test.py` (time and score), `packaged_listen_restart_test.py` (Arena, two restarts). With the editor binary: `net_moderation_test.py`. The packaged logs examined say the voice interface is disabled by config.
+
+**Not run:** two machines or Internet, a `test.8` player on a new host (the engine code says pressing V disconnects them), the closed console and debug keys by hand in the packaged build, the frame-time gain of the lookup cache. The 8 ms game-thread budget of section 160 is still not shown to be met.

@@ -197,11 +197,21 @@ void URixeLoadingScreenSubsystem::SetFraming(const FRixeLoadingFraming& Value)
 	Framing.Pan = FVector2f(Keep(Value.Pan.X, -1.f, 1.f, 0.f), Keep(Value.Pan.Y, -1.f, 1.f, 0.f));
 }
 
-void URixeLoadingScreenSubsystem::SaveFraming() const
+bool URixeLoadingScreenSubsystem::SaveFraming()
 {
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(FramingPath()), true);
-	RixeSaveFile::WriteText(FramingPath(), FString::Printf(TEXT("%.3f;%.3f;%.3f;%.3f"),
+	const bool bSaved = RixeSaveFile::WriteText(FramingPath(), FString::Printf(TEXT("%.3f;%.3f;%.3f;%.3f"),
 		Framing.Veil, Framing.Zoom, Framing.Pan.X, Framing.Pan.Y));
+	if (!bSaved)
+	{
+		Status = LOCTEXT("FramingNotSaved", "Cadrage non enregistré (écriture impossible).");
+	}
+	else if (bFramingFailed)
+	{
+		Status = FText::GetEmpty();
+	}
+	bFramingFailed = !bSaved;
+	return bSaved;
 }
 
 void URixeLoadingScreenSubsystem::ChooseFile()
@@ -262,8 +272,10 @@ bool URixeLoadingScreenSubsystem::Confirm()
 	++Generation;
 	Current = Candidate;
 	Cancel();
-	SaveFraming();
-	Status = LOCTEXT("Saved", "Image enregistrée sur ce PC.");
+	if (SaveFraming())
+	{
+		Status = LOCTEXT("Saved", "Image enregistrée sur ce PC.");
+	}
 	return true;
 }
 

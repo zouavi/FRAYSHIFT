@@ -12,6 +12,7 @@
  * same text. Both are sent at login and replicated to everyone in the match. Here the id is random, new at each
  * game launch, and no nickname is sent, so a ?Name= of the travel URL is kept (otherwise the host picks a
  * default name). Other platforms are unchanged.
+ * While voice chat is off (RixeVoice.h), the player also has no push-to-talk key.
  * Set by LocalPlayerClassName in DefaultEngine.ini.
  */
 UCLASS(Transient)
@@ -22,6 +23,7 @@ class FPS_API URixeLocalPlayer : public ULocalPlayer
 public:
 	virtual FString GetNickname() const override;
 	virtual FUniqueNetIdRepl GetPreferredUniqueNetId() const override;
+	virtual void ReceivedPlayerController(APlayerController* NewController) override;
 
 private:
 	/** True when the platform's id and nickname are made from this PC (or there is no platform id). */
