@@ -4,6 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "RixeGraphicsPresets.h"
 #include "RixeMenuButtons.h"
 #include "RixePresentation.h"
 #include "Components/TextBlock.h"
@@ -14,6 +15,29 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Misc/PackageName.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMenuGraphicsRowTest, "RIXE.MenuGraphicsRow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeMenuGraphicsRowTest::RunTest(const FString& Parameters)
+{
+	UClass* MenuClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeMenu.WBP_RixeMenu_C"));
+	UGameInstance* Game = NewObject<UGameInstance>(GEngine);
+	UUserWidget* Menu = MenuClass ? CreateWidget<UUserWidget>(Game, MenuClass) : nullptr;
+	if (!TestNotNull(TEXT("the pause menu is created"), Menu))
+	{
+		return false;
+	}
+	URixeGraphicsSubsystem* Graphics = NewObject<URixeGraphicsSubsystem>(Game);
+	TestTrue(TEXT("the preset row is added"), Graphics->AddToMenu(Menu));
+	TestNotNull(TEXT("preset row"), Menu->WidgetTree->FindWidget(TEXT("RixeRowPreset")));
+	for (const TCHAR* Name : { TEXT("RowQuality"), TEXT("RowAA") })
+	{
+		const UWidget* Row = Menu->WidgetTree->FindWidget(Name);
+		TestTrue(FString::Printf(TEXT("%s of the prototype is hidden"), Name), Row && Row->GetVisibility() == ESlateVisibility::Collapsed);
+	}
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMenuButtonsTest, "RIXE.MenuButtons",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)

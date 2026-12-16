@@ -265,7 +265,8 @@ public:
 
 	/**
 	 * Replaces the prototype 4-level quality row of WBP_RixeMenu (PageGfx/RowQuality, hidden) with a "Preset" row
-	 * whose button shows the active preset and opens the graphics screen. True if the row was added.
+	 * whose button shows the active preset and opens the graphics screen. The prototype anti-aliasing row (RowAA) is
+	 * hidden too: the anti-aliasing level sets the method. True if the row was added.
 	 */
 	bool AddToMenu(UUserWidget* Menu);
 

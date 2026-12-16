@@ -114,7 +114,7 @@ FText SRixeGraphicsPanel::GroupHelp(int32 Group)
 	switch (Group)
 	{
 	case 0: return LOCTEXT("H0", "Détail des objets éloignés. Jamais sous Moyen : les adversaires lointains restent affichés.");
-	case 1: return LOCTEXT("H1", "Finesse du lissage. La méthode (TSR, TAA, FXAA) se choisit dans le menu Graphismes.");
+	case 1: return LOCTEXT("H1", "Finesse du lissage. Le niveau choisit aussi la méthode : TAA pour Bas et Moyen, TSR au-dessus.");
 	case 2: return LOCTEXT("H2", "Ombres des objets et des joueurs. Parmi les options les plus coûteuses.");
 	case 3: return LOCTEXT("H3", "Lumière qui rebondit sur les surfaces (Lumen). Très coûteux ; Bas le désactive.");
 	case 4: return LOCTEXT("H4", "Reflets sur le sol, les vitres et le métal.");
@@ -962,6 +962,11 @@ bool URixeGraphicsSubsystem::AddToMenu(UUserWidget* Menu)
 
 	// The prototype 4-level row is replaced (DECISIONS_SETTINGS_LICENSE section 3): hidden, the new row takes its place.
 	OldRow->SetVisibility(ESlateVisibility::Collapsed);
+	// So does the method row: the anti-aliasing level sets the method (SyncAntiAliasingMethod), a choice here did not hold.
+	if (UWidget* OldMethodRow = Tree.FindWidget(TEXT("RowAA")))
+	{
+		OldMethodRow->SetVisibility(ESlateVisibility::Collapsed);
+	}
 	const int32 At = Page->GetChildIndex(OldRow) + 1;
 	struct FSaved { UWidget* Widget; FMargin Padding; FSlateChildSize Size; EHorizontalAlignment H; EVerticalAlignment V; };
 	TArray<FSaved> Saved;
