@@ -30,8 +30,6 @@
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
 #include "Camera/PlayerCameraManager.h"
-#include "EnhancedInputSubsystems.h"
-#include "InputCoreTypes.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Containers/Ticker.h"
@@ -468,17 +466,19 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 	double LastLog = 0.0;
 	bool bDown = false;
 	int32 Clicks = 0;
-	TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> WeakInput;
+	// Enhanced Input's own forced-key commands (Input.+key / Input.-key): its C++ entry points are private.
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
-		[WeakGI, Duration, Start, Began, LastLog, bDown, Clicks, WeakInput](float) mutable
+		[WeakGI, Duration, Start, Began, LastLog, bDown, Clicks](float) mutable
 	{
 		UGameInstance* GI = WeakGI.Get();
 		const double Now = FPlatformTime::Seconds();
-		auto Release = [&bDown, &WeakInput]()
+		// The forced key lives on the local player, which outlives a map change: release it in the current world.
+		auto Release = [&bDown, GI]()
 		{
-			if (bDown && WeakInput.IsValid())
+			UWorld* Current = GI ? GI->GetWorld() : nullptr;
+			if (bDown && Current && GEngine)
 			{
-				WeakInput->RemoveForcedInput(EKeys::LeftMouseButton);
+				GEngine->Exec(Current, TEXT("Input.-key LeftMouseButton"));
 			}
 			bDown = false;
 		};
@@ -500,12 +500,6 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 			Began = Now;
 			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.aim: started for %.0f s"), Duration);
 		}
-		UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
-		if (Input != WeakInput.Get())
-		{
-			Release();
-			WeakInput = Input;
-		}
 		FVector Eye = FVector::ZeroVector;
 		APawn* Target = PanelOpen(GI) ? nullptr : VisibleEnemy(W, PC, Eye);
 		if (Target)
@@ -513,13 +507,13 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 			PC->SetControlRotation((Target->GetActorLocation() - Eye).Rotation());
 		}
 		// Press and release in turn: a semi-automatic weapon fires once per press.
-		if (bDown || !Target || !Input)
+		if (bDown || !Target || !GEngine)
 		{
 			Release();
 		}
 		else
 		{
-			Input->ApplyForcedInput(EKeys::LeftMouseButton, FInputActionValue(1.f));
+			GEngine->Exec(W, TEXT("Input.+key LeftMouseButton"));
 			bDown = true;
 			++Clicks;
 		}
