@@ -53,6 +53,9 @@ public:
 	/** No spaces, control or formatting characters, ':' or the chat line marker; at most 20 characters. */
 	static FString CleanPlayerName(const FString& In);
 
+	/** Comparison form of a name: lower case, full-width forms and Cyrillic or Greek look-alikes folded to Latin. */
+	static FString NameSkeleton(const FString& Name);
+
 private:
 	bool IsNameHeldByOtherPlayer(const FString& Name) const;
 	/** Server: times of the recent name changes. */
