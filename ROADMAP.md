@@ -14,7 +14,7 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 |---|---|---|
 | 0 | Repository safeguards and verified baseline | Accepted by the owner |
 | 1 | First playable Windows loop: one pilot map, one simple mode, bots | Accepted by the owner |
-| 2 | Pilot map, combat authority, bots and direct networking | **Active.** See the [seven criteria and their evidence](SUIVI_PHASES_RIXE.md#3-état-des-phases). Game-thread target not met yet after the 16 December changes (SUIVI 170, #251); bot movement, the intermittent Depot client exit (#296) and tests across physical PCs remain. |
+| 2 | Pilot map, combat authority, bots and direct networking | **Active.** See the [seven criteria and their evidence](SUIVI_PHASES_RIXE.md#3-état-des-phases). Game-thread target not met yet after the 16 December changes (SUIVI 170, #251); bot movement, the intermittent early client exit on Arena and Depot (#296) and tests across physical PCs remain. |
 | 3 | Local identity, friends and manual connection codes | One-PC checks and EOS removal recorded. Privacy and cross-network checks remain open. |
 | 4 | Player and community hosting | Listen host, moderation, [server target and guide](docs/DEDICATED_SERVER.md). No tested dedicated executable. |
 | 5 | Local progression, backup and recovery | Versioned saves, encrypted export and XP in source. Finished-match and win XP checked in packaged matches (SUIVI 171); kill XP from real shots, the level screen and second-PC restore remain open. |
@@ -28,7 +28,7 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 ## Current priority
 
 1. Compare game-thread cost and frame pacing against the [provisional budgets](docs/PHASE2_BENCHMARK.md) on Arena. Check Depot for regressions before carrying a change into a release.
-2. Check bot movement from the host and client viewpoints and investigate the intermittent Depot client exit. Preserve the logs for each run.
+2. Check bot movement from the host and client viewpoints and investigate the intermittent early client exit (seen on Arena and Depot, already in test.8; SUIVI 165 and 169). Preserve the logs for each run.
 3. Exercise direct connections, match restart, disconnection and reconnection on [separate physical PCs and networks](docs/TWO_PC_TEST.md). Keep the limitations of each hosting path visible.
 
 Community protection is local (mute/block) and server-specific. There is no publisher-wide report feed or global ban service in the approved model. Community server operators control their own moderation.
