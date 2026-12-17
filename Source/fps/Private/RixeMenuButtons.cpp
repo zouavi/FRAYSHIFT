@@ -11,6 +11,8 @@
 #include "GameFramework/Pawn.h"
 #include "Styling/CoreStyle.h"
 #include "Kismet/GameplayStatics.h"
+#include "GameMapsSettings.h"
+#include "Misc/PackageName.h"
 #include "RixeAudio.h"
 #include "RixePresentation.h"
 #include "RixeTeamColours.h"
@@ -37,6 +39,20 @@
 
 namespace RixeMenuButtons
 {
+	// Use the controller's usual input and cursor handling, then select the same tab as a click.
+	static void OpenHome(UGameInstance& Game, const TWeakObjectPtr<UUserWidget>& LobbyMenu)
+	{
+		APlayerController* PC = Game.GetFirstLocalPlayerController();
+		UFunction* Open = PC ? PC->FindFunction(TEXT("OpenRixeMenu")) : nullptr;
+		if (!Open || Open->NumParms != 0) return;
+		PC->ProcessEvent(Open, nullptr);
+		UUserWidget* Menu = LobbyMenu.Get();
+		if (UButton* Play = Menu ? Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabPlay"))) : nullptr)
+		{
+			Play->OnClicked.Broadcast();
+		}
+	}
+
 	/** The two maps of PC 1.0, in the order of the buttons. Both are in MapsToCook (DefaultGame.ini). */
 	static const FString HostMaps[] = {
 		TEXT("/Game/Variant_Shooter/Lvl_ArenaShooter"),
@@ -99,8 +115,18 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	if (!IsRunningDedicatedServer() && !IsRunningCommandlet())
 	{
-		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this](float)
+		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this, LastWorld = TWeakObjectPtr<UWorld>()](float) mutable
 		{
+			// Open once per home world, including a return from a hosted match.
+			UWorld* World = GetGameInstance()->GetWorld();
+			if (World && World != LastWorld.Get() && World->HasBegunPlay())
+			{
+				LastWorld = World;
+				if (World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("RixeHome")))
+				{
+					RixeMenuButtons::OpenHome(*GetGameInstance(), LobbyMenu);
+				}
+			}
 			ApplyModels();
 			if (const UUserWidget* Menu = LobbyMenu.Get();
 				Menu && Menu->IsInViewport() && Menu->IsVisible() && ++LobbyTicks >= 10)
@@ -263,6 +289,18 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		Colours->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenColours);
 		RixeMenuButtons::Append(GraphicsPage, ColourRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
 	}
+	// The Blueprint's QuitGame action is only appropriate outside a network match.
+	if (Menu->GetWorld()->GetNetMode() != NM_Standalone)
+	{
+		UButton* Quit = Cast<UButton>(Tree.FindWidget(TEXT("BtnQuit")));
+		UTextBlock* Caption = Cast<UTextBlock>(Tree.FindWidget(TEXT("BtnQuit_Txt")));
+		if (Quit && Caption)
+		{
+			Quit->OnClicked.Clear();
+			Quit->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::LeaveMatch);
+			Caption->SetText(LOCTEXT("LeaveMatch", "QUITTER LA PARTIE"));
+		}
+	}
 	// The Blueprint keeps ownership of host / join. This strip reflects the current session.
 	auto* Summary = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LobbySummary"));
 	Summary->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
@@ -337,10 +375,18 @@ void URixeMenuButtonsSubsystem::ChooseDepot()
 	ChooseMap(1);
 }
 
+void URixeMenuButtonsSubsystem::LeaveMatch()
+{
+	// Absolute travel drops the listen option and tears down the old net driver.
+	const FString Home = FPackageName::ObjectPathToPackageName(UGameMapsSettings::GetGameDefaultMap());
+	UGameplayStatics::OpenLevel(GetGameInstance(), FName(*Home), true, TEXT("RixeHome"));
+}
+
 void URixeMenuButtonsSubsystem::ChooseMap(int32 Index)
 {
 	HostMapIndex = Index;
 	ShowChosenMap();
+	UpdateLobby();
 }
 
 void URixeMenuButtonsSubsystem::ShowChosenMap()
@@ -553,7 +599,8 @@ void URixeMenuButtonsSubsystem::UpdateLobby()
 		for (const APlayerState* PS : GS->PlayerArray)
 			if (IsValid(PS) && !PS->IsABot()) Players.Add(PS->GetPlayerName().Left(15));
 	}
-	const FString Map = World->GetMapName();
+	const bool bHome = World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"));
+	const FString Map = bHome ? GetHostMap() : World->GetMapName();
 	const TCHAR* Place = Map.EndsWith(TEXT("Lvl_RixeDepot")) ? TEXT("DÉPÔT") :
 		Map.EndsWith(TEXT("Lvl_RixeRange")) ? TEXT("STAND DE TIR") : TEXT("ARÈNE");
 	const TCHAR* Mode = World->GetNetMode()==NM_Standalone ? TEXT("LOCAL") :

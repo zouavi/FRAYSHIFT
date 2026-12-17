@@ -44,6 +44,9 @@ private:
 	void OpenFriends();
 
 	UFUNCTION()
+	void LeaveMatch();
+
+	UFUNCTION()
 	void OpenPrivateMatch();
 
 	UFUNCTION()
