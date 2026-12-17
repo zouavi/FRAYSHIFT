@@ -3107,3 +3107,11 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - Development build only: the installed engine has no Test configuration, so the figures include development overhead. Host only, one PC.
 
 **Not run:** a newly cooked package reading the setting from the ini (it was measured from the console; the automation test only checks the editor reads it), a host and client match with the setting at 0, two machines or Internet.
+
+## 171. Phase 5 — XP after real packaged matches (17 December 2026, #255)
+
+**Procedure:** `Tools/match_rules_test.py --build D:/RIXE_Builds/pub-c01a10d/Windows --case score --score-limit 10 --tag xp255` (published test.9 package, `c01a10d`, UE 5.8.4, one PC, loopback host with bots plus one idle client, `-nullrhi`). Test PASSED (red 10, blue 9, all five checks true). The idle client's `Saved/RixeLocal/Career.txt` was rewritten by this run (timestamp).
+
+**Result:** the file holds `matches_played 60, wins 25, losses 33, draws 2, kills 0, deaths 5, xp 7250`. This is the sum of this run and earlier test runs in the same folder. It matches the approved values exactly: 60 x 100 + 25 x 50 + 0 x 10 = 7250, so the level would be 1 + 7250 / 1000 = 8. Finished-match and win XP therefore work in packaged matches, with the career saved on the client.
+
+**Not verified:** the XP of one run alone (the file is cumulative); kill XP from real shots (the client was idle; kills were only checked in the editor with a hand-set counter, section 164); the level shown on the "Mes données" screen; two machines. #255 stays open for kill XP and the level display.
