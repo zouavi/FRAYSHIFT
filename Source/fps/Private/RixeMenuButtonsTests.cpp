@@ -11,6 +11,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/WidgetSwitcher.h"
 #include "Components/VerticalBox.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -147,6 +148,28 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the Depot map exists"), FPackageName::DoesPackageExist(Buttons->GetHostMap()));
 	Arena->OnClicked.Broadcast();
 	TestTrue(TEXT("back to Arena"), Buttons->GetHostMap().EndsWith(TEXT("Lvl_ArenaShooter")));
+	TestNull(TEXT("pause keeps its normal tabs"), Menu->WidgetTree->FindWidget(TEXT("TabSettings")));
+	Buttons->AddHomeNavigation();
+	Buttons->AddHomeNavigation();
+	auto* Pages = Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages")));
+	if (!TestNotNull(TEXT("menu page switcher"), Pages)) return false;
+	TestEqual(TEXT("one shared career page"), Pages->GetNumWidgets(), 7);
+	for (const TCHAR* Name : { TEXT("TabSettings"), TEXT("TabProfile"), TEXT("TabStats") })
+	{
+		auto* Tab = Cast<UButton>(Menu->WidgetTree->FindWidget(Name));
+		if (!TestTrue(Name, Tab && Tab->OnClicked.IsBound())) return false;
+	}
+	CastChecked<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabSettings")))->OnClicked.Broadcast();
+	TestTrue(TEXT("settings exposes graphics"), Menu->WidgetTree->FindWidget(TEXT("TabGfx"))->GetVisibility() == ESlateVisibility::Visible);
+	TestTrue(TEXT("home tabs hidden in settings"), Menu->WidgetTree->FindWidget(TEXT("TabProfile"))->GetVisibility() == ESlateVisibility::Collapsed);
+	CastChecked<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabPlay")))->OnClicked.Broadcast();
+	TestTrue(TEXT("back to profile"), Menu->WidgetTree->FindWidget(TEXT("TabProfile"))->GetVisibility() == ESlateVisibility::Visible);
+	TestTrue(TEXT("graphics hidden on home"), Menu->WidgetTree->FindWidget(TEXT("TabGfx"))->GetVisibility() == ESlateVisibility::Collapsed);
+	for (const TCHAR* Name : { TEXT("TabProfile"), TEXT("TabStats") })
+	{
+		CastChecked<UButton>(Menu->WidgetTree->FindWidget(Name))->OnClicked.Broadcast();
+		TestEqual(TEXT("career tab opens its page"), Pages->GetActiveWidget(), Menu->WidgetTree->FindWidget(TEXT("PageCareer")));
+	}
 	return true;
 }
 

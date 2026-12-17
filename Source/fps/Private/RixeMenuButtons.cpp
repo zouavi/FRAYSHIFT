@@ -11,7 +11,12 @@
 #include "GameFramework/Pawn.h"
 #include "Styling/CoreStyle.h"
 #include "Kismet/GameplayStatics.h"
+#include "GameMapsSettings.h"
+#include "Misc/PackageName.h"
 #include "RixeAudio.h"
+#include "Components/EditableTextBox.h"
+#include "Components/WidgetSwitcher.h"
+#include "RixeCareerStats.h"
 #include "RixePresentation.h"
 #include "RixeTeamColours.h"
 #include "RixeCrosshair.h"
@@ -37,6 +42,20 @@
 
 namespace RixeMenuButtons
 {
+	// Use the controller's usual input and cursor handling, then select the same tab as a click.
+	static void OpenHome(UGameInstance& Game, const TWeakObjectPtr<UUserWidget>& LobbyMenu)
+	{
+		APlayerController* PC = Game.GetFirstLocalPlayerController();
+		UFunction* Open = PC ? PC->FindFunction(TEXT("OpenRixeMenu")) : nullptr;
+		if (!Open || Open->NumParms != 0) return;
+		PC->ProcessEvent(Open, nullptr);
+		UUserWidget* Menu = LobbyMenu.Get();
+		if (UButton* Play = Menu ? Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabPlay"))) : nullptr)
+		{
+			Play->OnClicked.Broadcast();
+		}
+	}
+
 	/** The two maps of PC 1.0, in the order of the buttons. Both are in MapsToCook (DefaultGame.ini). */
 	static const FString HostMaps[] = {
 		TEXT("/Game/Variant_Shooter/Lvl_ArenaShooter"),
@@ -99,8 +118,28 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	if (!IsRunningDedicatedServer() && !IsRunningCommandlet())
 	{
-		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this](float)
+		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this, LastWorld = TWeakObjectPtr<UWorld>(), bPausedHome = false](float) mutable
 		{
+			// Open once per home world, including a return from a hosted match.
+			UWorld* World = GetGameInstance()->GetWorld();
+			if (World && World != LastWorld.Get() && World->HasBegunPlay())
+			{
+				LastWorld = World;
+				bPausedHome = false;
+				if (World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("RixeHome")))
+				{
+					RixeMenuButtons::OpenHome(*GetGameInstance(), LobbyMenu);
+					// The start screen uses the arena as its backdrop. Keep bots and the match clock idle.
+					if (LobbyMenu.IsValid() && LobbyMenu->IsInViewport() && !World->IsPaused())
+						bPausedHome = UGameplayStatics::SetGamePaused(World, true);
+				}
+			}
+			if (bPausedHome && World && World == LastWorld.Get() &&
+				(!LobbyMenu.IsValid() || !LobbyMenu->IsInViewport() || !LobbyMenu->IsVisible()))
+			{
+				UGameplayStatics::SetGamePaused(World, false);
+				bPausedHome = false;
+			}
 			ApplyModels();
 			if (const UUserWidget* Menu = LobbyMenu.Get();
 				Menu && Menu->IsInViewport() && Menu->IsVisible() && ++LobbyTicks >= 10)
@@ -263,6 +302,19 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		Colours->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenColours);
 		RixeMenuButtons::Append(GraphicsPage, ColourRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
 	}
+	// The Blueprint's QuitGame action is only appropriate outside a network match.
+	const UWorld* MenuWorld = Menu->GetWorld();
+	if (MenuWorld && MenuWorld->GetNetMode() != NM_Standalone)
+	{
+		UButton* Quit = Cast<UButton>(Tree.FindWidget(TEXT("BtnQuit")));
+		UTextBlock* Caption = Cast<UTextBlock>(Tree.FindWidget(TEXT("BtnQuit_Txt")));
+		if (Quit && Caption)
+		{
+			Quit->OnClicked.Clear();
+			Quit->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::LeaveMatch);
+			Caption->SetText(LOCTEXT("LeaveMatch", "QUITTER LA PARTIE"));
+		}
+	}
 	// The Blueprint keeps ownership of host / join. This strip reflects the current session.
 	auto* Summary = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LobbySummary"));
 	Summary->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
@@ -274,6 +326,10 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	Strip->SetContent(Summary);
 	Page->AddChildToVerticalBox(Strip)->SetPadding(FMargin(0,12,0,0));
 	LobbyMenu = Menu;
+	if (MenuWorld && MenuWorld->GetNetMode() == NM_Standalone && MenuWorld->URL.HasOption(TEXT("RixeHome")))
+	{
+		AddHomeNavigation();
+	}
 	LobbySummary = Summary;
 	UpdateLobby();
 	// The menu fills its key list again on a reset, before this handler: the Blueprint's own comes first.
@@ -315,6 +371,184 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	return true;
 }
 
+void URixeMenuButtonsSubsystem::AddHomeNavigation()
+{
+	UUserWidget* Menu = LobbyMenu.Get();
+	if (!Menu) return;
+	UWidgetTree& Tree = *Menu->WidgetTree;
+	auto* Bar = Cast<UHorizontalBox>(Tree.FindWidget(TEXT("TabBar")));
+	auto* Pages = Cast<UWidgetSwitcher>(Tree.FindWidget(TEXT("Pages")));
+	auto* Play = Cast<UButton>(Tree.FindWidget(TEXT("TabPlay")));
+	auto* Arsenal = Cast<UButton>(Tree.FindWidget(TEXT("TabArsenal")));
+	auto* Label = Arsenal ? Cast<UTextBlock>(Arsenal->GetContent()) : nullptr;
+	if (!Bar || !Pages || !Play || !Label || Tree.FindWidget(TEXT("TabSettings"))) return;
+
+	if (auto* Hint = Cast<UTextBlock>(Tree.FindWidget(TEXT("Hint"))))
+		Hint->SetText(LOCTEXT("HomeHint", "ACCUEIL"));
+	if (auto* Resume = Cast<UTextBlock>(Tree.FindWidget(TEXT("BtnResume_Txt"))))
+		Resume->SetText(LOCTEXT("Training", "JOUER EN LOCAL"));
+	Label->SetText(LOCTEXT("Classes", "CLASSES"));
+	auto AddTab = [&](FName Name, const FText& Text)
+	{
+		return RixeMenuButtons::MakeButton(Tree, *Bar, Name, Text, *Arsenal, *Label);
+	};
+	auto* Settings = AddTab(TEXT("TabSettings"), LOCTEXT("Settings", "PARAMÈTRES"));
+	auto* Profile = AddTab(TEXT("TabProfile"), LOCTEXT("Profile", "PROFIL"));
+	auto* Stats = AddTab(TEXT("TabStats"), LOCTEXT("Stats", "STATISTIQUES"));
+	Pages->AddChild(Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PageCareer")));
+	Play->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ShowHomeTabs);
+	Arsenal->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ShowHomeTabs);
+	Settings->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ShowSettings);
+	Profile->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ShowProfile);
+	Stats->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ShowStatistics);
+	ShowHomeTabs();
+}
+
+void URixeMenuButtonsSubsystem::ShowSettings()
+{
+	if (UUserWidget* Menu = LobbyMenu.Get())
+	{
+		SetSettingsTabs(true);
+		if (auto* Graphics = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabGfx"))))
+		{
+			Graphics->OnClicked.Broadcast();
+		}
+	}
+}
+
+void URixeMenuButtonsSubsystem::ShowHomeTabs()
+{
+	SetSettingsTabs(false);
+	if (UUserWidget* Menu = LobbyMenu.Get())
+	{
+		auto& Tree = *Menu->WidgetTree;
+		const FLinearColor Idle = CastChecked<UButton>(Tree.FindWidget(TEXT("TabSettings")))->GetBackgroundColor();
+		for (const TCHAR* Name : { TEXT("TabProfile"), TEXT("TabStats") })
+			CastChecked<UButton>(Tree.FindWidget(Name))->SetBackgroundColor(Idle);
+	}
+}
+
+void URixeMenuButtonsSubsystem::SetSettingsTabs(bool bSettings)
+{
+	UUserWidget* Menu = LobbyMenu.Get();
+	if (!Menu) return;
+	UWidgetTree& Tree = *Menu->WidgetTree;
+	for (const TCHAR* Name : { TEXT("TabCtl"), TEXT("TabKeys"), TEXT("TabGfx"), TEXT("TabAudio") })
+	{
+		if (auto* Tab = Tree.FindWidget(Name))
+			Tab->SetVisibility(bSettings ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+	for (const TCHAR* Name : { TEXT("TabArsenal"), TEXT("TabSettings"), TEXT("TabProfile"), TEXT("TabStats") })
+	{
+		if (auto* Tab = Tree.FindWidget(Name))
+			Tab->SetVisibility(bSettings ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
+	if (auto* Play = Cast<UButton>(Tree.FindWidget(TEXT("TabPlay"))))
+	{
+		if (auto* Label = Cast<UTextBlock>(Play->GetContent()))
+			Label->SetText(bSettings ? LOCTEXT("BackHome", "‹ ACCUEIL") : LOCTEXT("Play", "JOUER"));
+	}
+}
+
+void URixeMenuButtonsSubsystem::ShowProfile()
+{
+	ShowCareer(false);
+}
+
+void URixeMenuButtonsSubsystem::ShowStatistics()
+{
+	ShowCareer(true);
+}
+
+void URixeMenuButtonsSubsystem::ShowCareer(bool bStats)
+{
+	UUserWidget* Menu = LobbyMenu.Get();
+	if (!Menu) return;
+	UWidgetTree& Tree = *Menu->WidgetTree;
+	auto* Pages = Cast<UWidgetSwitcher>(Tree.FindWidget(TEXT("Pages")));
+	auto* Page = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageCareer")));
+	if (!Pages || !Page) return;
+
+	// Transfer the Blueprint selection colour to the active career tab.
+	const auto Idle = CastChecked<UButton>(Tree.FindWidget(TEXT("TabSettings")))->GetBackgroundColor();
+	auto Active = Idle;
+	for (const TCHAR* Name : { TEXT("TabPlay"), TEXT("TabArsenal"), TEXT("TabProfile"), TEXT("TabStats") })
+	{
+		auto* Tab = CastChecked<UButton>(Tree.FindWidget(Name));
+		if (Tab->GetBackgroundColor() != Idle) Active = Tab->GetBackgroundColor();
+		Tab->SetBackgroundColor(Idle);
+	}
+	CastChecked<UButton>(Tree.FindWidget(bStats ? TEXT("TabStats") : TEXT("TabProfile")))->SetBackgroundColor(Active);
+	Pages->SetActiveWidget(Page);
+	Page->ClearChildren();
+	auto AddLine = [&](const FString& Text, bool bHeading = false)
+	{
+		auto* Line = Tree.ConstructWidget<UTextBlock>();
+		Line->SetText(FText::FromString(Text));
+		Line->SetFont(FCoreStyle::GetDefaultFontStyle(bHeading ? "Bold" : "Regular", bHeading ? 20 : 17));
+		Line->SetColorAndOpacity(bHeading ? RixePresentation::Signal : FLinearColor::White);
+		Page->AddChildToVerticalBox(Line)->SetPadding(FMargin(0, 8));
+		return Line;
+	};
+	auto* Profile = GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>();
+	AddLine(bStats ? TEXT("STATISTIQUES LOCALES") : TEXT("PROFIL LOCAL"), true);
+	if (!Profile)
+	{
+		AddLine(TEXT("Profil indisponible."));
+		return;
+	}
+
+	using namespace RixeCareerCounters;
+	if (bStats)
+	{
+		const int64 Played = Profile->GetCounter(MatchesPlayed);
+		const int64 Won = Profile->GetCounter(Wins);
+		const int64 Eliminations = Profile->GetCounter(Kills);
+		const int64 Fallen = Profile->GetCounter(Deaths);
+		AddLine(FString::Printf(TEXT("Parties terminées    %lld"), Played));
+		AddLine(FString::Printf(TEXT("Victoires    %lld       Défaites    %lld       Nuls    %lld"),
+			Won, Profile->GetCounter(Losses), Profile->GetCounter(Draws)));
+		AddLine(Played > 0 ? FString::Printf(TEXT("Taux de victoire    %.1f %%"), 100.0 * Won / Played)
+			: FString(TEXT("Taux de victoire    —")));
+		AddLine(FString::Printf(TEXT("Éliminations    %lld       Morts    %lld"), Eliminations, Fallen));
+		AddLine(Fallen > 0 ? FString::Printf(TEXT("Ratio É/M    %.2f"), double(Eliminations) / Fallen)
+			: FString(TEXT("Ratio É/M    —")));
+		return;
+	}
+
+	const int64 Total = Profile->GetCounter(Xp);
+	AddLine(FString::Printf(TEXT("Niveau %lld       %lld XP au total"), Level(Total), Total));
+	AddLine(FString::Printf(TEXT("%lld XP avant le niveau suivant"), XpPerLevel - Total % XpPerLevel));
+	AddLine(TEXT("Pseudonyme du code ami"));
+	auto* Row = Tree.ConstructWidget<UHorizontalBox>();
+	Page->AddChildToVerticalBox(Row)->SetPadding(FMargin(0, 8));
+	auto* Input = Tree.ConstructWidget<UEditableTextBox>();
+	Input->SetText(FText::FromString(Profile->GetPseudonym()));
+	if (auto* LikeName = Cast<UEditableTextBox>(Tree.FindWidget(TEXT("EdtName"))))
+		Input->SetWidgetStyle(LikeName->GetWidgetStyle());
+	Input->SetHintText(LOCTEXT("NameHint", "Ton pseudonyme"));
+	Input->SetMinDesiredWidth(280);
+	Row->AddChildToHorizontalBox(Input)->SetPadding(FMargin(0, 0, 8, 0));
+	auto* Like = CastChecked<UButton>(Tree.FindWidget(TEXT("BtnJoin")));
+	auto* Save = RixeMenuButtons::MakeButton(Tree, *Row, NAME_None, LOCTEXT("SaveName", "Enregistrer"),
+		*Like, *CastChecked<UTextBlock>(Tree.FindWidget(TEXT("BtnJoin_Txt"))));
+	Save->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::SaveName);
+	NameInput = Input;
+	NameStatus = AddLine(TEXT(""));
+	NameStatus->SetAutoWrapText(true);
+}
+
+void URixeMenuButtonsSubsystem::SaveName()
+{
+	auto* Profile = GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>();
+	if (!Profile || !NameInput.IsValid() || !NameStatus.IsValid()) return;
+	FString Note;
+	if (Profile->SetPseudonym(NameInput->GetText().ToString(), Note))
+		NameInput->SetText(FText::FromString(Profile->GetPseudonym()));
+	NameStatus->SetText(FText::FromString(Note));
+}
+
+
 const FString& URixeMenuButtonsSubsystem::GetHostMap() const
 {
 	return RixeMenuButtons::HostMaps[HostMapIndex];
@@ -337,10 +571,18 @@ void URixeMenuButtonsSubsystem::ChooseDepot()
 	ChooseMap(1);
 }
 
+void URixeMenuButtonsSubsystem::LeaveMatch()
+{
+	// Absolute travel drops the listen option and tears down the old net driver.
+	const FString Home = FPackageName::ObjectPathToPackageName(UGameMapsSettings::GetGameDefaultMap());
+	UGameplayStatics::OpenLevel(GetGameInstance(), FName(*Home), true, TEXT("RixeHome"));
+}
+
 void URixeMenuButtonsSubsystem::ChooseMap(int32 Index)
 {
 	HostMapIndex = Index;
 	ShowChosenMap();
+	UpdateLobby();
 }
 
 void URixeMenuButtonsSubsystem::ShowChosenMap()
@@ -553,7 +795,8 @@ void URixeMenuButtonsSubsystem::UpdateLobby()
 		for (const APlayerState* PS : GS->PlayerArray)
 			if (IsValid(PS) && !PS->IsABot()) Players.Add(PS->GetPlayerName().Left(15));
 	}
-	const FString Map = World->GetMapName();
+	const bool bHome = World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"));
+	const FString Map = bHome ? GetHostMap() : World->GetMapName();
 	const TCHAR* Place = Map.EndsWith(TEXT("Lvl_RixeDepot")) ? TEXT("DÉPÔT") :
 		Map.EndsWith(TEXT("Lvl_RixeRange")) ? TEXT("STAND DE TIR") : TEXT("ARÈNE");
 	const TCHAR* Mode = World->GetNetMode()==NM_Standalone ? TEXT("LOCAL") :

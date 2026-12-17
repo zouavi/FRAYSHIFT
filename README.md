@@ -68,19 +68,21 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 ## État du développement
 
-**État vérifié le 12 décembre 2026.** Ce tableau décrit le projet sur la branche principale, qui peut avoir avancé depuis la build de test proposée au téléchargement.
+**Branche principale au 17 décembre 2026** (`3bfd334`). Depuis la [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), le jeu ouvre l’accueil au démarrage et au retour d’une partie réseau. L’arène est en pause pendant l’accueil. Classes donne accès à l’arsenal, Paramètres regroupe les réglages, Profil et Statistiques affichent les données locales. Cet accueil a été testé sur un seul PC. La test.9 téléchargeable démarre toujours dans l’arène.
 
 | Phase | Objectif | État |
 |---|---|---|
 | 0 | Sécurisation du dépôt et état de référence vérifié | Validée |
 | 1 | Première boucle FPS jouable sous Windows | Validée |
-| 2 | Combat, autorité serveur et fondations réseau | En cours, non validée |
+| 2 | Combat, autorité serveur et fondations réseau | En cours, non validée. Le thread de jeu dépasse son budget sur les deux cartes ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)). Le test sur deux PC reste à faire ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). |
 | 3 | Profil local, codes amis, invitations manuelles et connexion sans service central | Profil local, écran des amis, code de connexion temporaire et boutons du menu pause ajoutés (PR #182, #187, #195 à #198) et vérifiés sur un seul PC ; non validé  ; code EOS retiré |
 | 4 | Hôtes joueurs et serveurs dédiés gérés par les communautés | Non validé ; cible serveur dédiée et [guide opérateur](docs/DEDICATED_SERVER.md) ajoutés (PR #208), mode serveur dédié essayé dans l'éditeur sur un seul PC ; aucun exécutable serveur (il faut un moteur compilé depuis les sources) |
-| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Infrastructure seulement, non validée : export/import chiffré, dossier de sauvegarde, sauvegarde de carrière versionnée, réinitialisation locale complète (PR #190 à #194) ; le jeu alimente la carrière (parties, victoires, éliminations, morts ; PR #203 et #207), non vérifié en partie réelle ; aucune restauration testée sur un second PC |
-| 6 à 9 | Qualité, version PC complète, Steam Deck et consoles | Non commencées |
+| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Non validée. Sauvegardes versionnées, export et import chiffrés, réinitialisation locale. Sur un PC, le cumul de la test.9 confirme l’XP de fin de partie et de victoire (suivi §171). Restent à vérifier l’XP des éliminations par tir, le niveau affiché et la restauration sur un second PC. |
+| 6 | Qualité, performances et préparation de l’alpha | Audit en lecture seule et premiers correctifs des accès privés (suivi §§172 et 174). Version Shipping lancée sur le PC de développement uniquement (§173). |
+| 7 | Version PC complète | Périmètre approuvé le 12 décembre, intégration et validation à terminer |
+| 8 et 9 | Steam Deck et consoles | Non commencées |
 
-**Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. Depuis le 6 décembre 2026, le profil local, l'écran des amis, le code de connexion temporaire, l'export/import chiffré, le dossier de sauvegarde, la sauvegarde de carrière et la réinitialisation locale complète ont été ajoutés et contrôlés par des tests automatisés et des essais locaux sur un seul PC (preuves et limites : entrées 80 à 92 et 95 du [suivi](SUIVI_PHASES_RIXE.md)). Les connexions entre deux machines, la restauration sur un autre appareil, et les règles de progression en vraie partie ne sont pas vérifiés. L'ancien code EOS est retiré du code source.
+**Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. Depuis le 6 décembre 2026, le profil local, l'écran des amis, le code de connexion temporaire, l'export/import chiffré, le dossier de sauvegarde, la sauvegarde de carrière et la réinitialisation locale complète ont été ajoutés et contrôlés par des tests automatisés et des essais locaux sur un seul PC (preuves et limites : entrées 80 à 92 et 95 du [suivi](SUIVI_PHASES_RIXE.md)). L'ancien code EOS est retiré du code source.
 
 **Ajouts depuis la build test.2, inclus dans la build test.3** (vérifiés sur un seul PC) : rapport de bogue local (PR #248), XP et niveaux (PR #267), modération graduée (PR #268), sons au choix (PR #269), réglages graphiques sur une page (PR #270 et #272), choix de la carte (PR #274), réticule (PR #275), image d'écran de chargement (PR #276). Détails et limites : [suivi](SUIVI_PHASES_RIXE.md).
 

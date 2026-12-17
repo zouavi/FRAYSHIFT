@@ -1,6 +1,6 @@
 # FRAYSHIFT — development roadmap
 
-**Last checked on 17 December 2026 at `2fab8a8`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md).
+**Last checked on 17 December 2026 at `3bfd334`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md).
 
 FRAYSHIFT is a free team-based arena FPS. All official content and updates are free. The approved online direction is local-first and service-free: no publisher-operated player accounts, game servers, matchmaking, relays, cloud saves, player databases or telemetry. Players and communities operate any servers they choose to use. See [DECISIONS_ZERO_DATA_2026-12-06.md](DECISIONS_ZERO_DATA_2026-12-06.md).
 
@@ -18,8 +18,8 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 | 3 | Local identity, friends and manual connection codes | One-PC checks and EOS removal recorded. Privacy and cross-network checks remain open. |
 | 4 | Player and community hosting | Listen host, moderation, [server target and guide](docs/DEDICATED_SERVER.md). No tested dedicated executable. |
 | 5 | Local progression, backup and recovery | Versioned saves, encrypted export and XP in source. Finished-match and win XP checked in packaged matches (SUIVI 171); kill XP from real shots, the level screen and second-PC restore remain open. |
-| 6 | Quality, performance and alpha preparation | Development measurements available. Shipping on a clean system and hardware coverage remain open. |
-| 7 | Complete Windows version | [Scope approved](DECISIONS_PC_SCOPE_2026-12-12.md). Integration, testing and formal acceptance remain open. |
+| 6 | Quality, performance and alpha preparation | Development measurements available. Shipping started on the development PC (SUIVI 173). Shipping on a clean system and hardware coverage remain open. |
+| 7 | Complete Windows version | [Scope approved](DECISIONS_PC_SCOPE_2026-12-12.md). The [home menu](https://github.com/zouavi/FRAYSHIFT/pull/335) is in main and was checked on one PC. Integration, testing and formal acceptance remain open. |
 | 8 | Steam Deck compatibility | After formal Windows acceptance. |
 | 9 | Console ports | After phases 7 and 8, subject to separate approvals. |
 
@@ -29,17 +29,17 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 
 1. Compare game-thread cost and frame pacing against the [provisional budgets](docs/PHASE2_BENCHMARK.md) on Arena. Check Depot for regressions before carrying a change into a release.
 2. Check bot movement from the host and client viewpoints and investigate the intermittent early client exit (seen on Arena and Depot, already in test.8; SUIVI 165 and 169). Preserve the logs for each run.
-3. Exercise direct connections, match restart, disconnection and reconnection on [separate physical PCs and networks](docs/TWO_PC_TEST.md). Keep the limitations of each hosting path visible.
+3. Run [#250](https://github.com/zouavi/FRAYSHIFT/issues/250) on [two physical PCs](docs/TWO_PC_TEST.md), using separate networks for test B. Join by code, finish a match, restart, disconnect, reconnect and record the results in SUIVI. Keep the limitations of each hosting path visible.
 
 Community protection is local (mute/block) and server-specific. There is no publisher-wide report feed or global ban service in the approved model. Community server operators control their own moderation.
 
 Everything else in `spec/` remains subject to the 6 December 2026 decision wherever an older requirement conflicts with the service-free architecture. An approved feature is not considered implemented until its acceptance criteria are demonstrated.
 
-## Idea for later: side tools in Rust
+## Standalone tools in Rust
 
-Owner idea of 16 December 2026, to look at only after the first playable version. It is not an approved feature, has no date and changes no priority above. The owner picks the first tool before any work starts.
+The [rixe-integrity diagnostic](Tools/RixeIntegrity/README.md) already builds and verifies manifests in read-only mode (#332). Repair, updates and the other proposals of 16 December still require owner approval and have no scheduled date.
 
-Rust would be used only for standalone programs next to the game. Gameplay, bots, match networking and replays stay in Unreal C++. Candidates, in suggested order:
+Rust is used here only for standalone programs next to the game. Gameplay, bots, match networking and replays stay in Unreal C++. Proposals for later, in suggested order:
 
 1. Repair and update the game: check the files, replace only the damaged ones, download only what changed (spec 44.1 and 66).
 2. Help a community install, configure and restart its own server (spec 12, phase 4), once the dedicated server is ready.
