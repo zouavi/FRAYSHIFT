@@ -49,7 +49,16 @@ def layout():
     box("Hall_Floor", 0, -650, 6400, 3100, 80, "salt", -80)
     box("Quay_Floor", 0, 1550, 6400, 1300, 80, "wet", -80)
     box("Gallery_Back", 0, -2220, 6480, 40, 1050, "iron")
-    box("Quay_Parapet", 0, 2220, 6480, 40, 340, "salt")
+    box("Quay_Parapet", 0, 2220, 6480, 40, 125, "salt")
+    box("Atlantic_Surface", 0, 52500, 160000, 100500, 40, "wet", -240)
+    box("Quay_Stop", 0, 2230, 6480, 30, 900, "salt", 125)
+    box("Quay_Cap", 0, 2196, 6400, 8, 12, "brass", 110)
+    for z in (25, 52, 76):
+        box("Quay_Tide", 0, 2199, 6400, 2, 4, "wet", z)
+    for side in (-1, 1):
+        box("Lock_Gate", side*780, 2390, 1100, 100, 540, "teal", -185, yaw=side*13)
+        box("Lock_Tower", side*1400, 2560, 240, 350, 850, "salt", -250)
+        box("Lock_Cap", side*1400, 2560, 270, 380, 35, "iron", 600)
     box("Hall_SeaWall", 0, 900, 3300, 80, 670, "salt")
     box("Gallery_Deck", 0, -1850, 1800, 700, 300, "iron")
     box("Gallery_Bridge", 0, -1240, 1200, 520, 300, "iron")
@@ -75,6 +84,18 @@ def layout():
     box("Turbine_Casing", 0, 0, 690, 690, 480, "teal", 120, mesh=CYLINDER)
     box("Turbine_Crown", 0, 0, 740, 740, 45, "brass", 600, mesh=CYLINDER)
     box("Turbine_Axle", 0, 0, 270, 270, 455, "iron", 645, mesh=CYLINDER)
+    for z in (135, 495):
+        box("Turbine_Band", 0, 0, 715, 715, 24, "iron", z, mesh=CYLINDER)
+    for i in range(16):
+        a = i*math.pi/8
+        box("Turbine_Rib", 349*math.cos(a), 349*math.sin(a), 32, 26, 336,
+            "teal", 159, yaw=math.degrees(a))
+    for side in (-1, 1):
+        box("Gallery_Sas", side*710, -1850, 90, 700, 100, "brass", 600)
+        box("Hall_Baffle", side*1410, 520, 480, 90, 660, "salt")
+        box("Hall_Clerestory", side*1000, 900, 2000, 50, 24, "iron", 920)
+    for x in range(-1800, 1801, 600):
+        box("Hall_Truss", x, -300, 40, 2400, 85, "iron", 1015)
     return parts
 
 
@@ -146,7 +167,15 @@ def build():
     for i, p in enumerate(parts):
         actor = add_part(actors, meshes, mats, p, "")
         actor.set_actor_label(p["label"] + "_" + str(i))
-        actor.static_mesh_component.set_collision_profile_name("BlockAll")
+        comp = actor.static_mesh_component
+        if p["label"] == "Quay_Stop":
+            comp.set_visibility(False)
+            comp.set_editor_property("cast_shadow", False)
+            comp.set_collision_profile_name("InvisibleWall")
+        elif p["label"].startswith(("Lock_", "Atlantic_", "Turbine_Rib", "Quay_Tide", "Quay_Cap")):
+            comp.set_collision_profile_name("NoCollision")
+        else:
+            comp.set_collision_profile_name("BlockAll")
     for i, (team, x, y, yaw) in enumerate(SPAWNS):
         start = spawn(actors, unreal.PlayerStart, unreal.Vector(x, y, 100), unreal.Rotator(0, 0, yaw))
         start.set_editor_property("tags", [team])
@@ -168,7 +197,7 @@ def build():
     sky = spawn(actors, unreal.SkyLight, unreal.Vector(0, 0, 800))
     sky.light_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
     sky.light_component.set_editor_property("real_time_capture", False)
-    atmosphere = spawn(actors, unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
+    spawn(actors, unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
     # Bot navigation: bounds over the play area; the editor adds the navmesh a few frames later (see finish()).
     nav_bounds = spawn(actors, unreal.NavMeshBoundsVolume, unreal.Vector(0, 0, 300))
     nav_bounds.set_actor_scale3d(unreal.Vector((HALF_X + 200) / 100.0, (HALF_Y + 200) / 100.0, 6.0))

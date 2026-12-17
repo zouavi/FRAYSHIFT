@@ -3,6 +3,8 @@ import math
 from pathlib import Path
 import unittest
 
+from check_estuaire_bots import observations
+from check_estuaire_launch import check
 import rixe_estuaire as level
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +57,35 @@ class Estuaire(unittest.TestCase):
                      (500,650,0),(0,650,0)],
                 ):
                     self.traverse([(x,y,0)] + [(side*a,b,c) for a,b,c in route])
+
+    def test_idle_bot_is_not_a_crossing(self):
+        def point(x, y, z):
+            return ("Lvl_RixeEstuaire:PersistentLevel.BP_ShooterNPC_C_1.CollisionCylinder."
+                    f"RelativeLocation = (X={x},Y={y},Z={z})")
+
+        spawn = point(-2800, 220, 98)
+        self.assertEqual(observations(spawn*10)[0], set())
+        self.assertFalse(observations(point(0,-1240,398))[1])
+        self.assertFalse(observations(spawn+point(0,-1240,98))[1])
+        sides, lanes = observations(spawn+point(-2150,-1750,98)+point(0,-1240,398))
+        self.assertEqual(sides, {"RED"})
+        self.assertEqual(set(lanes), {"gallery"})
+
+    def test_detect_engine_mismatch_even_when_menu_matches(self):
+        fields = ("ViewDistance=2 AntiAliasing=1 Shadows=1 GI=0 Reflections=1 PostProcess=2 "
+                  "Textures=2 Effects=2 Foliage=2 Shading=2 Landscape=2 ResolutionScale=75%")
+        log = """Match rules: first team to 100
+Report: world=1 mode=host map=Lvl_RixeEstuaire time=3 pawn=BP_ShooterCharacter_C
+LogRixeGraphics: Graphics: Performance (saved choice)
+LogRixeGraphics: Display: Active: Performance
+LogRixeGraphics: Display: requested: {0} HardwareRayTracing=0
+LogRixeGraphics: Display: applied: {0} HardwareRayTracing=0
+LogRixeGraphics: Display: engine: {0}""".format(fields)
+        self.assertEqual(check(log, "Performance")["engine"]["Shadows"], "1")
+        with self.assertRaisesRegex(ValueError, "engine mismatch"):
+            check(log[:-3]+"0%", "Performance")
+        with self.assertRaisesRegex(ValueError, "wrong startup"):
+            check(log, "Balanced")
 
     def test_existing_startup_path(self):
         cpp = (ROOT/"Source/fps/Private/RixeGraphicsPresets.cpp").read_text(encoding="utf8")
