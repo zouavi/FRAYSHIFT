@@ -1,6 +1,6 @@
 # PC completion plan — working directive
 
-**Evidence updated 14 December 2026.** The 12 December work order and approved scope are unchanged:
+**Evidence updated 17 December 2026.** The 12 December work order and approved scope are unchanged:
 [spec/012](../spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md) and the owner decision records stay authoritative.
 Evidence lives in [the phase table and evidence by criterion](../SUIVI_PHASES_RIXE.md#3-état-des-phases). Open work is tracked in the
 [GitHub milestones](https://github.com/zouavi/FRAYSHIFT/milestones).
@@ -16,7 +16,7 @@ For the Phase 2 graphics measurements, use the [Windows performance validation p
 | 2 Combat and network | Server-side combat fixes, bots, movement, doors; packaged listen/restart checked on both maps over one-PC loopback ([#280](https://github.com/zouavi/FRAYSHIFT/pull/280)) | Test on two physical PCs and two networks. Reduce game-thread time on both maps and frame p95 on Arena ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)) |
 | 3 Local identity and connection | Local profile, friends, connection code, pseudonym; legacy EOS integration removed ([#271](https://github.com/zouavi/FRAYSHIFT/pull/271)) | Validate direct code-based connections across two physical PCs and separate networks ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)) |
 | 4 Community hosting | Listen host, favourite servers, kick and ban, server target and guide | [Test a dedicated executable](https://github.com/zouavi/FRAYSHIFT/issues/253) with clients from several networks. See the conditional PC scope below. |
-| 5 Local progression | Versioned atomic saves, encrypted export, full reset, career stats, XP and levels ([#267](https://github.com/zouavi/FRAYSHIFT/pull/267)) | Restore on a second PC ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254)); verify XP and levels in a real match ([#255](https://github.com/zouavi/FRAYSHIFT/issues/255)) |
+| 5 Local progression | Versioned atomic saves, encrypted export, full reset, career stats, XP and levels ([#267](https://github.com/zouavi/FRAYSHIFT/pull/267)) | Restore on a second PC ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254)); verify kill XP and the level screen (match and win XP checked in packaged matches, SUIVI 171) ([#255](https://github.com/zouavi/FRAYSHIFT/issues/255)) |
 | 6 Quality and alpha | Graphics presets, benchmark, packaged Development build | [Shipping build on a clean machine](https://github.com/zouavi/FRAYSHIFT/issues/257) and measurements on other hardware |
 | 7 Complete PC version | Scope approved on 12 December | Finish and test every retained feature, then obtain formal acceptance |
 
