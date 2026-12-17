@@ -3141,3 +3141,17 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 **Limits:** read-only, one pass, not a penetration test. Findings 4 to 6 depend on Blueprint graphs that were not read. Nothing here was exploited or reproduced.
 
 **Next:** findings 1 and 2 are small and testable (`RixeConnectCodeTests.cpp`, `Tools/net_moderation_test.py`); finding 3 needs an owner decision on whether any ban may survive a restart.
+
+## 173. Phase 6 — Shipping package of `2fab8a8` (17 December 2026, #257)
+
+**Procedure:** `RunUAT BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive` from a detached checkout of `2fab8a8` (UE 5.8, one PC, HDD). Output `D:/RIXE_Builds/ship-2fab8a8/Windows` (747 MB), exit code 0. Local only, not published.
+
+**Result:**
+- The Shipping executable `fps-Win64-Shipping.exe` compiled and the package cooked and staged without error.
+- Content check on the staged manifests: no `EOSSDK` dll, no `*secret*`, `.env`, `.pem`, `.pfx`, `.p12`, `*.eos.json` or `User*.ini` file. Two engine settings templates (`BaseGameUserSettings.ini`, `EditorPerProjectUserSettings.ini`) match a loose pattern and are stock engine files. The package contains `fps-Win64-Shipping.pdb`; `Tools/release/make_release.ps1` excludes `*.pdb`, so a release zip would not.
+- Started the root `fps.exe` launcher on the development PC with a window: it reached a running bot match in `Lvl_ArenaShooter` (HUD, score 20 to 23, 9:02 left, objective 100) and stayed up, checked by one screenshot.
+
+**Not verified:**
+- A Windows Sandbox clean-system run: the Windows Sandbox feature is no longer installed on this PC (`WindowsSandbox.exe` missing), so no clean system was available. This is the open part of #257.
+- `Tools/match_rules_test.py` cannot drive a Shipping build (it needs `-log` files and `-ExecCmds`, which Shipping removes). No host and client match, no Career/XP check, no network test, no packaged restart test on Shipping.
+- No performance measure of Shipping. One PC, one start.
