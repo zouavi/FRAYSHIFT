@@ -3,6 +3,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UObject/Object.h"
+#include "UObject/WeakObjectPtrTemplates.h"
 
 /**
  * The host creates a code, copies it and sends it with any outside channel; a friend pastes it into the game.
@@ -56,13 +58,17 @@ namespace RixeConnect
 	inline const TCHAR* const RefusedExpired = TEXT("RIXE_CODE_EXPIRED");
 	inline const TCHAR* const RefusedFull = TEXT("RIXE_CODE_FULL");
 	inline const TCHAR* const RefusedPrivate = TEXT("RIXE_CODE_REQUIRED");
+	inline const TCHAR* const RefusedKicked = TEXT("RIXE_CODE_KICKED");
+	inline const TCHAR* const RefusedInUse = TEXT("RIXE_CODE_INUSE");
 }
 
 /**
  * Host side: decides which logins are let in. Until the host creates a code, anyone can join by address. From the
  * first code on the game is private until hosting stops, even once the code expired or was revoked: a login without
  * a code is refused. A player already let in with a code can reconnect (match restart, lost connection) even after
- * it expired or was revoked; that does not count as another use.
+ * it expired or was revoked; that does not count as another use. A seat is never shared: while its player is
+ * connected the same seat is refused (RefusedInUse), and a seat removed by the host (kick or ban) is refused
+ * until hosting stops (RefusedKicked).
  */
 class FPS_API FRixeConnectGate
 {
@@ -71,9 +77,13 @@ public:
 	/** No new player gets in with the code. */
 	void Revoke() { bOpen = false; }
 	/** Hosting stopped: forgets the code and the players let in. */
-	void Reset() { bOpen = false; bPrivate = false; Seats.Reset(); }
+	void Reset() { bOpen = false; bPrivate = false; Seats.Reset(); Live.Reset(); Refused.Reset(); }
 	/** Options is the login URL. Returns an empty string to let the player in, else a RixeConnect::Refused* tag. */
 	FString Admit(const FString& Options, int64 Now);
+	/** Once the player is in: ties the seat of Options to its connection (a UNetConnection). No effect without a seat. */
+	void Bind(const FString& Options, const UObject* Connection);
+	/** The host removed this connection (kick or ban): its seat can no longer join. */
+	void Refuse(const UObject* Connection);
 
 private:
 	bool bOpen = false;
@@ -82,4 +92,6 @@ private:
 	int64 Expiry = 0;
 	int32 MaxUses = 0;
 	TMap<FString, FString> Seats;	// seat of a player let in -> key used
+	TMap<FString, TWeakObjectPtr<const UObject>> Live;	// seat -> connection of the player in the game
+	TSet<FString> Refused;	// seats removed by the host
 };

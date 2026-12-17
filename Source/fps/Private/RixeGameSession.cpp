@@ -22,6 +22,10 @@ void ARixeGameSession::PostLogin(APlayerController* NewPlayer)
 {
 	Super::PostLogin(NewPlayer);
 	UGameInstance* GI = GetGameInstance();
+	if (URixePrivateCodeSubsystem* Codes = GI ? GI->GetSubsystem<URixePrivateCodeSubsystem>() : nullptr)
+	{
+		Codes->BindSeat(NewPlayer);
+	}
 	if (URixeModerationSubsystem* Moderation = GI ? GI->GetSubsystem<URixeModerationSubsystem>() : nullptr)
 	{
 		Moderation->HandlePostLogin(NewPlayer);

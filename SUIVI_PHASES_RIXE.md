@@ -2675,7 +2675,7 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Change (C++ only):** new `RixeSaveFile` (temporary file, flush, read-back, `MoveFileExW` replace: `IFileManager::Move` deleted the target first). Folder format marker `Saved/RixeLocal/Version.txt` (0 to 1: marker only); a newer format or a locked file makes the profile read-only. Damaged pseudonym/server files are kept aside and restored from `.bak`. A second game instance no longer loses changes (lists re-read before a change, career re-read, `.conflict-` copy). An import keeps `.before-import-` copies. A reset reports a profile folder it could not delete.
 
-**Evidence (code `39f06ee`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 29/29, `CompileAllBlueprints` 0 errors. Merged code `ec951f5`: see the PR body.
+**Evidence (code `39f06ee`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 29/29, `CompileAllBlueprints` 0 errors. Merged code `ec951f5`: PASSED (kick, ban, moderator kick, ban kept after restart).
 
 **Not run / not verified:** packaged build, power loss on a real disk, two real game instances (tested with two subsystems in one process).
 
@@ -3155,3 +3155,17 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - A Windows Sandbox clean-system run: the Windows Sandbox feature is no longer installed on this PC (`WindowsSandbox.exe` missing), so no clean system was available. This is the open part of #257.
 - `Tools/match_rules_test.py` cannot drive a Shipping build (it needs `-log` files and `-ExecCmds`, which Shipping removes). No host and client match, no Career/XP check, no network test, no packaged restart test on Shipping.
 - No performance measure of Shipping. One PC, one start.
+
+## 174. Phase 6 — private-game seat fix: findings 1 and 2 of section 172 (17 December 2026)
+
+**Change (owner approved the fix on 17 December 2026):** `FRixeConnectGate` now treats one seat as one player.
+- Finding 1 (kicked guest rejoins): kick, moderator kick and ban all end in `RixeModeration::Remove`, which now calls `URixePrivateCodeSubsystem::RefuseSeat`. The seat is refused with `RIXE_CODE_KICKED` until hosting stops (`Reset()`). A kicked seat still counts as a use, so `MaxUses` bounds seat swapping.
+- Finding 2 (seat shared by several copies): `ARixeGameSession::PostLogin` binds the seat to its `UNetConnection` (`BindSeat`, from `RequestURL`). A second login with the same key and seat is refused with `RIXE_CODE_INUSE` while that connection is open. Once the connection is closed or gone, the same seat may reconnect, as before.
+- Player messages (French): kicked, and "code already used by a connected player".
+
+**Evidence** (code `ae46d33` + this change, UE 5.8.4, one PC, HDD):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 57/57 (`RIXE.ConnectCode.HostAdmission` now covers in-use, kicked, dropped-connection reconnection); `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- New `Tools/net_gate_test.py` (editor binary, loopback host and client): a guest joins with the connection code, is kicked, joins again with the same code and seat and is refused with `RIXE_CODE_KICKED`; the host ends with one player. The first run FAILED (the guest came back): `UNetConnection::RequestURL` starts with the map path, so `ParseOption` found no seat and `BindSeat` never bound it. Fixed by passing the options from the first `?`; second run PASSED.
+- `Tools/net_moderation_test.py` re-run as a regression check of `Remove`: PASSED (kick, ban, moderator kick, ban kept after restart).
+
+**Not verified:** the same seat used by two live connections at once is covered by the unit test only (no network test with two clients on one seat); one PC on loopback, no second machine or Internet test; Shipping build not re-packaged; findings 3 to 11 of section 172 are untouched.

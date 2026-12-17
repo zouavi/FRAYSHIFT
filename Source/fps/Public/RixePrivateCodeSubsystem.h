@@ -71,6 +71,10 @@ public:
 
 	/** Host: login check of ARixeGameSession. Empty to let the player in. */
 	FString ApproveConnect(const FString& Options);
+	/** Host: a guest is in the game (ARixeGameSession::PostLogin); its seat now belongs to this connection. */
+	void BindSeat(const APlayerController* Player);
+	/** Host: the player was kicked or banned; its seat can no longer join with the code. */
+	void RefuseSeat(const APlayerController* Player);
 
 	/** A connection code opens the private match screen so the player confirms; anything else is refused. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|PrivateCode")

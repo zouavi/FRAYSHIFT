@@ -6,6 +6,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/NetConnection.h"
 #include "Engine/NetDriver.h"
 #include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
@@ -174,6 +175,23 @@ FString URixePrivateCodeSubsystem::ApproveConnect(const FString& Options)
 	return Refusal;
 }
 
+void URixePrivateCodeSubsystem::BindSeat(const APlayerController* Player)
+{
+	const UNetConnection* Connection = Player ? Cast<UNetConnection>(Player->Player) : nullptr;
+	if (Connection)
+	{
+		// The options start at the first '?' (the URL begins with the map path), like the PreLogin options.
+		int32 First = INDEX_NONE;
+		Connection->RequestURL.FindChar(TEXT('?'), First);
+		ConnectGate.Bind(First == INDEX_NONE ? FString() : Connection->RequestURL.Mid(First), Connection);
+	}
+}
+
+void URixePrivateCodeSubsystem::RefuseSeat(const APlayerController* Player)
+{
+	ConnectGate.Refuse(Player ? Cast<UNetConnection>(Player->Player) : nullptr);
+}
+
 bool URixePrivateCodeSubsystem::AllowJoinAttempt()
 {
 	const double Now = FPlatformTime::Seconds();
@@ -263,6 +281,14 @@ void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriv
 	else if (Error.Contains(RixeConnect::RefusedFull))
 	{
 		Note = TEXT("Ce code a déjà servi au nombre maximum de joueurs.");
+	}
+	else if (Error.Contains(RixeConnect::RefusedKicked))
+	{
+		Note = TEXT("L'hôte vous a exclu de cette partie.");
+	}
+	else if (Error.Contains(RixeConnect::RefusedInUse))
+	{
+		Note = TEXT("Ce code est déjà utilisé par un joueur connecté. Réessayez dans un instant.");
 	}
 	else if (Error.Contains(RixeConnect::RefusedPrivate))
 	{
