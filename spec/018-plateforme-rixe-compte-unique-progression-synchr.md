@@ -44,4 +44,4 @@ Cette section remplace l'ancien modèle de compte RIXE centralisé, de progressi
 - Aucune synchronisation multi-appareils n'est annoncée avant validation sur au moins deux appareils physiques.
 
 ### Statut
-Architecture approuvée et spécifiée ; la progression locale persistante et l'export complet chiffré ne sont pas encore implémentés. Le sous-système local ajouté dans PR #182 couvre uniquement l'identifiant et la liste d'amis, avec export texte non chiffré ; voir `SUIVI_PHASES_RIXE.md`.
+Au 14 décembre 2026, le profil local, les sauvegardes versionnées, l’export chiffré et la progression de carrière ont fait l’objet de tests sur un seul PC (`SUIVI_PHASES_RIXE.md`, §§81–89, 92, 95, 106, 120–124). La vérification des XP en partie réelle (#255) et la restauration intégrale sur un second PC physique (#254) restent ouvertes. La phase 5 reste à valider.
