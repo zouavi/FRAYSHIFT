@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/FileManager.h"
+#include "Misc/CoreDelegates.h"
 #include "HAL/IConsoleManager.h"
 #include "Containers/Ticker.h"
 #include "HAL/PlatformTime.h"
@@ -808,6 +809,14 @@ void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	}
 	UE_LOG(LogRixeGraphics, Log, TEXT("Graphics: %s (%s), %d saved configuration(s)"), *GetActive().DisplayName,
 		bLoaded ? TEXT("saved choice") : TEXT("first start, default preset"), State.CustomConfigs.Num());
+	// Standalone creates the game instance during UGameEngine::Init. Until it returns,
+	// ApplyNonResolutionSettings skips scalability and SaveSettings persists the old levels.
+	if (GEngine && !GEngine->IsInitialized())
+	{
+		Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
+		FCoreDelegates::GetOnPostEngineInit().AddUObject(this, &URixeGraphicsSubsystem::ApplyAndSave);
+		return;
+	}
 	ApplyAndSave();
 }
 
@@ -937,6 +946,7 @@ struct URixeGraphicsSubsystem::FBenchRun
 
 void URixeGraphicsSubsystem::Deinitialize()
 {
+	FCoreDelegates::GetOnPostEngineInit().RemoveAll(this);
 	if (Bench.IsValid())
 	{
 		FTSTicker::GetCoreTicker().RemoveTicker(Bench->Ticker);

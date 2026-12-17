@@ -90,7 +90,15 @@ LogRixeGraphics: Display: engine: {0}""".format(fields)
     def test_existing_startup_path(self):
         cpp = (ROOT/"Source/fps/Private/RixeGraphicsPresets.cpp").read_text(encoding="utf8")
         init = cpp.split("void URixeGraphicsSubsystem::Initialize(", 1)[1].split("\n}", 1)[0]
-        self.assertLess(init.index("State.Load(StatePath())"), init.index("ApplyAndSave();"))
+        # A game instance can be initialized before UGameEngine allows scalability changes.
+        early = init.index("!GEngine->IsInitialized()")
+        deferred = init.index("GetOnPostEngineInit().AddUObject(this, &URixeGraphicsSubsystem::ApplyAndSave)")
+        self.assertLess(init.index("State.Load(StatePath())"), early)
+        self.assertLess(init.index("if (GIsEditor)"), early)
+        self.assertLess(early, deferred)
+        self.assertLess(init.index("return;", deferred), init.index("ApplyAndSave();"))
+        shutdown = cpp.split("void URixeGraphicsSubsystem::Deinitialize()", 1)[1].split("\n}", 1)[0]
+        self.assertIn("GetOnPostEngineInit().RemoveAll(this)", shutdown)
         apply = cpp.split("void URixeGraphicsSubsystem::ApplyAndSave()", 1)[1].split("\n}", 1)[0]
         self.assertLess(apply.index("Resolve(State.Values, Caps, Fallbacks)"),
                         apply.index("ApplyToEngine(Applied, true)"))

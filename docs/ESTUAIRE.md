@@ -16,6 +16,43 @@ Cylinder, project BP_RixeMatchRules and BP_RixeBotDirector, and engine classes. 
 or new recordings. Hashes recorded in the manifest under BLOCKED_PENDING_VERIFICATION. The map also serializes
 the default Arena URL like Depot. Verify asset dependencies and rights before redistribution.
 
+## Startup fix and retest
+
+UGameEngine::Init initializes the standalone game instance before setting bIsInitialized.
+UGameUserSettings::ApplyNonResolutionSettings checks this flag before applying scalability.
+The subsystem now loads the choice immediately and defers ApplyAndSave to GetOnPostEngineInit
+when the engine is still starting. This runs before GEngine->Start. An already initialized engine
+keeps the immediate path. PIE, preset values, hardware checks and the map are unchanged.
+
+Windows UE 5.8 fpsEditor Development rebuilt. Seven separate Estuaire -game launches on the GTX 1070,
+1920 x 1080 with 19 NPCs, passed Tools/check_estuaire_launch.py. Each log under Saved/StartupFix/KEY
+contained one application, with no preset console command. The engine's 11 groups and resolution
+scale matched the resolved settings three seconds after possession. The two saved custom configurations
+and the selected name survived unchanged.
+
+| Profile | Engine scale | Startup |
+| --- | ---: | --- |
+| Balanced, first launch | 75% | Pass |
+| UltraPerformance | 75% | Pass |
+| Performance | 75% | Pass |
+| High | 100% | Pass |
+| VeryHigh | 100% | Pass |
+| Ultra | 100% | Pass |
+| Custom, Estuaire87 | 87% | Pass, textures 3 and shadows 1 |
+
+All seven processes exited normally. Existing GameFeatureData and experimental Python toolset
+errors also occur in the pre-fix logs. These launches check startup, not performance or packaged
+distribution. The original measurements below are retained for comparison.
+
+A separate 64-second launch with a saved Balanced profile also passed. All eight standalone
+runs saw exits on both sides, but the bot log checker lacked a gallery crossing even in the
+extended run. The separate PIE test (Saved/StartupNav.log) recorded 36/36 controlled arrivals,
+33/33 observed NPC exits and all three crossings. This confirms reachability. Frequency of
+natural gallery use in standalone play still needs review. No benchmark was accepted.
+
+RIXE automation passed 62/62 after the fix, plus four offline Estuaire tests and 22 repository
+tests. Optional generator smoke tests still skipped for missing NumPy and Pillow.
+
 ## Required checks
 
 - Run python Tools/test_estuaire.py and python Tools/validate_project.py. The path envelopes sample
@@ -59,7 +96,7 @@ outside PIE. The script starts PIE, samples actual match NPCs and also sends una
 test characters from every start to each crossing. Record both results separately. The probes
 interfere with normal play, so never use this session for a benchmark.
 
-## Windows evidence, 17 December 2026
+## Before the startup fix, 17 December 2026
 
 Map and checks at 040e5f5 on UE 5.8, GTX 1070. fpsEditor Development built successfully
 (existing C4996 in RixeAudio.cpp). The initial editor query immediately after generation returned
@@ -117,5 +154,5 @@ still unverified for the eight generated packages.
 Windows editor automation RIXE passed 62/62. CompileAllBlueprints reported 0 errors,
 0 warnings and 0 load failures. Static validation passed with 22 tests. Its optional
 generator smoke tests skipped because the bundled Python lacks numpy and Pillow.
-The four Estuaire offline tests passed. The launch check remains red for all seven profiles.
+The four Estuaire offline tests passed. The original launch check failed for all seven profiles.
 No packaged game build, two-PC test, home loop, release, push or pull request.
