@@ -3144,7 +3144,7 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 
 ## 173. Phase 6 — Shipping package of `2fab8a8` (17 December 2026, #257)
 
-**Procedure:** `RunUAT BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive` from a detached checkout of `2fab8a8` (UE 5.8, one PC, HDD, about 55 minutes). Output `D:/RIXE_Builds/ship-2fab8a8/Windows` (747 MB), exit code 0. Local only, not published.
+**Procedure:** `RunUAT BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive` from a detached checkout of `2fab8a8` (UE 5.8, one PC, HDD). Output `D:/RIXE_Builds/ship-2fab8a8/Windows` (747 MB), exit code 0. Local only, not published.
 
 **Result:**
 - The Shipping executable `fps-Win64-Shipping.exe` compiled and the package cooked and staged without error.
