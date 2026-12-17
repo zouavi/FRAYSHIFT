@@ -3115,3 +3115,29 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 **Result:** the file holds `matches_played 60, wins 25, losses 33, draws 2, kills 0, deaths 5, xp 7250`. This is the sum of this run and earlier test runs in the same folder. It matches the approved values exactly: 60 x 100 + 25 x 50 + 0 x 10 = 7250, so the level would be 1 + 7250 / 1000 = 8. Finished-match and win XP therefore work in packaged matches, with the career saved on the client.
 
 **Not verified:** the XP of one run alone (the file is cumulative); kill XP from real shots (the client was idle; kills were only checked in the editor with a hand-set counter, section 164); the level shown on the "Mes données" screen; two machines. #255 stays open for kill XP and the level display.
+
+## 172. Phase 6 — read-only security and anti-cheat review of main (17 December 2026)
+
+**Procedure:** two read-only reviews of `2fab8a8` (security auditor, anti-cheat red team), C++ and config only, after section 168. No code was run and nothing was changed. Blueprint graphs could not be read, so Blueprint-side checks (fire rate, ammo, damage, pickups, chat) were not re-verified.
+
+**Findings, none fixed yet (each needs its own approved change):**
+
+| # | Severity | Finding | Where |
+|---|---|---|---|
+| 1 | medium, confirmed | A kicked guest of a private game rejoins at once with the same key and seat: the connect gate lets any known seat back in and kick never removes it. Only `/ban` holds. | `RixeConnectCode.cpp:278`, `RixeModeration.cpp:250-323` |
+| 2 | medium, confirmed | One admitted guest can share key and seat; each copy counts as a reconnection, so it bypasses the use limit, revoke and expiry (only MaxPlayers=12 limits it). | `RixeConnectCode.cpp:278` |
+| 3 | medium, confirmed | Persistent bans store a salted HMAC of the IP with the salt on the same line; 2^32 IPv4 values make it reversible. Conflicts with the zero-data rule (`DECISIONS_ZERO_DATA_2026-12-06.md`). | `RixeModeration.cpp:396-421` |
+| 4 | medium, plausible | Wallhack data: every pawn is relevant to every client; no `IsNetRelevantFor` override. Blueprint defaults not read. | `RixeCharacter.h:57` |
+| 5 | medium, plausible | No server-side recoil: a client that skips the camera kick gets a steady spray. Blueprint side not read. | `AUDIT_PHASE2_COMBAT_AUTHORITY.md` S8 |
+| 6 | medium, plausible | Weapon pickup event `EventAddWeaponClass` documented as not server-only; not traced. | `UNREAL.md:79` |
+| 7 | low | Imported `.sav` sections are only checked for the `GVAS` header, not the expected save class. | `RixeLocalProfileSubsystem.cpp:47` |
+| 8 | low | Permanent platform id replaced by a session id only for the NULL platform (NULL today). | `RixeLocalPlayer.cpp:22` |
+| 9 | low | No size limit on the restore file or a pasted import code (local denial of service only). | `RixeLocalProfileSubsystem.cpp:1504` |
+| 10 | low | Look-alike Unicode names can impersonate a player for `/kick` and `/ban`. | `RixePlayerState.cpp:111-127` |
+| 11 | low | IP bans are best effort (new address, shared NAT). | `RixeModeration.cpp:260,339` |
+
+**Checked and sound:** server RPCs for interact and moderator kick (rate, alive, match state, reach, line of sight, moderator right on the server); movement time-discrepancy detection on; sprint, ADS, slide and mantle decided by the server; match clock and kill credit server-only; RIXE2 decrypt (MAC before decrypt, constant-time compare); name cleaning and rename rate limit; chat commands run only from the local HUD.
+
+**Limits:** read-only, one pass, not a penetration test. Findings 4 to 6 depend on Blueprint graphs that were not read. Nothing here was exploited or reproduced.
+
+**Next:** findings 1 and 2 are small and testable (`RixeConnectCodeTests.cpp`, `Tools/net_moderation_test.py`); finding 3 needs an owner decision on whether any ban may survive a restart.
