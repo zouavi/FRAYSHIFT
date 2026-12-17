@@ -40,3 +40,82 @@ the default Arena URL like Depot. Verify asset dependencies and rights before re
 - Once cleared for menu integration test cold Windows home, match, return and relaunch. Preserve exit logs
   (#296) and test two physical PCs separately. Remaining art and audio work includes lock detail, restrained
   surf, low turbine rumble and metallic gallery footsteps using project-owned synthesis and mix controls.
+
+## Local launch procedure and interpretation
+
+Use one empty user directory per run with the Windows editor executable and the map URL above.
+Pass `-windowed -ForceRes -ResX=1920 -ResY=1080 -RenderOffscreen -nosound -unattended`.
+Use `-ExecCmds="rixe.test.after 3 rixe.gfx.Show, rixe.test.report 2, set BP_RixeBotDirector_C TeamSize 10, rixe.test.after 1 getall CapsuleComponent RelativeLocation, rixe.test.after 3 getall CapsuleComponent RelativeLocation, rixe.test.after 6 getall CapsuleComponent RelativeLocation, rixe.test.after 9 getall CapsuleComponent RelativeLocation, rixe.test.after 12 getall CapsuleComponent RelativeLocation, rixe.test.after 14 quit"`.
+The first launch creates the default graphics.json in the test profile. For subsequent cold launches
+copy that file to the next private profile and change only Preset to a key from ERixeGraphicsPreset.
+For Custom, also change Values. Never overwrite a real profile or select a preset via console
+to make a cold-start test pass. Check the logged resolution independently.
+
+Run `python Tools/check_estuaire_bots.py LOG1 LOG2 ...` with one complete match excerpt per file.
+This requires observed exits on both sides on every run and combined evidence of all three crossings.
+Only tracked NPCs first seen in spawn count. The samples cannot establish the exact PlayerStart.
+For that separate check run `py D:/RixeEstuaire/Tools/estuaire_pie.py` with the map open in the editor
+outside PIE. The script starts PIE, samples actual match NPCs and also sends unarmed AI-controlled
+test characters from every start to each crossing. Record both results separately. The probes
+interfere with normal play, so never use this session for a benchmark.
+
+## Windows evidence, 17 December 2026
+
+Map and checks at 040e5f5 on UE 5.8, GTX 1070. fpsEditor Development built successfully
+(existing C4996 in RixeAudio.cpp). The initial editor query immediately after generation returned
+0/36. The game recreated the dynamic mesh with 105 rather than 3 max tiles. Treat the saved
+editor mesh and runtime navigation separately.
+
+Seven independent -game listen hosts reported 1920 x 1080. Logs under Saved/Launch/KEY/game.log
+are local only. All seven exited normally. The map and profile names were correct. Each engine
+report showed all eleven groups at 3 and ResolutionScale=0% (a reported setting, not measured
+pixel coverage). No launch satisfied the strict comparison. Gameplay NPCs exited both sides in
+each run. Counts below are distinct tracked NPCs seen in the central band of each lane after
+a spawn observation. Zero means no crossing observed in these short samples.
+
+| Key | Resolved scale | Startup comparison | Hall | Quay | Gallery |
+| --- | --- | --- | ---: | ---: | ---: |
+| Balanced | 75 | Failed | 4 | 6 | 0 |
+| UltraPerformance | 75 | Failed | 13 | 0 | 0 |
+| Performance | 75 | Failed | 8 | 4 | 0 |
+| High | 100 | Failed | 7 | 0 | 1 |
+| VeryHigh | 100 | Scale unconfirmed, groups matched | 2 | 6 | 0 |
+| Ultra | 100 | Failed | 5 | 2 | 0 |
+| Custom | 87 | Failed | 0 | 0 | 0 |
+
+Custom used a disposable profile with Balanced values except Textures 3 and scale 87. The
+requested log retained those options. The engine still reported Shadows 3 instead of 1.
+Investigate startup order separately. URixeGraphicsSubsystem::Initialize calls ApplyAndSave
+before play. UGameUserSettings::ApplyNonResolutionSettings checks GEngine->IsInitialized()
+before applying scalability. This is a lead, not an established cause. Do not reapply settings
+from a level script. Retest in a packaged Development build. The game also logged a GameFeatureData
+asset-manager rule error. No benchmark, motion comparison or visual sign-off follows from these runs.
+
+### Separate PIE movement and explicit selection checks
+
+The first synchronous navigation query during PIE returned 36 complete paths but also triggered
+a NavigationSystem class-default-object ensure in the Python test. An initial helper name and a
+camera helper were also corrected. Final probe code avoids the static query entirely by sending
+AI characters with partial paths disallowed. Saved/Play3.log shows 36/36 arrivals, 12 starts
+and 3 goals, with no repeated ensure. Of 38 distinct game NPCs observed near spawn, 34 were
+observed leaving and all three crossings were seen. The other four are unresolved, including
+possible deaths and late spawns. These counts are separate from the 36 controlled arrivals.
+
+In a private PIE profile, select Custom first with the saved values above, then Balanced,
+UltraPerformance, Performance, High, VeryHigh and Ultra via the existing rixe.gfx.Preset command.
+All seven engine reports matched the 11 resolved groups and scale after explicit selection.
+Hardware ray tracing was unavailable. Captures are local under Saved/EstuaireCaptures/KEY.png
+(1014 x 550 PIE viewport, 4 s after selection, camera approximately -299,-1115,466,
+pitch -14, yaw 75). These are not the 1080p launch runs. The turquoise casing and brass ring
+remain readable. The bright clerestory clips, concrete is still plain, and the solid railing
+hides the lower hall from further back. Review the gallery approach in motion before final art.
+The registry reported no direct package dependency on Arena, Depot or the lobby. Rights are
+still unverified for the eight generated packages.
+
+### Repository checks
+
+Windows editor automation RIXE passed 62/62. CompileAllBlueprints reported 0 errors,
+0 warnings and 0 load failures. Static validation passed with 22 tests. Its optional
+generator smoke tests skipped because the bundled Python lacks numpy and Pillow.
+The four Estuaire offline tests passed. The launch check remains red for all seven profiles.
+No packaged game build, two-PC test, home loop, release, push or pull request.

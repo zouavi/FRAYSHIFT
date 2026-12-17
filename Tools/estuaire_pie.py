@@ -5,12 +5,11 @@ import unreal
 levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 game = unreal.GameplayStatics
-nav = unreal.NavigationSystemV1
 if not editor.get_editor_world().get_name().endswith("Lvl_RixeEstuaire") or levels.is_in_play_in_editor():
     raise RuntimeError("Open Estuaire alone outside PIE")
 started = time.monotonic()
 goals = [(0, -1240, 310), (0, -700, 10), (0, 1200, 10)]
-pending, active, reached, paths = [], {}, set(), set()
+pending, active, reached = [], {}, set()
 seen, routes = {}, set()
 last_sample = 0
 ready = False
@@ -21,15 +20,8 @@ def plan(world):
     for actor in starts:
         p = actor.get_actor_location()
         for goal in goals:
-            source = unreal.Vector(p.x, p.y, 10)
-            path = nav.find_path_to_location_synchronously(world, source, unreal.Vector(*goal))
-            test = (int(p.x), int(p.y), goal)
-            if path and path.is_valid() and not path.is_partial():
-                paths.add(test)
-                pending.append(test)
-            else:
-                unreal.log_warning("Estuaire missing route %s" % (test,))
-    unreal.log("Estuaire PIE Recast %d/36 from %d starts" % (len(paths), len(starts)))
+            pending.append((int(p.x), int(p.y), goal))
+    unreal.log("Estuaire PIE requesting %d full movements from %d starts" % (len(pending), len(starts)))
 
 
 def move_probes(world, elapsed):
@@ -51,7 +43,7 @@ def move_probes(world, elapsed):
         if any(a[:2] == test[:2] for a in active):
             continue
         x, y, goal = test
-        pawn = unreal.AIBlueprintHelperLibrary.spawn_ai_from_class(
+        pawn = unreal.AIHelperLibrary.spawn_ai_from_class(
             world, unreal.Character, None, unreal.Vector(x,y,100), unreal.Rotator(), False)
         if not pawn:
             continue
@@ -80,7 +72,7 @@ def finish():
     unreal.unregister_slate_post_tick_callback(handle)
     unreal.log("Estuaire PIE arrivals %d/36, game bots exited %d/%d, observed %s" %
                (len(reached), sum(seen.values()), len(seen), sorted(routes)))
-    if len(paths) != 36 or len(reached) != 36 or len(routes) != 3:
+    if len(reached) != 36 or len(routes) != 3:
         unreal.log_error("Estuaire incomplete coverage")
     levels.editor_request_end_play()
 
@@ -99,7 +91,7 @@ def tick(delta):
         return
     try:
         sample(world)
-        if not ready and elapsed > 8 and not nav.is_navigation_being_built(world):
+        if not ready and elapsed > 8:
             plan(world)
             ready = True
         if ready:
