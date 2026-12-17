@@ -3169,3 +3169,24 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `Tools/net_moderation_test.py` re-run as a regression check of `Remove`: PASSED (kick, ban, moderator kick, ban kept after restart).
 
 **Not verified:** the same seat used by two live connections at once is covered by the unit test only (no network test with two clients on one seat); one PC on loopback, no second machine or Internet test; Shipping build not re-packaged; findings 3 to 11 of section 172 are untouched.
+
+## 175. Phase 2 — #251 game thread: deferring pawn hit-body updates (17 December 2026)
+
+**Change (code branch `claude/pawn-kinematic-deferral`, draft, not merged):** `URixeFrameCostSubsystem::DeferKinematicBodies` sets `bDeferKinematicBoneUpdate` on the skeletal meshes of every `ACharacter` and weapon. The engine then merges the two hit-body updates each mesh got per frame (capsule move, then animation) into one bulk update at the start of the physics step. CVar `rixe.PawnKinematicDeferral` (default 1; 0 restores the engine behaviour). Nothing removed: every hit body, including the first-person arms (section 170), is still created and still follows its bone.
+
+**Measurement** (packaged Win64 Development of `c01a10d` plus this change, `Tools/perf_baseline.py` procedure, listen host, 10 bots per team, 25 s warm-up + 60 s window, i5-4670K / GTX 1070, project on HDD; 3 interleaved passes, 18 runs; mean / p95 in ms; `off` = CVar 0, `on` = CVar 1, `onlate0` = CVar 1 and `tick.AnimationDelaysEndGroup 0`):
+
+| Metric | Depot off | Depot on | Depot onlate0 | Arena off | Arena on | Arena onlate0 |
+|---|---|---|---|---|---|---|
+| GameThreadTime | 11.39 / 14.51 | 10.55 / 13.22 | 11.17 / 13.03 | 12.37 / 14.99 | 10.47 / 12.64 | 11.23 / 13.90 |
+| FrameTime | 11.82 / 15.29 | 11.46 / 13.81 | 11.35 / 13.13 | 13.46 / 15.18 | 14.18 / 15.25 | 13.62 / 15.33 |
+| GPUTime | 7.03 / 7.43 | 7.01 / 7.38 | 7.11 / 7.43 | 12.66 / 13.14 | 13.47 / 14.21 | 12.72 / 13.31 |
+| GameThread Animation (excl.) | 2.44 | 1.22 | 1.28 | 2.42 | 1.15 | 1.15 |
+| GameThread CharacterMovement (excl.) | 1.75 | 0.72 | 0.72 | 1.82 | 0.75 | 0.72 |
+| GameThread Physics (excl.) | 0.38 | 2.01 | n/a | 0.40 | 1.86 | n/a |
+
+**Result: the #251 budget (game thread 8 ms mean, 10 ms p95) is NOT reached.** The deferral moves about 2.2 ms of animation and movement cost off the game thread, but about 1.6 ms of it comes back as the bulk update itself (per-body bounds and acceleration-structure updates run on the game thread at the start of the physics step). Net gain on the game thread: about 0.8 ms (Depot) and about 1.9 ms (Arena, noise up to 2.4 ms). On Arena the render thread and GPU rose slightly in the same runs (GPU 12.66 to 13.47 ms): not explained, possibly noise; GPU p95 14.21 ms is close to its 14 ms average budget. #251 stays open.
+
+**Hit semantics (to decide before any merge).** With the default `tick.AnimationDelaysEndGroup 1` the animation of a non-physics mesh ends in `TG_PostPhysics`, so its hit bodies are written at the next physics step: a server trace made at the start of a frame can see limb bodies one frame older than today (the capsule is current). With `tick.AnimationDelaysEndGroup 0` the animation ends before the physics step and the bodies are written in the same frame, as today; that variant (`onlate0`) gains only 0.2 ms (Depot) and about 1.1 ms (Arena) on the game thread. Neither variant was checked with a hit-registration test.
+
+**Not verified:** no hit-registration or multi-client test; no second machine; Shipping build not measured; the new automation test `RIXE.FrameCost.PawnDeferral` and `CompileAllBlueprints` are recorded in the PR body only if they ran. **Remaining about 2.5 ms** has no harmless lever yet. Candidates, none tried: reduce the number of bodies written per frame (needs an owner decision: arm and weapon bodies), move actor ticks into `TG_DuringPhysics` to overlap the 2 ms physics wait (ordering risk), profile the bulk update in Unreal Insights.

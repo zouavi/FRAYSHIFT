@@ -8,7 +8,13 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
+
+static TAutoConsoleVariable<int32> CVarRixePawnKinematicDeferral(TEXT("rixe.PawnKinematicDeferral"), 1,
+	TEXT("1: the hit bodies of a pawn's skeletal meshes are moved once per frame, just before the physics step (default). 0: engine default, moved at every transform and animation update."),
+	ECVF_Default);
 
 bool URixeFrameCostSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
@@ -51,6 +57,24 @@ void URixeFrameCostSubsystem::Watch(AActor* Actor)
 		{
 			TrimWeapon(Actor);
 		}));
+		DeferKinematicBodies(Actor);
+	}
+	else if (Actor->IsA<ACharacter>())
+	{
+		DeferKinematicBodies(Actor);
+	}
+}
+
+void URixeFrameCostSubsystem::DeferKinematicBodies(AActor* Owner)
+{
+	if (!Owner || CVarRixePawnKinematicDeferral.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	TInlineComponentArray<USkeletalMeshComponent*> Meshes(Owner);
+	for (USkeletalMeshComponent* Mesh : Meshes)
+	{
+		Mesh->bDeferKinematicBoneUpdate = true;
 	}
 }
 

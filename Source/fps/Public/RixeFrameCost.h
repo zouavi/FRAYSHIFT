@@ -30,6 +30,14 @@ public:
 	 */
 	static void TrimWeapon(AActor* Weapon);
 
+	/**
+	 * Lets the engine move the hit bodies of the actor's skeletal meshes once per frame, just before the physics step,
+	 * instead of at every transform and animation update (about twice per mesh and frame, each one on its own).
+	 * Same bodies, same final pose at the physics step; only the batching changes. Console variable
+	 * rixe.PawnKinematicDeferral 0 restores the engine default.
+	 */
+	static void DeferKinematicBodies(AActor* Owner);
+
 	/** True when ticking this mesh cannot change anything: hidden, no animation, no clothing, no physics. */
 	static bool IsIdleMesh(const USkeletalMeshComponent* Mesh);
 

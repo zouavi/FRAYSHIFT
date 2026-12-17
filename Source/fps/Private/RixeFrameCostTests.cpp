@@ -21,6 +21,7 @@ namespace RixeFrameCostTests
 	}
 
 	constexpr const TCHAR* Bullet = TEXT("/Game/Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectile_Bullet.BP_ShooterProjectile_Bullet_C");
+	constexpr const TCHAR* Pawn = TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterCharacter.BP_ShooterCharacter_C");
 	constexpr const TCHAR* Rifle = TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_AR.BP_Rixe_AR_C");
 }
 
@@ -117,6 +118,50 @@ bool FRixeFrameCostWeaponTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(TEXT("hidden weapon meshes stop ticking"), Stopped > 0);
 	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFrameCostPawnDeferralTest, "RIXE.FrameCost.PawnDeferral",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeFrameCostPawnDeferralTest::RunTest(const FString& Parameters)
+{
+	UClass* PawnClass = RixeFrameCostTests::Load(RixeFrameCostTests::Pawn);
+	IConsoleVariable* Switch = IConsoleManager::Get().FindConsoleVariable(TEXT("rixe.PawnKinematicDeferral"));
+	if (!TestNotNull(TEXT("pawn class"), PawnClass) || !TestNotNull(TEXT("switch"), Switch))
+	{
+		return false;
+	}
+	const int32 Saved = Switch->GetInt();
+	TestEqual(TEXT("on by default"), Saved, 1);
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AActor* Pawn = World->SpawnActor<AActor>(PawnClass, FTransform::Identity, Params); TestNotNull(TEXT("pawn"), Pawn))
+	{
+		TInlineComponentArray<USkeletalMeshComponent*> Meshes(Pawn);
+		TestTrue(TEXT("the pawn has skeletal meshes"), Meshes.Num() > 0);
+
+		Switch->Set(0, ECVF_SetByConsole);
+		URixeFrameCostSubsystem::DeferKinematicBodies(Pawn);
+		for (const USkeletalMeshComponent* Mesh : Meshes)
+		{
+			TestFalse(Mesh->GetName() + TEXT(" switch off: engine default"), static_cast<bool>(Mesh->bDeferKinematicBoneUpdate));
+		}
+
+		Switch->Set(1, ECVF_SetByConsole);
+		URixeFrameCostSubsystem::DeferKinematicBodies(Pawn);
+		for (const USkeletalMeshComponent* Mesh : Meshes)
+		{
+			TestTrue(Mesh->GetName() + TEXT(" bodies moved once per frame"), static_cast<bool>(Mesh->bDeferKinematicBoneUpdate));
+			TestTrue(Mesh->GetName() + TEXT(" keeps its hit bodies"), Mesh->GetBodyInstance() != nullptr);
+		}
+	}
+	Switch->Set(Saved, ECVF_SetByConsole);
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
 	return true;
