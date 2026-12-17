@@ -14,10 +14,24 @@
 //                             whether that pawn is gone and how many pawns of its class have no controller.
 //   rixe.test.after S COMMAND  runs any console command S s after the local player has a pawn, for example
 //                             "rixe.test.after 2 Input.+key RightMouseButton 1" to hold the aim button.
+//   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
+//                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
+//                             the server's kill count and the career counters (kills, xp, matches, wins).
+//   rixe.test.datapage M [PATH]  once M more matches are in the career, opens "Mes donnees", logs its level text,
+//                             saves a screenshot to PATH if given, and closes it.
 #include "CoreMinimal.h"
 
 #if !UE_BUILD_SHIPPING
 #include "RixePrivateCodeSubsystem.h"
+#include "RixeCareerStats.h"
+#include "RixeFriendsPanel.h"
+#include "RixeLocalProfileSubsystem.h"
+#include "RixePlayerState.h"
+#include "RixeSavePanel.h"
+#include "RixeScoreboard.h"
+#include "Camera/PlayerCameraManager.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputCoreTypes.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Containers/Ticker.h"
@@ -379,5 +393,204 @@ static FAutoConsoleCommandWithWorldAndArgs WhenPlayerCmd(TEXT("rixe.test.whenpla
 	TEXT("Test only: host, once the remote player NAME has a pawn, run a chat command. Args: NAME /command ..."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&WhenPlayer));
 
+
+static FString CareerLine(UGameInstance* GI)
+{
+	const URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+	if (!P)
+	{
+		return TEXT("career=none");
+	}
+	return FString::Printf(TEXT("career kills=%lld xp=%lld matches=%lld wins=%lld deaths=%lld"),
+		P->GetCounter(RixeCareerCounters::Kills), P->GetCounter(RixeCareerCounters::Xp),
+		P->GetCounter(RixeCareerCounters::MatchesPlayed), P->GetCounter(RixeCareerCounters::Wins),
+		P->GetCounter(RixeCareerCounters::Deaths));
+}
+
+static bool PanelOpen(UGameInstance* GI)
+{
+	const URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+	return P && P->GetFriendsPanel().IsValid();
+}
+
+/** The nearest living enemy pawn the local camera can see, or null. */
+static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
+{
+	APawn* Own = PC->GetPawn();
+	if (!Own || !PC->PlayerCameraManager)
+	{
+		return nullptr;
+	}
+	OutEye = PC->PlayerCameraManager->GetCameraLocation();
+	const int32 OwnTeam = TeamOf(Own);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeTestAim), false, Own);
+	APawn* Best = nullptr;
+	double BestDist = TNumericLimits<double>::Max();
+	for (APawn* P : TActorRange<APawn>(W))
+	{
+		if (P == Own || P->IsHidden() || P->GetTearOff())
+		{
+			continue;
+		}
+		const int32 Team = TeamOf(P);
+		if (Team < 0 || (OwnTeam >= 0 && Team == OwnTeam))
+		{
+			continue;
+		}
+		double Hp = 0.0;
+		if (RixeScore::ReadPawnHealth(P, Hp) && Hp <= 0.0)
+		{
+			continue;
+		}
+		const FVector Target = P->GetActorLocation();
+		const double Dist = FVector::DistSquared(OutEye, Target);
+		if (Dist >= BestDist)
+		{
+			continue;
+		}
+		FHitResult Hit;
+		if (W->LineTraceSingleByChannel(Hit, OutEye, Target, ECC_Visibility, Params) && Hit.GetActor() != P)
+		{
+			continue;
+		}
+		Best = P;
+		BestDist = Dist;
+	}
+	return Best;
+}
+
+static void Aim(const TArray<FString>& Args, UWorld* World)
+{
+	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
+	const double Duration = Args.Num() > 0 ? FMath::Max(1.0, FCString::Atod(*Args[0])) : 600.0;
+	const double Start = FPlatformTime::Seconds();
+	double Began = -1.0;
+	double LastLog = 0.0;
+	bool bDown = false;
+	int32 Clicks = 0;
+	TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> WeakInput;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+		[WeakGI, Duration, Start, Began, LastLog, bDown, Clicks, WeakInput](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		const double Now = FPlatformTime::Seconds();
+		auto Release = [&bDown, &WeakInput]()
+		{
+			if (bDown && WeakInput.IsValid())
+			{
+				WeakInput->RemoveForcedInput(EKeys::LeftMouseButton);
+			}
+			bDown = false;
+		};
+		if (!GI || (Began >= 0.0 ? Now - Began > Duration : Now - Start > MaxWaitSeconds))
+		{
+			Release();
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.aim: done, %d clicks, %s"), Clicks, *CareerLine(GI));
+			return false;
+		}
+		APlayerController* PC = GI->GetFirstLocalPlayerController();
+		UWorld* W = GI->GetWorld();
+		if (!PC || !W || !PC->GetPawn())
+		{
+			Release();
+			return true;
+		}
+		if (Began < 0.0)
+		{
+			Began = Now;
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.aim: started for %.0f s"), Duration);
+		}
+		UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer());
+		if (Input != WeakInput.Get())
+		{
+			Release();
+			WeakInput = Input;
+		}
+		FVector Eye = FVector::ZeroVector;
+		APawn* Target = PanelOpen(GI) ? nullptr : VisibleEnemy(W, PC, Eye);
+		if (Target)
+		{
+			PC->SetControlRotation((Target->GetActorLocation() - Eye).Rotation());
+		}
+		// Press and release in turn: a semi-automatic weapon fires once per press.
+		if (bDown || !Target || !Input)
+		{
+			Release();
+		}
+		else
+		{
+			Input->ApplyForcedInput(EKeys::LeftMouseButton, FInputActionValue(1.f));
+			bDown = true;
+			++Clicks;
+		}
+		if (Now - LastLog >= 5.0)
+		{
+			LastLog = Now;
+			const ARixePlayerState* PS = PC->GetPlayerState<ARixePlayerState>();
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.aim: target=%s clicks=%d server kills=%d %s"),
+				Target ? *Target->GetName() : TEXT("none"), Clicks, PS ? PS->RixeKills : -1, *CareerLine(GI));
+		}
+		return true;
+	}), 0.05f);
+}
+
+static void DataPage(const TArray<FString>& Args, UWorld* World)
+{
+	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
+	const int64 More = Args.Num() > 0 ? FMath::Max<int64>(0, FCString::Atoi64(*Args[0])) : 0;
+	const FString ShotPath = Args.Num() > 1 ? Args[1] : FString();
+	const URixeLocalProfileSubsystem* P0 = WeakGI.IsValid() ? WeakGI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+	const int64 Goal = (P0 ? P0->GetCounter(RixeCareerCounters::MatchesPlayed) : 0) + More;
+	const double Start = FPlatformTime::Seconds();
+	double OpenedAt = -1.0;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Goal, ShotPath, Start, OpenedAt](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+		if (!P || FPlatformTime::Seconds() - Start > 1800.0)
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.datapage: gave up"));
+			return false;
+		}
+		if (OpenedAt >= 0.0)
+		{
+			if (FPlatformTime::Seconds() - OpenedAt < 4.0)
+			{
+				return true;
+			}
+			P->CloseFriendsPanel();
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: closed"));
+			return false;
+		}
+		if (P->GetCounter(RixeCareerCounters::MatchesPlayed) < Goal || !GI->GetFirstLocalPlayerController())
+		{
+			return true;
+		}
+		P->OpenFriendsPanel();
+		const TSharedPtr<SRixeFriendsPanel> Panel = P->GetFriendsPanel();
+		const TSharedPtr<SRixeSavePanel> Page = Panel.IsValid() ? Panel->GetDataPage() : nullptr;
+		if (!Page.IsValid())
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.datapage: no data page"));
+			return false;
+		}
+		Panel->ShowDataPage(true);
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: %s | %s"), *Page->StatsText().Replace(TEXT("\n"), TEXT(" | ")), *CareerLine(GI));
+		if (!ShotPath.IsEmpty() && GEngine)
+		{
+			GEngine->Exec(GI->GetWorld(), *FString::Printf(TEXT("rixe.gfx.Shot %s 1"), *ShotPath));
+		}
+		OpenedAt = FPlatformTime::Seconds();
+		return true;
+	}), 0.5f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs AimCmd(TEXT("rixe.test.aim"),
+	TEXT("Test only: for S s, turn to the nearest visible enemy and fire, logging kills and career counters. Args: [S]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Aim));
+
+static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
+	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DataPage));
 }
 #endif
