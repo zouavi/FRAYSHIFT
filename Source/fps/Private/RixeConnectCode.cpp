@@ -1,6 +1,7 @@
 // RIXE temporary connection code, see RixeConnectCode.h.
 #include "RixeConnectCode.h"
 
+#include "Engine/NetConnection.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Crc.h"
 #include "Misc/Guid.h"
@@ -275,9 +276,22 @@ FString FRixeConnectGate::Admit(const FString& Options, int64 Now)
 	{
 		return RixeConnect::RefusedRevoked;
 	}
+	if (Refused.Contains(Seat))
+	{
+		return RixeConnect::RefusedKicked;
+	}
 	if (const FString* Used = Seats.Find(Seat); Used && *Used == InKey)
 	{
-		return FString();	// reconnection
+		// Reconnection, unless this seat's player is still connected: one seat is one player.
+		if (const TWeakObjectPtr<const UObject>* Connection = Live.Find(Seat))
+		{
+			const UNetConnection* Net = Cast<UNetConnection>(Connection->Get());
+			if (Connection->IsValid() && (!Net || Net->GetConnectionState() != USOCK_Closed))
+			{
+				return RixeConnect::RefusedInUse;
+			}
+		}
+		return FString();
 	}
 	if (!bOpen || InKey != Key)
 	{
@@ -298,4 +312,29 @@ FString FRixeConnectGate::Admit(const FString& Options, int64 Now)
 	}
 	Seats.Add(Seat, Key);
 	return FString();
+}
+
+void FRixeConnectGate::Bind(const FString& Options, const UObject* Connection)
+{
+	if (!Connection || !UGameplayStatics::HasOption(Options, RixeConnect::KeyOption))
+	{
+		return;
+	}
+	const FString Seat = UGameplayStatics::ParseOption(Options, RixeConnect::SeatOption);
+	if (Seats.Contains(Seat))
+	{
+		Live.Add(Seat, Connection);
+	}
+}
+
+void FRixeConnectGate::Refuse(const UObject* Connection)
+{
+	for (auto It = Live.CreateIterator(); Connection && It; ++It)
+	{
+		if (It.Value().Get() == Connection)
+		{
+			Refused.Add(It.Key());
+			It.RemoveCurrent();
+		}
+	}
 }

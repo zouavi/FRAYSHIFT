@@ -1,6 +1,6 @@
 # RIXE — Suivi vérifiable des phases
 
-**Dernière mise à jour :** 5 décembre 2026  
+**Point sur les phases au 14 décembre 2026** — [État et preuves](#3-état-des-phases) · [Plan PC](docs/PC_COMPLETION_PLAN.md)
 **Dépôt canonique :** `zouavi/FRAYSHIFT` (anciennement `zallyx62/FRAYSHIFT` et `zallyx62/fps-` ; les anciennes URL redirigent)  
 **Référence fonctionnelle :** `spec/INDEX.md` et les fichiers `spec/*.md`. `CAHIER_DES_CHARGES_RIXE.md` est un miroir généré ; ne pas l'éditer directement.
 
@@ -86,7 +86,7 @@ GitHub renvoie `protected=false` pour les deux branches et aucun ruleset n'est p
 **Mise à jour du 29 novembre 2026 :** cette limite est levée (protections actives, voir `GITHUB_BRANCH_PROTECTION.md`) ; elle est conservée ici comme historique.
 
 
-## État courant vérifié sur GitHub — 5 décembre 2026
+## État historique vérifié sur GitHub — 5 décembre 2026
 
 Contrôle effectué après la fusion de la PR #173. Le dépôt canonique est désormais `zouavi/FRAYSHIFT`.
 
@@ -130,18 +130,30 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 |---|---|---|---|
 | 0 — Sécurisation et état des lieux | Sauvegardes vérifiées, audit de l'environnement, état reproductible et blocages identifiés | **Validée** (owner acceptance, 24 Nov 2026) | Evidence recorded in section 8 (verified backup, environment audit, secret scan) |
 | 1 — Première boucle FPS Windows jouable | Build Windows empaquetée et partie complète reproductible sur une carte pilote | **Validée** (owner acceptance, 24 Nov 2026) | Packaged Development build `aeaf808` tested locally with bots (section 8); not distributed, no network test (network tests belong to Phase 2) |
-| 2 — Fondations FPS, combat, réseau et carte pilote | Combat stable, autorité serveur testée, bots, tests réseau progressifs et régressions critiques corrigées | **Non vérifiée** | Corrections H1/S2, M4 + L6, M1, M2, M5 + L8, S1, M3, S6, M9 + L15, S4, S3 et item 14 (L1 + M7 + M6) documentées en sections 10–24, avec essais PIE et builds Development empaquetées. M8 réfuté (section 13). La partie M6 « armes répliquées » est traitée en section 24. Le défaut de travel du serveur d'écoute est corrigé et testé en build empaquetée sur boucle locale pour les deux modes d'hébergement (section 26). La phase reste non vérifiée : la prédiction du HUD propriétaire a corrigé le décalage d'un aller-retour en PIE (section 48), mais cette prédiction n'a pas encore été validée sur deux machines distinctes ; le ramassage est traité côté serveur (section 30) ; l'arrivée tardive n'a été testée qu'en boucle locale (section 28) ; aucun test sur deux PC et réseaux distincts ni sur Internet n'est enregistré. Les décisions ADS, sprint, scoring et délai de réapparition sont consignées dans `DECISIONS_GAMEPLAY_2026-11-25.md` ; les règles de sprint (L13) sont implémentées et testées en PIE et en build empaquetée sur boucle locale (section 31) ; le temps de visée serveur (L2) est implémenté et testé en PIE (section 36) ; le délai de réapparition (3 s, +1 s après suicide), le crédit au départ d'un joueur touché et la protection contre le double comptage sont implémentés et testés en PIE (section 37). Update 1 Dec 2026: movement speed follows ADS progress (section 38) and flinch while aiming (section 39), both tested in PIE only. Update 2 Dec 2026: the owner's HUD now shows the predicted ammo value (section 48, PIE with emulated lag) and the local weapon swap is guarded against a missing current weapon (section 49, PIE); the "owner HUD one round trip late" blocker above is fixed in PIE; the packaged build of `5df9d3e` passes the listen/travel regression (section 50), but the HUD prediction itself was only measured in PIE. A held trigger now resumes automatic fire after a reload (owner decision, section 51, PIE); the packaged build of `2e269c6` passes the listen/travel regression, without input. Slide (section 55) and obstacle mantle (section 56) are implemented in C++ and tested in PIE with emulated lag only. Update 3 Dec 2026: the 100-elimination / 10-minute match clock and draw handling (section 75), seamless match restart (section 76), and host-authoritative player names (section 77) were implemented and passed packaged Development tests. These packaged tests used loopback and/or a Windows Sandbox VM on the same physical PC; they do not replace the required test on two separate PCs and networks. |
-| 3 — EOS et parties privées | Identité, invitations, lobby privé, lancement, retour et reconnexion testés de bout en bout | **Non vérifiée** | Le prototype historique utilisait OnlineSubsystem Null et une connexion IP directe. La voie EOS a ensuite été implémentée : plugins activés, identifiants tenus hors du dépôt, connexion EOS Connect anonyme, règles de blocage/signalement/confidentialité, codes de parties privées, P2P direct/relay, reconnexion, présence, invitations et groupes privés (sections 32–76). Ces fonctions ont été testées sur un PC avec une VM sur le même hôte ; elles ne sont pas encore validées entre deux PC physiques et réseaux distincts. Update 1 Dec 2026: the EOS product exists (section 33) and anonymous EOS Connect login works in PIE and in a local packaged build (section 34). Update 2 Dec 2026: block, report and privacy rules (section 45), a shareable private-match code backed by an unlisted EOS lobby (section 46) and block lists respected when joining by code (section 47). Update 3 Dec 2026: EOS P2P direct/relay, reconnect and seamless restart, optional Epic Account Services, friends/presence, invitations and private groups are implemented and tested on one PC plus a VM on the same host (sections 65–76). Still missing or not verified: EOS voice, a real second physical PC on a separate network, and a real Epic friend account test. |
-| 4 — Matchmaking public et contenu de lancement | File publique, lobby, groupes, départs/reconnexion, cartes et modes validés | **Non vérifiée** | Prototype interne du lobby `/jouer` testé à 2 joueurs (PC + VM sur le même hôte), avec lancement automatique et fusion de deux lobbies isolés (section 74). Cela ne constitue pas un matchmaking public ouvert : tests à 3–12 joueurs, départ à 12, migration d'hôte et validation publique restent à faire. |
-| 5 — Données durables et services communautaires | Progression/statistiques cohérentes, protégées et restaurables | **Non vérifiée** | Aucune preuve de phase enregistrée |
-| 6 — Qualité, performances et préparation alpha | Non-régression, performances multi-configurations, conformité, build Shipping et retour arrière | **Non vérifiée** | Aucune build Shipping/alpha ni campagne complète de validation référencée |
-| 7 — Achèvement et validation complète de la version PC Windows | Périmètre PC initial complet, tests fonctionnels/réseau/sécurité/performances/installations et build Windows finale vérifiée | **Non vérifiée** | Aucun jalon « Version PC terminée » validé ; les phases précédentes et les preuves de livraison finale restent à clôturer |
-| 8 — Compatibilité Steam Deck et autres plateformes | Session complète sur Steam Deck physique via Proton, après validation formelle de la phase 7 | **Non vérifiée** | Aucun test sur Steam Deck physique enregistré ; ne pas commencer cette phase avant la clôture formelle de la phase 7 |
-| 9 — Portages consoles à long terme | Faisabilité, accès SDK, licences, certification, coûts et tests PS5/PS4 après phases 7 et 8 | **Non vérifiée** | Aucun portage console engagé ni validé ; toute dépense reste soumise à accord explicite |
+| 2 — Fondations FPS et réseau | Boucle stable sur Arena, autorité serveur, bots, mesures et essais réseau progressifs | **En cours, non vérifiée** | Détail par critère ci-dessous. |
+| 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106 et 150. Vérifier la connexion entre deux PC, les alias et l’absence de diffusion des adresses entre clients. |
+| 4 — Hébergement par les joueurs et les communautés | Hôte joueur stable, installation du serveur dédié et connexions depuis plusieurs réseaux | **Non vérifiée** | Cible `fpsServer` et [guide](docs/DEDICATED_SERVER.md) (§96), modération (§§107, 133). Aucun exécutable dédié testé (#253). |
+| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122 et 124. Vérifier les XP en partie (#255) et la restauration sur un second PC (#254). |
+| 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160). Validation Shipping à effectuer (#257). |
+| 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293) restent ouverts. |
+| 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
+| 9 — Consoles | Accès, certification, licences, budget et tests réels | **Différée** | Phases 7 et 8 et accord du propriétaire requis. |
 
-**Dedicated-server status:** since 1 Dec 2026 the project has a small C++ game module (`Source/fps`, game and editor targets only, for the EOS anonymous login, SUIVI section 34) but still no `Server.Target.cs`. The configured `ServerDefaultMap` and `GlobalDefaultServerGameMode` are future defaults only; they do not prove that a dedicated-server executable can be built. Epic's UE 5.8 workflow requires a C++ project and a source build of Unreal Engine. The current playable network model is the listen server; a dedicated-server build is not implemented or tested ([Epic UE 5.8 guide](https://dev.epicgames.com/documentation/unreal-engine/setting-up-dedicated-servers-in-unreal-engine)).
+### Phase 2 — preuves par critère au 14 décembre 2026
 
-L'ordre et les dépendances des phases restent ceux de la section 12 de `spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md`. La première build Windows reste la priorité définie dans sa section 24. Cet audit n'ajoute aucune fonctionnalité, phase, priorité, étape ou livrable.
+Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conserve le commit et les conditions de son essai. Les expériences EOS, dont les §§65–74, sont historiques. La [décision du 6 décembre](DECISIONS_ZERO_DATA_2026-12-06.md) s’applique depuis le §78 et le retrait figure au §150.
+
+| Point du §12.2 | Preuve disponible | Vérification restante |
+|---|---|---|
+| 1. Boucle pilote | §§8, 26, 37, 48, 75–76. Partie locale, fin de manche et redémarrage. | Rejouer le parcours sur le paquet candidat, y compris les commandes et le HUD en mouvement. |
+| 2. Autorité serveur | §§9–24, 30–31, 36–40, 130–131. Correctifs ciblés du score, des actions et de la réplication. | Recontrôler le résultat côté hôte et client avec latence et déconnexion. |
+| 3. Déplacements et interactions | §§44, 55–57. Prédiction du déplacement, glissade, franchissement et portes. | Vérifier les collisions et la convergence des vues sur build, au-delà des essais en éditeur. |
+| 4. Équipes et bots | §§20, 54, 99 et 157. Chevauchements observés sans blocage prolongé reproduit. | Observer les deux points de vue avant et après redémarrage ([#292](https://github.com/zouavi/FRAYSHIFT/issues/292)). |
+| 5. Réseau progressif | §§59, 61–63, 76, 89 et 152. Boucle locale et VM sur une machine. | [Deux PC et réseaux distincts](docs/TWO_PC_TEST.md) (#250). Isoler également la fermeture intermittente sur Depot (#296), à suivre avant l’alpha. |
+| 6. Budgets provisoires | §§53, 64 et 158–160. À 20 personnages, Arena atteint 16,93 ms au 95e centile pour une cible de 16,7 ms. Le thread de jeu dépasse les cibles sur les deux cartes. | [Comparer les captures](docs/PHASE2_BENCHMARK.md) avec le même préréglage et la même population (#251). |
+| 7. Classé | Exigence maintenue au §12.2. | Conserver le classé désactivé et vérifier son indisponibilité sur la build candidate. |
+
+La carte pilote suffit pour le critère de phase 2. Depot et les modes retenus restent à vérifier avant l’alpha. Les [anciens résumés](https://github.com/zouavi/FRAYSHIFT/blob/34ca7cf/SUIVI_PHASES_RIXE.md#3-état-des-phases) sont conservés dans l’historique.
 
 ## 4. Portée des contrôles automatisés
 
@@ -176,15 +188,7 @@ Mettre à jour ce registre dans le même lot de travail lorsqu'un test réel, un
 - Indiquer explicitement les contrôles non exécutés et leur raison.
 - Ne pas laisser entendre qu'une surveillance automatique continue entre les sessions est en place.
 
-**Prochaine action projet (mise à jour du 4 décembre 2026) :**
-
-1. **Fiabiliser le prototype `/jouer`** : traiter le cas d'un joueur qui resterait bloqué après un échec de jonction, de lancement ou de suivi, puis tester le parcours sur build empaquetée (prochaine action enregistrée en section 77).
-2. **Test du propriétaire sur deux PC physiques et réseaux distincts** : suivre la procédure préparée dans les sections 58 et 75 (partie privée, `/jouer`, puis second PC via une connexion distincte). Aucun résultat de ce test n'est encore enregistré.
-3. **Voix EOS** : ne pas annoncer cette fonction comme disponible ; son implémentation et sa validation restent à faire.
-4. Continuer les critères restants des phases 2 et 3, sans changer l'ordre obligatoire des phases ni déclarer une phase validée avant d'avoir toutes ses preuves.
-
-L'item 14b (armes répliquées) est déjà traité dans la section 24 ; il ne faut plus le lister comme prochaine tâche. Les décisions ADS, sprint, scoring et délais de réapparition sont consignées dans `DECISIONS_GAMEPLAY_2026-11-25.md` : elles ne sont plus en attente d'arbitrage propriétaire, mais leur implémentation et leur validation restent à faire.
-
+**Prochaine action au 14 décembre 2026** — Mesurer le coût CPU du préréglage Équilibré sur Arena ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)), comparer à population constante et vérifier les régressions sur Depot. Les essais sur un seul PC ne valident pas [#250](https://github.com/zouavi/FRAYSHIFT/issues/250).
 
 ## 7. Correctif technique ciblé — 24 novembre 2026
 
@@ -2671,7 +2675,7 @@ All EOS runs: 0 Blueprint runtime error / Accessed None / fatal error; client al
 
 **Change (C++ only):** new `RixeSaveFile` (temporary file, flush, read-back, `MoveFileExW` replace: `IFileManager::Move` deleted the target first). Folder format marker `Saved/RixeLocal/Version.txt` (0 to 1: marker only); a newer format or a locked file makes the profile read-only. Damaged pseudonym/server files are kept aside and restored from `.bak`. A second game instance no longer loses changes (lists re-read before a change, career re-read, `.conflict-` copy). An import keeps `.before-import-` copies. A reset reports a profile folder it could not delete.
 
-**Evidence (code `39f06ee`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 29/29, `CompileAllBlueprints` 0 errors. Merged code `ec951f5`: see the PR body.
+**Evidence (code `39f06ee`, UE 5.8.4, one PC):** `Tools/verify.ps1`: build succeeded, `RIXE` tests 29/29, `CompileAllBlueprints` 0 errors. Merged code `ec951f5`: PASSED (kick, ban, moderator kick, ban kept after restart).
 
 **Not run / not verified:** packaged build, power loss on a real disk, two real game instances (tested with two subsystems in one process).
 
@@ -3103,3 +3107,65 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - Development build only: the installed engine has no Test configuration, so the figures include development overhead. Host only, one PC.
 
 **Not run:** a newly cooked package reading the setting from the ini (it was measured from the console; the automation test only checks the editor reads it), a host and client match with the setting at 0, two machines or Internet.
+
+## 171. Phase 5 — XP after real packaged matches (17 December 2026, #255)
+
+**Procedure:** `Tools/match_rules_test.py --build D:/RIXE_Builds/pub-c01a10d/Windows --case score --score-limit 10 --tag xp255` (published test.9 package, `c01a10d`, UE 5.8.4, one PC, loopback host with bots plus one idle client, `-nullrhi`). Test PASSED (red 10, blue 9, all five checks true). The idle client's `Saved/RixeLocal/Career.txt` was rewritten by this run (timestamp).
+
+**Result:** the file holds `matches_played 60, wins 25, losses 33, draws 2, kills 0, deaths 5, xp 7250`. This is the sum of this run and earlier test runs in the same folder. It matches the approved values exactly: 60 x 100 + 25 x 50 + 0 x 10 = 7250, so the level would be 1 + 7250 / 1000 = 8. Finished-match and win XP therefore work in packaged matches, with the career saved on the client.
+
+**Not verified:** the XP of one run alone (the file is cumulative); kill XP from real shots (the client was idle; kills were only checked in the editor with a hand-set counter, section 164); the level shown on the "Mes données" screen; two machines. #255 stays open for kill XP and the level display.
+
+## 172. Phase 6 — read-only security and anti-cheat review of main (17 December 2026)
+
+**Procedure:** two read-only reviews of `2fab8a8` (security auditor, anti-cheat red team), C++ and config only, after section 168. No code was run and nothing was changed. Blueprint graphs could not be read, so Blueprint-side checks (fire rate, ammo, damage, pickups, chat) were not re-verified.
+
+**Findings, none fixed yet (each needs its own approved change):**
+
+| # | Severity | Finding | Where |
+|---|---|---|---|
+| 1 | medium, confirmed | A kicked guest of a private game rejoins at once with the same key and seat: the connect gate lets any known seat back in and kick never removes it. Only `/ban` holds. | `RixeConnectCode.cpp:278`, `RixeModeration.cpp:250-323` |
+| 2 | medium, confirmed | One admitted guest can share key and seat; each copy counts as a reconnection, so it bypasses the use limit, revoke and expiry (only MaxPlayers=12 limits it). | `RixeConnectCode.cpp:278` |
+| 3 | medium, confirmed | Persistent bans store a salted HMAC of the IP with the salt on the same line; 2^32 IPv4 values make it reversible. Conflicts with the zero-data rule (`DECISIONS_ZERO_DATA_2026-12-06.md`). | `RixeModeration.cpp:396-421` |
+| 4 | medium, plausible | Wallhack data: every pawn is relevant to every client; no `IsNetRelevantFor` override. Blueprint defaults not read. | `RixeCharacter.h:57` |
+| 5 | medium, plausible | No server-side recoil: a client that skips the camera kick gets a steady spray. Blueprint side not read. | `AUDIT_PHASE2_COMBAT_AUTHORITY.md` S8 |
+| 6 | medium, plausible | Weapon pickup event `EventAddWeaponClass` documented as not server-only; not traced. | `UNREAL.md:79` |
+| 7 | low | Imported `.sav` sections are only checked for the `GVAS` header, not the expected save class. | `RixeLocalProfileSubsystem.cpp:47` |
+| 8 | low | Permanent platform id replaced by a session id only for the NULL platform (NULL today). | `RixeLocalPlayer.cpp:22` |
+| 9 | low | No size limit on the restore file or a pasted import code (local denial of service only). | `RixeLocalProfileSubsystem.cpp:1504` |
+| 10 | low | Look-alike Unicode names can impersonate a player for `/kick` and `/ban`. | `RixePlayerState.cpp:111-127` |
+| 11 | low | IP bans are best effort (new address, shared NAT). | `RixeModeration.cpp:260,339` |
+
+**Checked and sound:** server RPCs for interact and moderator kick (rate, alive, match state, reach, line of sight, moderator right on the server); movement time-discrepancy detection on; sprint, ADS, slide and mantle decided by the server; match clock and kill credit server-only; RIXE2 decrypt (MAC before decrypt, constant-time compare); name cleaning and rename rate limit; chat commands run only from the local HUD.
+
+**Limits:** read-only, one pass, not a penetration test. Findings 4 to 6 depend on Blueprint graphs that were not read. Nothing here was exploited or reproduced.
+
+**Next:** findings 1 and 2 are small and testable (`RixeConnectCodeTests.cpp`, `Tools/net_moderation_test.py`); finding 3 needs an owner decision on whether any ban may survive a restart.
+
+## 173. Phase 6 — Shipping package of `2fab8a8` (17 December 2026, #257)
+
+**Procedure:** `RunUAT BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive` from a detached checkout of `2fab8a8` (UE 5.8, one PC, HDD). Output `D:/RIXE_Builds/ship-2fab8a8/Windows` (747 MB), exit code 0. Local only, not published.
+
+**Result:**
+- The Shipping executable `fps-Win64-Shipping.exe` compiled and the package cooked and staged without error.
+- Content check on the staged manifests: no `EOSSDK` dll, no `*secret*`, `.env`, `.pem`, `.pfx`, `.p12`, `*.eos.json` or `User*.ini` file. Two engine settings templates (`BaseGameUserSettings.ini`, `EditorPerProjectUserSettings.ini`) match a loose pattern and are stock engine files. The package contains `fps-Win64-Shipping.pdb`; `Tools/release/make_release.ps1` excludes `*.pdb`, so a release zip would not.
+- Started the root `fps.exe` launcher on the development PC with a window: it reached a running bot match in `Lvl_ArenaShooter` (HUD, score 20 to 23, 9:02 left, objective 100) and stayed up, checked by one screenshot.
+
+**Not verified:**
+- A Windows Sandbox clean-system run: the Windows Sandbox feature is no longer installed on this PC (`WindowsSandbox.exe` missing), so no clean system was available. This is the open part of #257.
+- `Tools/match_rules_test.py` cannot drive a Shipping build (it needs `-log` files and `-ExecCmds`, which Shipping removes). No host and client match, no Career/XP check, no network test, no packaged restart test on Shipping.
+- No performance measure of Shipping. One PC, one start.
+
+## 174. Phase 6 — private-game seat fix: findings 1 and 2 of section 172 (17 December 2026)
+
+**Change (owner approved the fix on 17 December 2026):** `FRixeConnectGate` now treats one seat as one player.
+- Finding 1 (kicked guest rejoins): kick, moderator kick and ban all end in `RixeModeration::Remove`, which now calls `URixePrivateCodeSubsystem::RefuseSeat`. The seat is refused with `RIXE_CODE_KICKED` until hosting stops (`Reset()`). A kicked seat still counts as a use, so `MaxUses` bounds seat swapping.
+- Finding 2 (seat shared by several copies): `ARixeGameSession::PostLogin` binds the seat to its `UNetConnection` (`BindSeat`, from `RequestURL`). A second login with the same key and seat is refused with `RIXE_CODE_INUSE` while that connection is open. Once the connection is closed or gone, the same seat may reconnect, as before.
+- Player messages (French): kicked, and "code already used by a connected player".
+
+**Evidence** (code `ae46d33` + this change, UE 5.8.4, one PC, HDD):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 57/57 (`RIXE.ConnectCode.HostAdmission` now covers in-use, kicked, dropped-connection reconnection); `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- New `Tools/net_gate_test.py` (editor binary, loopback host and client): a guest joins with the connection code, is kicked, joins again with the same code and seat and is refused with `RIXE_CODE_KICKED`; the host ends with one player. The first run FAILED (the guest came back): `UNetConnection::RequestURL` starts with the map path, so `ParseOption` found no seat and `BindSeat` never bound it. Fixed by passing the options from the first `?`; second run PASSED.
+- `Tools/net_moderation_test.py` re-run as a regression check of `Remove`: PASSED (kick, ban, moderator kick, ban kept after restart).
+
+**Not verified:** the same seat used by two live connections at once is covered by the unit test only (no network test with two clients on one seat); one PC on loopback, no second machine or Internet test; Shipping build not re-packaged; findings 3 to 11 of section 172 are untouched.

@@ -1,6 +1,7 @@
 // RIXE server moderation, see RixeModeration.h.
 #include "RixeModeration.h"
 #include "RixePlayerState.h"
+#include "RixePrivateCodeSubsystem.h"
 #include "RixeSaveFile.h"
 
 #include "Containers/Ticker.h"
@@ -63,6 +64,14 @@ static void Remove(APlayerController* Player)
 	if (!GameMode || !GameMode->GameSession)
 	{
 		return;
+	}
+	// The seat of a guest of a private game is refused from now on (kick, moderator kick and ban all end here).
+	if (UGameInstance* GI = Player->GetGameInstance())
+	{
+		if (URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>())
+		{
+			Codes->RefuseSeat(Player);
+		}
 	}
 	// Unpossess before the pawn goes, so that its destruction cannot respawn one for a leaving player.
 	APawn* Pawn = Player->GetPawn();

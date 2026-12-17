@@ -147,6 +147,22 @@ bool FRixeConnectGateTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("third player: no use left"), Gate.Admit(Login(C), Now), FString(RefusedFull));
 	TestTrue(TEXT("reconnection after expiry"), Gate.Admit(Login(A), In.Expiry + 10).IsEmpty());
 
+	// One seat is one player: refused while its player is connected, accepted again once that connection is gone.
+	UPackage* Conn = NewObject<UPackage>(nullptr, TEXT("/Temp/RixeGateTestConnection"), RF_Transient);
+	Gate.Bind(Login(A), Conn);
+	TestEqual(TEXT("seat in use by a connected player"), Gate.Admit(Login(A), Now), FString(RefusedInUse));
+	TestEqual(TEXT("seat in use, even after expiry"), Gate.Admit(Login(A), In.Expiry + 10), FString(RefusedInUse));
+	TestTrue(TEXT("another seat is not affected"), Gate.Admit(Login(B), Now).IsEmpty());
+	Gate.Bind(Login(B), nullptr);
+	Gate.Refuse(Conn);
+	TestEqual(TEXT("kicked seat cannot rejoin"), Gate.Admit(Login(A), Now), FString(RefusedKicked));
+	TestEqual(TEXT("kicked seat cannot rejoin after expiry"), Gate.Admit(Login(A), In.Expiry + 10), FString(RefusedKicked));
+	TestTrue(TEXT("the kicked seat still counts as a use"), Gate.Admit(Login(C), Now) == FString(RefusedFull));
+	UPackage* Gone = NewObject<UPackage>(nullptr, TEXT("/Temp/RixeGateTestGone"), RF_Transient);
+	Gate.Bind(Login(B), Gone);
+	Gone->MarkAsGarbage();
+	TestTrue(TEXT("a dropped connection frees its seat for a reconnection"), Gate.Admit(Login(B), Now).IsEmpty());
+
 	Gate.Revoke();
 	TestEqual(TEXT("still private once revoked"), Gate.Admit(TEXT("?Name=Bob"), Now), FString(RefusedPrivate));
 	TestEqual(TEXT("revoked: no new player"), Gate.Admit(Login(C), Now), FString(RefusedRevoked));
