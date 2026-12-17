@@ -1,6 +1,7 @@
 # RIXE — Cahier des charges consolidé
 
-**Version :** 28 novembre 2026 — mise à jour des décisions de licence et de parité du contenu ; aucune implémentation Unreal n'est incluse dans cette mise à jour.  
+**Mise à jour du 14 décembre 2026** — Les décisions du 6 décembre (`DECISIONS_ZERO_DATA_2026-12-06.md`) et du 12 décembre (`DECISIONS_PC_SCOPE_2026-12-12.md`) précisent respectivement l’architecture sans service central et le périmètre Windows 1.0. Elles prévalent sur les passages antérieurs incompatibles. Les critères de passage figurent en section 12 et les preuves dans `SUIVI_PHASES_RIXE.md`, §3.
+
 **Dépôt :** https://github.com/zouavi/FRAYSHIFT  
 **Branche de référence documentaire :** `main`  
 **Moteur :** Unreal Engine 5.8 — projet principalement Blueprint.
@@ -20,13 +21,13 @@
 
 ## 1. Vision et principes
 
-RIXE est un FPS d'arène en équipes, gratuit et communautaire, dont les logiciels originaux sont publiés en **source disponible** sous PolyForm Noncommercial 1.0.0 et les œuvres artistiques/documentaires originales sous CC BY-NC 4.0. Les joueurs peuvent consulter, étudier, modifier et redistribuer les œuvres originales dans les limites de leurs licences respectives ; les usages commerciaux restent réservés au titulaire des droits ou aux personnes bénéficiant d'une licence commerciale écrite distincte. RIXE n'est pas présenté comme open source au sens de l'OSI. Le jeu doit accueillir des joueurs internationaux. L'expérience officielle par défaut repose sur le matchmaking et les lobbies publics automatiques inspirés de Black Ops II ; les invitations, parties privées et serveurs communautaires restent des voies complémentaires.
+RIXE est un FPS d'arène en équipes, gratuit et communautaire, dont les logiciels originaux sont publiés en **source disponible** sous PolyForm Noncommercial 1.0.0 et les œuvres artistiques/documentaires originales sous CC BY-NC 4.0. Les joueurs peuvent consulter, étudier, modifier et redistribuer les œuvres originales dans les limites de leurs licences respectives ; les usages commerciaux restent réservés au titulaire des droits ou aux personnes bénéficiant d'une licence commerciale écrite distincte. RIXE n'est pas présenté comme open source au sens de l'OSI. Le jeu doit accueillir des joueurs internationaux. Les joueurs hébergent les parties et communiquent directement une adresse ou un code de connexion temporaire à leurs invités (sections 4 et 12).
 
 Principes :
 - Jeu de base gratuit, sans avantage compétitif payant.
 - Même contenu officiel et même catalogue de skins/cosmétiques pour tous les joueurs, avec les mêmes règles d'accès et de déblocage.
-- Parties hébergées par les joueurs autant que possible.
-- Matchmaking officiel et lobby public automatiques comme parcours principal ; conserver en complément les invitations, salons privés et la découverte de serveurs communautaires.
+- Hébergement par un joueur ou un opérateur communautaire. L’éditeur ne fournit ni annuaire central, ni service de matchmaking, ni relais.
+- Profil, amis et progression conservés localement. Un code ami identifie un contact, un code de partie permet de rejoindre son hôte.
 - Score valorisant objectifs, assistance, défense et soutien, pas uniquement les éliminations.
 - Priorité à la stabilité, la sécurité et l'équilibrage avant l'ajout massif de contenu.
 
@@ -345,33 +346,37 @@ Learning Agents reste une expérimentation isolée et désactivable : définir u
 
 #### Matrice de rattachement des sections à la chronologie
 
+**Lecture au 14 décembre 2026.** Les références « suivi » renvoient aux entrées numérotées de `SUIVI_PHASES_RIXE.md`. Une preuve citée ne couvre que le point indiqué. Seules les phases 0 et 1 ont été acceptées. Pour le périmètre initial, appliquer `DECISIONS_PC_SCOPE_2026-12-12.md`. Une exigence non citée dans cette décision garde son statut antérieur.
+
 Cette matrice sert à vérifier qu'aucune exigence approuvée ne disparaît entre le cahier des charges et l'exécution. Elle indique le premier chantier pertinent, pas une obligation de tout livrer au même jalon.
 
 | Sections | Phase(s) de référence | Rattachement et dépendance principale | Statut constaté | Commit / preuve de validation |
 |---|---|---|---|---|
-| 1–2 | 0, puis toutes | Vision, contraintes et état réel ; base de l'audit et de la traçabilité.  | Non vérifié | Aucun enregistré |
-| 3 | 1–2, puis 4 | Boucle de gameplay et carte pilote ; extension aux cartes/modes de lancement après stabilisation.  | Non vérifié | Aucun enregistré |
-| 4 | 3–4 | Profil local, codes amis, codes de connexion et hébergement par les joueurs/communautés ; aucun service central. | Implémentation partielle | PR #182 pour le profil local ; tests end-to-end non vérifiés |
-| 5 | 2–4 | Autorité serveur et intégrité du combat avant toute fonction compétitive ou publique.  | Non vérifié | Aucun enregistré |
-| 6 | 1–2, puis 5 | Score de match de base dès la boucle jouable ; statistiques persistantes et détaillées ensuite.  | Non vérifié | Aucun enregistré |
+| 1–2 | 0, puis toutes | Vision, contraintes et état réel ; base de l'audit et de la traçabilité. | État initial établi | Suivi §8, acceptation des phases 0 et 1 le 24 novembre |
+| 3 | 1–2, puis 4 | Boucle de gameplay et carte pilote ; extension aux cartes/modes de lancement après stabilisation. | Boucle pilote testée avec bots | Suivi §§8, 99, 152 et 157. Déplacements à confirmer (#292) |
+| 4 | 3–4 | Profil local, codes amis, codes de connexion et hébergement par les joueurs/communautés ; aucun service central. | Profil et connexion testés sur un PC | Suivi §§86–90, 106 et 150. Réseaux distincts à tester (#250) |
+| 5 | 2–4 | Autorité serveur et intégrité du combat avant toute fonction compétitive ou publique. | Correctifs ciblés testés | Suivi §§9–24 et 130–131. Validation réseau incomplète |
+| 6 | 1–2, puis 5 | Score de match de base dès la boucle jouable ; statistiques persistantes et détaillées ensuite. | Score et carrière partiels | Suivi §§75, 92–95 et 124. XP à vérifier en partie (#255) |
 | 7 | 7 | Learning Agents expérimental, isolé et jamais bloquant.  | Non vérifié | Aucun enregistré |
-| 8–9 | Toutes, validation finale en 6 | Mesures dès les fondations ; non-régression, qualité du dépôt et validation finale avant alpha.  | Non vérifié | Aucun enregistré |
+| 8–9 | Toutes, validation finale en 6 | Mesures dès les fondations ; non-régression, qualité du dépôt et validation finale avant alpha. | Mesures Development sur un PC | Suivi §§53, 64 et 158–160. Budgets CPU dépassés (#251) |
 | 10–12 | 0, puis pilotage continu | Note historique non implémentable sans clarification ; règles agent et chronologie applicables à chaque tâche.  | Non vérifié | Aucun enregistré |
 | 13–15 | 0 et 6 | Budget et licence audités dès le départ ; distribution et conditions d'alpha contrôlées avant publication.  | Non vérifié | Aucun enregistré |
-| 16–18 | 5, 8 et 9 | Progression locale, sauvegarde et export/import ; aucun compte central ni synchronisation gérée par l'éditeur. Compatibilité et portages après validation PC. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 ; PR #182 pour le profil local uniquement |
-| 19–23 | 2 à 7 selon dépendances | Stabilisation réseau, anti-camping, statistiques, replays, accessibilité et confort ; chaque fonction suit son système propriétaire.  | Non vérifié | Aucun enregistré |
-| 24–25 | 0–1 et 6 | Première build Windows ; audit de licence initial puis contrôle final avant toute distribution.  | Non vérifié | Aucun enregistré |
+| 16 | 7, 8 et 9 | Parité du jeu, compatibilité et portages après validation PC. | Portages différés | Décision du 12 décembre et §12.2 |
+| 17 | 2, 3 et 4 | Réseau direct, protection locale et modération par l’hôte. Mesures compatibles avec la décision du 6 décembre. | Essais locaux et réseau émulé | Suivi §§62–63, 107 et 133. Deux PC à tester (#250) |
+| 18 | 3 et 5 | Profil et progression locaux, sauvegardes et export chiffré sous contrôle du joueur. | Essais sur un PC | Suivi §§81–89, 106, 120–122 et 124. Restauration et XP à vérifier (#254, #255) |
+| 19–23 | 2 à 7 selon dépendances | Stabilisation réseau, anti-camping, statistiques, replays, accessibilité et confort ; chaque fonction suit son système propriétaire. | Réticule (§21) intégré | Suivi §§60 et 153. Navigation et rendu en build à vérifier |
+| 24–25 | 0–1 et 6 | Première build Windows ; audit de licence initial puis contrôle final avant toute distribution. | Première boucle Windows validée | Suivi §§8 et 35. Revoir les droits de chaque distribution |
 | 26–29 | 3–5 | Ne conserver que les fonctions de groupe et de communauté réalisables sur un hôte/serveur communautaire et par codes manuels ; présence, lobby public et matchmaking central sont supersédés. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 ; prototypes EOS historiques non cibles |
-| 30–33 | 2, 6 et 7 | Référence graphique et combat sur carte pilote ; profils finaux, internationalisation et extensions après mesures.  | Non vérifié | Aucun enregistré |
+| 30–33 | 2, 6 et 7 | Référence graphique et combat sur carte pilote ; profils finaux, internationalisation et extensions après mesures. | Préréglages et benchmark intégrés | Suivi §§98, 100–104, 151 et 158–160. Autres matériels à tester |
 | 34–38 | 2, 4, 5 et 7 | Équité des cartes/mouvements, informations de match, progression et systèmes communautaires selon leurs prérequis.  | Non vérifié | Aucun enregistré |
-| 39–43 | 2, 3, 5 et 7 | Conserver les préférences et la progression localement ; fonctions dépendant d'un matchmaking central ou d'une identité distante supersédées par la décision du 6 décembre. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 |
+| 39–43 | 2, 3, 5 et 7 | Conserver les préférences et la progression localement ; fonctions dépendant d'un matchmaking central ou d'une identité distante supersédées par la décision du 6 décembre. | Déplacements (§43.3) testés dans l’éditeur | Suivi §§55–57. Réseaux distincts à tester |
 | 44–47 | 2–7 selon dépendances | Maintenance, présence en partie, écran partagé, voix, HUD, commandes, informations tactiques et analyse des combats ; réutiliser les systèmes existants et valider chaque extension. | Non vérifié | Aucun enregistré |
-| 48–54 | Après les fondations 2–5 et avant extension compétitive | Modes et expériences complémentaires ; prototypes indépendants, équilibre et validation spécifiques avant intégration aux playlists. | Non vérifié | Aucun enregistré |
+| 48–54 | Après les fondations 2–5 et avant extension compétitive | Modes et expériences complémentaires ; prototypes indépendants, équilibre et validation spécifiques avant intégration aux playlists. | Jeu d’armes (§52) retenu pour la 1.0 | Décision du 12 décembre. Implémentation à faire (#262), autres modes de ce groupe reportés |
 | 55–59 | 2–7 selon dépendances | Approfondissements du combat/armement, tournois et modes supplémentaires ; fusionner avec les systèmes propriétaires et garder le classé désactivé tant que l'intégrité n'est pas démontrée. | Non vérifié | Aucun enregistré |
-| 60–70 | 2–7 selon dépendances | Conserver les outils locaux et les fonctions compatibles avec des serveurs communautaires ; exclure les tableaux de santé de services de l'éditeur, signalements centraux et remontées automatiques. Exports de données à contrôler par le joueur. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 |
-| 71–72 | 2–7 selon dépendances | Pipeline de fabrication de l'arsenal et personnalisation des écrans de chargement ; les éléments retenus pour la sortie PC sont achevés dans le périmètre de la phase 7, avec provenance et licences vérifiées. | Non vérifié | Aucun enregistré |
-| 73 | 8 | Compatibilité réelle Steam Deck via Proton, uniquement après validation formelle de la version PC terminée en phase 7 ; ne pas créer un jeu séparé ni retarder le PC. | Non vérifié | Aucun enregistré |
-| 74–89 | 2–7 selon dépendances | Parrainage, FOV, informations et sons de combat, modes, clans, confidentialité, choix de l'hôte, couleurs et observation ; rattacher chaque fonction à son système propriétaire et inclure dans la phase 7 celles annoncées pour la version PC initiale. Les fonctions explicitement postérieures restent identifiées comme telles. | Non vérifié | Aucun enregistré |
+| 60–70 | 2–7 selon dépendances | Conserver les outils locaux et les fonctions compatibles avec des serveurs communautaires ; exclure les tableaux de santé de services de l'éditeur, signalements centraux et remontées automatiques. Exports de données à contrôler par le joueur. | Rapport de bug local (§69) intégré | Suivi §123. Aucun envoi automatique prévu |
+| 71–72 | 2–7 selon dépendances | Pipeline de fabrication de l'arsenal et personnalisation des écrans de chargement ; les éléments retenus pour la sortie PC sont achevés dans le périmètre de la phase 7, avec provenance et licences vérifiées. | Modèles et personnalisation du chargement partiellement testés | Suivi §§105 et 155. Validation sur build à compléter |
+| 73 | 8 | Compatibilité réelle Steam Deck via Proton, uniquement après validation formelle de la version PC terminée en phase 7 ; ne pas créer un jeu séparé ni retarder le PC. | Après validation de la phase 7 | Aucun essai sur Steam Deck physique consigné |
+| 74–89 | 2–7 selon dépendances | Parrainage, FOV, informations et sons de combat, modes, clans, confidentialité, choix de l'hôte, couleurs et observation ; rattacher chaque fonction à son système propriétaire et inclure dans la phase 7 celles annoncées pour la version PC initiale. Les fonctions explicitement postérieures restent identifiées comme telles. | Sons et couleurs partiellement testés | Suivi §§143 et 154. Écoute (#258) et palettes sur les cartes (#263) à vérifier |
 
 Une exigence peut contribuer à plusieurs phases : sa version minimale nécessaire à la jouabilité ou à la sécurité est traitée tôt ; ses fonctions persistantes, sociales ou avancées sont livrées plus tard. Le report d'une partie avancée ne reporte pas une protection critique, et ne supprime jamais l'exigence.
 - Une priorité locale indique l'ordre à respecter **dans son propre chantier**. Elle ne permet pas de passer devant un blocage de sécurité, de licence, de sauvegarde, de boucle jouable ou de réseau qui empêche le chantier de fonctionner.
@@ -609,7 +614,7 @@ Cette section remplace l'ancien modèle de compte RIXE centralisé, de progressi
 - Aucune synchronisation multi-appareils n'est annoncée avant validation sur au moins deux appareils physiques.
 
 ### Statut
-Architecture approuvée et spécifiée ; la progression locale persistante et l'export complet chiffré ne sont pas encore implémentés. Le sous-système local ajouté dans PR #182 couvre uniquement l'identifiant et la liste d'amis, avec export texte non chiffré ; voir `SUIVI_PHASES_RIXE.md`.
+Au 14 décembre 2026, le profil local, les sauvegardes versionnées, l’export chiffré et la progression de carrière ont fait l’objet de tests sur un seul PC (`SUIVI_PHASES_RIXE.md`, §§81–89, 92, 95, 106, 120–124). La vérification des XP en partie réelle (#255) et la restauration intégrale sur un second PC physique (#254) restent ouvertes. La phase 5 reste à valider.
 ## 19. Ajouts approuvés : A, B et E
 
 ### A — Stabilisation et consolidation du multijoueur
