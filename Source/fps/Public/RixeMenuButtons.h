@@ -33,7 +33,26 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|Menu", meta = (WorldContext = "WorldContext"))
 	static FName HostMapName(const UObject* WorldContext);
 
+	/** Install the main navigation only on the standalone start screen. */
+	void AddHomeNavigation();
+
 private:
+	UFUNCTION()
+	void ShowSettings();
+	UFUNCTION()
+	void ShowHomeTabs();
+	UFUNCTION()
+	void ShowProfile();
+	UFUNCTION()
+	void ShowStatistics();
+	UFUNCTION()
+	void SaveName();
+
+	void SetSettingsTabs(bool bSettings);
+	void ShowCareer(bool bStats);
+	TWeakObjectPtr<class UEditableTextBox> NameInput;
+	TWeakObjectPtr<class UTextBlock> NameStatus;
+
 	void HandleWidgetAdded(UWidget* Widget, ULocalPlayer* Player);
 
 	/** Takes push-to-talk out of the menu's key list while voice chat is off (RixeVoice.h). */
@@ -42,6 +61,9 @@ private:
 
 	UFUNCTION()
 	void OpenFriends();
+
+	UFUNCTION()
+	void LeaveMatch();
 
 	UFUNCTION()
 	void OpenPrivateMatch();
