@@ -64,6 +64,15 @@ Pré-version Windows x64 publiée le **16 décembre 2026**, construite à partir
 - L'hôte et le client ont été testés sur le même PC, en boucle locale, avec deux redémarrages de partie sur chaque carte. Partie privée, pseudonymes, arrivée en cours de partie et fin de match ont aussi été vérifiés ainsi.
 - **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.** Les sons n'ont pas été jugés à l'oreille, et les nouveaux écrans n'ont pas été essayés à la souris ni à la manette.
 
+### Faire le test sur deux PC
+
+Sur les deux PC, extrayez le même ZIP Windows indiqué ci-dessus. Aucun compte Codex ni quota n’est nécessaire.
+
+- **Test A, même réseau :** un PC héberge, l’autre le rejoint par son adresse IPv4 locale. Vérifiez aussi l’entrée par code de partie privée, la fin de match et la reconnexion en suivant le [test A](docs/TWO_PC_TEST.md#3-test-a-same-local-network).
+- **Test B, réseaux séparés :** le PC hôte reste sur la box ; le second PC peut utiliser le partage de connexion 4G/5G d’un téléphone. Téléchargez le ZIP avant de basculer sur les données mobiles. Suivez le [test B](docs/TWO_PC_TEST.md#4-test-b-two-different-networks) pour la connexion par adresse publique et par code, puis retirez la redirection de port après l’essai.
+
+Un test A réussi ne valide pas le test B. Notez la version, le réseau utilisé et les résultats dans le [ticket de suivi #250](https://github.com/zouavi/FRAYSHIFT/issues/250), sans publier vos adresses IP, vos codes de connexion ni vos journaux bruts.
+
 Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.9) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
 
 ## État du développement
