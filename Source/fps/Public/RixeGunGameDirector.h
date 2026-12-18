@@ -21,12 +21,19 @@ struct FPS_API FRixeGunGameNames
 
 	/** WinningTeam value that ends a Gun Game: one winner -> ARixeGameState::FreeForAllWin, several or none -> 3 (draw). */
 	static int32 ResultValue(int32 NumWinners);
+
+	/**
+	 * Cause of a player's death, or unset when it must not change any step: a kill by a bot (or by anyone without a
+	 * player name) is neither a step for a player nor a suicide. Killer is the killing player's name, empty when none.
+	 */
+	static TOptional<ERixeGunGameDeath> CauseOf(const FString& Victim, const FString& Killer, bool bKilledByOtherPawn);
 };
 
 /**
  * Server only. When the match is a Gun Game, starts FRixeGunGameMatch with the ladder of URixeGunGameSettings,
  * keeps the player list in step (rejoin = same player name, which the server keeps unique) and reports every death
- * of URixeScoreTracker: a kill by another player with a weapon counts as Weapon, any other death as Suicide.
+ * of URixeScoreTracker: a kill by another player with a weapon counts as Weapon, a kill by a bot changes nothing, and
+ * any other death (fall, own damage) counts as Suicide.
  * The weapon is read from what dealt the hit (the projectile's or weapon's owner chain), so a late projectile of the
  * previous weapon does not move its shooter up.
  * Once the match is over (winning kill, or time up through ARixeGameState::OnTimeUp) and the tick of the winning kill

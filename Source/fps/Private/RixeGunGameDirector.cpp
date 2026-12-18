@@ -45,6 +45,19 @@ int32 FRixeGunGameNames::ResultValue(int32 NumWinners)
 	return NumWinners == 1 ? ARixeGameState::FreeForAllWin : 3;
 }
 
+TOptional<ERixeGunGameDeath> FRixeGunGameNames::CauseOf(const FString& Victim, const FString& Killer, bool bKilledByOtherPawn)
+{
+	if (!Killer.IsEmpty() && Killer != Victim)
+	{
+		return ERixeGunGameDeath::Weapon;
+	}
+	if (Killer.IsEmpty() && bKilledByOtherPawn)
+	{
+		return {};
+	}
+	return ERixeGunGameDeath::Suicide;
+}
+
 bool URixeGunGameDirector::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
@@ -211,11 +224,18 @@ void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
 		return;	// bots are not Gun Game players
 	}
 	const FString Killer = Death.KillerPS ? Death.KillerPS->GetPlayerName() : FString();
-	const bool bByPlayer = !Killer.IsEmpty() && Killer != Victim;
-	const ERixeGunGameDeath Cause = bByPlayer ? ERixeGunGameDeath::Weapon : ERixeGunGameDeath::Suicide;
+	// The tracker leaves KillerPawn empty for a fall or the victim's own damage.
+	const TOptional<ERixeGunGameDeath> Cause = FRixeGunGameNames::CauseOf(Victim, Killer, Death.KillerPawn != nullptr);
+	if (!Cause.IsSet())
+	{
+		const FRixeGunGamePlayer* State = Match.Find(Victim);
+		UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game death: %s by a bot, no step change; victim step %d."), *Victim, State ? State->Step + 1 : 0);
+		return;
+	}
+	const bool bByPlayer = Cause.GetValue() == ERixeGunGameDeath::Weapon;
 	const FName Weapon = bByPlayer ? WeaponOf(Death.DamageCauser) : NAME_None;
 	const uint64 Tick = GFrameCounter;
-	const bool bCounted = Match.ReportDeath(Victim, bByPlayer ? Killer : FString(), Cause, Weapon, Tick);
+	const bool bCounted = Match.ReportDeath(Victim, bByPlayer ? Killer : FString(), Cause.GetValue(), Weapon, Tick);
 	const FRixeGunGamePlayer* KillerState = bByPlayer ? Match.Find(Killer) : nullptr;
 	const FRixeGunGamePlayer* VictimState = Match.Find(Victim);
 	UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game death: %s by %s with %s, counted %d; killer step %d, victim step %d%s."),
