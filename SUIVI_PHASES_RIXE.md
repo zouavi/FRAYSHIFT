@@ -3231,3 +3231,19 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `--case time --time-limit 60` (team match, regression): passed, red 18, blue 22, blue wins, restart followed by the client.
 
 **Not verified:** a bot kill in a live Gun Game (unit test only, none happened to a player during the run); two machines or the Internet; a packaged build.
+
+## 179. Phase 5 — Gun Game: free-for-all, weapon of the kill, rename (#262) (18 December 2026)
+
+**Change:**
+- Free-for-all: the director gives each player's pawn its own team number (10 and up) through the Blueprint `Set Team`. Damage, kill credit and colours keep their existing same-team rules. Bots and controllers keep 0/1.
+- Scoreboard in Gun Game: one panel « CHACUN POUR SOI » with everybody, no team score.
+- **Defect fixed (already on `main`):** the weapon of a live kill was read as `None`, so nobody could climb. A projectile is owned by the pawn, not by the weapon; the director now records the weapon held when the projectile is spawned.
+- **Defect fixed (already on `main`):** a player who changed name during the match lost the step and left a ghost in the standings. The step, eliminations, team and win now follow the player.
+- `Tools/match_rules_test.py --case gungame`: second loopback client; `--aim` (editor built with `RIXE_TEST_AIM=1`) makes the three players shoot and checks teams, kills, weapon, steps and scoreboards.
+
+**Evidence** (code `1c86266`, UE 5.8.4, one PC):
+- `Tools/verify.ps1` (without the aim define): fpsEditor and fps builds succeeded; `RIXE` automation tests 68/68 (new: `RIXE.GunGame.Teams`, `RIXE.GunGame.Rename`); `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `--case gungame --aim --time-limit 150`, host + 2 clients: passed. 15 kills between players, all between players of the same Blueprint team before the change; weapon read as AR; best step 2; bot kills changed no step; same boards on the three machines; restart followed.
+- `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
+
+**Not verified:** the rename in a live match (unit test only); steps beyond the second, because the weapon is not swapped yet; more than three players; two machines or the Internet; a packaged build.
