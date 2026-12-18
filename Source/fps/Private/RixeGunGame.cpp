@@ -122,3 +122,38 @@ FName FRixeGunGameMatch::WeaponAt(const FString& Player, int32 Offset) const
 	const FRixeGunGamePlayer* Found = Players.Find(Player);
 	return Found && Sequence.IsValidIndex(Found->Step + Offset) ? Sequence[Found->Step + Offset] : FName();
 }
+
+TArray<FRixeGunGameStanding> FRixeGunGameMatch::GetStandings() const
+{
+	TArray<FRixeGunGameStanding> Rows;
+	Rows.Reserve(Players.Num());
+	for (const TPair<FString, FRixeGunGamePlayer>& Entry : Players)
+	{
+		FRixeGunGameStanding& Row = Rows.AddDefaulted_GetRef();
+		Row.Player = Entry.Key;
+		Row.Step = Entry.Value.Step + 1;
+		Row.Weapon = Sequence.IsValidIndex(Entry.Value.Step) ? Sequence[Entry.Value.Step] : FName();
+		Row.Eliminations = Entry.Value.Eliminations;
+		Row.bConnected = Entry.Value.bConnected;
+	}
+	Rows.Sort([this](const FRixeGunGameStanding& A, const FRixeGunGameStanding& B)
+	{
+		const bool bWinA = Winners.Contains(A.Player);
+		const bool bWinB = Winners.Contains(B.Player);
+		if (bWinA != bWinB)
+		{
+			return bWinA;
+		}
+		if (A.Step != B.Step)
+		{
+			return A.Step > B.Step;
+		}
+		if (A.Eliminations != B.Eliminations)
+		{
+			return A.Eliminations > B.Eliminations;
+		}
+		const int32 Order = A.Player.Compare(B.Player, ESearchCase::IgnoreCase);
+		return Order != 0 ? Order < 0 : A.Player.Compare(B.Player, ESearchCase::CaseSensitive) < 0;
+	});
+	return Rows;
+}

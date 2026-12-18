@@ -40,6 +40,11 @@ bool FRixeGunGameNames::IsRequested(const FString& Options)
 	return Value.IsEmpty() || Value == TEXT("1") || Value.Equals(TEXT("true"), ESearchCase::IgnoreCase);
 }
 
+int32 FRixeGunGameNames::ResultValue(int32 NumWinners)
+{
+	return NumWinners == 1 ? ARixeGameState::FreeForAllWin : 3;
+}
+
 bool URixeGunGameDirector::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
@@ -59,6 +64,10 @@ void URixeGunGameDirector::OnWorldBeginPlay(UWorld& InWorld)
 		UE_LOG(LogRixeGunGameDirector, Warning, TEXT("Gun Game requested, but the weapon ladder is empty or invalid: off."));
 		return;
 	}
+	if (ARixeGameState* RGS = InWorld.GetGameState<ARixeGameState>())
+	{
+		RGS->bGunGame = true;	// before the match rules are applied: no team score limit in free-for-all
+	}
 	if (URixeScoreTracker* Tracker = InWorld.GetSubsystem<URixeScoreTracker>())
 	{
 		DeathHandle = Tracker->OnDeath.AddUObject(this, &URixeGunGameDirector::HandleDeath);
@@ -71,7 +80,7 @@ void URixeGunGameDirector::Deinitialize()
 {
 	if (UWorld* World = GetWorld())
 	{
-		World->GetTimerManager().ClearTimer(SyncTimer);
+		World->GetTimerManager().ClearAllTimersForObject(this);
 		if (URixeScoreTracker* Tracker = World->GetSubsystem<URixeScoreTracker>())
 		{
 			Tracker->OnDeath.Remove(DeathHandle);
@@ -82,7 +91,7 @@ void URixeGunGameDirector::Deinitialize()
 
 void URixeGunGameDirector::SyncPlayers()
 {
-	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
 	if (!GS)
 	{
 		return;
@@ -95,11 +104,13 @@ void URixeGunGameDirector::SyncPlayers()
 			Now.Add(PS->GetPlayerName());
 		}
 	}
+	bool bChanged = false;
 	for (const FString& Player : Now)
 	{
 		if (!Present.Contains(Player))
 		{
 			Match.Join(Player);
+			bChanged = true;
 		}
 	}
 	for (const FString& Player : Present)
@@ -107,15 +118,68 @@ void URixeGunGameDirector::SyncPlayers()
 		if (!Now.Contains(Player))
 		{
 			Match.Leave(Player);
+			bChanged = true;
 		}
 	}
 	Present = MoveTemp(Now);
 
-	const ARixeGameState* RGS = Cast<ARixeGameState>(GS);
-	if (RGS && RGS->IsTimeUp() && Match.IsRunning())
+	ARixeGameState* RGS = Cast<ARixeGameState>(GS);
+	if (RGS && !RGS->bGunGame)
+	{
+		RGS->bGunGame = true;
+		RGS->ForceNetUpdate();
+	}
+	if (bChanged)
+	{
+		PublishStandings();
+	}
+}
+
+void URixeGunGameDirector::HandleTimeUp()
+{
+	if (Match.IsRunning())
 	{
 		Match.TimeUp();
 		UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game time up: winners %s."), *FString::Join(Match.GetWinners(), TEXT(", ")));
+	}
+	FinishMatch();
+}
+
+void URixeGunGameDirector::FinishMatch()
+{
+	UWorld* World = GetWorld();
+	if (bFinished || !Match.IsOver() || !World)
+	{
+		return;
+	}
+	if (!Match.IsResultFinal(GFrameCounter))
+	{
+		// Still the tick of the winning kill: another last-weapon kill in this tick makes a draw.
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateUObject(this, &URixeGunGameDirector::FinishMatch));
+		return;
+	}
+	bFinished = true;
+	PublishStandings();
+	ARixeGameState* RGS = World->GetGameState<ARixeGameState>();
+	if (!RGS)
+	{
+		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game over, but the game state is not a RIXE game state: match not ended."));
+		return;
+	}
+	const TArray<FString>& Winners = Match.GetWinners();
+	RGS->GunGameWinners = Winners;
+	const bool bEnded = RGS->EndMatch(FRixeGunGameNames::ResultValue(Winners.Num()));
+	const FString Outcome = Winners.Num() == 1 ? Winners[0] + TEXT(" wins") : FString::Printf(TEXT("draw (%s)"), *FString::Join(Winners, TEXT(", ")));
+	UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game over: %s%s."), *Outcome, bEnded ? TEXT("") : TEXT(", match already over"));
+}
+
+void URixeGunGameDirector::PublishStandings()
+{
+	UWorld* World = GetWorld();
+	if (ARixeGameState* RGS = World ? World->GetGameState<ARixeGameState>() : nullptr)
+	{
+		RGS->GunGameStandings = Match.GetStandings();
+		RGS->ForceNetUpdate();
 	}
 }
 
@@ -156,4 +220,13 @@ void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
 		*Victim, bByPlayer ? *Killer : TEXT("-"), *Weapon.ToString(), bCounted ? 1 : 0,
 		KillerState ? KillerState->Step + 1 : 0, VictimState ? VictimState->Step + 1 : 0,
 		Match.IsOver() ? TEXT(", match over") : TEXT(""));
+	if (bCounted)
+	{
+		PublishStandings();
+	}
+	if (Match.IsOver() && !bFinished)
+	{
+		// Waits for the end of this tick: another last-weapon kill in the same tick makes a draw.
+		GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateUObject(this, &URixeGunGameDirector::FinishMatch));
+	}
 }

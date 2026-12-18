@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeGunGameDirector.h"
+#include "RixeMatchClock.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameDirectorNamesTest, "RIXE.GunGame.Director",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -27,6 +28,30 @@ bool FRixeGunGameDirectorNamesTest::RunTest(const FString& Parameters)
 		const FString ClassName = FString::Printf(TEXT("BP_Rixe_%s_C"), *Weapon.ToString());
 		TestEqual(*FString::Printf(TEXT("ladder step %s"), *Weapon.ToString()), FRixeGunGameNames::WeaponFromClassName(ClassName), Weapon);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameEndTest, "RIXE.GunGame.End",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeGunGameEndTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("one winner: free-for-all win"), FRixeGunGameNames::ResultValue(1), ARixeGameState::FreeForAllWin);
+	TestEqual(TEXT("same-tick winners: draw"), FRixeGunGameNames::ResultValue(2), 3);
+	TestEqual(TEXT("nobody: draw"), FRixeGunGameNames::ResultValue(0), 3);
+
+	const FString Ana(TEXT("Ana")), Bo(TEXT("Bo")), Cy(TEXT("Cy"));
+	const TArray<FString> One{ Ana }, Two{ Ana, Bo }, Nobody;
+	TestTrue(TEXT("banner keeps the name as written"), URixeMatchLibrary::GunGameEndText(One).Equals(TEXT("VICTOIRE DE Ana"), ESearchCase::CaseSensitive));
+	TestTrue(TEXT("draw banner"), URixeMatchLibrary::GunGameEndText(Two).Equals(URixeMatchLibrary::EndBannerText(3), ESearchCase::CaseSensitive));
+	TestTrue(TEXT("no banner without winners"), URixeMatchLibrary::GunGameEndText(Nobody).IsEmpty());
+	TestFalse(TEXT("free-for-all end banner"), URixeMatchLibrary::EndBannerText(ARixeGameState::FreeForAllWin).IsEmpty());
+
+	TestEqual(TEXT("sole winner hears a win"), URixeMatchLibrary::FreeForAllResultFor(One, Ana), 1);
+	TestEqual(TEXT("tied winner hears a draw"), URixeMatchLibrary::FreeForAllResultFor(Two, Bo), 3);
+	TestEqual(TEXT("other players hear a defeat"), URixeMatchLibrary::FreeForAllResultFor(One, Cy), 2);
+	TestEqual(TEXT("no winner: draw"), URixeMatchLibrary::FreeForAllResultFor(Nobody, Cy), 3);
+	TestEqual(TEXT("unknown local name: defeat"), URixeMatchLibrary::FreeForAllResultFor(One, FString()), 2);
 	return true;
 }
 

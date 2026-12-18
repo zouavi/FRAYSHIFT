@@ -1,5 +1,6 @@
 // RIXE Gun Game server director (issue #262): feeds the server's deaths to the Gun Game rules (FRixeGunGameMatch).
-// First step only: no weapon swap, free-for-all spawns, HUD or mode menu yet. Off unless the server map URL has ?GunGame.
+// Ends the match on the winning kill or at time up and publishes the standings. No weapon swap, free-for-all spawns,
+// HUD or mode menu yet. Off unless the server map URL has ?GunGame.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -17,6 +18,9 @@ struct FPS_API FRixeGunGameNames
 
 	/** True when the map URL options ask for Gun Game ("?GunGame" or "?GunGame=1"). */
 	static bool IsRequested(const FString& Options);
+
+	/** WinningTeam value that ends a Gun Game: one winner -> ARixeGameState::FreeForAllWin, several or none -> 3 (draw). */
+	static int32 ResultValue(int32 NumWinners);
 };
 
 /**
@@ -25,6 +29,9 @@ struct FPS_API FRixeGunGameNames
  * of URixeScoreTracker: a kill by another player with a weapon counts as Weapon, any other death as Suicide.
  * The weapon is read from what dealt the hit (the projectile's or weapon's owner chain), so a late projectile of the
  * previous weapon does not move its shooter up.
+ * Once the match is over (winning kill, or time up through ARixeGameState::OnTimeUp) and the tick of the winning kill
+ * has ended, it ends the match on the game state (WinningTeam, then the usual restart). It keeps the replicated
+ * standings and winners of ARixeGameState up to date.
  */
 UCLASS()
 class FPS_API URixeGunGameDirector : public UWorldSubsystem
@@ -38,6 +45,9 @@ public:
 	bool IsActive() const { return Match.IsRunning() || Match.IsOver(); }
 	const FRixeGunGameMatch& GetMatch() const { return Match; }
 
+	/** Called by ARixeGameState when the match time is up: the best step wins, then the most eliminations (spec 52). */
+	void HandleTimeUp();
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
@@ -45,9 +55,12 @@ private:
 	void SyncPlayers();
 	void HandleDeath(const FRixeDeathEvent& Death);
 	static FName WeaponOf(const AActor* DamageCauser);
+	void PublishStandings();
+	void FinishMatch();
 
 	FRixeGunGameMatch Match;
 	TSet<FString> Present;
 	FDelegateHandle DeathHandle;
 	FTimerHandle SyncTimer;
+	bool bFinished = false;
 };
