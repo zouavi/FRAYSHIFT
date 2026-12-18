@@ -28,7 +28,9 @@ machines, Internet latency, the in-game "Heberger" button or a dedicated server.
 For #296, run Arena then Depot, then repeat Depot alone from a cold start.
 Each invocation retains separate user directories, logs, process status and
 any Unreal dumps written there under a fresh local temporary directory.
-Keep dumps private. A missing dump does not rule out a crash.
+The JSON records the terminal stage/outcome and the exit codes observed at
+that stage separately from cleanup. Keep dumps private. A missing dump does
+not rule out a crash.
 
 Example (PowerShell):
   $build = "D:/RIXE_Builds/dev-<sha>/Windows"
@@ -161,6 +163,24 @@ def exit_record(pid: int, before: int | None, final: int | None) -> dict:
             "exit_hex": None if final is None else f"0x{final & 0xFFFFFFFF:08X}"}
 
 
+def process_codes(processes):
+    return {role: proc.poll() for role, proc in processes.items() if proc is not None}
+
+
+def wait_for_stage(processes, deadline, ready=None):
+    """Return the first exit snapshot, timeout, or successful stage completion."""
+    while True:
+        codes = process_codes(processes)
+        if any(code is not None for code in codes.values()):
+            return "early_exit", codes
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return ("complete" if ready is None else "timeout"), codes
+        if ready is not None and ready():
+            return "complete", codes
+        time.sleep(min(2, remaining))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", required=True, type=Path, help="Packaged Windows folder containing fps.exe")
@@ -173,6 +193,8 @@ def main() -> int:
     ap.add_argument("--client-args", default="",
                     help="Extra client switches for diagnosis, e.g. --client-args=-forcelogflush")
     args = ap.parse_args()
+    if args.timeout < 1:
+        ap.error("--timeout must be positive")
     if args.travels < 1:
         ap.error("--travels must be positive")
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.tag):
@@ -195,37 +217,49 @@ def main() -> int:
     client_log, client_options = role_options(root, "client")
 
     mode = f" {RECONNECT}" if args.reconnect else ""
-    host = subprocess.Popen(f'"{exe}" fps {MAPS[args.map]}?listen -windowed -ResX=640 -ResY=360 -WinX=0 -WinY=0 '
-                            f'{SHORT_MATCH}{mode} {REPORT} {host_options}')
-
     def caught_up() -> bool:
         if args.reconnect:
             return count(client_log, r"Welcomed by server") >= args.travels + 1
         return count(client_log, FINISHED) >= args.travels and count(host_log, FINISHED) >= args.travels
-    client = None
+
+    processes = {"client": None, "host": None}
     client_alive = False
     completed = False
+    observed = {}
+    stage, outcome = "launch_host", "launch_failed"
     try:
-        deadline = time.time() + args.timeout
-        while count(host_log, r"listening on port 7777") < 1:
-            if time.time() > deadline or host.poll() is not None:
+        try:
+            processes["host"] = subprocess.Popen(
+                f'"{exe}" fps {MAPS[args.map]}?listen -windowed -ResX=640 -ResY=360 -WinX=0 -WinY=0 '
+                f'{SHORT_MATCH}{mode} {REPORT} {host_options}')
+            deadline = time.monotonic() + args.timeout
+            stage = "host_listen"
+            outcome, observed = wait_for_stage(
+                processes, deadline, lambda: count(host_log, r"listening on port 7777") >= 1)
+            if outcome != "complete":
                 print("FAILED: host never listened", file=sys.stderr)
                 return 1
-            time.sleep(2)
-        client = subprocess.Popen(f'"{exe}" fps 127.0.0.1 -windowed -ResX=640 -ResY=360 -WinX=660 -WinY=0 '
-                                  f'{REPORT} {client_options} {args.client_args}')
-        while count(host_log, r"ProcessServerTravel") < args.travels or not caught_up():
-            if time.time() > deadline or host.poll() is not None or client.poll() is not None:
-                break
-            time.sleep(2)
-        else:
-            completed = True
-        time.sleep(20)  # play on after the last restart (stops before the next one: a match lasts about 60 s)
-        client_alive = client.poll() is None and host.poll() is None
+            stage, outcome = "launch_client", "launch_failed"
+            processes["client"] = subprocess.Popen(
+                f'"{exe}" fps 127.0.0.1 -windowed -ResX=640 -ResY=360 -WinX=660 -WinY=0 '
+                f'{REPORT} {client_options} {args.client_args}')
+        except OSError as exc:
+            print(f"FAILED: {stage}: {exc}", file=sys.stderr)
+            return 1
+
+        stage = "match_restarts"
+        outcome, observed = wait_for_stage(
+            processes, deadline,
+            lambda: count(host_log, r"ProcessServerTravel") >= args.travels and caught_up())
+        completed = outcome == "complete"
+        if completed:
+            # Continue playing only after the requested travels actually finish.
+            stage = "post_restart"
+            outcome, observed = wait_for_stage(processes, time.monotonic() + 20)
+        client_alive = outcome == "complete"
     finally:
-        # Record failures before cleanup so taskkill cannot mask the original exit status.
-        processes = {"client": client, "host": host}
-        before = {role: proc.poll() for role, proc in processes.items() if proc is not None}
+        # Keep the first abnormal snapshot separate from the pre-cleanup/final codes.
+        before = process_codes(processes)
         for role, code in before.items():
             if code is not None:
                 client_alive = False
@@ -236,8 +270,12 @@ def main() -> int:
             if proc is None:
                 records[role] = None
                 continue
-            if proc.poll() is None:
-                subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+            if before[role] is None:
+                try:
+                    subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+                except OSError as exc:
+                    client_alive = False
+                    print(f"FAILED: could not clean up {role}: {exc}", file=sys.stderr)
             try:
                 proc.wait(timeout=30)  # a force-killed game can take over 5 s to leave on a slow disk
             except subprocess.TimeoutExpired:
@@ -245,6 +283,7 @@ def main() -> int:
                 print(f"FAILED: {role} still running after cleanup", file=sys.stderr)
             records[role] = exit_record(proc.pid, before[role], proc.returncode)
         evidence = {"map": args.map, "requested_travels": args.travels, "reconnect": args.reconnect,
+                    "stage": stage, "outcome": outcome, "observed_exit_codes": observed,
                     "processes": records, "dumps": [str(p.relative_to(root)) for p in root.rglob("*.dmp")]}
         (root / "processes.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
 
