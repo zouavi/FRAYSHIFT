@@ -17,7 +17,7 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 | 2 | Pilot map, combat authority, bots and direct networking | **Active.** See the [seven criteria and their evidence](SUIVI_PHASES_RIXE.md#3-état-des-phases). Game-thread target not met yet after the 16 December changes (SUIVI 170, #251); bot movement, the intermittent early client exit on Arena and Depot (#296) and tests across physical PCs remain. |
 | 3 | Local identity, friends and manual connection codes | One-PC checks and EOS removal recorded. Privacy and cross-network checks remain open. |
 | 4 | Player and community hosting | Listen host, moderation, [server target and guide](docs/DEDICATED_SERVER.md). No tested dedicated executable. |
-| 5 | Local progression, backup and recovery | Versioned saves, encrypted export and XP in source. Finished-match and win XP checked in packaged matches (SUIVI 171); kill XP from real shots, the level screen and second-PC restore remain open. |
+| 5 | Local progression, backup and recovery | Versioned saves, encrypted export and XP in source. Finished-match, win and kill XP, level crossing and the level screen checked in packaged matches on one PC (SUIVI 171, 177); second-PC restore remains open. |
 | 6 | Quality, performance and alpha preparation | Development measurements available. Shipping started on the development PC (SUIVI 173). Shipping on a clean system and hardware coverage remain open. |
 | 7 | Complete Windows version | [Scope approved](DECISIONS_PC_SCOPE_2026-12-12.md). The [home menu](https://github.com/zouavi/FRAYSHIFT/pull/335) is in main and was checked on one PC. Integration, testing and formal acceptance remain open. |
 | 8 | Steam Deck compatibility | After formal Windows acceptance. |

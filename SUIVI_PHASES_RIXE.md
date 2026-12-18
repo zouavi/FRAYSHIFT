@@ -3195,3 +3195,26 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - Adversarial read-only review of `257bb3f` (2 reviewers, 2 verifiers): one confirmed defect (stale presence at time up), fixed in `6b9b8b0`.
 
 **Not verified:** no multi-client test (new replicated properties), so the PR stays open for the owner; the team time-up refactor was not observed in a live match; no packaged build. Remaining for #262: weapon swap per step, free-for-all teams, spawns and friendly fire, HUD end banner and mode menu (Blueprint/visual, Codex); separate Gun Game stats storage; the Blueprint team scores still count kills.
+
+## 177. Phase 5 — kill XP and level screen in a packaged build (#255) (18 December 2026)
+
+**Change (test tooling only, not compiled in Shipping; game rules untouched):**
+- `rixe.test.aim [S]`: turns to the nearest visible living enemy and clicks through Enhanced Input's forced-key command, so eliminations go through the normal fire input and server path. Logs server kills next to the career counters. Compiled only with `-ProjectDefine:RIXE_TEST_AIM=1`, because the published pre-releases are Development builds and would otherwise give players an automatic aim.
+- `rixe.test.datapage M [PATH]`: after M finished matches, opens « Mes données », logs its level text, takes a screenshot, closes it.
+- `Tools/packaged_kill_xp_test.py`: packaged listen host + loopback client with empty profiles; compares kills credited by the server with the career in each match, the XP formula, and the level shown.
+
+**Evidence** (C++ `25114e7`, test script `2e6f3c4`, UE 5.8.4, Win64 Development package, one PC, score limit 20 through the test override, bots present):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 66/66; `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `BuildCookRun` succeeded (32 min). Three runs of the final script, all checks passed, no network failure, Blueprint runtime error or `Accessed None`:
+
+| Run | Host career | Client career |
+|---|---|---|
+| Arena, 1 match | 12 kills, 1 win: 270 XP, level 1 | 1 kill, 1 loss: 110 XP, level 1 |
+| Depot, 1 match | 17 kills, 1 win: 320 XP, level 1 | 6 kills, 1 loss: 160 XP, level 1 |
+| Arena, 5 matches | 74 kills, 5 wins: 1490 XP, **level 2**, 510 XP to the next | 29 kills, 5 losses: 790 XP, level 1 |
+
+- XP always equals 10 x kills + 100 x matches + 50 x wins. Career kills rise by the same number as the server-credited kills in every match, across seamless restarts (no double count, no loss).
+- « Mes données » shows the matching level, XP and remaining XP (screenshots checked).
+- Aim command left out by default (`12e85c7`; the three runs above predate this guard): `Tools/verify.ps1` gives the same results. In a normal Development package `fps.exe` does not contain `rixe.test.aim`, and the test script fails as expected (no shot fired). In a package built with the define, one Arena match passes: host 16 kills, 310 XP; client 4 kills, 140 XP. Both packages reused the cooked content of `25114e7`.
+
+**Not verified:** two machines or the Internet; a full-length match at the normal score limit; a Shipping build (the test commands are not in it). Aim is automated, so this says nothing about weapon feel.

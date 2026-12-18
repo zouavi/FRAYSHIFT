@@ -99,6 +99,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	void CloseFriendsPanel();
 
+	/** The open friends screen, or null (test commands). */
+	TSharedPtr<SRixeFriendsPanel> GetFriendsPanel() const { return FriendsPanel; }
+
 	/** One text code with the own id, friends, career, pseudonym, favourite servers and blocks (no settings). */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	FString ExportCode() const;
