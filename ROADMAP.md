@@ -10,7 +10,7 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 
 ## Mandatory development sequence
 
-| Phase | Deliverable | Evidence as of 17 Dec 2026 |
+| Phase | Deliverable | Evidence as of 18 Dec 2026 |
 |---|---|---|
 | 0 | Repository safeguards and verified baseline | Accepted by the owner |
 | 1 | First playable Windows loop: one pilot map, one simple mode, bots | Accepted by the owner |
@@ -29,9 +29,10 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 
 Before a new distribution, verify the rights and actual contents of the final candidate. The [Windows acceptance checklist](docs/PC_ACCEPTANCE_CHECKLIST.md) separates past evidence from remaining tests.
 
-1. Compare game-thread cost and frame pacing against the [provisional budgets](docs/PHASE2_BENCHMARK.md) on Arena. Check Depot for regressions before carrying a change into a release.
-2. Check bot movement from the host and client viewpoints and investigate the intermittent early client exit (seen on Arena and Depot, already in test.8; SUIVI 165 and 169). Preserve the logs for each run.
-3. Run [#250](https://github.com/zouavi/FRAYSHIFT/issues/250) on [two physical PCs](docs/TWO_PC_TEST.md), using separate networks for test B. Join by code, finish a match, restart, disconnect, reconnect and record the results in SUIVI. Keep the limitations of each hosting path visible.
+1. Resume [#250](https://github.com/zouavi/FRAYSHIFT/issues/250) with the [Dépôt private-code test](docs/TWO_PC_TEST.md#3-test-a-same-local-network) on two physical PCs on the same box. Repeat on separate networks for test B. Check combat, match finish, restart and reconnection. No need to redo the successful Arena test.9 direct-IP case first.
+2. Compare game-thread cost and frame pacing against the [provisional budgets](docs/PHASE2_BENCHMARK.md) on Arena. Check Depot for regressions before carrying a change into a release.
+3. Check bot movement from the host and client viewpoints and investigate the intermittent early client exit (seen on Arena and Depot, already in test.8; SUIVI 165 and 169). Preserve the logs for each run.
+4. Validate a real Shipping candidate on clean Windows ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)); test.9 is a Development build.
 
 Community protection is local (mute/block) and server-specific. There is no publisher-wide report feed or global ban service in the approved model. Community server operators control their own moderation.
 
