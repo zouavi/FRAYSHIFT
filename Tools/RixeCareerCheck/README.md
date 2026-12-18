@@ -25,3 +25,5 @@ It is not a drop-in replacement. Before any Unreal integration, compare both
 parsers on saves emitted by the Windows build and on malformed inputs, agree
 on compatibility differences, and measure costs including the integration
 boundary; keep Unreal's current load, recovery and write behavior until then.
+
+Voir [où Rust peut compléter Unreal/C++](INTEGRATION.md) et les critères de validation.
