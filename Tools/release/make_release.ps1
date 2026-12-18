@@ -37,12 +37,16 @@ try {
 
     # 2. Nothing private in the paks or beside them
     $forbidden = "(^|/|\\)(User[A-Za-z]*\.ini|[^/\\]*secret[^/\\]*|[^/\\]*\.eos\.json|\.env|[^/\\]*\.(pem|pfx|p12))(`"|$)"
-    $listed = @()
-    foreach ($pak in Get-ChildItem $stage -Recurse -Filter *.pak) {
-        $listed += & "$Engine\Engine\Binaries\Win64\UnrealPak.exe" $pak.FullName -List |
-            ForEach-Object { if ($_ -match 'Display: "([^"]+)"') { $Matches[1] } }
+    $paks = @(Get-ChildItem $stage -Recurse -File -Filter *.pak)
+    if ($paks.Count -eq 0) { Fail "no staged pak files found" }
+    $listed = foreach ($pak in $paks) {
+        $pakOutput = & "$Engine\Engine\Binaries\Win64\UnrealPak.exe" $pak.FullName -List
+        $pakExit = $LASTEXITCODE
+        if ($pakExit -ne 0) { Fail "UnrealPak failed for $($pak.Name) (exit $pakExit)" }
+        $entries = @($pakOutput | ForEach-Object { if ($_ -match 'Display: "([^"]+)"') { $Matches[1] } })
+        if ($entries.Count -eq 0) { Fail "no recognized entries in $($pak.Name)" }
+        $entries
     }
-    if ($listed.Count -eq 0) { Fail "could not list the paks" }
     if (($listed -match '(^|/)EOSSDK[^/]*\.dll$') -or (Get-ChildItem $stage -Recurse -File -Filter 'EOSSDK*.dll')) {
         Fail "unexpected Epic Online Services runtime in package"
     }
@@ -62,14 +66,14 @@ foreach ($file in "LICENSE", "LICENSE-ARTWORK.md", "THIRD_PARTY_NOTICES.md") { C
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($pack, $zip, "Optimal", $false)
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-Set-Content "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
 
 # 4. The extracted game starts and stays up, on the default map and on the second one
 $clean = Join-Path $work "clean-start"
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $clean)
 foreach ($run in @(@("default", $null), @("depot", "/Game/Rixe/Maps/Lvl_RixeDepot"))) {
     $gameLog = Join-Path $work ("clean-start-" + $run[0] + ".log")
-    $arguments = @($run[1], "-windowed", "-ResX=1280", "-ResY=720", "-abslog=`"$gameLog`"") | Where-Object { $_ }
+    $userDir = Join-Path $work ("profile-start-" + $run[0])
+    $arguments = @($run[1], "-windowed", "-ResX=1280", "-ResY=720", "-abslog=`"$gameLog`"", "-UserDir=`"$userDir`"") | Where-Object { $_ }
     $game = Start-Process (Join-Path $clean "fps\Binaries\Win64\fps.exe") -PassThru -ArgumentList $arguments
     Start-Sleep -Seconds 75
     $alive = -not $game.HasExited
@@ -78,16 +82,21 @@ foreach ($run in @(@("default", $null), @("depot", "/Game/Rixe/Maps/Lvl_RixeDepo
     if (-not $alive -or $errors.Count -gt 0) { Fail "clean start ($($run[0])): alive=$alive, $($errors.Count) errors, see $gameLog" }
 }
 
-# 5. Host, client and two match restarts on the packaged game (one PC, loopback)
+# 5. Host, client and two match restarts from the extracted ZIP (one PC, loopback)
 $ErrorActionPreference = "Continue"
 $python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { Fail "Unreal Python not found: $python" }
 foreach ($map in "arena", "depot") {
-    $netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $stage --map $map --travels 2 --tag "pub${sha}_$map"
+    $netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $clean --map $map --travels 2 --tag "pub${sha}_$map"
     $netExit = $LASTEXITCODE
     Write-Output ($netTest | Select-Object -First 1)
     Write-Output ($netTest | Select-Object -Last 3)
     if ($netExit -ne 0) { Fail "packaged network test failed on $map" }
 }
+
+# Write the public checksum only after every preparation and smoke-test gate passes.
+$ErrorActionPreference = "Stop"
+Set-Content "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
 
 Write-Output ""
 Write-Output "Release files for code $sha (one PC):"
