@@ -7,14 +7,19 @@ Start with the exact source SHA and its manifest. On a private build, capture th
 ```powershell
 & "$Engine\Engine\Binaries\Win64\UnrealPak.exe" "$Stage\fps\Content\Paks\fps-Windows.pak" -List > pak-list.txt
 if ($LASTEXITCODE -ne 0) { throw "UnrealPak inventory failed" }
-python Tools/release/audit_pak_provenance.py --manifest ASSET_PROVENANCE_MANIFEST.json --archive candidate.zip --pak-list pak-list.txt
+python Tools/release/audit_pak_provenance.py --manifest ASSET_PROVENANCE_MANIFEST.json --archive candidate.zip --archive-pak-list "fps/Content/Paks/fps-Windows.pak" pak-list.txt
 ```
 
-Pass `--pak-list` once for every archive listed. Read the report:
+Repeat `--archive-pak-list "exact/path/inside/ZIP.pak" listing.txt` for every `.pak`
+shown in the ZIP inventory. The paths in the example must match the candidate ZIP. The
+auditor checks that each member has its own supplied listing; it cannot prove the
+listing was produced from that member. Generate the listings from the exact candidate
+and preserve their association. Plain `--pak-list` is still useful for standalone
+diagnostics and positive findings, but cannot satisfy ZIP coverage. Read the report:
 
 - **0:** The supplied lists contain recognizable project assets and no blocked or unlisted packages were found there. It is not approval to distribute. Check plugins, other files, notices and the accuracy and completeness of the listings independently.
 - **1:** A package marked `BLOCKED_PENDING_VERIFICATION` appeared in the supplied lists, or a required notice is missing from the inspected ZIP. Keep the candidate private and ask the owner to resolve it. Do not edit the manifest to suppress the result.
-- **2:** Inconclusive, for example unknown packages, unreadable listings, no recognized packages or the presence of IoStore containers. A clean `.pak` list does not cover `.utoc`/`.ucas`. Inventory those containers with the matching UE version and compare their project package paths against the same manifest before deciding on redistribution. For a secondary read-only positive check, capture `retoc list --path candidate.utoc` and pass the listing with `--iostore-list`. A named match can flag a blocked asset, but the absence of matches is not clearance.
+- **2:** Inconclusive, for example missing ZIP member coverage, unknown packages, unreadable listings, no recognized packages or the presence of IoStore containers. A clean `.pak` list does not cover `.utoc`/`.ucas`. Inventory those containers with the matching UE version and compare their project package paths against the same manifest before deciding on redistribution. For a secondary read-only positive check, capture `retoc list --path candidate.utoc` and pass the listing with `--iostore-list`. A named match can flag a blocked asset, but the absence of matches is not clearance.
 
 ## Evidence already checked
 
