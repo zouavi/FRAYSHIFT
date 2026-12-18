@@ -137,6 +137,8 @@ void URixeGunGameDirector::SyncPlayers()
 
 void URixeGunGameDirector::HandleTimeUp()
 {
+	// Refresh presence first: a player who left since the last sync cannot win on time.
+	SyncPlayers();
 	if (Match.IsRunning())
 	{
 		Match.TimeUp();
