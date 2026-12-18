@@ -476,6 +476,7 @@ void URixeGunGameDirector::PublishStandings()
 	UWorld* World = GetWorld();
 	if (ARixeGameState* RGS = World ? World->GetGameState<ARixeGameState>() : nullptr)
 	{
+		RGS->GunGameLadder = Match.GetSequence();
 		RGS->GunGameStandings = Match.GetStandings();
 		RGS->ForceNetUpdate();
 	}

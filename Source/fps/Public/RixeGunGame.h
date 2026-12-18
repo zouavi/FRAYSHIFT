@@ -114,6 +114,9 @@ public:
 	/** Every player, also those away: the winners first, then the highest step, the most eliminations, the name. */
 	TArray<FRixeGunGameStanding> GetStandings() const;
 
+	/** The weapons of this match, first step first. */
+	const TArray<FName>& GetSequence() const { return Sequence; }
+
 private:
 	FName WeaponAt(const FString& Player, int32 Offset) const;
 
