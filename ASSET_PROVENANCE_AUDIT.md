@@ -1,5 +1,20 @@
 # RIXE — audit de provenance et comparaison des assets Unreal
 
+## Estuaire review, 17 December 2026
+
+The owner confirmed rights and approved publication of the original level and its seven material
+instances under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Credit FRAYSHIFT by
+zouavi. The eight Git blobs match the versions reviewed at 86ac16c. The manifest now lists
+586 packages, with 471 under Epic terms, 31 under PolyForm Noncommercial and 84 under CC BY-NC 4.0.
+
+Tools/rixe_estuaire.py generated the layout and palette without imported content. Each instance
+references M_RixeSurface. The level's direct package dependencies reported by the UE 5.8 registry
+include the seven instances, BP_RixeMatchRules, BP_RixeBotDirector, engine shapes Cube and Cylinder,
+an editor light icon and the navigation module. The serialized Arena URL did not resolve as a direct
+package dependency. No engine package is added in this change. Epic references retain their own
+[Unreal Engine terms](https://www.unrealengine.com/en-US/eula/unreal). This review covers the
+eight hash-pinned files only. Recheck any changed package before publishing.
+
 ## Mise à jour du 16 décembre 2026
 
 Le manifeste recense 578 paquets : les 471 paquets relevant des conditions d’Epic, inchangés, et 107 créations du projet, dont 31 sous PolyForm Noncommercial et 76 sous CC BY-NC 4.0. Les deux ajouts, `M_RixeWeapon` et `T_RixeWeaponGrain`, sont produits par les scripts du projet ; le propriétaire a approuvé leur licence le 16 décembre 2026.

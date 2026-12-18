@@ -13,8 +13,9 @@ Python editor helpers adapted from Tools/rixe_mapgen.py at the base revision.
 Generated outputs in Content/Rixe/Maps are Lvl_RixeEstuaire.umap and Estuaire/MI_Estuaire_{Salt,Wet,
 Iron,Teal,Brass,Red,Blue}.uasset. Instances inherit M_RixeSurface. Level references engine Cube and
 Cylinder, project BP_RixeMatchRules and BP_RixeBotDirector, and engine classes. No imported assets
-or new recordings. Hashes recorded in the manifest under BLOCKED_PENDING_VERIFICATION. The map also serializes
-the default Arena URL like Depot. Verify asset dependencies and rights before redistribution.
+or new recordings. The owner confirmed rights for the eight original packages on 17 December 2026.
+Credit FRAYSHIFT by zouavi under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+Epic references keep their own terms. See ASSET_PROVENANCE_AUDIT.md and the file-level manifest.
 
 ## Startup fix and retest
 
@@ -52,6 +53,8 @@ natural gallery use in standalone play still needs review. No benchmark was acce
 
 RIXE automation passed 62/62 after the fix, plus four offline Estuaire tests and 22 repository
 tests. Optional generator smoke tests still skipped for missing NumPy and Pillow.
+
+See the [Windows performance diagnostics](ESTUAIRE_PERFORMANCE.md) for all seven profiles and a separate movement test.
 
 ## Required checks
 
@@ -146,8 +149,7 @@ Hardware ray tracing was unavailable. Captures are local under Saved/EstuaireCap
 pitch -14, yaw 75). These are not the 1080p launch runs. The turquoise casing and brass ring
 remain readable. The bright clerestory clips, concrete is still plain, and the solid railing
 hides the lower hall from further back. Review the gallery approach in motion before final art.
-The registry reported no direct package dependency on Arena, Depot or the lobby. Rights are
-still unverified for the eight generated packages.
+The registry reported no direct package dependency on Arena, Depot or the lobby.
 
 ### Repository checks
 
