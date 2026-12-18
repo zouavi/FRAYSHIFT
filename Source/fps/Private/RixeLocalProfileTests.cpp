@@ -8,6 +8,11 @@
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeCareerSave.h"
 #include "RixeSecureExport.h"
+#include "RixeSaveFile.h"
+#include "RixeCrosshair.h"
+#include "RixeSoundPrefs.h"
+#include "GameFramework/SaveGame.h"
+#include "Kismet/GameplayStatics.h"
 #include "RixeFriendsPanel.h"
 #include "RixeConnectPanel.h"
 #include "InputCoreTypes.h"
@@ -645,8 +650,22 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	const FString Settings = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav"));
 	const FString Graphics = FPaths::Combine(Root, TEXT("RixeLocal"), TEXT("graphics.json"));
 	FFileHelper::SaveStringToFile(TEXT("toxique\t\n"), *Blocks);
-	FFileHelper::SaveStringToFile(TEXT("GVAS-viseur"), *Crosshair);
-	FFileHelper::SaveStringToFile(TEXT("GVAS-reglages"), *Settings);
+	// Imported settings files must be real saves of the class the game loads: build them with the engine.
+	auto SaveBytes = [](UClass* Class)
+	{
+		TArray<uint8> Bytes;
+		UGameplayStatics::SaveGameToMemory(UGameplayStatics::CreateSaveGameObject(Class), Bytes);
+		return Bytes;
+	};
+	UClass* SettingsClass = LoadClass<USaveGame>(nullptr, TEXT("/Game/Rixe/Blueprints/BP_RixeSaveSettings.BP_RixeSaveSettings_C"));
+	if (!TestNotNull(TEXT("settings save class (path used by the import check)"), SettingsClass))
+	{
+		return false;
+	}
+	const TArray<uint8> CrosshairBytes = SaveBytes(URixeCrosshairSave::StaticClass());
+	const TArray<uint8> SettingsBytes = SaveBytes(SettingsClass);
+	FFileHelper::SaveArrayToFile(CrosshairBytes, *Crosshair);
+	FFileHelper::SaveArrayToFile(SettingsBytes, *Settings);
 	FFileHelper::SaveStringToFile(TEXT("{\"v\":1}"), *Graphics);
 
 	const FString Plain = P->ExportCode();
@@ -668,6 +687,12 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 		FFileHelper::LoadFileToString(Text, *Path);
 		return Text;
 	};
+	auto ReadBytes = [](const FString& Path)
+	{
+		TArray<uint8> Bytes;
+		FFileHelper::LoadFileToArray(Bytes, *Path);
+		return Bytes;
+	};
 
 	Wipe();
 	TestTrue(TEXT("encrypted import"), P->ImportEncryptedCode(Secret, TEXT("motdepasse1"), Note));
@@ -675,8 +700,8 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("pseudonym"), P->GetPseudonym(), FString(TEXT("Lulu")));
 	TestTrue(TEXT("server"), P->GetServers().Num() == 1 && P->GetServers()[0].Key == TEXT("Club"));
 	TestEqual(TEXT("blocks"), Read(Blocks), FString(TEXT("toxique\t\n")));
-	TestEqual(TEXT("crosshair"), Read(Crosshair), FString(TEXT("GVAS-viseur")));
-	TestEqual(TEXT("settings"), Read(Settings), FString(TEXT("GVAS-reglages")));
+	TestTrue(TEXT("crosshair"), ReadBytes(Crosshair) == CrosshairBytes);
+	TestTrue(TEXT("settings"), ReadBytes(Settings) == SettingsBytes);
 	TestEqual(TEXT("graphics"), Read(Graphics), FString(TEXT("{\"v\":1}")));
 	TestTrue(TEXT("restart is asked"), Note.Contains(TEXT("Redémarrez")));
 
@@ -684,6 +709,17 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	FFileHelper::SaveStringToFile(TEXT("autre\t\n"), *Blocks);
 	P->ImportEncryptedCode(Secret, TEXT("motdepasse1"), Note);
 	TestEqual(TEXT("previous blocks kept"), Read(Blocks + TEXT(".bak")), FString(TEXT("autre\t\n")));
+
+	// A save of another class, or a bare "GVAS" text, is refused: the engine would create an object of the class the header names.
+	const FString SoundsPath = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeSounds.sav"));
+	FFileHelper::SaveArrayToFile(CrosshairBytes, *SoundsPath);
+	const FString WrongClass = P->ExportEncryptedCode(TEXT("motdepasse1"));
+	IFileManager::Get().Delete(*SoundsPath, false, true, true);
+	Wipe();
+	TestTrue(TEXT("import with a wrong-class section still works"), P->ImportEncryptedCode(WrongClass, TEXT("motdepasse1"), Note));
+	TestFalse(TEXT("wrong-class sounds file not written"), IFileManager::Get().FileExists(*SoundsPath));
+	TestTrue(TEXT("right-class crosshair file written"), ReadBytes(Crosshair) == CrosshairBytes);
+	TestTrue(TEXT("refused section reported"), Note.Contains(TEXT("ignor")));
 
 	// An unencrypted code cannot plant settings; a bad, truncated or unknown section is ignored.
 	Wipe();
@@ -700,6 +736,72 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 
 	P->ResetAllData();
 	IFileManager::Get().Delete(*Graphics, false, true, true);
+	IFileManager::Get().DeleteDirectory(*Root, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveHeaderTest, "RIXE.LocalProfile.SaveHeaderAndSizeLimits",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveHeaderTest::RunTest(const FString& Parameters)
+{
+	// The header reader returns the class of a real save, and nothing for anything else, whatever the cut or the garbage.
+	TArray<uint8> Real;
+	UGameplayStatics::SaveGameToMemory(UGameplayStatics::CreateSaveGameObject(URixeCrosshairSave::StaticClass()), Real);
+	FString Class;
+	TestTrue(TEXT("real save read"), RixeSaveFile::ReadSaveClassName(Real, Class));
+	TestEqual(TEXT("class path"), Class, URixeCrosshairSave::StaticClass()->GetPathName());
+
+	// Only the header is read: the first accepted length is the end of the header, and every cut before it is refused.
+	int32 HeaderEnd = 0;
+	for (int32 Cut = 0; Cut <= Real.Num() && HeaderEnd == 0; ++Cut)
+	{
+		TArray<uint8> Part(Real.GetData(), Cut);
+		FString Name;
+		HeaderEnd = RixeSaveFile::ReadSaveClassName(Part, Name) ? Cut : 0;
+	}
+	TestTrue(TEXT("a header end is found, and it is short"), HeaderEnd > 40 && HeaderEnd < 2048);
+	for (int32 Cut = HeaderEnd; Cut <= Real.Num(); ++Cut)
+	{
+		TArray<uint8> Part(Real.GetData(), Cut);
+		FString Name;
+		if (!RixeSaveFile::ReadSaveClassName(Part, Name) || Name != Class)
+		{
+			AddError(TEXT("header read changes with the body length"));
+			break;
+		}
+	}
+
+	TArray<uint8> Text;
+	Text.Append(reinterpret_cast<const uint8*>("GVAS-viseur"), 11);
+	TestFalse(TEXT("text starting with GVAS refused"), RixeSaveFile::ReadSaveClassName(Text, Class));
+	TestFalse(TEXT("empty refused"), RixeSaveFile::ReadSaveClassName(TArray<uint8>(), Class));
+
+	// Every byte changed in turn must never crash or read outside the buffer (the check itself is the test).
+	for (int32 i = 0; i < Real.Num() && i < 512; ++i)
+	{
+		for (const uint8 Value : { uint8(0), uint8(0x7f), uint8(0xff) })
+		{
+			TArray<uint8> Bad = Real;
+			Bad[i] = Value;
+			FString Name;
+			RixeSaveFile::ReadSaveClassName(Bad, Name);
+		}
+	}
+
+	// Oversized codes are refused before they are decoded.
+	const FString Root = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeSizeTest")));
+	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
+	P->SetSavedRootForTests(Root);
+	P->ResetAllData();
+	FString Note;
+	const FString Huge = FString::ChrN(3 * 1024 * 1024, TEXT('A'));
+	TestFalse(TEXT("oversized plain code refused"), P->ImportCode(TEXT("RIXE1;") + Huge, Note));
+	TestTrue(TEXT("oversized plain code says so"), Note.Contains(TEXT("trop long")));
+	TestFalse(TEXT("oversized encrypted code refused"), P->ImportEncryptedCode(TEXT("RIXE2:") + Huge, TEXT("motdepasse1"), Note));
+	TestTrue(TEXT("oversized encrypted code says so"), Note.Contains(TEXT("trop long")));
+
+	P->ResetAllData();
 	IFileManager::Get().DeleteDirectory(*Root, false, true);
 	return true;
 }

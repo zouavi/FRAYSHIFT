@@ -271,6 +271,12 @@ namespace RixeSecureExport
 	bool Decrypt(const FString& Code, const FString& Passphrase, FString& OutPlain, FString& OutNote)
 	{
 		OutPlain.Reset();
+		// A real code is under 1.5 MB of text (eight 64 KB sections plus lists); refuse more before decoding it.
+		if (Code.Len() > 3 * 1024 * 1024)
+		{
+			OutNote = TEXT("Code d'export chiffre trop long.");
+			return false;
+		}
 		FString Body = Code.TrimStartAndEnd();
 		if (!Body.StartsWith(TEXT("RIXE2:")))
 		{
