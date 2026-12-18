@@ -18,7 +18,8 @@ Launches a command-line listen host (with bots) and a loopback client, from a pa
                     A second client joins: all three players must be in a team of their own and on every
                     scoreboard, with the first weapon of the ladder and nothing else. With --aim they also shoot
                     (see --help): every kill must be made with the weapon of the killer's step, and each client must
-                    hold every weapon the host gave it.
+                    hold every weapon the host gave it. Add --require-last-weapon-win to reject
+                    clock wins and require the server to name the last-weapon killer as the sole winner.
 
 A short --time-limit (for example 2) ends the match before any elimination, so the result is a draw;
 a longer one (for example 60) usually gives a win on time.
@@ -48,6 +49,8 @@ GUN_WEAPON = re.compile(r"Gun Game weapon: (.+) step (\d+), \[(.*)\] -> (\S+)\."
 HOLDS = re.compile(r"rixe\.test\.aim: holds (\S+)")
 LOCAL_ROW = re.compile(r"\[F (\S+) K\d+ D\d+ local\]")
 GUN_RENAME = re.compile(r"Gun Game rename: (.+) -> (.+), step (\d+)\.")
+GUN_FINAL_KILL = re.compile(r"LogRixeGunGame: (.+?) killed .+? with the last weapon: match won\.")
+GUN_TIME_UP = re.compile(r"Gun Game time up:")
 GUN_OVER = re.compile(r"Gun Game over: (.*)\.")
 TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins|draw)\.")
 # Scoreboard log (rixe.scoreboard.LogEvery) and the server's line for each death.
@@ -148,6 +151,20 @@ def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: di
         checks["a_kill_moves_up"] = any(k[3] > 1 for k in kills)
 
 
+def check_last_weapon_win(host_text: str, checks: dict[str, bool]) -> None:
+    """Verify the first match; a later restart or another round cannot satisfy this check."""
+    match = host_text.split("ProcessServerTravel", 1)[0]
+    outcome = GUN_OVER.search(match)
+    before_outcome = match[:outcome.start()] if outcome else match
+    final_kills = GUN_FINAL_KILL.findall(before_outcome)
+    checks["last_weapon_decided_first_match"] = (
+        outcome is not None
+        and len(final_kills) == 1
+        and outcome.group(1) == f"{final_kills[0]} wins"
+        and not GUN_TIME_UP.search(before_outcome)
+    )
+
+
 def check_score(host_text: str, client_text: str, limit: int, checks: dict[str, bool]) -> None:
     # Only the first match: everything before the restart.
     match = host_text.split("ProcessServerTravel")[0]
@@ -180,7 +197,11 @@ def main() -> int:
     ap.add_argument("--aim", action="store_true", help="With --case gungame: the players shoot (rixe.test.aim, needs a build "
                     "made with -ProjectDefine:RIXE_TEST_AIM=1); two players of one Blueprint team must be able to kill each other")
     ap.add_argument("--windowed", action="store_true", help="Render the client in a window (for screenshots)")
+    ap.add_argument("--require-last-weapon-win", action="store_true",
+                    help="With --case gungame --aim: require a sole win by the final weapon in the first match")
     args = ap.parse_args()
+    if args.require_last_weapon_win and (args.case != "gungame" or not args.aim):
+        ap.error("--require-last-weapon-win needs --case gungame --aim")
 
     if args.build:
         image = "fps.exe"
@@ -241,9 +262,9 @@ def main() -> int:
                 raise RuntimeError("the second client was not welcomed")
         if args.case in ("time", "gungame"):
             if not wait_for(lambda: end_line.search(text(host_log)), args.time_limit + args.timeout, host, client):
-                raise RuntimeError("the match did not end on time")
+                raise RuntimeError("the match did not end before the test deadline")
             if not wait_for(lambda: count(host_log, r"ProcessServerTravel") >= 1, 30, host, client):
-                raise RuntimeError("no match restart after the end on time")
+                raise RuntimeError("no match restart after the end")
             if not wait_for(lambda: len(rules_line.findall(text(host_log))) >= 2
                             and count(client_log, r"----SeamlessTravel finished") >= 1, args.timeout, host, client):
                 raise RuntimeError("no new match clock or the client did not follow the restart")
@@ -273,6 +294,8 @@ def main() -> int:
         # One ladder per match: the mode must survive the restart, and no match may fall back to team rules.
         checks["gun_game_every_match"] = GUN_ON.findall(h)[:2] == ["8", "8"] and not RULES.search(h)
         check_free_for_all(h, [c, c2], args.aim, checks)
+        if args.require_last_weapon_win:
+            check_last_weapon_win(h, checks)
         for ln in re.findall(r"Gun Game (?:death|over|time up):.*", h)[:30]:
             print("  " + ln)
     else:
