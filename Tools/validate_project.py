@@ -378,16 +378,18 @@ def validate_asset_provenance_manifest() -> None:
             "asset provenance manifest asset_count does not match entries")
 
 
-def validate_package_provenance_auditor() -> None:
-    result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "Tools/release",
-         "-p", "test_audit_pak_provenance.py", "-v"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
-    )
-    output = result.stdout + result.stderr
-    require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
-            f"package provenance checks failed or ran no tests:\n{output}")
-    print(output.strip())
+def validate_portable_regressions() -> None:
+    """Run portable tool suites in the normal repository check, not Unreal."""
+    for directory in ("Tools", "Tools/release"):
+        result = subprocess.run(
+            [sys.executable, "-m", "unittest", "discover", "-s", directory,
+             "-p", "test_*.py", "-v"],
+            cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
+        )
+        output = result.stdout + result.stderr
+        require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
+                f"portable regressions in {directory} failed or ran no tests:\n{output}")
+        print(output.strip())
 
 
 def validate_fab_private_gitignore() -> None:
@@ -532,20 +534,8 @@ def validate_packaged_restart_maps() -> None:
                         f"{key}: accepted missing or incorrect {role} report")
 
 
-def validate_performance_runner() -> None:
-    """Run the portable benchmark regressions as part of the existing static CI."""
-    result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", "test_perf_*.py", "-v"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
-    )
-    output = result.stdout + result.stderr
-    require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
-            f"performance runner regression checks failed or ran no tests:\n{output}")
-    print(output.strip())
-
-
 def main() -> None:
-    validate_performance_runner()
+    validate_portable_regressions()
     validate_packaged_restart_maps()
     validate_spec_splitter_collisions()
     validate_asset_provenance_manifest()
@@ -766,8 +756,6 @@ def main() -> None:
                 require(transparent_area[3] == 0, "scope lens interior should retain transparency")
         except OSError as exc:
             raise SystemExit(f"FAILED: cannot read generated scope texture: {exc}") from exc
-
-    validate_package_provenance_auditor()
 
     print(
         f"OK: UE {project['EngineAssociation']}; {len(python_files)} Python tools; "

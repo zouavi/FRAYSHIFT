@@ -1,13 +1,13 @@
 # Two-PC network test procedure
 
-Status: **procedure only, never run.** It covers the open network criteria of phase 2 (direct connection) and phase 3 (temporary connection code), and the second-PC restore of phase 5, in the service-free architecture. It replaces the EOS-based steps of `SUIVI_PHASES_RIXE.md` sections 58 and 75 for these two criteria. A completed run is evidence; this page is not.
+Status: **full procedure not yet verified.** The owner reported a successful test.9 direct-IP join and reconnection after match restart on two PCs on the same LAN. The full playthrough, private-code and cross-network results remain open; see the [acceptance checklist](PC_ACCEPTANCE_CHECKLIST.md). It covers the open network criteria of phase 2 (direct connection) and phase 3 (temporary connection code), and the second-PC restore of phase 5, in the service-free architecture. It replaces the EOS-based steps of `SUIVI_PHASES_RIXE.md` sections 58 and 75 for these two criteria. A completed run is evidence; this page is not.
 
 ## 1. What you need
 
 - Two Windows PCs. PC A hosts, PC B joins.
 - A second network for test B (for example a phone hotspot for PC B).
 - The same packaged build on both PCs. A different game version is refused at connection.
-- Access to the router of PC A for test B (forward UDP 7777 to PC A).
+- Permission from the router owner to make a temporary inbound rule, if required for test B.
 
 ## 2. Prepare the build
 
@@ -32,7 +32,7 @@ Allow the Windows firewall prompt for private networks on PC A. If no prompt app
 
 ## 3. Test A: same local network
 
-On PC A, find its IPv4 address with `ipconfig`, then host from the game menu (M, "Héberger une partie").
+On PC A, find the local IPv4 of the active Ethernet or Wi-Fi adapter with `ipconfig`, then host from the game menu (in test.9 press M, then "Héberger une partie"). For this test use the private LAN address, not the public address or localhost.
 
 | # | Step | Expected result |
 |---|---|---|
