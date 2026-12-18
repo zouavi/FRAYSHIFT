@@ -16,6 +16,10 @@ public:
 	/** One weapon per step, first to last, named as in Tools/weapons_meta.json. Same ladder for every player. */
 	UPROPERTY(Config)
 	TArray<FName> WeaponSequence;
+
+	/** Human players in a Gun Game, host included. Never raises the limit of the server ([/Script/Engine.GameSession]). */
+	UPROPERTY(Config)
+	int32 MaxPlayers = 8;
 };
 
 /** How a player died. A fall or another death without an attacker is a Suicide. */

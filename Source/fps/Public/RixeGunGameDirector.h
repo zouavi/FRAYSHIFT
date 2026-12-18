@@ -1,6 +1,6 @@
 // RIXE Gun Game server director (issue #262): feeds the server's deaths to the Gun Game rules (FRixeGunGameMatch).
 // Ends the match on the winning kill or at time up and publishes the standings, and gives every player a team of their
-// own. Gives every player the weapon of their step, and nothing else. No free-for-all spawns, HUD or mode menu yet. Off unless the server map URL has ?GunGame.
+// own. Gives every player the weapon of their step, and nothing else. No free-for-all spawns yet. Off unless the server map URL has ?GunGame.
 #pragma once
 
 #include "CoreMinimal.h"

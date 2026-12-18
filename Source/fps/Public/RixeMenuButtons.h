@@ -10,7 +10,7 @@ class UUserWidget;
 class UWidget;
 
 /**
- * Map choice (Arena or Depot) for the hosted match, and
+ * Map choice (Arena or Depot) and mode choice (team deathmatch or Gun Game) for the hosted match, and
  * "Amis" and "Partie privée" buttons in the multiplayer section of the pause menu (WBP_RixeMenu).
  * Added from C++ when the menu is shown; they open the friends screen and the connection code screen.
  */
@@ -29,7 +29,13 @@ public:
 	/** Package name of the map the player chose to host. Kept until the game is closed. */
 	const FString& GetHostMap() const;
 
-	/** The node the menu's Host button gives to Open Level: the chosen map, Arena outside a game. */
+	/** True if the player chose to host a Gun Game (spec 52). Kept until the game is closed. */
+	bool IsGunGameChosen() const { return HostModeIndex == 1; }
+
+	/** The chosen map, with "?GunGame" when a Gun Game is chosen. */
+	FString GetHostUrl() const;
+
+	/** The node the menu's Host button gives to Open Level: GetHostUrl(), or Arena outside a game. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|Menu", meta = (WorldContext = "WorldContext"))
 	static FName HostMapName(const UObject* WorldContext);
 
@@ -87,10 +93,20 @@ private:
 	void ChooseDepot();
 
 	void ChooseMap(int32 Index);
-	void ShowChosenMap();
+	void ShowChoices();
+
+	UFUNCTION()
+	void ChooseTeamMatch();
+
+	UFUNCTION()
+	void ChooseGunGame();
+
+	void ChooseMode(int32 Index);
 
 	int32 HostMapIndex = 0;
+	int32 HostModeIndex = 0;
 	TWeakObjectPtr<class UButton> MapButtons[2];
+	TWeakObjectPtr<class UButton> ModeButtons[2];
 
 	UFUNCTION()
 	void NextRifle();
