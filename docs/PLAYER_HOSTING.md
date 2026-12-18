@@ -14,8 +14,8 @@ Status: the owner reported direct-IP join and a reconnect after match restart on
 
 1. In public test.9, press **M** from the arena and choose "Héberger une partie". Newer source builds start at the home menu; choose **Jouer** to access hosting there. The menus are not identical between builds.
 2. Allow the Windows firewall prompt for **private networks**. If no prompt appears and friends cannot connect, check that inbound **UDP 7777** is allowed for the game.
-3. Open "Partie privée" and choose "Créer et copier le code". The default lifetime is 60 minutes. Send it privately to the friends you want to invite.
-4. "Révoquer" cancels the code, so it cannot be used to join again.
+3. Wait until the hosted map has loaded, then open "Partie privée" and choose "Créer et copier le code". The default lifetime is 60 minutes. Send it privately to the friends you want to invite.
+4. "Révoquer" stops new players using that code. It does not kick connected players; a guest whose running client still holds its previously admitted slot may reconnect.
 
 From the first code you create until you stop hosting, the game is private: joining needs a code, your address alone is refused. This stays true once the code has expired or been revoked; create a new one to invite someone else.
 
@@ -38,7 +38,7 @@ If the router’s WAN address differs from the public address, there may be anot
 - You see the address of everyone who joins you, and your code contains yours.
 - People who join see your address, as do the network operators in between.
 - The game is client-server: it does not send one guest's address to another. This has not been checked with a network capture.
-- Game logs can contain addresses and the code's secret: remove them before sharing a log.
+- Game logs can contain addresses and connection secrets: share only redacted excerpts, never the full log.
 
 Share codes only with people you trust.
 

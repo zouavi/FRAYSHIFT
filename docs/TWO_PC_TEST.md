@@ -1,6 +1,6 @@
 # Two-PC network test procedure
 
-Status: **full procedure not yet verified.** The owner reported a successful test.9 direct-IP join and reconnection after match restart on two PCs on the same LAN. The full playthrough, private-code and cross-network results remain open; see the [acceptance checklist](PC_ACCEPTANCE_CHECKLIST.md). It covers the open network criteria of phase 2 (direct connection) and phase 3 (temporary connection code), and the second-PC restore of phase 5, in the service-free architecture. It replaces the EOS-based steps of `SUIVI_PHASES_RIXE.md` sections 58 and 75 for these two criteria. A completed run is evidence; this page is not.
+Status: **full procedure not yet verified.** The owner reported a successful test.9 direct-IP join and reconnection after match restart on two PCs on the same LAN. The full playthrough, private-code and cross-network results remain open; see the [acceptance checklist](PC_ACCEPTANCE_CHECKLIST.md). This procedure covers the open network criteria of phase 2 (direct connection) and phase 3 (temporary connection code), and the second-PC restore of phase 5, in the service-free architecture. It replaces the EOS-based steps of `SUIVI_PHASES_RIXE.md` sections 58 and 75 for these two criteria. A completed run is evidence; this page is not.
 
 ## 1. What you need
 
@@ -32,13 +32,13 @@ $QaProfile = 'C:\FRAYSHIFT_QA\2026-12-14-host'
 .\fps.exe "-UserDir=$QaProfile" -log -ExecCmds="rixe.net.LogStats 5"
 ```
 
-Use a separate directory (for example `C:\FRAYSHIFT_QA\2026-12-14-client`) on PC B. Before testing restore or reset, check that the new game log and saves actually appear under the chosen directory. Stop if the game uses a normal profile or if the directory cannot be verified. Preserve the same `-UserDir` for every subsequent invocation on that PC.
+On PC B, run the same command with a separate directory (for example `C:\FRAYSHIFT_QA\2026-12-14-client`). Before testing restore or reset, check that the new game log and saves actually appear under the chosen directory. Stop if the game uses a normal profile or if the directory cannot be verified. Preserve the same `-UserDir` for every subsequent invocation on that PC.
 
 Allow the Windows firewall prompt for private networks on PC A. If no prompt appears and PC B cannot connect, check the inbound UDP 7777 rule.
 
 ## 3. Test A: same local network
 
-Keep both PCs on the same home network. On PC A, find the IPv4 address of the active Ethernet or Wi-Fi adapter with `ipconfig`. Use the host’s LAN IPv4, not localhost or the public address. In test.9 press **M** and choose "Héberger une partie". For a newer build, use its hosting menu and record the build tested.
+Keep both PCs on the same home network. On PC A, find the IPv4 address of the active Ethernet or Wi-Fi adapter with `ipconfig`. Use the host’s LAN IPv4, not localhost or the public address. In test.9 the address field mentions a public IP; for this same-box run, enter the LAN IPv4 there so that it does not pick the wrong adapter. In test.9, PC A presses **M**, selects the map in the row above the host button, then chooses "Héberger une partie". Wait until the hosted map has loaded before opening "Partie privée": creating a code from a solo game does not start a server. For a newer build, use its hosting menu and record the build tested.
 
 **Resume without repeating:** direct IP join and reconnection after match restart already passed on Arena with test.9, as reported by the owner. For the next private-code test, choose **Dépôt and start at A3**. On a different build or network, repeat the direct-IP baseline as needed.
 
@@ -50,7 +50,7 @@ Keep both PCs on the same home network. On PC A, find the IPv4 address of the ac
 | A4 | Play and compare movement, hits, respawn and score on both PCs. Finish the match and observe the restart. | Both show consistent results; note whether PC B stays connected. |
 | A5 | PC B leaves and rejoins with a valid code. | Joining works again. If the code expires or runs out of uses, generate a fresh one and record that fact. |
 | A6 | PC B leaves and tries the host address without a code, while the match is private. | Refused; PC A records `RIXE_CODE_REQUIRED`. |
-| A7 | PC A revokes the active code. PC B tries that same code. | Refused; PC A records `RIXE_CODE_REVOKED`. |
+| A7 | After PC B leaves the match, PC A revokes the code. PC B fully quits and relaunches the game with the same test profile, then pastes the revoked code before its original expiry. Keep PC A hosting. | The fresh client is refused; PC A records `RIXE_CODE_REVOKED`. Revocation prevents new joins. A client that has kept its previously admitted slot in memory may still reconnect; that is not this test. |
 | A8 | Generate a fresh code and rejoin. Briefly disconnect PC B’s network, then reconnect it. | Record whether and how play recovers, the time taken and any message. |
 | A9 | On a fresh connection, PC A closes the game while PC B is connected. | PC B returns to the menu or shows a clean disconnect message without crashing. |
 
@@ -60,23 +60,23 @@ Optional for a **separate Development-only** restart check: add `-ini:Engine:[Co
 
 1. Install the same build before moving PC B onto mobile data. PC A stays on the home box; PC B uses the phone hotspot (4G/5G) or another Internet connection, not the same Wi-Fi.
 2. With the router owner’s permission, forward UDP 7777 only to PC A’s LAN IPv4 for the duration of the test if direct hosting needs it.
-3. Repeat the needed cases in A1–A9 using the host’s **public** address from PC B. For A3 and any fresh code, enter the public address on PC A before generating it; do not reuse the code from the LAN run. Log this as a separate run.
+3. Start a fresh hosted session on PC A before the direct-IP steps A1–A2; a session previously made private stays private after revocation. Repeat the needed cases in A1–A9. For direct-IP joins on PC B, use the host’s **public** address. For A3 and any fresh code, enter that address on PC A before generating it; do not reuse the code from the LAN run. Log this as a separate run.
 4. Remove any temporary forwarding rule after testing, even if the test fails.
 
 If the router’s WAN address differs from its public address, there may be another router or carrier-grade NAT upstream. The local rule alone may not be enough. Record the limitation instead of bypassing controls; a separately authorized virtual LAN test is not a successful direct Internet test.
 
 ## 5. Test C: profile, favourites and restore on the second PC
 
-Use only the disposable profiles confirmed in section 2. Type the `/profil` commands in the chat box of a match played alone. Use a test-only password with no spaces. Create a test-only backup folder outside the game profile before using `/profil dossier`. Wait for the game to confirm each background backup/restore before restarting. Never include the password or backup in a shared report.
+Use only the disposable profiles confirmed in section 2. Type the `/profil` commands in the chat box of a match played alone. Use a test-only password of at least eight characters with no spaces. Create a test-only backup folder outside the game profile before using `/profil dossier`. Wait for the game to confirm each background backup/restore before restarting. Never include the password or backup in a shared report.
 
 | # | Step | Expected result |
 |---|---|---|
 | C1 | PC A: Amis screen, set a pseudonym and add PC B's friend code; Partie privée screen, add a favourite server; choose a graphics preset other than the current one | All are still there after restarting the game |
 | C2 | PC A: `/profil dossier <folder>` then `/profil sauvegarder <password>` | A backup file appears in the folder |
-| C3 | PC B: copy the file, then `/profil restaurer <password> <file>` and restart the game | Pseudonym, friend, favourite server, graphics preset and career statistics match PC A |
+| C3 | PC B: copy the file outside the game profile, then `/profil restaurer <password> <full path on PC B>` and restart the game | Pseudonym, friend, favourite server, graphics preset and career statistics match PC A |
 | C4 | PC B: repeat C3 with a wrong password, then with a copy of the file cut short | Refused with a message; nothing on PC B changes |
 | C5 | PC B: join PC A from the restored favourite server | PC B is in the match if PC A is hosting without a private-code requirement; otherwise a favourite address alone is not sufficient |
-| C6 | PC B: recheck the disposable path, then `/profil effacer confirmer` and restart with the same `-UserDir` | Pseudonym, friends, favourites and statistics are gone |
+| C6 | PC B: preserve any needed test evidence outside its disposable profile, recheck the profile path, then run `/profil effacer confirmer` and restart with the same `-UserDir` | Pseudonym, friends, favourites and statistics are gone; local settings and logs can also be wiped, but the external backup remains |
 
 ## 6. Record the result
 
@@ -87,7 +87,7 @@ For each run, record in `SUIVI_PHASES_RIXE.md`:
 - date, code commit, UE version, build configuration;
 - hardware of both PCs and the network topology (same LAN, hotspot, port forwarding, VPN);
 - result of each step: passed, failed or not run;
-- from the `NetStats` lines: typical and worst `rtt_ms`, `jitter_ms`, `in_loss_pct`, `out_loss_pct`;
+- from the `NetStats` lines: typical and worst `rtt_ms`, `jitter_ms`, `in_loss_pct`, `out_loss_pct` (write “not captured” if absent, never zero);
 - defects and limits.
 
 Record which map was used. Keep the existing Arena direct-IP result attached to test.9; verify only the missing cases first. Repeat instead if the candidate build or configuration changes. Do not treat loopback or Windows Sandbox evidence as a pass on two physical PCs. A passed test A does not prove Internet play. Neither test covers 12 players, IPv6, a dedicated server or the Shipping configuration.
