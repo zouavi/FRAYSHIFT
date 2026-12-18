@@ -32,8 +32,10 @@
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeCareerStats.h"
 #include "RixeFriendsPanel.h"
+#include "RixeGunGameDirector.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixePlayerState.h"
+#include "RixeReflect.h"
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
 #include "Camera/PlayerCameraManager.h"
@@ -474,9 +476,10 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 	double LastLog = 0.0;
 	bool bDown = false;
 	int32 Clicks = 0;
+	FString Held;
 	// Enhanced Input's own forced-key commands (Input.+key / Input.-key): its C++ entry points are private.
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
-		[WeakGI, Duration, Start, Began, LastLog, bDown, Clicks](float) mutable
+		[WeakGI, Duration, Start, Began, LastLog, bDown, Clicks, Held](float) mutable
 	{
 		UGameInstance* GI = WeakGI.Get();
 		const double Now = FPlatformTime::Seconds();
@@ -507,6 +510,15 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 		{
 			Began = Now;
 			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.aim: started for %.0f s"), Duration);
+		}
+		// The weapon in hand on this machine: a client proves here that the server's weapon reached it.
+		const FObjectPropertyBase* HeldProp = RixeReflect::Find<FObjectPropertyBase>(PC->GetPawn(), TEXT("Current Weapon"));
+		const UObject* Weapon = HeldProp ? HeldProp->GetObjectPropertyValue_InContainer(PC->GetPawn()) : nullptr;
+		const FString NowHeld = Weapon ? FRixeGunGameNames::WeaponFromClassName(Weapon->GetClass()->GetName()).ToString() : FString(TEXT("nothing"));
+		if (NowHeld != Held)
+		{
+			Held = NowHeld;
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.aim: holds %s"), *Held);
 		}
 		FVector Eye = FVector::ZeroVector;
 		APawn* Target = PanelOpen(GI) ? nullptr : VisibleEnemy(W, PC, Eye);

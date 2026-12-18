@@ -1,6 +1,6 @@
 // RIXE Gun Game server director (issue #262): feeds the server's deaths to the Gun Game rules (FRixeGunGameMatch).
 // Ends the match on the winning kill or at time up and publishes the standings, and gives every player a team of their
-// own. No weapon swap, free-for-all spawns, HUD or mode menu yet. Off unless the server map URL has ?GunGame.
+// own. Gives every player the weapon of their step, and nothing else. No free-for-all spawns, HUD or mode menu yet. Off unless the server map URL has ?GunGame.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -38,6 +38,12 @@ struct FPS_API FRixeGunGameNames
 
 	/** "Set Team" of a pawn class (BPI_Teammate) when it takes one byte and nothing else, with that parameter; else null. */
 	static UFunction* FindSetTeam(const UClass* PawnClass, const FByteProperty*& OutTeam);
+
+	/** Index of a ladder weapon in the character's Blueprint "RixeSpawnWeapon"; INDEX_NONE when it cannot spawn it. */
+	static int32 SpawnIndexOf(FName Weapon);
+
+	/** True when the class has every Blueprint function and variable the director needs to give a weapon. */
+	static bool CanHoldLadderWeapon(const UClass* PawnClass);
 };
 
 /**
@@ -52,6 +58,8 @@ struct FPS_API FRixeGunGameNames
  * standings and winners of ARixeGameState up to date.
  * Free-for-all: each player's pawn gets its own team number through the Blueprint "Set Team", so every existing "same
  * team" check (damage, kill credit, colours, sounds) sees only enemies. Controllers keep red or blue.
+ * Weapons: a living player holds exactly the weapon of their step. Whatever else the pawn receives (loadout, pickup) is
+ * removed on the next frame. A dead player gets the weapon of their step with the next pawn.
  */
 UCLASS()
 class FPS_API URixeGunGameDirector : public UWorldSubsystem
@@ -89,6 +97,11 @@ private:
 	void SyncTeams();
 	void ApplyTeam(const APlayerController* PC);
 
+	/** Never during the event itself: a kill arrives from inside the fire code of the weapon to take away. */
+	void QueueWeaponCheck();
+	void CheckWeapons();
+	void EnsureWeapon(const APlayerController* PC);
+
 	FRixeGunGameMatch Match;
 	TSet<FString> Present;
 	TMap<FString, uint8> Teams;
@@ -97,4 +110,6 @@ private:
 	FDelegateHandle SpawnHandle;
 	FTimerHandle SyncTimer;
 	bool bFinished = false;
+	bool bWeaponCheckQueued = false;
+	bool bGivingWeapon = false;
 };

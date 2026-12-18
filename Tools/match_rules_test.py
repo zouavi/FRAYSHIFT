@@ -16,7 +16,9 @@ Launches a command-line listen host (with bots) and a loopback client, from a pa
   --case gungame    hosts with ?GunGame and rixe.match.TimeLimit=<--time-limit>: the match must end through the Gun
                     Game rules, restart still in Gun Game with a fresh 8-step ladder, and the client must follow.
                     A second client joins: all three players must be in a team of their own and on every
-                    scoreboard. With --aim they also shoot, see --help.
+                    scoreboard, with the first weapon of the ladder and nothing else. With --aim they also shoot
+                    (see --help): every kill must be made with the weapon of the killer's step, and each client must
+                    hold every weapon the host gave it.
 
 A short --time-limit (for example 2) ends the match before any elimination, so the result is a draw;
 a longer one (for example 60) usually gives a win on time.
@@ -42,6 +44,9 @@ GUN_RULES = re.compile(r"Match rules: Gun Game \(free-for-all, no team score lim
 GUN_ON = re.compile(r"Gun Game on: (\d+) steps\.")
 GUN_TEAM = re.compile(r"Gun Game team: (.+) (\d+) -> (\d+)\.")
 GUN_DEATH = re.compile(r"Gun Game death: (.+) by (.+) with (\S+), counted 1; killer step (\d+),")
+GUN_WEAPON = re.compile(r"Gun Game weapon: (.+) step (\d+), \[(.*)\] -> (\S+)\.")
+HOLDS = re.compile(r"rixe\.test\.aim: holds (\S+)")
+LOCAL_ROW = re.compile(r"\[F (\S+) K\d+ D\d+ local\]")
 GUN_RENAME = re.compile(r"Gun Game rename: (.+) -> (.+), step (\d+)\.")
 GUN_OVER = re.compile(r"Gun Game over: (.*)\.")
 TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins|draw)\.")
@@ -69,6 +74,35 @@ def wait_for(cond, seconds: float, *procs) -> bool:
             return False
         time.sleep(1)
     return True
+
+
+def ladder() -> list[str]:
+    """The weapon of each step, from the project's settings."""
+    ini = text(Path(__file__).resolve().parents[1] / "Config" / "DefaultGame.ini")
+    return re.findall(r'^\+?WeaponSequence="?(\w+)"?', ini, re.M)
+
+
+def check_weapons(match: str, clients: list[str], kills: list, aim: bool, checks: dict[str, bool]) -> None:
+    """The server gives each player the weapon of their step, and the clients really hold it."""
+    steps = ladder()
+    given = [(m.group(1), int(m.group(2)), m.group(3), m.group(4)) for m in GUN_WEAPON.finditer(match)]
+    checks["weapon_of_the_step_given"] = bool(given) and all(0 < g[1] <= len(steps) and g[3] == steps[g[1] - 1] for g in given)
+    print(f"  weapons given {[(g[0], g[1], g[3]) for g in given][:20]}")
+    if not aim:
+        return
+    # A kill moves its killer from the weapon's step to the next one; the last weapon ends the match.
+    wrong = [k for k in kills if k[3] > 1 and k[2] != steps[k[3] - 2] and not (k[3] == len(steps) and k[2] == steps[-1])]
+    checks["kills_with_the_step_weapon"] = not wrong
+    checks["a_kill_with_a_given_weapon"] = any(k[2] != steps[0] for k in kills)
+    if wrong:
+        print(f"  kills with another weapon {wrong}")
+    for number, client in enumerate(clients, 1):
+        own = client.split("----SeamlessTravel")[0]
+        names = set(LOCAL_ROW.findall(own))
+        sent = {g[3] for g in given if g[0] in names}
+        held = HOLDS.findall(own)
+        print(f"  client {number} {sorted(names)} was given {sorted(sent)}, held in turn {held}")
+        checks[f"client{number}_held_every_weapon"] = bool(sent) and sent <= set(held)
 
 
 def last_board(log_text: str, side: str):
@@ -104,6 +138,7 @@ def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: di
     checks["everyone_on_boards"] = all(b and {r[1] for r in b[2]} == set(last) and {r[0] for r in b[2]} == {"F"} for b in boards)
     if not checks["everyone_on_boards"]:
         print(f"  boards list {[sorted(r[1] for r in b[2]) if b else None for b in boards]}")
+    check_weapons(match, clients, kills, aim, checks)
     if aim:
         same = sum(k[4] for k in kills)
         print(f"  kills between players {len(kills)}, between players of one Blueprint team {same}, "
