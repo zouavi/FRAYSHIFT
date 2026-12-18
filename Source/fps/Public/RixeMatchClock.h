@@ -59,6 +59,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
 	TArray<FRixeGunGameStanding> GunGameStandings;
 
+	/** The weapons of the running Gun Game match, first step first (the host's list, whatever the client's settings say). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
+	TArray<FName> GunGameLadder;
+
 	/** Gun Game winners once the match is over: one name, or several for a draw. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
 	TArray<FString> GunGameWinners;
@@ -106,6 +110,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|Gun Game")
 	static FString GunGameEndText(const TArray<FString>& Winners);
 
+	/** Gun Game lines for one player while the match runs: step and weapon, next weapon, best opponent. Empty when the player is not in the standings. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Gun Game")
+	static TArray<FString> GunGameHudLines(const TArray<FRixeGunGameStanding>& Standings, const TArray<FName>& Ladder, const FString& Player);
+
+	/** Final Gun Game table, best first: "1. Ana : palier 8/8, 9 éliminations". */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Gun Game")
+	static TArray<FString> GunGameResultLines(const TArray<FRixeGunGameStanding>& Standings, int32 Steps);
+
 	/** Gun Game end result seen by one player, as a WinningTeam value for team 0: 1 = sole winner, 3 = tied winner or no winner, 2 = lost. */
 	static int32 FreeForAllResultFor(const TArray<FString>& Winners, const FString& Player);
 
@@ -125,7 +137,7 @@ public:
 	static FString FormatClock(int32 Seconds);
 };
 
-/** Non-interactive overlay: the time left and the score limit, at the top centre of the screen. */
+/** Non-interactive overlay at the top centre of the screen: time left and score limit; in Gun Game, the player's step and, at the end, the winner and the final table. */
 UCLASS()
 class FPS_API URixeMatchClockWidget : public UUserWidget
 {

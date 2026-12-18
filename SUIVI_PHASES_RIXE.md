@@ -3263,3 +3263,20 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
 
 **Not verified:** a win by the last weapon in a live match (unit test only); a kill with the LMG; a suicide or fall in a live match; a pickup in a live match (no map has one); more than three players; two machines or the Internet; a packaged build.
+
+## 181. Phase 5 — Gun Game: step on screen, mode choice when hosting, 8-player limit (#262) (18 December 2026)
+
+**Change:**
+- On screen: the player's step, current weapon and next weapon, then the final table at the end of the match. The order of the weapons is replicated by the server, so a client shows the order of its host.
+- Host page: a "Mode" line under the map (team match or « Jeu d'armes »). The lobby text names the mode.
+- A Gun Game accepts 8 players at most, whatever the server setting; a team match keeps its own limit.
+
+**Evidence** (code `b6254a9`, UE 5.8.4, one PC):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 69/69 (new: `RIXE.GunGame.PlayerLimit`); `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `--case gungame --time-limit 60`, host + 2 loopback clients: passed, same boards on the three machines, restart followed.
+- `--case time --time-limit 60` (team match, regression): passed, red 19, blue 19, draw, restart followed by the client.
+- The in-match text was seen on a screenshot of a windowed client (code `ee0f968`).
+
+**Limits:** the HUD Blueprint still shows the red and blue score box and the team label in a Gun Game; that is visual work, left out of this change.
+
+**Not verified:** the final table and the "Mode" line on a real screen (unit tests and code only); the refusal of a ninth real client (unit test only); two machines or the Internet; a packaged build.
