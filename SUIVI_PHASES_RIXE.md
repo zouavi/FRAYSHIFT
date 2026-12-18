@@ -3218,3 +3218,16 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - Aim command left out by default (`12e85c7`; the three runs above predate this guard): `Tools/verify.ps1` gives the same results. In a normal Development package `fps.exe` does not contain `rixe.test.aim`, and the test script fails as expected (no shot fired). In a package built with the define, one Arena match passes: host 16 kills, 310 XP; client 4 kills, 140 XP. Both packages reused the cooked content of `25114e7`.
 
 **Not verified:** two machines or the Internet; a full-length match at the normal score limit; a Shipping build (the test commands are not in it). Aim is automated, so this says nothing about weapon feel.
+
+## 178. Phase 5 — Gun Game: bot kills and match restart (#262) (18 December 2026)
+
+**Change:**
+- A player killed by a bot no longer loses a Gun Game step: it was counted as a suicide. It now changes no step (`FRixeGunGameNames::CauseOf`). The decision record does not mention bots; a suicide is the player's own death, so a bot kill is not one.
+- `Tools/match_rules_test.py --case gungame`: listen host with `?GunGame` + loopback client, match ended at time up, then the next match must be a Gun Game too. No code fix was needed for the restart: the server travel keeps the option.
+
+**Evidence** (code `3822be5`, UE 5.8.4, one PC):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 66/66 (4 new checks in `RIXE.GunGame.Director`); `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `--case gungame --time-limit 60`: passed. Time up gives a draw between the two players, the match restarts, "Gun Game on: 8 steps" in both matches, the client follows without reconnecting, no error in the logs.
+- `--case time --time-limit 60` (team match, regression): passed, red 18, blue 22, blue wins, restart followed by the client.
+
+**Not verified:** a bot kill in a live Gun Game (unit test only, none happened to a player during the run); two machines or the Internet; a packaged build.
