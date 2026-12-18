@@ -62,7 +62,16 @@ Pré-version Windows x64 publiée le **16 décembre 2026**, construite à partir
 
 - L'archive a été extraite dans un dossier propre et le jeu a démarré sur les deux cartes.
 - L'hôte et le client ont été testés sur le même PC, en boucle locale, avec deux redémarrages de partie sur chaque carte. Partie privée, pseudonymes, arrivée en cours de partie et fin de match ont aussi été vérifiés ainsi.
-- **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.** Les sons n'ont pas été jugés à l'oreille, et les nouveaux écrans n'ont pas été essayés à la souris ni à la manette.
+- **Deux PC physiques, même réseau :** le propriétaire a confirmé sur Arène, avec test.9, la connexion directe par adresse locale et la reconnexion après redémarrage du match. Ce résultat ne valide ni le code privé sur deux PC, ni le jeu sur Internet. Les sons n'ont pas été jugés à l'oreille, et les nouveaux écrans n'ont pas été essayés à la souris ni à la manette.
+
+### Poursuivre les essais sur deux PC
+
+Extrayez le même ZIP test.9 sur les deux PC. Aucun compte Codex ni quota n’est nécessaire.
+
+- **Même box :** la connexion directe sur Arène est déjà validée dans la configuration décrite ci-dessus. Il reste à essayer un code de partie privée sur Dépôt, terminer le match et se reconnecter après son redémarrage. Suivez le [test A](docs/TWO_PC_TEST.md#3-test-a-same-local-network).
+- **Deux réseaux différents :** laissez l’hôte sur la box ; le client peut utiliser le partage 4G/5G d’un téléphone. Téléchargez le ZIP avant de basculer sur les données mobiles. Suivez le [test B](docs/TWO_PC_TEST.md#4-test-b-two-different-networks) pour les connexions par adresse publique et par code. Toute redirection temporaire de port nécessite l’accord du propriétaire de la box et doit être retirée après l’essai.
+
+Notez la version, le réseau utilisé et les résultats dans le [ticket #250](https://github.com/zouavi/FRAYSHIFT/issues/250), sans publier vos adresses IP, vos codes de connexion ni vos journaux bruts.
 
 Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.9) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
 
@@ -74,7 +83,7 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 |---|---|---|
 | 0 | Sécurisation du dépôt et état de référence vérifié | Validée |
 | 1 | Première boucle FPS jouable sous Windows | Validée |
-| 2 | Combat, autorité serveur et fondations réseau | En cours, non validée. Le thread de jeu dépasse son budget sur les deux cartes ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)). Le test sur deux PC reste à faire ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). |
+| 2 | Combat, autorité serveur et fondations réseau | En cours, non validée. Le thread de jeu dépasse son budget sur les deux cartes ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)). LAN direct sur deux PC réussi sur Arène ; code privé et réseaux distincts restent à vérifier ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). |
 | 3 | Profil local, codes amis, invitations manuelles et connexion sans service central | Profil local, écran des amis, code de connexion temporaire et boutons du menu pause ajoutés (PR #182, #187, #195 à #198) et vérifiés sur un seul PC ; non validé  ; code EOS retiré |
 | 4 | Hôtes joueurs et serveurs dédiés gérés par les communautés | Non validé ; cible serveur dédiée et [guide opérateur](docs/DEDICATED_SERVER.md) ajoutés (PR #208), mode serveur dédié essayé dans l'éditeur sur un seul PC ; aucun exécutable serveur (il faut un moteur compilé depuis les sources) |
 | 5 | Progression locale, sauvegardes complètes, export/import et récupération | Non validée. Sauvegardes versionnées, export et import chiffrés, réinitialisation locale. Sur un PC, le cumul de la test.9 confirme l’XP de fin de partie et de victoire (suivi §171). Restent à vérifier l’XP des éliminations par tir, le niveau affiché et la restauration sur un second PC. |
@@ -110,7 +119,7 @@ Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La bui
 | Obtenir de l'aide | [SUPPORT.md](SUPPORT.md) |
 | Les règles de conduite | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | L'avancement réellement testé et les blocages | [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md) |
-| Tester le réseau sur deux PC (procédure pas encore exécutée, en anglais) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
+| Tester le réseau sur deux PC (LAN direct réussi, procédure complète en anglais) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
 | La méthode de travail et les documents développeur | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | Les fonctionnalités approuvées et leurs critères | [spec/INDEX.md](spec/INDEX.md) |
 | L'état technique constaté dans Unreal | [UNREAL.md](UNREAL.md) |
