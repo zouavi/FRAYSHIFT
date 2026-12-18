@@ -159,3 +159,26 @@ Current per-file classifications in the manifest:
 The 76 RIXE-original entries are split into 31 software/logic assets under PolyForm Noncommercial 1.0.0 and 45 artwork/map assets under CC BY-NC 4.0. The remaining 471 entries are marked `EPIC_EULA_TERMS_ONLY`; they are not covered by either RIXE licence.
 
 **Historical-count clarification:** sections 1–9 and the manifest's `provenance_audit` field preserve the earlier 28 November / 1 December snapshots (539 files and the then-current 333 / 123 / 83 binary-comparison result). Those dated results are retained as audit history and are not the current inventory totals. The 4 December totals above come from comparing the live Git tree with every entry in the current manifest. Do not treat this inventory check as a new binary-provenance audit or as qualified legal advice.
+
+
+## 11. Public-tree inventory — 16 December 2026
+
+Read-only comparison of the complete Git tree at [`5662fed`](https://github.com/zouavi/FRAYSHIFT/commit/5662fed4dc7c7b211434bb692fd23e1e75be2514) with the manifest blob `979b0cd39cfe65ce31128572d8ce71b88bb60c74` at that same commit. The mirror `jeu-unreal` pointed to the same commit at inspection. Section 10 remains a historical snapshot.
+
+- 576 packages (572 .uasset, 4 .umap), 576 manifest entries and 576 unique manifest paths.
+- Zero missing package paths, zero Git blob SHA mismatches (including extra manifest paths), zero recorded-size mismatches.
+- Zero entries with missing or empty source evidence, rights holder, licence or redistribution fields; zero entries marked blocked, pending or unassigned in licence/redistribution fields.
+
+| Recorded classification | Count |
+|---|---:|
+| EPIC_EXAMPLE_VERIFIED_EXACT | 329 |
+| EPIC_EXAMPLE_DERIVATIVE_MODIFIED | 126 |
+| EPIC_EXAMPLE_MAP_DATA_ADDED | 16 |
+| RIXE_ORIGINAL_OWNER_APPROVED | 105 |
+| Total | 576 |
+
+Recorded licence totals: 329 Epic exact, 142 Epic derivative, 31 PolyForm Noncommercial, 74 CC BY-NC. Redistribution fields: 471 EPIC_EULA_TERMS_ONLY and 105 RIXE_LICENCE. These are recorded classifications, not new rights decisions.
+
+Method: retrieve the recursive Git tree and require an untruncated response; select blob paths ending in .uasset or .umap (case insensitive); compare each path, SHA and size with the manifest at the pinned commit, count unique paths and inspect classification and status fields. All checks above were executed against GitHub metadata and manifest JSON. No binary reference comparison, plugin review, cooked-package inspection or Windows startup was performed. No new legal clearance or release authorization is implied.
+
+Local handoff: before any new release, inspect the exact cooked package using the existing Tools/release/audit_pak_provenance.py and check_windows_zip.py procedures, retain the build SHA and results, and resolve any unclassified dependencies. Continue phase 2 Windows stability work separately (issue #296); the physical two-PC test (#250) remains outstanding. Do not advance phase acceptance on this inventory alone.
