@@ -11,6 +11,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Net/Core/PushModel/PushModel.h"
 #include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeGunGameDirector, Log, All);
@@ -89,6 +90,72 @@ UFunction* FRixeGunGameNames::FindSetTeam(const UClass* PawnClass, const FBytePr
 	}
 	OutTeam = CastField<FByteProperty>(Fn->ChildProperties);
 	return OutTeam && OutTeam->HasAnyPropertyFlags(CPF_Parm) && !OutTeam->HasAnyPropertyFlags(CPF_ReturnParm) ? Fn : nullptr;
+}
+
+int32 FRixeGunGameNames::SpawnIndexOf(FName Weapon)
+{
+	// Order of the switch in BP_ShooterCharacter.RixeSpawnWeapon.
+	static const FName Order[] = { TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"), TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver") };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Order); ++Index)
+	{
+		if (Order[Index] == Weapon)
+		{
+			return Index;
+		}
+	}
+	return INDEX_NONE;
+}
+
+/** The function when it takes exactly Num integers and returns nothing, else null. */
+static UFunction* FindIntFunction(const UClass* Class, FName Name, int32 Num)
+{
+	UFunction* Fn = Class ? Class->FindFunctionByName(Name) : nullptr;
+	if (!Fn || Fn->NumParms != Num)
+	{
+		return nullptr;
+	}
+	for (TFieldIterator<FProperty> It(Fn); It && It->HasAnyPropertyFlags(CPF_Parm); ++It)
+	{
+		if (!It->IsA<FIntProperty>() || It->HasAnyPropertyFlags(CPF_ReturnParm | CPF_OutParm))
+		{
+			return nullptr;
+		}
+	}
+	return Fn;
+}
+
+static bool CallIntFunction(UObject* Object, FName Name, TArrayView<const int32> Args)
+{
+	UFunction* Fn = FindIntFunction(Object->GetClass(), Name, Args.Num());
+	if (!Fn)
+	{
+		return false;
+	}
+	uint8* Params = static_cast<uint8*>(FMemory_Alloca(FMath::Max<int32>(Fn->ParmsSize, 1)));
+	FMemory::Memzero(Params, Fn->ParmsSize);
+	int32 Index = 0;
+	for (TFieldIterator<FIntProperty> It(Fn); It && Index < Args.Num(); ++It)
+	{
+		It->SetPropertyValue_InContainer(Params, Args[Index++]);
+	}
+	Object->ProcessEvent(Fn, Params);
+	return true;
+}
+
+static const FObjectPropertyBase* OwnedWeaponsInner(const FArrayProperty* Owned)
+{
+	return Owned ? CastField<FObjectPropertyBase>(Owned->Inner) : nullptr;
+}
+
+bool FRixeGunGameNames::CanHoldLadderWeapon(const UClass* PawnClass)
+{
+	return PawnClass
+		&& FindIntFunction(PawnClass, TEXT("RixeSpawnWeapon"), 3)
+		&& FindIntFunction(PawnClass, TEXT("RixeApplyWeaponIdx"), 1)
+		&& OwnedWeaponsInner(CastField<FArrayProperty>(PawnClass->FindPropertyByName(TEXT("Owned Weapons"))))
+		&& CastField<FIntProperty>(PawnClass->FindPropertyByName(TEXT("RixeWeaponIdxRep")))
+		&& CastField<FBoolProperty>(PawnClass->FindPropertyByName(TEXT("bFiringRep")))
+		&& CastField<FBoolProperty>(PawnClass->FindPropertyByName(TEXT("bDeadRep")));
 }
 
 bool URixeGunGameDirector::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -171,6 +238,7 @@ void URixeGunGameDirector::SyncPlayers()
 	}
 	Present = MoveTemp(Now);
 	SyncTeams();
+	QueueWeaponCheck();
 	for (auto It = ShotWeapons.CreateIterator(); It; ++It)
 	{
 		if (!It.Key().IsValid())
@@ -236,6 +304,7 @@ void URixeGunGameDirector::SyncTeams()
 void URixeGunGameDirector::HandlePossessed(APawn* OldPawn, APawn* NewPawn)
 {
 	ApplyTeam(NewPawn ? Cast<APlayerController>(NewPawn->GetController()) : nullptr);
+	QueueWeaponCheck();
 }
 
 void URixeGunGameDirector::ApplyTeam(const APlayerController* PC)
@@ -265,6 +334,101 @@ void URixeGunGameDirector::ApplyTeam(const APlayerController* PC)
 	Param->SetPropertyValue_InContainer(Params, Team);
 	Pawn->ProcessEvent(SetTeam, Params);
 	UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game team: %s %d -> %d."), *Player, Before, Current->GetPropertyValue_InContainer(Pawn));
+}
+
+void URixeGunGameDirector::QueueWeaponCheck()
+{
+	if (bWeaponCheckQueued || bGivingWeapon || !Match.IsRunning())
+	{
+		return;
+	}
+	bWeaponCheckQueued = true;
+	GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateUObject(this, &URixeGunGameDirector::CheckWeapons));
+}
+
+void URixeGunGameDirector::CheckWeapons()
+{
+	bWeaponCheckQueued = false;
+	if (!Match.IsRunning())
+	{
+		return;	// the weapons of the last moment stay in hand until the restart
+	}
+	TGuardValue<bool> Giving(bGivingWeapon, true);
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		EnsureWeapon(It->Get());
+	}
+}
+
+void URixeGunGameDirector::EnsureWeapon(const APlayerController* PC)
+{
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const FString Player = PC && PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString();
+	const FName Weapon = Match.CurrentWeapon(Player);
+	const FArrayProperty* Owned = RixeReflect::Find<FArrayProperty>(Pawn, TEXT("Owned Weapons"));
+	const FObjectPropertyBase* Inner = OwnedWeaponsInner(Owned);
+	if (!Inner || Weapon.IsNone())
+	{
+		return;	// not a match character (spectator, menu pawn), or not in the match yet
+	}
+	const FBoolProperty* Dead = RixeReflect::Find<FBoolProperty>(Pawn, TEXT("bDeadRep"));
+	if (Dead && Dead->GetPropertyValue_InContainer(Pawn))
+	{
+		return;	// the next pawn gets the weapon
+	}
+	FScriptArrayHelper_InContainer List(Owned, Pawn);
+	const auto WeaponAt = [&List, Inner](int32 Index) { return Cast<AActor>(Inner->GetObjectPropertyValue(List.GetRawPtr(Index))); };
+	const auto IsLadderWeapon = [Weapon](const AActor* Item)
+	{
+		return Item && FRixeGunGameNames::WeaponFromClassName(Item->GetClass()->GetName()) == Weapon;
+	};
+	if (List.Num() == 1 && IsLadderWeapon(WeaponAt(0)))
+	{
+		return;
+	}
+	const int32 SpawnIndex = FRixeGunGameNames::SpawnIndexOf(Weapon);
+	if (SpawnIndex == INDEX_NONE || !FRixeGunGameNames::CanHoldLadderWeapon(Pawn->GetClass()))
+	{
+		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game: %s cannot be given %s, %s keeps their weapons."), *Pawn->GetClass()->GetName(), *Weapon.ToString(), *Player);
+		return;
+	}
+	TArray<AActor*> Old;
+	TArray<FString> OldNames;
+	for (int32 Index = 0; Index < List.Num(); ++Index)
+	{
+		if (AActor* Item = WeaponAt(Index))
+		{
+			Old.Add(Item);
+			OldNames.Add(FRixeGunGameNames::WeaponFromClassName(Item->GetClass()->GetName()).ToString());
+		}
+	}
+	const int32 Before = List.Num();
+	CallIntFunction(Pawn, TEXT("RixeSpawnWeapon"), { SpawnIndex, 0, 0 });	// no attachment, no skin: same weapon for everyone
+	AActor* Given = List.Num() == Before + 1 ? WeaponAt(Before) : nullptr;
+	if (!IsLadderWeapon(Given))
+	{
+		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game: %s was not spawned for %s."), *Weapon.ToString(), *Player);
+		return;
+	}
+	CallIntFunction(Pawn, TEXT("RixeApplyWeaponIdx"), { Before });	// puts the old weapon down and takes the new one
+
+	List.EmptyValues();
+	Inner->SetObjectPropertyValue(List.GetRawPtr(List.AddValue()), Given);
+	const FIntProperty* HeldIndex = RixeReflect::Find<FIntProperty>(Pawn, TEXT("RixeWeaponIdxRep"));
+	const FBoolProperty* Firing = RixeReflect::Find<FBoolProperty>(Pawn, TEXT("bFiringRep"));
+	HeldIndex->SetPropertyValue_InContainer(Pawn, 0);
+	Firing->SetPropertyValue_InContainer(Pawn, false);	// the trigger must be pressed again with the new weapon
+	MARK_PROPERTY_DIRTY(Pawn, Owned);
+	MARK_PROPERTY_DIRTY(Pawn, HeldIndex);
+	MARK_PROPERTY_DIRTY(Pawn, Firing);
+	for (AActor* Item : Old)
+	{
+		Item->Destroy();
+	}
+	Pawn->ForceNetUpdate();
+	const FRixeGunGamePlayer* State = Match.Find(Player);
+	UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game weapon: %s step %d, [%s] -> %s."), *Player, State ? State->Step + 1 : 0,
+		*FString::Join(OldNames, TEXT(" ")), *Weapon.ToString());
 }
 
 void URixeGunGameDirector::HandleTimeUp()
@@ -320,11 +484,16 @@ void URixeGunGameDirector::PublishStandings()
 void URixeGunGameDirector::HandleSpawned(AActor* Actor)
 {
 	const APawn* Shooter = Actor ? Cast<APawn>(Actor->GetOwner()) : nullptr;
+	const FString ClassName = Actor ? Actor->GetClass()->GetName() : FString();
+	if (Shooter && (ClassName.StartsWith(TEXT("BP_Rixe_")) || ClassName.StartsWith(TEXT("BP_ShooterWeapon_"))))
+	{
+		QueueWeaponCheck();	// a loadout or a pickup
+	}
 	const FObjectPropertyBase* Held = RixeReflect::Find<FObjectPropertyBase>(Shooter, TEXT("Current Weapon"));
 	const UObject* Item = Held ? Held->GetObjectPropertyValue_InContainer(Shooter) : nullptr;
 	const FName Weapon = Item ? FRixeGunGameNames::WeaponFromClassName(Item->GetClass()->GetName()) : NAME_None;
 	// A weapon given to the pawn names itself.
-	if (!Weapon.IsNone() && FRixeGunGameNames::WeaponFromClassName(Actor->GetClass()->GetName()).IsNone())
+	if (!Weapon.IsNone() && FRixeGunGameNames::WeaponFromClassName(ClassName).IsNone())
 	{
 		ShotWeapons.Add(Actor, Weapon);
 	}
@@ -381,6 +550,7 @@ void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
 	if (bCounted)
 	{
 		PublishStandings();
+		QueueWeaponCheck();
 	}
 	if (Match.IsOver() && !bFinished)
 	{

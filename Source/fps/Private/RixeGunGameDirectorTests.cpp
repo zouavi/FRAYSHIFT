@@ -35,7 +35,12 @@ bool FRixeGunGameDirectorNamesTest::RunTest(const FString& Parameters)
 	{
 		const FString ClassName = FString::Printf(TEXT("BP_Rixe_%s_C"), *Weapon.ToString());
 		TestEqual(*FString::Printf(TEXT("ladder step %s"), *Weapon.ToString()), FRixeGunGameNames::WeaponFromClassName(ClassName), Weapon);
+		TestNotEqual(*FString::Printf(TEXT("%s can be given"), *Weapon.ToString()), FRixeGunGameNames::SpawnIndexOf(Weapon), static_cast<int32>(INDEX_NONE));
 	}
+	TestEqual(TEXT("first weapon of RixeSpawnWeapon"), FRixeGunGameNames::SpawnIndexOf(TEXT("AR")), 0);
+	TestEqual(TEXT("last weapon of RixeSpawnWeapon"), FRixeGunGameNames::SpawnIndexOf(TEXT("Revolver")), 7);
+	TestEqual(TEXT("no such weapon"), FRixeGunGameNames::SpawnIndexOf(TEXT("GrenadeLauncher")), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("no weapon"), FRixeGunGameNames::SpawnIndexOf(NAME_None), static_cast<int32>(INDEX_NONE));
 	return true;
 }
 
@@ -58,6 +63,8 @@ bool FRixeGunGameTeamsTest::RunTest(const FString& Parameters)
 	const UClass* Character = LoadClass<APawn>(nullptr, TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterCharacter.BP_ShooterCharacter_C"));
 	TestNotNull(TEXT("the match character takes a team byte"), FRixeGunGameNames::FindSetTeam(Character, Param));
 	TestNotNull(TEXT("team parameter"), Param);
+	TestTrue(TEXT("the match character can be given a ladder weapon"), FRixeGunGameNames::CanHoldLadderWeapon(Character));
+	TestFalse(TEXT("a plain pawn cannot"), FRixeGunGameNames::CanHoldLadderWeapon(APawn::StaticClass()));
 	TestNull(TEXT("a plain pawn has no team"), FRixeGunGameNames::FindSetTeam(APawn::StaticClass(), Param));
 	return true;
 }
