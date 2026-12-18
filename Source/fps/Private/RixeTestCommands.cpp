@@ -17,9 +17,16 @@
 //   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
+//                             Compiled only with RIXE_TEST_AIM=1 (see below): published test builds are Development.
 //   rixe.test.datapage M [PATH]  once M more matches are in the career, opens "Mes donnees", logs its level text,
 //                             saves a screenshot to PATH if given, and closes it.
 #include "CoreMinimal.h"
+
+// Off unless the build asks for it (UnrealBuildTool -ProjectDefine:RIXE_TEST_AIM=1). Never publish such a build:
+// anyone could start the aim from the command line.
+#ifndef RIXE_TEST_AIM
+#define RIXE_TEST_AIM 0
+#endif
 
 #if !UE_BUILD_SHIPPING
 #include "RixePrivateCodeSubsystem.h"
@@ -405,6 +412,7 @@ static FString CareerLine(UGameInstance* GI)
 		P->GetCounter(RixeCareerCounters::Deaths));
 }
 
+#if RIXE_TEST_AIM
 static bool PanelOpen(UGameInstance* GI)
 {
 	const URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
@@ -528,6 +536,11 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 	}), 0.05f);
 }
 
+static FAutoConsoleCommandWithWorldAndArgs AimCmd(TEXT("rixe.test.aim"),
+	TEXT("Test only: for S s, turn to the nearest visible enemy and fire, logging kills and career counters. Args: [S]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Aim));
+#endif // RIXE_TEST_AIM
+
 static void DataPage(const TArray<FString>& Args, UWorld* World)
 {
 	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
@@ -578,10 +591,6 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 		return true;
 	}), 0.5f);
 }
-
-static FAutoConsoleCommandWithWorldAndArgs AimCmd(TEXT("rixe.test.aim"),
-	TEXT("Test only: for S s, turn to the nearest visible enemy and fire, logging kills and career counters. Args: [S]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Aim));
 
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
 	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),

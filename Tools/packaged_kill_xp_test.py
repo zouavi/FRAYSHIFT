@@ -20,7 +20,12 @@ level text and saves a screenshot. Checks, for host and client:
   * no network failure, Blueprint runtime error or Accessed None.
 
 It only proves loopback behaviour on one machine, not two machines or the
-Internet. The test aim is a test-only command (not compiled in Shipping).
+Internet.
+
+The test aim is left out of every normal build, Development included, because the
+published test builds are Development. Package a build for this test only, and
+never publish it:
+  RunUAT BuildCookRun ... -ubtargs="-ProjectDefine:RIXE_TEST_AIM=1"
 
 Example (PowerShell):
   python Tools/packaged_kill_xp_test.py --build D:/RIXE_Builds/dev-<sha>/Windows --map arena
@@ -177,6 +182,8 @@ def main() -> int:
         (root / "processes.json").write_text(json.dumps({"map": args.map, "processes": records}, indent=2) + "\n",
                                              encoding="utf-8")
 
+    if "rixe.test.aim: started" not in text(host_log):
+        print("The aim command never started: was this build made with -ProjectDefine:RIXE_TEST_AIM=1?", file=sys.stderr)
     bad = [line for p in (host_log, client_log) for line in text(p).splitlines() if BAD.search(line)]
     print(f"bad_lines={len(bad)}")
     for line in bad[:10]:
