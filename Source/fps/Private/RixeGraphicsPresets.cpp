@@ -994,6 +994,12 @@ void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bo
 			S->SetResolutionScaleValueEx(Values.ResolutionScale);
 			// Not ApplySettings: resolution, window mode and refresh rate are never changed by a preset.
 			S->ApplyNonResolutionSettings();
+			// GameInstance starts before UGameEngine is initialized. ApplyNonResolutionSettings
+			// skips scalability then, and SaveSettings persists the live levels, not the requested ones.
+			if (!GEngine->IsInitialized() && !GIsEditor && !IsRunningDedicatedServer())
+			{
+				Scalability::SetQualityLevels(S->ScalabilityQuality);
+			}
 			if (bPersist)
 			{
 				S->SaveSettings();
