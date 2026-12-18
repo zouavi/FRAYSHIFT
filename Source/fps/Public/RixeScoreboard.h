@@ -67,6 +67,19 @@ struct FRixeScoreRow
 	static void Sort(TArray<FRixeScoreRow>& Rows);
 };
 
+/** One death seen by the server, before any team credit: for modes with their own rules (Gun Game). */
+struct FRixeDeathEvent
+{
+	APawn* Victim = nullptr;
+	ARixePlayerState* VictimPS = nullptr;
+	/** The player whose hit killed, or null when nobody else did (suicide, fall). */
+	ARixePlayerState* KillerPS = nullptr;
+	/** The killer's pawn when still known, and what dealt the hit (projectile, weapon or pawn). */
+	const APawn* KillerPawn = nullptr;
+	const AActor* DamageCauser = nullptr;
+};
+DECLARE_MULTICAST_DELEGATE_OneParam(FRixeOnDeath, const FRixeDeathEvent&);
+
 /**
  * Server (listen host or dedicated server): watches every pawn's damage (AActor::OnTakeAnyDamage, which fires after
  * the Blueprint "Event AnyDamage" has lowered "Current HP"), detects the hit that kills, and writes kills, deaths and
@@ -81,6 +94,9 @@ class FPS_API URixeScoreTracker : public UWorldSubsystem
 public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
+
+	/** Server: every death that can still count, once per pawn, in the server's event order. */
+	FRixeOnDeath OnDeath;
 
 protected:
 	/** Game and PIE worlds only (not the editor world). */
