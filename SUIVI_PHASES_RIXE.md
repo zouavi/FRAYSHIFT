@@ -3247,3 +3247,19 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
 
 **Not verified:** the rename in a live match (unit test only); steps beyond the second, because the weapon is not swapped yet; more than three players; two machines or the Internet; a packaged build.
+
+## 180. Phase 5 — Gun Game: weapon of the step given by the server (#262) (18 December 2026)
+
+**Change:**
+- The server gives each living player exactly the weapon of their step: after a spawn, a counted kill, a suicide or any new weapon (loadout, pickup), and as a check every 0.5 s. Anything else the pawn holds is removed, so no equipment outside the sequence remains. No attachment or skin.
+- The swap waits for the next frame, never inside the fire code of the weapon it removes.
+- `Tools/match_rules_test.py --case gungame` checks that every weapon given matches the player's step; with `--aim`, that every kill was made with the killer's step weapon and that each client really held every weapon it was given.
+
+**Evidence** (code `cdf2e4a`, UE 5.8.4, one PC):
+- `Tools/verify.ps1` (without the aim define): fpsEditor and fps builds succeeded; `RIXE` automation tests 68/68; `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `--case gungame --aim --time-limit 150`, host + 2 loopback clients, normal order: passed. 6 kills between players, with AR, SMG and Shotgun; best step 4 (LMG held by a client).
+- Same test with a temporary order (Pistol, Revolver, DMR, Sniper, AR, SMG, Shotgun, LMG; not committed): passed. 8 kills between players, with Pistol, Revolver, DMR, Sniper, AR and SMG; best step 7.
+- So each of the 8 weapons was given by the server and held by a client; all but the LMG also made a kill.
+- `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
+
+**Not verified:** a win by the last weapon in a live match (unit test only); a kill with the LMG; a suicide or fall in a live match; a pickup in a live match (no map has one); more than three players; two machines or the Internet; a packaged build.
