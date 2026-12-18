@@ -2,6 +2,7 @@
 # package (Development), refuse private config or secrets in the paks, zip with the
 # player notice and licences, start the extracted game once, run the packaged
 # listen/restart test, write the SHA-256. It does not publish anything.
+# Fetch origin/main first, then use an up-to-date clean checkout.
 # Usage: powershell -ExecutionPolicy Bypass -File Tools\release\make_release.ps1
 param([string]$Engine = "D:\UE_5.8", [string]$OutRoot = "D:\RIXE_Builds", [int]$LockTimeoutMin = 180)
 
@@ -12,8 +13,15 @@ $project = Join-Path $repo "fps.uproject"
 
 function Fail([string]$message) { Write-Output "FAIL: $message"; exit 1 }
 
-if (git -C $repo status --porcelain -- Source Content Config Plugins fps.uproject) { Fail "uncommitted game changes" }
-if ((git -C $repo rev-parse HEAD) -ne (git -C $repo rev-parse origin/main)) { Fail "HEAD is not origin/main" }
+$dirty = git -C $repo status --porcelain --untracked-files=all
+if ($LASTEXITCODE -ne 0) { Fail "could not verify checkout cleanliness" }
+if ($dirty) { Fail "uncommitted files: use a clean release checkout" }
+$head = git -C $repo rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0) { Fail "could not resolve HEAD" }
+$baseline = git -C $repo rev-parse --verify refs/remotes/origin/main
+if ($LASTEXITCODE -ne 0 -or $head -ne $baseline) { Fail "HEAD is not the fetched origin/main" }
+$python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { Fail "Unreal Python not found: $python" }
 $sha = (git -C $repo rev-parse --short=7 HEAD).Trim()
 $work = Join-Path $OutRoot "pub-$sha"
 $stage = Join-Path $work "Windows"
@@ -65,7 +73,16 @@ New-Item -ItemType Directory -Force (Join-Path $pack "licences") | Out-Null
 foreach ($file in "LICENSE", "LICENSE-ARTWORK.md", "THIRD_PARTY_NOTICES.md") { Copy-Item (Join-Path $repo $file) (Join-Path $pack "licences") }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($pack, $zip, "Optimal", $false)
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+
+# Check Windows paths and the archive layout before extracting it. Development
+# previews use the ordinary check, not the Shipping-only layout switch.
+$ErrorActionPreference = "Continue"
+$zipCheck = & $python (Join-Path $repo "Tools\release\check_windows_zip.py") $zip --sha256 $hash
+$zipExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+Write-Output $zipCheck
+if ($zipExit -ne 0) { Fail "Windows ZIP preflight failed (exit $zipExit)" }
 
 # 4. The extracted game starts and stays up, on the default map and on the second one
 $clean = Join-Path $work "clean-start"
@@ -84,8 +101,6 @@ foreach ($run in @(@("default", $null), @("depot", "/Game/Rixe/Maps/Lvl_RixeDepo
 
 # 5. Host, client and two match restarts from the extracted ZIP (one PC, loopback)
 $ErrorActionPreference = "Continue"
-$python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
-if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { Fail "Unreal Python not found: $python" }
 foreach ($map in "arena", "depot") {
     $netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $clean --map $map --travels 2 --tag "pub${sha}_$map"
     $netExit = $LASTEXITCODE
@@ -96,11 +111,14 @@ foreach ($map in "arena", "depot") {
 
 # Write the public checksum only after every preparation and smoke-test gate passes.
 $ErrorActionPreference = "Stop"
-Set-Content "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $hash) {
+    Fail "archive changed after validation; no checksum published"
+}
+Set-Content -LiteralPath "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
 
 Write-Output ""
 Write-Output "Release files for code $sha (one PC):"
 Write-Output "- zip: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB)) MB)"
 Write-Output "- SHA-256: $hash"
-Write-Output "- package, private-file check, clean start and listen/restart tests on both maps: passed"
+Write-Output "- package, private-file check, ZIP preflight, clean start and listen/restart tests on both maps: passed"
 exit 0
