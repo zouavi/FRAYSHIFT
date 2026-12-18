@@ -27,3 +27,7 @@ on compatibility differences, and measure costs including the integration
 boundary; keep Unreal's current load, recovery and write behavior until then.
 
 Voir [où Rust peut compléter Unreal/C++](INTEGRATION.md) et les critères de validation.
+
+The draft also runs Rust tests on GitHub Actions for Windows. The separate
+[Test Unreal de parité](INTEGRATION.md#rejouer-la-comparaison-sur-windows)
+requires an Unreal development checkout and does not run on GitHub Actions.

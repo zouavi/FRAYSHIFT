@@ -30,3 +30,33 @@ Cette note propose des essais pour la PR de carrière ; elle ne change pas la
 
 Un résultat du prototype n'est ni une mesure de FPS, ni une validation du
 chargement dans Unreal.
+
+## Rejouer la comparaison sur Windows
+
+Sur la branche du pilote, à la racine du dépôt, utilisez le lanceur normal du
+projet. Il compile l'éditeur et le jeu et prend le verrou Unreal partagé :
+
+```powershell
+.\Tools\verify.ps1 -Tests RIXE.Save.RustParity -SkipBlueprints
+```
+
+Dans le `tests.log` de cette exécution (dossier `%TEMP%\rixe-verify`, puis
+nom du dossier de la branche), repérez `RIXE_CAREER_PARITY_DIR=` et copiez le
+chemin à sa droite. Utilisez uniquement le chemin de cette exécution réussie.
+Le test écrit une carrière vide, une carrière avec progression et sa sauvegarde
+précédente via le vrai écrivain C++. Il crée aussi deux copies synthétiques,
+tronquée et de version future. Chaque exécution est isolée sous
+`Saved/RixeCareerParity` et ne lit aucune sauvegarde de joueur.
+
+```powershell
+cargo +1.100.1 run --locked --release --manifest-path Tools/RixeCareerCheck/Cargo.toml --example unreal_parity -- "<chemin affiché>"
+```
+
+La commande vérifie les cinq fichiers en lecture seule et compare les deux
+lecteurs sur ces cas. Elle donne aussi la médiane de cinq séries de 2 000 appels,
+sur la même carrière de 32 compteurs : analyse en mémoire et lecture depuis le
+cache suivie de l'analyse. Conservez le résultat brut et la configuration du
+PC. Ce premier essai ne mesure ni la mémoire, ni le coût d'un futur pont,
+ni le chargement complet d'un profil ; il ne valide pas les anciens formats
+ni la politique de récupération. Ne pas utiliser ces temps pour choisir une
+intégration ou annoncer un gain en jeu sans les mesures manquantes.
