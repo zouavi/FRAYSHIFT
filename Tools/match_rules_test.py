@@ -13,6 +13,8 @@ Launches a command-line listen host (with bots) and a loopback client, from a pa
   --case score      test override rixe.match.ScoreLimit=<--score-limit>: the bots play until a team wins, then
                     every elimination must be on the scoreboard, the deciding one included (host log: deaths of
                     each team = the other team's score), and the client's last rows must match the host's.
+  --case gungame    hosts with ?GunGame and rixe.match.TimeLimit=<--time-limit>: the match must end through the Gun
+                    Game rules, restart still in Gun Game with a fresh 8-step ladder, and the client must follow.
 
 A short --time-limit (for example 2) ends the match before any elimination, so the result is a draw;
 a longer one (for example 60) usually gives a win on time.
@@ -34,6 +36,9 @@ MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
 BAD = re.compile(r"NetworkFailure|TravelFailure|Connection TIMED OUT|Blueprint Runtime Error|Accessed None|"
                  r"LogRixeMatch: (Error|Warning)|LogOutputDevice: Error")
 RULES = re.compile(r"Match rules: first team to (\d+), time limit (\d+) s\.")
+GUN_RULES = re.compile(r"Match rules: Gun Game \(free-for-all, no team score limit\), time limit (\d+) s\.")
+GUN_ON = re.compile(r"Gun Game on: (\d+) steps\.")
+GUN_OVER = re.compile(r"Gun Game over: (.*)\.")
 TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins|draw)\.")
 # Scoreboard log (rixe.scoreboard.LogEvery) and the server's line for each death.
 BOARD = re.compile(r"Scoreboard \((host|client), red (-?\d+), blue (-?\d+)\):(.*)")
@@ -93,9 +98,9 @@ def main() -> int:
     target = ap.add_mutually_exclusive_group(required=True)
     target.add_argument("--build", type=Path, help="Packaged Windows folder containing fps.exe")
     target.add_argument("--editor", type=Path, help="Engine folder: run the uncooked project with UnrealEditor-Cmd")
-    ap.add_argument("--case", choices=["standard", "time", "score"], default="time")
+    ap.add_argument("--case", choices=["standard", "time", "score", "gungame"], default="time")
     ap.add_argument("--score-limit", type=int, default=10, help="Score limit of --case score (default 10)")
-    ap.add_argument("--time-limit", type=int, default=2, help="Seconds, for --case time (default 2)")
+    ap.add_argument("--time-limit", type=int, default=2, help="Seconds, for --case time and gungame (default 2)")
     ap.add_argument("--timeout", type=int, default=180, help="Seconds allowed for each step (default 180)")
     ap.add_argument("--tag", default="rules", help="Log file prefix")
     ap.add_argument("--port", type=int, default=7791, help="Host port (default 7791)")
@@ -124,9 +129,13 @@ def main() -> int:
         old.unlink(missing_ok=True)
 
     mode = [] if args.build else ["-game"]
-    host_args = [*launch, f"{MAP}?listen", *mode, f"-port={args.port}", "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
+    gun_game = args.case == "gungame"
+    rules_line, end_line = (GUN_RULES, GUN_OVER) if gun_game else (RULES, TIME_UP)
+    host_args = [*launch, f"{MAP}?listen{'?GunGame' if gun_game else ''}", *mode, f"-port={args.port}", "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
     if args.case == "time":
         host_args += [OVERRIDE.format("ScoreLimit", 1000), OVERRIDE.format("TimeLimit", args.time_limit)]
+    elif gun_game:
+        host_args.append(OVERRIDE.format("TimeLimit", args.time_limit))
     elif args.case == "score":
         host_args += [OVERRIDE.format("ScoreLimit", args.score_limit), LOG_EVERY]
     client_view = (["-windowed", "-ResX=960", "-ResY=540", "-WinX=40", "-WinY=40"] if args.windowed
@@ -139,17 +148,17 @@ def main() -> int:
     host = client = None
     try:
         host = subprocess.Popen(host_args)
-        if not wait_for(lambda: RULES.search(text(host_log)), args.timeout, host):
+        if not wait_for(lambda: rules_line.search(text(host_log)), args.timeout, host):
             raise RuntimeError("the host never logged its match rules")
         client = subprocess.Popen(client_args)
         if not wait_for(lambda: count(client_log, r"Welcomed by server") >= 1, args.timeout, host, client):
             raise RuntimeError("the client was not welcomed")
-        if args.case == "time":
-            if not wait_for(lambda: TIME_UP.search(text(host_log)), args.time_limit + args.timeout, host, client):
+        if args.case in ("time", "gungame"):
+            if not wait_for(lambda: end_line.search(text(host_log)), args.time_limit + args.timeout, host, client):
                 raise RuntimeError("the match did not end on time")
             if not wait_for(lambda: count(host_log, r"ProcessServerTravel") >= 1, 30, host, client):
                 raise RuntimeError("no match restart after the end on time")
-            if not wait_for(lambda: len(RULES.findall(text(host_log))) >= 2
+            if not wait_for(lambda: len(rules_line.findall(text(host_log))) >= 2
                             and count(client_log, r"----SeamlessTravel finished") >= 1, args.timeout, host, client):
                 raise RuntimeError("no new match clock or the client did not follow the restart")
         elif args.case == "score":
@@ -165,13 +174,20 @@ def main() -> int:
         time.sleep(2)
 
     h, c = text(host_log), text(client_log)
-    rules = RULES.findall(h)
+    rules = rules_line.findall(h)
     checks: dict[str, bool] = {}
     if args.case == "standard":
         checks["rules_100_600"] = bool(rules) and rules[0] == ("100", "600")
     elif args.case == "score":
         checks["rules_override"] = bool(rules) and rules[0] == (str(args.score_limit), "600")
         check_score(h, c, args.score_limit, checks)
+    elif gun_game:
+        checks["rules_override"] = bool(rules) and rules[0] == str(args.time_limit)
+        checks["gun_game_over"] = bool(GUN_OVER.search(h))
+        # One ladder per match: the mode must survive the restart, and no match may fall back to team rules.
+        checks["gun_game_every_match"] = GUN_ON.findall(h)[:2] == ["8", "8"] and not RULES.search(h)
+        for ln in re.findall(r"Gun Game (?:death|over|time up):.*", h)[:30]:
+            print("  " + ln)
     else:
         checks["rules_override"] = bool(rules) and rules[0] == ("1000", str(args.time_limit))
         up = TIME_UP.search(h)
@@ -182,6 +198,7 @@ def main() -> int:
             print(f"time up: red {red}, blue {blue}, {result}")
         else:
             checks["result_matches_scores"] = False
+    if args.case in ("time", "gungame"):
         checks["restarted"] = "ProcessServerTravel" in h and len(rules) >= 2
         checks["client_followed_restart"] = "----SeamlessTravel finished" in c
         checks["client_stayed_connected"] = c.count("Welcomed by server") == 1

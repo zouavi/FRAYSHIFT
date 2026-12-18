@@ -22,6 +22,12 @@ bool FRixeGunGameDirectorNamesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("?GunGame=0"), FRixeGunGameNames::IsRequested(TEXT("?GunGame=0")));
 	TestFalse(TEXT("no option"), FRixeGunGameNames::IsRequested(TEXT("?listen")));
 
+	const FString Ana(TEXT("Ana")), Bo(TEXT("Bo")), Nobody;
+	TestTrue(TEXT("killed by a player"), FRixeGunGameNames::CauseOf(Ana, Bo, true) == ERixeGunGameDeath::Weapon);
+	TestFalse(TEXT("killed by a bot: no step change"), FRixeGunGameNames::CauseOf(Ana, Nobody, true).IsSet());
+	TestTrue(TEXT("fall"), FRixeGunGameNames::CauseOf(Ana, Nobody, false) == ERixeGunGameDeath::Suicide);
+	TestTrue(TEXT("own damage"), FRixeGunGameNames::CauseOf(Ana, Ana, false) == ERixeGunGameDeath::Suicide);
+
 	// Every weapon of the ladder must be a weapon class name the director can recognise.
 	for (const FName& Weapon : GetDefault<URixeGunGameSettings>()->WeaponSequence)
 	{
