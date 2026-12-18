@@ -3181,3 +3181,17 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load (first run, same product code; the re-run after test-only fixes used `-SkipBlueprints`).
 
 **Not verified:** the `reglages` class path relies on `BP_RixeSaveSettings_C` or the local file's class; imports from older engine versions untested; no packaged build, no second machine; findings 3 to 6, 8, 10 and 11 of section 172 are untouched.
+
+## 176. Phase 6 — Gun Game match end and standings (#262) (18 December 2026)
+
+**Change (code only, still behind `?GunGame`):**
+- The Gun Game director ends the match once the tick of the winning kill is over (another last-weapon kill in the same tick makes a draw), and at time up on the standings (best step, then most eliminations) after refreshing presence, so a player who has left cannot win on time.
+- `ARixeGameState::EndMatch(Result)` is now the single match end (team time up and Gun Game); `WinningTeam` 4 = one player won a free-for-all; restart after 6 s as before.
+- Replicated `bGunGame`, `GunGameStandings`, `GunGameWinners`; `GunGameEndText` (winner name kept as written, #172) and `FreeForAllResultFor` for the HUD and the end sound. In Gun Game the team score limit is out of reach and the team objective hidden; career stats and XP skip the match (decision record: mode stats kept apart).
+
+**Evidence** (code `6b9b8b0`, UE 5.8.4, one PC, HDD):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 66/66, including the new `RIXE.GunGame.Standings` and `RIXE.GunGame.End`.
+- `CompileAllBlueprints`: 0 errors, 0 warnings, 0 failed to load.
+- Adversarial read-only review of `257bb3f` (2 reviewers, 2 verifiers): one confirmed defect (stale presence at time up), fixed in `6b9b8b0`.
+
+**Not verified:** no multi-client test (new replicated properties), so the PR stays open for the owner; the team time-up refactor was not observed in a live match; no packaged build. Remaining for #262: weapon swap per step, free-for-all teams, spawns and friendly fire, HUD end banner and mode menu (Blueprint/visual, Codex); separate Gun Game stats storage; the Blueprint team scores still count kills.

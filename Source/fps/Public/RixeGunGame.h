@@ -1,5 +1,5 @@
 // RIXE Gun Game rules (spec 52, DECISIONS_GUN_GAME_2026-12-15.md): free-for-all weapon ladder.
-// Rules only: no world, no network, no weapon handling. Not used by any game mode yet (issue #262).
+// Rules only: no world, no network, no weapon handling. Driven by URixeGunGameDirector on a ?GunGame server (issue #262).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -33,6 +33,30 @@ struct FRixeGunGamePlayer
 	int32 Step = 0;
 	/** Every elimination of another player, also those that do not move up the ladder: breaks a tie at the end of the time. */
 	int32 Eliminations = 0;
+	bool bConnected = true;
+};
+
+/** One row of the Gun Game standings, as the server publishes them to every player (ARixeGameState::GunGameStandings). */
+USTRUCT(BlueprintType)
+struct FPS_API FRixeGunGameStanding
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	FString Player;
+
+	/** Ladder step, 1 = first weapon. */
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	int32 Step = 1;
+
+	/** Weapon of that step (ladder name, such as "SMG"). */
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	FName Weapon;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	int32 Eliminations = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
 	bool bConnected = true;
 };
 
@@ -80,6 +104,9 @@ public:
 	FName NextWeapon(const FString& Player) const { return WeaponAt(Player, 1); }
 
 	int32 NumSteps() const { return Sequence.Num(); }
+
+	/** Every player, also those away: the winners first, then the highest step, the most eliminations, the name. */
+	TArray<FRixeGunGameStanding> GetStandings() const;
 
 private:
 	FName WeaponAt(const FString& Player, int32 Offset) const;

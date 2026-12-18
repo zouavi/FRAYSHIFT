@@ -188,6 +188,11 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 		TrackedGameState = GS;
 		Tracker.Reset();
 	}
+	// Gun Game stats are kept apart from career stats, kills and XP (DECISIONS_GUN_GAME_2026-12-15).
+	if (GS->bGunGame)
+	{
+		return true;
+	}
 
 	const APlayerController* PC = LP->GetPlayerController(World);
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;

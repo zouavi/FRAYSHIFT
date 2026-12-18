@@ -445,7 +445,15 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 	{
 		double Team = -1.0;
 		RixeAudio::ReadNumber(LocalPawn, TEXT("Team Byte"), Team);
-		Tracker.ObserveMatch(Match->GetWinningTeam(), static_cast<int32>(Team), Match->GetRemainingSeconds(), Local.Key != 0, Events);
+		int32 Winning = Match->GetWinningTeam();
+		int32 LocalTeam = static_cast<int32>(Team);
+		if (Match->bGunGame && Winning != 0)
+		{
+			// Free-for-all: win, draw or defeat comes from the Gun Game winners, seen as team 0.
+			Winning = URixeMatchLibrary::FreeForAllResultFor(Match->GunGameWinners, PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString());
+			LocalTeam = 0;
+		}
+		Tracker.ObserveMatch(Winning, LocalTeam, Match->GetRemainingSeconds(), Local.Key != 0, Events);
 	}
 	if (const ARixePlayerState* PS = Cast<ARixePlayerState>(PC->PlayerState))
 	{
