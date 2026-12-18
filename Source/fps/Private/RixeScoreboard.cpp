@@ -237,6 +237,14 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 	State.bDead = true;
 	bDecidingDeathCounted = Winner != 0;
 
+	FRixeDeathEvent Death;
+	Death.Victim = Victim;
+	Death.VictimPS = VictimPS;
+	Death.KillerPS = bAttackerIsVictim ? nullptr : AttackerPS;
+	Death.KillerPawn = bAttackerIsVictim ? nullptr : AttackerPawn;
+	Death.DamageCauser = DamageCauser;
+	OnDeath.Broadcast(Death);
+
 	const bool bRecentEnemy = State.LastEnemy.IsValid() && Now - State.LastEnemyTime <= FRixeKillCredit::LastEnemyWindow;
 	const FRixeKillCredit::EOutcome Outcome = FRixeKillCredit::Decide(VictimTeam, AttackerTeam, bAttackerIsVictim, bRecentEnemy);
 	switch (Outcome)
