@@ -103,3 +103,80 @@ FString RixeSaveFile::KeepCopy(const FString& Path, const TCHAR* Reason)
 	}
 	return Copy(Kept, Path) ? Kept : FString();
 }
+
+bool RixeSaveFile::ReadSaveClassName(const TArray<uint8>& Bytes, FString& OutClass)
+{
+	OutClass.Reset();
+	int32 Pos = 0;
+	const int32 Num = Bytes.Num();
+	auto ReadInt32 = [&](int32& Out)
+	{
+		if (Pos < 0 || Num - Pos < 4)
+		{
+			return false;
+		}
+		FMemory::Memcpy(&Out, Bytes.GetData() + Pos, 4);
+		Pos += 4;
+		return true;
+	};
+	auto Skip = [&](int64 Count)
+	{
+		if (Count < 0 || Count > int64(Num - Pos))
+		{
+			return false;
+		}
+		Pos += int32(Count);
+		return true;
+	};
+	// Engine FString: length incl. terminator, negative for UTF-16.
+	auto SkipString = [&](FString* Out)
+	{
+		int32 Len = 0;
+		if (!ReadInt32(Len) || Len == MIN_int32 || FMath::Abs(Len) > 1024)
+		{
+			return false;
+		}
+		if (Len == 0)
+		{
+			if (Out) { Out->Reset(); }
+			return true;
+		}
+		if (Len > 0)
+		{
+			if (Num - Pos < Len || Bytes[Pos + Len - 1] != 0)
+			{
+				return false;
+			}
+			for (int32 i = 0; i < Len - 1; ++i)
+			{
+				if (Bytes[Pos + i] == 0 || Bytes[Pos + i] > 127)
+				{
+					return false;
+				}
+			}
+			if (Out) { *Out = FString(Len - 1, reinterpret_cast<const ANSICHAR*>(Bytes.GetData() + Pos)); }
+			Pos += Len;
+			return true;
+		}
+		// UTF-16: only the branch name of the engine version may use it, the class name is ASCII.
+		return !Out && Skip(int64(-Len) * 2);
+	};
+
+	int32 Tag = 0, Version = 0, Format = 0, Count = 0;
+	// "GVAS", file version, UE version (two ints since version 3), engine version (3 x uint16, uint32, branch).
+	if (!ReadInt32(Tag) || Tag != 0x53415647 || !ReadInt32(Version) || Version < 2 || Version > 3)
+	{
+		return false;
+	}
+	if (!Skip(Version >= 3 ? 8 : 4) || !Skip(10) || !SkipString(nullptr))
+	{
+		return false;
+	}
+	// Custom versions, optimized format only (what the engine writes): count, then GUID + int32 each.
+	constexpr int32 OptimizedFormat = 3;
+	if (!ReadInt32(Format) || Format != OptimizedFormat || !ReadInt32(Count) || Count < 0 || Count > 4096 || !Skip(int64(Count) * 20))
+	{
+		return false;
+	}
+	return SkipString(&OutClass) && !OutClass.IsEmpty();
+}
