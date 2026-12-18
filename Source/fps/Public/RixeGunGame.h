@@ -78,6 +78,12 @@ public:
 	void Leave(const FString& Player);
 
 	/**
+	 * A connected player changes name and keeps their step. When the new name belongs to a player who left, and the one
+	 * renamed has done nothing yet, they are that player coming back (a client joins as "Player", then gets its name).
+	 */
+	void Rename(const FString& OldName, const FString& NewName);
+
+	/**
 	 * Weapon is the weapon that killed (ignored for Melee and Suicide), Tick the server frame number.
 	 * Only a kill with the killer's current weapon moves them up: a late projectile of the previous weapon does not.
 	 * False when the death does not count: no match, match over, or unknown player.

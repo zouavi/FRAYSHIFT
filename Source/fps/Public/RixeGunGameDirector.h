@@ -1,6 +1,6 @@
 // RIXE Gun Game server director (issue #262): feeds the server's deaths to the Gun Game rules (FRixeGunGameMatch).
-// Ends the match on the winning kill or at time up and publishes the standings. No weapon swap, free-for-all spawns,
-// HUD or mode menu yet. Off unless the server map URL has ?GunGame.
+// Ends the match on the winning kill or at time up and publishes the standings, and gives every player a team of their
+// own. No weapon swap, free-for-all spawns, HUD or mode menu yet. Off unless the server map URL has ?GunGame.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -8,6 +8,8 @@
 #include "RixeGunGame.h"
 #include "RixeGunGameDirector.generated.h"
 
+class APawn;
+class APlayerController;
 struct FRixeDeathEvent;
 
 /** Pure helpers, unit tested by RIXE.GunGame.Director. */
@@ -27,6 +29,15 @@ struct FPS_API FRixeGunGameNames
 	 * player name) is neither a step for a player nor a suicide. Killer is the killing player's name, empty when none.
 	 */
 	static TOptional<ERixeGunGameDeath> CauseOf(const FString& Victim, const FString& Killer, bool bKilledByOtherPawn);
+
+	/** First team number of the free-for-all: 0 and 1 stay red and blue (bots, controllers). */
+	static constexpr uint8 FirstTeam = 10;
+
+	/** Team number of a player: the one already in Teams, else the lowest free one from FirstTeam, which is added. */
+	static uint8 TeamFor(TMap<FString, uint8>& Teams, const FString& Player);
+
+	/** "Set Team" of a pawn class (BPI_Teammate) when it takes one byte and nothing else, with that parameter; else null. */
+	static UFunction* FindSetTeam(const UClass* PawnClass, const FByteProperty*& OutTeam);
 };
 
 /**
@@ -34,11 +45,13 @@ struct FPS_API FRixeGunGameNames
  * keeps the player list in step (rejoin = same player name, which the server keeps unique) and reports every death
  * of URixeScoreTracker: a kill by another player with a weapon counts as Weapon, a kill by a bot changes nothing, and
  * any other death (fall, own damage) counts as Suicide.
- * The weapon is read from what dealt the hit (the projectile's or weapon's owner chain), so a late projectile of the
- * previous weapon does not move its shooter up.
+ * The weapon is the one its shooter held when the projectile was spawned, so a late projectile of the previous weapon
+ * does not move its shooter up.
  * Once the match is over (winning kill, or time up through ARixeGameState::OnTimeUp) and the tick of the winning kill
  * has ended, it ends the match on the game state (WinningTeam, then the usual restart). It keeps the replicated
  * standings and winners of ARixeGameState up to date.
+ * Free-for-all: each player's pawn gets its own team number through the Blueprint "Set Team", so every existing "same
+ * team" check (damage, kill credit, colours, sounds) sees only enemies. Controllers keep red or blue.
  */
 UCLASS()
 class FPS_API URixeGunGameDirector : public UWorldSubsystem
@@ -55,19 +68,33 @@ public:
 	/** Called by ARixeGameState when the match time is up: the best step wins, then the most eliminations (spec 52). */
 	void HandleTimeUp();
 
+	/** Called by ARixePlayerState on the server when a player's name changes: step and team follow the player. */
+	void HandleRename(const FString& OldName, const FString& NewName);
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
 	void SyncPlayers();
 	void HandleDeath(const FRixeDeathEvent& Death);
-	static FName WeaponOf(const AActor* DamageCauser);
+	/** A projectile is owned by the shooter's pawn and does not know its weapon: remembered when it is spawned. */
+	void HandleSpawned(AActor* Actor);
+	FName WeaponOf(const AActor* DamageCauser) const;
 	void PublishStandings();
 	void FinishMatch();
 
+	/** Runs after the Blueprint possession events, which give the pawn the controller's red or blue. */
+	UFUNCTION()
+	void HandlePossessed(APawn* OldPawn, APawn* NewPawn);
+	void SyncTeams();
+	void ApplyTeam(const APlayerController* PC);
+
 	FRixeGunGameMatch Match;
 	TSet<FString> Present;
+	TMap<FString, uint8> Teams;
+	TMap<TWeakObjectPtr<const AActor>, FName> ShotWeapons;
 	FDelegateHandle DeathHandle;
+	FDelegateHandle SpawnHandle;
 	FTimerHandle SyncTimer;
 	bool bFinished = false;
 };

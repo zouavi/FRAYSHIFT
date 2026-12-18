@@ -31,6 +31,30 @@ void FRixeGunGameMatch::Leave(const FString& Player)
 	}
 }
 
+void FRixeGunGameMatch::Rename(const FString& OldName, const FString& NewName)
+{
+	FRixeGunGamePlayer State;
+	if (NewName.IsEmpty() || !Players.RemoveAndCopyValue(OldName, State))
+	{
+		return;	// not in the match yet: Join will use the new name
+	}
+	const FRixeGunGamePlayer* Left = Players.Find(NewName);
+	if (Left && !Left->bConnected && State.Step == 0 && State.Eliminations == 0)
+	{
+		State = *Left;
+	}
+	State.bConnected = true;
+	Players.Remove(NewName);	// keys ignore case: added again so that the standings show the name as written now
+	Players.Add(NewName, State);
+	for (FString& Winner : Winners)
+	{
+		if (Winner == OldName)
+		{
+			Winner = NewName;
+		}
+	}
+}
+
 bool FRixeGunGameMatch::ReportDeath(const FString& Victim, const FString& Killer, ERixeGunGameDeath Cause, FName Weapon, uint64 Tick)
 {
 	// Right after the winning kill, only the rest of the same tick still counts.
