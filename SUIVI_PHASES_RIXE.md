@@ -3169,3 +3169,15 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `Tools/net_moderation_test.py` re-run as a regression check of `Remove`: PASSED (kick, ban, moderator kick, ban kept after restart).
 
 **Not verified:** the same seat used by two live connections at once is covered by the unit test only (no network test with two clients on one seat); one PC on loopback, no second machine or Internet test; Shipping build not re-packaged; findings 3 to 11 of section 172 are untouched.
+
+## 175. Phase 6 — save import hardening: findings 7 and 9 of section 172 (18 December 2026)
+
+**Change (code only):** imported profile data is now checked before it touches disk.
+- Finding 7 (imported `.sav` only checked for the `GVAS` tag): `RixeSaveFile::ReadSaveClassName` parses the save header with bounds checks and no object creation. `IsUsableSection` accepts a section only if the class named in the header is the expected one (`URixeCrosshairSave`, `URixeSoundPrefs`, `URixeColourPrefs`; for `reglages`, `BP_RixeSaveSettings_C` or the class of the existing local file). Otherwise the section is ignored with a note and nothing is written. This stops `LoadGameFromMemory` from instantiating an arbitrary class named by an imported file.
+- Finding 9 (no size limit): pasted import codes over 2 M characters, encrypted codes over 3 M characters and backup files over 4 MB are refused before parsing, with "Rien n'a été changé."
+
+**Evidence** (code `3a2eeb6` + this change, UE 5.8.4, one PC, HDD):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 63/63. `RIXE.LocalProfile.CompleteExport` now plants real save bytes and adds a wrong-class case (crosshair bytes in `RixeSounds.sav` are ignored, the rest restored). New `RIXE.LocalProfile.SaveHeaderAndSizeLimits` covers the header reader (real save, truncations, mutation fuzz, text and empty input) and the two size limits.
+- `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load (first run, same product code; the re-run after test-only fixes used `-SkipBlueprints`).
+
+**Not verified:** the `reglages` class path relies on `BP_RixeSaveSettings_C` or the local file's class; imports from older engine versions untested; no packaged build, no second machine; findings 3 to 6, 8, 10 and 11 of section 172 are untouched.
