@@ -9,6 +9,23 @@ Review baseline: `main` / `jeu-unreal` at `be09d93`, 18 December 2026. See the [
 - Gun Game editor and loopback results are not packaged-game evidence. The packaged kill XP/level checks on one PC landed in [PR #342](https://github.com/zouavi/FRAYSHIFT/pull/342), not a pass on two PCs.
 - The 578 source packages in this baseline match the source inventory checks. This is not clearance for an open branch, local-only revisions or the cooked contents of a future ZIP.
 
+## Phase exit criteria: what can be verified without the development PC?
+
+This table maps the [acceptance criteria in section 12.2](../spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md#122-chronologie-générale-par-phases-et-critères-de-passage) to the next evidence. It does not change the specification, approved scope or sign-off. “Off-PC” can include automated checks and, if provisioned and authorized, other Windows test machines. GitHub's static checks are not Unreal runtime evidence.
+
+| Phase | Can advance off-PC now | Remaining evidence for sign-off |
+|---|---|---|
+| 0 — Repository and baseline | Continue Git, secrets, licence inventory and reproducibility checks. | Already validated for the baseline. Each new release still needs its own review. |
+| 1 — First playable Windows build | Maintain the repeatable verification procedure and test-build links. | Already validated as the first playable loop. That is not Shipping or PC 1.0 validation. |
+| 2 — Combat and network | Review combat and replication changes; run portable harness tests; prepare log comparison and matched performance captures. | Packaged combat on the pilot map, actual clients on distinct machines and networks, and repeatable CPU/frame pacing evidence. Direct-IP LAN already passed; keep #296 open unless resolved with evidence. |
+| 3 — Local identity and private join | Review the local-only data paths, both code formats and the privacy/no-account requirements. | Restart persistence for profile/friends, real friend-code and private-session-code flows, and client privacy checks on the target topology. |
+| 4 — Hosting | Check dedicated target configuration, operator documentation, favourites flow and packaging prerequisites. | For phase completion: authorized Unreal source as required, a real dedicated build and operator/multi-network test. A listen host is not that evidence. The 12 Dec owner decision permits deferring the dedicated executable from initial PC scope if engine source is unavailable. |
+| 5 — Progression and recovery | Review save format and tests; prepare transfer cases with disposable profiles and expected XP. | Complete encrypted restore on another Windows PC; survival of valid state through restart/update, bad input, interrupted writes, conflicts and reset; match-credited progression across real clients. |
+| 6 — Quality and alpha | Run portable checks, prepare notices, review exact assets and rehearse ZIP verification; audit a supplied candidate without needing the owner's PC. | Measured performance on real configurations, reviewed exact cooked inventory, clean Windows Shipping smoke and release evidence. |
+| 7 — Windows PC 1.0 | Trace each in-scope feature, anomalous result and required check to evidence. Keep unfinished expansion work separate. | Reproducible, installable final candidate; real functional, network, compatibility, installation and recovery tests; rights cleared and formal owner validation. |
+| 8 — Steam Deck | Keep the approved dependencies and criteria visible. | Do not start platform-specific implementation before formal PC validation. |
+| 9 — Consoles | Keep the approved dependencies and criteria visible. | Starts after the PC and Steam Deck milestones in the order defined by the specification. |
+
 ## Remaining work in order
 
 | Gate | Next verifiable action | Close only when |
