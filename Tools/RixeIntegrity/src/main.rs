@@ -1,22 +1,39 @@
+use rixe_integrity::repair::{self, Options, RepairReport};
 use rixe_integrity::{
-    DEFAULT_LOCAL_DIRS, Report, build_manifest, manifest_to_json, parse_manifest, sha256_of_file,
-    verify,
+    DEFAULT_LOCAL_DIRS, Manifest, Report, build_manifest, manifest_to_json, parse_manifest,
+    sha256_of_file, verify,
 };
-use std::path::PathBuf;
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "rixe-integrity: read-only integrity check of a RIXE install or release folder
+const USAGE: &str =
+    "rixe-integrity: integrity check and targeted repair of a RIXE install or release folder
 
 USAGE
   rixe-integrity manifest DIR --version V [-o FILE]
       Hash every file in DIR. Fails if DIR holds private, development-only or
       symlinked paths. Prints to stdout unless -o is given.
   rixe-integrity verify DIR MANIFEST [--manifest-sha256 HEX] [--local-dir NAME]... [--json]
-      Compare DIR with MANIFEST. Never writes, repairs or deletes anything.
+      Compare DIR with MANIFEST. Read-only: never writes, repairs or deletes anything.
       --manifest-sha256 pins the manifest to a trusted hash (manifests are not signed yet).
       Player data folders (default: Saved) are ignored; add more with --local-dir.
+  rixe-integrity repair DIR MANIFEST --source SRC [--apply] [--manifest-sha256 HEX]
+                        [--local-dir NAME]... [--backup-dir PATH] [--json]
+      Replace only the missing, wrong-size or corrupted files listed in MANIFEST, copying
+      them from SRC: a separate folder on this machine that holds a known-good copy of the
+      same version (for example an extracted official release). There is no network access.
+      Without --apply it only shows what would be done and writes nothing.
+      Each copy is checked against the manifest before and after it is written, then
+      swapped in with one rename. The damaged file is kept under the backup folder
+      (default DIR/Saved/RepairBackups) and is never deleted by this tool.
+      Unknown files, player data folders and symbolic links are never touched.
+      To update to a newer version, give the new version's manifest and folder: changed and
+      new files are replaced or added, unchanged files are not rewritten, and files the new
+      version no longer has stay in place and are listed as unknown.
 
-EXIT CODES  0 clean   1 anomalies found   2 usage or input error";
+EXIT CODES  manifest, verify: 0 clean  1 anomalies found  2 usage or input error
+            repair: 0 no damaged file left  1 damaged files remain or would be repaired  2 error";
 
 fn fail(msg: &str) -> ExitCode {
     eprintln!("error: {msg}");
@@ -30,6 +47,22 @@ fn print_section(title: &str, items: &[String]) {
     println!("{title} ({}):", items.len());
     for i in items.iter().take(50) {
         println!("  {i}");
+    }
+    if items.len() > 50 {
+        println!(
+            "  ... and {} more (use --json for the full list)",
+            items.len() - 50
+        );
+    }
+}
+
+fn print_pairs(title: &str, items: &[(String, String)]) {
+    if items.is_empty() {
+        return;
+    }
+    println!("{title} ({}):", items.len());
+    for (path, why) in items.iter().take(50) {
+        println!("  {path}: {why}");
     }
     if items.len() > 50 {
         println!(
@@ -66,6 +99,7 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("manifest") => cmd_manifest(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
+        Some("repair") => cmd_repair(&args[1..]),
         Some("-h" | "--help" | "help") => {
             println!("{USAGE}");
             ExitCode::SUCCESS
@@ -118,49 +152,83 @@ fn cmd_manifest(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn cmd_verify(args: &[String]) -> ExitCode {
-    let (mut positional, mut pin, mut json) = (Vec::new(), None, false);
-    let mut local: Vec<String> = DEFAULT_LOCAL_DIRS.iter().map(|s| s.to_string()).collect();
+/// Read the manifest once, check the optional pinned hash on those exact bytes, then parse them.
+fn load_manifest(path: &Path, pin: Option<&str>) -> Result<Manifest, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("cannot read manifest: {e}"))?;
+    if let Some(expected) = pin {
+        let actual: String = Sha256::digest(&bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(format!(
+                "manifest sha256 is {actual}, expected {expected}: refusing to trust it"
+            ));
+        }
+    }
+    let text = String::from_utf8(bytes).map_err(|_| "manifest is not valid UTF-8".to_string())?;
+    parse_manifest(&text)
+}
+
+#[derive(Default)]
+struct CommonArgs {
+    positional: Vec<PathBuf>,
+    pin: Option<String>,
+    json: bool,
+    local: Vec<String>,
+    source: Option<PathBuf>,
+    backup: Option<PathBuf>,
+    apply: bool,
+}
+
+/// Shared option parsing; `repair_flags` allows --source, --backup-dir and --apply.
+fn parse_common(args: &[String], repair_flags: bool) -> Result<CommonArgs, String> {
+    let mut c = CommonArgs {
+        local: DEFAULT_LOCAL_DIRS.iter().map(|s| s.to_string()).collect(),
+        ..CommonArgs::default()
+    };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--manifest-sha256" => pin = it.next().cloned(),
+            "--manifest-sha256" => c.pin = it.next().cloned(),
             "--local-dir" => match it.next() {
-                Some(n) => local.push(n.clone()),
-                None => return fail("--local-dir needs a name"),
+                Some(n) => c.local.push(n.clone()),
+                None => return Err("--local-dir needs a name".to_string()),
             },
-            "--json" => json = true,
-            _ if !a.starts_with('-') => positional.push(PathBuf::from(a)),
-            _ => return fail(&format!("unexpected argument {a:?}\n{USAGE}")),
+            "--json" => c.json = true,
+            "--source" if repair_flags => match it.next() {
+                Some(p) => c.source = Some(PathBuf::from(p)),
+                None => return Err("--source needs a folder".to_string()),
+            },
+            "--backup-dir" if repair_flags => match it.next() {
+                Some(p) => c.backup = Some(PathBuf::from(p)),
+                None => return Err("--backup-dir needs a folder".to_string()),
+            },
+            "--apply" if repair_flags => c.apply = true,
+            _ if !a.starts_with('-') => c.positional.push(PathBuf::from(a)),
+            _ => return Err(format!("unexpected argument {a:?}\n{USAGE}")),
         }
     }
-    let [dir, manifest_path] = positional.as_slice() else {
+    Ok(c)
+}
+
+fn cmd_verify(args: &[String]) -> ExitCode {
+    let c = match parse_common(args, false) {
+        Ok(c) => c,
+        Err(e) => return fail(&e),
+    };
+    let [dir, manifest_path] = c.positional.as_slice() else {
         return fail(&format!("verify needs DIR and MANIFEST\n{USAGE}"));
     };
-    if let Some(expected) = pin {
-        match sha256_of_file(manifest_path) {
-            Ok(h) if h.eq_ignore_ascii_case(&expected) => {}
-            Ok(h) => {
-                return fail(&format!(
-                    "manifest sha256 is {h}, expected {expected}: refusing to trust it"
-                ));
-            }
-            Err(e) => return fail(&format!("cannot read manifest: {e}")),
-        }
-    }
-    let text = match std::fs::read_to_string(manifest_path) {
-        Ok(t) => t,
-        Err(e) => return fail(&format!("cannot read manifest: {e}")),
-    };
-    let manifest = match parse_manifest(&text) {
+    let manifest = match load_manifest(manifest_path, c.pin.as_deref()) {
         Ok(m) => m,
         Err(e) => return fail(&e),
     };
-    let report = match verify(dir, &manifest, &local) {
+    let report = match verify(dir, &manifest, &c.local) {
         Ok(r) => r,
         Err(e) => return fail(&e),
     };
-    if json {
+    if c.json {
         println!(
             "{}",
             serde_json::to_string_pretty(&report.to_json()).expect("report serialises")
@@ -170,6 +238,90 @@ fn cmd_verify(args: &[String]) -> ExitCode {
         print_report(&report);
     }
     if report.is_clean() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
+fn megabytes(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / 1_000_000.0)
+}
+
+fn print_repair(version: &str, r: &RepairReport) {
+    println!("Manifest version {version}");
+    if r.applied {
+        println!("Mode: repair applied.");
+    } else {
+        println!("Mode: dry run. Nothing was written. Add --apply to repair.");
+    }
+    print_section(
+        &format!("Would repair, {} to copy", megabytes(r.planned_bytes)),
+        &r.planned,
+    );
+    print_section("Repaired", &r.repaired);
+    print_pairs(
+        "Could not repair (the original file is untouched)",
+        &r.failed,
+    );
+    print_pairs("Skipped, needs a manual action", &r.skipped);
+    if let Some(dir) = &r.backup_dir {
+        println!(
+            "Replaced files are kept in {} (this tool never deletes them).",
+            dir.display()
+        );
+    }
+    let a = &r.after;
+    println!(
+        "Install now: {} files checked, {} ok, {} damaged, {} unknown kept, {} private, {} player files ignored.",
+        a.checked,
+        a.ok,
+        repair::damaged(a),
+        a.unknown.len(),
+        a.private.len(),
+        a.local_ignored
+    );
+    if r.is_complete() {
+        println!("Result: no damaged file left.");
+    } else if r.applied {
+        println!("Result: some damaged files remain. See the lists above.");
+    } else {
+        println!("Result: damaged files found.");
+    }
+}
+
+fn cmd_repair(args: &[String]) -> ExitCode {
+    let c = match parse_common(args, true) {
+        Ok(c) => c,
+        Err(e) => return fail(&e),
+    };
+    let ([dir, manifest_path], Some(source)) = (c.positional.as_slice(), c.source.as_deref())
+    else {
+        return fail(&format!(
+            "repair needs DIR, MANIFEST and --source SRC\n{USAGE}"
+        ));
+    };
+    let manifest = match load_manifest(manifest_path, c.pin.as_deref()) {
+        Ok(m) => m,
+        Err(e) => return fail(&e),
+    };
+    let mut opts = Options::new(dir, c.apply);
+    if let Some(backup) = &c.backup {
+        opts.backup_root = backup.clone();
+    }
+    let report = match repair::repair(dir, &manifest, source, &c.local, &opts) {
+        Ok(r) => r,
+        Err(e) => return fail(&e),
+    };
+    if c.json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report.to_json()).expect("report serialises")
+        );
+    } else {
+        print_repair(&manifest.version, &report);
+    }
+    if report.is_complete() {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)

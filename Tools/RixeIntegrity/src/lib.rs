@@ -1,10 +1,11 @@
-//! Read-only integrity manifest builder and verifier for a RIXE install folder.
+//! Integrity manifest builder, verifier and targeted repair for a RIXE install folder.
 //!
 //! Complements `Tools/release/check_windows_zip.py` (which only checks archive
 //! paths) by hashing the real file contents of an extracted or installed build.
-//! Diagnostic only: it never writes into, repairs or deletes the checked folder
-//! (spec 44.1, diagnostic mode). Manifests are not signed yet: pin them with a
-//! trusted SHA-256 instead (see `sha256_of_file`).
+//! `build_manifest` and `verify` are read-only diagnostics: they never write into,
+//! repair or delete the checked folder (spec 44.1, diagnostic mode). Repair lives
+//! in the separate, opt-in [`repair`] module. Manifests are not signed yet: pin
+//! them with a trusted SHA-256 instead (see `sha256_of_file`).
 
 use rayon::prelude::*;
 use serde_json::{Value, json};
@@ -13,6 +14,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+
+pub mod repair;
 
 pub const FORMAT: u64 = 1;
 
