@@ -15,6 +15,8 @@ Launches a command-line listen host (with bots) and a loopback client, from a pa
                     each team = the other team's score), and the client's last rows must match the host's.
   --case gungame    hosts with ?GunGame and rixe.match.TimeLimit=<--time-limit>: the match must end through the Gun
                     Game rules, restart still in Gun Game with a fresh 8-step ladder, and the client must follow.
+                    A second client joins: all three players must be in a team of their own and on every
+                    scoreboard. With --aim they also shoot, see --help.
 
 A short --time-limit (for example 2) ends the match before any elimination, so the result is a draw;
 a longer one (for example 60) usually gives a win on time.
@@ -38,11 +40,14 @@ BAD = re.compile(r"NetworkFailure|TravelFailure|Connection TIMED OUT|Blueprint R
 RULES = re.compile(r"Match rules: first team to (\d+), time limit (\d+) s\.")
 GUN_RULES = re.compile(r"Match rules: Gun Game \(free-for-all, no team score limit\), time limit (\d+) s\.")
 GUN_ON = re.compile(r"Gun Game on: (\d+) steps\.")
+GUN_TEAM = re.compile(r"Gun Game team: (.+) (\d+) -> (\d+)\.")
+GUN_DEATH = re.compile(r"Gun Game death: (.+) by (.+) with (\S+), counted 1; killer step (\d+),")
+GUN_RENAME = re.compile(r"Gun Game rename: (.+) -> (.+), step (\d+)\.")
 GUN_OVER = re.compile(r"Gun Game over: (.*)\.")
 TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins|draw)\.")
 # Scoreboard log (rixe.scoreboard.LogEvery) and the server's line for each death.
 BOARD = re.compile(r"Scoreboard \((host|client), red (-?\d+), blue (-?\d+)\):(.*)")
-ROW = re.compile(r"\[([RB]) (\S+) K(\d+) D(\d+)(?: local)?\]")
+ROW = re.compile(r"\[([RBF]) (\S+) K(\d+) D(\d+)(?: local)?\]")
 DEATH = re.compile(r"LogRixeScore: Death of .* \(team (-?\d+)\) by .* \(team -?\d+\): outcome \d+\.")
 LOG_EVERY = "-ini:Engine:[ConsoleVariables]:rixe.scoreboard.LogEvery=1"
 # Test overrides go through the command-line ini (no spaces, so the same text works in a list or a string).
@@ -75,6 +80,39 @@ def last_board(log_text: str, side: str):
     return int(m.group(2)), int(m.group(3)), sorted(ROW.findall(m.group(4)))
 
 
+def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: dict[str, bool]) -> None:
+    """Every player alone in a team above red (0) and blue (1), and listed on every scoreboard."""
+    match = host_text.split("ProcessServerTravel")[0]
+    first: dict[str, int] = {}  # the red or blue the Blueprints gave, at the last spawn
+    last: dict[str, int] = {}
+    kills = []  # victim, killer, weapon, killer's step after it, both of one Blueprint team
+    for line in match.splitlines():
+        if m := GUN_TEAM.search(line):
+            first[m.group(1)] = int(m.group(2))
+            last[m.group(1)] = int(m.group(3))
+        elif m := GUN_RENAME.search(line):
+            for teams in (first, last):
+                if m.group(1) in teams:
+                    teams[m.group(2)] = teams.pop(m.group(1))
+        elif (m := GUN_DEATH.search(line)) and m.group(2) != "-":
+            victim, killer, weapon, step = m.groups()
+            kills.append((victim, killer, weapon, int(step), first.get(victim) == first.get(killer)))
+    players = len(clients) + 1
+    print(f"  teams given by the Blueprints {first}, free-for-all teams {last}")
+    checks["own_team_each"] = len(last) == players and len(set(last.values())) == players and min(last.values()) > 1
+    boards = [last_board(match, "host")] + [last_board(c.split("----SeamlessTravel")[0], "client") for c in clients]
+    checks["everyone_on_boards"] = all(b and {r[1] for r in b[2]} == set(last) and {r[0] for r in b[2]} == {"F"} for b in boards)
+    if not checks["everyone_on_boards"]:
+        print(f"  boards list {[sorted(r[1] for r in b[2]) if b else None for b in boards]}")
+    if aim:
+        same = sum(k[4] for k in kills)
+        print(f"  kills between players {len(kills)}, between players of one Blueprint team {same}, "
+              f"weapons {sorted({k[2] for k in kills})}, best step {max((k[3] for k in kills), default=0)}")
+        checks["same_blueprint_team_can_kill"] = bool(same)
+        checks["kill_weapon_known"] = bool(kills) and all(k[2] != "None" for k in kills)
+        checks["a_kill_moves_up"] = any(k[3] > 1 for k in kills)
+
+
 def check_score(host_text: str, client_text: str, limit: int, checks: dict[str, bool]) -> None:
     # Only the first match: everything before the restart.
     match = host_text.split("ProcessServerTravel")[0]
@@ -104,6 +142,8 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=180, help="Seconds allowed for each step (default 180)")
     ap.add_argument("--tag", default="rules", help="Log file prefix")
     ap.add_argument("--port", type=int, default=7791, help="Host port (default 7791)")
+    ap.add_argument("--aim", action="store_true", help="With --case gungame: the players shoot (rixe.test.aim, needs a build "
+                    "made with -ProjectDefine:RIXE_TEST_AIM=1); two players of one Blueprint team must be able to kill each other")
     ap.add_argument("--windowed", action="store_true", help="Render the client in a window (for screenshots)")
     args = ap.parse_args()
 
@@ -125,7 +165,8 @@ def main() -> int:
         print(f"FAILED: another {image} is already running; wait for it to finish (one Unreal process at a time)", file=sys.stderr)
         return 2
     host_log, client_log = logs / f"{args.tag}_host.log", logs / f"{args.tag}_client.log"
-    for old in (host_log, client_log):
+    client2_log = logs / f"{args.tag}_client2.log"  # Gun Game only: with three players, two share a Blueprint team
+    for old in (host_log, client_log, client2_log):
         old.unlink(missing_ok=True)
 
     mode = [] if args.build else ["-game"]
@@ -141,11 +182,17 @@ def main() -> int:
     client_view = (["-windowed", "-ResX=960", "-ResY=540", "-WinX=40", "-WinY=40"] if args.windowed
                    else ["-nullrhi"])
     client_args = [*launch, f"127.0.0.1:{args.port}", *mode, *client_view, "-nosound", "-unattended", f"-log={client_log.name}"]
-    if args.case == "score":
+    if args.case == "score" or gun_game:
         client_args.append(LOG_EVERY)
+    if gun_game:
+        host_args.append(LOG_EVERY)
+        if args.aim:
+            for a in (host_args, client_args):
+                a.append("-ExecCmds=rixe.test.aim")
+    client2_args = [a.replace(client_log.name, client2_log.name) for a in client_args]
 
     steps: list[str] = []
-    host = client = None
+    host = client = client2 = None
     try:
         host = subprocess.Popen(host_args)
         if not wait_for(lambda: rules_line.search(text(host_log)), args.timeout, host):
@@ -153,6 +200,10 @@ def main() -> int:
         client = subprocess.Popen(client_args)
         if not wait_for(lambda: count(client_log, r"Welcomed by server") >= 1, args.timeout, host, client):
             raise RuntimeError("the client was not welcomed")
+        if gun_game:
+            client2 = subprocess.Popen(client2_args)
+            if not wait_for(lambda: count(client2_log, r"Welcomed by server") >= 1, args.timeout, host, client, client2):
+                raise RuntimeError("the second client was not welcomed")
         if args.case in ("time", "gungame"):
             if not wait_for(lambda: end_line.search(text(host_log)), args.time_limit + args.timeout, host, client):
                 raise RuntimeError("the match did not end on time")
@@ -168,12 +219,12 @@ def main() -> int:
     except RuntimeError as e:
         steps.append(str(e))
     finally:
-        for proc in (client, host):
+        for proc in (client2, client, host):
             if proc is not None and proc.poll() is None:
                 subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
         time.sleep(2)
 
-    h, c = text(host_log), text(client_log)
+    h, c, c2 = text(host_log), text(client_log), text(client2_log) if gun_game else ""
     rules = rules_line.findall(h)
     checks: dict[str, bool] = {}
     if args.case == "standard":
@@ -186,6 +237,7 @@ def main() -> int:
         checks["gun_game_over"] = bool(GUN_OVER.search(h))
         # One ladder per match: the mode must survive the restart, and no match may fall back to team rules.
         checks["gun_game_every_match"] = GUN_ON.findall(h)[:2] == ["8", "8"] and not RULES.search(h)
+        check_free_for_all(h, [c, c2], args.aim, checks)
         for ln in re.findall(r"Gun Game (?:death|over|time up):.*", h)[:30]:
             print("  " + ln)
     else:
@@ -203,7 +255,7 @@ def main() -> int:
         checks["client_followed_restart"] = "----SeamlessTravel finished" in c
         checks["client_stayed_connected"] = c.count("Welcomed by server") == 1
     checks["client_welcomed"] = "Welcomed by server" in c
-    bad = [ln for ln in (h + c).splitlines() if BAD.search(ln)]
+    bad = [ln for ln in (h + c + c2).splitlines() if BAD.search(ln)]
     checks["no_errors"] = not bad
     print(" ".join(f"{k}={v}" for k, v in checks.items()))
     for ln in bad[:10]:

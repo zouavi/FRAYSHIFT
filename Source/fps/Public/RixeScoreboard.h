@@ -149,7 +149,8 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** The rows this machine would draw for one team (0 red, 1 blue), sorted. */
+	/** The rows this machine would draw for one team (0 red, 1 blue), sorted; AllTeams for everyone (Gun Game). */
+	static constexpr int32 AllTeams = -2;
 	static void GatherRows(const UWorld* World, const APlayerController* LocalPC, int32 Team, TArray<FRixeScoreRow>& OutRows);
 
 private:

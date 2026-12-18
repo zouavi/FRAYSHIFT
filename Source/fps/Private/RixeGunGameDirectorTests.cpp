@@ -5,6 +5,8 @@
 
 #include "RixeGunGameDirector.h"
 #include "RixeMatchClock.h"
+#include "RixeScoreboard.h"
+#include "GameFramework/Pawn.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameDirectorNamesTest, "RIXE.GunGame.Director",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -34,6 +36,29 @@ bool FRixeGunGameDirectorNamesTest::RunTest(const FString& Parameters)
 		const FString ClassName = FString::Printf(TEXT("BP_Rixe_%s_C"), *Weapon.ToString());
 		TestEqual(*FString::Printf(TEXT("ladder step %s"), *Weapon.ToString()), FRixeGunGameNames::WeaponFromClassName(ClassName), Weapon);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameTeamsTest, "RIXE.GunGame.Teams",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeGunGameTeamsTest::RunTest(const FString& Parameters)
+{
+	TMap<FString, uint8> Teams;
+	const uint8 Ana = FRixeGunGameNames::TeamFor(Teams, TEXT("Ana"));
+	const uint8 Bo = FRixeGunGameNames::TeamFor(Teams, TEXT("Bo"));
+	TestTrue(TEXT("never red or blue"), Ana > 1 && Bo > 1);
+	TestTrue(TEXT("two players are enemies"), FRixeKillCredit::AreEnemies(Ana, Bo));
+	TestEqual(TEXT("a player keeps the same team after a respawn"), FRixeGunGameNames::TeamFor(Teams, TEXT("Ana")), Ana);
+	Teams.Remove(TEXT("Ana"));
+	const uint8 Cy = FRixeGunGameNames::TeamFor(Teams, TEXT("Cy"));
+	TestNotEqual(TEXT("a newcomer never shares a present player's team"), Cy, Bo);
+
+	const FByteProperty* Param = nullptr;
+	const UClass* Character = LoadClass<APawn>(nullptr, TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterCharacter.BP_ShooterCharacter_C"));
+	TestNotNull(TEXT("the match character takes a team byte"), FRixeGunGameNames::FindSetTeam(Character, Param));
+	TestNotNull(TEXT("team parameter"), Param);
+	TestNull(TEXT("a plain pawn has no team"), FRixeGunGameNames::FindSetTeam(APawn::StaticClass(), Param));
 	return true;
 }
 

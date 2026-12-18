@@ -215,6 +215,47 @@ bool FRixeGunGameRejoinTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameRenameTest, "RIXE.GunGame.Rename",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeGunGameRenameTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeGunGameTest;
+	FRixeGunGameMatch Match = Make({ TEXT("amy"), TEXT("bob") });
+	Climb(Match, TEXT("amy"), TEXT("bob"), 1, 1);
+	Match.Rename(TEXT("amy"), TEXT("zoe"));
+	TestEqual(TEXT("step kept under the new name"), Step(Match, TEXT("zoe")), 1);
+	TestNull(TEXT("no ghost under the old name"), Match.Find(TEXT("amy")));
+	TestEqual(TEXT("still two players"), Match.GetStandings().Num(), 2);
+
+	Match.Rename(TEXT("zoe"), TEXT("ZOE"));
+	TestEqual(TEXT("a change of case keeps the step"), Step(Match, TEXT("ZOE")), 1);
+	TestTrue(TEXT("the standings show the new case"), Match.GetStandings()[0].Player.Equals(TEXT("ZOE"), ESearchCase::CaseSensitive));
+
+	// Coming back: first seen as "Player", then under the name they left with.
+	Match.Leave(TEXT("ZOE"));
+	Match.Join(TEXT("Player"));
+	Match.Rename(TEXT("Player"), TEXT("ZOE"));
+	TestEqual(TEXT("rejoin under the old name: step back"), Step(Match, TEXT("ZOE")), 1);
+	TestTrue(TEXT("rejoin: connected"), Match.Find(TEXT("ZOE"))->bConnected);
+
+	// Someone already on the ladder takes the name of a player who left: own progress only.
+	Match.Leave(TEXT("ZOE"));
+	Climb(Match, TEXT("bob"), TEXT("ZOE"), 2, 5);
+	Match.Rename(TEXT("bob"), TEXT("ZOE"));
+	TestEqual(TEXT("own progress kept"), Step(Match, TEXT("ZOE")), 2);
+
+	Match.Join(TEXT("cat"));
+	Climb(Match, TEXT("ZOE"), TEXT("cat"), 1, 9);
+	Match.Rename(TEXT("ZOE"), TEXT("bob"));
+	TestTrue(TEXT("the winner keeps the win"), Match.GetWinners() == TArray<FString>{ TEXT("bob") });
+
+	const int32 Before = Match.GetStandings().Num();
+	Match.Rename(TEXT("nobody"), TEXT("dan"));
+	TestEqual(TEXT("an unknown player is not added"), Match.GetStandings().Num(), Before);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameStandingsTest, "RIXE.GunGame.Standings",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
