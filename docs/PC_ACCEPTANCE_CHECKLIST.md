@@ -42,6 +42,23 @@ This table maps the [acceptance criteria in section 12.2](../spec/012-chronologi
 
 PC 1.0 also requires final integration, installation/recovery checks, and owner acceptance. Estuary, Steam Deck, consoles and the browser port are not current Windows 1.0 blockers.
 
+## Public alpha: evidence required by spec §15
+
+Source: [the eight public-alpha requirements](../spec/015-conditions-minimales-d-une-alpha-publique.md).
+
+Use one release-candidate record (source commit, configuration and ZIP SHA-256). Earlier runs can guide testing, but do not validate a different build. Record each row as pass, fail or not run, with an evidence link. This is the alpha gate, not Windows 1.0 acceptance.
+
+| §15 requirement | What to keep for the release decision |
+|---|---|
+| Hosting and joining documented and tested on multiple networks | Link the [player hosting guide](PLAYER_HOSTING.md) and record results from the [two-PC procedure](TWO_PC_TEST.md) on the same LAN and on distinct networks. The reported direct-IP test.9 run covers only Arena on the same LAN. |
+| Leaving and reconnecting tested | Record deliberate disconnect/rejoin and recovery after match restart as separate outcomes. Distinguish an intentional exit from the intermittent client closure in [#296](https://github.com/zouavi/FRAYSHIFT/issues/296). |
+| Server-validated combat and scoring | In a packaged match, compare host and guest observations of damage, eliminations, respawns and final scores. A connection-only run or a solo performance capture does not qualify. |
+| No secrets in the repository | Record the Gitleaks result for the exact source commit. Review the staged archive separately for private data; do not attach raw player logs as evidence. |
+| Shipping starts on clean Windows | Record the result for [#257](https://github.com/zouavi/FRAYSHIFT/issues/257) on the exact Shipping candidate. A ZIP-structure pass and a launch on the development PC are not substitutes. |
+| Initial maps balanced | Keep playtest notes for Arena and Depot covering both sides or spawn groups, including any repeated spawn pressure or one-sided routes. Performance captures alone do not demonstrate balance. |
+| Redistribution rights verified | Tie provenance, notices and any owner approvals to the complete cooked contents of the exact candidate. Stop on unknown or unapproved files. |
+| Player-hosting limits clearly stated | Check the player-facing notes explain that the host's PC runs the match, there is no central matchmaking or relay, and some networks cannot accept direct incoming connections. |
+
 ## Minimal evidence to keep
 
 For each run, keep a local record: date, build SHA and configuration, map and preset, host/client roles, network topology, steps with pass/fail/not run, and the next action. Use distinct test directories. Share only redacted excerpts: no IPs, codes, passwords, backup files, raw logs or user paths in GitHub.
