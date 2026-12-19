@@ -155,6 +155,8 @@ Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conse
 
 La carte pilote suffit pour le critère de phase 2. Depot et les modes retenus restent à vérifier avant l’alpha. Les [anciens résumés](https://github.com/zouavi/FRAYSHIFT/blob/34ca7cf/SUIVI_PHASES_RIXE.md#3-état-des-phases) sont conservés dans l’historique.
 
+**Complément du 18 décembre :** le propriétaire rapporte que la connexion en LAN direct et la reconnexion après redémarrage de la partie fonctionnent sur deux PC physiques ([preuve partielle §181](#181-test-lan-direct-sur-arène)). Le code privé, le match complet et l'essai sur deux réseaux restent à vérifier. Les phases 2 et 3 ne changent pas de statut.
+
 ## 4. Portée des contrôles automatisés
 
 Le workflow `.github/workflows/validate.yml` exécute `python Tools/split_spec.py check`, installe les dépendances épinglées de `Tools/requirements.txt`, puis lance `python Tools/validate_project.py`. Le validateur contrôle notamment l'index et l'ordre des sections, la structure du cahier, la syntaxe des scripts Python et du prototype JavaScript (si Node est disponible), l'équilibre des délimiteurs DSL, les références de plugins et leur portée, les cartes/classes Unreal configurées et les assets associés, les paramètres réseau/entrée suivis, les métadonnées d'armes ainsi que les générateurs d'assets (smoke tests OBJ/PNG). Le périmètre exact reste défini dans le workflow et le script.
@@ -3263,3 +3265,19 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
 
 **Not verified:** a win by the last weapon in a live match (unit test only); a kill with the LMG; a suicide or fall in a live match; a pickup in a live match (no map has one); more than three players; two machines or the Internet; a packaged build.
+
+## 181. Test LAN direct sur Arène
+
+**18 décembre 2026, preuve partielle pour [#250](https://github.com/zouavi/FRAYSHIFT/issues/250).** Essai rapporté par le propriétaire sur deux PC Windows physiques reliés à la même box, avec [test.9](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.9), build Win64 Development (`c01a10d`), sur Arène.
+
+| Vérification | Résultat rapporté |
+|---|---|
+| Connexion initiale du client à l'hôte par IPv4 locale | Réussie sur les deux PC |
+| Reconnexion après redémarrage de la partie | Réussie sur les deux PC |
+| Combat et partie complète en conditions normales | Non confirmés par ce test |
+| Partie privée par code sur la même box | Non vérifiée |
+| Partie entre deux réseaux distincts | Non vérifiée |
+
+Les deux bilans du script sont signalés comme réussis par le propriétaire ; les journaux bruts n'ont pas été examinés pour cette entrée. Aucun chiffre de latence, de gigue ou de perte n'est retenu. Ce résultat ne clôt ni #250 ni la fermeture intermittente [#296](https://github.com/zouavi/FRAYSHIFT/issues/296) et ne valide pas Shipping.
+
+**Reprise :** sur la même version, commencer par Dépôt par code privé, [étape A3 du guide](docs/TWO_PC_TEST.md#3-test-a-same-local-network), puis faire un essai sur deux réseaux. Ne pas refaire le LAN direct d'Arène avant ces étapes.
