@@ -1,6 +1,6 @@
 //! Hand-written log redaction (no regex). Each rule works on chars, never on bytes.
 
-const SECRET_KEYS: [&str; 11] = [
+const SECRET_KEYS: [&str; 14] = [
     "authorization",
     "password",
     "passwd",
@@ -12,6 +12,9 @@ const SECRET_KEYS: [&str; 11] = [
     "auth",
     "code",
     "pwd",
+    "rixekey",
+    "rixeseat",
+    "rixe2",
 ];
 
 /// Keeps the last `keep` lines, drops chat and voice lines, redacts the rest.
@@ -60,8 +63,16 @@ pub fn redact_secrets(s: &str) -> String {
     let mut i = 0;
     while i < c.len() {
         if (i == 0 || !c[i - 1].is_ascii_alphanumeric())
-            && let Some(key_end) = match_key(&lower, i)
-            && let Some((value_start, value_end)) = value_span(&c, key_end)
+            && let Some(end) = invite_end(&lower, i)
+        {
+            out.push_str("<redacted>");
+            i = end;
+            continue;
+        }
+        if (i == 0 || !c[i - 1].is_ascii_alphanumeric())
+            && let Some((key_end, key)) = match_key(&lower, i)
+            && let Some((value_start, value_end)) =
+                value_span(&c, key_end, matches!(key, "rixekey" | "rixeseat"))
         {
             out.extend(&c[i..value_start]);
             out.push_str("<redacted>");
@@ -74,15 +85,43 @@ pub fn redact_secrets(s: &str) -> String {
     out
 }
 
-fn match_key(lower: &[char], i: usize) -> Option<usize> {
+// The displayed invite has eight groups of five base32 characters, not a RIXE issue or report ID.
+fn invite_end(lower: &[char], start: usize) -> Option<usize> {
+    if !lower[start..].starts_with(&['r', 'i', 'x', 'e']) {
+        return None;
+    }
+    let mut end = start + 4;
+    let grouped = lower.get(end) == Some(&'-');
+    for _ in 0..8 {
+        if grouped {
+            if lower.get(end) != Some(&'-') {
+                return None;
+            }
+            end += 1;
+        }
+        let group = lower.get(end..end + 5)?;
+        if !group
+            .iter()
+            .all(|c| "abcdefghjklmnpqrstuvwxyz23456789".contains(*c))
+        {
+            return None;
+        }
+        end += 5;
+    }
+    (!lower.get(end).is_some_and(|c| word_char(*c))).then_some(end)
+}
+
+fn match_key(lower: &[char], i: usize) -> Option<(usize, &'static str)> {
     SECRET_KEYS.iter().find_map(|key| {
         let n = key.chars().count();
         let end = i + n;
-        (end <= lower.len() && lower[i..end].iter().copied().eq(key.chars())).then_some(end)
+        (end <= lower.len() && lower[i..end].iter().copied().eq(key.chars())).then_some((end, *key))
     })
 }
 
-fn value_span(c: &[char], key_end: usize) -> Option<(usize, usize)> {
+fn value_span(c: &[char], key_end: usize, unreal_option: bool) -> Option<(usize, usize)> {
+    // Unreal separates successive travel options with '?' rather than '&'.
+    let end_value = |ch| is_value_end(ch) || (unreal_option && ch == '?');
     let mut j = key_end;
     if j < c.len() && (c[j] == '"' || c[j] == '\'') {
         j += 1;
@@ -101,7 +140,7 @@ fn value_span(c: &[char], key_end: usize) -> Option<(usize, usize)> {
         j += 1;
     }
     let start = j;
-    while j < c.len() && !is_value_end(c[j]) {
+    while j < c.len() && !end_value(c[j]) {
         j += 1;
     }
     if j == start {
@@ -118,7 +157,7 @@ fn value_span(c: &[char], key_end: usize) -> Option<(usize, usize)> {
             k += 1;
         }
         let token_start = k;
-        while k < c.len() && !is_value_end(c[k]) {
+        while k < c.len() && !end_value(c[k]) {
             k += 1;
         }
         if k > token_start {
@@ -412,6 +451,34 @@ mod tests {
             "Authorization: <redacted>"
         );
         assert_eq!(redact_line("access_token=xyz"), "access_token=<redacted>");
+    }
+
+    #[test]
+    fn unreal_options_keep_unrelated_diagnostics() {
+        let line = "/Game/Rixe/Map?RiXeKeY=sample-key?RIXESEAT=sample-seat?game=Demo";
+        let expected = "/Game/Rixe/Map?RiXeKeY=<redacted>?RIXESEAT=<redacted>?game=Demo";
+        assert_eq!(redact_line(line), expected);
+        assert_eq!(redact_line(expected), expected);
+        assert_eq!(
+            redact_line(r#"password="sample?piece""#),
+            r#"password="<redacted>""#
+        );
+        assert_eq!(
+            redact_line("RixeSeatCount=3 RixeKeyStatus=missing"),
+            "RixeSeatCount=3 RixeKeyStatus=missing"
+        );
+    }
+
+    #[test]
+    fn standalone_codes_are_redacted_but_report_ids_are_kept() {
+        let grouped = "rixe-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa-aaaaa";
+        let compact = format!("RIXE{}", "B".repeat(40));
+        let report = "RIXE-20261218-1a2b3c4d";
+        let line = format!("({grouped}) {compact} RIXE2:synthetic+data== {report}");
+        assert_eq!(
+            redact_line(&line),
+            format!("(<redacted>) <redacted> RIXE2:<redacted> {report}")
+        );
     }
 
     #[test]
