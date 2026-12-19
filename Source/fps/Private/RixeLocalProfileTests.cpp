@@ -283,6 +283,29 @@ bool FRixeCareerSaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("newer file untouched"), After, Newer);
 	TestEqual(TEXT("nothing moved aside"), CorruptFiles(), 0);
 
+	// Reject oversized files before parsing, keep both originals, and still display a valid backup.
+	const FString Huge = FString::ChrN(FRixeCareerSave::MaxFileBytes + 1, TEXT('x'));
+	const FString Good = FRixeCareerSave::Serialize(C2.Counters);
+	TestTrue(TEXT("write oversized main fixture"), FFileHelper::SaveStringToFile(Huge, *Main, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+	TestTrue(TEXT("write valid backup fixture"), FFileHelper::SaveStringToFile(Good, *Bak));
+	FRixeCareerSave LargeMain;
+	TestTrue(TEXT("oversized main counts as changed"), LargeMain.ChangedOnDisk(Dir));
+	TestEqual(TEXT("oversized main makes career read-only"), (int32)LargeMain.Load(Dir), (int32)ER::OversizedReadOnly);
+	TestEqual(TEXT("valid backup is still available"), LargeMain.Get(TEXT("xp")), (int64)200);
+	TestFalse(TEXT("oversized main cannot be replaced"), LargeMain.Save(Dir));
+	TestTrue(TEXT("oversized main untouched"), FFileHelper::LoadFileToString(After, *Main) && After == Huge);
+	TestTrue(TEXT("valid backup untouched"), FFileHelper::LoadFileToString(After, *Bak) && After == Good);
+	TestEqual(TEXT("oversized file not moved aside"), CorruptFiles(), 0);
+
+	TestTrue(TEXT("replace main fixture with valid career"), FFileHelper::SaveStringToFile(Good, *Main));
+	TestTrue(TEXT("write oversized backup fixture"), FFileHelper::SaveStringToFile(Huge, *Bak, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+	FRixeCareerSave LargeBackup;
+	TestEqual(TEXT("oversized backup makes career read-only"), (int32)LargeBackup.Load(Dir), (int32)ER::OversizedReadOnly);
+	TestEqual(TEXT("valid main remains readable"), LargeBackup.Get(TEXT("xp")), (int64)200);
+	TestFalse(TEXT("oversized backup cannot be replaced"), LargeBackup.Save(Dir));
+	TestTrue(TEXT("oversized backup untouched"), FFileHelper::LoadFileToString(After, *Bak) && After == Huge);
+	TestTrue(TEXT("valid main untouched"), FFileHelper::LoadFileToString(After, *Main) && After == Good);
+
 	// Limits and parser strictness.
 	FRixeCareerSave G;
 	for (int32 i = 0; i < FRixeCareerSave::MaxCounters; ++i)

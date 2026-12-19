@@ -21,12 +21,14 @@
  *  - a damaged Career.txt is never overwritten silently: it is renamed Career.corrupt-<time>.txt, then Career.bak is tried;
  *  - a Career.txt changed by someone else since it was read (a second copy of the game) is kept as Career.conflict-<time>.txt
  *    before it is replaced;
- *  - a save written by a newer game (version above CurrentVersion) is left untouched and the career becomes read-only.
+ *  - a save written by a newer game (version above CurrentVersion) is left untouched and the career becomes read-only;
+ *  - oversized career files are not read or overwritten. Valid counters remain available in memory.
  */
 struct FPS_API FRixeCareerSave
 {
 	static constexpr int32 CurrentVersion = 1;
 	static constexpr int32 MaxCounters = 256;
+	static constexpr int32 MaxFileBytes = 64 * 1024;
 	static constexpr int32 MaxNameLength = 48;
 	static constexpr int64 MaxValue = 999999999999999999;	// 18 digits
 
@@ -36,7 +38,8 @@ struct FPS_API FRixeCareerSave
 		Loaded,
 		RecoveredFromBackup,	// Career.txt was damaged or missing, Career.bak was valid
 		DamagedStartedEmpty,	// both damaged: the damaged file was kept as Career.corrupt-*.txt
-		NewerVersionReadOnly	// written by a newer game: not loaded, never overwritten
+		NewerVersionReadOnly,	// written by a newer game: not loaded, never overwritten
+		OversizedReadOnly	// neither file changed; valid counters can still be displayed
 	};
 
 	TMap<FString, int64> Counters;

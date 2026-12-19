@@ -334,7 +334,7 @@ void URixeLocalProfileSubsystem::Load()
 	const FRixeCareerSave::ELoadResult CareerResult = Career.Load(Dir, !bReadOnly);
 	if (CareerResult != FRixeCareerSave::ELoadResult::Loaded && CareerResult != FRixeCareerSave::ELoadResult::NewCareer)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: career save state %d (1 = recovered from backup, 2 = damaged and started empty, 3 = newer version, read-only)"), (int32)CareerResult - 1);
+		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: career save state %d (1 = recovered from backup, 2 = damaged and started empty, 3 = newer version, 4 = oversized file; 3 and 4 are read-only)"), (int32)CareerResult - 1);
 	}
 
 	LoadExtras();
