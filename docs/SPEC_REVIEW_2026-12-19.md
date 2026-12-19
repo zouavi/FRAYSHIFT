@@ -4,7 +4,7 @@ Status: **proposal for owner decision. No `spec/` file is changed by this docume
 
 Method: read `spec/INDEX.md` (93 files), grep the section files for service-dependent wording and for duplicated topics, read the candidate sections side by side, then check `Source/fps/Public` and `Tools/` on `main` at `6ebf648`. "In source" means code exists. It does **not** mean the feature is validated: only phases 0 and 1 are formally accepted (ROADMAP).
 
-Not done: no Unreal build, no play test, no reading of all 400 KB of every section. Sections not named below were not found to overlap, which is weaker than "checked and clean".
+Not done: no Unreal build, no play test, no reading of all 400 KB of every section. Sections not named below were not found to overlap, which is weaker than "checked and clean". Section 70 (tie-break overtime) was not read.
 
 ## 1. Main finding: sections that contradict the 6 December decision and carry no note
 
@@ -29,8 +29,8 @@ Recommendation: add one short "Superseded or restricted by the 6 December decisi
 | End-of-match statistics | 6, 19 E | Same table specified twice. **Keep 19 E** (more complete: validated events, consistency with career stats, missing data shown as missing). Reduce 6 to a pointer. The "distinctions" block in 6 has no counterpart elsewhere, keep it |
 | Personal history | 36.4, 46.3, 47, 65 | Layered on purpose (46.3 extends 36.4, 65 exports it). Not duplicates. Keep |
 | Repair, update, versions | 22.8, 44.1, 66 | One mechanism, explicitly cross-referenced (66 reuses 44.1, 44.1 reuses 22.8). Not duplicates. 22.8 is versioning, 44.1 is verify and repair, 66 is download comfort |
-| Experimental or test environments | 29.7, 38.3, 31.2 | Three descriptions of one idea (opt-in experimental rules with isolated statistics). **Merge into 38.3** and point the others to it. In the player-hosted model this is simply a community server running different rules |
-| Pause and timeouts | 29.4, 64, 70 | 64 is the technical pause for private games, 29.4 is competitive timeouts and forfeit. Distinct, but both depend on a ranked/competitive context that does not exist. Keep 64, defer 29.4 |
+| Experimental or test environments | 29.7, 38.3, 31.2 | Three descriptions of one idea (opt-in experimental rules with isolated statistics). **Merge into 38.3** and point the others to it. In the player-hosted model this is simply a community server running different rules. 31.2 was matched by title and keywords only, not read in full |
+| Pause and timeouts | 29.4, 64 | 64 is the technical pause for private games, 29.4 is competitive timeouts and forfeit. Distinct, but 29.4 depends on a ranked/competitive context that does not exist. Keep 64, defer 29.4 |
 | Replays and spectating | 20.1, 40.3, 60, 89 | 20.1 is the base. 40.3 (highlights) and 89 (watch a friend) depend on it. Do not start 40.3 or 89 before 20.1. All are after 1.0 |
 | Controls and accessibility | 21, 32.2, 45.3, 76, 88 | Different settings, no duplicate text found. 21 and 88 are the ones already in source |
 | Voice | 44.4, 45.4, 62 | The decision allows voice only if it works without an external service. Treat all three as one deferred item |
@@ -43,7 +43,7 @@ Recommendation: add one short "Superseded or restricted by the 6 December decisi
 | Crosshair | 21 | `RixeCrosshair`, `RixeCrosshairPanel` | In source, not independently validated |
 | Team colours | 88 | `RixeTeamColours`, `RixeTeamColourPanel` | In source |
 | Sound indicator and sound choices | 76, 77 | `RixeSoundIndicator`, `RixeSoundPrefs`, `RixeSoundPanel` | In source; listening test is an open owner item |
-| Gun Game | 52 | `RixeGunGame`, `RixeGunGameDirector` | In source; issue #262 still open |
+| Gun Game | 52 | `RixeGunGame`, `RixeGunGameDirector` | In source; the PC plan still lists it as work to finish (#262), I did not check the issue state |
 | Graphics presets | 30 | `RixeGraphicsPresets`, `RixeGraphicsPanel` | Benchmark tooling exists; game-thread target not met |
 | Loading screens | 72 | `RixeLoadingScreen*` | In source |
 | Local profile, friends, connection code | 18, 79 | `RixeLocalProfileSubsystem`, `RixeConnectCode`, `RixePrivateCodeSubsystem` | One-PC checks only; two physical PCs open (#250) |
@@ -53,7 +53,7 @@ Recommendation: add one short "Superseded or restricted by the 6 December decisi
 | File integrity | 44.1 | Rust `Tools/RixeIntegrity`: read-only verification | Repair and download are not built and need approval |
 | Replays, clans, tournaments, referral, matchmaking, best-host, domination and other modes | 20.1, 85, 56, 74, 39, 87, 51 and others | Nothing found in `Source/fps` | Not started, consistent with the 12 December scope |
 
-Two items in `docs/PC_COMPLETION_PLAN.md` are worth a second look: it still lists Gun Game as the only extra mode for 1.0, and issue #292 is described as closed on 15 December while SUIVI 157 still says open (the plan already notes this).
+Two items in `docs/PC_COMPLETION_PLAN.md` are worth a second look: it lists Gun Game as the only extra mode for 1.0, and issue #292 is described as closed on 15 December while SUIVI 157 still says open (the plan already notes this).
 
 ## 4. Rust: where it helps and where it does not
 
