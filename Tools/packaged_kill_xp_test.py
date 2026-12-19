@@ -17,6 +17,7 @@ level text and saves a screenshot. Checks, for host and client:
   * the "Mes donnees" screen shows "Niveau L : X XP" with X the career XP at
     that moment and L == 1 + X // 1000;
   * with --min-level N, at least one player reached level N (level crossing);
+  * both players finish and close the data-page check before the timeout;
   * no network failure, Blueprint runtime error or Accessed None.
 
 It only proves loopback behaviour on one machine, not two machines or the
@@ -127,6 +128,13 @@ def checks_for(role: str, user: Path, log: Path, matches_wanted: int) -> dict[st
     return out
 
 
+def data_page_finished(log: Path, matches_wanted: int) -> bool:
+    contents = text(log)
+    page = PAGE.search(contents)
+    return bool(page and int(page.group(6)) >= matches_wanted
+                and "rixe.test.datapage: closed" in contents[page.end():])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", required=True, type=Path, help="Packaged Windows folder containing fps.exe")
@@ -135,6 +143,8 @@ def main() -> int:
     ap.add_argument("--min-level", type=int, default=1, help="Level at least one data page must show (default 1)")
     ap.add_argument("--timeout", type=int, default=900, help="Seconds before giving up (default 900)")
     args = ap.parse_args()
+    if min(args.matches, args.min_level, args.timeout) < 1:
+        ap.error("--matches, --min-level and --timeout must be positive")
 
     exe = args.build / "fps" / "Binaries" / "Win64" / "fps.exe"
     if not exe.is_file():
@@ -152,20 +162,25 @@ def main() -> int:
     host = subprocess.Popen(f'"{exe}" fps {MAPS[args.map]}?listen -windowed -ResX=640 -ResY=360 -WinX=0 -WinY=0 '
                             f'{SHORT_MATCH} {host_options}')
     client = None
+    finished = False
+    cleanup_ok = True
     try:
-        deadline = time.time() + args.timeout
+        deadline = time.monotonic() + args.timeout
         while "listening on port 7777" not in text(host_log):
-            if time.time() > deadline or host.poll() is not None:
+            if time.monotonic() >= deadline or host.poll() is not None:
                 print("FAILED: host never listened", file=sys.stderr)
                 return 1
             time.sleep(2)
         client = subprocess.Popen(f'"{exe}" fps 127.0.0.1 -windowed -ResX=640 -ResY=360 -WinX=660 -WinY=0 '
                                   f'{client_options}')
-        while not all("rixe.test.datapage: closed" in text(log) for log in (host_log, client_log)):
-            if time.time() > deadline or host.poll() is not None or client.poll() is not None:
+        while (remaining := deadline - time.monotonic()) > 0:
+            if host.poll() is not None or client.poll() is not None:
                 break
-            time.sleep(3)
-        time.sleep(3)  # let the last career save land
+            if all(data_page_finished(log, args.matches) for log in (host_log, client_log)):
+                finished = True
+                time.sleep(3)  # let the last career save land
+                break
+            time.sleep(min(3, remaining))
     finally:
         records = {}
         for role, proc in (("client", client), ("host", host)):
@@ -177,9 +192,11 @@ def main() -> int:
             try:
                 proc.wait(timeout=30)
             except subprocess.TimeoutExpired:
+                cleanup_ok = False
                 print(f"FAILED: {role} still running after cleanup", file=sys.stderr)
             records[role] = {"pid": proc.pid, "exited_before_cleanup": early is not None, "exit_code": proc.returncode}
-        (root / "processes.json").write_text(json.dumps({"map": args.map, "processes": records}, indent=2) + "\n",
+        (root / "processes.json").write_text(json.dumps({"map": args.map, "data_pages_finished_in_time": finished,
+                                                      "cleanup_ok": cleanup_ok, "processes": records}, indent=2) + "\n",
                                              encoding="utf-8")
 
     if "rixe.test.aim: started" not in text(host_log):
@@ -188,7 +205,9 @@ def main() -> int:
     print(f"bad_lines={len(bad)}")
     for line in bad[:10]:
         print("  " + line[:200])
-    checks = {"no_errors": not bad,
+    checks = {"data_pages_finished_in_time": finished,
+              "cleanup_ok": cleanup_ok,
+              "no_errors": not bad,
               "no_early_exit": not any(r["exited_before_cleanup"] for r in records.values())}
     checks.update(checks_for("host", host_user, host_log, args.matches))
     checks.update(checks_for("client", client_user, client_log, args.matches))
