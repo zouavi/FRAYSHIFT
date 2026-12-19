@@ -4,7 +4,7 @@
   "generated_from_commit": "602259c89b8e846a689071608b50ada5458ac05d",
   "inventory_verified_against_commit": "5ee68118187b8684e2f7f545b0b51792ca14d1e7",
   "asset_count": 578,
-  "policy": "Inventory and file-level classification only. Each current entry records source evidence, rights holder, licence and a redistribution category. The 471 EPIC_EULA_TERMS_ONLY entries remain governed by Epic's applicable terms; the 105 RIXE_LICENCE entries are limited to the individually classified RIXE originals (31 PolyForm Noncommercial software assets and 74 CC BY-NC artwork/map assets). This manifest is not legal advice or blanket release clearance. Review the applicable terms, third-party notices and packaged-build requirements before each release; audit every new or changed asset before redistribution.",
+  "policy": "Inventory and file-level classification only. Each current entry records source evidence, rights holder, licence and a redistribution category. The 471 EPIC_EULA_TERMS_ONLY entries remain governed by Epic's applicable terms; the 107 RIXE_LICENCE entries are limited to the individually classified RIXE originals (31 PolyForm Noncommercial software assets and 76 CC BY-NC artwork/map assets). This manifest is not legal advice or blanket release clearance. Review the applicable terms, third-party notices and packaged-build requirements before each release; audit every new or changed asset before redistribution.",
   "assets": [
     {
       "path": "Content/Characters/Mannequins/Anims/Death/MM_Death_Back_01.uasset",
