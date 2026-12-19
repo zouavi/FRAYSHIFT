@@ -136,8 +136,19 @@ fn value_span(c: &[char], key_end: usize, unreal_option: bool) -> Option<(usize,
     while j < c.len() && (c[j] == ' ' || c[j] == '\t') {
         j += 1;
     }
-    if j < c.len() && (c[j] == '"' || c[j] == '\'') {
-        j += 1;
+    if let Some(quote @ ('"' | '\'')) = c.get(j).copied() {
+        let start = j + 1;
+        let mut end = start;
+        while end < c.len() && c[end] != quote {
+            // Escaped quotes inside a quoted value do not close it.
+            end += if c[end] == '\\' && end + 1 < c.len() {
+                2
+            } else {
+                1
+            };
+        }
+        let value: String = c[start..end].iter().collect();
+        return (end > start && value != "<redacted>").then_some((start, end));
     }
     let start = j;
     while j < c.len() && !end_value(c[j]) {
@@ -478,6 +489,22 @@ mod tests {
         assert_eq!(
             redact_line(&line),
             format!("(<redacted>) <redacted> RIXE2:<redacted> {report}")
+        );
+    }
+
+    #[test]
+    fn quoted_values_are_redacted_as_a_whole() {
+        let line = r#"{"password":"synthetic words;part \"quoted\"?rest","game":"Demo"}"#;
+        let clean = r#"{"password":"<redacted>","game":"Demo"}"#;
+        assert_eq!(redact_line(line), clean);
+        assert_eq!(redact_line(clean), clean);
+        assert_eq!(
+            redact_line(r#"password="truncated value"#),
+            r#"password="<redacted>"#
+        );
+        assert_eq!(
+            redact_line(r#"password="" status=ok"#),
+            r#"password="" status=ok"#
         );
     }
 
