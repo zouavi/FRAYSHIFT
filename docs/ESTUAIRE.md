@@ -6,6 +6,37 @@ Estuaire map. Wait for "Estuaire saved". The full editor must remain open for th
 Use the existing game mode via `UnrealEditor fps.uproject /Game/Rixe/Maps/Lvl_RixeEstuaire?listen -game`
 with a fresh private -UserDir, never a player's real profile. PIE retains editor scalability.
 
+## Hall revision (local, following 02f9530)
+
+The original solid guard is now an open rail with the same 95 cm height. Physical
+bars, posts and kick plate replace the solid collision. Pump motors, turbine
+collar, wall trim and a louvre use existing primitives and materials. The new
+level hash awaits review. The previous eight-file clearance below is historical.
+
+The first live edit without a navigation rebuild stalled all probes. After
+replacing the temporary invisible guard with physical bars and rebuilding paths,
+36/36 reached their goals but the short combat sample missed the gallery.
+For the saved revision we ran the generator's PREVIEW_HALL upgrade on the original
+level, issued BUILD PATHS, waited for the editor and saved only the current level.
+A fresh editor reload (Saved/HallReload/game.log) reached 36/36 again. All 38
+observed game bots left spawn and the three central crossings were observed.
+The PIE test now allows up to 150 s to see all routes, retaining the 17 s limit per
+probe. The final run finished in about 55 s. Editor startup still printed the
+same 20 generic AutomationTest condition errors as Play3, before PIE.
+
+Seven fixed-view PIE shots in Saved/HallReload/Saved/Screenshots/WindowsEditor
+cover Custom, Balanced, UltraPerformance, Performance, High, VeryHigh and Ultra
+in that order. The lower hall is visible between rails. Glazing remains bright.
+These explicit selections do not revalidate every profile at cold start.
+
+The separate Balanced-HallUpdate standalone 1080p host verified Balanced at
+startup, scale 75%, and crossed the gallery. The full 60 s sample includes
+stationary time. Mean 68.5 FPS, low 1% 30.9 FPS, two frames over 50 ms
+(62.1 and 211.7 ms), game thread mean/p95 14.56/17.54 ms, GPU mean 6.17 ms.
+Both teams left spawn but only hall crossings were detected for combat bots
+in this standalone log. Repeat standalone coverage and profile the stalls
+before release. Earlier traversal numbers apply to the previous level only.
+
 ## Origin and scope
 
 Codex working for the project owner. Original 64 by 44 m layout, shapes, colours and tests.

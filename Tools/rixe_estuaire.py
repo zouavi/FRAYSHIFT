@@ -62,7 +62,7 @@ def layout():
     box("Hall_SeaWall", 0, 900, 3300, 80, 670, "salt")
     box("Gallery_Deck", 0, -1850, 1800, 700, 300, "iron")
     box("Gallery_Bridge", 0, -1240, 1200, 520, 300, "iron")
-    box("Gallery_Rail", 0, -995, 1200, 30, 95, "brass", 300)
+    box("Gallery_Rail", 0, -995, 1200, 12, 9, "brass", 386)
     box("Gallery_Bend", 0, -1980, 400, 440, 400, "iron", 300)
     box("Gallery_Canopy", 0, -1850, 3800, 700, 50, "iron", 700)
     box("Hall_Roof", 0, -300, 3900, 2400, 60, "salt", 1100)
@@ -96,6 +96,33 @@ def layout():
         box("Hall_Clerestory", side*1000, 900, 2000, 50, 24, "iron", 920)
     for x in range(-1800, 1801, 600):
         box("Hall_Truss", x, -300, 40, 2400, 85, "iron", 1015)
+    parts.extend(hall_details())
+    return parts
+
+
+def hall_details():
+    # Original Estuaire fittings, using only existing primitives and materials.
+    parts = [
+        part("Gallery_Kick", 0, -995, 1200, 24, 16, "iron", 300),
+        part("Gallery_Mid", 0, -995, 1200, 7, 5, "iron", 347),
+        part("Hall_Sill", 0, 900, 3300, 104, 22, "iron", 651),
+        part("Hall_Louvre", 0, 900, 3300, 120, 11, "iron", 795),
+        part("Turbine_Collar", 0, 0, 435, 435, 38, "iron", 645, mesh=CYLINDER),
+        part("Turbine_Seal", 0, 0, 325, 325, 18, "brass", 683, mesh=CYLINDER),
+    ]
+    for x in range(-590, 591, 236):
+        parts.append(part("Gallery_Post", x, -995, 9, 9, 70, "iron", 316))
+    for side in (-1, 1):
+        parts.extend([
+            part("Hall_Dado", side*822, 856, 1640, 10, 112, "wet", 0),
+            part("Hall_Inlay", side*822, 855, 1640, 12, 7, "brass", 112),
+            part("Hall_PumpCap", side*780, 410, 242, 232, 10, "iron", 120),
+            part("Hall_PumpMotor", side*780, 410, 156, 156, 54, "teal", 130, mesh=CYLINDER),
+            part("Hall_PumpRing", side*780, 410, 166, 166, 9, "brass", 184, mesh=CYLINDER),
+            part("Hall_PumpHub", side*780, 410, 96, 96, 24, "iron", 193, mesh=CYLINDER),
+            part("Hall_PierFoot", side*1150, -240, 284, 354, 114, "wet"),
+            part("Hall_PierTrim", side*1150, -240, 286, 356, 7, "brass", 114),
+        ])
     return parts
 
 
@@ -156,6 +183,47 @@ def add_part(actors, meshes, mats, p, team):
 
 
 
+DECOR = {"Hall_Dado", "Hall_Inlay", "Hall_PierFoot", "Hall_PierTrim"}
+
+
+def add_geometry(actors, meshes, mats, parts, offset=0):
+    for i, p in enumerate(parts, offset):
+        actor = add_part(actors, meshes, mats, p, "")
+        actor.set_actor_label(p["label"] + "_" + str(i))
+        comp = actor.static_mesh_component
+        if p["label"] == "Quay_Stop":
+            comp.set_visibility(False)
+            comp.set_editor_property("cast_shadow", False)
+            comp.set_collision_profile_name("InvisibleWall")
+        elif p["label"] in DECOR or p["label"].startswith(("Lock_", "Atlantic_", "Turbine_Rib", "Quay_Tide", "Quay_Cap")):
+            comp.set_collision_profile_name("NoCollision")
+        else:
+            comp.set_collision_profile_name("BlockAll")
+
+
+def preview_hall():
+    """Upgrade the original level in memory only, before running PIE."""
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    if world.get_path_name().split(".")[0] != MAP_PATH:
+        raise RuntimeError("Open Estuaire first")
+    actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    existing = actors.get_all_level_actors()
+    rails = [a for a in existing if a.get_actor_label().startswith("Gallery_Rail_")]
+    if len(rails) != 1 or any(a.get_actor_label().startswith("Gallery_Kick_") for a in existing):
+        raise RuntimeError("Expected the original Estuaire gallery")
+    meshes = {CUBE: load(CUBE), CYLINDER: load(CYLINDER)}
+    mats = {}
+    for key in PALETTE:
+        name = "MI_Estuaire_" + key.capitalize()
+        mats[key] = load(MAT_DIR + "/" + name + "." + name)
+    rail = next(p for p in layout() if p["label"] == "Gallery_Rail")
+    rails[0].set_actor_scale3d(unreal.Vector(rail["sx"]/100, rail["sy"]/100, rail["sz"]/100))
+    rails[0].set_actor_location(unreal.Vector(rail["x"], rail["y"], rail["z"]+rail["sz"]/2), False, True)
+    details = hall_details()
+    add_geometry(actors, meshes, mats, details, len(layout()) - len(details))
+    unreal.log("Estuaire hall preview ready")
+
+
 def build():
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -164,18 +232,7 @@ def build():
     mats = make_materials()
     meshes = {CUBE: load(CUBE), CYLINDER: load(CYLINDER)}
     parts = layout()
-    for i, p in enumerate(parts):
-        actor = add_part(actors, meshes, mats, p, "")
-        actor.set_actor_label(p["label"] + "_" + str(i))
-        comp = actor.static_mesh_component
-        if p["label"] == "Quay_Stop":
-            comp.set_visibility(False)
-            comp.set_editor_property("cast_shadow", False)
-            comp.set_collision_profile_name("InvisibleWall")
-        elif p["label"].startswith(("Lock_", "Atlantic_", "Turbine_Rib", "Quay_Tide", "Quay_Cap")):
-            comp.set_collision_profile_name("NoCollision")
-        else:
-            comp.set_collision_profile_name("BlockAll")
+    add_geometry(actors, meshes, mats, parts)
     for i, (team, x, y, yaw) in enumerate(SPAWNS):
         start = spawn(actors, unreal.PlayerStart, unreal.Vector(x, y, 100), unreal.Rotator(0, 0, yaw))
         start.set_editor_property("tags", [team])
@@ -243,6 +300,8 @@ def _tick(delta):
         unreal.unregister_slate_post_tick_callback(_state["handle"])
 
 
-if unreal is not None:
+if unreal is not None and globals().get("PREVIEW_HALL"):
+    preview_hall()
+elif unreal is not None:
     build()
     _state["handle"] = unreal.register_slate_post_tick_callback(_tick)

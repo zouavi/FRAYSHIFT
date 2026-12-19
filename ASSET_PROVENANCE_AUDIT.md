@@ -1,5 +1,14 @@
 # RIXE — audit de provenance et comparaison des assets Unreal
 
+## Estuaire hall revision (local only)
+
+The new level blob `6251f579914a03d41a2bc2940afc7d119e74abdd` replaces the reviewed level below.
+The seven material instances are unchanged. The open guard, pump assemblies, wall
+trim, clerestory and turbine fittings use the same Engine primitives and existing
+materials. Codex authored these changes in Tools/rixe_estuaire.py for the project
+owner. No external files were imported. Hold the level for renewed clearance
+before publication. The 17 December counts below describe the previous revision.
+
 ## Estuaire review, 17 December 2026
 
 The owner confirmed rights and approved publication of the original level and its seven material

@@ -80,7 +80,9 @@ def finish():
 def tick(delta):
     global ready, last_sample
     elapsed = time.monotonic() - started
-    if elapsed > 150 or (ready and elapsed > 55 and not active and not pending):
+    # Route choice in combat varies. Keep sampling until all three have been
+    # observed, without extending the 17 s deadline for individual probes.
+    if elapsed > 150 or (ready and elapsed > 55 and not active and not pending and len(routes) == 3):
         finish()
         return
     if elapsed-last_sample < 0.2:

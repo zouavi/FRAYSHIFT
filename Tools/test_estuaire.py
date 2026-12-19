@@ -58,6 +58,23 @@ class Estuaire(unittest.TestCase):
                 ):
                     self.traverse([(x,y,0)] + [(side*a,b,c) for a,b,c in route])
 
+    def test_gallery_guard_and_through_route(self):
+        # Both ramps and the narrow passage between the bend and the screen.
+        self.traverse([(-2100,-1610,0), (-1800,-1610,0), (-900,-1610,300),
+                       (900,-1610,300), (1800,-1610,0), (2100,-1610,0)])
+        rail = next(p for p in PARTS if p["label"] == "Gallery_Rail")
+        guard = level.part("Original", 0, -995, 1200, 30, 95, "brass", 300)
+        self.assertEqual(rail["z"] + rail["sz"], 395)
+        self.assertLess(rail["sz"], 12)
+        for p in [rail, *level.hall_details()]:
+            self.assertIn(p["mat"], level.PALETTE)
+            self.assertIn(p["mesh"], (level.CUBE, level.CYLINDER))
+            if p["label"].startswith("Gallery_"):
+                for axis in ("x", "y"):
+                    self.assertLessEqual(2*abs(p[axis]-guard[axis])+p["s"+axis], guard["s"+axis])
+                self.assertGreaterEqual(p["z"], guard["z"])
+                self.assertLessEqual(p["z"]+p["sz"], guard["z"]+guard["sz"])
+
     def test_idle_bot_is_not_a_crossing(self):
         def point(x, y, z):
             return ("Lvl_RixeEstuaire:PersistentLevel.BP_ShooterNPC_C_1.CollisionCylinder."
