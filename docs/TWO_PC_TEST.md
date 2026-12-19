@@ -90,4 +90,20 @@ For each run, record in `SUIVI_PHASES_RIXE.md`:
 - from the `NetStats` lines: typical and worst `rtt_ms`, `jitter_ms`, `in_loss_pct`, `out_loss_pct` (write “not captured” if absent, never zero);
 - defects and limits.
 
+### Short result form
+
+Duplicate this block for each topology. Use `not run` for steps you didn't try; do not copy the existing Arena result into a new Dépôt run. The old direct-IP test and option **1** (Dépôt, private code, same box) are different.
+
+```text
+Date / build and configuration / map:
+Host and client hardware / topology:
+Private-code join:
+Match finished / automatic restart:
+Client rejoined after leaving:
+Admission without code / with revoked code:
+Network interruption / host shutdown:
+RTT / jitter / loss (write “not captured” if absent):
+Failure and last successful step, if any:
+```
+
 Record which map was used. Keep the existing Arena direct-IP result attached to test.9; verify only the missing cases first. Repeat instead if the candidate build or configuration changes. Do not treat loopback or Windows Sandbox evidence as a pass on two physical PCs. A passed test A does not prove Internet play. Neither test covers 12 players, IPv6, a dedicated server or the Shipping configuration.
