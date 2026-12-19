@@ -19,3 +19,15 @@ updates:
       github-actions:
         patterns:
           - "actions/*"
+
+  - package-ecosystem: cargo
+    directories:
+      - "/Tools/RixeBugReport"
+      - "/Tools/RixeIntegrity"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      rust-tooling:
+        patterns:
+          - "*"
