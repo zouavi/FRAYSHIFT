@@ -6,12 +6,12 @@ Estuaire map. Wait for "Estuaire saved". The full editor must remain open for th
 Use the existing game mode via `UnrealEditor fps.uproject /Game/Rixe/Maps/Lvl_RixeEstuaire?listen -game`
 with a fresh private -UserDir, never a player's real profile. PIE retains editor scalability.
 
-## Hall revision (local, following 02f9530)
+## Hall revision (01ba5eb)
 
 The original solid guard is now an open rail with the same 95 cm height. Physical
 bars, posts and kick plate replace the solid collision. Pump motors, turbine
 collar, wall trim and a louvre use existing primitives and materials. The new
-level hash awaits review. The previous eight-file clearance below is historical.
+level hash received owner approval on 20 December 2026. The previous eight-file clearance below is historical.
 
 The first live edit without a navigation rebuild stalled all probes. After
 replacing the temporary invisible guard with physical bars and rebuilding paths,
@@ -34,8 +34,11 @@ startup, scale 75%, and crossed the gallery. The full 60 s sample includes
 stationary time. Mean 68.5 FPS, low 1% 30.9 FPS, two frames over 50 ms
 (62.1 and 211.7 ms), game thread mean/p95 14.56/17.54 ms, GPU mean 6.17 ms.
 Both teams left spawn but only hall crossings were detected for combat bots
-in this standalone log. Repeat standalone coverage and profile the stalls
-before release. Earlier traversal numbers apply to the previous level only.
+in this standalone log. A separate 150 s standalone check on 01ba5eb
+(Saved/Review01ba5eb/Balanced/game.log) loaded saved Balanced at 1080p.
+Tools/check_estuaire_bots.py confirmed both teams exited and distinct bot
+IDs reached the hall (89), quay (3) and gallery (5) over successive lives.
+This was a coverage check only. Profile the stalls before release. Earlier traversal numbers apply to the previous level only.
 
 ## Origin and scope
 
