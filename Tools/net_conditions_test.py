@@ -276,8 +276,18 @@ def main() -> int:
     st_a = stats(a_log, "client", 0, marks.get("a_before_freeze"))
     st_b = stats(b_log, "client", 0, marks.get("b_before_host"))
     st_a2 = stats(a2_log, "client", 0, marks.get("a2_before_host"))
-    emu = count(a_log, r"Applying EmulationProfile|PktLag set to|PktLoss set to")
-    print(f"host={'remote ' + args.host_addr if remote else 'local'} profile_A={args.profile} emulation_lines_A={emu}")
+    emu_a = emu_a2 = 0
+    if args.profile != "none":
+        # A profile-selection marker is evidence the engine saw the request, not
+        # proof of the latency or packet loss actually delivered (see NetStats).
+        marker = rf"(?i:\bApplying EmulationProfile\s+{re.escape(args.profile)}\b)"
+        emu_a = count(a_log, marker)
+        emu_a2 = count(a2_log, marker)
+        for role, markers in (("A", emu_a), ("A2", emu_a2)):
+            if not markers:
+                steps.append(f"client {role} has no log evidence of requested packet emulation ({args.profile})")
+    print(f"host={'remote ' + args.host_addr if remote else 'local'} profile_A={args.profile} "
+          f"emulation_lines_A={emu_a} emulation_lines_A2={emu_a2}")
     print(f"clientA ({args.profile}) {st_a}")
     print(f"clientB (none)  {st_b}")
     print(f"clientA2 reconnect ({args.profile}) {st_a2}")
