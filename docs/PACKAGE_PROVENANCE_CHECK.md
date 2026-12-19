@@ -2,20 +2,45 @@
 
 `Tools/validate_project.py` checks the source inventory and hashes. The release script's UnrealPak check looks for private files and EOS components; it does not compare the cooked project content with the redistribution manifest. The following diagnostic is read-only and does not change licence decisions or publish a build.
 
-Start with the exact source SHA and its manifest. On a private build, capture the complete UnrealPak `-List` output for each `.pak` and check its exit code. For example, on Windows:
+Start in the repository checkout for the exact source SHA of the candidate. Replace the three placeholders below. Use the SHA-256 from the candidate's trusted build record, not from the copy you are checking. This PowerShell example checks the ZIP before extraction, inventories every `.pak` from a new extraction of that ZIP, and passes each exact ZIP-relative path to the auditor. Allow space for the extracted build.
 
 ```powershell
-& "$Engine\Engine\Binaries\Win64\UnrealPak.exe" "$Stage\fps\Content\Paks\fps-Windows.pak" -List > pak-list.txt
-if ($LASTEXITCODE -ne 0) { throw "UnrealPak inventory failed" }
-python Tools/release/audit_pak_provenance.py --manifest ASSET_PROVENANCE_MANIFEST.json --archive candidate.zip --archive-pak-list "fps/Content/Paks/fps-Windows.pak" pak-list.txt
+$ErrorActionPreference = 'Stop'
+$Zip = (Get-Item -LiteralPath 'D:\FRAYSHIFT\candidate.zip').FullName
+$ExpectedSha = 'EXPECTED_64_HEX_DIGITS'
+$PakTool = 'C:\UE_5.8\Engine\Binaries\Win64\UnrealPak.exe'
+if (-not (Test-Path -LiteralPath $PakTool -PathType Leaf)) { throw 'UnrealPak not found' }
+python Tools/release/check_windows_zip.py $Zip --sha256 $ExpectedSha
+if ($LASTEXITCODE -ne 0) { throw 'ZIP preflight failed; do not extract' }
+
+$Work = Join-Path (Split-Path -Parent $Zip) ('provenance-' + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $Work
+$Extracted = Join-Path $Work 'extracted'
+Expand-Archive -LiteralPath $Zip -DestinationPath $Extracted
+$Paks = @(Get-ChildItem -LiteralPath $Extracted -Recurse -File -Force -Filter '*.pak' | Sort-Object FullName)
+if ($Paks.Count -eq 0) { throw 'No .pak files; keep the candidate private' }
+$AuditArgs = @('--manifest', 'ASSET_PROVENANCE_MANIFEST.json', '--archive', $Zip)
+for ($i = 0; $i -lt $Paks.Count; $i++) {
+    $Pak = $Paks[$i]
+    $Member = $Pak.FullName.Substring($Extracted.Length + 1).Replace('\', '/')
+    $Listing = Join-Path $Work ('pak-{0:D3}.txt' -f ($i + 1))
+    & $PakTool $Pak.FullName -List | Out-File -LiteralPath $Listing -Encoding utf8
+    if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $Listing).Length -eq 0) {
+        throw 'UnrealPak listing failed; keep the candidate private'
+    }
+    $AuditArgs += @('--archive-pak-list', $Member, $Listing)
+}
+$Report = Join-Path $Work 'provenance.json'
+python Tools/release/audit_pak_provenance.py @AuditArgs | Out-File -LiteralPath $Report -Encoding utf8
+$AuditExit = $LASTEXITCODE
+if ((Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash -ne $ExpectedSha) {
+    throw 'ZIP changed; discard this report and repeat on the new candidate'
+}
+Write-Host "Audit exit: $AuditExit; local report: $Report"
 ```
 
-Repeat `--archive-pak-list "exact/path/inside/ZIP.pak" listing.txt` for every `.pak`
-shown in the ZIP inventory. The paths in the example must match the candidate ZIP. The
-auditor checks that each member has its own supplied listing; it cannot prove the
-listing was produced from that member. Generate the listings from the exact candidate
-and preserve their association. Plain `--pak-list` is still useful for standalone
-diagnostics and positive findings, but cannot satisfy ZIP coverage. Read the report:
+Read the result below. Keep the report and its archive SHA-256 together and private. Plain `--pak-list` is still useful for standalone diagnostics and positive findings, but cannot satisfy ZIP coverage.
+
 
 - **0:** The supplied lists contain recognizable project assets and no blocked or unlisted packages were found there. It is not approval to distribute. Check plugins, other files, notices and the accuracy and completeness of the listings independently.
 - **1:** A package marked `BLOCKED_PENDING_VERIFICATION` appeared in the supplied lists, or a required notice is missing from the inspected ZIP. Keep the candidate private and ask the owner to resolve it. Do not edit the manifest to suppress the result.
