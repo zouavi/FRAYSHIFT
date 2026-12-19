@@ -215,4 +215,77 @@ bool FRixeGunGameRejoinTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameRenameTest, "RIXE.GunGame.Rename",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeGunGameRenameTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeGunGameTest;
+	FRixeGunGameMatch Match = Make({ TEXT("amy"), TEXT("bob") });
+	Climb(Match, TEXT("amy"), TEXT("bob"), 1, 1);
+	Match.Rename(TEXT("amy"), TEXT("zoe"));
+	TestEqual(TEXT("step kept under the new name"), Step(Match, TEXT("zoe")), 1);
+	TestNull(TEXT("no ghost under the old name"), Match.Find(TEXT("amy")));
+	TestEqual(TEXT("still two players"), Match.GetStandings().Num(), 2);
+
+	Match.Rename(TEXT("zoe"), TEXT("ZOE"));
+	TestEqual(TEXT("a change of case keeps the step"), Step(Match, TEXT("ZOE")), 1);
+	TestTrue(TEXT("the standings show the new case"), Match.GetStandings()[0].Player.Equals(TEXT("ZOE"), ESearchCase::CaseSensitive));
+
+	// Coming back: first seen as "Player", then under the name they left with.
+	Match.Leave(TEXT("ZOE"));
+	Match.Join(TEXT("Player"));
+	Match.Rename(TEXT("Player"), TEXT("ZOE"));
+	TestEqual(TEXT("rejoin under the old name: step back"), Step(Match, TEXT("ZOE")), 1);
+	TestTrue(TEXT("rejoin: connected"), Match.Find(TEXT("ZOE"))->bConnected);
+
+	// Someone already on the ladder takes the name of a player who left: own progress only.
+	Match.Leave(TEXT("ZOE"));
+	Climb(Match, TEXT("bob"), TEXT("ZOE"), 2, 5);
+	Match.Rename(TEXT("bob"), TEXT("ZOE"));
+	TestEqual(TEXT("own progress kept"), Step(Match, TEXT("ZOE")), 2);
+
+	Match.Join(TEXT("cat"));
+	Climb(Match, TEXT("ZOE"), TEXT("cat"), 1, 9);
+	Match.Rename(TEXT("ZOE"), TEXT("bob"));
+	TestTrue(TEXT("the winner keeps the win"), Match.GetWinners() == TArray<FString>{ TEXT("bob") });
+
+	const int32 Before = Match.GetStandings().Num();
+	Match.Rename(TEXT("nobody"), TEXT("dan"));
+	TestEqual(TEXT("an unknown player is not added"), Match.GetStandings().Num(), Before);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameStandingsTest, "RIXE.GunGame.Standings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeGunGameStandingsTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeGunGameTest;
+	FRixeGunGameMatch Match = Make({ TEXT("Dee"), TEXT("Cy"), TEXT("Bo"), TEXT("Ana") });
+	Climb(Match, TEXT("Bo"), TEXT("Cy"), 1, 1);
+	Climb(Match, TEXT("Ana"), TEXT("Cy"), 1, 2);
+	Match.ReportDeath(TEXT("Cy"), TEXT("Dee"), EDeath::Melee, NAME_None, 3);	// an elimination, no step
+	Match.Leave(TEXT("Cy"));
+
+	TArray<FRixeGunGameStanding> Rows = Match.GetStandings();
+	if (!TestEqual(TEXT("one row per player"), Rows.Num(), 4))
+	{
+		return false;
+	}
+	TestTrue(TEXT("step, then eliminations, then name"),
+		Rows[0].Player == TEXT("Ana") && Rows[1].Player == TEXT("Bo") && Rows[2].Player == TEXT("Dee") && Rows[3].Player == TEXT("Cy"));
+	TestEqual(TEXT("steps count from 1"), Rows[0].Step, 2);
+	TestTrue(TEXT("weapon of the step"), Rows[0].Weapon == FName(TEXT("B")));
+	TestEqual(TEXT("eliminations"), Rows[2].Eliminations, 1);
+	TestFalse(TEXT("a player who left stays listed, disconnected"), Rows[3].bConnected);
+	TestTrue(TEXT("the others are connected"), Rows[0].bConnected && Rows[1].bConnected && Rows[2].bConnected);
+
+	Climb(Match, TEXT("Bo"), TEXT("Dee"), 2, 10);	// B, then the winning kill with C
+	Rows = Match.GetStandings();
+	TestTrue(TEXT("match won"), Match.IsOver() && Match.GetWinners().Num() == 1);
+	TestTrue(TEXT("the winner comes first"), Rows.Num() == 4 && Rows[0].Player == TEXT("Bo") && Rows[0].Step == 3 && Rows[0].Weapon == FName(TEXT("C")));
+	return true;
+}
+
 #endif

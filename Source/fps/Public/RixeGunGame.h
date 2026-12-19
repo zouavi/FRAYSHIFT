@@ -1,5 +1,5 @@
 // RIXE Gun Game rules (spec 52, DECISIONS_GUN_GAME_2026-12-15.md): free-for-all weapon ladder.
-// Rules only: no world, no network, no weapon handling. Not used by any game mode yet (issue #262).
+// Rules only: no world, no network, no weapon handling. Driven by URixeGunGameDirector on a ?GunGame server (issue #262).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -36,6 +36,30 @@ struct FRixeGunGamePlayer
 	bool bConnected = true;
 };
 
+/** One row of the Gun Game standings, as the server publishes them to every player (ARixeGameState::GunGameStandings). */
+USTRUCT(BlueprintType)
+struct FPS_API FRixeGunGameStanding
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	FString Player;
+
+	/** Ladder step, 1 = first weapon. */
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	int32 Step = 1;
+
+	/** Weapon of that step (ladder name, such as "SMG"). */
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	FName Weapon;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	int32 Eliminations = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RIXE|Gun Game")
+	bool bConnected = true;
+};
+
 /**
  * Server-side state of one Gun Game match. The caller reports deaths one at a time, in the server's event order.
  * Player keys are chosen by the caller; the same player must get the same key when they rejoin.
@@ -52,6 +76,12 @@ public:
 
 	/** The player keeps their step, but cannot win on time while away. */
 	void Leave(const FString& Player);
+
+	/**
+	 * A connected player changes name and keeps their step. When the new name belongs to a player who left, and the one
+	 * renamed has done nothing yet, they are that player coming back (a client joins as "Player", then gets its name).
+	 */
+	void Rename(const FString& OldName, const FString& NewName);
 
 	/**
 	 * Weapon is the weapon that killed (ignored for Melee and Suicide), Tick the server frame number.
@@ -80,6 +110,9 @@ public:
 	FName NextWeapon(const FString& Player) const { return WeaponAt(Player, 1); }
 
 	int32 NumSteps() const { return Sequence.Num(); }
+
+	/** Every player, also those away: the winners first, then the highest step, the most eliminations, the name. */
+	TArray<FRixeGunGameStanding> GetStandings() const;
 
 private:
 	FName WeaponAt(const FString& Player, int32 Offset) const;

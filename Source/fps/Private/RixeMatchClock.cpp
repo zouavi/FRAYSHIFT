@@ -1,5 +1,6 @@
 // RIXE team deathmatch standard (owner decision of 3 Dec 2026): first to 100, or the higher score after 10 minutes.
 #include "RixeMatchClock.h"
+#include "RixeGunGameDirector.h"
 #include "RixePresentation.h"
 #include "RixeReflect.h"
 #include "Brushes/SlateColorBrush.h"
@@ -45,6 +46,8 @@ namespace RixeMatchClockNames
 	static const FName ScoreLimit(TEXT("ScoreLimit"));
 	static const FName MatchOver(TEXT("bMatchOver"));
 	static const FName RestartMatch(TEXT("RestartMatch"));
+	// Gun Game is free-for-all: the rules' team score limit must never end it (spec 52).
+	constexpr int32 GunGameScoreLimit = 1000000;
 }
 
 void ARixeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -52,6 +55,9 @@ void ARixeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARixeGameState, MatchEndTime);
 	DOREPLIFETIME(ARixeGameState, MatchScoreLimit);
+	DOREPLIFETIME(ARixeGameState, bGunGame);
+	DOREPLIFETIME(ARixeGameState, GunGameStandings);
+	DOREPLIFETIME(ARixeGameState, GunGameWinners);
 }
 
 int32 ARixeGameState::GetRemainingSeconds() const
@@ -108,11 +114,20 @@ void ARixeGameState::ServerTick()
 
 void ARixeGameState::OnTimeUp()
 {
-	// A score-limit victory may already have ended the match.
-	if (!bTimeUp && GetWinningTeam() == 0)
+	// A score-limit victory or a Gun Game winning kill may already have ended the match.
+	if (bTimeUp || GetWinningTeam() != 0)
 	{
-		EndOnTime();
+		return;
 	}
+	// Gun Game is free-for-all: the winner comes from the weapon ladder, not from the team scores.
+	URixeGunGameDirector* Director = GetWorld()->GetSubsystem<URixeGunGameDirector>();
+	if (Director && Director->IsActive())
+	{
+		bTimeUp = true;
+		Director->HandleTimeUp();
+		return;
+	}
+	EndOnTime();
 }
 
 bool ARixeGameState::PlayersReady() const
@@ -159,13 +174,21 @@ bool ARixeGameState::ApplyRules()
 	}
 	Rules = Found;
 	const FIntProperty* LimitProp = FindFProperty<FIntProperty>(Found->GetClass(), RixeMatchClockNames::ScoreLimit);
-	const int32 Limit = URixeMatchLibrary::ResolveScoreLimit(LimitProp->GetPropertyValue_InContainer(Found));
+	const int32 Limit = bGunGame ? RixeMatchClockNames::GunGameScoreLimit
+		: URixeMatchLibrary::ResolveScoreLimit(LimitProp->GetPropertyValue_InContainer(Found));
 	LimitProp->SetPropertyValue_InContainer(Found, Limit);
 	const double Seconds = URixeMatchLibrary::ResolveTimeLimit(MatchTimeLimit);
-	MatchScoreLimit = Limit;
+	MatchScoreLimit = bGunGame ? 0 : Limit;	// 0 hides the team objective
 	RulesAppliedAt = GetWorld()->GetTimeSeconds();
 	ForceNetUpdate();
-	UE_LOG(LogRixeMatch, Log, TEXT("Match rules: first team to %d, time limit %d s."), Limit, FMath::RoundToInt32(Seconds));
+	if (bGunGame)
+	{
+		UE_LOG(LogRixeMatch, Log, TEXT("Match rules: Gun Game (free-for-all, no team score limit), time limit %d s."), FMath::RoundToInt32(Seconds));
+	}
+	else
+	{
+		UE_LOG(LogRixeMatch, Log, TEXT("Match rules: first team to %d, time limit %d s."), Limit, FMath::RoundToInt32(Seconds));
+	}
 	// Read by the game mode when the match rules restart the match.
 	if (AGameModeBase* Mode = GetWorld()->GetAuthGameMode())
 	{
@@ -176,19 +199,18 @@ bool ARixeGameState::ApplyRules()
 	return true;
 }
 
-void ARixeGameState::EndOnTime()
+bool ARixeGameState::EndMatch(int32 Result)
 {
-	bTimeUp = true;
-	bool bRed = false, bBlue = false;
-	const int32 Red = ReadInt(this, RixeMatchClockNames::RedScore, bRed);
-	const int32 Blue = ReadInt(this, RixeMatchClockNames::BlueScore, bBlue);
-	FIntProperty* WinProp = FindFProperty<FIntProperty>(GetClass(), RixeMatchClockNames::WinningTeam);
-	if (!bRed || !bBlue || !WinProp)
+	if (!HasAuthority() || Result == 0 || GetWinningTeam() != 0)
 	{
-		UE_LOG(LogRixeMatch, Error, TEXT("Match time up but the game state has no RedScore/BlueScore/WinningTeam: match not ended."));
-		return;
+		return false;
 	}
-	const int32 Result = URixeMatchLibrary::TimeUpResult(Red, Blue);
+	FIntProperty* WinProp = FindFProperty<FIntProperty>(GetClass(), RixeMatchClockNames::WinningTeam);
+	if (!WinProp)
+	{
+		UE_LOG(LogRixeMatch, Error, TEXT("Match end: the game state has no WinningTeam, match not ended."));
+		return false;
+	}
 	// Same end state as a score-limit victory: scoring, respawns, actions and the bot director stop on WinningTeam != 0.
 	WinProp->SetPropertyValue_InContainer(this, Result);
 	if (AActor* R = Rules.Get())
@@ -199,18 +221,36 @@ void ARixeGameState::EndOnTime()
 		}
 	}
 	ForceNetUpdate();
-	UE_LOG(LogRixeMatch, Log, TEXT("Match time up: red %d, blue %d, %s."), Red, Blue,
-		Result == 1 ? TEXT("red wins") : (Result == 2 ? TEXT("blue wins") : TEXT("draw")));
-	GetWorldTimerManager().SetTimer(RestartHandle, this, &ARixeGameState::RestartAfterTimeUp, 6.f, false);
+	GetWorldTimerManager().SetTimer(RestartHandle, this, &ARixeGameState::RestartAfterEnd, 6.f, false);
+	return true;
 }
 
-void ARixeGameState::RestartAfterTimeUp()
+void ARixeGameState::EndOnTime()
+{
+	bTimeUp = true;
+	bool bRed = false, bBlue = false;
+	const int32 Red = ReadInt(this, RixeMatchClockNames::RedScore, bRed);
+	const int32 Blue = ReadInt(this, RixeMatchClockNames::BlueScore, bBlue);
+	if (!bRed || !bBlue)
+	{
+		UE_LOG(LogRixeMatch, Error, TEXT("Match time up but the game state has no RedScore/BlueScore: match not ended."));
+		return;
+	}
+	const int32 Result = URixeMatchLibrary::TimeUpResult(Red, Blue);
+	if (EndMatch(Result))
+	{
+		UE_LOG(LogRixeMatch, Log, TEXT("Match time up: red %d, blue %d, %s."), Red, Blue,
+			Result == 1 ? TEXT("red wins") : (Result == 2 ? TEXT("blue wins") : TEXT("draw")));
+	}
+}
+
+void ARixeGameState::RestartAfterEnd()
 {
 	AActor* R = Rules.Get();
 	UFunction* Fn = R ? R->FindFunction(RixeMatchClockNames::RestartMatch) : nullptr;
 	if (!Fn || Fn->ParmsSize != 0)
 	{
-		UE_LOG(LogRixeMatch, Error, TEXT("Match time up: the match rules' RestartMatch is missing, no restart."));
+		UE_LOG(LogRixeMatch, Error, TEXT("Match end: the match rules' RestartMatch is missing, no restart."));
 		return;
 	}
 	R->ProcessEvent(Fn, nullptr);
@@ -260,8 +300,32 @@ FString URixeMatchLibrary::EndBannerText(int32 WinningTeam)
 	case 1: return TEXT("VICTOIRE DE L'ÉQUIPE ROUGE");
 	case 2: return TEXT("VICTOIRE DE L'ÉQUIPE BLEUE");
 	case 3: return TEXT("ÉGALITÉ");
+	case ARixeGameState::FreeForAllWin: return TEXT("FIN DE LA PARTIE");
 	default: return FString();
 	}
+}
+
+FString URixeMatchLibrary::GunGameEndText(const TArray<FString>& Winners)
+{
+	if (Winners.IsEmpty())
+	{
+		return FString();
+	}
+	// The name stays as the player wrote it: upper-casing could make two different names look alike (#172).
+	return Winners.Num() == 1 ? TEXT("VICTOIRE DE ") + Winners[0] : EndBannerText(3);
+}
+
+int32 URixeMatchLibrary::FreeForAllResultFor(const TArray<FString>& Winners, const FString& Player)
+{
+	if (Winners.IsEmpty())
+	{
+		return 3;
+	}
+	if (Player.IsEmpty() || !Winners.Contains(Player))
+	{
+		return 2;
+	}
+	return Winners.Num() == 1 ? 1 : 3;
 }
 
 FString URixeMatchLibrary::FormatClock(int32 Seconds)

@@ -7,12 +7,14 @@
 #include "GameFramework/GameStateBase.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
+#include "RixeGunGame.h"
 #include "RixeMatchClock.generated.h"
 
 /**
  * C++ parent of BP_RixeGameState: the server-run match clock.
  *
- * The score, WinningTeam (0 = running, 1 = red, 2 = blue, 3 = draw) and the chat log stay Blueprint variables of
+ * The score, WinningTeam (0 = running, 1 = red, 2 = blue, 3 = draw, 4 = one player won a free-for-all) and the chat
+ * log stay Blueprint variables of
  * BP_RixeGameState; the score limit, the score-limit victory and the restart stay in BP_RixeMatchRules (placed in
  * the map). When the match starts, the server finds that rules actor, applies the test overrides and publishes the
  * score limit. The time starts once every connected player has loaded the map (20 s at most), then ends the match when the time runs out: the higher score wins, equal scores
@@ -46,6 +48,27 @@ public:
 	/** Server: true once the match time ran out, so the result did not come from an elimination. */
 	bool IsTimeUp() const { return bTimeUp; }
 
+	/** WinningTeam value when one player wins a free-for-all match (Gun Game); GunGameWinners names that player. */
+	static constexpr int32 FreeForAllWin = 4;
+
+	/** True on a Gun Game server (?GunGame): free-for-all, no team score limit (spec 52). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
+	bool bGunGame = false;
+
+	/** Gun Game standings, best first; the server updates them after every counted death and when players come or go. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
+	TArray<FRixeGunGameStanding> GunGameStandings;
+
+	/** Gun Game winners once the match is over: one name, or several for a draw. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
+	TArray<FString> GunGameWinners;
+
+	/**
+	 * Server: ends the running match with a WinningTeam value (1 to 4), sets the rules' bMatchOver and restarts the
+	 * match 6 s later through the rules' RestartMatch. False when the match is already over or the value is 0.
+	 */
+	bool EndMatch(int32 Result);
+
 	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -56,7 +79,7 @@ private:
 	void StartClock();
 	void OnTimeUp();
 	void EndOnTime();
-	void RestartAfterTimeUp();
+	void RestartAfterEnd();
 	int32 ReadInt(const UObject* Obj, FName Name, bool& bFound) const;
 
 	FTimerHandle TickHandle;
@@ -78,6 +101,13 @@ public:
 	/** End-of-match banner for a WinningTeam value (empty while the match runs). */
 	UFUNCTION(BlueprintPure, Category = "RIXE|Match")
 	static FString EndBannerText(int32 WinningTeam);
+
+	/** Gun Game end banner: "VICTOIRE DE <name>" with the name as the player wrote it for one winner, the draw banner for several, empty for none. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Gun Game")
+	static FString GunGameEndText(const TArray<FString>& Winners);
+
+	/** Gun Game end result seen by one player, as a WinningTeam value for team 0: 1 = sole winner, 3 = tied winner or no winner, 2 = lost. */
+	static int32 FreeForAllResultFor(const TArray<FString>& Winners, const FString& Player);
 
 	/** Result when the time runs out: 1 = red wins, 2 = blue wins, 3 = draw (equal scores). */
 	static int32 TimeUpResult(int32 RedScore, int32 BlueScore);

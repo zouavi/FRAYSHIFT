@@ -1,6 +1,7 @@
 // RIXE zero-data profile (decision of 6 December 2026, DECISIONS_ZERO_DATA_2026-12-06.md).
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeSaveFile.h"
+#include "RixeSoundPrefs.h"
 #include "RixeSecureExport.h"
 #include "RixeConnectCode.h"
 #include "RixePrivateCodeSubsystem.h"
@@ -38,17 +39,37 @@ namespace
 	constexpr int32 MaxFriends = 200;
 	constexpr int32 MaxServers = 50;
 	constexpr int32 MaxSectionBytes = 64 * 1024;
+	// Largest legitimate code: eight sections of 64 KB in base64 plus friends and servers is under 1 MB of text.
+	constexpr int32 MaxCodeChars = 2 * 1024 * 1024;
+	// Largest legitimate backup file: that code, encrypted and encoded again.
+	constexpr int64 MaxBackupFileBytes = 4 * 1024 * 1024;
+	// Class path of the Blueprint save of the settings (sensitivity, FOV, volume).
+	const TCHAR* const SettingsSaveClass = TEXT("/Game/Rixe/Blueprints/BP_RixeSaveSettings.BP_RixeSaveSettings_C");
 
 	// File sections of an export code, "@<key>:<bytes>=<base64>". Settings ones travel in encrypted codes only.
 	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages"), TEXT("sons"), TEXT("couleurs") };
 	bool IsSettingsSection(const FString& Key) { return Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs"); }
 
-	// A save game starts with "GVAS"; graphics.json is one JSON object. Text files are cleaned by their own loaders.
-	bool IsUsableSection(const FString& Key, const TArray<uint8>& Bytes)
+	// A save game must be a well-formed save of the class the game loads for that file (the engine creates an object of the class
+	// the header names). graphics.json is one JSON object. Text files are cleaned by their own loaders.
+	// The settings Blueprint class is also accepted when it is the one of the local file, in case the asset is ever renamed.
+	bool IsUsableSection(const FString& Key, const TArray<uint8>& Bytes, const FString& LocalFile = FString())
 	{
 		if (Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs"))
 		{
-			return Bytes.Num() > 4 && FMemory::Memcmp(Bytes.GetData(), "GVAS", 4) == 0;
+			FString Class;
+			if (!RixeSaveFile::ReadSaveClassName(Bytes, Class))
+			{
+				return false;
+			}
+			if (Key == TEXT("viseur")) { return Class == URixeCrosshairSave::StaticClass()->GetPathName(); }
+			if (Key == TEXT("sons")) { return Class == URixeSoundPrefs::StaticClass()->GetPathName(); }
+			if (Key == TEXT("couleurs")) { return Class == URixeColourPrefs::StaticClass()->GetPathName(); }
+			TArray<uint8> Local;
+			FString LocalClass;
+			return Class == SettingsSaveClass
+				|| (!LocalFile.IsEmpty() && IFileManager::Get().FileSize(*LocalFile) <= MaxSectionBytes && FFileHelper::LoadFileToArray(Local, *LocalFile)
+					&& RixeSaveFile::ReadSaveClassName(Local, LocalClass) && LocalClass == Class);
 		}
 		if (Key == TEXT("graphismes"))
 		{
@@ -819,6 +840,11 @@ bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNot
 
 bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSettings, FString& OutNote)
 {
+	if (Code.Len() > MaxCodeChars)
+	{
+		OutNote = TEXT("Code d'import trop long. Rien n'a été changé.");
+		return false;
+	}
 	FString Trimmed = Code;
 	Trimmed.TrimStartAndEndInline();
 	TArray<FString> Parts;
@@ -855,7 +881,7 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 				++Skipped;
 			}
 			else if (FBase64::Decode(Data, Bytes) && Bytes.Num() > 0 && Bytes.Num() <= MaxSectionBytes
-				&& Bytes.Num() == FCString::Atoi(*Size) && IsUsableSection(Key, Bytes))
+				&& Bytes.Num() == FCString::Atoi(*Size) && IsUsableSection(Key, Bytes, ExportFilePath(Key)))
 			{
 				Files.Add(Key, MoveTemp(Bytes));
 			}
@@ -1499,6 +1525,11 @@ URixeLocalProfileSubsystem::FSecureResult URixeLocalProfileSubsystem::ReadBackup
 			return Result;
 		}
 		Path = FPaths::Combine(Folder, Path);
+	}
+	if (IFileManager::Get().FileSize(*Path) > MaxBackupFileBytes)
+	{
+		Result.Note = TEXT("Fichier de sauvegarde trop gros : ce n'est pas une sauvegarde RIXE. Rien n'a été changé.");
+		return Result;
 	}
 	FString Code;
 	if (!FFileHelper::LoadFileToString(Code, *Path))

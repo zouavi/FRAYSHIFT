@@ -237,6 +237,14 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 	State.bDead = true;
 	bDecidingDeathCounted = Winner != 0;
 
+	FRixeDeathEvent Death;
+	Death.Victim = Victim;
+	Death.VictimPS = VictimPS;
+	Death.KillerPS = bAttackerIsVictim ? nullptr : AttackerPS;
+	Death.KillerPawn = bAttackerIsVictim ? nullptr : AttackerPawn;
+	Death.DamageCauser = DamageCauser;
+	OnDeath.Broadcast(Death);
+
 	const bool bRecentEnemy = State.LastEnemy.IsValid() && Now - State.LastEnemyTime <= FRixeKillCredit::LastEnemyWindow;
 	const FRixeKillCredit::EOutcome Outcome = FRixeKillCredit::Decide(VictimTeam, AttackerTeam, bAttackerIsVictim, bRecentEnemy);
 	switch (Outcome)
@@ -327,14 +335,19 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	}
 
 	TArray<FRixeScoreRow> Teams[2];
-	URixeScoreboardSubsystem::GatherRows(World, PC, 0, Teams[0]);
-	URixeScoreboardSubsystem::GatherRows(World, PC, 1, Teams[1]);
+	// Free-for-all: every player has their own team, so one panel lists everyone.
+	const bool bFreeForAll = GS->bGunGame;
+	const int32 NumPanels = bFreeForAll ? 1 : 2;
+	for (int32 T = 0; T < NumPanels; ++T)
+	{
+		URixeScoreboardSubsystem::GatherRows(World, PC, bFreeForAll ? URixeScoreboardSubsystem::AllTeams : T, Teams[T]);
+	}
 
-	// Layout, in the widget's DPI-scaled units: two team panels side by side, under the HUD's score box and the clock.
+	// Layout, in the widget's DPI-scaled units: the panels side by side, under the HUD's score box and the clock.
 	const FVector2f Screen = AllottedGeometry.GetLocalSize();
 	const float Gap = 16.f;
 	const float PanelW = FMath::Min(440.f, (Screen.X - 3.f * Gap) * 0.5f);
-	const float Left0 = Screen.X * 0.5f - PanelW - Gap * 0.5f;
+	const float Left0 = (Screen.X - NumPanels * PanelW - (NumPanels - 1) * Gap) * 0.5f;
 	const float Top = FMath::Max(170.f, Screen.Y * 0.2f);
 	const float HeaderH = 44.f, ColumnsH = 24.f, RowH = 26.f;
 	constexpr int32 MaxRows = 10;
@@ -355,16 +368,17 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	static const TCHAR* const TeamNames[2] = { TEXT("ROUGE"), TEXT("BLEUE") };
 	static const TCHAR* const ScoreVars[2] = { TEXT("RedScore"), TEXT("BlueScore") };
 	const FLinearColor TeamColors[2] = { FLinearColor(0.85f, 0.18f, 0.16f), FLinearColor(0.2f, 0.5f, 1.f) };
-	for (int32 T = 0; T < 2; ++T)
+	for (int32 T = 0; T < NumPanels; ++T)
 	{
+		const FLinearColor PanelColour = bFreeForAll ? RixePresentation::Signal : RixeColours::InterfaceColour(this, T, TeamColors[T]);
 		const float X = Left0 + T * (PanelW + Gap);
 		Box(OutDrawElements, L, AllottedGeometry, X, Top, PanelW, PanelH, RixePresentation::Ink);
 		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, HeaderH,
-			RixeColours::InterfaceColour(this, T, TeamColors[T]) * FLinearColor(0.36f, 0.36f, 0.36f, 1.f));
-		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, 3.f, RixeColours::InterfaceColour(this, T, TeamColors[T]));
-		Text(OutDrawElements, L + 2, AllottedGeometry, FString::Printf(TEXT("ÉQUIPE %s"), TeamNames[T]), HeaderFont, X + 14.f, Top + 9.f,
-			EAlign::Left, FLinearColor::White);
-		const int32 Score = RixeScore::ReadGameStateInt(GS, ScoreVars[T]);
+			PanelColour * FLinearColor(0.36f, 0.36f, 0.36f, 1.f));
+		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, 3.f, PanelColour);
+		Text(OutDrawElements, L + 2, AllottedGeometry, bFreeForAll ? FString(TEXT("CHACUN POUR SOI")) : FString::Printf(TEXT("ÉQUIPE %s"), TeamNames[T]),
+			HeaderFont, X + 14.f, Top + 9.f, EAlign::Left, FLinearColor::White);
+		const int32 Score = bFreeForAll ? -1 : RixeScore::ReadGameStateInt(GS, ScoreVars[T]);
 		if (Score >= 0)
 		{
 			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Score), HeaderFont, X + PanelW - 14.f, Top + 9.f,
@@ -422,7 +436,7 @@ void URixeScoreboardSubsystem::GatherRows(const UWorld* World, const APlayerCont
 	for (const APlayerState* PS : GS->PlayerArray)
 	{
 		const ARixePlayerState* RPS = Cast<ARixePlayerState>(PS);
-		if (!RPS || RPS->IsInactive() || RPS->RixeTeam != Team)
+		if (!RPS || RPS->IsInactive() || (Team != AllTeams && RPS->RixeTeam != Team))
 		{
 			continue;
 		}
@@ -471,13 +485,15 @@ bool URixeScoreboardSubsystem::LogTick(float DeltaTime)
 	const AGameStateBase* GS = World->GetGameState();
 	FString Line = FString::Printf(TEXT("Scoreboard (%s, red %d, blue %d):"), World->GetNetMode() == NM_Client ? TEXT("client") : TEXT("host"),
 		RixeScore::ReadGameStateInt(GS, TEXT("RedScore")), RixeScore::ReadGameStateInt(GS, TEXT("BlueScore")));
-	for (int32 T = 0; T < 2; ++T)
+	const ARixeGameState* RGS = Cast<ARixeGameState>(GS);
+	const bool bFreeForAll = RGS && RGS->bGunGame;
+	for (int32 T = 0; T < (bFreeForAll ? 1 : 2); ++T)
 	{
 		TArray<FRixeScoreRow> Rows;
-		GatherRows(World, PC, T, Rows);
+		GatherRows(World, PC, bFreeForAll ? AllTeams : T, Rows);
 		for (const FRixeScoreRow& Row : Rows)
 		{
-			Line += FString::Printf(TEXT(" [%s %s K%d D%d%s]"), T == 0 ? TEXT("R") : TEXT("B"), *Row.Name, Row.Kills, Row.Deaths, Row.bLocal ? TEXT(" local") : TEXT(""));
+			Line += FString::Printf(TEXT(" [%s %s K%d D%d%s]"), bFreeForAll ? TEXT("F") : (T == 0 ? TEXT("R") : TEXT("B")), *Row.Name, Row.Kills, Row.Deaths, Row.bLocal ? TEXT(" local") : TEXT(""));
 		}
 	}
 	UE_LOG(LogRixeScore, Log, TEXT("%s"), *Line);

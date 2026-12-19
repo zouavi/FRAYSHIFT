@@ -3169,3 +3169,97 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `Tools/net_moderation_test.py` re-run as a regression check of `Remove`: PASSED (kick, ban, moderator kick, ban kept after restart).
 
 **Not verified:** the same seat used by two live connections at once is covered by the unit test only (no network test with two clients on one seat); one PC on loopback, no second machine or Internet test; Shipping build not re-packaged; findings 3 to 11 of section 172 are untouched.
+
+## 175. Phase 6 — save import hardening: findings 7 and 9 of section 172 (18 December 2026)
+
+**Change (code only):** imported profile data is now checked before it touches disk.
+- Finding 7 (imported `.sav` only checked for the `GVAS` tag): `RixeSaveFile::ReadSaveClassName` parses the save header with bounds checks and no object creation. `IsUsableSection` accepts a section only if the class named in the header is the expected one (`URixeCrosshairSave`, `URixeSoundPrefs`, `URixeColourPrefs`; for `reglages`, `BP_RixeSaveSettings_C` or the class of the existing local file). Otherwise the section is ignored with a note and nothing is written. This stops `LoadGameFromMemory` from instantiating an arbitrary class named by an imported file.
+- Finding 9 (no size limit): pasted import codes over 2 M characters, encrypted codes over 3 M characters and backup files over 4 MB are refused before parsing, with "Rien n'a été changé."
+
+**Evidence** (code `3a2eeb6` + this change, UE 5.8.4, one PC, HDD):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 63/63. `RIXE.LocalProfile.CompleteExport` now plants real save bytes and adds a wrong-class case (crosshair bytes in `RixeSounds.sav` are ignored, the rest restored). New `RIXE.LocalProfile.SaveHeaderAndSizeLimits` covers the header reader (real save, truncations, mutation fuzz, text and empty input) and the two size limits.
+- `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load (first run, same product code; the re-run after test-only fixes used `-SkipBlueprints`).
+
+**Not verified:** the `reglages` class path relies on `BP_RixeSaveSettings_C` or the local file's class; imports from older engine versions untested; no packaged build, no second machine; findings 3 to 6, 8, 10 and 11 of section 172 are untouched.
+
+## 176. Phase 6 — Gun Game match end and standings (#262) (18 December 2026)
+
+**Change (code only, still behind `?GunGame`):**
+- The Gun Game director ends the match once the tick of the winning kill is over (another last-weapon kill in the same tick makes a draw), and at time up on the standings (best step, then most eliminations) after refreshing presence, so a player who has left cannot win on time.
+- `ARixeGameState::EndMatch(Result)` is now the single match end (team time up and Gun Game); `WinningTeam` 4 = one player won a free-for-all; restart after 6 s as before.
+- Replicated `bGunGame`, `GunGameStandings`, `GunGameWinners`; `GunGameEndText` (winner name kept as written, #172) and `FreeForAllResultFor` for the HUD and the end sound. In Gun Game the team score limit is out of reach and the team objective hidden; career stats and XP skip the match (decision record: mode stats kept apart).
+
+**Evidence** (code `6b9b8b0`, UE 5.8.4, one PC, HDD):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 66/66, including the new `RIXE.GunGame.Standings` and `RIXE.GunGame.End`.
+- `CompileAllBlueprints`: 0 errors, 0 warnings, 0 failed to load.
+- Adversarial read-only review of `257bb3f` (2 reviewers, 2 verifiers): one confirmed defect (stale presence at time up), fixed in `6b9b8b0`.
+
+**Not verified:** no multi-client test (new replicated properties), so the PR stays open for the owner; the team time-up refactor was not observed in a live match; no packaged build. Remaining for #262: weapon swap per step, free-for-all teams, spawns and friendly fire, HUD end banner and mode menu (Blueprint/visual, Codex); separate Gun Game stats storage; the Blueprint team scores still count kills.
+
+## 177. Phase 5 — kill XP and level screen in a packaged build (#255) (18 December 2026)
+
+**Change (test tooling only, not compiled in Shipping; game rules untouched):**
+- `rixe.test.aim [S]`: turns to the nearest visible living enemy and clicks through Enhanced Input's forced-key command, so eliminations go through the normal fire input and server path. Logs server kills next to the career counters. Compiled only with `-ProjectDefine:RIXE_TEST_AIM=1`, because the published pre-releases are Development builds and would otherwise give players an automatic aim.
+- `rixe.test.datapage M [PATH]`: after M finished matches, opens « Mes données », logs its level text, takes a screenshot, closes it.
+- `Tools/packaged_kill_xp_test.py`: packaged listen host + loopback client with empty profiles; compares kills credited by the server with the career in each match, the XP formula, and the level shown.
+
+**Evidence** (C++ `25114e7`, test script `2e6f3c4`, UE 5.8.4, Win64 Development package, one PC, score limit 20 through the test override, bots present):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 66/66; `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `BuildCookRun` succeeded (32 min). Three runs of the final script, all checks passed, no network failure, Blueprint runtime error or `Accessed None`:
+
+| Run | Host career | Client career |
+|---|---|---|
+| Arena, 1 match | 12 kills, 1 win: 270 XP, level 1 | 1 kill, 1 loss: 110 XP, level 1 |
+| Depot, 1 match | 17 kills, 1 win: 320 XP, level 1 | 6 kills, 1 loss: 160 XP, level 1 |
+| Arena, 5 matches | 74 kills, 5 wins: 1490 XP, **level 2**, 510 XP to the next | 29 kills, 5 losses: 790 XP, level 1 |
+
+- XP always equals 10 x kills + 100 x matches + 50 x wins. Career kills rise by the same number as the server-credited kills in every match, across seamless restarts (no double count, no loss).
+- « Mes données » shows the matching level, XP and remaining XP (screenshots checked).
+- Aim command left out by default (`12e85c7`; the three runs above predate this guard): `Tools/verify.ps1` gives the same results. In a normal Development package `fps.exe` does not contain `rixe.test.aim`, and the test script fails as expected (no shot fired). In a package built with the define, one Arena match passes: host 16 kills, 310 XP; client 4 kills, 140 XP. Both packages reused the cooked content of `25114e7`.
+
+**Not verified:** two machines or the Internet; a full-length match at the normal score limit; a Shipping build (the test commands are not in it). Aim is automated, so this says nothing about weapon feel.
+
+## 178. Phase 5 — Gun Game: bot kills and match restart (#262) (18 December 2026)
+
+**Change:**
+- A player killed by a bot no longer loses a Gun Game step: it was counted as a suicide. It now changes no step (`FRixeGunGameNames::CauseOf`). The decision record does not mention bots; a suicide is the player's own death, so a bot kill is not one.
+- `Tools/match_rules_test.py --case gungame`: listen host with `?GunGame` + loopback client, match ended at time up, then the next match must be a Gun Game too. No code fix was needed for the restart: the server travel keeps the option.
+
+**Evidence** (code `3822be5`, UE 5.8.4, one PC):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 66/66 (4 new checks in `RIXE.GunGame.Director`); `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `--case gungame --time-limit 60`: passed. Time up gives a draw between the two players, the match restarts, "Gun Game on: 8 steps" in both matches, the client follows without reconnecting, no error in the logs.
+- `--case time --time-limit 60` (team match, regression): passed, red 18, blue 22, blue wins, restart followed by the client.
+
+**Not verified:** a bot kill in a live Gun Game (unit test only, none happened to a player during the run); two machines or the Internet; a packaged build.
+
+## 179. Phase 5 — Gun Game: free-for-all, weapon of the kill, rename (#262) (18 December 2026)
+
+**Change:**
+- Free-for-all: the director gives each player's pawn its own team number (10 and up) through the Blueprint `Set Team`. Damage, kill credit and colours keep their existing same-team rules. Bots and controllers keep 0/1.
+- Scoreboard in Gun Game: one panel « CHACUN POUR SOI » with everybody, no team score.
+- **Defect fixed (already on `main`):** the weapon of a live kill was read as `None`, so nobody could climb. A projectile is owned by the pawn, not by the weapon; the director now records the weapon held when the projectile is spawned.
+- **Defect fixed (already on `main`):** a player who changed name during the match lost the step and left a ghost in the standings. The step, eliminations, team and win now follow the player.
+- `Tools/match_rules_test.py --case gungame`: second loopback client; `--aim` (editor built with `RIXE_TEST_AIM=1`) makes the three players shoot and checks teams, kills, weapon, steps and scoreboards.
+
+**Evidence** (code `1c86266`, UE 5.8.4, one PC):
+- `Tools/verify.ps1` (without the aim define): fpsEditor and fps builds succeeded; `RIXE` automation tests 68/68 (new: `RIXE.GunGame.Teams`, `RIXE.GunGame.Rename`); `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `--case gungame --aim --time-limit 150`, host + 2 clients: passed. 15 kills between players, all between players of the same Blueprint team before the change; weapon read as AR; best step 2; bot kills changed no step; same boards on the three machines; restart followed.
+- `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
+
+**Not verified:** the rename in a live match (unit test only); steps beyond the second, because the weapon is not swapped yet; more than three players; two machines or the Internet; a packaged build.
+
+## 180. Phase 5 — Gun Game: weapon of the step given by the server (#262) (18 December 2026)
+
+**Change:**
+- The server gives each living player exactly the weapon of their step: after a spawn, a counted kill, a suicide or any new weapon (loadout, pickup), and as a check every 0.5 s. Anything else the pawn holds is removed, so no equipment outside the sequence remains. No attachment or skin.
+- The swap waits for the next frame, never inside the fire code of the weapon it removes.
+- `Tools/match_rules_test.py --case gungame` checks that every weapon given matches the player's step; with `--aim`, that every kill was made with the killer's step weapon and that each client really held every weapon it was given.
+
+**Evidence** (code `cdf2e4a`, UE 5.8.4, one PC):
+- `Tools/verify.ps1` (without the aim define): fpsEditor and fps builds succeeded; `RIXE` automation tests 68/68; `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `--case gungame --aim --time-limit 150`, host + 2 loopback clients, normal order: passed. 6 kills between players, with AR, SMG and Shotgun; best step 4 (LMG held by a client).
+- Same test with a temporary order (Pistol, Revolver, DMR, Sniper, AR, SMG, Shotgun, LMG; not committed): passed. 8 kills between players, with Pistol, Revolver, DMR, Sniper, AR and SMG; best step 7.
+- So each of the 8 weapons was given by the server and held by a client; all but the LMG also made a kill.
+- `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
+
+**Not verified:** a win by the last weapon in a live match (unit test only); a kill with the LMG; a suicide or fall in a live match; a pickup in a live match (no map has one); more than three players; two machines or the Internet; a packaged build.
