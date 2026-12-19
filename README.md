@@ -129,7 +129,7 @@ Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La bui
 | Les règles de conduite | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | L'avancement réellement testé et les blocages | [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md) |
 | Héberger une partie et inviter des amis (en anglais) | [Guide de l’hôte](docs/PLAYER_HOSTING.md) |
-| Tester le réseau sur deux PC (LAN direct réussi, procédure complète en anglais) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
+| Reprendre les tests réseau sur deux PC (démarrage rapide en français) | [Guide deux PC](docs/TWO_PC_TEST.md#démarrage-rapide--reprendre-les-tests-sur-deux-pc) |
 | La méthode de travail et les documents développeur | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | Les fonctionnalités approuvées et leurs critères | [spec/INDEX.md](spec/INDEX.md) |
 | L'état technique constaté dans Unreal | [UNREAL.md](UNREAL.md) |

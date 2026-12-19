@@ -2,6 +2,18 @@
 
 Status: **full procedure not yet verified.** The owner reported a successful test.9 direct-IP join and reconnection after match restart on two PCs on the same LAN. The full playthrough, private-code and cross-network results remain open; see the [acceptance checklist](PC_ACCEPTANCE_CHECKLIST.md). This procedure covers the open network criteria of phase 2 (direct connection) and phase 3 (temporary connection code), and the second-PC restore of phase 5, in the service-free architecture. It replaces the EOS-based steps of `SUIVI_PHASES_RIXE.md` sections 58 and 75 for these two criteria. A completed run is evidence; this page is not.
 
+## Démarrage rapide : reprendre les tests sur deux PC
+
+**Déjà fait :** sur Arène avec test.9, les deux PC ont réussi la connexion directe par adresse locale et la reconnexion après redémarrage du match. Ne recommencez pas cet essai si vous reprenez sur les mêmes PC, le même réseau et la même build.
+
+| Menu PowerShell, si vous utilisez le kit | PC du haut (hôte, H) | PC du bas (client, C) |
+|---|---|---|
+| **1. Dépôt, même box** | Restez sur la box ; choisissez l’**IPv4 locale de ce PC**, sur la carte Ethernet ou Wi-Fi qui le relie à la box. Souvent `192.168.x.x`. N’utilisez ni `localhost` ni l’adresse publique. | Restez sur la même box et collez le **code privé** généré par l’hôte. |
+| **2. Dépôt, box et 4G/5G** | Restez sur la box et utilisez l’**adresse publique** pour générer un nouveau code. Voir les prérequis du [test B](#4-test-b-two-different-networks). | Après avoir récupéré la même build, passez sur le partage 4G/5G et utilisez le nouveau code. |
+| **3. Windows Shipping** | Utilisez une vraie build Shipping sur un Windows propre, pas le ZIP public test.9. Voir la [checklist Windows](PC_ACCEPTANCE_CHECKLIST.md). | Ce contrôle de lancement est distinct du test réseau à deux PC. |
+
+**À faire maintenant : option 1, pas l’ancien test LAN direct.** Sans le kit, commencez à **A3** dans le [test A](#3-test-a-same-local-network). Lancez le PC du haut en premier, attendez que Dépôt soit chargé et que l’hôte affiche le code, puis rejoignez depuis le PC du bas. Une fois les deux PC dans la partie, vérifiez le combat, la fin du match, son redémarrage et la reconnexion. Un bilan de connexion seul ne valide pas les étapes non jouées. Notez le résultat avec le [formulaire court](#short-result-form), sans y mettre le code ni les adresses.
+
 ## 1. What you need
 
 - Two Windows PCs. PC A hosts, PC B joins.
