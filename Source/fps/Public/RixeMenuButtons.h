@@ -33,7 +33,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|Menu", meta = (WorldContext = "WorldContext"))
 	static FName HostMapName(const UObject* WorldContext);
 
-	/** Install the main navigation only on the standalone start screen. */
+	void OpenLobbyTab(FName Tab);
+	bool IsMenuVisible() const;
+	UFUNCTION()
+	void LeaveMatch();
+
+	/** Install the main navigation on the start screen or a lobby menu. */
 	void AddHomeNavigation();
 
 private:
@@ -63,7 +68,10 @@ private:
 	void OpenFriends();
 
 	UFUNCTION()
-	void LeaveMatch();
+	void CreateLobby();
+	UFUNCTION()
+	void ReturnToLobby();
+	TWeakObjectPtr<class ARixeLobbyView> LobbyView;
 
 	UFUNCTION()
 	void OpenPrivateMatch();

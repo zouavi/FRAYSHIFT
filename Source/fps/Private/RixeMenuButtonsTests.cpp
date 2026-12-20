@@ -6,6 +6,10 @@
 
 #include "RixeGraphicsPresets.h"
 #include "RixeMenuButtons.h"
+#include "RixeLobby.h"
+#include "RixeGameSession.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "RixePresentation.h"
 #include "Components/TextBlock.h"
 #include "Blueprint/UserWidget.h"
@@ -16,6 +20,30 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Misc/PackageName.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeLobbyContractTest, "RIXE.Lobby.PrivateMode",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeLobbyContractTest::RunTest(const FString& Parameters)
+{
+	const auto* Mode = GetDefault<ARixeLobbyMode>();
+	TestTrue(TEXT("private admission from startup"), Mode->GameSessionClass == ARixeGameSession::StaticClass());
+	TestTrue(TEXT("lobby game state"), Mode->GameStateClass == ARixeLobbyState::StaticClass());
+	TestTrue(TEXT("lobby player state"), Mode->PlayerStateClass == ARixeLobbyMember::StaticClass());
+	TestFalse(TEXT("no combat pawn"), Mode->DefaultPawnClass != nullptr);
+	TestFalse(TEXT("a new participant is not ready"), GetDefault<ARixeLobbyMember>()->bLobbyReady);
+	TestTrue(TEXT("retain connections during launch"), Mode->bUseSeamlessTravel);
+	TestEqual(TEXT("host travel mode path"), ARixeLobbyMode::StaticClass()->GetPathName(), FString(TEXT("/Script/fps.RixeLobbyMode")));
+	auto* Controller = LoadClass<APlayerController>(nullptr,
+		TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterPlayerController.BP_ShooterPlayerController_C"));
+	if (!TestNotNull(TEXT("lobby controller"), Controller)) return false;
+	for (const TCHAR* Name : { TEXT("OpenRixeMenu"), TEXT("CloseRixeMenu") })
+	{
+		auto* Action = Controller->FindFunctionByName(Name);
+		TestTrue(Name, Action && Action->NumParms == 0);
+	}
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMenuGraphicsRowTest, "RIXE.MenuGraphicsRow",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
