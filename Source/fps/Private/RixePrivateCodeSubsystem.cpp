@@ -75,6 +75,7 @@ void URixePrivateCodeSubsystem::HandleGameModeInitialized(AGameModeBase* GameMod
 	{
 		return;
 	}
+	if (GameMode->GameSession->IsA<ARixeGameSession>()) return;
 	if (GameMode->GameSession->GetClass() != AGameSession::StaticClass())
 	{
 		UE_LOG(LogRixeCode, Warning, TEXT("This game mode has its own game session: no connection codes here."));

@@ -49,6 +49,8 @@ public:
 	/** Host: no new player can join with the connection code. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|ConnectCode")
 	void RevokeConnectCode();
+	/** Discard previous seats and reject direct joins even if endpoint lookup fails. */
+	void BeginPrivateLobby() { RevokeConnectCode(); ConnectGate.BeginPrivateLobby(); }
 
 	/** The active connection code, empty when there is none or it expired. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|ConnectCode")

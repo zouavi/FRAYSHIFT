@@ -1,4 +1,6 @@
 #include "RixeMenuButtons.h"
+#include "RixeLobby.h"
+#include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/Package.h"
@@ -140,6 +142,20 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 				UGameplayStatics::SetGamePaused(World, false);
 				bPausedHome = false;
 			}
+			// A guest may receive the state and their PlayerState several frames after map load.
+			if (World && World->HasBegunPlay() && World->GetGameState<ARixeLobbyState>() &&
+				(!LobbyView.IsValid() || LobbyView->GetWorld() != World))
+			{
+				auto* PC = GetGameInstance()->GetFirstLocalPlayerController();
+				if (PC && PC->GetWorld() == World && PC->GetPlayerState<ARixeLobbyMember>() &&
+					GetGameInstance()->GetGameViewportClient())
+				{
+					FActorSpawnParameters Params;
+					Params.Owner = PC;
+					Params.ObjectFlags |= RF_Transient;
+					LobbyView = World->SpawnActor<ARixeLobbyView>(Params);
+				}
+			}
 			ApplyModels();
 			if (const UUserWidget* Menu = LobbyMenu.Get();
 				Menu && Menu->IsInViewport() && Menu->IsVisible() && ++LobbyTicks >= 10)
@@ -179,6 +195,13 @@ void URixeMenuButtonsSubsystem::HandleWidgetAdded(UWidget* Widget, ULocalPlayer*
 			RixeVoice::HideTalkKeyHint(*Menu);
 		}
 		RixePresentation::Apply(*Menu);
+		// In the lobby keep the live level behind the existing class, profile and settings pages.
+		if (Menu->GetWorld() && Menu->GetWorld()->GetGameState<ARixeLobbyState>() && Menu->WidgetTree &&
+			Menu->GetClass()->GetName() == TEXT("WBP_RixeMenu_C"))
+		{
+			if (auto* Card = Cast<UBorder>(Menu->WidgetTree->FindWidget(TEXT("Card"))))
+				Card->SetBrush(FSlateRoundedBoxBrush(RixePresentation::Ink, 5.f, RixePresentation::Edge, 1.f));
+		}
 	}
 }
 
@@ -315,7 +338,20 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			Caption->SetText(LOCTEXT("LeaveMatch", "QUITTER LA PARTIE"));
 		}
 	}
-	// The Blueprint keeps ownership of host / join. This strip reflects the current session.
+	const bool bHome = MenuWorld && MenuWorld->GetNetMode() == NM_Standalone && MenuWorld->URL.HasOption(TEXT("RixeHome"));
+	const bool bInLobby = MenuWorld && MenuWorld->GetGameState<ARixeLobbyState>();
+	if (bHome)
+	{
+		if (auto* Host = Cast<UButton>(Tree.FindWidget(TEXT("BtnHost"))))
+		{
+			Host->OnClicked.Clear();
+			Host->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::CreateLobby);
+			if (auto* Text = Cast<UTextBlock>(Host->GetContent()))
+				Text->SetText(LOCTEXT("CreateLobby", "CRÉER UN SALON PRIVÉ"));
+		}
+		CastChecked<UTextBlock>(Private->GetContent())->SetText(LOCTEXT("JoinLobby", "Rejoindre par code"));
+	}
+	// The Blueprint retains its direct-address join for non-private servers.
 	auto* Summary = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LobbySummary"));
 	Summary->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
 	Summary->SetColorAndOpacity(RixePresentation::Signal);
@@ -326,9 +362,24 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	Strip->SetContent(Summary);
 	Page->AddChildToVerticalBox(Strip)->SetPadding(FMargin(0,12,0,0));
 	LobbyMenu = Menu;
-	if (MenuWorld && MenuWorld->GetNetMode() == NM_Standalone && MenuWorld->URL.HasOption(TEXT("RixeHome")))
+	if (bHome || bInLobby)
 	{
 		AddHomeNavigation();
+		Strip->SetVisibility(ESlateVisibility::Collapsed);
+		if (auto* Hint = Tree.FindWidget(TEXT("Hint"))) Hint->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (bInLobby)
+	{
+		if (auto* Play = Cast<UButton>(Tree.FindWidget(TEXT("TabPlay"))))
+		{
+			Play->OnClicked.Clear();
+			Play->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ReturnToLobby);
+		}
+		if (auto* Resume = Cast<UTextBlock>(Tree.FindWidget(TEXT("BtnResume_Txt"))))
+			Resume->SetText(LOCTEXT("ResumeLobby", "RETOUR AU SALON"));
+		if (auto* Quit = Cast<UTextBlock>(Tree.FindWidget(TEXT("BtnQuit_Txt"))))
+			Quit->SetText(LOCTEXT("QuitLobby", "QUITTER LE SALON"));
+		Page->SetVisibility(ESlateVisibility::Collapsed);
 	}
 	LobbySummary = Summary;
 	UpdateLobby();
@@ -446,7 +497,8 @@ void URixeMenuButtonsSubsystem::SetSettingsTabs(bool bSettings)
 	if (auto* Play = Cast<UButton>(Tree.FindWidget(TEXT("TabPlay"))))
 	{
 		if (auto* Label = Cast<UTextBlock>(Play->GetContent()))
-			Label->SetText(bSettings ? LOCTEXT("BackHome", "‹ ACCUEIL") : LOCTEXT("Play", "JOUER"));
+			Label->SetText(bSettings ? (Menu->GetWorld() && Menu->GetWorld()->GetGameState<ARixeLobbyState>()
+				? LOCTEXT("BackLobby", "‹ SALON") : LOCTEXT("BackHome", "‹ ACCUEIL")) : LOCTEXT("Play", "JOUER"));
 	}
 }
 
@@ -569,6 +621,42 @@ void URixeMenuButtonsSubsystem::ChooseArena()
 void URixeMenuButtonsSubsystem::ChooseDepot()
 {
 	ChooseMap(1);
+}
+
+void URixeMenuButtonsSubsystem::CreateLobby()
+{
+	const UWorld* World = GetGameInstance()->GetWorld();
+	if (!World || World->GetNetMode() != NM_Standalone || !World->URL.HasOption(TEXT("RixeHome"))) return;
+	UGameplayStatics::OpenLevel(GetGameInstance(), FName(*GetHostMap()), true,
+		TEXT("listen?game=/Script/fps.RixeLobbyMode"));
+}
+
+bool URixeMenuButtonsSubsystem::IsMenuVisible() const
+{
+	return LobbyMenu.IsValid() && LobbyMenu->GetWorld() == GetGameInstance()->GetWorld() &&
+		LobbyMenu->IsInViewport() && LobbyMenu->IsVisible();
+}
+
+void URixeMenuButtonsSubsystem::OpenLobbyTab(FName Tab)
+{
+	auto* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	if (!PC || !PC->GetWorld()->GetGameState<ARixeLobbyState>()) return;
+	if (auto* Open = PC->FindFunction(TEXT("OpenRixeMenu")); Open && Open->NumParms == 0)
+		PC->ProcessEvent(Open, nullptr);
+	if (!IsMenuVisible()) return;
+	SetSettingsTabs(false);
+	if (auto* Button = Cast<UButton>(LobbyMenu->WidgetTree->FindWidget(Tab)))
+		Button->OnClicked.Broadcast();
+	else
+		ReturnToLobby();
+}
+
+void URixeMenuButtonsSubsystem::ReturnToLobby()
+{
+	auto* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	if (!PC || !PC->GetWorld()->GetGameState<ARixeLobbyState>()) return;
+	if (auto* Close = PC->FindFunction(TEXT("CloseRixeMenu")); Close && Close->NumParms == 0)
+		PC->ProcessEvent(Close, nullptr);
 }
 
 void URixeMenuButtonsSubsystem::LeaveMatch()
