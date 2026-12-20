@@ -3290,3 +3290,22 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
 
 **Not verified:** a win by the last weapon in a live match (unit test only); a kill with the LMG; a suicide or fall in a live match; a pickup in a live match (no map has one); more than three players; two machines or the Internet; a packaged build.
+
+## 181. Phase 2 — six relances et contrôle de la déconnexion forcée (20 décembre 2026, #296)
+
+Paquet Windows Development correspondant à `d137333`, dont le code du jeu est inchangé dans `c1bb607`. Empreinte SHA-256 de l’exécutable interne `DEC6086BA14F3963A51BD0598A3CA0B7DB69D108D52FF77F384FDBE60181F0FD`. Un seul PC, rendu actif, profils séparés, parties en équipe à 20 points.
+
+| Ordre de lancement | Relances suivies par l’hôte et le client | Sortie avant nettoyage | Fichier de plantage |
+|---|---:|---|---|
+| Depot seul, nouveaux processus | 2/2 | Aucune | Aucun |
+| Arena | 2/2 | Aucune | Aucun |
+| Depot juste après Arena | 2/2 | Aucune | Aucun |
+
+`Tools/packaged_listen_restart_test.py --build <Windows> --travels 2 --map <carte>` a vérifié la carte, le personnage, les équipes, la mobilité et l’interface après les relances. Le code de sortie 1 des six processus provient de leur arrêt forcé par le test. Aucune reconnexion automatique, erreur de script ou panne réseau relevée. Ces trois essais ne déterminent pas la cause du défaut intermittent.
+
+**Arrivée tardive.** `Tools/packaged_late_join_test.py --build <Windows> --map <carte> --warmup 12 --play 23 --play-after 100` utilise désormais des profils séparés, conserve les journaux antérieurs et vérifie que le premier client est encore actif avant la coupure. Il attend la fin du processus avant de lancer son remplaçant. Les rapports confirment un personnage jouable sur la carte attendue et le suivi de la relance par le second client.
+
+- Depot a réussi avec un délai maximal de 15 s pour l’arrêt. Arrivées à 22,5 puis 63,2 s de la manche en cours.
+- Sur Arena, un premier arrêt forcé a dépassé 15 s. Le test a échoué et n’a pas lancé le remplaçant. Avec la même limite de 30 s que le test de relance, le nouvel essai a réussi. Arrivées à 21,5 puis 67,2 s. Arrêts du premier client, du second et de l’hôte en 3,92 s, 5,11 s et 0,39 s.
+
+Le délai dépassé concerne le nettoyage demandé par le test. Aucune conclusion sur deux PC ou deux réseaux. Le ticket #296 reste ouvert.
