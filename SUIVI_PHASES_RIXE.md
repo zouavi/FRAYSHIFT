@@ -139,6 +139,20 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
 | 9 — Consoles | Accès, certification, licences, budget et tests réels | **Différée** | Phases 7 et 8 et accord du propriétaire requis. |
 
+### Phases 3, 4, 5 et 7 — partie privée, modération et Jeu d’armes sur un PC (20 décembre 2026)
+
+Base `064e3f7` sur Windows, UE 5.8, Arena, éditeur sans rendu. Le module existant provient de la copie Estuaire à l’arborescence Git identique. Aucun changement de code du jeu.
+
+- `Tools/net_gate_test.py` a réussi ses 4 contrôles. Après exclusion, l’invité a tenté de reprendre la même place avec le même code. Le serveur a refusé la connexion et l’hôte est resté seul.
+- `Tools/net_moderation_test.py` a réussi ses 7 contrôles, dont l’exclusion par un modérateur, le maintien du témoin connecté et la persistance du bannissement après redémarrage. Le premier lancement à froid a dépassé 90 s avant l’écoute du serveur. Le second a utilisé le délai standard de 300 s.
+- `Tools/match_rules_test.py --editor D:/UE_5.8 --case gungame --time-limit 90 --rename --tag nova20` a réussi ses 14 contrôles. Le premier client a changé de pseudo au palier 1. Les trois tableaux de fin de manche contenaient chacun les trois joueurs, sans doublon. Les deux clients ont suivi la relance sans reconnexion. Le pseudo de test a repris sa valeur de profil à la manche suivante.
+- Les 68 tests Unreal de la suite RIXE ont réussi (code de sortie 0), dont les tests de profil local et de sauvegarde.
+- Les 54 tests Python de `unittest discover -s Tools` ont réussi, dont quatre tests sur les traces de changement de pseudo.
+- Sur une compilation locale réservée aux essais (`-ProjectDefine:RIXE_TEST_AIM=1`), `Tools/match_rules_test.py --editor D:/UE_5.8 --case gungame --time-limit 600 --aim --require-win --tag win20` a réussi ses 21 contrôles. En 213 s, le serveur a compté dix éliminations entre joueurs, couvrant les huit armes. Au palier 8, le pistolet a donné la victoire au tireur avant la limite de temps. Les deux clients ont suivi la relance. Les 123 relevés des trois processus montrent des compteurs de carrière et des XP inchangés, conformément aux règles du mode.
+- `Tools/split_spec.py check` et `Tools/validate_project.py` ont réussi avec les dépendances du dépôt.
+
+Limites — trois joueurs, sans renommage au-delà du premier palier. Les journaux du mode `-game` signalent des erreurs de démarrage GameFeatureData et Python des plugins Unreal (ToolsetDefinition, AgentSkill) hors des contrôles réseau. Aucun essai empaqueté ou entre PC distincts dans cette série. Statut des phases inchangé.
+
 ### Phase 2 — preuves par critère au 14 décembre 2026
 
 Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conserve le commit et les conditions de son essai. Les expériences EOS, dont les §§65–74, sont historiques. La [décision du 6 décembre](DECISIONS_ZERO_DATA_2026-12-06.md) s’applique depuis le §78 et le retrait figure au §150.
