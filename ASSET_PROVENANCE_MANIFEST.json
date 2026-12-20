@@ -1926,8 +1926,8 @@
     },
     {
       "path": "Content/Rixe/Blueprints/BP_RixeBotDirector.uasset",
-      "git_blob_sha": "5fdf76e1fd91b630085528902b7b5f3ed0c05e1a",
-      "bytes": 387166,
+      "git_blob_sha": "f5702e94f60fc993c0f4405bf67031db459ec1e6",
+      "bytes": 380645,
       "source_classification": "RIXE_ORIGINAL_OWNER_APPROVED",
       "source_evidence": "No binary or path match in the UE 5.8 First Person BP + Arena Shooter reference (2026-12-01). Git history: added only by the repository owner account and Claude Code sessions. Import-table scan (2026-12-01): references only /Engine/ content, /Game/Rixe/ and Epic template paths (FirstPerson, LevelPrototyping, Variant_Shooter, Weapons); no third-party paths.",
       "rights_holder": "RIXE rights holder (project owner)",

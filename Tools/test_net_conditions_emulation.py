@@ -9,15 +9,24 @@ from unittest import mock
 import net_conditions_test as runner
 
 
+def world(level):
+    return f"LogWorld: Bringing World {level}.{level.rsplit('/', 1)[-1]} up for play\n"
+
+
+def welcome(level):
+    return f"Welcomed by server (Level: {level}, Game: Test)\n"
+
+
 class EmulationVerificationTests(unittest.TestCase):
-    def run_scenario(self, profile, logs):
+    def run_scenario(self, profile, logs, map_name="arena", actual=None):
         process = types.SimpleNamespace(pid=123, poll=lambda: None)
         host = types.SimpleNamespace(alive=lambda: True, stop=lambda: None)
+        level = runner.MAPS[actual or map_name]
 
         def log(path):
             if path.name == "host":
-                return "Match rules: first team to 20,"
-            return "Welcomed by server\n" + logs.get(path.name, "")
+                return "Match rules: first team to 20,\n" + world(level) * 2
+            return welcome(level) + world(level) * (1 if path.name == "a2" else 2) + logs.get(path.name, "")
 
         with contextlib.ExitStack() as stack:
             for name, value in {
@@ -31,7 +40,7 @@ class EmulationVerificationTests(unittest.TestCase):
             }.items():
                 stack.enter_context(mock.patch.object(runner, name, value))
             stack.enter_context(mock.patch.object(runner.sys, "argv",
-                                                   ["test", "--build", "fake", "--profile", profile]))
+                                                   ["test", "--build", "fake", "--profile", profile, "--map", map_name]))
             stack.enter_context(mock.patch.object(runner.Path, "is_file", return_value=True))
             stack.enter_context(mock.patch.object(runner.subprocess, "run",
                                                    return_value=types.SimpleNamespace(stdout="")))
@@ -67,6 +76,33 @@ class EmulationVerificationTests(unittest.TestCase):
     def test_unemulated_profile_needs_no_markers(self):
         result, _ = self.run_scenario("none", {})
         self.assertEqual(result, 0)
+
+    def test_depot_requires_depot_in_play(self):
+        self.assertEqual(self.run_scenario("none", {}, "depot")[0], 0)
+        result, output = self.run_scenario("none", {}, "depot", actual="arena")
+        self.assertEqual(result, 1)
+        self.assertIn("host: expected /Game/Rixe/Maps/Lvl_RixeDepot", output)
+
+    def test_destroyed_state_on_reconnect_fails_even_without_accessed_none(self):
+        warning = ("LogScript: Warning: Attempted to access BP_RixeGameState_C via property State, "
+                   "but BP_RixeGameState_C is not valid (pending kill or garbage)")
+        result, output = self.run_scenario("none", {"a2": warning}, "depot")
+        self.assertEqual(result, 1)
+        self.assertIn("SCRIPT/CRASH", output)
+
+    def test_restart_requires_the_same_world_twice(self):
+        depot, arena = runner.MAPS["depot"], runner.MAPS["arena"]
+        log = welcome(depot) + world(depot) + world("/Temp/Untitled_1")
+        runner.check_map(log + world(depot), depot, True, "B")
+        for suffix in ("", world(arena), welcome(depot) + world(depot)):
+            with self.subTest(suffix=suffix), self.assertRaises(RuntimeError):
+                runner.check_map(log + suffix, depot, True, "B")
+
+    def test_reconnect_must_load_the_expected_map(self):
+        depot, arena = runner.MAPS["depot"], runner.MAPS["arena"]
+        for log in (welcome(depot), welcome(arena) + world(depot), welcome(depot) + world(arena)):
+            with self.subTest(log=log), self.assertRaises(RuntimeError):
+                runner.check_map(log, depot, False, "A2")
 
 
 if __name__ == "__main__":
