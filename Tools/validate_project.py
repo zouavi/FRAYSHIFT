@@ -547,6 +547,7 @@ def validate_runner_tests(pattern: str) -> None:
 def main() -> None:
     validate_runner_tests("test_perf_*.py")
     validate_runner_tests("test_packaged_late_join.py")
+    validate_runner_tests("test_net_moderation.py")
     validate_packaged_restart_maps()
     validate_spec_splitter_collisions()
     validate_asset_provenance_manifest()
