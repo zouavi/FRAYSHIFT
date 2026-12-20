@@ -12,7 +12,7 @@ Scenario:
      own measurements every 2 s (rixe.net.LogStats: RTT, jitter, loss);
   2. client A is frozen (process suspended, no packet at all, like a cable pulled
      without the OS closing the socket) for --freeze seconds, longer than the
-     60 s connection time-out: the host must time A out and keep running;
+     configured connection time-out: the host must time A out and keep running;
      A is then resumed and must notice it lost the server without crashing;
   3. reconnect: a fresh client A2 joins from this PC and must be welcomed;
   4. host leaving: the host is stopped without warning; clients B and A2 must
@@ -25,6 +25,7 @@ Run only one network test at a time against a private, disposable test build.
 
 Example (one PC):
   python Tools/net_conditions_test.py --build D:/RIXE_Builds/dev-<sha>/Windows
+  python Tools/net_conditions_test.py --build D:/RIXE_Builds/dev-<sha>/Windows --map depot
 Example (host in a VM at 172.20.1.2 writing into the build's Saved/Logs; start that host with
 -ini:Engine:[ConsoleVariables]:rixe.match.ScoreLimit=20 in its arguments so matches restart about
 every 60 s, as the local host does):
@@ -43,10 +44,12 @@ from pathlib import Path
 
 from net_test_log_paths import plan_log_paths
 
-MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
+MAPS = {"arena": "/Game/Variant_Shooter/Lvl_ArenaShooter", "depot": "/Game/Rixe/Maps/Lvl_RixeDepot"}
+PLAY_WORLD = re.compile(r"LogWorld: Bringing World (/Game/[^.\s]+)\.\S+ up for play\b")
 # Raw command-line text: Unreal reads -ExecCmds="..." only when the quotes surround the value.
 COMMON = '-nullrhi -nosound -unattended -ExecCmds="rixe.net.LogStats 2"'
-SCRIPT_ERRORS = re.compile(r"Blueprint Runtime Error|Accessed None|Fatal error|Unhandled Exception")
+SCRIPT_ERRORS = re.compile(r"Blueprint Runtime Error|Accessed None|Fatal error|Unhandled Exception|"
+                           r"Attempted to access .* is not valid \(pending kill or garbage\)")
 LOST = re.compile(r"NetworkFailure|ConnectionLost|ConnectionTimeout|Connection TIMED OUT|TravelFailure")
 STATS = re.compile(r"NetStats role=(\w+) conn=(\d+) rtt_ms=([\d.]+) jitter_ms=([\d.]+) "
                    r"in_loss_pct=([\d.]+) out_loss_pct=([\d.]+) in_lost=(\d+) out_lost=(\d+) "
@@ -126,10 +129,19 @@ def stats(path: Path, role: str, start: int = 0, stop: int | None = None) -> dic
     }
 
 
+def check_map(log: str, expected: str, restarted: bool, role: str) -> None:
+    """Check actual play worlds, excluding the transient /Temp world during seamless travel."""
+    worlds = PLAY_WORLD.findall(log)
+    if len(worlds) < (2 if restarted else 1) or set(worlds) != {expected}:
+        raise RuntimeError(f"{role}: expected {expected} in play, observed {worlds}")
+    if role != "host" and re.findall(r"Welcomed by server \(Level: ([^,]+),", log) != [expected]:
+        raise RuntimeError(f"{role}: expected one welcome on {expected}")
+
+
 class LocalHost:
-    def __init__(self, exe: Path, log: Path, extra: str, port: int):
+    def __init__(self, exe: Path, log: Path, extra: str, port: int, level: str):
         self.log = log
-        self.proc = subprocess.Popen(f'"{exe}" {MAP}?listen -port={port} {COMMON} {extra} -log={log.name}')
+        self.proc = subprocess.Popen(f'"{exe}" {level}?listen -port={port} {COMMON} {extra} -log={log.name}')
 
     def alive(self) -> bool:
         return self.proc.poll() is None
@@ -155,6 +167,7 @@ class RemoteHost:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", required=True, type=Path, help="Packaged Windows folder containing fps.exe")
+    ap.add_argument("--map", choices=MAPS, default="arena", help="Map to host locally or expect on a remote host")
     ap.add_argument("--host-addr", default="127.0.0.1", help="Listen host address (default: local host)")
     ap.add_argument("--host-log", type=Path, help="Remote host log readable from this PC (with --host-addr)")
     ap.add_argument("--port", type=int, help="Host port (default: 7791 here, 7777 with --host-addr)")
@@ -194,7 +207,8 @@ def main() -> int:
     steps: list[str] = []
     marks: dict[str, int] = {}
     host_extra = SHORT_MATCH + (" " + TIMEOUT_INI.format(args.host_timeout) if args.host_timeout else "")
-    host = RemoteHost(host_log) if remote else LocalHost(exe, host_log, host_extra, port)
+    level = MAPS[args.map]
+    host = RemoteHost(host_log) if remote else LocalHost(exe, host_log, host_extra, port, level)
     a = b = a2 = None
     a_alive_after_resume = b_alive_after_host = a2_alive_after_host = False
     try:
@@ -223,6 +237,8 @@ def main() -> int:
         time.sleep(3)
 
         # Hard drop without the OS closing anything: freeze A.
+        for role, log in (("host", host_log), ("A", a_log), ("B", b_log)):
+            check_map(text(log), level, True, role)
         marks["host_before_freeze"] = len(text(host_log).splitlines())
         marks["a_before_freeze"] = len(text(a_log).splitlines())
         if not suspend(a.pid):
@@ -250,6 +266,7 @@ def main() -> int:
         time.sleep(args.play_after)
 
         # Host leaves without warning.
+        check_map(text(a2_log), level, False, "A2")
         marks["b_before_host"] = len(text(b_log).splitlines())
         marks["a2_before_host"] = len(text(a2_log).splitlines())
         host.stop()
@@ -286,7 +303,7 @@ def main() -> int:
         for role, markers in (("A", emu_a), ("A2", emu_a2)):
             if not markers:
                 steps.append(f"client {role} has no log evidence of requested packet emulation ({args.profile})")
-    print(f"host={'remote ' + args.host_addr if remote else 'local'} profile_A={args.profile} "
+    print(f"host={'remote ' + args.host_addr if remote else 'local'} map={args.map} profile_A={args.profile} "
           f"emulation_lines_A={emu_a} emulation_lines_A2={emu_a2}")
     print(f"clientA ({args.profile}) {st_a}")
     print(f"clientB (none)  {st_b}")

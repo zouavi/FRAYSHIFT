@@ -153,6 +153,19 @@ Base `064e3f7` sur Windows, UE 5.8, Arena, éditeur sans rendu. Le module exista
 
 Limites — trois joueurs, sans renommage au-delà du premier palier. Les journaux du mode `-game` signalent des erreurs de démarrage GameFeatureData et Python des plugins Unreal (ToolsetDefinition, AgentSkill) hors des contrôles réseau. Aucun essai empaqueté ou entre PC distincts dans cette série. Statut des phases inchangé.
 
+### Phase 2 — coupure et reconnexion sur Arena et Dépôt (20 décembre 2026)
+
+Base `8bbe15a`, UE 5.8, Windows Development empaqueté, un PC, un hôte et deux clients sans rendu. Le premier essai sur Dépôt a révélé une lecture de l’ancien état de partie par le HUD du client reconnecté. Le contrôle renforcé a ensuite détecté sur les deux cartes une lecture du contrôleur d’un bot après destruction du personnage. Le client libère désormais les références à son ancien état sans écraser un éventuel remplaçant. Le gestionnaire de bots laisse le moteur supprimer le contrôleur avec le personnage.
+
+Après correction, `Tools/net_conditions_test.py --build <Windows> --map depot --profile bad` et le même essai avec `--map arena` ont réussi. Le client A subit la simulation réseau et une suspension de 45 s. B reste connecté. Un nouveau processus A2 rejoint ensuite la partie. Les deux clients suivent la relance suivante et détectent le départ de l’hôte sans quitter le jeu.
+
+| Carte | Aller-retour médian A / B / A2 (ms) | Délai avant exclusion de A (s) | Départ de l’hôte détecté par B (s) |
+|---|---|---|---|
+| Dépôt | 359,7 / 26,0 / 362,6 | 30,5 | 60,6 |
+| Arena | 363,8 / 24,9 / 362,4 | 30,3 | 60,9 |
+
+Les contrôles ont vérifié les cartes chargées et les journaux des quatre processus par essai. Les 69 tests Unreal et 58 tests Python ont réussi. Une exécution finale par carte, avec limite de score à 20 et délai serveur à 30 s. Ces essais locaux ne valident ni Internet ni la disparition définitive de la sortie intermittente de Dépôt (#296).
+
 ### Phase 2 — preuves par critère au 14 décembre 2026
 
 Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conserve le commit et les conditions de son essai. Les expériences EOS, dont les §§65–74, sont historiques. La [décision du 6 décembre](DECISIONS_ZERO_DATA_2026-12-06.md) s’applique depuis le §78 et le retrait figure au §150.

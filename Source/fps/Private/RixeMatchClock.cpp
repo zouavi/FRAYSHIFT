@@ -83,6 +83,30 @@ int32 ARixeGameState::GetWinningTeam() const
 	return ReadInt(this, RixeMatchClockNames::WinningTeam, bFound);
 }
 
+void ARixeGameState::Destroyed()
+{
+	// On a lagging client the old state can be destroyed before seamless travel starts.
+	// The HUD still calls GetGameState during that gap. A level collection switch can
+	// also restore the old pointer, since SetGameState(nullptr) only clears the world.
+	UWorld* World = GetWorld();
+	if (!HasAuthority() && World)
+	{
+		for (ELevelCollectionType Type : { ELevelCollectionType::DynamicSourceLevels, ELevelCollectionType::StaticLevels })
+		{
+			FLevelCollection* Collection = World->FindCollectionByType(Type);
+			if (Collection && Collection->GetGameState() == this)
+			{
+				Collection->SetGameState(nullptr);
+			}
+		}
+		if (World->GetGameState() == this)
+		{
+			World->SetGameState(nullptr);
+		}
+	}
+	Super::Destroyed();
+}
+
 void ARixeGameState::BeginPlay()
 {
 	Super::BeginPlay();
