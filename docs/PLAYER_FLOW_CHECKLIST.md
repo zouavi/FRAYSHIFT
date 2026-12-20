@@ -1,6 +1,6 @@
 # Player flow checklist for Windows test builds
 
-Run this on the latest [test release](https://github.com/zouavi/FRAYSHIFT/releases) and record its tag and commit with the results. The checklist was first written after v0.1.0-test.4 (`64f4f43`). Every box below is unchecked: nothing here is recorded evidence for any build.
+Use a packaged build and record its tag or source commit plus its configuration. The public [test.9 release](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.9) starts in Arena: open the menu with **M**. To validate a build that starts on the newer home screen, use a candidate containing [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), not test.9. Mark steps for features absent from the chosen build “not applicable”, not “passed”. The checklist was first written after v0.1.0-test.4 (`64f4f43`). Every box below is unchecked: nothing here is recorded evidence for any build.
 
 ## P0: start a match and leave it
 
@@ -8,7 +8,7 @@ On a Windows PC, extract the ZIP into a clean folder. Use a separate test profil
 
 - [ ] **Menu → Play.** The main action is visible without going through the settings. The map and lobby state match the match. If the connection fails, a message explains it and lets the player go back or retry.
 - [ ] **Loading → match.** The requested map opens. The loading screen disappears when the game starts and the player gets mouse and controls back. With a custom image, check that it appears and does not block entry.
-- [ ] **Match → menu → new match.** After leaving and starting again, the cursor, controls and lobby information match the new state. Repeat after a match restart.
+- [ ] **Match → menu → new match.** Actually leave the hosted or joined session; opening the overlay with **M** while the match continues is not a pass. Confirm the old session ended, then start a new one without restarting the game. The cursor, controls and lobby information must match the new state. Repeat after a match restart.
 
 ## P1: a readable, predictable Arsenal
 
