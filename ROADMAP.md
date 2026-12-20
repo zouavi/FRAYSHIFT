@@ -1,6 +1,6 @@
 # FRAYSHIFT — development roadmap
 
-**Last checked on 17 December 2026 at `3bfd334`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md).
+**Last reconciled with implementation evidence on 21 December 2026 at `ca1bc66`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md).
 
 FRAYSHIFT is a free team-based arena FPS. All official content and updates are free. The approved online direction is local-first and service-free: no publisher-operated player accounts, game servers, matchmaking, relays, cloud saves, player databases or telemetry. Players and communities operate any servers they choose to use. See [DECISIONS_ZERO_DATA_2026-12-06.md](DECISIONS_ZERO_DATA_2026-12-06.md).
 
@@ -10,16 +10,16 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 
 ## Mandatory development sequence
 
-| Phase | Deliverable | Evidence as of 17 Dec 2026 |
+| Phase | Deliverable | Latest verified evidence and remaining limits |
 |---|---|---|
 | 0 | Repository safeguards and verified baseline | Accepted by the owner |
 | 1 | First playable Windows loop: one pilot map, one simple mode, bots | Accepted by the owner |
-| 2 | Pilot map, combat authority, bots and direct networking | **Active.** See the [seven criteria and their evidence](SUIVI_PHASES_RIXE.md#3-état-des-phases). Game-thread target not met yet after the 16 December changes (SUIVI 170, #251); bot movement, the intermittent early client exit on Arena and Depot (#296) and tests across physical PCs remain. |
-| 3 | Local identity, friends and manual connection codes | One-PC checks and EOS removal recorded. Privacy and cross-network checks remain open. |
-| 4 | Player and community hosting | Listen host, moderation, [server target and guide](docs/DEDICATED_SERVER.md). No tested dedicated executable. |
+| 2 | Pilot map, combat authority, bots and direct networking | **Active.** See the [seven criteria and their evidence](SUIVI_PHASES_RIXE.md#3-état-des-phases). Six relaunches and late joins passed on one PC ([#368](https://github.com/zouavi/FRAYSHIFT/pull/368), SUIVI §181); the intermittent exit [#296](https://github.com/zouavi/FRAYSHIFT/issues/296) and the CPU target [#251](https://github.com/zouavi/FRAYSHIFT/issues/251) remain open. Direct LAN on Arena was reported on two PCs; private-code and distinct-network tests are still pending. |
+| 3 | Local identity, friends and manual connection codes | Private invitations and revocation passed in the Development package on Arena and Depot on one PC ([#365](https://github.com/zouavi/FRAYSHIFT/pull/365)). Privacy across separate machines and cross-network checks remain open. |
+| 4 | Player and community hosting | Listen host and Depot moderation passed eight checks on one PC, including a ban surviving host restart ([#369](https://github.com/zouavi/FRAYSHIFT/pull/369), SUIVI §182). No tested dedicated executable. |
 | 5 | Local progression, backup and recovery | Versioned saves, encrypted export and XP in source. Finished-match, win and kill XP, level crossing and the level screen checked in packaged matches on one PC (SUIVI 171, 177); second-PC restore remains open. |
-| 6 | Quality, performance and alpha preparation | Development measurements available. Shipping started on the development PC (SUIVI 173). Shipping on a clean system and hardware coverage remain open. |
-| 7 | Complete Windows version | [Scope approved](DECISIONS_PC_SCOPE_2026-12-12.md). The [home menu](https://github.com/zouavi/FRAYSHIFT/pull/335) is in main and was checked on one PC. Integration, testing and formal acceptance remain open. |
+| 6 | Quality, performance and alpha preparation | The public test.9 is Development. The older private Shipping candidate `2fab8a8` was started on the development PC (SUIVI §173); rights verification and a clean-Windows run of the exact next candidate are still required. |
+| 7 | Complete Windows version | [Scope approved](DECISIONS_PC_SCOPE_2026-12-12.md). The [home menu](https://github.com/zouavi/FRAYSHIFT/pull/335) is in main and was checked on one PC. Lobby V4 is a separate [open PR #367](https://github.com/zouavi/FRAYSHIFT/pull/367). Estuaire is in main but outside the rotation ([#362](https://github.com/zouavi/FRAYSHIFT/pull/362)). Integration, testing and formal acceptance remain open. |
 | 8 | Steam Deck compatibility | After formal Windows acceptance. |
 | 9 | Console ports | After phases 7 and 8, subject to separate approvals. |
 
