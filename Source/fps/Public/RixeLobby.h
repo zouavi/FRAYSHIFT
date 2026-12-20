@@ -49,7 +49,7 @@ public:
 	ARixeLobbyMode();
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& Error) override;
 	virtual void StartPlay() override;
-	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void GenericPlayerInitialization(AController* NewPlayer) override;
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override {}
 	bool CanLaunch() const;
 	bool Launch();

@@ -65,7 +65,7 @@ public:
 
 	/**
 	 * Server: ends the running match with a WinningTeam value (1 to 4), sets the rules' bMatchOver and restarts the
-	 * match 6 s later through the rules' RestartMatch. False when the match is already over or the value is 0.
+	 * match or returns to the private lobby 6 s later. False when the match is already over or the value is 0.
 	 */
 	bool EndMatch(int32 Result);
 
@@ -80,6 +80,7 @@ private:
 	void StartClock();
 	void OnTimeUp();
 	void EndOnTime();
+	void CheckScoreRestart();
 	void RestartAfterEnd();
 	int32 ReadInt(const UObject* Obj, FName Name, bool& bFound) const;
 

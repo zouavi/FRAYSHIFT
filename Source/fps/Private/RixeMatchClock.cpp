@@ -10,6 +10,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -107,6 +108,11 @@ void ARixeGameState::Destroyed()
 	Super::Destroyed();
 }
 
+static bool IsLobbyMatch(const UWorld* World)
+{
+	return World->GetNetMode() == NM_ListenServer && World->URL.HasOption(TEXT("RixeLobbyMatch"));
+}
+
 void ARixeGameState::BeginPlay()
 {
 	Super::BeginPlay();
@@ -127,6 +133,8 @@ void ARixeGameState::ServerTick()
 		{
 			GetWorldTimerManager().ClearTimer(TickHandle);
 			StartClock();
+			if (IsLobbyMatch(GetWorld()) && !bGunGame)
+				GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::CheckScoreRestart, 0.25f, true);
 		}
 	}
 	else if (++StartAttempts >= 20)
@@ -216,7 +224,7 @@ bool ARixeGameState::ApplyRules()
 	// Read by the game mode when the match rules restart the match.
 	if (AGameModeBase* Mode = GetWorld()->GetAuthGameMode())
 	{
-		Mode->bUseSeamlessTravel = CVarRixeMatchSeamlessRestart.GetValueOnGameThread() != 0;
+		Mode->bUseSeamlessTravel = IsLobbyMatch(GetWorld()) || CVarRixeMatchSeamlessRestart.GetValueOnGameThread() != 0;
 		UE_LOG(LogRixeMatch, Log, TEXT("Match restart: players %s."),
 			Mode->bUseSeamlessTravel ? TEXT("stay connected (seamless travel)") : TEXT("reconnect"));
 	}
@@ -268,8 +276,28 @@ void ARixeGameState::EndOnTime()
 	}
 }
 
+// Score victories schedule RestartMatch in BP_RixeMatchRules. Preserve the remaining banner time.
+void ARixeGameState::CheckScoreRestart()
+{
+	if (GetWinningTeam() == 0) return;
+	GetWorldTimerManager().ClearTimer(TickHandle);
+	if (bTimeUp || !Rules.IsValid()) return;
+	const FString Restart = RixeMatchClockNames::RestartMatch.ToString();
+	const float Remaining = UKismetSystemLibrary::K2_GetTimerRemainingTime(Rules.Get(), Restart);
+	if (Remaining < 0.f) return;
+	UKismetSystemLibrary::K2_ClearTimer(Rules.Get(), Restart);
+	GetWorldTimerManager().SetTimer(RestartHandle, this, &ARixeGameState::RestartAfterEnd, FMath::Max(Remaining, 0.01f), false);
+}
+
 void ARixeGameState::RestartAfterEnd()
 {
+	if (IsLobbyMatch(GetWorld()))
+	{
+		const FString URL = GetWorld()->URL.Map + TEXT("?listen?game=/Script/fps.RixeLobbyMode?RixeLobbyReturn");
+		if (!GetWorld()->ServerTravel(URL, true))
+			UE_LOG(LogRixeMatch, Error, TEXT("Match end: lobby travel rejected."));
+		return;
+	}
 	AActor* R = Rules.Get();
 	UFunction* Fn = R ? R->FindFunction(RixeMatchClockNames::RestartMatch) : nullptr;
 	if (!Fn || Fn->ParmsSize != 0)

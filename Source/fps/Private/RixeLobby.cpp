@@ -98,23 +98,26 @@ void ARixeLobbyMode::InitGame(const FString& MapName, const FString& Options, FS
 		PlayerControllerClass = Controller;
 	else
 		Error = TEXT("Contrôleur du salon indisponible");
-	GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>()->BeginPrivateLobby();
+	if (!UGameplayStatics::HasOption(Options, TEXT("RixeLobbyReturn")))
+		GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>()->BeginPrivateLobby();
 }
 
 void ARixeLobbyMode::StartPlay()
 {
 	Super::StartPlay();
+	if (GetWorld()->URL.HasOption(TEXT("RixeLobbyReturn"))) return;
 	auto* Codes = GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>();
 	Codes->CreateConnectCode(60, URixePrivateCodeSubsystem::DefaultGuestSeats, FString());
 }
 
-void ARixeLobbyMode::PostLogin(APlayerController* NewPlayer)
+void ARixeLobbyMode::GenericPlayerInitialization(AController* NewPlayer)
 {
-	Super::PostLogin(NewPlayer);
+	Super::GenericPlayerInitialization(NewPlayer);
 	if (auto* Member = NewPlayer->GetPlayerState<ARixeLobbyMember>())
 	{
 		Member->bLobbyHost = NewPlayer->IsLocalController();
-		if (Member->bLobbyHost) Member->SetPlayerName(URixeLocalProfileSubsystem::MakeMatchAlias());
+		Member->bLobbyReady = false;
+		if (Member->bLobbyHost && !GetWorld()->URL.HasOption(TEXT("RixeLobbyReturn"))) Member->SetPlayerName(URixeLocalProfileSubsystem::MakeMatchAlias());
 	}
 }
 
@@ -138,7 +141,7 @@ bool ARixeLobbyMode::Launch()
 	auto* State = GetWorld()->GetGameState<ARixeLobbyState>();
 	State->bLaunching = true;
 	State->ForceNetUpdate();
-	if (!GetWorld()->ServerTravel(State->MapPackage() + TEXT("?listen"), true))
+	if (!GetWorld()->ServerTravel(State->MapPackage() + TEXT("?listen?RixeLobbyMatch"), true))
 	{
 		State->bLaunching = false;
 		State->ForceNetUpdate();
