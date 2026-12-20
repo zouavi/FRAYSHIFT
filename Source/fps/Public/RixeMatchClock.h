@@ -69,11 +69,20 @@ public:
 	 */
 	bool EndMatch(int32 Result);
 
+	/** The server decides the destination. Clients may receive it before or after HUD creation. */
+	UPROPERTY(ReplicatedUsing=OnRep_ReturnToLobby)
+	bool bReturnToLobby = false;
+
+	void ApplyEndBanner(UUserWidget& Hud) const;
+
 	virtual void BeginPlay() override;
 	virtual void Destroyed() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
+	UFUNCTION()
+	void OnRep_ReturnToLobby();
+
 	void ServerTick();
 	bool ApplyRules();
 	bool PlayersReady() const;

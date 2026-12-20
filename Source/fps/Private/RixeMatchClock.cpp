@@ -4,6 +4,9 @@
 #include "RixePresentation.h"
 #include "RixeReflect.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/TextBlock.h"
 
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -55,6 +58,7 @@ void ARixeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARixeGameState, MatchEndTime);
+	DOREPLIFETIME(ARixeGameState, bReturnToLobby);
 	DOREPLIFETIME(ARixeGameState, MatchScoreLimit);
 	DOREPLIFETIME(ARixeGameState, bGunGame);
 	DOREPLIFETIME(ARixeGameState, GunGameStandings);
@@ -113,11 +117,38 @@ static bool IsLobbyMatch(const UWorld* World)
 	return World->GetNetMode() == NM_ListenServer && World->URL.HasOption(TEXT("RixeLobbyMatch"));
 }
 
+void ARixeGameState::ApplyEndBanner(UUserWidget& Hud) const
+{
+	if (bReturnToLobby && Hud.WidgetTree)
+	{
+		if (auto* Subtitle = Cast<UTextBlock>(Hud.WidgetTree->FindWidget(TEXT("TxtBannerSub"))))
+		{
+			Subtitle->SetText(FText::FromString(TEXT("Retour au lobby dans quelques secondes")));
+		}
+	}
+}
+
+void ARixeGameState::OnRep_ReturnToLobby()
+{
+	TArray<UUserWidget*> Widgets;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, Widgets, UUserWidget::StaticClass(), true);
+	for (UUserWidget* Widget : Widgets)
+	{
+		if (Widget->GetClass()->GetName() == TEXT("WBP_RixeHUD_C"))
+		{
+			ApplyEndBanner(*Widget);
+		}
+	}
+}
+
 void ARixeGameState::BeginPlay()
 {
 	Super::BeginPlay();
 	if (HasAuthority())
 	{
+		bReturnToLobby = IsLobbyMatch(GetWorld());
+		if (bReturnToLobby) OnRep_ReturnToLobby();
+
 		// First tick after 1 s: the map's rules actor has begun play and -ExecCmds test overrides have run.
 		GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::ServerTick, 0.25f, true, 1.f);
 	}
@@ -133,7 +164,7 @@ void ARixeGameState::ServerTick()
 		{
 			GetWorldTimerManager().ClearTimer(TickHandle);
 			StartClock();
-			if (IsLobbyMatch(GetWorld()) && !bGunGame)
+			if (bReturnToLobby && !bGunGame)
 				GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::CheckScoreRestart, 0.25f, true);
 		}
 	}
@@ -224,7 +255,7 @@ bool ARixeGameState::ApplyRules()
 	// Read by the game mode when the match rules restart the match.
 	if (AGameModeBase* Mode = GetWorld()->GetAuthGameMode())
 	{
-		Mode->bUseSeamlessTravel = IsLobbyMatch(GetWorld()) || CVarRixeMatchSeamlessRestart.GetValueOnGameThread() != 0;
+		Mode->bUseSeamlessTravel = bReturnToLobby || CVarRixeMatchSeamlessRestart.GetValueOnGameThread() != 0;
 		UE_LOG(LogRixeMatch, Log, TEXT("Match restart: players %s."),
 			Mode->bUseSeamlessTravel ? TEXT("stay connected (seamless travel)") : TEXT("reconnect"));
 	}
@@ -291,7 +322,7 @@ void ARixeGameState::CheckScoreRestart()
 
 void ARixeGameState::RestartAfterEnd()
 {
-	if (IsLobbyMatch(GetWorld()))
+	if (bReturnToLobby)
 	{
 		const FString URL = GetWorld()->URL.Map + TEXT("?listen?game=/Script/fps.RixeLobbyMode?RixeLobbyReturn");
 		if (!GetWorld()->ServerTravel(URL, true))
