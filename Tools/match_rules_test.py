@@ -14,7 +14,7 @@ Launches a command-line listen host (with bots) and a loopback client, from a pa
                     every elimination must be on the scoreboard, the deciding one included (host log: deaths of
                     each team = the other team's score), and the client's last rows must match the host's.
   --case gungame    hosts with ?GunGame and rixe.match.TimeLimit=<--time-limit>: the match must end through the Gun
-                    Game rules, restart still in Gun Game with a fresh 8-step ladder, and the client must follow.
+                    Game rules, restart still in Gun Game with a fresh 8-step ladder, and both clients must follow.
                     A second client joins: all three players must be in a team of their own and on every
                     scoreboard, with the first weapon of the ladder and nothing else. With --aim they also shoot
                     (see --help): every kill must be made with the weapon of the killer's step, and each client must
@@ -114,6 +114,30 @@ def last_board(log_text: str, side: str):
     return int(m.group(2)), int(m.group(3)), sorted(ROW.findall(m.group(4)))
 
 
+def last_weapon_win(host: str, steps: list[str]) -> bool:
+    """Only credit a decisive kill in the first match, never a win on time."""
+    match = host.split("ProcessServerTravel")[0]
+    result = GUN_OVER.search(match)
+    if not result or not steps or "Gun Game time up:" in match:
+        return False
+    for line in match[:result.start()].splitlines():
+        kill = GUN_DEATH.search(line)
+        if kill and line.endswith(", match over."):
+            victim, killer, weapon, step = kill.groups()
+            return (killer not in ("-", victim) and weapon == steps[-1] and int(step) == len(steps)
+                    and result.group(1) == f"{killer} wins")
+    return False
+
+
+def live_rename(host: str, client: str) -> bool:
+    """Require the server change before victory and the same local player before and after it."""
+    before_end = GUN_OVER.split(host, maxsplit=1)[0]
+    changes = [(old, int(step)) for old, new, step in GUN_RENAME.findall(before_end) if new == "Nova1"]
+    names = LOCAL_ROW.findall(client.split("----SeamlessTravel")[0])
+    return (len(changes) == 1 and changes[0][1] > 0 and changes[0][0] != "Nova1"
+            and changes[0][0] in names[:-1] and names[-1] == "Nova1")
+
+
 def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: dict[str, bool]) -> None:
     """Every player alone in a team above red (0) and blue (1), and listed on every scoreboard."""
     match = host_text.split("ProcessServerTravel")[0]
@@ -135,7 +159,8 @@ def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: di
     print(f"  teams given by the Blueprints {first}, free-for-all teams {last}")
     checks["own_team_each"] = len(last) == players and len(set(last.values())) == players and min(last.values()) > 1
     boards = [last_board(match, "host")] + [last_board(c.split("----SeamlessTravel")[0], "client") for c in clients]
-    checks["everyone_on_boards"] = all(b and {r[1] for r in b[2]} == set(last) and {r[0] for r in b[2]} == {"F"} for b in boards)
+    checks["everyone_on_boards"] = all(b and len(b[2]) == players and {r[1] for r in b[2]} == set(last)
+                                       and {r[0] for r in b[2]} == {"F"} for b in boards)
     if not checks["everyone_on_boards"]:
         print(f"  boards list {[sorted(r[1] for r in b[2]) if b else None for b in boards]}")
     check_weapons(match, clients, kills, aim, checks)
@@ -180,7 +205,13 @@ def main() -> int:
     ap.add_argument("--aim", action="store_true", help="With --case gungame: the players shoot (rixe.test.aim, needs a build "
                     "made with -ProjectDefine:RIXE_TEST_AIM=1); two players of one Blueprint team must be able to kill each other")
     ap.add_argument("--windowed", action="store_true", help="Render the client in a window (for screenshots)")
+    ap.add_argument("--rename", action="store_true", help="Gun Game: rename client 1 during play and check all boards")
+    ap.add_argument("--require-win", action="store_true", help="Require a Gun Game victory with the last weapon")
     args = ap.parse_args()
+    if args.require_win and (args.case != "gungame" or not args.aim):
+        ap.error("--require-win requires --case gungame --aim")
+    if args.rename and args.case != "gungame":
+        ap.error("--rename requires --case gungame")
 
     if args.build:
         image = "fps.exe"
@@ -221,10 +252,16 @@ def main() -> int:
         client_args.append(LOG_EVERY)
     if gun_game:
         host_args.append(LOG_EVERY)
-        if args.aim:
-            for a in (host_args, client_args):
-                a.append("-ExecCmds=rixe.test.aim")
     client2_args = [a.replace(client_log.name, client2_log.name) for a in client_args]
+    commands = []
+    if gun_game and args.aim:
+        host_args.append("-ExecCmds=rixe.test.aim")
+        client2_args.append("-ExecCmds=rixe.test.aim")
+        commands.append("rixe.test.aim")
+    if args.rename:
+        commands.append("rixe.test.after 8 rixe.test.rename 1 Nova")
+    if commands:
+        client_args.append("-ExecCmds=" + ",".join(commands))
 
     steps: list[str] = []
     host = client = client2 = None
@@ -240,12 +277,15 @@ def main() -> int:
             if not wait_for(lambda: count(client2_log, r"Welcomed by server") >= 1, args.timeout, host, client, client2):
                 raise RuntimeError("the second client was not welcomed")
         if args.case in ("time", "gungame"):
-            if not wait_for(lambda: end_line.search(text(host_log)), args.time_limit + args.timeout, host, client):
+            clients = [client, client2] if gun_game else [client]
+            logs_to_check = [client_log, client2_log] if gun_game else [client_log]
+            if not wait_for(lambda: end_line.search(text(host_log)), args.time_limit + args.timeout, host, *clients):
                 raise RuntimeError("the match did not end on time")
-            if not wait_for(lambda: count(host_log, r"ProcessServerTravel") >= 1, 30, host, client):
+            if not wait_for(lambda: count(host_log, r"ProcessServerTravel") >= 1, 30, host, *clients):
                 raise RuntimeError("no match restart after the end on time")
             if not wait_for(lambda: len(rules_line.findall(text(host_log))) >= 2
-                            and count(client_log, r"----SeamlessTravel finished") >= 1, args.timeout, host, client):
+                            and all("----SeamlessTravel finished" in text(log) for log in logs_to_check),
+                            args.timeout, host, *clients):
                 raise RuntimeError("no new match clock or the client did not follow the restart")
         elif args.case == "score":
             if not wait_for(lambda: count(host_log, r"ProcessServerTravel") >= 1, args.timeout, host, client):
@@ -273,6 +313,12 @@ def main() -> int:
         # One ladder per match: the mode must survive the restart, and no match may fall back to team rules.
         checks["gun_game_every_match"] = GUN_ON.findall(h)[:2] == ["8", "8"] and not RULES.search(h)
         check_free_for_all(h, [c, c2], args.aim, checks)
+        if args.require_win:
+            checks["last_weapon_win"] = last_weapon_win(h, ladder())
+        checks["client2_followed_restart"] = "----SeamlessTravel finished" in c2
+        checks["client2_stayed_connected"] = c2.count("Welcomed by server") == 1
+        if args.rename:
+            checks["live_rename"] = live_rename(h, c)
         for ln in re.findall(r"Gun Game (?:death|over|time up):.*", h)[:30]:
             print("  " + ln)
     else:
