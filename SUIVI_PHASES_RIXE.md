@@ -139,6 +139,18 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
 | 9 — Consoles | Accès, certification, licences, budget et tests réels | **Différée** | Phases 7 et 8 et accord du propriétaire requis. |
 
+### Phase 3 — alias et révocation d’une invitation sur Arena (20 décembre 2026)
+
+Le paquet Windows Development correspondant à `d137333` a passé les sept contrôles de `Tools/net_private_game_test.py --build <Windows>` sur un PC sans rendu. Le test utilise quatre processus avec des dossiers utilisateur distincts et des pseudonymes fictifs. L’adresse seule est refusée. Le code donne accès à la partie. Après révocation, une nouvelle tentative avec la même copie du code échoue et l’invité présent reste connecté. Les deux tableaux de scores montrent les mêmes alias distincts.
+
+Le test confirme la lecture des deux pseudonymes locaux et cherche ces noms et les identifiants de profil de 32 caractères dans les journaux des autres processus. Aucun trouvé. Les journaux de développement peuvent contenir des options de connexion privées, dont `RixeKey`. Les garder en local. Cette observation ne vérifie ni le contenu de tous les paquets ni la confidentialité des adresses entre clients sur des machines distinctes.
+
+### Phase 3 — code privé et révocation sur Dépôt (20 décembre 2026)
+
+Sur le même paquet Development Windows correspondant à `d137333`, le test des invitations a également passé les sept contrôles sur Dépôt, avec des profils isolés et sans rendu, exclusivement sur `127.0.0.1`. Le lanceur de vérification a sélectionné `/Game/Rixe/Maps/Lvl_RixeDepot` et demandé la liaison sur l’adresse locale. Les journaux ont confirmé le chargement de Dépôt par l’hôte et l’invité. Après révocation, l’invité était toujours connecté et une nouvelle tentative avec le même code a été refusée. Aucun fichier de code de test ne subsistait après l’essai.
+
+Aucun journal brut, pseudonyme réel ou code n’est publié. Le test à deux PC et sur deux réseaux reste ouvert (#250) ; cette preuve locale ne valide pas toute la phase 3.
+
 ### Phases 3, 4, 5 et 7 — partie privée, modération et Jeu d’armes sur un PC (20 décembre 2026)
 
 Base `064e3f7` sur Windows, UE 5.8, Arena, éditeur sans rendu. Le module existant provient de la copie Estuaire à l’arborescence Git identique. Aucun changement de code du jeu.
