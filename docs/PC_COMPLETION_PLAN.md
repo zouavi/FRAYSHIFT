@@ -1,6 +1,6 @@
 # PC completion plan — working directive
 
-**Evidence updated 17 December 2026.** The 12 December work order and approved scope are unchanged:
+**Evidence updated 20 December 2026 (`d137333`).** The 12 December work order and approved scope are unchanged:
 [spec/012](../spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md) and the owner decision records stay authoritative.
 Evidence lives in [the phase table and evidence by criterion](../SUIVI_PHASES_RIXE.md#3-état-des-phases). Open work is tracked in the
 [GitHub milestones](https://github.com/zouavi/FRAYSHIFT/milestones).
@@ -13,10 +13,10 @@ For the Phase 2 graphics measurements, use the [Windows performance validation p
 
 | Phase | Evidence so far | Missing before it can be validated |
 |---|---|---|
-| 2 Combat and network | Server-side combat fixes, bots, movement, doors; packaged listen/restart checked on both maps over one-PC loopback ([#280](https://github.com/zouavi/FRAYSHIFT/pull/280)) | Test on two physical PCs. Reduce game-thread average and p95 on both maps ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)) |
+| 2 Combat and network | Arena/test.9: direct-IP join and reconnect after match restart reported on two physical PCs on the same LAN. Arena and Depot: reconnect and restart passed under simulated packet loss on one PC with a Development package and rendering disabled ([#364](https://github.com/zouavi/FRAYSHIFT/pull/364)). | Physical private-code and distinct-network results, intermittent client exit ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296)), and game-thread average and p95 on both maps ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)). |
 | 3 Local identity and connection | Local profile, friends, connection code, pseudonym; legacy EOS integration removed ([#271](https://github.com/zouavi/FRAYSHIFT/pull/271)) | Validate direct code-based connections on two physical PCs, using separate networks for test B ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)) |
 | 4 Community hosting | Listen host, favourite servers, kick and ban, server target and guide | [Test a dedicated executable](https://github.com/zouavi/FRAYSHIFT/issues/253) with clients from several networks. See the conditional PC scope below. |
-| 5 Local progression | Versioned atomic saves, encrypted export, full reset, career stats, XP and levels ([#267](https://github.com/zouavi/FRAYSHIFT/pull/267)) | Restore on a second PC ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254)); kill, match and win XP, level crossing and the level screen checked in a packaged build on one PC (SUIVI 171, 177); two machines remain ([#255](https://github.com/zouavi/FRAYSHIFT/issues/255)) |
+| 5 Local progression | Versioned saves, encrypted export and full reset. Kill, match and win XP, level crossing and level display checked in a Development package on one PC (SUIVI §177). | Restore on a second PC ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254)) and two-machine XP validation ([#255](https://github.com/zouavi/FRAYSHIFT/issues/255)). |
 | 6 Quality and alpha | Graphics presets, benchmark, packaged Development build; Shipping package of `2fab8a8` built and started on the development PC (SUIVI 173); read-only security review (SUIVI 172) | [Shipping build on a clean machine](https://github.com/zouavi/FRAYSHIFT/issues/257) (Windows Sandbox is no longer installed on the development PC, SUIVI 173) and measurements on other hardware |
 | 7 Complete PC version | Scope approved on 12 December | Finish and test every retained feature, then obtain formal acceptance |
 
@@ -32,8 +32,8 @@ One main item at a time (spec 12.1). Each item ends in a merged PR with evidence
 4. **Second-machine evidence** with Windows Sandbox (not installed on the development PC since 17 December, SUIVI 173): join by code, match restart, disconnect and reconnect,
    encrypted restore on a clean system. This is partial evidence, not a substitute for two physical PCs.
 5. **Arena / Depot map choice has landed** ([#274](https://github.com/zouavi/FRAYSHIFT/pull/274)). Both remain in the approved PC scope. Menu hosting was checked over loopback on one PC, not between two separate PCs.
-6. **Shipping build** checked on a clean system, then a new pre-release when the changes are large.
-7. **PC 1.0 features.** Implement [Gun Game](https://github.com/zouavi/FRAYSHIFT/issues/262) when the foundations are ready. Crosshair settings and team colours are already in source (SUIVI §§153–154). The [home menu](https://github.com/zouavi/FRAYSHIFT/pull/335) was checked locally on one PC. Verify menu navigation in a package, [colour readability](https://github.com/zouavi/FRAYSHIFT/issues/263) under different lighting and [map finishes](https://github.com/zouavi/FRAYSHIFT/issues/293).
+6. **Shipping build.** Verify redistribution rights for the exact cooked ZIP contents, then test that same candidate on clean Windows ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)). Keep it private until both checks pass. The public test.9 is a Development build and does not count.
+7. **PC 1.0 features.** Gun Game final-step victory, live rename and client restart were verified in the editor on one PC ([#363](https://github.com/zouavi/FRAYSHIFT/pull/363)). In a Windows package that includes the feature, start from Home, reach a victory, check the standings, return to Home and launch another match without restarting the game ([#262](https://github.com/zouavi/FRAYSHIFT/issues/262)). Check [colour readability](https://github.com/zouavi/FRAYSHIFT/issues/263) under different lighting and [map finishes](https://github.com/zouavi/FRAYSHIFT/issues/293). Estuaire is in source but outside rotation ([#362](https://github.com/zouavi/FRAYSHIFT/pull/362)); it does not change the approved two-map scope.
 
 May run beside the main item because they are independent and reversible: documentation, GitHub upkeep,
 updates to the free showcase website (spec 83, owner review before publishing).
