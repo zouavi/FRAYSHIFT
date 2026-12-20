@@ -3321,3 +3321,9 @@ Paquet Windows Development correspondant à `d137333`, dont le code du jeu est i
 - Sur Arena, un premier arrêt forcé a dépassé 15 s. Le test a échoué et n’a pas lancé le remplaçant. Avec la même limite de 30 s que le test de relance, le nouvel essai a réussi. Arrivées à 21,5 puis 67,2 s. Arrêts du premier client, du second et de l’hôte en 3,92 s, 5,11 s et 0,39 s.
 
 Le délai dépassé concerne le nettoyage demandé par le test. Aucune conclusion sur deux PC ou deux réseaux. Le ticket #296 reste ouvert.
+
+## 182. Phase 4 — modération de Dépôt et persistance du bannissement (21 décembre 2026)
+
+Le paquet Windows Development correspondant à `d137333` (exécutable interne SHA-256 `DEC6086BA14F3963A51BD0598A3CA0B7DB69D108D52FF77F384FDBE60181F0FD`) a passé les huit contrôles de `Tools/net_moderation_test.py` sur Dépôt, sans rendu, sur un PC. Le lanceur a imposé la liaison locale `127.0.0.1`. Les profils de chaque processus étaient séparés ; seuls les deux hôtes successifs partageaient le magasin de bannissements isolé du test.
+
+Le test a confirmé les deux exclusions, le bannissement, le refus du joueur banni avant et après redémarrage, le maintien du modérateur et le chargement de Dépôt par les deux hôtes. Deux alertes de mouvement sans immobilisation prolongée sur le client modérateur ; aucune erreur de script reconnue par le test. Le délai de fermeture était de 120 s ; les arrêts observés ont tous pris moins de 2 s. Les journaux, les copies de profils et le magasin de bannissements ne sont pas publiés. Aucun exécutable de serveur dédié ni réseau distant testé ; la phase 4 et #253 restent ouverts.
