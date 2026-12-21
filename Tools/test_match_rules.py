@@ -1,7 +1,9 @@
 """First-match evidence for Gun Game renames and last-weapon wins."""
+import contextlib
+import io
 import unittest
 
-from match_rules_test import check_spawns, last_board, last_weapon_win, live_rename, settled_places
+from match_rules_test import check_careers, check_spawns, last_board, last_weapon_win, live_rename, settled_places
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -56,6 +58,31 @@ class LastBoardTest(unittest.TestCase):
     def test_an_empty_board_during_a_match_still_counts(self):
         empty = "Scoreboard (client, red 17, blue 21):\n"
         self.assertEqual(last_board(self.board + empty, "client"), (17, 21, []))
+
+
+class CareerTest(unittest.TestCase):
+    HOST = ("Gun Game death: B by A with Rifle, counted 1; killer step 2,\nGun Game over: A wins.\n"
+            "ProcessServerTravel\nGun Game death: A by B with Pistol, counted 1; killer step 1,\n")
+    WINNER = {"gungame_matches_played": 1, "gungame_wins": 1, "gungame_kills": 1}
+    LOSER = {"gungame_matches_played": 1, "gungame_losses": 1, "gungame_deaths": 1}
+
+    def result(self, *careers: dict) -> list[str]:
+        checks: dict[str, bool] = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            check_careers(list(careers), self.HOST, checks)
+        return [name for name, ok in checks.items() if not ok]
+
+    def test_own_counters(self):
+        self.assertEqual(self.result(self.WINNER, self.LOSER), [])
+        self.assertEqual(self.result(self.WINNER, {**self.LOSER, "gungame_kills": 1}), [])  # kill of the next match
+
+    def test_career_or_xp_changed(self):
+        self.assertEqual(self.result({**self.WINNER, "xp": 10}, self.LOSER), ["career_and_xp_untouched"])
+
+    def test_match_kill_or_winner_missing(self):
+        self.assertIn("gun_game_match_counted", self.result(self.WINNER, {}))
+        self.assertEqual(self.result({**self.WINNER, "gungame_kills": 0}, self.LOSER), ["gun_game_kills_counted"])
+        self.assertEqual(self.result(self.WINNER, {"gungame_matches_played": 1, "gungame_wins": 1}), ["one_winner_counted"])
 
 
 class SpawnTest(unittest.TestCase):

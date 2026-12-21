@@ -599,6 +599,9 @@ void URixeMenuButtonsSubsystem::ShowCareer(bool bStats)
 		AddLine(FString::Printf(TEXT("Éliminations    %lld       Morts    %lld"), Eliminations, Fallen));
 		AddLine(Fallen > 0 ? FString::Printf(TEXT("Ratio É/M    %.2f"), double(Eliminations) / Fallen)
 			: FString(TEXT("Ratio É/M    —")));
+		AddLine(FString::Printf(TEXT("Jeu d'armes    %lld parties       %lld victoires       %lld éliminations       %lld morts"),
+			Profile->GetCounter(ForGunGame(MatchesPlayed)), Profile->GetCounter(ForGunGame(Wins)),
+			Profile->GetCounter(ForGunGame(Kills)), Profile->GetCounter(ForGunGame(Deaths))));
 		return;
 	}
 

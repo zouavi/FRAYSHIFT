@@ -541,10 +541,15 @@ static FString CareerLine(UGameInstance* GI)
 	{
 		return TEXT("career=none");
 	}
-	return FString::Printf(TEXT("career kills=%lld xp=%lld matches=%lld wins=%lld deaths=%lld"),
+	return FString::Printf(TEXT("career kills=%lld xp=%lld matches=%lld wins=%lld deaths=%lld")
+		TEXT(" gungame kills=%lld matches=%lld wins=%lld deaths=%lld"),
 		P->GetCounter(RixeCareerCounters::Kills), P->GetCounter(RixeCareerCounters::Xp),
 		P->GetCounter(RixeCareerCounters::MatchesPlayed), P->GetCounter(RixeCareerCounters::Wins),
-		P->GetCounter(RixeCareerCounters::Deaths));
+		P->GetCounter(RixeCareerCounters::Deaths),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Kills)),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::MatchesPlayed)),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Wins)),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Deaths)));
 }
 
 #if RIXE_TEST_AIM
