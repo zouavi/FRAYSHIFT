@@ -3375,19 +3375,22 @@ Deux essais supplémentaires en ligne de commande sur Dépôt, avec limite de sc
 
 Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écran, la stabilité longue, les essais sur deux PC, les droits et le prochain Shipping exact sur Windows propre. Aucun ZIP publié. Aucune conclusion sur les FPS Ultra ni sur le budget de 8 ms. Critères et pourcentages inchangés.
 
-## 187. Phase 5 — Gun Game: step on screen, mode choice when hosting, 8-player limit (#262) (18 December 2026)
+## 187. Phase 5 — Gun Game: step on screen, mode choice when hosting, 8-player limit (#262) (21 December 2026)
 
 **Change:**
 - On screen: the player's step, current weapon and next weapon, then the final table at the end of the match. The order of the weapons is replicated by the server, so a client shows the order of its host.
 - Host page: a "Mode" line under the map (team match or « Jeu d'armes »). The lobby text names the mode.
 - A Gun Game accepts 8 players at most, whatever the server setting; a team match keeps its own limit.
+- Private lobby V4: the chosen mode follows the group from the lobby to the match and back. Nothing is played in the lobby itself, so the Gun Game rules stay off there (defect found by the packaged test, fixed in `a736dc0`).
+- `Tools/net_lobby_gungame_test.py`: packaged test with 3 players in one lobby. `Tools/match_rules_test.py` no longer reads the empty line a client logs between two maps as a scoreboard.
 
-**Evidence** (code `b6254a9`, UE 5.8.4, one PC):
-- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 69/69 (new: `RIXE.GunGame.PlayerLimit`); `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
-- `--case gungame --time-limit 60`, host + 2 loopback clients: passed, same boards on the three machines, restart followed.
-- `--case time --time-limit 60` (team match, regression): passed, red 19, blue 19, draw, restart followed by the client.
-- The in-match text was seen on a screenshot of a windowed client (code `ee0f968`).
+**Evidence** (code `a736dc0`, UE 5.8.4, one PC, Windows Development package `dev-a736dc0e-gungame`, private):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 72/72; `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `net_lobby_gungame_test.py --time-limit 40`, host + 2 loopback clients: passed, 9 checks (two Gun Games in a row from the same lobby, return home, then a team match).
+- `match_rules_test.py --case gungame`, host + 2 loopback clients: a first run failed on `everyone_on_boards`, because the test read the line logged between two maps; the logs of that run show the three players on every board during the match. Test corrected, then passed twice (60 s and 45 s).
+- `match_rules_test.py --case time --time-limit 60` (team match, regression): passed, red 17, blue 19, blue wins, restart followed.
+- Screenshots of a packaged windowed client: step, weapon, next weapon and best opponent during the match; final table with the three players at the end.
 
-**Limits:** the HUD Blueprint still shows the red and blue score box and the team label in a Gun Game; that is visual work, left out of this change.
+**Limits:** the HUD Blueprint still shows the red and blue score box and the team label in a Gun Game; that is visual work, left out of this change. These matches ended on time: nobody climbed the ladder in the package.
 
-**Not verified:** the final table and the "Mode" line on a real screen (unit tests and code only); the refusal of a ninth real client (unit test only); two machines or the Internet; a packaged build.
+**Not verified:** a packaged Gun Game won with the last weapon; the "Mode" line on a real screen (unit tests and code only); the refusal of a ninth real client (unit test only); two machines or the Internet.

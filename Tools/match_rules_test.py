@@ -106,8 +106,11 @@ def check_weapons(match: str, clients: list[str], kills: list, aim: bool, checks
 
 
 def last_board(log_text: str, side: str):
-    """(red, blue, sorted human rows) of the last scoreboard line of one side, or None."""
-    lines = [m for m in BOARD.finditer(log_text) if m.group(1) == side]
+    """(red, blue, sorted human rows) of the last scoreboard line of one side, or None.
+
+    Between two maps a client has no game state: it logs scores of -1 and no row. That is not a board."""
+    lines = [m for m in BOARD.finditer(log_text) if m.group(1) == side
+             and not (m.group(2) == m.group(3) == "-1" and not m.group(4).strip())]
     if not lines:
         return None
     m = lines[-1]
