@@ -61,9 +61,13 @@ class LastBoardTest(unittest.TestCase):
 
 
 class CareerTest(unittest.TestCase):
-    HOST = ("Gun Game death: B by A with Rifle, counted 1; killer step 2,\nGun Game over: A wins.\n"
-            "ProcessServerTravel\nGun Game death: A by B with Pistol, counted 1; killer step 1,\n")
-    WINNER = {"gungame_matches_played": 1, "gungame_wins": 1, "gungame_kills": 1}
+    # First match: A kills B and a bot, a bot kills B. Second match: B falls just after A hit them, then B kills A.
+    HOST = ("LogRixeScore: Death of B (team 3) by A (team 2): outcome 0.\n"
+            "LogRixeScore: Death of BP_ShooterNPC_C_7 (team 1) by A (team 2): outcome 0.\n"
+            "LogRixeScore: Death of B (team 3) by - (team 1): outcome 0.\nGun Game over: A wins.\n"
+            "ProcessServerTravel\nLogRixeScore: Death of B (team 3) by - (team -1): outcome 1.\n"
+            "LogRixeScore: Death of A (team 2) by B (team 3): outcome 0.\n")
+    WINNER = {"gungame_matches_played": 1, "gungame_wins": 1, "gungame_kills": 2}
     LOSER = {"gungame_matches_played": 1, "gungame_losses": 1, "gungame_deaths": 1}
 
     def result(self, *careers: dict) -> list[str]:
@@ -81,7 +85,8 @@ class CareerTest(unittest.TestCase):
 
     def test_match_kill_or_winner_missing(self):
         self.assertIn("gun_game_match_counted", self.result(self.WINNER, {}))
-        self.assertEqual(self.result({**self.WINNER, "gungame_kills": 0}, self.LOSER), ["gun_game_kills_counted"])
+        for wrong in (1, 5):  # the bot missing, more than the whole log
+            self.assertEqual(self.result({**self.WINNER, "gungame_kills": wrong}, self.LOSER), ["gun_game_kills_counted"])
         self.assertEqual(self.result(self.WINNER, {"gungame_matches_played": 1, "gungame_wins": 1}), ["one_winner_counted"])
 
 

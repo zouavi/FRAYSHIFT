@@ -51,6 +51,8 @@ RULES = re.compile(r"Match rules: first team to (\d+), time limit (\d+) s\.")
 GUN_RULES = re.compile(r"Match rules: Gun Game \(free-for-all, no team score limit\), time limit (\d+) s\.")
 GUN_ON = re.compile(r"Gun Game on: (\d+) steps\.")
 GUN_TEAM = re.compile(r"Gun Game team: (.+) (\d+) -> (\d+)\.")
+# A death the score gives to a player: by an enemy player (a bot is "-"), or outcome 1, the last enemy who hit the victim.
+CREDITED = re.compile(r"LogRixeScore: Death of .+ \(team -?\d+\) by (?:(?!- \().+ \(team -?\d+\): outcome 0|.+ \(team -?\d+\): outcome 1)\.")
 GUN_DEATH = re.compile(r"Gun Game death: (.+) by (.+) with (\S+), counted 1; killer step (\d+),")
 GUN_WEAPON = re.compile(r"Gun Game weapon: (.+) step (\d+), \[(.*)\] -> (\S+)\.")
 HOLDS = re.compile(r"rixe\.test\.aim: holds (\S+)")
@@ -169,7 +171,7 @@ def check_careers(careers: list[dict[str, int]], host: str, checks: dict[str, bo
     if (over := GUN_OVER.search(first)) and over.group(1).endswith(" wins") and all(c.get("matches_played") == 1 for c in own):
         checks["one_winner_counted"] = sorted(c.get("wins", 0) for c in own) == [0] * (len(own) - 1) + [1]
     # The next match may already have kills: at least those of the first one, at most all.
-    kills = [sum(k not in ("-", v) for v, k, _, _ in GUN_DEATH.findall(part)) for part in (first, host)]
+    kills = [len(CREDITED.findall(part)) for part in (first, host)]
     counted = sum(c.get("kills", 0) for c in own)
     checks["gun_game_kills_counted"] = kills[0] <= counted <= kills[1]
     if not checks["gun_game_kills_counted"]:
