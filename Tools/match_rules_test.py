@@ -344,6 +344,8 @@ def main() -> int:
         elif args.case == "score":
             if not wait_for(lambda: count(host_log, r"ProcessServerTravel") >= 1, args.timeout, host, client):
                 raise RuntimeError("no team reached the score limit (or no restart)")
+        elif not wait_for(lambda: settled_places(text(client_log)), args.timeout, host, client):
+            raise RuntimeError("the client never stood still on a start")
         time.sleep(5)
     except RuntimeError as e:
         steps.append(str(e))

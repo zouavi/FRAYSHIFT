@@ -139,13 +139,16 @@ FRixeSpawnCandidate URixeSpawnSelector::Evaluate(const APlayerStart* Start, cons
 		Nearest = Nearest < 0.0 ? Distance : FMath::Min(Nearest, Distance);
 		if (bEnemy && !Result.bSeenByEnemy)
 		{
-			// Walls only: another character in the way protects nobody.
+			// What hides a character, by its answer to the visibility channel: a trigger volume in a doorway is no wall.
+			// Another character in the way protects nobody.
 			FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeSpawnSight), false, Other);
-			const FCollisionObjectQueryParams Walls(ECC_TO_BITFIELD(ECC_WorldStatic) | ECC_TO_BITFIELD(ECC_WorldDynamic));
+			FCollisionResponseParams Walls(ECR_Block);
+			Walls.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+			Walls.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
 			const FVector Eye = Other->GetPawnViewLocation();
 			Params.AddIgnoredActor(Pawn);
-			Result.bSeenByEnemy = !World->LineTraceTestByObjectType(Eye, Place, Walls, Params)
-				|| !World->LineTraceTestByObjectType(Eye, Place + FVector(0.0, 0.0, 60.0), Walls, Params);
+			Result.bSeenByEnemy = !World->LineTraceTestByChannel(Eye, Place, ECC_Visibility, Params, Walls)
+				|| !World->LineTraceTestByChannel(Eye, Place + FVector(0.0, 0.0, 60.0), ECC_Visibility, Params, Walls);
 		}
 	}
 	if (const double* Used = LastUse.Find(Start))
