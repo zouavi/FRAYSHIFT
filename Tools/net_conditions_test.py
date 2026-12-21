@@ -42,12 +42,13 @@ import sys
 import time
 from pathlib import Path
 
+from match_rules_test import CAP_FPS
 from net_test_log_paths import plan_log_paths
 
 MAPS = {"arena": "/Game/Variant_Shooter/Lvl_ArenaShooter", "depot": "/Game/Rixe/Maps/Lvl_RixeDepot"}
 PLAY_WORLD = re.compile(r"LogWorld: Bringing World (/Game/[^.\s]+)\.\S+ up for play\b")
 # Raw command-line text: Unreal reads -ExecCmds="..." only when the quotes surround the value.
-COMMON = '-nullrhi -nosound -unattended -ExecCmds="rixe.net.LogStats 2"'
+COMMON = f'-nullrhi {CAP_FPS} -nosound -unattended -ExecCmds="rixe.net.LogStats 2"'
 SCRIPT_ERRORS = re.compile(r"Blueprint Runtime Error|Accessed None|Fatal error|Unhandled Exception|"
                            r"Attempted to access .* is not valid \(pending kill or garbage\)")
 LOST = re.compile(r"NetworkFailure|ConnectionLost|ConnectionTimeout|Connection TIMED OUT|TravelFailure")

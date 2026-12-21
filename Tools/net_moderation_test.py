@@ -24,6 +24,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from match_rules_test import CAP_FPS
 from packaged_listen_restart_test import MAPS, stalled_characters
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,7 +89,7 @@ def main() -> int:
         user = logs / name
         user.mkdir()
         target_args = [str(ROOT / "fps.uproject"), target, "-game"] if args.editor else ["fps", target]
-        argv = [str(exe), *target_args, "-nullrhi", "-nosound", "-unattended", "-nosteam",
+        argv = [str(exe), *target_args, "-nullrhi", CAP_FPS, "-nosound", "-unattended", "-nosteam",
                 f"-port={PORT}", f"-ExecCmds={cmds}", f"-abslog={log[name]}", f"-UserDir={user}"]
         if name in ("host", "host2"):
             argv.append(f"-RixeAdminDir={admin}")

@@ -54,6 +54,9 @@ TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins
 BOARD = re.compile(r"Scoreboard \((host|client), red (-?\d+), blue (-?\d+)\):(.*)")
 ROW = re.compile(r"\[([RBF]) (\S+) K(\d+) D(\d+)(?: local)?\]")
 DEATH = re.compile(r"LogRixeScore: Death of .* \(team (-?\d+)\) by .* \(team -?\d+\): outcome \d+\.")
+# Several uncapped processes on one PC starve the engine's low-priority loading threads, and a level change
+# then never ends. The game resets t.MaxFPS from its settings, so the cap must go through the setting itself.
+CAP_FPS = "-ini:GameUserSettings:[/Script/Engine.GameUserSettings]:FrameRateLimit=60"
 LOG_EVERY = "-ini:Engine:[ConsoleVariables]:rixe.scoreboard.LogEvery=1"
 # Test overrides go through the command-line ini (no spaces, so the same text works in a list or a string).
 OVERRIDE = "-ini:Engine:[ConsoleVariables]:rixe.match.{}={}"
@@ -241,7 +244,7 @@ def main() -> int:
     mode = [] if args.build else ["-game"]
     gun_game = args.case == "gungame"
     rules_line, end_line = (GUN_RULES, GUN_OVER) if gun_game else (RULES, TIME_UP)
-    host_args = [*launch, f"{MAP}?listen{'?GunGame' if gun_game else ''}", *mode, f"-port={args.port}", "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
+    host_args = [*launch, f"{MAP}?listen{'?GunGame' if gun_game else ''}", *mode, f"-port={args.port}", CAP_FPS, "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
     if args.case == "time":
         host_args += [OVERRIDE.format("ScoreLimit", 1000), OVERRIDE.format("TimeLimit", args.time_limit)]
     elif gun_game:
@@ -250,7 +253,7 @@ def main() -> int:
         host_args += [OVERRIDE.format("ScoreLimit", args.score_limit), LOG_EVERY]
     client_view = (["-windowed", "-ResX=960", "-ResY=540", "-WinX=40", "-WinY=40"] if args.windowed
                    else ["-nullrhi"])
-    client_args = [*launch, f"127.0.0.1:{args.port}", *mode, *client_view, "-nosound", "-unattended", f"-log={client_log.name}"]
+    client_args = [*launch, f"127.0.0.1:{args.port}", *mode, *client_view, CAP_FPS, "-nosound", "-unattended", f"-log={client_log.name}"]
     if args.case == "score" or gun_game:
         client_args.append(LOG_EVERY)
     if gun_game:
