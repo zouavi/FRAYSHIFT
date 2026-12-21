@@ -10,6 +10,10 @@
 //                             with R > 0, revokes it R s later.
 //   rixe.test.connectjoin [S] player: S s after the command, joins with the code of rixe_code.txt and logs the
 //                             message the player would see.
+//   rixe.test.lobby host GUNGAME MEMBERS ROUNDS  from the home screen: picks the mode and Depot, creates the private
+//                             lobby, writes its code (127.0.0.1) to rixe_code.txt, gets ready and launches once MEMBERS
+//                             players are ready. After ROUNDS matches it goes home, then plays the other mode alone.
+//   rixe.test.lobby guest     logs each lobby it reaches (mode, members) and gets ready; join with rixe.test.connectjoin.
 //   rixe.test.whenplayer NAME /cmd  host: once the remote player NAME has a pawn, runs the chat command, then logs
 //                             whether that pawn is gone and how many pawns of its class have no controller.
 //   rixe.test.after S COMMAND  runs any console command S s after the local player has a pawn, for example
@@ -33,7 +37,9 @@
 #include "RixeCareerStats.h"
 #include "RixeFriendsPanel.h"
 #include "RixeGunGameDirector.h"
+#include "RixeLobby.h"
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeMenuButtons.h"
 #include "RixePlayerState.h"
 #include "RixeReflect.h"
 #include "RixeSavePanel.h"
@@ -354,6 +360,128 @@ static FAutoConsoleCommandWithWorldAndArgs ConnectHostCmd(TEXT("rixe.test.connec
 static FAutoConsoleCommandWithWorldAndArgs ConnectJoinCmd(TEXT("rixe.test.connectjoin"),
 	TEXT("Test only: join with the connection code of Saved/Logs/rixe_code.txt. Args: [delay s]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ConnectJoin));
+
+static void Press(URixeMenuButtonsSubsystem* Menu, const TCHAR* Handler)
+{
+	UFunction* Fn = Menu->FindFunction(Handler);
+	if (Fn && Fn->ParmsSize == 0)
+	{
+		Menu->ProcessEvent(Fn, nullptr);
+	}
+	else
+	{
+		UE_LOG(LogRixeTest, Error, TEXT("rixe.test.lobby: no handler %s"), Handler);
+	}
+}
+
+struct FLobbyRun
+{
+	bool bHost = false, bGunGame = false, bCreated = false, bCode = false, bLeft = false;
+	int32 Members = 1, Rounds = 1, Launched = 0;
+	TWeakObjectPtr<UWorld> Seen, Left;
+};
+
+static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
+{
+	UWorld* W = GI->GetWorld();
+	URixeMenuButtonsSubsystem* Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>();
+	if (!W || !Menu || !W->HasBegunPlay() || !GI->GetFirstLocalPlayerController())
+	{
+		return;
+	}
+	if (Run.bHost && !Run.bCreated && W->GetNetMode() == NM_Standalone && W->URL.HasOption(TEXT("RixeHome")))
+	{
+		Press(Menu, Run.bGunGame ? TEXT("ChooseGunGame") : TEXT("ChooseTeamMatch"));
+		Press(Menu, TEXT("ChooseDepot"));
+		Run.bCreated = true;
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: home, creating %s"), *Menu->GetHostUrl());
+		Press(Menu, TEXT("CreateLobby"));
+		return;
+	}
+	ARixeLobbyState* Lobby = W->GetGameState<ARixeLobbyState>();
+	ARixeLobbyMember* Me = GI->GetFirstLocalPlayerController()->GetPlayerState<ARixeLobbyMember>();
+	if (!Lobby || !Me || Lobby->bLaunching)
+	{
+		return;
+	}
+	if (Run.Left == W || (Run.bLeft && Run.Launched >= Run.Rounds))
+	{
+		return;
+	}
+	if (Run.Seen != W)
+	{
+		Run.Seen = W;
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: in lobby, gungame %d, map %s"), Lobby->bGunGame ? 1 : 0, *Lobby->MapPackage());
+	}
+	if (Run.bHost && !Run.bCode)
+	{
+		URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>();
+		Run.bCode = Codes && Codes->CreateConnectCode(60, URixePrivateCodeSubsystem::DefaultGuestSeats, TEXT("127.0.0.1"))
+			&& FFileHelper::SaveStringToFile(Codes->GetConnectCode(), *CodeFile());
+	}
+	if (!Me->bLobbyReady)
+	{
+		Me->ServerSetReady(true);
+		return;
+	}
+	ARixeLobbyMode* Mode = Run.bHost ? W->GetAuthGameMode<ARixeLobbyMode>() : nullptr;
+	if (Mode && Lobby->PlayerArray.Num() >= Run.Members && Mode->CanLaunch())
+	{
+		if (Run.Launched >= Run.Rounds)
+		{
+			// Everyone is back from the last match and ready again: only now is the return proven.
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: %d matches done, going home"), Run.Launched);
+			Run.bLeft = true;
+			Run.Left = W;
+			Run.bCreated = false;
+			Run.bGunGame = !Run.bGunGame;
+			Run.Members = 1;
+			++Run.Rounds;
+			Menu->LeaveMatch();
+			return;
+		}
+		++Run.Launched;
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: launch %d, gungame %d, %d members"), Run.Launched, Lobby->bGunGame ? 1 : 0, Lobby->PlayerArray.Num());
+		if (!Mode->Launch())
+		{
+			UE_LOG(LogRixeTest, Error, TEXT("rixe.test.lobby: launch refused"));
+		}
+	}
+}
+
+static void Lobby(const TArray<FString>& Args, UWorld* World)
+{
+	FLobbyRun Run;
+	Run.bHost = Args.Num() == 4 && Args[0] == TEXT("host");
+	if (!World || (!Run.bHost && !(Args.Num() == 1 && Args[0] == TEXT("guest"))))
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.lobby host GUNGAME MEMBERS ROUNDS | guest"));
+		return;
+	}
+	if (Run.bHost)
+	{
+		Run.bGunGame = FCString::Atoi(*Args[1]) != 0;
+		Run.Members = FMath::Max(1, FCString::Atoi(*Args[2]));
+		Run.Rounds = FMath::Max(1, FCString::Atoi(*Args[3]));
+		IFileManager::Get().Delete(*CodeFile(), false, false, true);
+	}
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	const double Start = FPlatformTime::Seconds();
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Start, Run](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		if (!GI || FPlatformTime::Seconds() - Start > 1800.0)
+		{
+			return false;
+		}
+		LobbyStep(GI, Run);
+		return true;
+	}), 1.0f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs LobbyCmd(TEXT("rixe.test.lobby"),
+	TEXT("Test only: play private lobby matches from the home screen. Args: host GUNGAME MEMBERS ROUNDS | guest"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Lobby));
 
 static FAutoConsoleCommandWithWorldAndArgs ReportCmd(TEXT("rixe.test.report"),
 	TEXT("Test only: log the map, local pawn, team and on-screen widgets (host: all players) every S s. Args: [S]"),

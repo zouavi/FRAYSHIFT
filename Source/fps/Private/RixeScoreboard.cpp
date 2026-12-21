@@ -329,6 +329,10 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		return LayerId;
 	}
 	const bool bMatchOver = GS->GetWinningTeam() != 0;
+	if (bMatchOver && GS->bGunGame)
+	{
+		return LayerId;	// the final Gun Game table (URixeMatchClockWidget) takes this place
+	}
 	if (!bMatchOver && !IsForcedVisible() && !PC->IsInputKeyDown(EKeys::Tab))
 	{
 		return LayerId;

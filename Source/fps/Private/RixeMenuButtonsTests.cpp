@@ -19,6 +19,7 @@
 #include "Components/VerticalBox.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Misc/PackageName.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeLobbyContractTest, "RIXE.Lobby.PrivateMode",
@@ -34,6 +35,19 @@ bool FRixeLobbyContractTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("a new participant is not ready"), GetDefault<ARixeLobbyMember>()->bLobbyReady);
 	TestTrue(TEXT("retain connections during launch"), Mode->bUseSeamlessTravel);
 	TestEqual(TEXT("host travel mode path"), ARixeLobbyMode::StaticClass()->GetPathName(), FString(TEXT("/Script/fps.RixeLobbyMode")));
+	// The mode chosen on the home screen must survive lobby -> match -> lobby.
+	const FString Map(TEXT("/Game/Rixe/Maps/Lvl_RixeDepot"));
+	for (const bool bGunGame : { false, true })
+	{
+		const FURL Match(nullptr, *ARixeLobbyMode::MatchUrl(Map, bGunGame), TRAVEL_Absolute);
+		const FURL Return(nullptr, *ARixeLobbyMode::ReturnUrl(Map, bGunGame), TRAVEL_Absolute);
+		TestTrue(TEXT("match URL"), Match.Map == Map && Match.HasOption(TEXT("listen")) && Match.HasOption(TEXT("RixeLobbyMatch")));
+		TestTrue(TEXT("return URL"), Return.Map == Map && Return.HasOption(TEXT("listen")) && Return.HasOption(TEXT("RixeLobbyReturn")));
+		TestEqual(TEXT("match mode"), Match.HasOption(TEXT("GunGame")), bGunGame);
+		TestEqual(TEXT("lobby mode"), Return.HasOption(TEXT("GunGame")), bGunGame);
+	}
+	const FProperty* ModeProp = ARixeLobbyState::StaticClass()->FindPropertyByName(TEXT("bGunGame"));
+	TestTrue(TEXT("guests receive the mode"), ModeProp && ModeProp->HasAnyPropertyFlags(CPF_Net));
 	auto* Controller = LoadClass<APlayerController>(nullptr,
 		TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterPlayerController.BP_ShooterPlayerController_C"));
 	if (!TestNotNull(TEXT("lobby controller"), Controller)) return false;
@@ -95,12 +109,12 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("nothing to do without a widget"), Buttons->AddToMenu(nullptr));
 	TestTrue(TEXT("the row is added to the menu"), Buttons->AddToMenu(Menu));
-	TestEqual(TEXT("three rows more"), Page->GetChildrenCount(), Before + 3);
+	TestEqual(TEXT("four rows more"), Page->GetChildrenCount(), Before + 4);
 
 	const int32 Row = Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowSocial")));
 	TestEqual(TEXT("under the multiplayer help text"), Row,
 		Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("TxtNetHelp"))) + 1);
-	TestNotNull(TEXT("lobby summary"),Page->GetChildAt(Before+2));
+	TestNotNull(TEXT("lobby summary"),Page->GetChildAt(Before+3));
 	TestEqual(TEXT("before the training title"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("HdrRange"))), Row + 1);
 	TestEqual(TEXT("training buttons precede the lobby"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RowRange"))), Row + 2);
 
@@ -139,7 +153,7 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the live menu uses the project name"), Title && Title->GetText().ToString() == TEXT("FRAYSHIFT"));
 	TestTrue(TEXT("the panel material is available"), FPackageName::DoesPackageExist(TEXT("/Game/Rixe/Materials/M_FrayPanels")));
 	TestFalse(TEXT("opening the menu again adds nothing"), Buttons->AddToMenu(Menu));
-	TestEqual(TEXT("still three rows more"), Page->GetChildrenCount(), Before + 3);
+	TestEqual(TEXT("still four rows more"), Page->GetChildrenCount(), Before + 4);
 
 	// Walk each selector in the actual menu, including the stock reset and wraparound.
 	const TArray<TArray<FString>> Catalog = {
@@ -176,6 +190,28 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the Depot map exists"), FPackageName::DoesPackageExist(Buttons->GetHostMap()));
 	Arena->OnClicked.Broadcast();
 	TestTrue(TEXT("back to Arena"), Buttons->GetHostMap().EndsWith(TEXT("Lvl_ArenaShooter")));
+	UButton* TeamMatch = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnModeTeam")));
+	UButton* GunGame = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnModeGunGame")));
+	if (!TestNotNull(TEXT("a team deathmatch button"), TeamMatch) || !TestNotNull(TEXT("a Gun Game button"), GunGame))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the mode is chosen right under the map"),
+		Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowMode"))),
+		Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowMap"))) + 1);
+	const auto IsMarked = [](const UButton* Button)
+	{
+		const UTextBlock* Label = Cast<UTextBlock>(Button->GetContent());
+		return Label && Label->GetText().ToString().EndsWith(TEXT("✓"));
+	};
+	TestTrue(TEXT("team deathmatch at start"), !Buttons->IsGunGameChosen() && IsMarked(TeamMatch) && !IsMarked(GunGame));
+	GunGame->OnClicked.Broadcast();
+	TestTrue(TEXT("Gun Game is chosen"), Buttons->IsGunGameChosen() && IsMarked(GunGame) && !IsMarked(TeamMatch));
+	TestTrue(TEXT("the map choice stays"), IsMarked(Arena) && Buttons->GetHostMap().EndsWith(TEXT("Lvl_ArenaShooter")));
+	TestEqual(TEXT("the hosted map asks for the mode"), Buttons->GetHostUrl(), Buttons->GetHostMap() + TEXT("?GunGame"));
+	TeamMatch->OnClicked.Broadcast();
+	TestEqual(TEXT("no option for team deathmatch"), Buttons->GetHostUrl(), Buttons->GetHostMap());
+	TestTrue(TEXT("back to team deathmatch"), !Buttons->IsGunGameChosen() && IsMarked(TeamMatch));
 	TestNull(TEXT("pause keeps its normal tabs"), Menu->WidgetTree->FindWidget(TEXT("TabSettings")));
 	Buttons->AddHomeNavigation();
 	Buttons->AddHomeNavigation();

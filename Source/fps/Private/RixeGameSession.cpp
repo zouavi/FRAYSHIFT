@@ -1,11 +1,21 @@
 // RIXE game session, see RixeGameSession.h.
 #include "RixeGameSession.h"
+#include "RixeGunGameDirector.h"
 #include "RixeModeration.h"
 #include "RixeLobby.h"
 #include "Engine/World.h"
 #include "RixePrivateCodeSubsystem.h"
 
 #include "Engine/GameInstance.h"
+
+void ARixeGameSession::InitOptions(const FString& Options)
+{
+	Super::InitOptions(Options);
+	if (FRixeGunGameNames::IsRequested(Options))
+	{
+		MaxPlayers = FMath::Min(MaxPlayers, GetDefault<URixeGunGameSettings>()->MaxPlayers);
+	}
+}
 
 FString ARixeGameSession::ApproveLogin(const FString& Options)
 {

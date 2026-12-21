@@ -297,7 +297,7 @@ void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriv
 	}
 	else if (Error.Contains(TEXT("Server full"), ESearchCase::IgnoreCase))
 	{
-		Note = TEXT("Partie complete : 12 joueurs maximum (6 contre 6).");
+		Note = TEXT("Partie complete : il n'y a plus de place.");
 	}
 	else if (Type == ENetworkFailure::OutdatedClient || Type == ENetworkFailure::OutdatedServer)
 	{

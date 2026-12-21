@@ -1,6 +1,7 @@
 #include "RixeLobby.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeGameSession.h"
+#include "RixeGunGameDirector.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "Animation/AnimSequence.h"
@@ -51,6 +52,7 @@ void ARixeLobbyState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARixeLobbyState, bLaunching);
+	DOREPLIFETIME(ARixeLobbyState, bGunGame);
 }
 
 void ARixeLobbyState::HandleBeginPlay()
@@ -102,6 +104,22 @@ void ARixeLobbyMode::InitGame(const FString& MapName, const FString& Options, FS
 		GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>()->BeginPrivateLobby();
 }
 
+void ARixeLobbyMode::InitGameState()
+{
+	Super::InitGameState();
+	GetGameState<ARixeLobbyState>()->bGunGame = FRixeGunGameNames::IsRequested(OptionsString);
+}
+
+FString ARixeLobbyMode::MatchUrl(const FString& MapPackage, bool bGunGame)
+{
+	return MapPackage + TEXT("?listen?RixeLobbyMatch") + FRixeGunGameNames::UrlOption(bGunGame);
+}
+
+FString ARixeLobbyMode::ReturnUrl(const FString& MapPackage, bool bGunGame)
+{
+	return MapPackage + TEXT("?listen?game=/Script/fps.RixeLobbyMode?RixeLobbyReturn") + FRixeGunGameNames::UrlOption(bGunGame);
+}
+
 void ARixeLobbyMode::StartPlay()
 {
 	Super::StartPlay();
@@ -141,7 +159,7 @@ bool ARixeLobbyMode::Launch()
 	auto* State = GetWorld()->GetGameState<ARixeLobbyState>();
 	State->bLaunching = true;
 	State->ForceNetUpdate();
-	if (!GetWorld()->ServerTravel(State->MapPackage() + TEXT("?listen?RixeLobbyMatch"), true))
+	if (!GetWorld()->ServerTravel(MatchUrl(State->MapPackage(), State->bGunGame), true))
 	{
 		State->bLaunching = false;
 		State->ForceNetUpdate();

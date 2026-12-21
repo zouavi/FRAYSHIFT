@@ -78,7 +78,9 @@ namespace RixeLobby
 
 			const auto Left = SNew(SVerticalBox);
 			Left->AddSlot().AutoHeight()[Label(TEXT("SALON PRIVÉ"), 13, Signal)];
-			Left->AddSlot().AutoHeight().Padding(0,5,0,16)[Label(MapTitle, 32)];
+			Left->AddSlot().AutoHeight().Padding(0,5,0,0)[Label(MapTitle, 32)];
+			Left->AddSlot().AutoHeight().Padding(0,2,0,16)[SAssignNew(ModeText, STextBlock)
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))];
 			if (PC->HasAuthority())
 			{
 				Left->AddSlot().AutoHeight().Padding(0,0,0,6)[SAssignNew(CodeStatus, STextBlock)
@@ -205,6 +207,7 @@ namespace RixeLobby
 			const auto* State = PC->GetWorld()->GetGameState<ARixeLobbyState>();
 			const auto* Me = Local();
 			if (!State || !Me) return;
+			ModeText->SetText(FText::FromString(State->bGunGame ? TEXT("JEU D'ARMES") : TEXT("MATCH À MORT PAR ÉQUIPE")));
 			Ready->SetEnabled(!State->bLaunching);
 			if (State->bLaunching) Notice->SetText(FText::FromString(TEXT("Lancement en cours…")));
 			Pause->SetEnabled(!View->bFixed);
@@ -342,7 +345,7 @@ namespace RixeLobby
 		TSharedPtr<SBox> Drawer;
 		TSharedPtr<SScrollBox> Friends;
 		TSharedPtr<SEditableTextBox> Input;
-		TSharedPtr<STextBlock> Notice, Count, FriendNote, ReadyText, PauseText, CodeStatus;
+		TSharedPtr<STextBlock> Notice, Count, ModeText, FriendNote, ReadyText, PauseText, CodeStatus;
 		TSharedPtr<SButton> Ready, Launch, Pause;
 	};
 }

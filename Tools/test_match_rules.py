@@ -1,7 +1,7 @@
 """First-match evidence for Gun Game renames and last-weapon wins."""
 import unittest
 
-from match_rules_test import last_weapon_win, live_rename
+from match_rules_test import last_board, last_weapon_win, live_rename
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -42,3 +42,17 @@ class RenameTest(unittest.TestCase):
     def test_missing_server_state(self):
         self.assertFalse(live_rename("", self.old + self.new))
         self.assertFalse(live_rename(self.change.replace("step 2", "step 0"), self.old + self.new))
+
+
+class LastBoardTest(unittest.TestCase):
+    board = "Scoreboard (client, red 17, blue 21): [F Alice K0 D0 local] [F Bob K0 D1]\n"
+    between_maps = "Scoreboard (client, red -1, blue -1):\n"
+
+    def test_a_line_between_two_maps_is_not_a_board(self):
+        expected = (17, 21, [("F", "Alice", "0", "0"), ("F", "Bob", "0", "1")])
+        self.assertEqual(last_board(self.board + self.between_maps, "client"), expected)
+        self.assertIsNone(last_board(self.between_maps, "client"))
+
+    def test_an_empty_board_during_a_match_still_counts(self):
+        empty = "Scoreboard (client, red 17, blue 21):\n"
+        self.assertEqual(last_board(self.board + empty, "client"), (17, 21, []))

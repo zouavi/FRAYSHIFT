@@ -38,6 +38,10 @@ public:
 
 	UPROPERTY(Replicated)
 	bool bLaunching = false;
+
+	/** The next match is a Gun Game (spec 52), so every guest sees the mode before being ready. */
+	UPROPERTY(Replicated)
+	bool bGunGame = false;
 };
 
 UCLASS()
@@ -48,11 +52,16 @@ class FPS_API ARixeLobbyMode : public AGameModeBase
 public:
 	ARixeLobbyMode();
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& Error) override;
+	virtual void InitGameState() override;
 	virtual void StartPlay() override;
 	virtual void GenericPlayerInitialization(AController* NewPlayer) override;
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override {}
 	bool CanLaunch() const;
 	bool Launch();
+	/** Map URL of the match started from this lobby. */
+	static FString MatchUrl(const FString& MapPackage, bool bGunGame);
+	/** Map URL of the lobby a finished match returns to; keeps the mode. */
+	static FString ReturnUrl(const FString& MapPackage, bool bGunGame);
 };
 
 // A local view target. Its models live in the level but are never pawns or replicated.

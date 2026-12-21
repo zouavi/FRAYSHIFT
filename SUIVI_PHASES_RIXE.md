@@ -3374,3 +3374,27 @@ Deux essais supplémentaires en ligne de commande sur Dépôt, avec limite de sc
 - `packaged_late_join_test.py --map depot` avec les délais par défaut. Première exécution en jeu interrompue après l’arrivée tardive, faute de confirmation de l’arrêt forcé du client A sous 30 s (late2.txt). Nouvel essai réussi (late3.txt, préfixe retry3627354). Arrêt de A en 1,25 s, deux connexions acceptées, une par client, deux transitions serveur et aucune erreur réseau ou de script détectée. A et B utilisent des profils distincts. Ce scénario ne vérifie pas la récupération du même profil.
 
 Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écran, la stabilité longue, les essais sur deux PC, les droits et le prochain Shipping exact sur Windows propre. Aucun ZIP publié. Aucune conclusion sur les FPS Ultra ni sur le budget de 8 ms. Critères et pourcentages inchangés.
+
+## 187. Phase 5 — Gun Game: step on screen, mode choice when hosting, 8-player limit (#262) (21 December 2026)
+
+**Change:**
+- On screen: the player's step, current weapon and next weapon, then the final table at the end of the match. The order of the weapons is replicated by the server, so a client shows the order of its host.
+- Host page: a "Mode" line under the map (team match or « Jeu d'armes »). The lobby text names the mode.
+- A Gun Game accepts 8 players at most, whatever the server setting; a team match keeps its own limit.
+- Private lobby V4: the chosen mode follows the group from the lobby to the match and back. Nothing is played in the lobby itself, so the Gun Game rules stay off there (defect found by the packaged test, fixed in `a736dc0`).
+- `Tools/net_lobby_gungame_test.py`: packaged test with 3 players in one lobby. `Tools/match_rules_test.py` no longer reads the empty line a client logs between two maps as a scoreboard.
+- A full game now answers "the game is full" without naming the private code, since the limit can come from the mode.
+- The headless test tools run each game at 60 frames per second at most. Without a limit, three hidden games use all four processors of this PC and a map change can stop for ever: the engine decompresses the map on background-priority threads that then get no processor time.
+- `Tools/net_gate_test.py`: import repaired (broken since #369). The tool itself was not run.
+
+**Evidence** (code `6521455b`, UE 5.8.4, one PC, Windows Development package `dev-6521455b-gungame`, private):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 72/72; `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `net_lobby_gungame_test.py --time-limit 40`, host + 2 loopback clients: passed (two Gun Games in a row from the same lobby, each return to the lobby proven, home, then a team match).
+- The same test without the frame limit failed: the players stayed in the transition map at the fourth map change. Repeated runs of 40 matches: failed 4 times without a limit, passed with normal priority for the decompression tasks, passed with the 60 frames per second limit. The game itself is not changed here; a player's own frame rate is unlimited by default, so a PC with few cores under full load could be affected.
+- `match_rules_test.py --case gungame --time-limit 60`, host + 2 loopback clients: passed. On the earlier code `a736dc0`, a first run failed on `everyone_on_boards`, because the test read the line logged between two maps; test corrected, then passed twice.
+- `match_rules_test.py --case time --time-limit 60` (team match, regression): passed, red 18, blue 22, blue wins, restart followed.
+- Screenshots of a packaged windowed client (package of `a736dc0`; the later code changes only a message and test commands): step, weapon, next weapon and best opponent during the match; final table with the three players at the end.
+
+**Limits:** the HUD Blueprint still shows the red and blue score box and the team label in a Gun Game; that is visual work, left out of this change. These matches ended on time: nobody climbed the ladder in the package.
+
+**Not verified:** a packaged Gun Game won with the last weapon; the "Mode" line on a real screen (unit tests and code only); the refusal of a ninth real client (unit test only); two machines or the Internet.

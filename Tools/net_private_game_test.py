@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from match_rules_test import LOG_EVERY, last_board
+from match_rules_test import CAP_FPS, LOG_EVERY, last_board
 from net_name_test import BAD, MAP, PLAYER, REPORT, text, wait_for
 
 REFUSED = "Connection code refused: RIXE_CODE_REQUIRED"
@@ -87,7 +87,7 @@ def main() -> int:
     paths = {role: root / role / "game.log" for role in roles}
     host_log = paths["host"]
     codes = {role: root / role / "Saved/Logs/rixe_code.txt" for role in ("host", "code", "revoked")}
-    quiet = f"-nullrhi -nosound -unattended {LOG_EVERY}"
+    quiet = f"-nullrhi {CAP_FPS} -nosound -unattended {LOG_EVERY}"
 
     def most_players() -> int:
         return max((int(m.group(1)) for m in REPORT.finditer(text(host_log))), default=0)

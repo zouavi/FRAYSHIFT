@@ -1,6 +1,6 @@
 // RIXE Gun Game server director (issue #262): feeds the server's deaths to the Gun Game rules (FRixeGunGameMatch).
 // Ends the match on the winning kill or at time up and publishes the standings, and gives every player a team of their
-// own. Gives every player the weapon of their step, and nothing else. No free-for-all spawns, HUD or mode menu yet. Off unless the server map URL has ?GunGame.
+// own. Gives every player the weapon of their step, and nothing else. No free-for-all spawns yet. Off unless the server map URL has ?GunGame.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -20,6 +20,9 @@ struct FPS_API FRixeGunGameNames
 
 	/** True when the map URL options ask for Gun Game ("?GunGame" or "?GunGame=1"). */
 	static bool IsRequested(const FString& Options);
+
+	/** What a map URL needs to ask for the mode: "?GunGame", or nothing. */
+	static const TCHAR* UrlOption(bool bGunGame) { return bGunGame ? TEXT("?GunGame") : TEXT(""); }
 
 	/** WinningTeam value that ends a Gun Game: one winner -> ARixeGameState::FreeForAllWin, several or none -> 3 (draw). */
 	static int32 ResultValue(int32 NumWinners);

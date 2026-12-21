@@ -37,6 +37,8 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeGunGameDirector.h"
+#include "RixeMatchClock.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeVoice.h"
 
@@ -62,6 +64,27 @@ namespace RixeMenuButtons
 	static const FString HostMaps[] = {
 		TEXT("/Game/Variant_Shooter/Lvl_ArenaShooter"),
 		TEXT("/Game/Rixe/Maps/Lvl_RixeDepot") };
+
+	/** Names of the two maps and of the two modes, in the order of the buttons. */
+	static FText MapName(int32 Index)
+	{
+		return Index == 0 ? LOCTEXT("Arena", "Arène") : LOCTEXT("Depot", "Dépôt");
+	}
+
+	static FText ModeName(int32 Index)
+	{
+		return Index == 0 ? LOCTEXT("TeamMatch", "Match à mort par équipe") : LOCTEXT("GunGame", "Jeu d'armes");
+	}
+
+	/** Marks the chosen button of a row. */
+	static void ShowChoice(const TWeakObjectPtr<UButton>& Button, const FText& Name, bool bSelected)
+	{
+		if (UTextBlock* Label = Button.IsValid() ? Cast<UTextBlock>(Button->GetContent()) : nullptr)
+		{
+			Label->SetText(bSelected ? FText::Format(LOCTEXT("SelectedMap", "{0} ✓"), Name) : Name);
+			Label->SetColorAndOpacity(bSelected ? RixePresentation::Signal : FLinearColor::White);
+		}
+	}
 
 	/** The new widgets look and line up like the "join" row of the menu. */
 	static void CopySlot(UHorizontalBoxSlot* To, const UWidget* Like)
@@ -256,7 +279,7 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	{
 		RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
 	}
-	// The map choice sits just above the host button.
+	// The map and mode choices sit just above the host button.
 	UWidget* HostRow = Tree.FindWidget(TEXT("BtnHost"));
 	while (HostRow && HostRow->GetParent() && HostRow->GetParent() != Page)
 	{
@@ -269,13 +292,23 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		UTextBlock* MapLabel = RixeMenuButtons::MakeText(Tree, LOCTEXT("MapLabel", "Carte"), *JoinLabel);
 		MapLabel->SetMinDesiredWidth(JoinLabel->GetMinDesiredWidth());
 		RixeMenuButtons::CopySlot(MapRow->AddChildToHorizontalBox(MapLabel), JoinLabel);
-		MapButtons[0] = RixeMenuButtons::MakeButton(Tree, *MapRow, TEXT("RixeBtnMapArena"), LOCTEXT("Arena", "Arène"),
+		MapButtons[0] = RixeMenuButtons::MakeButton(Tree, *MapRow, TEXT("RixeBtnMapArena"), RixeMenuButtons::MapName(0),
 			*JoinButton, *JoinText);
 		MapButtons[0]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ChooseArena);
-		MapButtons[1] = RixeMenuButtons::MakeButton(Tree, *MapRow, TEXT("RixeBtnMapDepot"), LOCTEXT("Depot", "Dépôt"),
+		MapButtons[1] = RixeMenuButtons::MakeButton(Tree, *MapRow, TEXT("RixeBtnMapDepot"), RixeMenuButtons::MapName(1),
 			*JoinButton, *JoinText);
 		MapButtons[1]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ChooseDepot);
-		ShowChosenMap();
+		UHorizontalBox* ModeRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowMode"));
+		UTextBlock* ModeLabel = RixeMenuButtons::MakeText(Tree, LOCTEXT("ModeLabel", "Mode"), *JoinLabel);
+		ModeLabel->SetMinDesiredWidth(JoinLabel->GetMinDesiredWidth());
+		RixeMenuButtons::CopySlot(ModeRow->AddChildToHorizontalBox(ModeLabel), JoinLabel);
+		ModeButtons[0] = RixeMenuButtons::MakeButton(Tree, *ModeRow, TEXT("RixeBtnModeTeam"), RixeMenuButtons::ModeName(0),
+			*JoinButton, *JoinText);
+		ModeButtons[0]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ChooseTeamMatch);
+		ModeButtons[1] = RixeMenuButtons::MakeButton(Tree, *ModeRow, TEXT("RixeBtnModeGunGame"), RixeMenuButtons::ModeName(1),
+			*JoinButton, *JoinText);
+		ModeButtons[1]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ChooseGunGame);
+		ShowChoices();
 
 		TArray<TPair<UWidget*, const UVerticalBoxSlot*>> Below;
 		while (HostAt < Page->GetChildrenCount())
@@ -285,6 +318,7 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			Page->RemoveChildAt(HostAt);
 		}
 		RixeMenuButtons::Append(Page, MapRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+		RixeMenuButtons::Append(Page, ModeRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
 		for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
 		{
 			RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
@@ -606,11 +640,17 @@ const FString& URixeMenuButtonsSubsystem::GetHostMap() const
 	return RixeMenuButtons::HostMaps[HostMapIndex];
 }
 
+FString URixeMenuButtonsSubsystem::GetHostUrl() const
+{
+	// Open Level appends the menu's own options after this one ("<map>?GunGame?listen?Name=...").
+	return GetHostMap() + FRixeGunGameNames::UrlOption(IsGunGameChosen());
+}
+
 FName URixeMenuButtonsSubsystem::HostMapName(const UObject* WorldContext)
 {
 	const UGameInstance* Game = UGameplayStatics::GetGameInstance(WorldContext);
 	const URixeMenuButtonsSubsystem* Menu = Game ? Game->GetSubsystem<URixeMenuButtonsSubsystem>() : nullptr;
-	return FName(*(Menu ? Menu->GetHostMap() : RixeMenuButtons::HostMaps[0]));
+	return FName(*(Menu ? Menu->GetHostUrl() : RixeMenuButtons::HostMaps[0]));
 }
 
 void URixeMenuButtonsSubsystem::ChooseArena()
@@ -627,7 +667,7 @@ void URixeMenuButtonsSubsystem::CreateLobby()
 {
 	const UWorld* World = GetGameInstance()->GetWorld();
 	if (!World || World->GetNetMode() != NM_Standalone || !World->URL.HasOption(TEXT("RixeHome"))) return;
-	UGameplayStatics::OpenLevel(GetGameInstance(), FName(*GetHostMap()), true,
+	UGameplayStatics::OpenLevel(GetGameInstance(), FName(*GetHostUrl()), true,
 		TEXT("listen?game=/Script/fps.RixeLobbyMode"));
 }
 
@@ -669,24 +709,33 @@ void URixeMenuButtonsSubsystem::LeaveMatch()
 void URixeMenuButtonsSubsystem::ChooseMap(int32 Index)
 {
 	HostMapIndex = Index;
-	ShowChosenMap();
+	ShowChoices();
 	UpdateLobby();
 }
 
-void URixeMenuButtonsSubsystem::ShowChosenMap()
+void URixeMenuButtonsSubsystem::ChooseTeamMatch()
 {
-	for (int32 i = 0; i < UE_ARRAY_COUNT(MapButtons); ++i)
+	ChooseMode(0);
+}
+
+void URixeMenuButtonsSubsystem::ChooseGunGame()
+{
+	ChooseMode(1);
+}
+
+void URixeMenuButtonsSubsystem::ChooseMode(int32 Index)
+{
+	HostModeIndex = Index;
+	ShowChoices();
+	UpdateLobby();
+}
+
+void URixeMenuButtonsSubsystem::ShowChoices()
+{
+	for (int32 i = 0; i < 2; ++i)
 	{
-		if (UButton* Button = MapButtons[i].Get())
-		{
-			if (UTextBlock* Label = Cast<UTextBlock>(Button->GetContent()))
-			{
-				const FText Name = i == 0 ? LOCTEXT("Arena", "Arène") : LOCTEXT("Depot", "Dépôt");
-				const bool bSelected = i == HostMapIndex;
-				Label->SetText(bSelected ? FText::Format(LOCTEXT("SelectedMap", "{0} ✓"), Name) : Name);
-				Label->SetColorAndOpacity(bSelected ? RixePresentation::Signal : FLinearColor::White);
-			}
-		}
+		RixeMenuButtons::ShowChoice(MapButtons[i], RixeMenuButtons::MapName(i), i == HostMapIndex);
+		RixeMenuButtons::ShowChoice(ModeButtons[i], RixeMenuButtons::ModeName(i), i == HostModeIndex);
 	}
 }
 
@@ -889,7 +938,10 @@ void URixeMenuButtonsSubsystem::UpdateLobby()
 		Map.EndsWith(TEXT("Lvl_RixeRange")) ? TEXT("STAND DE TIR") : TEXT("ARÈNE");
 	const TCHAR* Mode = World->GetNetMode()==NM_Standalone ? TEXT("LOCAL") :
 		World->GetNetMode()==NM_ListenServer ? TEXT("HÔTE") : TEXT("EN LIGNE");
-	FString Summary = FString::Printf(TEXT("SALON   /   %s     ·     %s     ·     %d JOUEUR%s"),Mode,Place,Players.Num(),
+	const ARixeGameState* Match = Cast<ARixeGameState>(GS);
+	const bool bGunGame = bHome ? IsGunGameChosen() : Match && Match->bGunGame;
+	FString Summary = FString::Printf(TEXT("SALON   /   %s     ·     %s%s     ·     %d JOUEUR%s"),Mode,Place,
+		bGunGame ? TEXT("     ·     JEU D'ARMES") : TEXT(""),Players.Num(),
 		Players.Num()>1 ? TEXT("S") : TEXT(""));
 	const int32 More = Players.Num()-3;
 	if (More>0) Players.SetNum(3);

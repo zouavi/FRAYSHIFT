@@ -18,7 +18,8 @@ import sys
 import time
 from pathlib import Path
 
-from net_moderation_test import BAD, MAP, PORT, ROOT, REPORT, text, wait_for
+from match_rules_test import CAP_FPS
+from net_moderation_test import BAD, MAPS, PORT, ROOT, REPORT, text, wait_for
 
 KICKED = "Connection code refused: RIXE_CODE_KICKED"
 
@@ -42,8 +43,8 @@ def main() -> int:
     steps: list[str] = []
 
     def launch(target: str, cmds: str, log: Path) -> subprocess.Popen:
-        line = (f'"{args.editor}" "{ROOT / "fps.uproject"}" {target} -game -nullrhi -nosound -unattended '
-                f'-nosteam -port={PORT} -ExecCmds="{cmds}" -abslog="{log}" -RixeAdminDir="{admin}"')
+        line = (f'"{args.editor}" "{ROOT / "fps.uproject"}" {target} -game -nullrhi {CAP_FPS} -nosound '
+                f'-unattended -nosteam -port={PORT} -ExecCmds="{cmds}" -abslog="{log}" -RixeAdminDir="{admin}"')
         procs.append(subprocess.Popen(line))
         return procs[-1]
 
@@ -51,10 +52,10 @@ def main() -> int:
         return max((int(m.group(1)) for m in REPORT.finditer(text(host_log))), default=0)
 
     try:
-        host = launch(MAP, "rixe.test.connecthost, rixe.test.report 2, rixe.test.whenplayer Alice1 /kick Alice1", host_log)
+        host = launch(MAPS["arena"], "rixe.test.connecthost, rixe.test.report 2, rixe.test.whenplayer Alice1 /kick Alice1", host_log)
         if not wait_for(lambda: "Connection code created" in text(host_log), args.timeout, host):
             raise RuntimeError("the host never created its code")
-        launch(MAP, "rixe.test.connectjoin 2, rixe.test.rename 1 Alice, rixe.test.connectjoin 90", client_log)
+        launch(MAPS["arena"], "rixe.test.connectjoin 2, rixe.test.rename 1 Alice, rixe.test.connectjoin 90", client_log)
         if not wait_for(lambda: "Removed Alice1." in text(host_log), args.timeout, host):
             raise RuntimeError("Alice was never kicked")
         print("ok: Alice joined with the code and was kicked", flush=True)

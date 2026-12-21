@@ -1,6 +1,7 @@
 // RIXE Gun Game server director (issue #262).
 #include "RixeGunGameDirector.h"
 
+#include "RixeLobby.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
 #include "RixeReflect.h"
@@ -167,7 +168,8 @@ void URixeGunGameDirector::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
 	const AGameModeBase* Mode = InWorld.GetAuthGameMode();
-	if (InWorld.GetNetMode() == NM_Client || !Mode || !FRixeGunGameNames::IsRequested(Mode->OptionsString))
+	// The private lobby carries the same option for its next match, but nothing is played there.
+	if (InWorld.GetNetMode() == NM_Client || !Mode || Mode->IsA<ARixeLobbyMode>() || !FRixeGunGameNames::IsRequested(Mode->OptionsString))
 	{
 		return;
 	}
@@ -476,6 +478,7 @@ void URixeGunGameDirector::PublishStandings()
 	UWorld* World = GetWorld();
 	if (ARixeGameState* RGS = World ? World->GetGameState<ARixeGameState>() : nullptr)
 	{
+		RGS->GunGameLadder = Match.GetSequence();
 		RGS->GunGameStandings = Match.GetStandings();
 		RGS->ForceNetUpdate();
 	}
