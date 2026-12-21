@@ -1,6 +1,6 @@
 // RIXE test-only console commands (not compiled in Shipping). They drive hosting, joining and moderation from
 // the command line (-ExecCmds) so a headless host (VM, -nullrhi) and a client can be tested without typing.
-//   rixe.test.report [S]      every S s (default 5) logs the map, the local pawn and the widgets on screen; a host
+//   rixe.test.report [S]      every S s (default 5) logs the map, the local pawn, its place and view and the widgets on screen; a host
 //                             also logs every player's pawn and team (checks what survives a match restart).
 //   rixe.test.rename N NAME  player: once in a match, asks N times (one per second) to be renamed NAME1, NAME2...
 //                             (checks the server's name rules; NAME may contain ':', never ',').
@@ -245,11 +245,16 @@ static void ReportOnce(UWorld* W)
 		Parts.Add(FString::Printf(TEXT("%s=%d"), *Pair.Key, Pair.Value));
 	}
 	const APlayerController* Local = W->GetGameInstance()->GetFirstLocalPlayerController();
+	// Where the player stands and looks: compared with the server's "Spawn:" lines (Tools/match_rules_test.py).
+	const FString Place = Local && Local->GetPawn()
+		? FString::Printf(TEXT("%.0f,%.0f,%.0f"), Local->GetPawn()->GetActorLocation().X, Local->GetPawn()->GetActorLocation().Y,
+			FRotator::NormalizeAxis(Local->GetControlRotation().Yaw))
+		: FString(TEXT("none"));
 	const TCHAR* Mode = W->GetNetMode() == NM_Client ? TEXT("client") : (W->GetNetMode() == NM_ListenServer ? TEXT("host") : TEXT("alone"));
-	UE_LOG(LogRixeTest, Log, TEXT("Report: world=%u mode=%s map=%s time=%.0f pawn=%s team=%d widgets[%s]"),
+	UE_LOG(LogRixeTest, Log, TEXT("Report: world=%u mode=%s map=%s time=%.0f pawn=%s team=%d widgets[%s] at=%s"),
 		W->GetUniqueID(), Mode, *W->GetMapName(), W->GetTimeSeconds(),
 		Local && Local->GetPawn() ? *Local->GetPawn()->GetClass()->GetName() : TEXT("none"),
-		TeamOf(Local ? Local->GetPawn() : nullptr), *FString::Join(Parts, TEXT(" ")));
+		TeamOf(Local ? Local->GetPawn() : nullptr), *FString::Join(Parts, TEXT(" ")), *Place);
 	if (W->GetNetMode() == NM_Client)
 	{
 		return;

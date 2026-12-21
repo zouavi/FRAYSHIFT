@@ -15,6 +15,8 @@ class FPS_API ARixeCharacter : public ACharacter
 
 public:
 	virtual void Tick(float DeltaSeconds) override;
+	/** Server: a new pawn is moved to the safest start of its team (URixeSpawnSelector). */
+	virtual void PossessedBy(AController* NewController) override;
 	ARixeCharacter(const FObjectInitializer& ObjectInitializer);
 
 	// --- Interaction (phase 2 item 3, spec 43.3). Provisional Claude defaults, see SUIVI section 57. ---

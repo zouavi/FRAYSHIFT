@@ -4,6 +4,7 @@
 #include "RixeMatchClock.h"
 #include "RixeReflect.h"
 #include "RixeScoreboard.h"
+#include "RixeSpawnSelector.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -16,6 +17,15 @@
 ARixeCharacter::ARixeCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<URixeCharacterMovement>(ACharacter::CharacterMovementComponentName))
 {
+}
+
+void ARixeCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	if (URixeSpawnSelector* Selector = GetWorld() ? GetWorld()->GetSubsystem<URixeSpawnSelector>() : nullptr)
+	{
+		Selector->PlaceNewPawn(this, NewController);
+	}
 }
 
 void ARixeCharacter::Tick(float DeltaSeconds)
