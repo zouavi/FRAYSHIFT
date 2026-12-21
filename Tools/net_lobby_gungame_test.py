@@ -41,6 +41,12 @@ def won_with_last_weapon(host: str, rounds: int, last: str) -> bool:
             and all(k.group(3) == last and r == f"{k.group(2)} wins" for k, r in zip(kills, results)))
 
 
+def until_the_host_leaves(log: str) -> str:
+    """The guest log without the disconnection expected once the host goes home from the last lobby."""
+    last = max((found.end() for found in IN_LOBBY.finditer(log)), default=0)
+    return log[:last] + re.split(r"Host closed|NetworkFailure", log[last:])[0]
+
+
 def evaluate(logs: dict[str, str], rounds: int, win: bool = False) -> dict[str, bool]:
     host, guests = logs["host"], [logs[r] for r in ROLES[1:]]
     # Leaving the lobby closes the host's server: what the guests log after that is expected.
@@ -53,13 +59,13 @@ def evaluate(logs: dict[str, str], rounds: int, win: bool = False) -> dict[str, 
         "gun_game_every_match": len(GUN_RULES.findall(before)) == rounds and not RULES.search(before)
                                 and GUN_ON.findall(before) == [str(len(ladder()))] * rounds,
         "every_match_ended": len(GUN_OVER.findall(before)) == rounds,
-        "guests_see_the_mode": all(seen[:rounds] == [("1", DEPOT)] * rounds for seen in lobbies),
+        "guests_see_the_mode": all(seen == [("1", DEPOT)] * (rounds + 1) for seen in lobbies),
         "one_connection_each": before.count("Join succeeded") >= 2 and all(g.count(WELCOME) == 1 for g in guests),
         "back_home": bool(left) and HOME.findall(after) == [DEPOT],
         "team_match_after": LAUNCH.findall(after) == [(str(rounds + 1), "0", "1")] and bool(RULES.search(after))
                             and not GUN_ON.search(after),
         "no_errors": not BAD.search(before) and not BAD.search(after)
-                     and all(g and not BAD.search(g.split("Host closed")[0].split("NetworkFailure")[0]) for g in guests),
+                     and all(g and not BAD.search(until_the_host_leaves(g)) for g in guests),
     }
     if win:
         checks["won_with_the_last_weapon"] = won_with_last_weapon(before, rounds, ladder()[-1])

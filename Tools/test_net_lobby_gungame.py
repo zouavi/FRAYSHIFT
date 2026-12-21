@@ -32,6 +32,11 @@ class LobbyGunGameTest(unittest.TestCase):
     def test_reconnection(self):
         self.assertIn("one_connection_each", self.failed(guest=GUEST + "Welcomed by server\n"))
 
+    def test_guest_not_back_after_the_last_match(self):
+        guest = GUEST.rsplit(T, 1)[0]
+        self.assertEqual(self.failed(guest=guest), {"guests_see_the_mode"})
+        self.assertEqual(self.failed(guest=guest + "NetworkFailure: ConnectionLost\n"), {"guests_see_the_mode"})
+
     def test_director_running_in_the_lobby(self):
         host = HOST.replace(f"{T}launch 1,", f"Gun Game on: {len(ladder())} steps.\n{T}launch 1,")
         self.assertEqual(self.failed(host), {"gun_game_every_match"})
@@ -47,6 +52,8 @@ class LobbyGunGameTest(unittest.TestCase):
     def test_errors(self):
         self.assertIn("no_errors", self.failed(HOST + "Accessed None\n"))
         self.assertNotIn("no_errors", self.failed(guest=GUEST + "NetworkFailure: ConnectionLost\n"))
+        dropped = GUEST.replace(T, "NetworkFailure: ConnectionLost\nAccessed None\n" + T, 2)
+        self.assertEqual(self.failed(guest=dropped), {"no_errors"})
 
 
 if __name__ == "__main__":

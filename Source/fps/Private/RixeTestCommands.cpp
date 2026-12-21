@@ -378,7 +378,7 @@ struct FLobbyRun
 {
 	bool bHost = false, bGunGame = false, bCreated = false, bCode = false, bLeft = false;
 	int32 Members = 1, Rounds = 1, Launched = 0;
-	TWeakObjectPtr<UWorld> Seen;
+	TWeakObjectPtr<UWorld> Seen, Left;
 };
 
 static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
@@ -404,18 +404,8 @@ static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
 	{
 		return;
 	}
-	if (Run.bHost && Run.Launched >= Run.Rounds)
+	if (Run.Left == W || (Run.bLeft && Run.Launched >= Run.Rounds))
 	{
-		if (!Run.bLeft)
-		{
-			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: %d matches done, going home"), Run.Launched);
-			Run.bLeft = true;
-			Run.bCreated = false;
-			Run.bGunGame = !Run.bGunGame;
-			Run.Members = 1;
-			++Run.Rounds;
-			Menu->LeaveMatch();
-		}
 		return;
 	}
 	if (Run.Seen != W)
@@ -437,6 +427,19 @@ static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
 	ARixeLobbyMode* Mode = Run.bHost ? W->GetAuthGameMode<ARixeLobbyMode>() : nullptr;
 	if (Mode && Lobby->PlayerArray.Num() >= Run.Members && Mode->CanLaunch())
 	{
+		if (Run.Launched >= Run.Rounds)
+		{
+			// Everyone is back from the last match and ready again: only now is the return proven.
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: %d matches done, going home"), Run.Launched);
+			Run.bLeft = true;
+			Run.Left = W;
+			Run.bCreated = false;
+			Run.bGunGame = !Run.bGunGame;
+			Run.Members = 1;
+			++Run.Rounds;
+			Menu->LeaveMatch();
+			return;
+		}
 		++Run.Launched;
 		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: launch %d, gungame %d, %d members"), Run.Launched, Lobby->bGunGame ? 1 : 0, Lobby->PlayerArray.Num());
 		if (!Mode->Launch())
