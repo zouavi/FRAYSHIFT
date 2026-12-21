@@ -356,7 +356,7 @@ Cette matrice sert à vérifier qu'aucune exigence approuvée ne disparaît entr
 | 3 | 1–2, puis 4 | Boucle de gameplay et carte pilote ; extension aux cartes/modes de lancement après stabilisation. | Boucle pilote testée avec bots | Suivi §§8, 99, 152 et 157. Déplacements à confirmer (#292) |
 | 4 | 3–4 | Profil local, codes amis, codes de connexion et hébergement par les joueurs/communautés ; aucun service central. | Profil et connexion testés sur un PC | Suivi §§86–90, 106, 150 et 183. Réseaux distincts à tester (#250) |
 | 5 | 2–4 | Autorité serveur et intégrité du combat avant toute fonction compétitive ou publique. | Correctifs ciblés testés | Suivi §§9–24 et 130–131. Validation réseau incomplète |
-| 6 | 1–2, puis 5 | Score de match de base dès la boucle jouable ; statistiques persistantes et détaillées ensuite. | Score et carrière partiels | Suivi §§75, 92–95, 124, 177 et 183. XP sur deux PC à vérifier (#255) |
+| 6 | 1–2, puis 5 | Score de match de base dès la boucle jouable ; statistiques persistantes et détaillées ensuite. | Score et carrière partiels | Suivi §§75, 92–95, 124, 177, 183 et 185. XP sur deux PC à vérifier (#255) |
 | 7 | 7 | Learning Agents expérimental, isolé et jamais bloquant.  | Non vérifié | Aucun enregistré |
 | 8–9 | Toutes, validation finale en 6 | Mesures dès les fondations ; non-régression, qualité du dépôt et validation finale avant alpha. | Mesures Development sur un PC | Suivi §§53, 64 et 158–160. Budgets CPU dépassés (#251) |
 | 10–12 | 0, puis pilotage continu | Note historique non implémentable sans clarification ; règles agent et chronologie applicables à chaque tâche.  | Non vérifié | Aucun enregistré |

@@ -3347,3 +3347,11 @@ Le seul ZIP Shipping retrouvé sous `RIXE_Builds` est le lot privé `2fab8a8` (S
 Les 13 DLL correspondent par SHA-256 aux fichiers installés avec UE 5.8. Huit sont aux mêmes chemins sous Engine (DbgHelp, MsQuic, NVIDIA Aftermath, Ogg, Vorbis, Vorbisfile, XAudio2 et ONNX Runtime). Les cinq autres correspondent à Agility SDK 1.618.5 (D3D12Core et d3d12SDKLayers), DirectML 1.15.4 et oneTBB 2022.3.0 (tbb12 et tbbmalloc).
 
 La liste `distributable files.txt` du [paquet Microsoft 1.618.5](https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.618.5) nomme les deux DLL Direct3D. Leurs signatures Microsoft locales sont valides. Les sections PE x64 correspondent à celles du paquet Microsoft, mais les empreintes des fichiers complets diffèrent. Aucune conclusion juridique ni validation du ZIP. Il reste à vérifier les conditions et notices applicables à chaque dépendance, les contenus cuits et le prochain candidat exact sur Windows propre (#257). Windows Sandbox absent sur le poste. Aucun ZIP publié.
+
+## 185. Dépôt — lisibilité des résultats par équipe (21 décembre 2026)
+
+Sur `8629bfbba94fd855c0d76793cb2fca2131d38c1d`, UE 5.8 Win64 Development Editor en mode `-game`, un hôte avec bots et profil isolé. Depuis l’accueil, choix de Dépôt, création du salon privé, confirmation puis lancement. Deux matchs de 18 s, limite de 30 FPS pour cet essai fonctionnel. Le journal local `depot-score-ce495b0/game.log` confirme les scores et quatre transitions achevées.
+
+Le chevauchement signalé au §183 a disparu sur les deux écrans observés. À 960 × 600, victoire bleue 2–1. Après retour au même salon, nouvelle confirmation et relance en fenêtre agrandie, égalité 3–3. Dans les deux cas, le message de retour reste au-dessus du titre et des lignes du tableau. Deux retours automatiques avec zéro prêt puis sortie vers l’accueil.
+
+Le test `RIXE.Scoreboard.EndLayout` couvre le calcul de position avec une et dix lignes. Seule une ligne de joueur a été observée en jeu. Le maintien de Tab, le rendu côté invité après ce correctif, les autres formats d’écran et le paquet Windows restent à vérifier. Aucune mesure Ultra ni modification des critères de phase.
