@@ -9,9 +9,27 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import packaged_late_join_test as late
+import packaged_listen_restart_test as restart
 
 
 class LateJoinTests(unittest.TestCase):
+    def test_tasklist_blocks_launch_when_busy_or_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "fps/Binaries/Win64/fps.exe"
+            exe.parent.mkdir(parents=True)
+            exe.touch()
+            for runner in (late, restart):
+                for code, output in [(0, b"FPS.EXE   1234\xff"), (1, b"")]:
+                    with (
+                        self.subTest(runner=runner.__name__, code=code),
+                        patch.object(sys, "argv", ["test", "--build", tmp]),
+                        patch.object(subprocess, "run", return_value=Mock(returncode=code, stdout=output)),
+                        patch.object(subprocess, "Popen") as launch,
+                        patch.object(sys, "stderr", io.StringIO()),
+                    ):
+                        self.assertEqual(runner.main(), 2)
+                        launch.assert_not_called()
+
     def scenario(self, early=None, timeout=False, wrong_map=False):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -59,7 +77,7 @@ class LateJoinTests(unittest.TestCase):
 
             output = io.StringIO()
             with patch.object(sys, "argv", ["test", "--build", tmp, "--map", "depot"]), \
-                    patch.object(late.subprocess, "run", return_value=Mock(stdout="")), \
+                    patch.object(late.subprocess, "run", return_value=Mock(returncode=0, stdout=b"INFO\xff")), \
                     patch.object(late.subprocess, "Popen", side_effect=launch), \
                     patch.object(late.time, "sleep") as sleep, redirect_stdout(output):
                 result = late.main()

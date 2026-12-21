@@ -152,8 +152,12 @@ def main() -> int:
         user.mkdir(parents=True, exist_ok=False)
         return [f"-UserDir={user.as_posix()}", f"-abslog={log.as_posix()}"]
 
-    busy = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout
-    if "fps.exe" in busy:
+    # Localized tasklist output can use an OEM code page even in Python UTF-8 mode.
+    tasks = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True)
+    if tasks.returncode:
+        print("FAILED: tasklist could not check for a running game", file=sys.stderr)
+        return 2
+    if b"fps.exe" in tasks.stdout.lower():
         print("FAILED: another fps.exe is already running (it may hold port 7777); close it first", file=sys.stderr)
         return 2
 
