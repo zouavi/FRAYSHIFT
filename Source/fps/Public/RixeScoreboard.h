@@ -17,6 +17,17 @@ class UDamageType;
 
 namespace RixeScore
 {
+	/** Keep the end table below the victory banner and its subtitle, in Slate units. */
+	inline float PanelTop(float Height, float PanelHeight, bool bTeamMatchOver)
+	{
+		const float LiveTop = FMath::Max(170.f, Height * 0.2f);
+		if (!bTeamMatchOver) return LiveTop;
+
+		// Reserve the upper 40% for the HUD, plus the title drawn above the panels.
+		const float EndTop = Height * 0.4f + 32.f;
+		return FMath::Max(0.f, FMath::Min(EndTop, Height - PanelHeight - 16.f));
+	}
+
 	/** Blueprint variable "Current HP" of a pawn (any numeric type). False when it is missing. */
 	FPS_API bool ReadPawnHealth(const APawn* Pawn, double& OutHp);
 }

@@ -2,6 +2,8 @@
 #include "RixeGameSession.h"
 #include "RixeGunGameDirector.h"
 #include "RixeModeration.h"
+#include "RixeLobby.h"
+#include "Engine/World.h"
 #include "RixePrivateCodeSubsystem.h"
 
 #include "Engine/GameInstance.h"
@@ -17,6 +19,9 @@ void ARixeGameSession::InitOptions(const FString& Options)
 
 FString ARixeGameSession::ApproveLogin(const FString& Options)
 {
+	// Do not consume a seat while the lobby roster is being transferred.
+	if (auto* Lobby = GetWorld() ? GetWorld()->GetGameState<ARixeLobbyState>() : nullptr; Lobby && Lobby->bLaunching)
+		return TEXT("Lancement en cours");
 	// Engine checks first ("Server full."), so a refused player does not use up the code.
 	FString Error = Super::ApproveLogin(Options);
 	if (!Error.IsEmpty())

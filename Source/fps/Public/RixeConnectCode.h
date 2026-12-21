@@ -74,6 +74,7 @@ class FPS_API FRixeConnectGate
 {
 public:
 	void Open(uint64 Secret, int64 InExpiry, int32 InMaxUses);
+	void BeginPrivateLobby() { Reset(); bPrivate = true; }
 	/** No new player gets in with the code. */
 	void Revoke() { bOpen = false; }
 	/** Hosting stopped: forgets the code and the players let in. */

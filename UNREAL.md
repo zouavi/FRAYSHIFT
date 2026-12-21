@@ -67,7 +67,7 @@ Current network model: **listen server** (one player hosts, the others join). Th
 - **Host / Join** (menu M, Multiplayer section):
   - "Pseudo" field saved with the other settings;
   - "Carte" (map) chooses Arena (`Lvl_ArenaShooter`) or Depot (`Lvl_RixeDepot`) for the hosted match; the row is added from C++ (`URixeMenuButtonsSubsystem`) and the choice lasts until the game is closed;
-  - "Mode" under it chooses team deathmatch (default) or Gun Game (`?GunGame` in the host address, `URixeMenuButtonsSubsystem::GetHostUrl`); same lifetime; the lobby line shows "JEU D'ARMES";
+  - "Mode" under it chooses team deathmatch (default) or Gun Game (`?GunGame` in the host address, `URixeMenuButtonsSubsystem::GetHostUrl`); same lifetime; the lobby line shows "JEU D'ARMES"; the private lobby keeps the mode from home to lobby, match and back (`ARixeLobbyMode::MatchUrl` / `ReturnUrl`, replicated `ARixeLobbyState::bGunGame` shown under the map name);
   - "Héberger" (Host) starts the chosen map in `listen` mode;
   - "Rejoindre" (Join) opens the entered IP address (`open <ip>`), UDP port 7777. To play outside the local network: open port 7777 on the host's router, or use a virtual network (ZeroTier, Radmin VPN) and enter the address that software gives;
   - "Amis" opens the friends screen (same as `/profil menu`), "Partie privée" the connection code screen (same as `/code menu`). This row is added from C++ when the menu is shown (`URixeMenuButtonsSubsystem`), not in the widget asset.

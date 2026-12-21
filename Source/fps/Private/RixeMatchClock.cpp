@@ -1,15 +1,21 @@
 // RIXE team deathmatch standard (owner decision of 3 Dec 2026): first to 100, or the higher score after 10 minutes.
 #include "RixeMatchClock.h"
 #include "RixeGunGameDirector.h"
+#include "RixeLobby.h"
+#include "RixeScoreboard.h"
 #include "RixePresentation.h"
 #include "RixeReflect.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/TextBlock.h"
 
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -55,6 +61,7 @@ void ARixeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARixeGameState, MatchEndTime);
+	DOREPLIFETIME(ARixeGameState, bReturnToLobby);
 	DOREPLIFETIME(ARixeGameState, MatchScoreLimit);
 	DOREPLIFETIME(ARixeGameState, bGunGame);
 	DOREPLIFETIME(ARixeGameState, GunGameStandings);
@@ -85,11 +92,67 @@ int32 ARixeGameState::GetWinningTeam() const
 	return ReadInt(this, RixeMatchClockNames::WinningTeam, bFound);
 }
 
+void ARixeGameState::Destroyed()
+{
+	// On a lagging client the old state can be destroyed before seamless travel starts.
+	// The HUD still calls GetGameState during that gap. A level collection switch can
+	// also restore the old pointer, since SetGameState(nullptr) only clears the world.
+	UWorld* World = GetWorld();
+	if (!HasAuthority() && World)
+	{
+		for (ELevelCollectionType Type : { ELevelCollectionType::DynamicSourceLevels, ELevelCollectionType::StaticLevels })
+		{
+			FLevelCollection* Collection = World->FindCollectionByType(Type);
+			if (Collection && Collection->GetGameState() == this)
+			{
+				Collection->SetGameState(nullptr);
+			}
+		}
+		if (World->GetGameState() == this)
+		{
+			World->SetGameState(nullptr);
+		}
+	}
+	Super::Destroyed();
+}
+
+static bool IsLobbyMatch(const UWorld* World)
+{
+	return World->GetNetMode() == NM_ListenServer && World->URL.HasOption(TEXT("RixeLobbyMatch"));
+}
+
+void ARixeGameState::ApplyEndBanner(UUserWidget& Hud) const
+{
+	if (bReturnToLobby && Hud.WidgetTree)
+	{
+		if (auto* Subtitle = Cast<UTextBlock>(Hud.WidgetTree->FindWidget(TEXT("TxtBannerSub"))))
+		{
+			Subtitle->SetText(FText::FromString(TEXT("Retour au lobby dans quelques secondes")));
+		}
+	}
+}
+
+void ARixeGameState::OnRep_ReturnToLobby()
+{
+	TArray<UUserWidget*> Widgets;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, Widgets, UUserWidget::StaticClass(), true);
+	for (UUserWidget* Widget : Widgets)
+	{
+		if (Widget->GetClass()->GetName() == TEXT("WBP_RixeHUD_C"))
+		{
+			ApplyEndBanner(*Widget);
+		}
+	}
+}
+
 void ARixeGameState::BeginPlay()
 {
 	Super::BeginPlay();
 	if (HasAuthority())
 	{
+		bReturnToLobby = IsLobbyMatch(GetWorld());
+		if (bReturnToLobby) OnRep_ReturnToLobby();
+
 		// First tick after 1 s: the map's rules actor has begun play and -ExecCmds test overrides have run.
 		GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::ServerTick, 0.25f, true, 1.f);
 	}
@@ -105,6 +168,8 @@ void ARixeGameState::ServerTick()
 		{
 			GetWorldTimerManager().ClearTimer(TickHandle);
 			StartClock();
+			if (bReturnToLobby && !bGunGame)
+				GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::CheckScoreRestart, 0.25f, true);
 		}
 	}
 	else if (++StartAttempts >= 20)
@@ -194,7 +259,7 @@ bool ARixeGameState::ApplyRules()
 	// Read by the game mode when the match rules restart the match.
 	if (AGameModeBase* Mode = GetWorld()->GetAuthGameMode())
 	{
-		Mode->bUseSeamlessTravel = CVarRixeMatchSeamlessRestart.GetValueOnGameThread() != 0;
+		Mode->bUseSeamlessTravel = bReturnToLobby || CVarRixeMatchSeamlessRestart.GetValueOnGameThread() != 0;
 		UE_LOG(LogRixeMatch, Log, TEXT("Match restart: players %s."),
 			Mode->bUseSeamlessTravel ? TEXT("stay connected (seamless travel)") : TEXT("reconnect"));
 	}
@@ -246,8 +311,28 @@ void ARixeGameState::EndOnTime()
 	}
 }
 
+// Score victories schedule RestartMatch in BP_RixeMatchRules. Preserve the remaining banner time.
+void ARixeGameState::CheckScoreRestart()
+{
+	if (GetWinningTeam() == 0) return;
+	GetWorldTimerManager().ClearTimer(TickHandle);
+	if (bTimeUp || !Rules.IsValid()) return;
+	const FString Restart = RixeMatchClockNames::RestartMatch.ToString();
+	const float Remaining = UKismetSystemLibrary::K2_GetTimerRemainingTime(Rules.Get(), Restart);
+	if (Remaining < 0.f) return;
+	UKismetSystemLibrary::K2_ClearTimer(Rules.Get(), Restart);
+	GetWorldTimerManager().SetTimer(RestartHandle, this, &ARixeGameState::RestartAfterEnd, FMath::Max(Remaining, 0.01f), false);
+}
+
 void ARixeGameState::RestartAfterEnd()
 {
+	if (bReturnToLobby)
+	{
+		const FString URL = ARixeLobbyMode::ReturnUrl(GetWorld()->URL.Map, bGunGame);
+		if (!GetWorld()->ServerTravel(URL, true))
+			UE_LOG(LogRixeMatch, Error, TEXT("Match end: lobby travel rejected."));
+		return;
+	}
 	AActor* R = Rules.Get();
 	UFunction* Fn = R ? R->FindFunction(RixeMatchClockNames::RestartMatch) : nullptr;
 	if (!Fn || Fn->ParmsSize != 0)
@@ -441,7 +526,8 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 			{
 				Lines.Insert(Outcome, 0);
 			}
-			RixeMatchClock::DrawLines(OutDrawElements, LayerId + 1, AllottedGeometry, Lines, CentreX, 100.f);
+			RixeMatchClock::DrawLines(OutDrawElements, LayerId + 1, AllottedGeometry, Lines, CentreX,
+				RixeScore::PanelTop(AllottedGeometry.GetLocalSize().Y, 34.f + 20.f * Lines.Num(), true));
 		}
 		return LayerId + 2;
 	}

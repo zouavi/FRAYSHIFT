@@ -329,6 +329,10 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		return LayerId;
 	}
 	const bool bMatchOver = GS->GetWinningTeam() != 0;
+	if (bMatchOver && GS->bGunGame)
+	{
+		return LayerId;	// the final Gun Game table (URixeMatchClockWidget) takes this place
+	}
 	if (!bMatchOver && !IsForcedVisible() && !PC->IsInputKeyDown(EKeys::Tab))
 	{
 		return LayerId;
@@ -348,11 +352,11 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	const float Gap = 16.f;
 	const float PanelW = FMath::Min(440.f, (Screen.X - 3.f * Gap) * 0.5f);
 	const float Left0 = (Screen.X - NumPanels * PanelW - (NumPanels - 1) * Gap) * 0.5f;
-	const float Top = FMath::Max(170.f, Screen.Y * 0.2f);
 	const float HeaderH = 44.f, ColumnsH = 24.f, RowH = 26.f;
 	constexpr int32 MaxRows = 10;
 	const int32 Shown = FMath::Min(MaxRows, FMath::Max3(Teams[0].Num(), Teams[1].Num(), 1));
 	const float PanelH = HeaderH + ColumnsH + RowH * Shown + 8.f;
+	const float Top = RixeScore::PanelTop(Screen.Y, PanelH, bMatchOver && !bFreeForAll);
 
 	const FSlateFontInfo TitleFont = FCoreStyle::GetDefaultFontStyle("Bold", 13);
 	const FSlateFontInfo HeaderFont = FCoreStyle::GetDefaultFontStyle("Bold", 18);

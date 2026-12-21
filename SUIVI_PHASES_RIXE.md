@@ -139,6 +139,45 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
 | 9 — Consoles | Accès, certification, licences, budget et tests réels | **Différée** | Phases 7 et 8 et accord du propriétaire requis. |
 
+### Phase 3 — alias et révocation d’une invitation sur Arena (20 décembre 2026)
+
+Le paquet Windows Development correspondant à `d137333` a passé les sept contrôles de `Tools/net_private_game_test.py --build <Windows>` sur un PC sans rendu. Le test utilise quatre processus avec des dossiers utilisateur distincts et des pseudonymes fictifs. L’adresse seule est refusée. Le code donne accès à la partie. Après révocation, une nouvelle tentative avec la même copie du code échoue et l’invité présent reste connecté. Les deux tableaux de scores montrent les mêmes alias distincts.
+
+Le test confirme la lecture des deux pseudonymes locaux et cherche ces noms et les identifiants de profil de 32 caractères dans les journaux des autres processus. Aucun trouvé. Les journaux de développement peuvent contenir des options de connexion privées, dont `RixeKey`. Les garder en local. Cette observation ne vérifie ni le contenu de tous les paquets ni la confidentialité des adresses entre clients sur des machines distinctes.
+
+### Phase 3 — code privé et révocation sur Dépôt (20 décembre 2026)
+
+Sur le même paquet Development Windows correspondant à `d137333`, le test des invitations a également passé les sept contrôles sur Dépôt, avec des profils isolés et sans rendu, exclusivement sur `127.0.0.1`. Le lanceur de vérification a sélectionné `/Game/Rixe/Maps/Lvl_RixeDepot` et demandé la liaison sur l’adresse locale. Les journaux ont confirmé le chargement de Dépôt par l’hôte et l’invité. Après révocation, l’invité était toujours connecté et une nouvelle tentative avec le même code a été refusée. Aucun fichier de code de test ne subsistait après l’essai.
+
+Aucun journal brut, pseudonyme réel ou code n’est publié. Le test à deux PC et sur deux réseaux reste ouvert (#250) ; cette preuve locale ne valide pas toute la phase 3.
+
+### Phases 3, 4, 5 et 7 — partie privée, modération et Jeu d’armes sur un PC (20 décembre 2026)
+
+Base `064e3f7` sur Windows, UE 5.8, Arena, éditeur sans rendu. Le module existant provient de la copie Estuaire à l’arborescence Git identique. Aucun changement de code du jeu.
+
+- `Tools/net_gate_test.py` a réussi ses 4 contrôles. Après exclusion, l’invité a tenté de reprendre la même place avec le même code. Le serveur a refusé la connexion et l’hôte est resté seul.
+- `Tools/net_moderation_test.py` a réussi ses 7 contrôles, dont l’exclusion par un modérateur, le maintien du témoin connecté et la persistance du bannissement après redémarrage. Le premier lancement à froid a dépassé 90 s avant l’écoute du serveur. Le second a utilisé le délai standard de 300 s.
+- `Tools/match_rules_test.py --editor D:/UE_5.8 --case gungame --time-limit 90 --rename --tag nova20` a réussi ses 14 contrôles. Le premier client a changé de pseudo au palier 1. Les trois tableaux de fin de manche contenaient chacun les trois joueurs, sans doublon. Les deux clients ont suivi la relance sans reconnexion. Le pseudo de test a repris sa valeur de profil à la manche suivante.
+- Les 68 tests Unreal de la suite RIXE ont réussi (code de sortie 0), dont les tests de profil local et de sauvegarde.
+- Les 54 tests Python de `unittest discover -s Tools` ont réussi, dont quatre tests sur les traces de changement de pseudo.
+- Sur une compilation locale réservée aux essais (`-ProjectDefine:RIXE_TEST_AIM=1`), `Tools/match_rules_test.py --editor D:/UE_5.8 --case gungame --time-limit 600 --aim --require-win --tag win20` a réussi ses 21 contrôles. En 213 s, le serveur a compté dix éliminations entre joueurs, couvrant les huit armes. Au palier 8, le pistolet a donné la victoire au tireur avant la limite de temps. Les deux clients ont suivi la relance. Les 123 relevés des trois processus montrent des compteurs de carrière et des XP inchangés, conformément aux règles du mode.
+- `Tools/split_spec.py check` et `Tools/validate_project.py` ont réussi avec les dépendances du dépôt.
+
+Limites — trois joueurs, sans renommage au-delà du premier palier. Les journaux du mode `-game` signalent des erreurs de démarrage GameFeatureData et Python des plugins Unreal (ToolsetDefinition, AgentSkill) hors des contrôles réseau. Aucun essai empaqueté ou entre PC distincts dans cette série. Statut des phases inchangé.
+
+### Phase 2 — coupure et reconnexion sur Arena et Dépôt (20 décembre 2026)
+
+Base `8bbe15a`, UE 5.8, Windows Development empaqueté, un PC, un hôte et deux clients sans rendu. Le premier essai sur Dépôt a révélé une lecture de l’ancien état de partie par le HUD du client reconnecté. Le contrôle renforcé a ensuite détecté sur les deux cartes une lecture du contrôleur d’un bot après destruction du personnage. Le client libère désormais les références à son ancien état sans écraser un éventuel remplaçant. Le gestionnaire de bots laisse le moteur supprimer le contrôleur avec le personnage.
+
+Après correction, `Tools/net_conditions_test.py --build <Windows> --map depot --profile bad` et le même essai avec `--map arena` ont réussi. Le client A subit la simulation réseau et une suspension de 45 s. B reste connecté. Un nouveau processus A2 rejoint ensuite la partie. Les deux clients suivent la relance suivante et détectent le départ de l’hôte sans quitter le jeu.
+
+| Carte | Aller-retour médian A / B / A2 (ms) | Délai avant exclusion de A (s) | Départ de l’hôte détecté par B (s) |
+|---|---|---|---|
+| Dépôt | 359,7 / 26,0 / 362,6 | 30,5 | 60,6 |
+| Arena | 363,8 / 24,9 / 362,4 | 30,3 | 60,9 |
+
+Les contrôles ont vérifié les cartes chargées et les journaux des quatre processus par essai. Les 69 tests Unreal et 58 tests Python ont réussi. Une exécution finale par carte, avec limite de score à 20 et délai serveur à 30 s. Ces essais locaux ne valident ni Internet ni la disparition définitive de la sortie intermittente de Dépôt (#296).
+
 ### Phase 2 — preuves par critère au 14 décembre 2026
 
 Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conserve le commit et les conditions de son essai. Les expériences EOS, dont les §§65–74, sont historiques. La [décision du 6 décembre](DECISIONS_ZERO_DATA_2026-12-06.md) s’applique depuis le §78 et le retrait figure au §150.
@@ -3264,7 +3303,79 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 
 **Not verified:** a win by the last weapon in a live match (unit test only); a kill with the LMG; a suicide or fall in a live match; a pickup in a live match (no map has one); more than three players; two machines or the Internet; a packaged build.
 
-## 181. Phase 5 — Gun Game: step on screen, mode choice when hosting, 8-player limit (#262) (18 December 2026)
+## 181. Phase 2 — six relances et contrôle de la déconnexion forcée (20 décembre 2026, #296)
+
+Paquet Windows Development correspondant à `d137333`, dont le code du jeu est inchangé dans `c1bb607`. Empreinte SHA-256 de l’exécutable interne `DEC6086BA14F3963A51BD0598A3CA0B7DB69D108D52FF77F384FDBE60181F0FD`. Un seul PC, rendu actif, profils séparés, parties en équipe à 20 points.
+
+| Ordre de lancement | Relances suivies par l’hôte et le client | Sortie avant nettoyage | Fichier de plantage |
+|---|---:|---|---|
+| Depot seul, nouveaux processus | 2/2 | Aucune | Aucun |
+| Arena | 2/2 | Aucune | Aucun |
+| Depot juste après Arena | 2/2 | Aucune | Aucun |
+
+`Tools/packaged_listen_restart_test.py --build <Windows> --travels 2 --map <carte>` a vérifié la carte, le personnage, les équipes, la mobilité et l’interface après les relances. Le code de sortie 1 des six processus provient de leur arrêt forcé par le test. Aucune reconnexion automatique, erreur de script ou panne réseau relevée. Ces trois essais ne déterminent pas la cause du défaut intermittent.
+
+**Arrivée tardive.** `Tools/packaged_late_join_test.py --build <Windows> --map <carte> --warmup 12 --play 23 --play-after 100` utilise désormais des profils séparés, conserve les journaux antérieurs et vérifie que le premier client est encore actif avant la coupure. Il attend la fin du processus avant de lancer son remplaçant. Les rapports confirment un personnage jouable sur la carte attendue et le suivi de la relance par le second client.
+
+- Depot a réussi avec un délai maximal de 15 s pour l’arrêt. Arrivées à 22,5 puis 63,2 s de la manche en cours.
+- Sur Arena, un premier arrêt forcé a dépassé 15 s. Le test a échoué et n’a pas lancé le remplaçant. Avec la même limite de 30 s que le test de relance, le nouvel essai a réussi. Arrivées à 21,5 puis 67,2 s. Arrêts du premier client, du second et de l’hôte en 3,92 s, 5,11 s et 0,39 s.
+
+Le délai dépassé concerne le nettoyage demandé par le test. Aucune conclusion sur deux PC ou deux réseaux. Le ticket #296 reste ouvert.
+
+## 182. Phase 4 — modération de Dépôt et persistance du bannissement (21 décembre 2026)
+
+Le paquet Windows Development correspondant à `d137333` (exécutable interne SHA-256 `DEC6086BA14F3963A51BD0598A3CA0B7DB69D108D52FF77F384FDBE60181F0FD`) a passé les huit contrôles de `Tools/net_moderation_test.py` sur Dépôt, sans rendu, sur un PC. Le lanceur a imposé la liaison locale `127.0.0.1`. Les profils de chaque processus étaient séparés ; seuls les deux hôtes successifs partageaient le magasin de bannissements isolé du test.
+
+Le test a confirmé les deux exclusions, le bannissement, le refus du joueur banni avant et après redémarrage, le maintien du modérateur et le chargement de Dépôt par les deux hôtes. Deux alertes de mouvement sans immobilisation prolongée sur le client modérateur ; aucune erreur de script reconnue par le test. Le délai de fermeture était de 120 s ; les arrêts observés ont tous pris moins de 2 s. Les journaux, les copies de profils et le magasin de bannissements ne sont pas publiés. Aucun exécutable de serveur dédié ni réseau distant testé ; la phase 4 et #253 restent ouverts.
+
+## 183. Dépôt — deux matchs en salon privé sur un PC (21 décembre 2026)
+
+Sur `49e67c1f3dcbb232ad211da653f1e2d5ed7dc84b` ([#367](https://github.com/zouavi/FRAYSHIFT/pull/367)), deux processus UE 5.8 Win64 Development Editor en mode `-game`, profils isolés, D3D SM6, 960 × 600, sans son, 25 FPS maximum et résolution interne demandée de 65 %. Hôte lancé directement sur Dépôt en écoute locale, matchs de 35 s avec bots. Ces paramètres de test ne mesurent ni Ultra ni le budget CPU. Les sources du jeu, le contenu et la configuration sont identiques sur `ead910f` après intégration de `f5fda61`.
+
+- L’adresse seule est refusée (`RIXE_CODE_REQUIRED`). Depuis l’accueil, l’invité rejoint via « Rejoindre par code » avec le code copié dans le salon. À un prêt sur deux, le lancement reste désactivé. À deux prêts, l’hôte lance le match.
+- Hôte rouge, invité bleu. Scores rouge–bleu de 6–7 puis 8–9. Après chaque fin au chronomètre, retour automatique au même salon avec deux joueurs et zéro prêt. Les deux joueurs ont confirmé à nouveau avant le deuxième départ, sans ressaisie du code. Les journaux locaux `host.log` et `guest.log` du lot `lobby-v4-guest-depot-20261221` montrent une admission réussie côté hôte et quatre transitions achevées côté invité. Les deux processus ont quitté normalement.
+- Après les deux matchs, les onglets Statistiques et Profil affichent deux victoires et 300 XP chez l’invité, deux défaites et 200 XP chez l’hôte, sans élimination personnelle. Les deux fichiers de carrière concordent. Après fermeture et relance du profil invité sur le code fusionné `4ed1f65` (checkout documentaire `3e20ec0`, journal local `resume.log`), les menus affichent toujours deux victoires et 300 XP. Restauration sur un autre PC non vérifiée.
+- Lors de cette relance distincte, l’ancien invité a sélectionné Dépôt depuis l’accueil et créé un salon privé par le menu. Un hôte, zéro prêt, code masqué. Pause et reprise de l’aperçu, sortie du salon puis retour à l’accueil avec Dépôt encore sélectionné.
+- Défauts observés à cette taille de fenêtre : la bannière de victoire chevauche le tableau final et certains clics après changement de fenêtre ont dû être répétés. Erreurs Python des outils expérimentaux Unreal au démarrage. Le test à deux joueurs et la création depuis l’accueil sont deux essais distincts. Aucun test de serveur dédié, de réseaux distincts ou de paquet Windows V4. Les tickets #250, #253, #255 et #296 restent ouverts.
+
+Après intégration de main sur `ead910f`, compilation fpsEditor Win64 Development réussie, CompileAllBlueprints sans erreur ni avertissement, 70/70 tests Unreal RIXE et 70 + 18 tests Python réussis. Les neuf contrôles GitHub ont réussi avant fusion en `4ed1f65`.
+
+## 184. Phase 6 — provenance du Shipping privé historique (21 décembre 2026)
+
+Le seul ZIP Shipping retrouvé sous `RIXE_Builds` est le lot privé `2fab8a8` (SHA-256 `b304f4c33281d42f17b8dac8cc702adf2c80e28d7fd6c7c6c5d37aacdb60d3f3`). Il précède le salon V4. Contrôle en lecture seule avec `Tools/release/check_windows_zip.py`, puis lecture de chaque entrée et comparaison SHA-256 avec `payload.sha256`. Les 30 chemins et empreintes concordent. Les trois notices LICENSE, LICENSE-ARTWORK.md et THIRD_PARTY_NOTICES.md correspondent octet pour octet au commit historique.
+
+Les 13 DLL correspondent par SHA-256 aux fichiers installés avec UE 5.8. Huit sont aux mêmes chemins sous Engine (DbgHelp, MsQuic, NVIDIA Aftermath, Ogg, Vorbis, Vorbisfile, XAudio2 et ONNX Runtime). Les cinq autres correspondent à Agility SDK 1.618.5 (D3D12Core et d3d12SDKLayers), DirectML 1.15.4 et oneTBB 2022.3.0 (tbb12 et tbbmalloc).
+
+La liste `distributable files.txt` du [paquet Microsoft 1.618.5](https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.618.5) nomme les deux DLL Direct3D. Leurs signatures Microsoft locales sont valides. Les sections PE x64 correspondent à celles du paquet Microsoft, mais les empreintes des fichiers complets diffèrent. Aucune conclusion juridique ni validation du ZIP. Il reste à vérifier les conditions et notices applicables à chaque dépendance, les contenus cuits et le prochain candidat exact sur Windows propre (#257). Windows Sandbox absent sur le poste. Aucun ZIP publié.
+
+## 185. Dépôt — lisibilité des résultats par équipe (21 décembre 2026)
+
+Sur `8629bfbba94fd855c0d76793cb2fca2131d38c1d`, UE 5.8 Win64 Development Editor en mode `-game`, un hôte avec bots et profil isolé. Depuis l’accueil, choix de Dépôt, création du salon privé, confirmation puis lancement. Deux matchs de 18 s, limite de 30 FPS pour cet essai fonctionnel. Le journal local `depot-score-ce495b0/game.log` confirme les scores et quatre transitions achevées.
+
+Le chevauchement signalé au §183 a disparu sur les deux écrans observés. À 960 × 600, victoire bleue 2–1. Après retour au même salon, nouvelle confirmation et relance en fenêtre agrandie, égalité 3–3. Dans les deux cas, le message de retour reste au-dessus du titre et des lignes du tableau. Deux retours automatiques avec zéro prêt puis sortie vers l’accueil.
+
+Le test `RIXE.Scoreboard.EndLayout` couvre le calcul de position avec une et dix lignes. Seule une ligne de joueur a été observée en jeu. Le maintien de Tab, le rendu côté invité après ce correctif, les autres formats d’écran et le paquet Windows restent à vérifier. Aucune mesure Ultra ni modification des critères de phase.
+
+## 186. Dépôt en paquet Windows Development (21 décembre 2026)
+
+UE 5.8, Win64 Development privé, `36273548d032ad4102452db54dfb6374b650fd33`. Cuisson sans erreur ni avertissement. SHA-256 du lanceur `Windows/fps.exe` = `92BA074A5F9C1216ADC0684B67A5A546999BB91CA31A3D6F2767BE6FB50620EA`. Journaux locaux dans `dev-3627354-lobby` (uat.log, Host.log, Guest.log). Deux profils isolés sur un PC, boucle locale, fenêtres 960 × 600, sans son, plafond de 30 FPS et manches de 30 s avec bots.
+
+Depuis le lanceur, choix de Dépôt et création du salon privé. Copie du code puis « Rejoindre par code » sur le second client. Lancement grisé avec le seul invité prêt, actif après confirmation de l’hôte. Trois matchs par équipe, une seule connexion acceptée et six transitions achevées sur chaque instance. Après chaque match, retour automatique au même salon, deux joueurs et zéro prêt après réplication. Deux relances sans ressaisir le code. Les deux processus ont quitté normalement, sans erreur fatale ni échec d’ensure relevé.
+
+Scores rouge–bleu de 4–7, 4–7 et 2–5. Au troisième résultat côté invité, le message de retour laisse visibles le titre et une ligne par équipe (§185). Après deux matchs, les onglets Statistiques et Profil indiquent deux victoires et 300 XP pour l’invité. Après fermeture, les fichiers de carrière indiquent trois victoires et 450 XP pour l’invité, trois défaites et 300 XP pour l’hôte. Après relance de Windows/fps.exe avec le répertoire invité (Resume.log), les menus affichent toujours trois parties, trois victoires et 450 XP. Le fichier de carrière reste identique après cette seconde fermeture.
+
+Inventaire avec l’outil de la PR #373. Les listes de conteneurs du Shipping historique `2fab8a8` et du Development `3627354` donnent chacune 266 chemins de paquets projet distincts, aucun bloqué ou absent du manifeste correspondant. Pour le Development, même ensemble que le manifeste UFS, dont 160 sous EPIC_EULA_TERMS_ONLY et 106 sous RIXE_LICENCE. Les deux audits restent non conclusifs (sortie 2). Les chemins identifiés ne prouvent ni les droits de redistribution ni la couverture de toutes les dépendances.
+
+Sur ce même paquet, `net_moderation_test.py --map depot` a confirmé l’expulsion par l’hôte et par un modérateur, le maintien du témoin connecté, le refus de l’adresse bannie et la persistance du bannissement après redémarrage (mod.txt). Le premier essai de connexion tardive a échoué avant lancement sur la sortie localisée de `tasklist` avec Python en mode UTF-8. Les scripts de connexion tardive et de redémarrage (#374) lisent désormais le nom du processus en octets et bloquent le lancement si la vérification échoue. Cinq tests de régression réussis.
+
+Deux essais supplémentaires en ligne de commande sur Dépôt, avec limite de score réduite pour le test.
+
+- `packaged_listen_restart_test.py --map depot --travels 2` (restart.txt). Deux transitions par instance sans reconnexion. Équipes opposées, personnage présent, six widgets sans doublon ni omission. Quatre avertissements de collision côté client, aucun blocage prolongé détecté.
+- `packaged_late_join_test.py --map depot` avec les délais par défaut. Première exécution en jeu interrompue après l’arrivée tardive, faute de confirmation de l’arrêt forcé du client A sous 30 s (late2.txt). Nouvel essai réussi (late3.txt, préfixe retry3627354). Arrêt de A en 1,25 s, deux connexions acceptées, une par client, deux transitions serveur et aucune erreur réseau ou de script détectée. A et B utilisent des profils distincts. Ce scénario ne vérifie pas la récupération du même profil.
+
+Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écran, la stabilité longue, les essais sur deux PC, les droits et le prochain Shipping exact sur Windows propre. Aucun ZIP publié. Aucune conclusion sur les FPS Ultra ni sur le budget de 8 ms. Critères et pourcentages inchangés.
+
+## 187. Phase 5 — Gun Game: step on screen, mode choice when hosting, 8-player limit (#262) (18 December 2026)
 
 **Change:**
 - On screen: the player's step, current weapon and next weapon, then the final table at the end of the match. The order of the weapons is replicated by the server, so a client shows the order of its host.

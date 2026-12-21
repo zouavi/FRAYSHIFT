@@ -93,6 +93,51 @@ class AuditPakTest(unittest.TestCase):
             self.assertEqual(result["archive_inventory"]["missing_notices"], [])
             self.assertEqual(result["archive_inventory"]["iostore_files"], ["fps/Content/Paks/fps-Windows.utoc"])
 
+    def invoke_csv(self, *listings: str) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "assets.json"
+            manifest.write_text(json.dumps(DATA), encoding="utf-8")
+            argv = ["audit", "--manifest", str(manifest)]
+            for i, listing in enumerate(listings):
+                path = Path(tmp) / f"container-{i}.csv"
+                path.write_text(listing, encoding="utf-8-sig")
+                argv += ["--iostore-csv", str(path)]
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = main()
+            return code, out.getvalue()
+
+    def test_unreal_csv_combines_containers_without_granting_clearance(self):
+        header = "ChunkId, Filename, ChunkType\n"
+        chunk = "0123456789abcdef01234567, "
+        game = (header + chunk + "../../../fps/Content/Maps/Arena.umap, ExportBundleData\n"
+                + chunk + "../../../fps/Content/Maps/Arena.ubulk, BulkData\n"
+                + chunk + "../../../Engine/Content/Other.uasset, ExportBundleData\n")
+        code, output = self.invoke_csv(game, header + chunk + "<ScriptObjects>, ScriptObjects\n")
+        self.assertEqual(code, 2)
+        report = json.loads(output)
+        self.assertEqual(report["project_packages_checked"], 1)
+        self.assertEqual(report["unlisted"], [])
+
+    def test_unreal_csv_reports_blocked_and_unknown_paths(self):
+        header = "Filename, ChunkType, ChunkId\n"
+        tail = ", ExportBundleData, 0123456789abcdef01234567\n"
+        code, output = self.invoke_csv(header + '"/Game/Maps/A,B.umap"' + tail,
+                                       header + "../../../fps/Content/Materials/Pending.uasset" + tail)
+        self.assertEqual(code, 1)
+        report = json.loads(output)
+        self.assertEqual(report["blocked"], ["Content/Materials/Pending.uasset"])
+        self.assertEqual(report["unlisted"], ["Content/maps/a,b"])
+
+    def test_unreal_csv_rejects_malformed_input(self):
+        header = "ChunkId, Filename, ChunkType\n"
+        for listing in ("", header, header + "bad, a, BulkData", header + "too,few",
+                        header + '"unterminated', "ChunkId, Filename, Filename, ChunkType\n"):
+            with self.subTest(listing=listing):
+                code, output = self.invoke_csv(listing)
+                self.assertEqual(code, 2)
+                self.assertIn("INCONCLUSIVE", output)
+
     def test_iostore_positive_findings(self):
         packages = listed_iostore_packages(
             "fps-Windows 2aea669b6d505f3300000001 ExportBundleData ../../../fps/Content/Materials/Pending.uasset\n"

@@ -9,6 +9,25 @@
 #include "RixeMatchClock.h"
 #include "GameFramework/GameModeBase.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardLayoutTest, "RIXE.Scoreboard.EndLayout",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeScoreboardLayoutTest::RunTest(const FString& Parameters)
+{
+	for (float Height : { 900.f, 1080.f, 1200.f, 1440.f })
+	{
+		for (float PanelHeight : { 102.f, 336.f })
+		{
+			const float Top = RixeScore::PanelTop(Height, PanelHeight, true);
+			TestTrue(TEXT("title clears the end subtitle"), Top - 26.f >= Height * 0.4f);
+			TestTrue(TEXT("last row fits"), Top + PanelHeight <= Height - 16.f);
+		}
+	}
+	TestEqual(TEXT("live table stays in place"), RixeScore::PanelTop(1080.f, 102.f, false), 216.f);
+	TestEqual(TEXT("short viewport keeps the full table"), RixeScore::PanelTop(600.f, 336.f, true), 248.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardCreditTest, "RIXE.Scoreboard.Credit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 

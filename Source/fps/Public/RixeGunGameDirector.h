@@ -21,6 +21,9 @@ struct FPS_API FRixeGunGameNames
 	/** True when the map URL options ask for Gun Game ("?GunGame" or "?GunGame=1"). */
 	static bool IsRequested(const FString& Options);
 
+	/** What a map URL needs to ask for the mode: "?GunGame", or nothing. */
+	static const TCHAR* UrlOption(bool bGunGame) { return bGunGame ? TEXT("?GunGame") : TEXT(""); }
+
 	/** WinningTeam value that ends a Gun Game: one winner -> ARixeGameState::FreeForAllWin, several or none -> 3 (draw). */
 	static int32 ResultValue(int32 NumWinners);
 
