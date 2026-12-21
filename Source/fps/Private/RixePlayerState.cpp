@@ -2,6 +2,7 @@
 #include "RixePlayerState.h"
 #include "RixeGunGameDirector.h"
 #include "RixeModeration.h"
+#include "RixeRejoin.h"
 #include "Net/UnrealNetwork.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -45,6 +46,7 @@ void ARixePlayerState::CopyProperties(APlayerState* PlayerState)
 	{
 		// Only the hint: the right itself is kept by connection on the server.
 		Next->bRixeModerator = bRixeModerator;
+		Next->RixeSeat = RixeSeat;
 	}
 	// The scoreboard counters are not copied: a match restart starts them again from 0.
 	// Seamless match restart: the engine keeps a remote player's replaced controller until the client has
@@ -169,7 +171,9 @@ bool ARixePlayerState::IsNameHeldByOtherPlayer(const FString& Name) const
 			return true;
 		}
 	}
-	return false;
+	const UGameInstance* GI = World->GetGameInstance();
+	const URixeRejoinSubsystem* Rejoin = GI && !IsABot() ? GI->GetSubsystem<URixeRejoinSubsystem>() : nullptr;
+	return Rejoin && Rejoin->IsNameKept(Skeleton);
 }
 
 void ARixePlayerState::SetPlayerName(const FString& S)

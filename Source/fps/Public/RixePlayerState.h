@@ -35,6 +35,9 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Moderation")
 	bool bRixeModerator = false;
 
+	/** Server only, never replicated or logged: the private code seat of this player's connection (URixeRejoinSubsystem). */
+	FString RixeSeat;
+
 	/** A moderator's /kick; the server checks the right itself. */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerRixeModeratorKick(const FString& TargetName);
@@ -57,6 +60,7 @@ public:
 	static FString NameSkeleton(const FString& Name);
 
 private:
+	/** Also true for the name of a player who dropped out and can still come back. */
 	bool IsNameHeldByOtherPlayer(const FString& Name) const;
 	/** Server: times of the recent name changes. */
 	TArray<double> RenameTimes;

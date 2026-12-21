@@ -2,6 +2,7 @@
 #include "RixeModeration.h"
 #include "RixePlayerState.h"
 #include "RixePrivateCodeSubsystem.h"
+#include "RixeRejoin.h"
 #include "RixeSaveFile.h"
 
 #include "Containers/Ticker.h"
@@ -255,20 +256,43 @@ bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& Ou
 	return true;
 }
 
+bool URixeModerationSubsystem::RemoveAbsent(const FString& PlayerName, bool bBan, int32 Days, FString& OutName)
+{
+	URixeRejoinSubsystem* Rejoin = GetGameInstance()->GetSubsystem<URixeRejoinSubsystem>();
+	URixePrivateCodeSubsystem* Codes = GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>();
+	FString Seat;
+	FRixeRejoinRecord Record;
+	if (!Rejoin || !Codes || !Rejoin->RemoveAbsent(PlayerName, Seat, Record))
+	{
+		return false;
+	}
+	Codes->RefuseAbsentSeat(Seat);
+	if (bBan)
+	{
+		Ban(Record.Address, Record.Name, Days);
+	}
+	OutName = Record.Name;
+	return true;
+}
+
 FString URixeModerationSubsystem::Kick(const FString& PlayerName, bool bBan, int32 Days, const FString& Actor)
 {
 	const UWorld* World = GetGameInstance()->GetWorld();
 	APlayerController* Player = RixeModeration::FindRemotePlayer(World, PlayerName);
-	if (!Player)
+	FString Found;
+	if (Player)
+	{
+		Found = Player->PlayerState->GetPlayerName();
+		if (bBan)
+		{
+			Ban(Player->GetPlayerNetworkAddress(), Found, Days);
+		}
+		RixeModeration::Remove(Player);
+	}
+	else if (!RemoveAbsent(PlayerName, bBan, Days, Found))
 	{
 		return FString::Printf(TEXT("Aucun joueur distant nommé %s (/joueurs pour la liste)."), *PlayerName);
 	}
-	const FString Found = Player->PlayerState->GetPlayerName();
-	if (bBan)
-	{
-		Ban(Player->GetPlayerNetworkAddress(), Found, Days);
-	}
-	RixeModeration::Remove(Player);
 	const FString Action = !bBan ? FString(TEXT("kick"))
 		: Days == UntilStop ? FString(TEXT("ban")) : Days == NoEnd ? FString(TEXT("ban toujours")) : FString::Printf(TEXT("ban %dj"), Days);
 	Trace(Actor, *Action, Found);
@@ -324,7 +348,12 @@ void URixeModerationSubsystem::HandleModeratorKick(APlayerController* Moderator,
 	}
 	const FString Actor = Moderator->PlayerState->GetPlayerName();
 	// A moderator cannot remove another one (or themselves); the host is never in the remote players.
-	if (IsModerator(RixeModeration::FindRemotePlayer(World, TargetName)))
+	const APlayerController* Target = RixeModeration::FindRemotePlayer(World, TargetName);
+	if (!Target)
+	{
+		return;	// only the host removes a player who is away
+	}
+	if (IsModerator(Target))
 	{
 		Trace(Actor, TEXT("kick refused (moderator)"), TargetName);
 		return;

@@ -2,6 +2,8 @@
 #include "RixeMatchClock.h"
 #include "RixeGunGameDirector.h"
 #include "RixeLobby.h"
+#include "RixePrivateCodeSubsystem.h"
+#include "RixeRejoin.h"
 #include "RixeScoreboard.h"
 #include "RixePresentation.h"
 #include "RixeReflect.h"
@@ -67,6 +69,11 @@ void ARixeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ARixeGameState, GunGameStandings);
 	DOREPLIFETIME(ARixeGameState, GunGameLadder);
 	DOREPLIFETIME(ARixeGameState, GunGameWinners);
+}
+
+void ARixeGameState::MulticastRejoinNotice_Implementation(const FString& Player, int32 Seconds)
+{
+	RixeCode::ShowNote(GetGameInstance(), URixeRejoinSubsystem::NoticeText(Player, Seconds));
 }
 
 int32 ARixeGameState::GetRemainingSeconds() const

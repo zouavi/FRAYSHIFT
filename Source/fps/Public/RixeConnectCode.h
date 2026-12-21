@@ -53,6 +53,9 @@ namespace RixeConnect
 	/** Travel URL of a usable code. Alias is the match name asked for; Seat identifies this join to the host. */
 	FPS_API FString TravelURL(const FInvite& Invite, const FString& Alias, const FString& Seat);
 
+	/** True when a travel URL holds both the key and the seat of a connection code. */
+	FPS_API bool HasSeat(const FString& URL);
+
 	/** Refusals sent by the host as the login error, translated by the joiner. */
 	inline const TCHAR* const RefusedRevoked = TEXT("RIXE_CODE_REVOKED");
 	inline const TCHAR* const RefusedExpired = TEXT("RIXE_CODE_EXPIRED");
@@ -85,6 +88,13 @@ public:
 	void Bind(const FString& Options, const UObject* Connection);
 	/** The host removed this connection (kick or ban): its seat can no longer join. */
 	void Refuse(const UObject* Connection);
+	/** The same for a player who is away. */
+	void RefuseSeat(const FString& Seat);
+	/** Connection last tied to this seat, even while it is being closed. */
+	const UObject* ConnectionOf(const FString& Seat) const;
+	/** Seat of a login URL when it was already let in with this same key, else empty. */
+	FString SeatOf(const FString& Options) const;
+	bool IsRefused(const FString& Seat) const { return Refused.Contains(Seat); }
 
 private:
 	bool bOpen = false;
