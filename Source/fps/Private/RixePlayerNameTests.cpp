@@ -23,6 +23,8 @@ bool FRixePlayerNameSkeletonTest::RunTest(const FString& Parameters)
 	Same(TEXT("Admin"), TEXT("admin"));
 	Same(TEXT("Admin"), FString(TEXT("Adm")) + FString::Chr(0x0456) + TEXT("n"));	// Cyrillic i
 	Same(TEXT("Pixel"), FString::Chr(0x0440) + TEXT("ixel"));						// Cyrillic er looks like p
+	Same(TEXT("Admin"), FString::Chr(0x0410) + TEXT("dmin"));						// Cyrillic capital A
+	Same(TEXT("Hugo"), FString::Chr(0x0397) + TEXT("ugo"));						// Greek capital Eta looks like H
 	Same(TEXT("Joe"), FString::Chr(0xFF2A) + TEXT("oe"));							// full-width J
 	Same(TEXT("Oscar"), FString(TEXT("Osc")) + FString::Chr(0x0430) + TEXT("r"));	// Cyrillic a
 	Differ(TEXT("Alice"), TEXT("Alicia"));
