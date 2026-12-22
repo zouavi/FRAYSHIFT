@@ -10,6 +10,9 @@
 #include "RixeSaveFile.h"
 #include "RixeFriendsPanel.h"
 #include "RixeSavePanel.h"
+#include "RixeStatsExport.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "Misc/FileHelper.h"
@@ -442,6 +445,13 @@ bool FRixeSaveScreenTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the result is shown"), Page->GetStatus().Contains(TEXT("RIXE-Backup-")));
 	TestEqual(TEXT("one backup file"), Count(External, TEXT("RIXE-Backup-*.rixe")), 1);
 
+	TestTrue(TEXT("export started"), Page->ExportStats());
+	TestFalse(TEXT("one export at a time"), Page->ExportStats());
+	TestTrue(TEXT("export written"), Page->FinishExport());
+	TestTrue(TEXT("the export is shown as readable by anyone"), Page->GetStatus().Contains(TEXT("RIXE-Statistiques-")) && Page->GetStatus().Contains(TEXT("pas chiffr")));
+	TestFalse(TEXT("nothing left to finish"), Page->FinishExport());
+	TestTrue(TEXT("one CSV and one JSON"), Count(External, TEXT("RIXE-Statistiques-*.csv")) == 1 && Count(External, TEXT("RIXE-Statistiques-*.json")) == 1);
+
 	TestFalse(TEXT("first click only arms"), Page->Erase());
 	TestTrue(TEXT("armed, nothing erased"), Page->IsEraseArmed() && P->IsFriendId(AliceId));
 	Page->Backup(TEXT("court"));
@@ -471,6 +481,85 @@ bool FRixeSaveScreenTest::RunTest(const FString& Parameters)
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
 	IFileManager::Get().DeleteDirectory(*External, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeStatsExportTest, "RIXE.Save.Export",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeStatsExportTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	using namespace RixeStatsExport;
+	const auto Find = [](const TArray<FRow>& All, const TCHAR* Mode, const TCHAR* Field)
+	{
+		return All.FindByPredicate([Mode, Field](const FRow& Row) { return FCString::Strcmp(Row.Mode, Mode) == 0 && FCString::Strcmp(Row.Field, Field) == 0; });
+	};
+	FSnapshot Snapshot;
+	Snapshot.GameVersion = TEXT("1.0, \"essai\"");
+	Snapshot.ExportedAtUtc = FDateTime(2026, 12, 22, 7, 5, 9);
+	Snapshot.Counters = { { TEXT("matches_played"), 4 }, { TEXT("wins"), 3 }, { TEXT("kills"), 9007199254740000LL }, { TEXT("deaths"), 0 }, { TEXT("xp"), 2500 },
+		{ TEXT("gungame_kills"), 10 }, { TEXT("gungame_deaths"), 4 }, { TEXT("secret_counter"), 77 } };
+
+	const TArray<FRow> All = Rows(Snapshot);
+	TestTrue(TEXT("a recorded zero stays a zero"), Find(All, TEXT("team_deathmatch"), TEXT("deaths"))->Value == TOptional<double>(0.0));
+	TestFalse(TEXT("a value never recorded is not a zero"), Find(All, TEXT("team_deathmatch"), TEXT("losses"))->Value.IsSet());
+	TestFalse(TEXT("no ratio without a death"), Find(All, TEXT("team_deathmatch"), TEXT("kills_per_death"))->Value.IsSet());
+	TestEqual(TEXT("win rate"), Find(All, TEXT("team_deathmatch"), TEXT("win_rate"))->Value.Get(-1.0), 75.0);
+	TestEqual(TEXT("level"), Find(All, TEXT("team_deathmatch"), TEXT("level"))->Value.Get(-1.0), 3.0);
+	TestEqual(TEXT("Gun Game keeps its own values"), Find(All, TEXT("gun_game"), TEXT("kills_per_death"))->Value.Get(-1.0), 2.5);
+	TestTrue(TEXT("no XP in Gun Game"), Find(All, TEXT("gun_game"), TEXT("xp")) == nullptr);
+
+	TestFalse(TEXT("Gun Game: draws never recorded"), Find(All, TEXT("gun_game"), TEXT("draws"))->Value.IsSet());
+
+	FSnapshot Known;
+	Known.Counters = { { TEXT("matches_played"), 10 }, { TEXT("losses"), 10 }, { TEXT("gungame_matches_played"), 3 }, { TEXT("gungame_draws"), 1 }, { TEXT("gungame_wins"), 2 } };
+	const TArray<FRow> KnownRows = Rows(Known);
+	TestTrue(TEXT("every match has a result: no win is a real zero"), Find(KnownRows, TEXT("team_deathmatch"), TEXT("wins"))->Value == TOptional<double>(0.0)
+		&& Find(KnownRows, TEXT("team_deathmatch"), TEXT("draws"))->Value == TOptional<double>(0.0)
+		&& Find(KnownRows, TEXT("team_deathmatch"), TEXT("win_rate"))->Value == TOptional<double>(0.0));
+	TestTrue(TEXT("Gun Game: draws and the missing zero"), Find(KnownRows, TEXT("gun_game"), TEXT("draws"))->Value == TOptional<double>(1.0)
+		&& Find(KnownRows, TEXT("gun_game"), TEXT("losses"))->Value == TOptional<double>(0.0));
+
+	const FString Csv = ToCsv(Snapshot);
+	TestTrue(TEXT("CSV: byte order mark, then the header"), Csv.StartsWith(TEXT("\uFEFFmode,field,value,unit,status,origin,definition\r\n"), ESearchCase::CaseSensitive));
+	TestTrue(TEXT("CSV: quotes and commas"), Csv.Contains(TEXT("export,game_version,\"1.0, \"\"essai\"\"\",")));
+	TestTrue(TEXT("CSV: large number written in full"), Csv.Contains(TEXT("team_deathmatch,kills,9007199254740000,kills,available,credited_by_match_host,")));
+	TestTrue(TEXT("CSV: unavailable value left empty"), Csv.Contains(TEXT("team_deathmatch,losses,,matches,unavailable,")));
+	TestTrue(TEXT("CSV: accents"), Csv.Contains(TEXT("\u00C9liminations")));
+	TestFalse(TEXT("CSV: a counter this version does not know stays out"), Csv.Contains(TEXT("secret_counter")));
+
+	TSharedPtr<FJsonObject> Json;
+	TestTrue(TEXT("JSON is valid"), FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ToJson(Snapshot)), Json) && Json.IsValid());
+	if (Json.IsValid())
+	{
+		TestEqual(TEXT("JSON: version text"), Json->GetStringField(TEXT("game_version")), Snapshot.GameVersion);
+		TestEqual(TEXT("JSON: date"), Json->GetStringField(TEXT("exported_at_utc")), FString(TEXT("2026-12-22T07:05:09.000Z")));
+		const TArray<TSharedPtr<FJsonValue>>& Values = Json->GetArrayField(TEXT("statistics"));
+		TestEqual(TEXT("JSON: every row"), Values.Num(), All.Num());
+		for (int32 i = 0; i < FMath::Min(Values.Num(), All.Num()); ++i)
+		{
+			const TSharedPtr<FJsonObject> Row = Values[i]->AsObject();
+			TestTrue(TEXT("JSON: an unavailable value is null"), Row->HasTypedField<EJson::Null>(TEXT("value")) != All[i].Value.IsSet());
+		}
+	}
+
+	Snapshot.Modes = EModes::GunGame;
+	TestTrue(TEXT("only the chosen mode"), Find(Rows(Snapshot), TEXT("team_deathmatch"), TEXT("kills")) == nullptr && Find(Rows(Snapshot), TEXT("gun_game"), TEXT("kills")) != nullptr);
+
+	const FString Folder = Root(TEXT("Export \u00E9t\u00E9 \u65E5\u672C"));
+	FString Note;
+	TestTrue(TEXT("written in a folder with accents"), Write(Folder, Snapshot, Note) && Write(Folder, Snapshot, Note));
+	TestEqual(TEXT("a second export in the same second replaces nothing"), Count(Folder, TEXT("*.csv")) + Count(Folder, TEXT("*.json")), 4);
+	TestTrue(TEXT("read back as written"), Read(FPaths::Combine(Folder, TEXT("RIXE-Statistiques-20261222-070509.json"))) == ToJson(Snapshot));
+	TestFalse(TEXT("impossible folder refused"), Write(Folder / TEXT("RIXE-Statistiques-20261222-070509.csv/absent"), Snapshot, Note) && Note.Contains(TEXT("impossible")));
+
+	// A profile that never played: nothing is available, and its local identifier is not in the files.
+	URixeLocalProfileSubsystem* P = Profile(Root(TEXT("ExportProfile")));
+	P->AddFriend(TEXT("Alice"), AliceId, Note);
+	const FString Empty = ToCsv(Take(*P, EModes::All)) + ToJson(Take(*P, EModes::All));
+	TestFalse(TEXT("nothing personal in the files"), Empty.Contains(P->GetLocalId()) || Empty.Contains(TEXT("Alice")) || Empty.Contains(AliceId));
+	TestFalse(TEXT("nothing recorded"), Rows(Take(*P, EModes::All)).ContainsByPredicate([](const FRow& Row) { return Row.Value.IsSet(); }));
 	return true;
 }
 

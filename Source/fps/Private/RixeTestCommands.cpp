@@ -1,6 +1,6 @@
 // RIXE test-only console commands (not compiled in Shipping). They drive hosting, joining and moderation from
 // the command line (-ExecCmds) so a headless host (VM, -nullrhi) and a client can be tested without typing.
-//   rixe.test.report [S]      every S s (default 5) logs the map, the local pawn and the widgets on screen; a host
+//   rixe.test.report [S]      every S s (default 5) logs the map, the local pawn, its place and view and the widgets on screen; a host
 //                             also logs every player's pawn and team (checks what survives a match restart).
 //   rixe.test.rename N NAME  player: once in a match, asks N times (one per second) to be renamed NAME1, NAME2...
 //                             (checks the server's name rules; NAME may contain ':', never ',').
@@ -10,14 +10,35 @@
 //                             with R > 0, revokes it R s later.
 //   rixe.test.connectjoin [S] player: S s after the command, joins with the code of rixe_code.txt and logs the
 //                             message the player would see.
+//   rixe.test.lobby host GUNGAME MEMBERS ROUNDS  from the home screen: picks the mode and Depot, creates the private
+//                             lobby, writes its code (127.0.0.1) to rixe_code.txt, gets ready and launches once MEMBERS
+//                             players are ready. After ROUNDS matches it goes home, then plays the other mode alone.
+//   rixe.test.lobby guest     logs each lobby it reaches (mode, members) and gets ready; join with rixe.test.connectjoin.
 //   rixe.test.whenplayer NAME /cmd  host: once the remote player NAME has a pawn, runs the chat command, then logs
 //                             whether that pawn is gone and how many pawns of its class have no controller.
 //   rixe.test.after S COMMAND  runs any console command S s after the local player has a pawn, for example
 //                             "rixe.test.after 2 Input.+key RightMouseButton 1" to hold the aim button.
+//   rixe.test.whenretry COMMAND  player: after a lost match, runs a console command once, while a new connection is
+//                             being tried, for example "rixe.test.whenretry open MAP?listen".
+//   rixe.test.fov [DEGREES]  with DEGREES, sets the player's field of view like the menu does and saves it; then logs the value,
+//                             the camera's field and what the screen really shows (sideways and in height).
+//   rixe.test.display [MODE X Y | keep | revert]  tries a display (MODE: windowed, borderless or fullscreen) like the graphics
+//                             screen, or answers its question; then logs the display, the saved settings and whether it waits.
+//   rixe.test.sprint [0|1]   with 0 or 1, chooses "hold" or "one press" like the menu does and saves it; then logs the choice,
+//                             whether the sprint is held for the player, whether the character sprints, and its speed.
+//   rixe.test.motion [0|1] [S]  with 0 or 1, chooses the normal or the reduced movement of the weapon like the menu does and
+//                             saves it; then logs how far the arms, the camera and the hand moved during S s (default 2).
+//   rixe.test.tap KEY [S]    presses KEY once and lets it go S s later (default 0.1). Input.+key presses it again every frame.
+//   rixe.test.keys [ACTION KEY|default]  opens the menu on its keys tab; with ACTION, chooses KEY in the first box of that
+//                             action, or clicks its "Defaut" button; half a second later logs which actions share a key,
+//                             which ones have the button, and the warning.
 //   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
 //                             Compiled only with RIXE_TEST_AIM=1 (see below): published test builds are Development.
+//   rixe.test.hurt NAME S [D] [T]  host: S s after the remote player NAME has a pawn, a living enemy of that player takes
+//                             D health (default 10) from it, in T lives (default 1). Compiled only with RIXE_TEST_AIM=1.
+//   rixe.test.leavehurt S     player: leaves the match S s after its first loss of health in it.
 //   rixe.test.datapage M [PATH]  once M more matches are in the career, opens "Mes donnees", logs its level text,
 //                             saves a screenshot to PATH if given, and closes it.
 #include "CoreMinimal.h"
@@ -31,30 +52,52 @@
 #if !UE_BUILD_SHIPPING
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeCareerStats.h"
+#include "RixeFieldOfView.h"
 #include "RixeFriendsPanel.h"
+#include "RixeGraphicsPresets.h"
 #include "RixeGunGameDirector.h"
+#include "RixeKeyBindings.h"
+#include "RixeLobby.h"
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeMenuButtons.h"
 #include "RixePlayerState.h"
 #include "RixeReflect.h"
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
+#include "RixeSprintToggle.h"
+#include "Animation/AnimInstance.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/InputKeySelector.h"
+#include "Components/PanelWidget.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/TextBlock.h"
 #include "Containers/Ticker.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/NetDriver.h"
+#include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "SceneView.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/Package.h"
+#include "UObject/UObjectIterator.h"
 #include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeTest, Log, All);
@@ -150,6 +193,37 @@ static void After(const TArray<FString>& Args, UWorld* World)
 	}), 0.1f);
 }
 
+static void WhenRetry(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 1 || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.whenretry COMMAND ..."));
+		return;
+	}
+	const FString Command = FString::Join(Args, TEXT(" "));
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	bool bWasInMatch = false;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Command, bWasInMatch](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		if (!GI)
+		{
+			return false;
+		}
+		const FWorldContext* Context = GI->GetWorldContext();
+		UWorld* W = Context ? Context->World() : nullptr;
+		const UNetDriver* Driver = W ? W->GetNetDriver() : nullptr;
+		bWasInMatch |= Driver && Driver->GetNetMode() == NM_Client;
+		if (!W || Driver || !bWasInMatch || !Context->PendingNetGame)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.whenretry: %s"), *Command);
+		GEngine->Exec(W, *Command);
+		return false;
+	}), 0.1f);
+}
+
 static void WhenPlayer(const TArray<FString>& Args, UWorld* World)
 {
 	if (Args.Num() < 2 || !World)
@@ -223,6 +297,37 @@ static int32 TeamOf(const APawn* Pawn)
 	return Prop ? Prop->GetPropertyValue_InContainer(Pawn) : -1;
 }
 
+/** 1 when the mesh plays the animations this weapon asks for ("On Weapon Activated" of BP_ShooterCharacter sets them). */
+static bool HasWeaponPose(const USkeletalMeshComponent* Mesh, const AActor* Weapon, const TCHAR* Variable)
+{
+	const FClassProperty* Wanted = Weapon ? FindFProperty<FClassProperty>(Weapon->GetClass(), Variable) : nullptr;
+	const UObject* Class = Wanted ? Wanted->GetObjectPropertyValue_InContainer(Weapon) : nullptr;
+	return Class && Mesh && Mesh->GetAnimInstance() && Mesh->GetAnimInstance()->GetClass() == Class;
+}
+
+/** What each living player holds and shows: the arms and the ammunition need a weapon that told its pawn (Tools/respawn_weapon_test.py). */
+static void ReportHands(UWorld* W)
+{
+	for (const ACharacter* Pawn : TActorRange<ACharacter>(W))
+	{
+		const FObjectPropertyBase* Current = FindFProperty<FObjectPropertyBase>(Pawn->GetClass(), TEXT("Current Weapon"));
+		const FObjectPropertyBase* View = FindFProperty<FObjectPropertyBase>(Pawn->GetClass(), TEXT("FirstPersonMesh"));
+		const FNumericProperty* Health = FindFProperty<FNumericProperty>(Pawn->GetClass(), TEXT("Current HP"));
+		if (!Current || !View || !Health || !Pawn->GetPlayerState())
+		{
+			continue;
+		}
+		const void* Value = Health->ContainerPtrToValuePtr<void>(Pawn);
+		const double HP = Health->IsFloatingPoint() ? Health->GetFloatingPointPropertyValue(Value) : static_cast<double>(Health->GetSignedIntPropertyValue(Value));
+		const AActor* Weapon = Cast<AActor>(Current->GetObjectPropertyValue_InContainer(Pawn));
+		const USkeletalMeshComponent* Arms = Cast<USkeletalMeshComponent>(View->GetObjectPropertyValue_InContainer(Pawn));
+		UE_LOG(LogRixeTest, Log, TEXT("Hands: %s pawn=%u local=%d alive=%d weapon=%s owned=%d shown=%d arms=%d body=%d"),
+			*Pawn->GetPlayerState()->GetPlayerName(), Pawn->GetUniqueID(), Pawn->IsLocallyControlled(), HP > 0.0,
+			Weapon ? *Weapon->GetClass()->GetName() : TEXT("none"), Weapon && Weapon->GetOwner() == Pawn, Weapon && !Weapon->IsHidden(),
+			HasWeaponPose(Arms, Weapon, TEXT("First Person Anim Instance")), HasWeaponPose(Pawn->GetMesh(), Weapon, TEXT("Third Person Anim Instance")));
+	}
+}
+
 static void ReportOnce(UWorld* W)
 {
 	TArray<UUserWidget*> Widgets;
@@ -239,11 +344,17 @@ static void ReportOnce(UWorld* W)
 		Parts.Add(FString::Printf(TEXT("%s=%d"), *Pair.Key, Pair.Value));
 	}
 	const APlayerController* Local = W->GetGameInstance()->GetFirstLocalPlayerController();
+	// Where the player stands and looks: compared with the server's "Spawn:" lines (Tools/match_rules_test.py).
+	const FString Place = Local && Local->GetPawn()
+		? FString::Printf(TEXT("%.0f,%.0f,%.0f"), Local->GetPawn()->GetActorLocation().X, Local->GetPawn()->GetActorLocation().Y,
+			FRotator::NormalizeAxis(Local->GetControlRotation().Yaw))
+		: FString(TEXT("none"));
+	ReportHands(W);
 	const TCHAR* Mode = W->GetNetMode() == NM_Client ? TEXT("client") : (W->GetNetMode() == NM_ListenServer ? TEXT("host") : TEXT("alone"));
-	UE_LOG(LogRixeTest, Log, TEXT("Report: world=%u mode=%s map=%s time=%.0f pawn=%s team=%d widgets[%s]"),
+	UE_LOG(LogRixeTest, Log, TEXT("Report: world=%u mode=%s map=%s time=%.0f pawn=%s team=%d widgets[%s] at=%s"),
 		W->GetUniqueID(), Mode, *W->GetMapName(), W->GetTimeSeconds(),
 		Local && Local->GetPawn() ? *Local->GetPawn()->GetClass()->GetName() : TEXT("none"),
-		TeamOf(Local ? Local->GetPawn() : nullptr), *FString::Join(Parts, TEXT(" ")));
+		TeamOf(Local ? Local->GetPawn() : nullptr), *FString::Join(Parts, TEXT(" ")), *Place);
 	if (W->GetNetMode() == NM_Client)
 	{
 		return;
@@ -355,9 +466,173 @@ static FAutoConsoleCommandWithWorldAndArgs ConnectJoinCmd(TEXT("rixe.test.connec
 	TEXT("Test only: join with the connection code of Saved/Logs/rixe_code.txt. Args: [delay s]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ConnectJoin));
 
+static void Press(URixeMenuButtonsSubsystem* Menu, const TCHAR* Handler)
+{
+	UFunction* Fn = Menu->FindFunction(Handler);
+	if (Fn && Fn->ParmsSize == 0)
+	{
+		Menu->ProcessEvent(Fn, nullptr);
+	}
+	else
+	{
+		UE_LOG(LogRixeTest, Error, TEXT("rixe.test.lobby: no handler %s"), Handler);
+	}
+}
+
+struct FLobbyRun
+{
+	bool bHost = false, bGunGame = false, bCreated = false, bCode = false, bLeft = false;
+	int32 Members = 1, Rounds = 1, Launched = 0;
+	TWeakObjectPtr<UWorld> Seen, Left;
+};
+
+static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
+{
+	UWorld* W = GI->GetWorld();
+	URixeMenuButtonsSubsystem* Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>();
+	if (!W || !Menu || !W->HasBegunPlay() || !GI->GetFirstLocalPlayerController())
+	{
+		return;
+	}
+	if (Run.bHost && !Run.bCreated && W->GetNetMode() == NM_Standalone && W->URL.HasOption(TEXT("RixeHome")))
+	{
+		Press(Menu, Run.bGunGame ? TEXT("ChooseGunGame") : TEXT("ChooseTeamMatch"));
+		Press(Menu, TEXT("ChooseDepot"));
+		Run.bCreated = true;
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: home, creating %s"), *Menu->GetHostUrl());
+		Press(Menu, TEXT("CreateLobby"));
+		return;
+	}
+	ARixeLobbyState* Lobby = W->GetGameState<ARixeLobbyState>();
+	ARixeLobbyMember* Me = GI->GetFirstLocalPlayerController()->GetPlayerState<ARixeLobbyMember>();
+	if (!Lobby || !Me || Lobby->bLaunching)
+	{
+		return;
+	}
+	if (Run.Left == W || (Run.bLeft && Run.Launched >= Run.Rounds))
+	{
+		return;
+	}
+	if (Run.Seen != W)
+	{
+		Run.Seen = W;
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: in lobby, gungame %d, map %s"), Lobby->bGunGame ? 1 : 0, *Lobby->MapPackage());
+	}
+	if (Run.bHost && !Run.bCode)
+	{
+		URixePrivateCodeSubsystem* Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>();
+		Run.bCode = Codes && Codes->CreateConnectCode(60, URixePrivateCodeSubsystem::DefaultGuestSeats, TEXT("127.0.0.1"))
+			&& FFileHelper::SaveStringToFile(Codes->GetConnectCode(), *CodeFile());
+	}
+	if (!Me->bLobbyReady)
+	{
+		Me->ServerSetReady(true);
+		return;
+	}
+	ARixeLobbyMode* Mode = Run.bHost ? W->GetAuthGameMode<ARixeLobbyMode>() : nullptr;
+	if (Mode && Lobby->PlayerArray.Num() >= Run.Members && Mode->CanLaunch())
+	{
+		if (Run.Launched >= Run.Rounds)
+		{
+			// Everyone is back from the last match and ready again: only now is the return proven.
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: %d matches done, going home"), Run.Launched);
+			Run.bLeft = true;
+			Run.Left = W;
+			Run.bCreated = false;
+			Run.bGunGame = !Run.bGunGame;
+			Run.Members = 1;
+			++Run.Rounds;
+			Menu->LeaveMatch();
+			return;
+		}
+		++Run.Launched;
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: launch %d, gungame %d, %d members"), Run.Launched, Lobby->bGunGame ? 1 : 0, Lobby->PlayerArray.Num());
+		if (!Mode->Launch())
+		{
+			UE_LOG(LogRixeTest, Error, TEXT("rixe.test.lobby: launch refused"));
+		}
+	}
+}
+
+static void Lobby(const TArray<FString>& Args, UWorld* World)
+{
+	FLobbyRun Run;
+	Run.bHost = Args.Num() == 4 && Args[0] == TEXT("host");
+	if (!World || (!Run.bHost && !(Args.Num() == 1 && Args[0] == TEXT("guest"))))
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.lobby host GUNGAME MEMBERS ROUNDS | guest"));
+		return;
+	}
+	if (Run.bHost)
+	{
+		Run.bGunGame = FCString::Atoi(*Args[1]) != 0;
+		Run.Members = FMath::Max(1, FCString::Atoi(*Args[2]));
+		Run.Rounds = FMath::Max(1, FCString::Atoi(*Args[3]));
+		IFileManager::Get().Delete(*CodeFile(), false, false, true);
+	}
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	const double Start = FPlatformTime::Seconds();
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Start, Run](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		if (!GI || FPlatformTime::Seconds() - Start > 1800.0)
+		{
+			return false;
+		}
+		LobbyStep(GI, Run);
+		return true;
+	}), 1.0f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs LobbyCmd(TEXT("rixe.test.lobby"),
+	TEXT("Test only: play private lobby matches from the home screen. Args: host GUNGAME MEMBERS ROUNDS | guest"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Lobby));
+
 static FAutoConsoleCommandWithWorldAndArgs ReportCmd(TEXT("rixe.test.report"),
 	TEXT("Test only: log the map, local pawn, team and on-screen widgets (host: all players) every S s. Args: [S]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Report));
+
+static void LeaveHurt(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 1 || !Args[0].IsNumeric() || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.leavehurt SECONDS"));
+		return;
+	}
+	const double Delay = FCString::Atod(*Args[0]);
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	const double Start = FPlatformTime::Seconds();
+	double Best = 0.0;
+	double HurtAt = -1.0;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Delay, Start, Best, HurtAt](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		const double Now = FPlatformTime::Seconds();
+		if (!GI || Now - Start > MaxWaitSeconds)
+		{
+			return false;
+		}
+		UWorld* W = GI->GetWorld();
+		const APlayerController* PC = GI->GetFirstLocalPlayerController();
+		double Hp = 0.0;
+		if (HurtAt < 0.0 && W && W->GetNetMode() == NM_Client && PC && RixeScore::ReadPawnHealth(PC->GetPawn(), Hp))
+		{
+			Best = FMath::Max(Best, Hp);
+			HurtAt = Hp < Best ? Now : HurtAt;
+		}
+		if (HurtAt < 0.0 || Now - HurtAt < Delay)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.leavehurt: leaving %.1f s after a hit"), Now - HurtAt);
+		GEngine->Exec(W, TEXT("disconnect"));
+		return false;
+	}), 0.1f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs LeaveHurtCmd(TEXT("rixe.test.leavehurt"),
+	TEXT("Test only: leave the match S s after the first loss of health. Args: S"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&LeaveHurt));
 
 static void Rename(const TArray<FString>& Args, UWorld* World)
 {
@@ -384,6 +659,201 @@ static void Rename(const TArray<FString>& Args, UWorld* World)
 	});
 }
 
+static void Fov(const TArray<FString>& Args, UWorld* World)
+{
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	if (!GI)
+	{
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		// The same steps as the menu: the value of the game instance, then its own save function.
+		UFunction* Save = GI->FindFunction(TEXT("SaveSettings"));
+		const bool bSet = Args[0].IsNumeric() && RixeFieldOfView::Write(*GI, FCString::Atod(*Args[0]));
+		if (bSet && Save && Save->ParmsSize == 0)
+		{
+			GI->ProcessEvent(Save, nullptr);
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.fov: %s asked and saved"), *Args[0]);
+		}
+		else
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.fov: %s not saved"), *Args[0]);
+		}
+	}
+	double Value = 0.0;
+	RixeFieldOfView::Read(*GI, Value);
+	const APlayerController* PC = GI->GetFirstLocalPlayerController();
+	const ULocalPlayer* Player = PC ? PC->GetLocalPlayer() : nullptr;
+	FSceneViewProjectionData View;
+	if (!Player || !Player->ViewportClient || !Player->ViewportClient->Viewport || !PC->PlayerCameraManager
+		|| !Player->GetProjectionData(Player->ViewportClient->Viewport, View))
+	{
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.fov: value %.2f, no view"), Value);
+		return;
+	}
+	const FIntPoint Size = View.GetConstrainedViewRect().Size();
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.fov: value %.2f, camera %.2f, sideways %.2f, height %.2f, screen %dx%d"), Value,
+		PC->PlayerCameraManager->GetFOVAngle(), FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / View.ProjectionMatrix.M[0][0])),
+		FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / View.ProjectionMatrix.M[1][1])), Size.X, Size.Y);
+}
+
+static void Sprint(const TArray<FString>& Args, UWorld* World)
+{
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeGraphicsSubsystem* Options = GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const URixeSprintToggleSubsystem* Toggle = GI ? GI->GetSubsystem<URixeSprintToggleSubsystem>() : nullptr;
+	const APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Options || !Toggle || !Pawn)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.sprint: no player"));
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		Options->SetSprintToggle(Args[0] == TEXT("1"));
+	}
+	const FBoolProperty* Sprinting = RixeReflect::Find<FBoolProperty>(Pawn, TEXT("RixeSprinting"));
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.sprint: one press %d, held for the player %d, sprinting %d, speed %.0f"),
+		Options->IsSprintToggle(), Toggle->IsHolding(), Sprinting && Sprinting->GetPropertyValue_InContainer(Pawn), Pawn->GetVelocity().Size2D());
+}
+
+static void Motion(const TArray<FString>& Args, UWorld* World)
+{
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeGraphicsSubsystem* Options = GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const FObjectPropertyBase* Field = Pawn ? RixeReflect::Find<FObjectPropertyBase>(Pawn, TEXT("FirstPersonMesh")) : nullptr;
+	const USkeletalMeshComponent* Arms = Field ? Cast<USkeletalMeshComponent>(Field->GetObjectPropertyValue_InContainer(Pawn)) : nullptr;
+	const UCameraComponent* Camera = nullptr;
+	if (Arms)
+	{
+		for (const UCameraComponent* Found : TInlineComponentArray<UCameraComponent*>(Pawn))
+		{
+			Camera = !Camera && Found->IsAttachedTo(Arms) ? Found : Camera;
+		}
+	}
+	if (!Options || !Camera)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.motion: no player"));
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		Options->SetMotionReduced(Args[0] == TEXT("1"));
+	}
+	const double End = FPlatformTime::Seconds() + (Args.Num() > 1 ? FMath::Clamp(FCString::Atod(*Args[1]), 0.1, 60.0) : 2.0);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakPawn = TWeakObjectPtr<const APawn>(Pawn),
+		WeakArms = TWeakObjectPtr<const USkeletalMeshComponent>(Arms), WeakCamera = TWeakObjectPtr<const UCameraComponent>(Camera),
+		WeakOptions = TWeakObjectPtr<const URixeGraphicsSubsystem>(Options), End, Speed = 0.0, ArmsAt = FBox(ForceInit),
+		ArmsTurn = FBox(ForceInit), CameraAt = FBox(ForceInit), HandAt = FBox(ForceInit)](float) mutable
+	{
+		const APawn* Player = WeakPawn.Get();
+		const USkeletalMeshComponent* Mesh = WeakArms.Get();
+		const UCameraComponent* View = WeakCamera.Get();
+		if (!Player || !Mesh || !View || !WeakOptions.IsValid())
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.motion: the player left"));
+			return false;
+		}
+		Speed = FMath::Max(Speed, Player->GetVelocity().Size2D());
+		const FTransform Actor = Player->GetActorTransform();
+		const FRotator Turn = Mesh->GetRelativeRotation().GetNormalized();
+		ArmsAt += Mesh->GetRelativeLocation();
+		ArmsTurn += FVector(Turn.Pitch, Turn.Yaw, Turn.Roll);
+		CameraAt += Actor.InverseTransformPosition(View->GetComponentLocation());
+		HandAt += View->GetComponentTransform().InverseTransformPosition(Mesh->GetSocketLocation(TEXT("hand_r")));
+		if (FPlatformTime::Seconds() < End)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.motion: reduced %d, speed %.0f, arms %.2f cm %.2f deg, camera %.2f cm, hand in view %.2f cm"),
+			WeakOptions->IsMotionReduced(), Speed, ArmsAt.GetSize().Size(), ArmsTurn.GetSize().Size(), CameraAt.GetSize().Size(), HandAt.GetSize().Size());
+		return false;
+	}));
+}
+
+static void SendKey(APlayerController* PC, const FKey& Key, EInputEvent Event)
+{
+	if (PC)
+	{
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, Event, Event == IE_Released ? 0.f : 1.f));
+	}
+}
+
+static void Tap(const TArray<FString>& Args, UWorld* World)
+{
+	const FKey Key(Args.Num() > 0 ? *Args[0] : TEXT(""));
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	if (!GI || !Key.IsValid())
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.tap KEY [SECONDS]"));
+		return;
+	}
+	SendKey(GI->GetFirstLocalPlayerController(), Key, IE_Pressed);
+	TWeakObjectPtr<UGameInstance> WeakGI = GI;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Key](float)
+	{
+		if (UGameInstance* Game = WeakGI.Get())
+		{
+			SendKey(Game->GetFirstLocalPlayerController(), Key, IE_Released);
+		}
+		return false;
+	}), Args.Num() > 1 ? FMath::Max(0.05f, FCString::Atof(*Args[1])) : 0.1f);
+}
+
+static void DisplayAttempt(const TArray<FString>& Args, UWorld* World)
+{
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeGraphicsSubsystem* Graphics = GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+	if (!Graphics || !Settings)
+	{
+		return;
+	}
+	if (Args.Num() == 1 && Args[0] == TEXT("keep"))
+	{
+		Graphics->KeepDisplay();
+	}
+	else if (Args.Num() == 1 && Args[0] == TEXT("revert"))
+	{
+		Graphics->RevertDisplay();
+	}
+	else if (Args.Num() > 0)
+	{
+		FRixeDisplayMode Wanted;
+		const bool bTried = FRixeDisplayMode::FromString(FString::Join(Args, TEXT(" ")), Wanted) && Graphics->TryDisplay(Wanted);
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.display: %s %s"), *Wanted.ToString(), bTried ? TEXT("tried") : TEXT("not tried"));
+	}
+	FRixeDisplayMode Saved;
+	Saved.Window = Settings->GetFullscreenMode();
+	Saved.Size = Settings->GetScreenResolution();
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.display: screen %s, settings %s, waiting %d"),
+		*URixeGraphicsSubsystem::CurrentDisplay().ToString(), *Saved.ToString(), Graphics->IsDisplayWaiting() ? 1 : 0);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs DisplayCmd(TEXT("rixe.test.display"),
+	TEXT("Test only: tries, keeps or refuses a display like the graphics screen, then logs it."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DisplayAttempt));
+
+static FAutoConsoleCommandWithWorldAndArgs FovCmd(TEXT("rixe.test.fov"),
+	TEXT("Test only: optionally set and save the field of view, then log the value and what the screen shows. Args: [DEGREES]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Fov));
+
+static FAutoConsoleCommandWithWorldAndArgs TapCmd(TEXT("rixe.test.tap"),
+	TEXT("rixe.test.tap KEY [SECONDS]: presses a key once and lets it go. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Tap));
+
+static FAutoConsoleCommandWithWorldAndArgs SprintCmd(TEXT("rixe.test.sprint"),
+	TEXT("rixe.test.sprint [0|1]: hold (0) or one press (1) to sprint, then logs what the character does. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Sprint));
+
+static FAutoConsoleCommandWithWorldAndArgs MotionCmd(TEXT("rixe.test.motion"),
+	TEXT("rixe.test.motion [0|1] [SECONDS]: normal (0) or reduced (1) movement of the weapon, then logs how far it moved. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Motion));
+
 static FAutoConsoleCommandWithWorldAndArgs RenameCmd(TEXT("rixe.test.rename"),
 	TEXT("Test only: once in a match, ask N times to be renamed NAME<i>. Args: N NAME"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Rename));
@@ -395,6 +865,10 @@ static FAutoConsoleCommandWithWorldAndArgs ChatCmd(TEXT("rixe.test.chat"),
 static FAutoConsoleCommandWithWorldAndArgs AfterCmd(TEXT("rixe.test.after"),
 	TEXT("Test only: run a console command S s after the local player has a pawn. Args: S COMMAND ..."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&After));
+
+static FAutoConsoleCommandWithWorldAndArgs WhenRetryCmd(TEXT("rixe.test.whenretry"),
+	TEXT("Test only: after a lost match, run a console command while a new connection is being tried. Args: COMMAND ..."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&WhenRetry));
 
 static FAutoConsoleCommandWithWorldAndArgs WhenPlayerCmd(TEXT("rixe.test.whenplayer"),
 	TEXT("Test only: host, once the remote player NAME has a pawn, run a chat command. Args: NAME /command ..."),
@@ -408,10 +882,15 @@ static FString CareerLine(UGameInstance* GI)
 	{
 		return TEXT("career=none");
 	}
-	return FString::Printf(TEXT("career kills=%lld xp=%lld matches=%lld wins=%lld deaths=%lld"),
+	return FString::Printf(TEXT("career kills=%lld xp=%lld matches=%lld wins=%lld deaths=%lld")
+		TEXT(" gungame kills=%lld matches=%lld wins=%lld deaths=%lld"),
 		P->GetCounter(RixeCareerCounters::Kills), P->GetCounter(RixeCareerCounters::Xp),
 		P->GetCounter(RixeCareerCounters::MatchesPlayed), P->GetCounter(RixeCareerCounters::Wins),
-		P->GetCounter(RixeCareerCounters::Deaths));
+		P->GetCounter(RixeCareerCounters::Deaths),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Kills)),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::MatchesPlayed)),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Wins)),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Deaths)));
 }
 
 #if RIXE_TEST_AIM
@@ -421,7 +900,7 @@ static bool PanelOpen(UGameInstance* GI)
 	return P && P->GetFriendsPanel().IsValid();
 }
 
-/** The nearest living enemy pawn the local camera can see, or null. */
+/** The living enemy pawn to shoot, seen by the local camera: the nearest player, else the nearest bot (which gives no Gun Game step), or null. */
 static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 {
 	APawn* Own = PC->GetPawn();
@@ -434,6 +913,7 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeTestAim), false, Own);
 	APawn* Best = nullptr;
 	double BestDist = TNumericLimits<double>::Max();
+	bool bBestIsPlayer = false;
 	for (APawn* P : TActorRange<APawn>(W))
 	{
 		if (P == Own || P->IsHidden() || P->GetTearOff())
@@ -452,7 +932,8 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 		}
 		const FVector Target = P->GetActorLocation();
 		const double Dist = FVector::DistSquared(OutEye, Target);
-		if (Dist >= BestDist)
+		const bool bPlayer = P->GetPlayerState() && !P->GetPlayerState()->IsABot();
+		if (bPlayer != bBestIsPlayer ? bBestIsPlayer : Dist >= BestDist)
 		{
 			continue;
 		}
@@ -463,6 +944,7 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 		}
 		Best = P;
 		BestDist = Dist;
+		bBestIsPlayer = bPlayer;
 	}
 	return Best;
 }
@@ -549,8 +1031,77 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 }
 
 static FAutoConsoleCommandWithWorldAndArgs AimCmd(TEXT("rixe.test.aim"),
-	TEXT("Test only: for S s, turn to the nearest visible enemy and fire, logging kills and career counters. Args: [S]"),
+	TEXT("Test only: for S s, turn to the nearest visible enemy player (else bot) and fire, logging kills and career counters. Args: [S]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Aim));
+
+static void Hurt(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 2 || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.hurt NAME SECONDS [DAMAGE] [TIMES]"));
+		return;
+	}
+	const FString Name = Args[0];
+	const double Delay = FCString::Atod(*Args[1]);
+	const float Damage = Args.Num() > 2 ? FCString::Atof(*Args[2]) : 10.f;
+	int32 Times = Args.Num() > 3 ? FCString::Atoi(*Args[3]) : 1;
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	TWeakObjectPtr<APawn> LastHit;
+	double SeenAt = -1.0;
+	const double Start = FPlatformTime::Seconds();
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Name, Delay, Damage, Times, LastHit, SeenAt, Start](float) mutable
+	{
+		const double Now = FPlatformTime::Seconds();
+		UGameInstance* GI = WeakGI.Get();
+		UWorld* W = GI ? GI->GetWorld() : nullptr;
+		if (!GI || Now - Start > 900.0)
+		{
+			return false;
+		}
+		if (!W)
+		{
+			return true;
+		}
+		APawn* Target = nullptr;
+		for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+		{
+			const APlayerController* PC = It->Get();
+			if (PC && !PC->IsLocalController() && PC->PlayerState && PC->PlayerState->GetPlayerName() == Name)
+			{
+				Target = PC->GetPawn();
+			}
+		}
+		if (!Target || Target == LastHit)	// not back yet from the last hit
+		{
+			SeenAt = -1.0;
+			return true;
+		}
+		SeenAt = SeenAt < 0.0 ? Now : SeenAt;
+		if (Now - SeenAt < Delay)
+		{
+			return true;
+		}
+		const int32 Team = TeamOf(Target);
+		for (APawn* Enemy : TActorRange<APawn>(W))
+		{
+			const int32 EnemyTeam = TeamOf(Enemy);
+			if (Team < 0 || EnemyTeam < 0 || EnemyTeam == Team || !Enemy->GetController() || !Enemy->GetPlayerState() || Enemy->IsHidden())
+			{
+				continue;
+			}
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.hurt %s: %.0f from %s (team %d)"), *Name, Damage,
+				*Enemy->GetPlayerState()->GetPlayerName(), EnemyTeam);
+			UGameplayStatics::ApplyDamage(Target, Damage, Enemy->GetController(), Enemy, nullptr);
+			LastHit = Target;
+			return --Times > 0;
+		}
+		return true;	// no living enemy yet
+	}), 0.25f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs HurtCmd(TEXT("rixe.test.hurt"),
+	TEXT("Test only: host, an enemy hits the remote player NAME once per life. Args: NAME SECONDS [DAMAGE] [TIMES]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Hurt));
 #endif // RIXE_TEST_AIM
 
 static void DataPage(const TArray<FString>& Args, UWorld* World)
@@ -604,8 +1155,167 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 	}), 0.5f);
 }
 
+/** The menu on screen, or null. */
+static UUserWidget* ShownMenu(const UWorld* World)
+{
+	for (TObjectIterator<UUserWidget> It; It; ++It)
+	{
+		if (It->GetWorld() == World && It->IsInViewport() && It->WidgetTree && It->WidgetTree->FindWidget(TEXT("PageKeys")))
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+/** Name of the action (mapping) and row of every line of the keys tab. */
+static TArray<TPair<FString, UUserWidget*>> KeyRows(const UUserWidget& Menu)
+{
+	TArray<TPair<FString, UUserWidget*>> Rows;
+	const UPanelWidget* List = Cast<UPanelWidget>(Menu.WidgetTree->FindWidget(TEXT("KeyList")));
+	for (UWidget* Child : List ? List->GetAllChildren() : TArray<UWidget*>())
+	{
+		UUserWidget* Row = Cast<UUserWidget>(Child);
+		if (const FNameProperty* Name = Row ? FindFProperty<FNameProperty>(Row->GetClass(), TEXT("MappingName")) : nullptr)
+		{
+			Rows.Emplace(Name->GetPropertyValue_InContainer(Row).ToString(), Row);
+		}
+	}
+	return Rows;
+}
+
+static void Keys(const TArray<FString>& Args, UWorld* World)
+{
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	UUserWidget* Menu = ShownMenu(World);
+	UFunction* Open = PC && !Menu ? PC->FindFunction(TEXT("OpenRixeMenu")) : nullptr;
+	if (Open && Open->NumParms == 0)
+	{
+		PC->ProcessEvent(Open, nullptr);
+		Menu = ShownMenu(World);
+	}
+	UButton* Tab = Menu ? Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabKeys"))) : nullptr;
+	if (!Tab)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.keys: no menu"));
+		return;
+	}
+	if (!RixeKeyBindings::IsShown(*Menu))
+	{
+		Tab->OnClicked.Broadcast();
+	}
+	if (Args.Num() > 1)
+	{
+		bool bDone = false;
+		for (const auto& [Action, Row] : KeyRows(*Menu))
+		{
+			if (Action != Args[0])
+			{
+				continue;
+			}
+			if (Args[1] == TEXT("default"))
+			{
+				const UButton* Reset = Cast<UButton>(Row->WidgetTree->FindWidget(TEXT("RixeKeyReset")));
+				bDone = Reset && Reset->GetVisibility() == ESlateVisibility::Visible;
+				if (bDone)
+				{
+					Reset->OnClicked.Broadcast();
+				}
+			}
+			else if (UInputKeySelector* Box = Cast<UInputKeySelector>(Row->GetWidgetFromName(TEXT("Key1"))))
+			{
+				Box->OnKeySelected.Broadcast(FInputChord(FKey(*Args[1])));
+				bDone = true;
+			}
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: %s %s %s"), *Args[0], *Args[1], bDone ? TEXT("done") : TEXT("not done"));
+	}
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakMenu = TWeakObjectPtr<UUserWidget>(Menu), Named = Args.Num() > 1 ? Args[0] : FString()](float)
+	{
+		const UUserWidget* Shown = WeakMenu.Get();
+		if (!Shown)
+		{
+			return false;
+		}
+		TArray<FString> Shared, Changed;
+		FString InBox;
+		for (const auto& [Action, Row] : KeyRows(*Shown))
+		{
+			const UTextBlock* Name = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Lbl")));
+			const UWidget* Reset = Row->WidgetTree->FindWidget(TEXT("RixeKeyReset"));
+			if (Name && Name->GetColorAndOpacity() == FSlateColor(RixeKeyBindings::Warning))
+			{
+				Shared.Add(Action);
+			}
+			if (Reset && Reset->GetVisibility() == ESlateVisibility::Visible)
+			{
+				Changed.Add(Action);
+			}
+			const UInputKeySelector* Box = Action == Named ? Cast<UInputKeySelector>(Row->GetWidgetFromName(TEXT("Key1"))) : nullptr;
+			if (Box)
+			{
+				InBox = Box->GetSelectedKey().Key.ToString();
+			}
+		}
+		const UTextBlock* Note = Cast<UTextBlock>(Shown->WidgetTree->FindWidget(TEXT("RixeKeyConflicts")));
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: shown %d, shared [%s], changed [%s], box [%s], note [%s]"), RixeKeyBindings::IsShown(*Shown),
+			*FString::Join(Shared, TEXT(" ")), *FString::Join(Changed, TEXT(" ")), *InBox,
+			Note && Note->IsVisible() ? *Note->GetText().ToString().Replace(TEXT("\n"), TEXT(" | ")) : TEXT(""));
+		return false;
+	}), 0.5f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs KeysCmd(TEXT("rixe.test.keys"),
+	TEXT("rixe.test.keys [ACTION KEY|default]: opens the keys tab, chooses a key or resets one action, then logs the warnings. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Keys));
+
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
 	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DataPage));
+
+static void LobbyBug(const TArray<FString>& Args, UWorld* World)
+{
+	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
+	const FString ShotPath = Args.Num() > 0 ? Args[0] : FString();
+	const double Start = FPlatformTime::Seconds();
+	bool bOpened = false;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, ShotPath, Start, bOpened](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		const URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+		UWorld* W = GI ? GI->GetWorld() : nullptr;
+		if (!P || FPlatformTime::Seconds() - Start > 600.0)
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.lobbybug: gave up"));
+			return false;
+		}
+		if (bOpened)
+		{
+			if (P->GetFriendsPanel())
+			{
+				return true;	// until the match starts, or the player closes it
+			}
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobbybug: closed"));
+			return false;
+		}
+		for (ARixeLobbyView* Lobby : TActorRange<ARixeLobbyView>(W))
+		{
+			Lobby->OpenBugReport();
+			const TSharedPtr<SRixeFriendsPanel> Panel = P->GetFriendsPanel();
+			bOpened = Panel && Panel->IsBugPageShown();
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobbybug: %s"), bOpened ? TEXT("open") : TEXT("not open"));
+			if (bOpened && !ShotPath.IsEmpty() && GEngine)
+			{
+				GEngine->Exec(W, *FString::Printf(TEXT("rixe.gfx.Shot %s 1"), *ShotPath));
+			}
+			return bOpened;
+		}
+		return true;
+	}), 0.5f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs LobbyBugCmd(TEXT("rixe.test.lobbybug"),
+	TEXT("Test only: in the next lobby, open the bug report from the lobby button, log when it closes, optional screenshot. Args: [PATH]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&LobbyBug));
 }
 #endif

@@ -45,7 +45,7 @@ public:
 	/** Reads the saved preferences again (after a restore or a reset of the player's data). */
 	void ReloadPrefs();
 
-	/** Plays one library sound for the settings screen. */
+	/** Plays one sound for the settings screen, at the volume of its group. */
 	void Preview(ERixeSound Sound, float Volume);
 
 	/** Markers of the visual indicator (only filled while it is on). */

@@ -9,6 +9,25 @@
 #include "RixeMatchClock.h"
 #include "GameFramework/GameModeBase.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardLayoutTest, "RIXE.Scoreboard.EndLayout",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeScoreboardLayoutTest::RunTest(const FString& Parameters)
+{
+	for (float Height : { 900.f, 1080.f, 1200.f, 1440.f })
+	{
+		for (float PanelHeight : { 102.f, 336.f })
+		{
+			const float Top = RixeScore::PanelTop(Height, PanelHeight, true);
+			TestTrue(TEXT("title clears the end subtitle"), Top - 26.f >= Height * 0.4f);
+			TestTrue(TEXT("last row fits"), Top + PanelHeight <= Height - 16.f);
+		}
+	}
+	TestEqual(TEXT("live table stays in place"), RixeScore::PanelTop(1080.f, 102.f, false), 216.f);
+	TestEqual(TEXT("short viewport keeps the full table"), RixeScore::PanelTop(600.f, 336.f, true), 248.f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardCreditTest, "RIXE.Scoreboard.Credit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
@@ -33,6 +52,96 @@ bool FRixeScoreboardCreditTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardQuitTest, "RIXE.Scoreboard.Quit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeScoreboardQuitTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("clean quit: the real delay"), FRixeKillCredit::SecondsBeforeQuit(6.0, 0.1), 6.0);
+	TestEqual(TEXT("lost connection: counted up to the silence"), FRixeKillCredit::SecondsBeforeQuit(62.0, 60.0), 2.0);
+	TestEqual(TEXT("hit after the silence began"), FRixeKillCredit::SecondsBeforeQuit(10.0, 60.0), 0.0);
+	TestTrue(TEXT("leaving right after an enemy hit"), FRixeKillCredit::QuitGivesKill(false, false, false, 0.0));
+	TestTrue(TEXT("leaving at the end of the window"), FRixeKillCredit::QuitGivesKill(false, false, false, 5.0));
+	TestFalse(TEXT("leaving after the window"), FRixeKillCredit::QuitGivesKill(false, false, false, 5.1));
+	TestFalse(TEXT("never hit by an enemy"), FRixeKillCredit::QuitGivesKill(false, false, false, 1000.0));
+	TestFalse(TEXT("already dead: the kill is counted"), FRixeKillCredit::QuitGivesKill(true, false, false, 1.0));
+	TestFalse(TEXT("match over"), FRixeKillCredit::QuitGivesKill(false, true, false, 1.0));
+	TestFalse(TEXT("Gun Game: no credit for an exit"), FRixeKillCredit::QuitGivesKill(false, false, true, 1.0));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeDeathRecapTest, "RIXE.Scoreboard.DeathRecap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeDeathRecapTest::RunTest(const FString& Parameters)
+{
+	auto Hit = [](const TCHAR* Attacker, FName Weapon, float Lost, double Time, float Metres = 0.f, bool bArea = false)
+	{
+		FRixeRecapHit H;
+		H.Attacker = Attacker;
+		H.Weapon = Weapon;
+		H.Lost = Lost;
+		H.LastTime = Time;
+		H.Metres = Metres;
+		H.bArea = bArea;
+		H.Source = ERixeHitSource::Player;
+		return H;
+	};
+
+	TestEqual(TEXT("health lost: known before"), FRixeDeathRecap::HealthLost(100.0, 66.0, 34.0), 34.0);
+	TestEqual(TEXT("health lost: overkill is not counted"), FRixeDeathRecap::HealthLost(10.0, -24.0, 34.0), 10.0);
+	TestEqual(TEXT("health lost: refused hit"), FRixeDeathRecap::HealthLost(100.0, 100.0, 34.0), 0.0);
+	TestEqual(TEXT("health lost: never more than the hit"), FRixeDeathRecap::HealthLost(100.0, 20.0, 34.0), 34.0);
+	TestEqual(TEXT("health lost: unknown before"), FRixeDeathRecap::HealthLost(-1.0, 66.0, 34.0), 34.0);
+
+	TArray<FRixeRecapHit> Rows;
+	int32 Dropped = 0;
+	FRixeDeathRecap::AddHit(Rows, Dropped, Hit(TEXT("Ana"), TEXT("AR"), 20.f, 10.0, 12.f));
+	FRixeDeathRecap::AddHit(Rows, Dropped, Hit(TEXT("Ana"), TEXT("AR"), 20.f, 10.2, 14.f));
+	FRixeDeathRecap::AddHit(Rows, Dropped, Hit(TEXT("Bob"), TEXT("Pistol"), 30.f, 11.0));
+	FRixeDeathRecap::AddHit(Rows, Dropped, Hit(TEXT("Ana"), TEXT("AR"), 30.f, 12.0, 24.f));
+	TestEqual(TEXT("a burst is one row, another player starts a new one"), Rows.Num(), 3);
+	TestEqual(TEXT("burst: hits"), static_cast<int32>(Rows[0].Count), 2);
+	TestEqual(TEXT("burst: health"), Rows[0].Lost, 40.f);
+	TestEqual(TEXT("burst: last distance"), Rows[0].Metres, 14.f);
+
+	const FRixeDeathRecap Recap = FRixeDeathRecap::Make(Rows, Dropped, 12.0, FString());
+	const TArray<FString> Lines = Recap.Lines();
+	TestEqual(TEXT("title, three rows, shares"), Lines.Num(), 5);
+	if (Lines.Num() == 5)
+	{
+		TestEqual(TEXT("title: the last hit only"), Lines[0], FString(TEXT("Dernier coup : Ana (AR)")));
+		TestEqual(TEXT("burst row"), Lines[1], FString(TEXT("-2.0 s   Ana (AR)   -40 PV en 2 impacts   ~14 m")));
+		TestEqual(TEXT("unknown distance is left out"), Lines[2], FString(TEXT("-1.0 s   Bob (Pistol)   -30 PV")));
+		TestEqual(TEXT("each player's share"), Lines[4], FString(TEXT("PV perdus : Ana 70, Bob 30")));
+	}
+
+	// A fall after enemy damage; an explosion with an unknown weapon.
+	TArray<FRixeRecapHit> Fall;
+	FRixeDeathRecap::AddHit(Fall, Dropped, Hit(TEXT("Bob"), NAME_None, 60.f, 1.0, 0.f, true));
+	FRixeRecapHit World;
+	World.Lost = 40.f;
+	World.LastTime = 3.0;
+	FRixeDeathRecap::AddHit(Fall, Dropped, World);
+	const TArray<FString> FallLines = FRixeDeathRecap::Make(Fall, 0, 3.0, TEXT("Bob")).Lines();
+	TestTrue(TEXT("a fall is not given to the enemy"), FallLines.Num() > 2 && FallLines[0] == TEXT("Dernier coup : chute ou décor"));
+	TestTrue(TEXT("the credited enemy is named apart"), FallLines.Contains(TEXT("Élimination comptée pour Bob")));
+	TestTrue(TEXT("explosion and unknown weapon"), FallLines.Contains(TEXT("-2.0 s   Bob (arme inconnue, explosion)   -60 PV")));
+
+	// Many rows: the message stays small and says what it leaves out.
+	TArray<FRixeRecapHit> Many;
+	int32 ManyDropped = 0;
+	for (int32 i = 0; i < 15; ++i)
+	{
+		FRixeDeathRecap::AddHit(Many, ManyDropped, Hit(i % 2 ? TEXT("Ana") : TEXT("Bob"), TEXT("AR"), 5.f, i));
+	}
+	TestEqual(TEXT("rows kept"), Many.Num(), FRixeDeathRecap::MaxRows);
+	TestEqual(TEXT("rows dropped"), ManyDropped, 3);
+	TestTrue(TEXT("older rows announced"), FRixeDeathRecap::Make(Many, ManyDropped, 15.0, FString()).Lines().Contains(TEXT("10 plus anciens non affichés")));
+	TestEqual(TEXT("no hit, no text"), FRixeDeathRecap().Lines().Num(), 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardSortTest, "RIXE.Scoreboard.Sort",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
@@ -52,6 +161,67 @@ bool FRixeScoreboardSortTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("then fewest deaths"), Rows[1].Name, FString(TEXT("cat")));
 	TestEqual(TEXT("then name"), Rows[2].Name, FString(TEXT("amy")));
 	TestEqual(TEXT("last"), Rows[3].Name, FString(TEXT("zed")));
+
+	// Gun Game: the step on the ladder decides, whatever the number of kills; a bot (no step) is last.
+	Rows[0].Step = 0;
+	Rows[1].Step = 2;
+	Rows[2].Step = 4;
+	Rows[3].Step = 2;
+	FRixeScoreRow::Sort(Rows);
+	TestEqual(TEXT("highest step first"), Rows[0].Name, FString(TEXT("amy")));
+	TestEqual(TEXT("same step: fewest deaths"), Rows[1].Name, FString(TEXT("cat")));
+	TestEqual(TEXT("same step, more deaths"), Rows[2].Name, FString(TEXT("zed")));
+	TestEqual(TEXT("no step: last"), Rows[3].Name, FString(TEXT("bob")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardAssistTest, "RIXE.Scoreboard.Assists",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeScoreboardAssistTest::RunTest(const FString& Parameters)
+{
+	ARixePlayerState* P[4];
+	for (ARixePlayerState*& Player : P)
+	{
+		Player = NewObject<ARixePlayerState>(GetTransientPackage());
+	}
+	TArray<FRixeAssistRule::FPart> Parts;
+	FRixeAssistRule::Add(Parts, P[0], 15.0, 100.0);
+	FRixeAssistRule::Add(Parts, P[0], 15.0, 104.0);
+	FRixeAssistRule::Add(Parts, P[1], 70.0, 105.0);
+	FRixeAssistRule::Add(Parts, P[2], 0.0, 105.0);
+	FRixeAssistRule::Add(Parts, nullptr, 50.0, 105.0);
+	TestEqual(TEXT("one entry per player who took health"), Parts.Num(), 2);
+	TestTrue(TEXT("the helper gets it, not the killer"), FRixeAssistRule::Pick(Parts, P[1], 105.0) == TArray<ARixePlayerState*>({ P[0] }));
+	TestTrue(TEXT("last moment of the window"), FRixeAssistRule::Pick(Parts, P[1], 114.0).Num() == 1);
+	TestTrue(TEXT("too long ago"), FRixeAssistRule::Pick(Parts, P[1], 114.1).IsEmpty());
+	TestTrue(TEXT("killed alone: no assist"), FRixeAssistRule::Pick({ Parts[1] }, P[1], 105.0).IsEmpty());
+
+	TArray<FRixeAssistRule::FPart> Scratch;
+	FRixeAssistRule::Add(Scratch, P[0], 19.0, 10.0);
+	FRixeAssistRule::Add(Scratch, P[1], 81.0, 10.0);
+	TestTrue(TEXT("a scratch is not an assist"), FRixeAssistRule::Pick(Scratch, P[1], 10.0).IsEmpty());
+
+	TArray<FRixeAssistRule::FPart> Crowd;
+	FRixeAssistRule::Add(Crowd, P[0], 22.0, 10.0);
+	FRixeAssistRule::Add(Crowd, P[1], 26.0, 10.0);
+	FRixeAssistRule::Add(Crowd, P[2], 24.0, 10.0);
+	FRixeAssistRule::Add(Crowd, P[3], 28.0, 10.0);
+	TestTrue(TEXT("at most two, the biggest"), FRixeAssistRule::Pick(Crowd, P[3], 10.0) == TArray<ARixePlayerState*>({ P[1], P[2] }));
+
+	TestEqual(TEXT("points"), FRixeContribution::Points(3, 2, false), 420);
+	TestEqual(TEXT("points of a winner"), FRixeContribution::Points(3, 2, true), 570);
+	TArray<FRixeScoreRow> Rows;
+	Rows.SetNum(2);
+	Rows[0].Name = TEXT("two kills");
+	Rows[0].Kills = 2;
+	Rows[0].Points = FRixeContribution::Points(2, 0, false);
+	Rows[1].Name = TEXT("one kill, two assists");
+	Rows[1].Kills = 1;
+	Rows[1].Assists = 2;
+	Rows[1].Points = FRixeContribution::Points(1, 2, false);
+	FRixeScoreRow::Sort(Rows);
+	TestEqual(TEXT("points decide before kills"), Rows[0].Assists, 2);
 	return true;
 }
 
@@ -61,7 +231,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardReplicationTest, "RIXE.Scoreboar
 bool FRixeScoreboardReplicationTest::RunTest(const FString& Parameters)
 {
 	// The counters must be replicated to every client, or remote players would read 0.
-	for (const TCHAR* Name : { TEXT("RixeKills"), TEXT("RixeDeaths"), TEXT("RixeTeamKills"), TEXT("RixeTeam") })
+	for (const TCHAR* Name : { TEXT("RixeKills"), TEXT("RixeDeaths"), TEXT("RixeAssists"), TEXT("RixeTeamKills"), TEXT("RixeTeam") })
 	{
 		const FProperty* Prop = ARixePlayerState::StaticClass()->FindPropertyByName(Name);
 		if (TestNotNull(Name, Prop))

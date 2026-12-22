@@ -4,9 +4,4 @@
   (for b bots
     (if (and (== (Variables|Default|GetSpawnCounter) 0) (and (== (Class|BPShooterNPC|GetTeamByte b) Team) (> (Class|BPShooterNPC|GetCurrentHP b) 0.0)))
       (Variables|Default|SetSpawnCounter 1)
-      (bind c (Pawn|GetController b))
-      (Actor|DestroyActor b)
-      (Utilities|IsValid c
-        (:"Is Valid"
-          (Actor|DestroyActor c))
-        (:"Is Not Valid")))))
+      (Actor|DestroyActor b))))

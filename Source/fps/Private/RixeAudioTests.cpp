@@ -289,6 +289,32 @@ bool FRixeAudioPrefsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeAudioVolumesTest, "RIXE.Audio.GroupVolumes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRixeAudioVolumesTest::RunTest(const FString&)
+{
+	URixeSoundPrefs* P = NewObject<URixeSoundPrefs>();
+	TestEqual(TEXT("full volume by default"), P->VolumeOf(ERixeSound::Footstep), 1.f);
+	P->GroupVolume(ERixeVolumeGroup::Weapons) = 0.25f;
+	P->GroupVolume(ERixeVolumeGroup::Steps) = 0.f;
+	TestEqual(TEXT("a shot follows the weapons"), P->VolumeOf(ERixeSound::ShotSniper), 0.25f);
+	TestEqual(TEXT("a reload follows the weapons"), P->VolumeOf(ERixeSound::ReloadStart), 0.25f);
+	TestEqual(TEXT("a footstep follows the steps"), P->VolumeOf(ERixeSound::Footstep), 0.f);
+	TestEqual(TEXT("explosions stay as they were"), P->VolumeOf(ERixeSound::Explosion), 1.f);
+	TestEqual(TEXT("doors only follow the general volume"), P->VolumeOf(ERixeSound::DoorOpen), 1.f);
+	TestTrue(TEXT("every variant of a chosen sound stays in one group"),
+		URixeSoundPrefs::GroupOf(ERixeSound::HitBodyC) == URixeSoundPrefs::GroupOf(ERixeSound::HitBody)
+		&& URixeSoundPrefs::GroupOf(ERixeSound::EliminationB) == ERixeVolumeGroup::Interface);
+
+	P->GroupVolumes = { 7.f, NAN, -2.f };	// an edited or older save
+	P->Sanitize();
+	TestTrue(TEXT("values brought back, missing ones at full volume"),
+		P->GroupVolumes.Num() == static_cast<int32>(ERixeVolumeGroup::Count) && P->GroupVolumes[0] == 1.f && P->GroupVolumes[1] == 1.f
+		&& P->GroupVolumes[2] == 0.f && P->GroupVolumes[4] == 1.f);
+	return true;
+}
+
 // The observer reads Blueprint variables by name: a rename would silence a sound without any compile error.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeAudioNamesTest, "RIXE.Audio.BlueprintNames",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

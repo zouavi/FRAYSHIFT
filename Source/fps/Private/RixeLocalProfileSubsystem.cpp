@@ -5,6 +5,7 @@
 #include "RixeSecureExport.h"
 #include "RixeConnectCode.h"
 #include "RixePrivateCodeSubsystem.h"
+#include "RixeRejoin.h"
 
 #include "Dom/JsonObject.h"
 #include "Misc/Base64.h"
@@ -782,6 +783,10 @@ bool URixeLocalProfileSubsystem::JoinServer(const FString& Name, FString& OutNot
 	{
 		OutNote = TEXT("Impossible de rejoindre pour le moment.");
 		return false;
+	}
+	if (URixeRejoinSubsystem* Rejoin = GetGameInstance()->GetSubsystem<URixeRejoinSubsystem>())
+	{
+		Rejoin->StopRetrying();
 	}
 	OutNote = TEXT("Connexion au serveur...");
 	PC->ClientTravel(Server->Value + TEXT("?Name=") + MakeMatchAlias(), TRAVEL_Absolute);

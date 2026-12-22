@@ -1,4 +1,6 @@
 #include "RixePresentation.h"
+#include "RixeMatchClock.h"
+#include "Engine/World.h"
 
 #include "Engine/Texture2D.h"
 #include "Components/VerticalBox.h"
@@ -254,6 +256,13 @@ namespace RixePresentation
 			return;
 		}
 		if (bMenu) AddComparison(*Screen.WidgetTree);
+		else if (const UWorld* World = Screen.GetWorld())
+		{
+			if (const auto* State = World->GetGameState<ARixeGameState>())
+			{
+				State->ApplyEndBanner(Screen);
+			}
+		}
 		Screen.WidgetTree->ForEachWidget([bMenu](UWidget* Widget)
 		{
 			const FString Name = Widget->GetName();

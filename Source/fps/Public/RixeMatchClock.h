@@ -59,26 +59,45 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
 	TArray<FRixeGunGameStanding> GunGameStandings;
 
+	/** The weapons of the running Gun Game match, first step first (the host's list, whatever the client's settings say). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
+	TArray<FName> GunGameLadder;
+
 	/** Gun Game winners once the match is over: one name, or several for a draw. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
 	TArray<FString> GunGameWinners;
 
 	/**
 	 * Server: ends the running match with a WinningTeam value (1 to 4), sets the rules' bMatchOver and restarts the
-	 * match 6 s later through the rules' RestartMatch. False when the match is already over or the value is 0.
+	 * match or returns to the private lobby 6 s later. False when the match is already over or the value is 0.
 	 */
 	bool EndMatch(int32 Result);
 
+	/** The server decides the destination. Clients may receive it before or after HUD creation. */
+	UPROPERTY(ReplicatedUsing=OnRep_ReturnToLobby)
+	bool bReturnToLobby = false;
+
+	void ApplyEndBanner(UUserWidget& Hud) const;
+
+	/** Chat note on every PC: Player dropped out and has Seconds to come back, or is back (0). See URixeRejoinSubsystem. */
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastRejoinNotice(const FString& Player, int32 Seconds);
+
 	virtual void BeginPlay() override;
+	virtual void Destroyed() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
+	UFUNCTION()
+	void OnRep_ReturnToLobby();
+
 	void ServerTick();
 	bool ApplyRules();
 	bool PlayersReady() const;
 	void StartClock();
 	void OnTimeUp();
 	void EndOnTime();
+	void CheckScoreRestart();
 	void RestartAfterEnd();
 	int32 ReadInt(const UObject* Obj, FName Name, bool& bFound) const;
 
@@ -106,6 +125,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|Gun Game")
 	static FString GunGameEndText(const TArray<FString>& Winners);
 
+	/** Gun Game lines for one player while the match runs: step and weapon, next weapon, best opponent. Empty when the player is not in the standings. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Gun Game")
+	static TArray<FString> GunGameHudLines(const TArray<FRixeGunGameStanding>& Standings, const TArray<FName>& Ladder, const FString& Player);
+
+	/** Final Gun Game table, best first: "1. Ana : palier 8/8, 9 éliminations". */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Gun Game")
+	static TArray<FString> GunGameResultLines(const TArray<FRixeGunGameStanding>& Standings, int32 Steps);
+
 	/** Gun Game end result seen by one player, as a WinningTeam value for team 0: 1 = sole winner, 3 = tied winner or no winner, 2 = lost. */
 	static int32 FreeForAllResultFor(const TArray<FString>& Winners, const FString& Player);
 
@@ -125,7 +152,7 @@ public:
 	static FString FormatClock(int32 Seconds);
 };
 
-/** Non-interactive overlay: the time left and the score limit, at the top centre of the screen. */
+/** Non-interactive overlay at the top centre of the screen: time left and score limit; in Gun Game, the player's step and, at the end, the winner and the final table. */
 UCLASS()
 class FPS_API URixeMatchClockWidget : public UUserWidget
 {

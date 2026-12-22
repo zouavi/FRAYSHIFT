@@ -19,6 +19,7 @@ public class fps : ModuleRules
 			"InputCore", // Escape key of the friends screen
 			"Json", "RenderCore", "RHI", // graphics presets: settings file, Lumen / shadow support checks
 			"EnhancedInput", // audio: keys bound to the fire action
+			"GameplayTags", // default keys of one action (Enhanced Input reports failures as tags)
 			"ImageCore", "ImageWrapper", "MoviePlayer", // personal loading-screen background
 			"OnlineSubsystem", "OnlineSubsystemUtils", // close the session the Blueprints open for voice chat
 		});

@@ -532,20 +532,20 @@ def validate_packaged_restart_maps() -> None:
                         f"{key}: accepted missing or incorrect {role} report")
 
 
-def validate_performance_runner() -> None:
-    """Run the portable benchmark regressions as part of the existing static CI."""
+def validate_runner_tests(pattern: str) -> None:
+    """Run portable runner regressions as part of the existing static CI."""
     result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", "test_perf_*.py", "-v"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
+        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", pattern, "-v"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120, check=False,
     )
     output = result.stdout + result.stderr
     require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
-            f"performance runner regression checks failed or ran no tests:\n{output}")
+            f"{pattern} regression checks failed or ran no tests:\n{output}")
     print(output.strip())
 
 
 def main() -> None:
-    validate_performance_runner()
+    validate_runner_tests("test_*.py")
     validate_packaged_restart_maps()
     validate_spec_splitter_collisions()
     validate_asset_provenance_manifest()
