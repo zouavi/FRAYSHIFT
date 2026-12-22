@@ -61,6 +61,13 @@ public:
 	/** Seconds without a packet from a player from which their departure is a lost connection. Someone who quits is heard until the end. */
 	static constexpr double LostAfter = 5.0;
 
+	/**
+	 * True for a lost connection, false for someone who quits. Seconds without a packet from the player, since the host's
+	 * last regular check, and since the host came back from a freeze. A frozen host reads what the players sent meanwhile,
+	 * their farewell included, only once it runs again: they look heard just now although it is the host that was away.
+	 */
+	static bool IsDropOut(double Silence, double SinceCheck, double SinceFreeze);
+
 	/** The player of this seat dropped out. Record.LeftAt and Deadline are set here. False (nothing kept) without a seat, a grace period or with too many places for this address. */
 	bool Leave(const FString& Seat, FRixeRejoinRecord Record, double Now, double Grace);
 	/** The player of this seat is back: gives the record, once, if the grace period is not over. */
@@ -173,4 +180,6 @@ private:
 	FDelegateHandle LogoutHandle;
 	FDelegateHandle PreLoadHandle;
 	FTSTicker::FDelegateHandle TickHandle;
+	double CheckedAt = 0.0;	// host: last regular check, about every second
+	double FreezeEndedAt = -UE_BIG_NUMBER;	// host: end of the last gap of LostAfter or more between two checks
 };
