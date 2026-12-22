@@ -75,7 +75,7 @@ class RejoinVerdicts(unittest.TestCase):
     def test_kept_hosting(self):
         def modes(name, n=10):
             return f"Report: world=5 mode={name} map=X\n" * n
-        moved = modes("client") + LOST + modes("alone") + "Rejoin: attempt 1.\n" + runner.MOVED + " 1 attempts.\n"
+        moved = modes("client") + LOST + modes("alone") + "Rejoin: attempt 1.\n" + runner.MOVED + "\n"
         self.assertTrue(runner.kept_hosting(moved + modes("host")))
         self.assertFalse(runner.kept_hosting(moved + modes("host", 3)))
         self.assertFalse(runner.kept_hosting(moved + modes("host") + modes("alone", 1)))

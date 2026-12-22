@@ -11,6 +11,7 @@
 class AController;
 class AGameModeBase;
 class APlayerController;
+struct FWorldContext;
 
 /** Grace period, set per mode ([/Script/fps.RixeRejoinSettings] in DefaultGame.ini). */
 UCLASS(Config = Game, DefaultConfig)
@@ -157,6 +158,8 @@ public:
 
 private:
 	void HandleLogout(AGameModeBase* GameMode, AController* Exiting);
+	/** Player: any other map opened during an attempt ends it before that map loads. */
+	void HandlePreLoadMap(const FWorldContext& Context, const FString& Map);
 	void Tick();
 	/** The engine reloads the menu map after each failed attempt, which would close the menu and the chat: not while already there. */
 	void StayOnHomeMap() const;
@@ -167,5 +170,6 @@ private:
 	bool bLeftMatch = false;	// player: the lost match is unloaded, so a client world means "back"
 	FString HomeMap;	// player: the offline map shown after the loss
 	FDelegateHandle LogoutHandle;
+	FDelegateHandle PreLoadHandle;
 	FTSTicker::FDelegateHandle TickHandle;
 };

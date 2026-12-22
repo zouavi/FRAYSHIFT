@@ -173,6 +173,7 @@ void URixeRejoinSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	LogoutHandle = FGameModeEvents::OnGameModeLogoutEvent().AddUObject(this, &URixeRejoinSubsystem::HandleLogout);
+	PreLoadHandle = FCoreUObjectDelegates::PreLoadMapWithContext.AddUObject(this, &URixeRejoinSubsystem::HandlePreLoadMap);
 	// Not a game timer: those stand still while the world is paused, which the offline game after a loss can be.
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
 	{
@@ -184,6 +185,7 @@ void URixeRejoinSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 void URixeRejoinSubsystem::Deinitialize()
 {
 	FGameModeEvents::OnGameModeLogoutEvent().Remove(LogoutHandle);
+	FCoreUObjectDelegates::PreLoadMapWithContext.Remove(PreLoadHandle);
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	Super::Deinitialize();
 }
@@ -408,6 +410,17 @@ bool URixeRejoinSubsystem::StopRetrying(bool bCancel)
 	}
 	Client.Stop();
 	return bWasActive;
+}
+
+void URixeRejoinSubsystem::HandlePreLoadMap(const FWorldContext& Context, const FString& Map)
+{
+	// With a connection still pending, the new world would be taken for a client: no game mode, and a fatal error when hosting.
+	// The attempt loads the map of the match only once connected, and "?closed" has already dropped the pending game.
+	if (Client.IsActive() && Context.OwningGameInstance == GetGameInstance() && Context.PendingNetGame && !Context.PendingNetGame->bSuccessfullyConnected)
+	{
+		UE_LOG(LogRixeRejoin, Log, TEXT("Rejoin: stopped, the player opened another map."));
+		StopRetrying(true);
+	}
 }
 
 void URixeRejoinSubsystem::Tick()
