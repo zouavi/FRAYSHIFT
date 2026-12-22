@@ -239,6 +239,13 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 			}
 		}));
 	}
+	else if (PC && !PC->IsLocalController())
+	{
+		// Possessing a new character does not turn a remote player's view: after a death it would keep the old one.
+		// Sent before the engine's own restart message, so the new character looks the right way from its first image.
+		const FRotator View = Chosen->GetActorRotation();
+		PC->ClientSetRotation(FRotator(View.Pitch, View.Yaw, 0.0));
+	}
 	int32 Hidden = 0;
 	for (const FRixeSpawnCandidate& Candidate : Candidates)
 	{
