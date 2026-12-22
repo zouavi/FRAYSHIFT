@@ -10,6 +10,7 @@
 
 class AGameModeBase;
 class SRixeConnectPanel;
+class SWidget;
 class UNetConnection;
 
 namespace RixeCode
