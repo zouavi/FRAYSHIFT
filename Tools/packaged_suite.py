@@ -6,11 +6,13 @@
 The build comes from Tools/package_test_build.ps1 (test commands on, never publish it). One at a time: several games
 together make the seamless travel wait on this kind of PC and give false failures. A test that fails is run again
 twice; the table then says how many runs failed. It stays a failure for the exit code: an unstable test must be read,
-not hidden. The full output of each run is in --out.
+not hidden. The full output of each run is in --out, with the game logs of the runs that failed: the next run of the
+same test writes over them in the build.
 """
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -65,6 +67,16 @@ def verdict(codes: list[int]) -> str:
     return "FAILED" if bad == len(codes) else f"UNSTABLE ({bad} of {len(codes)} runs failed)"
 
 
+def keep_logs(logs: Path, since: float, to: Path) -> int:
+    """Copies the game logs written since that time (time.time()) and gives their number."""
+    fresh = [log for log in logs.rglob("*.log") if log.stat().st_mtime >= since]
+    for log in fresh:
+        target = to / log.relative_to(logs)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(log, target)
+    return len(fresh)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", type=Path, help="Packaged Windows folder of a test build")
@@ -89,9 +101,12 @@ def main() -> int:
         codes: list[int] = []
         start = time.monotonic()
         while not codes or (codes[0] != 0 and len(codes) <= RERUNS):
-            with open(out / f"{name}_{len(codes) + 1}.txt", "w", encoding="utf-8") as log:
+            run, began = f"{name}_{len(codes) + 1}", time.time()
+            with open(out / f"{run}.txt", "w", encoding="utf-8") as log:
                 codes.append(subprocess.run([sys.executable, str(TOOLS / script), *options, "--build", str(args.build)],
                                             stdout=log, stderr=subprocess.STDOUT, cwd=TOOLS).returncode)
+            if codes[-1] != 0:
+                keep_logs(args.build / "fps" / "Saved" / "Logs", began, out / f"{run}_logs")
         rows.append((name, verdict(codes)))
         print(f"{name:<12}{verdict(codes):<32}{time.monotonic() - start:5.0f} s", flush=True)
     good = sum(v == "PASSED" for _, v in rows)
