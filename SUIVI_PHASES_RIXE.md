@@ -3751,3 +3751,30 @@ Correction of the return after a lost connection (section 191): that section rec
 - In 3 of the 6 runs the players' own close was the first thing the host read after the freeze, 0.06 s after it: this is the case that lost the place before, and the changed code kept it. In the 3 others the host reported the time-out itself, which the old rule already accepted.
 - Same build, `Tools/net_quit_credit_test.py`: passes; the two players who quit normally got no place ("left, no place kept"), the one whose process was suspended got one.
 - **Not verified:** two computers, a host that freezes for another reason than a suspended process (disk, sleep), and the side effect above in a real match.
+
+## 212. Tools — One command for the test package, one for every packaged test (22 December 2026)
+
+Until now the test package and the packaged tests were started one by one by hand, with options that are easy to forget: a Gun Game test failed only because its match lasted 2 s.
+
+**Change (tools only, nothing in the game):**
+- `Tools/package_test_build.ps1` packages the current commit for the tests. The test commands are turned on by a definition given to this build only (`-ProjectDefine:RIXE_TEST_AIM=1`); no source file changes. It refuses to start with local changes, takes the shared Unreal lock and never replaces a package.
+- `Tools/packaged_suite.py` runs the packaged tests one after the other and prints one table with the verdict and the time of each. A test that fails runs twice more and is shown as unstable if a later run passes; the suite still fails. The game logs of a run that failed are kept beside its output: the next run of the same test writes over them in the build.
+- `Tools/match_rules_test.py` refuses `--require-win` with a match shorter than 60 s.
+- `Tools/match_rules_test.py` counts again, from the host log, the early deaths behind each trapped start left aside (section 201): the number announced, the start really used, and that this one was not trapped itself. The team of an early death is not in the log, so in a team match only the highest possible count is checked.
+- `Tools/verify.ps1` has a new option `-NoUBA`.
+- `Tools/release/check_windows_zip.py --require-shipping-layout` refuses a ZIP where a Development game was left beside the Shipping one.
+- `Tools/test_packaged_suite.py` checks that every test and option of the suite exists and that a failure is never hidden.
+
+**Editing the `#define` line instead of giving the definition: tried and dropped.** Compile step of the packages of 22 December on this PC, from their logs: with the definition, 9 packages, 92 to 137 s for eight of them and 858 s for one (game target only); with the edited line, 1 package, 3024 s, because the editor target was compiled and linked again too, with the test commands in it. One package is not enough to give the cost of the second way, but its extra work is certain.
+
+**Trapped starts seen in real matches (limit of section 201):** the recount was replayed on the 55 logs with spawns of the packaged matches already played on this PC. Two Gun Game matches with bots (`bf32b8bf`) and one team match with bots (`6da121bb`) left a trapped start aside 27 times, with no fault. With the announced numbers changed by one on purpose in the two Gun Game logs, all 25 lines are refused when raised and 21 of 25 when lowered. None of these matches had several real players.
+
+Order to follow: `verify.ps1`, `package_test_build.ps1`, `packaged_suite.py`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- 174 portable tool tests in 22 files: all pass.
+- `Tools/package_test_build.ps1 -NoUBA` on `e047321` (this branch merged for the test with the performance tool and the team colours test, never published): package made in 333 s, of which 137 s to compile and link; the test commands work in it and no source file changed.
+- `Tools/packaged_suite.py` on that package, from 20:35 to 21:15: 21 tests, 19 pass at the first run.
+- The two others show what the suite is for. `capacity` failed three times out of three: a player refused because the match is full is not told so. This is a real defect, already on `main`, corrected in a separate pull request. `gungame` failed once and passed twice, so it is shown as unstable: in the failed run the third player was connected but had no team and no weapon. The cause is not known, because the next run had written over the logs; the suite keeps them since then.
+- `Tools/match_rules_test.py --case gungame --require-win --time-limit 2`: refused at once with the reason, exit code 2, no game started (command run by hand).
+- **Not verified:** `Tools/verify.ps1 -NoUBA` to its end (its first complete run was in progress when this was written; the result goes into the next section), the copy of the logs after a real failure (unit test only, added after this run), the refusal of a ZIP with two games on a real ZIP (unit test only), a second PC.
