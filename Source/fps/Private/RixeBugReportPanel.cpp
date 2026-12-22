@@ -224,6 +224,11 @@ void SRixeBugReportPanel::Changed()
 	}
 }
 
+TSharedPtr<SWidget> SRixeBugReportPanel::GetInitialFocus() const
+{
+	return DescriptionBox;
+}
+
 void SRixeBugReportPanel::SetCategory(int32 Index)
 {
 	Category = Index;

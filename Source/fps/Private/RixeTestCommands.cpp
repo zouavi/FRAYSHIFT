@@ -986,5 +986,50 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
 	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DataPage));
+
+static void LobbyBug(const TArray<FString>& Args, UWorld* World)
+{
+	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
+	const FString ShotPath = Args.Num() > 0 ? Args[0] : FString();
+	const double Start = FPlatformTime::Seconds();
+	bool bOpened = false;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, ShotPath, Start, bOpened](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		const URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+		UWorld* W = GI ? GI->GetWorld() : nullptr;
+		if (!P || FPlatformTime::Seconds() - Start > 600.0)
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.lobbybug: gave up"));
+			return false;
+		}
+		if (bOpened)
+		{
+			if (P->GetFriendsPanel())
+			{
+				return true;	// until the match starts, or the player closes it
+			}
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobbybug: closed"));
+			return false;
+		}
+		for (ARixeLobbyView* Lobby : TActorRange<ARixeLobbyView>(W))
+		{
+			Lobby->OpenBugReport();
+			const TSharedPtr<SRixeFriendsPanel> Panel = P->GetFriendsPanel();
+			bOpened = Panel && Panel->IsBugPageShown();
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobbybug: %s"), bOpened ? TEXT("open") : TEXT("not open"));
+			if (bOpened && !ShotPath.IsEmpty() && GEngine)
+			{
+				GEngine->Exec(W, *FString::Printf(TEXT("rixe.gfx.Shot %s 1"), *ShotPath));
+			}
+			return bOpened;
+		}
+		return true;
+	}), 0.5f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs LobbyBugCmd(TEXT("rixe.test.lobbybug"),
+	TEXT("Test only: in the next lobby, open the bug report from the lobby button, log when it closes, optional screenshot. Args: [PATH]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&LobbyBug));
 }
 #endif

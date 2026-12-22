@@ -1,5 +1,7 @@
 #include "RixeLobby.h"
+#include "RixeBugReportPanel.h"
 #include "RixeCrosshair.h"
+#include "RixeFriendsPanel.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeMenuButtons.h"
 #include "RixePresentation.h"
@@ -122,6 +124,10 @@ namespace RixeLobby
 			Left->AddSlot().AutoHeight().Padding(0,8,0,0)[Action(TEXT("Quitter le salon"), [this]()
 			{
 				if (Menu.IsValid()) Menu->LeaveMatch();
+			})];
+			Left->AddSlot().AutoHeight().Padding(0,8,0,0)[Action(TEXT("Signaler un bug"), [this]()
+			{
+				if (View.IsValid()) View->OpenBugReport();
 			})];
 
 			// Project the foreground trio in the same design space as the scaled menu.
@@ -384,7 +390,10 @@ void ARixeLobbyView::RefreshPanel()
 		return;
 	}
 	if (PC->GetViewTarget() != this) PC->SetViewTarget(this);
-	if (!Overlay->GetVisibility().IsVisible() || !PC->bShowMouseCursor)
+	// The bug report panel gives back a shared input mode when it closes: the lobby takes its own again.
+	const bool bPanelWasOnTop = bPanelOnTop;
+	bPanelOnTop = GI->GetSubsystem<URixeLocalProfileSubsystem>()->GetFriendsPanel().IsValid();
+	if (!Overlay->GetVisibility().IsVisible() || !PC->bShowMouseCursor || (bPanelWasOnTop && !bPanelOnTop))
 	{
 		Overlay->SetVisibility(EVisibility::Visible);
 		PC->SetInputMode(FInputModeUIOnly());
@@ -393,8 +402,26 @@ void ARixeLobbyView::RefreshPanel()
 	StaticCastSharedPtr<RixeLobby::SPanelView>(Overlay)->Refresh();
 }
 
+void ARixeLobbyView::OpenBugReport()
+{
+	auto* PC = Cast<APlayerController>(GetOwner());
+	auto* Profile = PC && PC->GetGameInstance() ? PC->GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+	if (!Profile) return;
+	Profile->OpenFriendsPanel();
+	const TSharedPtr<SRixeFriendsPanel> Panel = Profile->GetFriendsPanel();
+	if (!Panel) return;
+	Panel->ShowBugPage();
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(Panel->GetInitialFocus());
+	PC->SetInputMode(Mode);
+	bPanelOnTop = true;
+}
+
 void ARixeLobbyView::EndPlay(const EEndPlayReason::Type Reason)
 {
+	// A match that starts must not stay under the panel, without mouse or keyboard.
+	if (auto* PC = Cast<APlayerController>(GetOwner()); bPanelOnTop && IsValid(PC) && PC->IsLocalController() && PC->GetGameInstance())
+		if (auto* Profile = PC->GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>()) Profile->CloseFriendsPanel();
 	if (Overlay && Viewport.IsValid()) Viewport->RemoveViewportWidgetContent(Overlay.ToSharedRef());
 	Overlay.Reset();
 	for (auto& HUD : HiddenHUDs)
