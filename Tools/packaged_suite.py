@@ -44,6 +44,7 @@ SUITE = {
     "moderation": ["net_moderation_test.py"],
     "restart": ["packaged_listen_restart_test.py"],
     "xp": ["packaged_kill_xp_test.py"],
+    "colours": ["colours_test.py"],
 }
 RERUNS = 2
 

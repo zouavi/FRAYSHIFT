@@ -3798,3 +3798,20 @@ Three gaps of the measuring tool. The 12 runs of 16 December (section 170) had a
 - Where the game thread spends more on the slowest 5 % of the frames, average then slowest frames, in ms: animation 1.49 and 3.34, waiting for the end of the physics 1.44 and 2.52, ticking actors 1.12 and 2.03, character movement 0.89 and 1.54, timers 0.06 and 0.41. In the capture of `796db7c` the timer peaks of 3 to 6.5 ms fall on the frames where bots come back: this is the search for a spawn point, handled in draft pull request 393.
 - `Tools/verify.ps1 -NoUBA` (section 212, not yet run as a whole then) ran in full for the first time on `ac1b391`, a local test build that holds this tool: both builds, 104 of 104 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load. `Tools/package_test_build.ps1` then made the package in 350 s.
 - **Not verified:** frame times are not a new baseline, because the PC was in use during the capture on `e047321` (86.7 fps on average, 1 % low 38.1, against 86.8 and 60.7 on `796db7c`); the client side of the tool (`--client`) after this change; another PC.
+
+## 214. Phase 2 — Packaged test of the team colours (issue 263, 22 December 2026)
+
+The colours chosen by the player (section 163) were only seen in the editor. A packaged test now covers them.
+
+**Change (tests only, nothing for the players):**
+- `rixe.test.colours [PRESET [ALLY ENEMY]]`, only in a private test build, chooses colours the way the menu does, then logs those that the characters, the overhead bars and the team labels of the HUD really have.
+- `Tools/colours_test.py`: alone with bots, every palette and a custom pair, a refused pair that keeps the official colours, and the return to the official ones; then the saved palette after a restart, as a client of a second game whose host must see no change.
+- The expected colours are written in the test, not read from the game. `Tools/test_colours.py` covers its checks without Unreal.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `ac1b391`, a local test build that holds this change with the other work of the day: Development Editor and Win64 game builds, 104 of 104 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `Tools/colours_test.py` on the package of the same code, passed: a new player has the official colours; the three palettes and a custom pair reach the characters, the overhead bars and the team labels; a pair of colours too close to each other is refused and the official ones stay; the official colours come back; the choice is still there after a restart, on a client of a second game (host and client on this PC), and the host sees no change.
+- The first packaged run, on `e047321`, failed because of the test itself: a hidden overhead bar keeps an old colour, which nobody sees. Hidden bars are now logged apart and are not judged under the official colours.
+- `Source/fps/Public/RixePrivateCodeSubsystem.h` only gains the forward declaration of `SWidget`, without which a file that includes this header first does not compile. Nothing changes in the game.
+- The test is now one of the tests of `Tools/packaged_suite.py`. Portable tool tests: 185 pass in 23 files.
+- **Not verified:** the colours as a person sees them, the gamepad in the settings, the colours painted on the maps, two machines.
