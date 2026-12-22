@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Runs the packaged tests one after the other on one test build and prints one table with the time of each.
+
+    python Tools/packaged_suite.py --build D:/RIXE_Builds/dev-<commit>-aim/Windows [--only sprint,rejoin] [--list]
+
+The build comes from Tools/package_test_build.ps1 (test commands on, never publish it). One at a time: several games
+together make the seamless travel wait on this kind of PC and give false failures. A test that fails is run again
+twice; the table then says how many runs failed. It stays a failure for the exit code: an unstable test must be read,
+not hidden. The full output of each run is in --out.
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+# name: script and options
+SUITE = {
+    "score": ["match_rules_test.py", "--case", "score", "--tag", "suite_score"],
+    "time": ["match_rules_test.py", "--case", "time", "--tag", "suite_time"],
+    "gungame": ["match_rules_test.py", "--case", "gungame", "--aim", "--require-win", "--ladder", "AR,Sniper,Pistol",
+                "--tag", "suite_gungame"],
+    "respawn": ["respawn_weapon_test.py"],
+    "recap": ["death_recap_test.py"],
+    "sprint": ["sprint_test.py"],
+    "keys": ["keys_test.py"],
+    "motion": ["motion_test.py"],
+    "fov": ["fov_test.py"],
+    "display": ["display_test.py"],
+    "names": ["net_name_test.py"],
+    "private": ["net_private_game_test.py"],
+    "capacity": ["net_capacity_test.py"],
+    "quit": ["net_quit_credit_test.py"],
+    "rejoin": ["net_rejoin_test.py"],
+    "lobby": ["net_lobby_gungame_test.py"],
+    "latejoin": ["packaged_late_join_test.py"],
+    "conditions": ["net_conditions_test.py"],
+    "moderation": ["net_moderation_test.py"],
+    "restart": ["packaged_listen_restart_test.py"],
+    "xp": ["packaged_kill_xp_test.py"],
+}
+RERUNS = 2
+
+
+def chosen(only: str) -> list[str]:
+    """The names to run, in the order of SUITE. Raises ValueError for a name that does not exist."""
+    wanted = [n.strip() for n in only.split(",") if n.strip()]
+    unknown = [n for n in wanted if n not in SUITE]
+    if unknown:
+        raise ValueError(f"unknown test: {', '.join(unknown)} (known: {', '.join(SUITE)})")
+    return [n for n in SUITE if n in wanted] if wanted else list(SUITE)
+
+
+def verdict(codes: list[int]) -> str:
+    """codes: exit code of each run of one test, the first one first."""
+    bad = sum(c != 0 for c in codes)
+    if not codes:
+        return "NOT RUN"
+    if not bad:
+        return "PASSED"
+    return "FAILED" if bad == len(codes) else f"UNSTABLE ({bad} of {len(codes)} runs failed)"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--build", type=Path, help="Packaged Windows folder of a test build")
+    ap.add_argument("--only", default="", help="Names separated by commas (default: all)")
+    ap.add_argument("--out", type=Path, help="Folder for the output of each run (default: a new temporary folder)")
+    ap.add_argument("--list", action="store_true", help="Print the names and stop")
+    args = ap.parse_args()
+    if args.list:
+        print("\n".join(f"{n}: {' '.join(c)}" for n, c in SUITE.items()))
+        return 0
+    try:
+        names = chosen(args.only)
+    except ValueError as e:
+        ap.error(str(e))
+    if not args.build or not (args.build / "fps" / "Binaries" / "Win64" / "fps.exe").is_file():
+        ap.error("--build must be a packaged Windows folder with fps.exe")
+    out = args.out or Path(tempfile.mkdtemp(prefix="rixe-suite-"))
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for name in names:
+        script, *options = SUITE[name]
+        codes: list[int] = []
+        start = time.monotonic()
+        while not codes or (codes[0] != 0 and len(codes) <= RERUNS):
+            with open(out / f"{name}_{len(codes) + 1}.txt", "w", encoding="utf-8") as log:
+                codes.append(subprocess.run([sys.executable, str(TOOLS / script), *options, "--build", str(args.build)],
+                                            stdout=log, stderr=subprocess.STDOUT, cwd=TOOLS).returncode)
+        rows.append((name, verdict(codes)))
+        print(f"{name:<12}{verdict(codes):<32}{time.monotonic() - start:5.0f} s", flush=True)
+    good = sum(v == "PASSED" for _, v in rows)
+    print(f"{good} of {len(rows)} passed (details: {out})")
+    return 0 if good == len(rows) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
