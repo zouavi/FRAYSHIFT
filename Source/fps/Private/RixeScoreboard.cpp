@@ -5,8 +5,10 @@
 
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
+#include "RixePrivateCodeSubsystem.h"
 #include "RixeTeamColours.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -22,6 +24,7 @@
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
+#include "UObject/StructOnScope.h"
 #include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeScore, Log, All);
@@ -274,6 +277,35 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 		AttackerPS ? *AttackerPS->GetPlayerName() : TEXT("-"), AttackerTeam, static_cast<int32>(Outcome));
 }
 
+/** The team point of a credited quit. The Blueprint adds a point to the opponents of the team it is given. */
+static void GiveTeamPointAgainst(AGameModeBase* Mode, APawn* LeaverPawn, int32 LeaverTeam)
+{
+	// If the pawn is still there, the Blueprint must not give the same point a second time (RixeLogoutCredit).
+	if (const FBoolProperty* Scored = LeaverPawn ? FindFProperty<FBoolProperty>(LeaverPawn->GetClass(), TEXT("RixeDeathScored")) : nullptr)
+	{
+		if (Scored->GetPropertyValue_InContainer(LeaverPawn))
+		{
+			return;
+		}
+		Scored->SetPropertyValue_InContainer(LeaverPawn, true);
+	}
+	UFunction* Fn = Mode->FindFunction(TEXT("IncrementTeamScore"));
+	const FByteProperty* Team = nullptr;
+	if (Fn)
+	{
+		TFieldIterator<FByteProperty> It(Fn);
+		Team = It && It->HasAnyPropertyFlags(CPF_Parm) ? *It : nullptr;
+	}
+	if (!Team || (LeaverTeam != 0 && LeaverTeam != 1))
+	{
+		UE_LOG(LogRixeScore, Error, TEXT("No team point for a quit: IncrementTeamScore unusable or team %d unknown."), LeaverTeam);
+		return;
+	}
+	FStructOnScope Params(Fn);
+	Team->SetPropertyValue_InContainer(Params.GetStructMemory(), static_cast<uint8>(LeaverTeam));
+	Mode->ProcessEvent(Fn, Params.GetStructMemory());
+}
+
 void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
 {
 	const UWorld* World = GetWorld();
@@ -286,8 +318,10 @@ void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
 	const ARixeGameState* RGS = World->GetGameState<ARixeGameState>();
 	const bool bMatchOver = RGS && RGS->GetWinningTeam() != 0;
 	const bool bFreeForAll = RGS && RGS->bGunGame;
-	// Set while the engine closes a connection, and only then: the controller has already lost its own link to it.
-	const UNetConnection* Closing = UNetConnection::GNetConnectionBeingCleanedUp;
+	// The controller has already lost its connection here, but the seat still knows it. Without a seat, no silence is known.
+	const UGameInstance* GI = World->GetGameInstance();
+	const URixePrivateCodeSubsystem* Codes = GI ? GI->GetSubsystem<URixePrivateCodeSubsystem>() : nullptr;
+	const UNetConnection* Closing = Codes && !LeaverPS->RixeSeat.IsEmpty() ? Codes->ConnectionOf(LeaverPS->RixeSeat) : nullptr;
 	const double Silent = Closing ? FPlatformTime::Seconds() - Closing->LastReceiveRealtime : 0.0;
 	for (TPair<TWeakObjectPtr<APawn>, FVictimState>& Pair : Victims)
 	{
@@ -302,6 +336,8 @@ void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
 		++Enemy->RixeKills;
 		UE_LOG(LogRixeScore, Log, TEXT("Quit of %s credited to %s (hit %.1f s before, silent for %.1f s)."), *LeaverPS->GetPlayerName(),
 			*Enemy->GetPlayerName(), SinceHit, Silent);
+		// Last: the point may end the match, so neither State nor the map is used afterwards.
+		GiveTeamPointAgainst(Mode, Pair.Key.Get(true), LeaverPS->RixeTeam);
 		return;
 	}
 }

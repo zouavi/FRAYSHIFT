@@ -5,8 +5,8 @@ A headless listen host and three loopback clients, one after the other. On the h
 them once (rixe.test.hurt, 10 health: nobody dies of it):
 
   * Quitter1 leaves by itself about 2 s after the hit: that enemy gets a kill and its team a point;
-  * Dropper1 is closed by force just after the hit, so the host only notices when the connection times out (15 s
-    here, 60 s in the game): the silence is not counted in the 5 s, so the enemy still gets both;
+  * Dropper1 is frozen just after the hit (killing it would close the connection at once on one PC), so the host only
+    notices when the connection times out (15 s here, 60 s in the game): the silence is not counted in the 5 s, so the enemy still gets both;
   * Late1 leaves about 8 s after the hit: nobody gets anything.
 
 The leaver never gets a death, and at the end the team scores are exactly the credited deaths plus the two quits.
@@ -26,7 +26,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from match_rules_test import BOARD, CAP_FPS, LOG_EVERY, ROW
-from net_conditions_test import TIMEOUT_INI
+from net_conditions_test import TIMEOUT_INI, suspend
 from net_name_test import BAD, MAP, REPORT, text, wait_for
 
 TIMEOUT = 15        # seconds before a silent connection is dropped
@@ -155,8 +155,8 @@ def main() -> int:
             leave = f",rixe.test.leavehurt {LEAVE_AFTER[name]}" if name in LEAVE_AFTER else ""
             start(name, f"rixe.test.rename 1 {name[:-1]},rixe.test.connectjoin 4{leave}", invitation)
             step(f"{name} was never hit", lambda: any(m.group(1) == name for m in HURT.finditer(host_log())), "host", name)
-            if name == DROPPER:
-                close(name)
+            if name == DROPPER and not suspend(procs[name].pid):
+                raise RuntimeError(f"{name} could not be frozen")
             step(f"{name} never left", lambda: players() == 1, "host", seconds=TIMEOUT + 60)
             time.sleep(4)       # scoreboards after the exit
             close(name)
