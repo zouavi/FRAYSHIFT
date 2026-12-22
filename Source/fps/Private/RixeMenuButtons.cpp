@@ -216,6 +216,7 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			{
 				LobbyTicks = 0;
 				UpdateLobby();
+				ShowSprintMode();	// erased or restored data changes it from outside this menu
 			}
 			return true;
 		}),0.1f);
@@ -538,6 +539,11 @@ void URixeMenuButtonsSubsystem::AddSprintMode(UWidgetTree& Tree)
 	RixeMenuButtons::CopySlot(Cast<UHorizontalBoxSlot>(Label->Slot), AimLabel);
 	SprintButtons[0] = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnSprintHold"), RixeMenuButtons::SprintName(0), *AimHold, *AimText);
 	SprintButtons[1] = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnSprintToggle"), RixeMenuButtons::SprintName(1), *AimToggle, *AimText);
+	for (const auto& Button : SprintButtons)
+	{
+		// The Blueprint tints the aim button in use, and that tint came with the copy.
+		Button->SetBackgroundColor(FLinearColor::White);
+	}
 	SprintButtons[0]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::HoldToSprint);
 	SprintButtons[1]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::PressToSprint);
 	RixeMenuButtons::InsertUnder(Page, *AimRow, Row);
