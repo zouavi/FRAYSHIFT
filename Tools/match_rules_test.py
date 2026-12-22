@@ -65,6 +65,8 @@ TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins
 # Scoreboard log (rixe.scoreboard.LogEvery) and the server's line for each death.
 BOARD = re.compile(r"Scoreboard \((host|client), red (-?\d+), blue (-?\d+)\):(.*)")
 ROW = re.compile(r"\[([RBF]) (\S+) K(\d+) D(\d+)(?: local)?\]")
+ASSIST_ROW = re.compile(r"\[([RB]) (\S+) K(\d+) D\d+(?: local)?\] assists (\d+) points (\d+)")
+ASSIST = re.compile(r"LogRixeScore: Assist of (\S+) on .*\.")
 DEATH = re.compile(r"LogRixeScore: Death of .* \(team (-?\d+)\) by .* \(team -?\d+\): outcome \d+\.")
 # Several uncapped processes on one PC starve the engine's low-priority loading threads, and a level change
 # then never ends. The game resets t.MaxFPS from its settings, so the cap must go through the setting itself.
@@ -141,6 +143,25 @@ def last_board(log_text: str, side: str):
         return None
     m = lines[-1]
     return int(m.group(2)), int(m.group(3)), sorted(ROW.findall(m.group(4)))
+
+
+def assist_rows(log_text: str, side: str) -> list[tuple[str, str, int, int, int]]:
+    """(team, name, kills, assists, points) of the human rows of the last scoreboard line of one side, sorted."""
+    board = last_board(log_text, side)
+    lines = [m.group(4) for m in BOARD.finditer(log_text) if m.group(1) == side and board
+             and sorted(ROW.findall(m.group(4))) == board[2]]
+    return sorted((t, n, int(k), int(a), int(p)) for t, n, k, a, p in ASSIST_ROW.findall(lines[-1])) if lines else []
+
+
+def assists_match(host_text: str, client_text: str) -> bool:
+    """Both sides show the assists the host logged, and points worth 100 per kill, 60 per assist, 150 for a win."""
+    rows = assist_rows(host_text, "host")
+    logged = [m.group(1) for m in ASSIST.finditer(host_text)]
+    board = last_board(host_text, "host")
+    print(f"assists logged: {len(logged)}; rows {rows}")
+    if not rows or len(rows) != len(board[2]) or rows != assist_rows(client_text, "client"):
+        return False
+    return all(a == logged.count(n) and p - 100 * k - 60 * a in (0, 150) for _, n, k, a, p in rows)
 
 
 def last_weapon_win(host: str, steps: list[str]) -> bool:
@@ -293,6 +314,7 @@ def check_score(host_text: str, client_text: str, limit: int, checks: dict[str, 
     checks["client_board_matches"] = bool(client) and client == host
     if not checks["client_board_matches"]:
         print(f"  host   {host}\n  client {client}")
+    checks["assists_match"] = assists_match(match, client_text.split("----SeamlessTravel")[0])
 
 
 def main() -> int:

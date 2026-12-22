@@ -40,6 +40,7 @@ void ARixePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARixePlayerState, RixeKills);
 	DOREPLIFETIME(ARixePlayerState, RixeDeaths);
+	DOREPLIFETIME(ARixePlayerState, RixeAssists);
 	DOREPLIFETIME(ARixePlayerState, RixeTeamKills);
 	DOREPLIFETIME(ARixePlayerState, RixeTeam);
 	DOREPLIFETIME_CONDITION(ARixePlayerState, bRixeModerator, COND_OwnerOnly);

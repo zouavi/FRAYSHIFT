@@ -24,6 +24,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
 	int32 RixeDeaths = 0;
 
+	/** Enemy eliminations this player helped with (team matches only, FRixeAssistRule). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
+	int32 RixeAssists = 0;
+
 	/** Teammates eliminated (friendly-fire modes only). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
 	int32 RixeTeamKills = 0;

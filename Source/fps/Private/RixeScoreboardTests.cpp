@@ -175,13 +175,63 @@ bool FRixeScoreboardSortTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardAssistTest, "RIXE.Scoreboard.Assists",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeScoreboardAssistTest::RunTest(const FString& Parameters)
+{
+	ARixePlayerState* P[4];
+	for (ARixePlayerState*& Player : P)
+	{
+		Player = NewObject<ARixePlayerState>(GetTransientPackage());
+	}
+	TArray<FRixeAssistRule::FPart> Parts;
+	FRixeAssistRule::Add(Parts, P[0], 15.0, 100.0);
+	FRixeAssistRule::Add(Parts, P[0], 15.0, 104.0);
+	FRixeAssistRule::Add(Parts, P[1], 70.0, 105.0);
+	FRixeAssistRule::Add(Parts, P[2], 0.0, 105.0);
+	FRixeAssistRule::Add(Parts, nullptr, 50.0, 105.0);
+	TestEqual(TEXT("one entry per player who took health"), Parts.Num(), 2);
+	TestTrue(TEXT("the helper gets it, not the killer"), FRixeAssistRule::Pick(Parts, P[1], 105.0) == TArray<ARixePlayerState*>({ P[0] }));
+	TestTrue(TEXT("last moment of the window"), FRixeAssistRule::Pick(Parts, P[1], 114.0).Num() == 1);
+	TestTrue(TEXT("too long ago"), FRixeAssistRule::Pick(Parts, P[1], 114.1).IsEmpty());
+	TestTrue(TEXT("killed alone: no assist"), FRixeAssistRule::Pick({ Parts[1] }, P[1], 105.0).IsEmpty());
+
+	TArray<FRixeAssistRule::FPart> Scratch;
+	FRixeAssistRule::Add(Scratch, P[0], 19.0, 10.0);
+	FRixeAssistRule::Add(Scratch, P[1], 81.0, 10.0);
+	TestTrue(TEXT("a scratch is not an assist"), FRixeAssistRule::Pick(Scratch, P[1], 10.0).IsEmpty());
+
+	TArray<FRixeAssistRule::FPart> Crowd;
+	FRixeAssistRule::Add(Crowd, P[0], 22.0, 10.0);
+	FRixeAssistRule::Add(Crowd, P[1], 26.0, 10.0);
+	FRixeAssistRule::Add(Crowd, P[2], 24.0, 10.0);
+	FRixeAssistRule::Add(Crowd, P[3], 28.0, 10.0);
+	TestTrue(TEXT("at most two, the biggest"), FRixeAssistRule::Pick(Crowd, P[3], 10.0) == TArray<ARixePlayerState*>({ P[1], P[2] }));
+
+	TestEqual(TEXT("points"), FRixeContribution::Points(3, 2, false), 420);
+	TestEqual(TEXT("points of a winner"), FRixeContribution::Points(3, 2, true), 570);
+	TArray<FRixeScoreRow> Rows;
+	Rows.SetNum(2);
+	Rows[0].Name = TEXT("two kills");
+	Rows[0].Kills = 2;
+	Rows[0].Points = FRixeContribution::Points(2, 0, false);
+	Rows[1].Name = TEXT("one kill, two assists");
+	Rows[1].Kills = 1;
+	Rows[1].Assists = 2;
+	Rows[1].Points = FRixeContribution::Points(1, 2, false);
+	FRixeScoreRow::Sort(Rows);
+	TestEqual(TEXT("points decide before kills"), Rows[0].Assists, 2);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardReplicationTest, "RIXE.Scoreboard.Replication",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FRixeScoreboardReplicationTest::RunTest(const FString& Parameters)
 {
 	// The counters must be replicated to every client, or remote players would read 0.
-	for (const TCHAR* Name : { TEXT("RixeKills"), TEXT("RixeDeaths"), TEXT("RixeTeamKills"), TEXT("RixeTeam") })
+	for (const TCHAR* Name : { TEXT("RixeKills"), TEXT("RixeDeaths"), TEXT("RixeAssists"), TEXT("RixeTeamKills"), TEXT("RixeTeam") })
 	{
 		const FProperty* Prop = ARixePlayerState::StaticClass()->FindPropertyByName(Name);
 		if (TestNotNull(Name, Prop))

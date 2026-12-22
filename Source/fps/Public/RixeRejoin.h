@@ -42,6 +42,7 @@ struct FRixeRejoinRecord
 	int32 Team = -1;
 	int32 Kills = 0;
 	int32 Deaths = 0;
+	int32 Assists = 0;
 	int32 TeamKills = 0;
 	/** Network address, to limit the places kept per address and for a ban while away. Memory only, never shown. */
 	FString Address;

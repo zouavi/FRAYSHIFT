@@ -3,7 +3,7 @@ import contextlib
 import io
 import unittest
 
-from match_rules_test import check_careers, check_spawns, last_board, last_weapon_win, live_rename, settled_places, shorter
+from match_rules_test import assists_match, check_careers, check_spawns, last_board, last_weapon_win, live_rename, settled_places, shorter
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -72,6 +72,31 @@ class LastBoardTest(unittest.TestCase):
     def test_an_empty_board_during_a_match_still_counts(self):
         empty = "Scoreboard (client, red 17, blue 21):\n"
         self.assertEqual(last_board(self.board + empty, "client"), (17, 21, []))
+
+
+class AssistsTest(unittest.TestCase):
+    rows = "[R Alice K2 D0{0}] assists 1 points {2} [B Bob K0 D1{1}] assists 0 points 0\n"
+    host = ("LogRixeScore: Assist of Alice on BP_ShooterNPC_C_7.\n"
+            "Scoreboard (host, red 3, blue 1): " + rows)
+    client = "Scoreboard (client, red 3, blue 1): " + rows
+
+    def match(self, host_points, client_points):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return assists_match(self.host.format(" local", "", host_points), self.client.format("", " local", client_points))
+
+    def test_both_sides_agree_with_the_host_log(self):
+        self.assertTrue(self.match(260, 260))
+        self.assertTrue(self.match(410, 410))  # with the team win
+
+    def test_wrong_points_or_different_boards(self):
+        self.assertFalse(self.match(260, 200))
+        self.assertFalse(self.match(300, 300))
+
+    def test_an_assist_the_host_never_logged(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(assists_match(self.host.split("\n", 1)[1].format(" local", "", 260),
+                                           self.client.format("", " local", 260)))
+            self.assertFalse(assists_match("", ""))
 
 
 class CareerTest(unittest.TestCase):
