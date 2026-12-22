@@ -3502,3 +3502,16 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 - The third run also had its winner, but **FAILED** on another check (`same_blueprint_team_can_kill`): no kill between two players of the same Blueprint team happened before it ended.
 
 **Limits:** the win is checked on a ladder of three weapons, not on the full one.
+
+## 195. Phase 5 — A player who leaves just after being hit gives the kill (#262) (22 December 2026)
+
+**Approved rule (`DECISIONS_GAMEPLAY_2026-11-25.md`, section 2):** when a player leaves, or loses the connection, within 5 s of enemy damage, the last enemy who hurt them gets the kill. The Blueprint gave the team point on a clean exit only when the pawn was still there, and nobody's kill count changed.
+
+**Change (C++):**
+- When a player leaves, the last enemy who hurt them in the last 5 s gets a kill and the team point (once per pawn, shared with the Blueprint's own check). For a lost connection the 5 s are counted at the moment the host last heard from the player, because the host only gives up later.
+- The player who left gets no death.
+- Test-only commands `rixe.test.hurt` (only in `RIXE_TEST_AIM=1` builds) and `rixe.test.leavehurt`; `Tools/net_quit_credit_test.py`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change (`28b32d8`, same files as this branch): fpsEditor and fps (game) builds OK, automation RIXE 82/82, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- Packaged Development build with one host and real clients (`net_quit_credit_test.py`): PASSED. A player who left 2.1 s after a hit and a player whose game was frozen 1.2 s after a hit (the host gave up 15 s later) each gave the last enemy one kill and one team point; a player who left about 8 s after a hit gave nothing. Nobody who left got a death. This package was built from the later stack `9394c8e`, which contains this change, not from this change alone.

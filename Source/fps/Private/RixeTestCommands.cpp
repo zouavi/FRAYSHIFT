@@ -26,6 +26,9 @@
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
 //                             Compiled only with RIXE_TEST_AIM=1 (see below): published test builds are Development.
+//   rixe.test.hurt NAME S [D]  host: S s after the remote player NAME has a pawn, a living enemy of that player takes
+//                             D health (default 10) from it once. Compiled only with RIXE_TEST_AIM=1.
+//   rixe.test.leavehurt S     player: leaves the match S s after its first loss of health in it.
 //   rixe.test.datapage M [PATH]  once M more matches are in the career, opens "Mes donnees", logs its level text,
 //                             saves a screenshot to PATH if given, and closes it.
 #include "CoreMinimal.h"
@@ -65,6 +68,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "SceneView.h"
@@ -533,6 +537,48 @@ static FAutoConsoleCommandWithWorldAndArgs ReportCmd(TEXT("rixe.test.report"),
 	TEXT("Test only: log the map, local pawn, team and on-screen widgets (host: all players) every S s. Args: [S]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Report));
 
+static void LeaveHurt(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 1 || !Args[0].IsNumeric() || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.leavehurt SECONDS"));
+		return;
+	}
+	const double Delay = FCString::Atod(*Args[0]);
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	const double Start = FPlatformTime::Seconds();
+	double Best = 0.0;
+	double HurtAt = -1.0;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Delay, Start, Best, HurtAt](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		const double Now = FPlatformTime::Seconds();
+		if (!GI || Now - Start > MaxWaitSeconds)
+		{
+			return false;
+		}
+		UWorld* W = GI->GetWorld();
+		const APlayerController* PC = GI->GetFirstLocalPlayerController();
+		double Hp = 0.0;
+		if (HurtAt < 0.0 && W && W->GetNetMode() == NM_Client && PC && RixeScore::ReadPawnHealth(PC->GetPawn(), Hp))
+		{
+			Best = FMath::Max(Best, Hp);
+			HurtAt = Hp < Best ? Now : HurtAt;
+		}
+		if (HurtAt < 0.0 || Now - HurtAt < Delay)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.leavehurt: leaving %.1f s after a hit"), Now - HurtAt);
+		GEngine->Exec(W, TEXT("disconnect"));
+		return false;
+	}), 0.1f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs LeaveHurtCmd(TEXT("rixe.test.leavehurt"),
+	TEXT("Test only: leave the match S s after the first loss of health. Args: S"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&LeaveHurt));
+
 static void Rename(const TArray<FString>& Args, UWorld* World)
 {
 	if (Args.Num() < 2)
@@ -780,6 +826,72 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 static FAutoConsoleCommandWithWorldAndArgs AimCmd(TEXT("rixe.test.aim"),
 	TEXT("Test only: for S s, turn to the nearest visible enemy player (else bot) and fire, logging kills and career counters. Args: [S]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Aim));
+
+static void Hurt(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 2 || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.hurt NAME SECONDS [DAMAGE]"));
+		return;
+	}
+	const FString Name = Args[0];
+	const double Delay = FCString::Atod(*Args[1]);
+	const float Damage = Args.Num() > 2 ? FCString::Atof(*Args[2]) : 10.f;
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	double SeenAt = -1.0;
+	const double Start = FPlatformTime::Seconds();
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Name, Delay, Damage, SeenAt, Start](float) mutable
+	{
+		const double Now = FPlatformTime::Seconds();
+		UGameInstance* GI = WeakGI.Get();
+		UWorld* W = GI ? GI->GetWorld() : nullptr;
+		if (!GI || Now - Start > 900.0)
+		{
+			return false;
+		}
+		if (!W)
+		{
+			return true;
+		}
+		APawn* Target = nullptr;
+		for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+		{
+			const APlayerController* PC = It->Get();
+			if (PC && !PC->IsLocalController() && PC->PlayerState && PC->PlayerState->GetPlayerName() == Name)
+			{
+				Target = PC->GetPawn();
+			}
+		}
+		if (!Target)
+		{
+			SeenAt = -1.0;
+			return true;
+		}
+		SeenAt = SeenAt < 0.0 ? Now : SeenAt;
+		if (Now - SeenAt < Delay)
+		{
+			return true;
+		}
+		const int32 Team = TeamOf(Target);
+		for (APawn* Enemy : TActorRange<APawn>(W))
+		{
+			const int32 EnemyTeam = TeamOf(Enemy);
+			if (Team < 0 || EnemyTeam < 0 || EnemyTeam == Team || !Enemy->GetController() || !Enemy->GetPlayerState() || Enemy->IsHidden())
+			{
+				continue;
+			}
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.hurt %s: %.0f from %s (team %d)"), *Name, Damage,
+				*Enemy->GetPlayerState()->GetPlayerName(), EnemyTeam);
+			UGameplayStatics::ApplyDamage(Target, Damage, Enemy->GetController(), Enemy, nullptr);
+			return false;
+		}
+		return true;	// no living enemy yet
+	}), 0.25f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs HurtCmd(TEXT("rixe.test.hurt"),
+	TEXT("Test only: host, an enemy hits the remote player NAME once. Args: NAME SECONDS [DAMAGE]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Hurt));
 #endif // RIXE_TEST_AIM
 
 static void DataPage(const TArray<FString>& Args, UWorld* World)
