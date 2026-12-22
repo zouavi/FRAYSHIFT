@@ -3515,3 +3515,34 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 **Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
 - `Tools/verify.ps1` on the code of this change (`28b32d8`, same files as this branch): fpsEditor and fps (game) builds OK, automation RIXE 82/82, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
 - Packaged Development build with one host and real clients (`net_quit_credit_test.py`): PASSED. A player who left 2.1 s after a hit and a player whose game was frozen 1.2 s after a hit (the host gave up 15 s later) each gave the last enemy one kill and one team point; a player who left about 8 s after a hit gave nothing. Nobody who left got a death. This package was built from the later stack `9394c8e`, which contains this change, not from this change alone.
+
+## 196. Phase 6 — Gun Game step of each player in the score table (spec 52.1) (22 December 2026)
+
+**Change (C++):** in Gun Game the Tab table shows each player's step ("PALIER", for example 4/20) and sorts by it before kills. A bot shows "-". The values come from the standings that every client already receives; nothing new is sent.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 196 to 198 (`97573dd`, same files as this branch): fpsEditor and fps builds Succeeded, Automation RIXE 84/84, CompileAllBlueprints 0 errors / 0 warnings
+- Packaged Development build of the later stack `9394c8e`, which contains this change: a Gun Game match with three players and a win ran twice without error. The step column was checked by automation tests, not looked at on a screen.
+
+## 197. Phase 5 — Warning when the connection is bad (spec 35.3) (22 December 2026)
+
+**Change (C++):** a client whose connection to the host is slow, uneven or loses packets reads it under the match clock; when nothing arrives for 3 s the text says that the host is not answering. Three bad seconds out of five are needed, and five good ones to remove the text. The host sees nothing. No address is shown or logged and no game rule changes.
+
+**Assumption:** the limits (200 ms delay, 40 ms variation, 5 % loss, 3 s of silence) are starting values, to be tuned with real Internet games.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 196 to 198 (`97573dd`, same files as this branch): fpsEditor and fps builds Succeeded, Automation RIXE 84/84, CompileAllBlueprints 0 errors / 0 warnings
+- Packaged Development build of the later stack `9394c8e`, which contains this change: `net_conditions_test.py --profile bad` (emulated 360 ms round trip, about 5 % loss) PASSED. The client with the bad connection read the "slow" and "unstable" texts; the client with the good connection read none.
+
+## 198. Separate volumes per kind of sound (22 December 2026)
+
+Spec 22.3 asks for separate volumes for weapons, footsteps, explosions, interface and communications. The game only had a general volume and four volumes for the hit, head hit, elimination and damage sounds.
+
+- The "Sons" screen has five new sliders with a "listen" button: weapons (shots, reloads, impacts), steps and movement, explosions, interface and hit feedback, messages. There is no voice chat, so messages are the only communications.
+- `URixeSoundPrefs::GroupVolumes`, saved with the other sound choices (export, import and reset cover it). A save from before this change keeps full volume; edited values are brought back between 0 and 100 %.
+- A volume can only lower a sound, never raise it above the default, so it gives no advantage. Doors, objects and deaths only follow the general volume.
+- The visual sound indicator (spec 76) is not affected: a player who lowers the steps still sees what the character can hear.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 196 to 198 (`97573dd`, same files as this branch): fpsEditor and fps builds Succeeded, Automation RIXE 84/84, CompileAllBlueprints 0 errors / 0 warnings
+- Not checked by ear and not looked at on a screen.
