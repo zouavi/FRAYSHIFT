@@ -71,6 +71,7 @@ void ARixeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ARixeGameState, GunGameStandings);
 	DOREPLIFETIME(ARixeGameState, GunGameLadder);
 	DOREPLIFETIME(ARixeGameState, GunGameWinners);
+	DOREPLIFETIME(ARixeGameState, Distinctions);
 }
 
 void ARixeGameState::MulticastRejoinNotice_Implementation(const FString& Player, int32 Seconds)
@@ -535,6 +536,7 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 			{
 				Lines.Insert(Outcome, 0);
 			}
+			Lines.Append(FRixeDistinctionRule::Lines(GS->Distinctions));
 			RixeMatchClock::DrawLines(OutDrawElements, LayerId + 1, AllottedGeometry, Lines, CentreX,
 				RixeScore::PanelTop(AllottedGeometry.GetLocalSize().Y, 34.f + 20.f * Lines.Num(), true));
 		}

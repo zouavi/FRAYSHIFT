@@ -43,6 +43,9 @@ public:
 	/** Server only, never replicated or logged: the private code seat of this player's connection (URixeRejoinSubsystem). */
 	FString RixeSeat;
 
+	/** Server only: this player's number in the running match (FRixeMatchKeys). 0 = none yet. */
+	int32 RixeMatchKey = 0;
+
 	/** A moderator's /kick; the server checks the right itself. */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerRixeModeratorKick(const FString& TargetName);
