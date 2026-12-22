@@ -7,6 +7,19 @@
 
 class ARixeDoor;
 
+/** How far the player's own arms and weapon move on the screen. Only what is drawn: the view, the aim and the shots don't move. */
+struct FPS_API FRixeViewMotion
+{
+	FVector Offset = FVector::ZeroVector;
+	FRotator Rotation = FRotator::ZeroRotator;
+
+	/** Share of the draw and reload movements that is left when the player asks for less movement (spec 75.3). */
+	static constexpr float ReducedShare = 0.3f;
+
+	/** Draw and Tilt: 0 to 1, how far into the draw and reload poses. Sway and Rise: -1 to 1, the walk. */
+	static FRixeViewMotion At(float Draw, float Tilt, float Sway, float Rise, bool bReduced);
+};
+
 /** Parent class of BP_FirstPersonCharacter; swaps the movement component class and owns interactions. */
 UCLASS()
 class FPS_API ARixeCharacter : public ACharacter

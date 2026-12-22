@@ -508,6 +508,7 @@ void FRixeGraphicsState::ResetToDefault()
 	PreviousBenchmark = FRixeBenchmarkReport();
 	InterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
 	bSprintToggle = false;
+	bReducedMotion = false;
 }
 
 int32 FRixeGraphicsRules::CleanInterfaceSize(int32 Percent)
@@ -637,6 +638,7 @@ FString FRixeGraphicsState::ToJson() const
 	Root->SetObjectField(TEXT("Values"), ValuesToJson(Values));
 	Root->SetNumberField(TEXT("InterfaceSize"), InterfaceSize);
 	Root->SetBoolField(TEXT("SprintToggle"), bSprintToggle);
+	Root->SetBoolField(TEXT("ReducedMotion"), bReducedMotion);
 	TArray<TSharedPtr<FJsonValue>> List;
 	for (const FRixeGraphicsCustomConfig& C : CustomConfigs)
 	{
@@ -739,6 +741,8 @@ bool FRixeGraphicsState::FromJson(const FString& Json)
 	InterfaceSize = FRixeGraphicsRules::CleanInterfaceSize(Size);
 	bSprintToggle = false;	// absent in files written before 22 Dec 2026
 	Root->TryGetBoolField(TEXT("SprintToggle"), bSprintToggle);
+	bReducedMotion = false;
+	Root->TryGetBoolField(TEXT("ReducedMotion"), bReducedMotion);
 	CustomName.Empty();
 	FString Name;
 	if (P == ERixeGraphicsPreset::Custom && Root->TryGetStringField(TEXT("CustomName"), Name) && FindCustomConfig(Name) != INDEX_NONE)
@@ -1424,6 +1428,13 @@ void URixeGraphicsSubsystem::SetSprintToggle(bool bToggle)
 	State.bSprintToggle = bToggle;
 	SaveState();
 	UE_LOG(LogRixeGraphics, Log, TEXT("Sprint: %s"), bToggle ? TEXT("one press") : TEXT("held key"));
+}
+
+void URixeGraphicsSubsystem::SetMotionReduced(bool bReduced)
+{
+	State.bReducedMotion = bReduced;
+	SaveState();
+	UE_LOG(LogRixeGraphics, Log, TEXT("Movement of the weapon: %s"), bReduced ? TEXT("reduced") : TEXT("normal"));
 }
 
 void URixeGraphicsSubsystem::ResetToFirstInstall()

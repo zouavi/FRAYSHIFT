@@ -168,6 +168,7 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 	OpenedName = CustomName;
 	OpenedChoice = Choice;
 	OpenedInterfaceSize = InterfaceSize();
+	bOpenedMotionReduced = IsMotionReduced();
 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	ChildSlot
@@ -389,6 +390,7 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 	// 3. Window mode and size.
 	BuildDisplay(Box);
 	BuildInterfaceSize(Box);
+	BuildMotion(Box);
 
 	// 4. Footer.
 	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
@@ -516,6 +518,37 @@ void SRixeGraphicsPanel::BuildInterfaceSize(const TSharedRef<SVerticalBox>& Box)
 	[
 		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Grey)
 		.Text(LOCTEXT("InterfaceLobby", "Le salon remplit toujours l’écran : ce réglage ne le change pas."))
+	];
+}
+
+bool SRixeGraphicsPanel::IsMotionReduced() const
+{
+	return Graphics.IsValid() && Graphics->IsMotionReduced();
+}
+
+void SRixeGraphicsPanel::SetMotionReduced(bool bReduced)
+{
+	if (Graphics.IsValid() && bReduced != IsMotionReduced())
+	{
+		Graphics->SetMotionReduced(bReduced);
+	}
+}
+
+void SRixeGraphicsPanel::BuildMotion(const TSharedRef<SVerticalBox>& Box)
+{
+	using namespace RixeGfxUI;
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("MotionTitle", "Mouvement de l'arme à l'écran"))];
+	Box->AddSlot().AutoHeight()
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+		[
+			Button(LOCTEXT("MotionNormal", "Normal"), [this]() { SetMotionReduced(false); }, [this]() { return !IsMotionReduced(); })
+		]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			Button(LOCTEXT("MotionReduced", "Réduit"), [this]() { SetMotionReduced(true); }, [this]() { return IsMotionReduced(); })
+		]
 	];
 }
 
@@ -948,12 +981,14 @@ void SRixeGraphicsPanel::SetValue(int32 Group, int32 Value)
 
 bool SRixeGraphicsPanel::CanUndo() const
 {
-	return Preset != OpenedPreset || CustomName != OpenedName || Choice != OpenedChoice || InterfaceSize() != OpenedInterfaceSize;
+	return Preset != OpenedPreset || CustomName != OpenedName || Choice != OpenedChoice || InterfaceSize() != OpenedInterfaceSize
+		|| IsMotionReduced() != bOpenedMotionReduced;
 }
 
 void SRixeGraphicsPanel::Undo()
 {
 	SetInterfaceSize(OpenedInterfaceSize);
+	SetMotionReduced(bOpenedMotionReduced);
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
 		if (OpenedPreset != ERixeGraphicsPreset::Custom)

@@ -26,6 +26,8 @@
 //                             screen, or answers its question; then logs the display, the saved settings and whether it waits.
 //   rixe.test.sprint [0|1]   with 0 or 1, chooses "hold" or "one press" like the menu does and saves it; then logs the choice,
 //                             whether the sprint is held for the player, whether the character sprints, and its speed.
+//   rixe.test.motion [0|1] [S]  with 0 or 1, chooses the normal or the reduced movement of the weapon like the menu does and
+//                             saves it; then logs how far the arms, the camera and the hand moved during S s (default 2).
 //   rixe.test.tap KEY [S]    presses KEY once and lets it go S s later (default 0.1). Input.+key presses it again every frame.
 //   rixe.test.keys [ACTION KEY|default]  opens the menu on its keys tab; with ACTION, chooses KEY in the first box of that
 //                             action, or clicks its "Defaut" button; half a second later logs which actions share a key,
@@ -63,12 +65,14 @@
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
 #include "RixeSprintToggle.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/InputKeySelector.h"
 #include "Components/PanelWidget.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/TextBlock.h"
 #include "Containers/Ticker.h"
 #include "EngineUtils.h"
@@ -681,6 +685,62 @@ static void Sprint(const TArray<FString>& Args, UWorld* World)
 		Options->IsSprintToggle(), Toggle->IsHolding(), Sprinting && Sprinting->GetPropertyValue_InContainer(Pawn), Pawn->GetVelocity().Size2D());
 }
 
+static void Motion(const TArray<FString>& Args, UWorld* World)
+{
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeGraphicsSubsystem* Options = GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const FObjectPropertyBase* Field = Pawn ? RixeReflect::Find<FObjectPropertyBase>(Pawn, TEXT("FirstPersonMesh")) : nullptr;
+	const USkeletalMeshComponent* Arms = Field ? Cast<USkeletalMeshComponent>(Field->GetObjectPropertyValue_InContainer(Pawn)) : nullptr;
+	const UCameraComponent* Camera = nullptr;
+	if (Arms)
+	{
+		for (const UCameraComponent* Found : TInlineComponentArray<UCameraComponent*>(Pawn))
+		{
+			Camera = !Camera && Found->IsAttachedTo(Arms) ? Found : Camera;
+		}
+	}
+	if (!Options || !Camera)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.motion: no player"));
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		Options->SetMotionReduced(Args[0] == TEXT("1"));
+	}
+	const double End = FPlatformTime::Seconds() + (Args.Num() > 1 ? FMath::Clamp(FCString::Atod(*Args[1]), 0.1, 60.0) : 2.0);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakPawn = TWeakObjectPtr<const APawn>(Pawn),
+		WeakArms = TWeakObjectPtr<const USkeletalMeshComponent>(Arms), WeakCamera = TWeakObjectPtr<const UCameraComponent>(Camera),
+		WeakOptions = TWeakObjectPtr<const URixeGraphicsSubsystem>(Options), End, Speed = 0.0, ArmsAt = FBox(ForceInit),
+		ArmsTurn = FBox(ForceInit), CameraAt = FBox(ForceInit), HandAt = FBox(ForceInit)](float) mutable
+	{
+		const APawn* Player = WeakPawn.Get();
+		const USkeletalMeshComponent* Mesh = WeakArms.Get();
+		const UCameraComponent* View = WeakCamera.Get();
+		if (!Player || !Mesh || !View || !WeakOptions.IsValid())
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.motion: the player left"));
+			return false;
+		}
+		Speed = FMath::Max(Speed, Player->GetVelocity().Size2D());
+		const FTransform Actor = Player->GetActorTransform();
+		const FRotator Turn = Mesh->GetRelativeRotation().GetNormalized();
+		ArmsAt += Mesh->GetRelativeLocation();
+		ArmsTurn += FVector(Turn.Pitch, Turn.Yaw, Turn.Roll);
+		CameraAt += Actor.InverseTransformPosition(View->GetComponentLocation());
+		HandAt += View->GetComponentTransform().InverseTransformPosition(Mesh->GetSocketLocation(TEXT("hand_r")));
+		if (FPlatformTime::Seconds() < End)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.motion: reduced %d, speed %.0f, arms %.2f cm %.2f deg, camera %.2f cm, hand in view %.2f cm"),
+			WeakOptions->IsMotionReduced(), Speed, ArmsAt.GetSize().Size(), ArmsTurn.GetSize().Size(), CameraAt.GetSize().Size(), HandAt.GetSize().Size());
+		return false;
+	}));
+}
+
 static void SendKey(APlayerController* PC, const FKey& Key, EInputEvent Event)
 {
 	if (PC)
@@ -755,6 +815,10 @@ static FAutoConsoleCommandWithWorldAndArgs TapCmd(TEXT("rixe.test.tap"),
 static FAutoConsoleCommandWithWorldAndArgs SprintCmd(TEXT("rixe.test.sprint"),
 	TEXT("rixe.test.sprint [0|1]: hold (0) or one press (1) to sprint, then logs what the character does. Test only."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Sprint));
+
+static FAutoConsoleCommandWithWorldAndArgs MotionCmd(TEXT("rixe.test.motion"),
+	TEXT("rixe.test.motion [0|1] [SECONDS]: normal (0) or reduced (1) movement of the weapon, then logs how far it moved. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Motion));
 
 static FAutoConsoleCommandWithWorldAndArgs RenameCmd(TEXT("rixe.test.rename"),
 	TEXT("Test only: once in a match, ask N times to be renamed NAME<i>. Args: N NAME"),
