@@ -10,6 +10,8 @@
 #include "Containers/Ticker.h"
 #include "RixeScoreboard.generated.h"
 
+class AController;
+class AGameModeBase;
 class APawn;
 class APlayerState;
 class ARixePlayerState;
@@ -59,6 +61,23 @@ struct FRixeKillCredit
 	 * WinningTeam: 1 red (team 0) wins, 2 blue (team 1) wins, 3 draw.
 	 */
 	static bool CanBeDecidingDeath(int32 WinningTeam, bool bTimeUp, int32 VictimTeam);
+
+	/** Seconds between the last enemy hit and the moment the player really left; hits after it count as 0. */
+	static double SecondsBeforeQuit(double SecondsSinceEnemyHit, double SilentSeconds)
+	{
+		// A lost connection is only noticed after its time-out: the player left when their game went silent.
+		return SilentSeconds > 1.0 ? FMath::Max(0.0, SecondsSinceEnemyHit - SilentSeconds) : SecondsSinceEnemyHit;
+	}
+
+	/**
+	 * A player who leaves (or loses the connection) within LastEnemyWindow of an enemy's hit gives that enemy the
+	 * kill; the leaver gets no death (same decisions, section 2). Not for a victim already counted, not after the
+	 * match, and not in a free-for-all, where nobody earns a step for another player's exit.
+	 */
+	static bool QuitGivesKill(bool bVictimDead, bool bMatchOver, bool bFreeForAll, double SecondsSinceEnemyHit)
+	{
+		return !bVictimDead && !bMatchOver && !bFreeForAll && SecondsSinceEnemyHit >= 0.0 && SecondsSinceEnemyHit <= LastEnemyWindow;
+	}
 
 	/** True when two known teams differ. */
 	static bool AreEnemies(int32 TeamA, int32 TeamB) { return TeamA >= 0 && TeamB >= 0 && TeamA != TeamB; }
@@ -120,14 +139,19 @@ private:
 	UFUNCTION()
 	void HandleDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser);
 
+	/** A player left. Their pawn is already gone after a lost connection: the hits are found by player state. */
+	void HandleLogout(AGameModeBase* Mode, AController* Exiting);
+
 	struct FVictimState
 	{
+		TWeakObjectPtr<ARixePlayerState> Player;
 		TWeakObjectPtr<ARixePlayerState> LastEnemy;
 		double LastEnemyTime = -1000.0;
 		bool bDead = false;
 	};
 	TMap<TWeakObjectPtr<APawn>, FVictimState> Victims;
 	FDelegateHandle SpawnHandle;
+	FDelegateHandle LogoutHandle;
 	FTimerHandle TeamTimer;
 	/** The elimination that ended the match on the score limit has been counted: nothing else counts. */
 	bool bDecidingDeathCounted = false;

@@ -52,6 +52,24 @@ bool FRixeScoreboardCreditTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardQuitTest, "RIXE.Scoreboard.Quit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeScoreboardQuitTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("clean quit: the real delay"), FRixeKillCredit::SecondsBeforeQuit(6.0, 0.1), 6.0);
+	TestEqual(TEXT("lost connection: counted up to the silence"), FRixeKillCredit::SecondsBeforeQuit(62.0, 60.0), 2.0);
+	TestEqual(TEXT("hit after the silence began"), FRixeKillCredit::SecondsBeforeQuit(10.0, 60.0), 0.0);
+	TestTrue(TEXT("leaving right after an enemy hit"), FRixeKillCredit::QuitGivesKill(false, false, false, 0.0));
+	TestTrue(TEXT("leaving at the end of the window"), FRixeKillCredit::QuitGivesKill(false, false, false, 5.0));
+	TestFalse(TEXT("leaving after the window"), FRixeKillCredit::QuitGivesKill(false, false, false, 5.1));
+	TestFalse(TEXT("never hit by an enemy"), FRixeKillCredit::QuitGivesKill(false, false, false, 1000.0));
+	TestFalse(TEXT("already dead: the kill is counted"), FRixeKillCredit::QuitGivesKill(true, false, false, 1.0));
+	TestFalse(TEXT("match over"), FRixeKillCredit::QuitGivesKill(false, true, false, 1.0));
+	TestFalse(TEXT("Gun Game: no credit for an exit"), FRixeKillCredit::QuitGivesKill(false, false, true, 1.0));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeScoreboardSortTest, "RIXE.Scoreboard.Sort",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 

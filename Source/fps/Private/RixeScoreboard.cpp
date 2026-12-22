@@ -12,7 +12,9 @@
 #include "EngineUtils.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Engine/NetConnection.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -121,11 +123,13 @@ void URixeScoreTracker::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		Watch(*It);
 	}
+	LogoutHandle = FGameModeEvents::OnGameModeLogoutEvent().AddUObject(this, &URixeScoreTracker::HandleLogout);
 	InWorld.GetTimerManager().SetTimer(TeamTimer, FTimerDelegate::CreateUObject(this, &URixeScoreTracker::RefreshTeams), 0.5f, true);
 }
 
 void URixeScoreTracker::Deinitialize()
 {
+	FGameModeEvents::OnGameModeLogoutEvent().Remove(LogoutHandle);
 	if (UWorld* World = GetWorld())
 	{
 		World->RemoveOnActorSpawnedHandler(SpawnHandle);
@@ -222,6 +226,7 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 	}
 	const bool bAttackerIsVictim = (!AttackerPawn && !AttackerPS) || AttackerPawn == Victim || (AttackerPS && AttackerPS == VictimPS);
 
+	State.Player = VictimPS;
 	const double Now = World->GetTimeSeconds();
 	if (!bAttackerIsVictim && AttackerPS && FRixeKillCredit::AreEnemies(VictimTeam, AttackerTeam))
 	{
@@ -267,6 +272,38 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 	UE_LOG(LogRixeScore, Log, TEXT("Death of %s (team %d) by %s (team %d): outcome %d."),
 		VictimPS ? *VictimPS->GetPlayerName() : *Victim->GetName(), VictimTeam,
 		AttackerPS ? *AttackerPS->GetPlayerName() : TEXT("-"), AttackerTeam, static_cast<int32>(Outcome));
+}
+
+void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
+{
+	const UWorld* World = GetWorld();
+	// The event is shared by every world of the process (PIE), and bots never quit: they are removed.
+	const ARixePlayerState* LeaverPS = Exiting && Exiting->IsA<APlayerController>() ? Exiting->GetPlayerState<ARixePlayerState>() : nullptr;
+	if (!World || !Mode || Mode->GetWorld() != World || !LeaverPS)
+	{
+		return;
+	}
+	const ARixeGameState* RGS = World->GetGameState<ARixeGameState>();
+	const bool bMatchOver = RGS && RGS->GetWinningTeam() != 0;
+	const bool bFreeForAll = RGS && RGS->bGunGame;
+	// Set while the engine closes a connection, and only then: the controller has already lost its own link to it.
+	const UNetConnection* Closing = UNetConnection::GNetConnectionBeingCleanedUp;
+	const double Silent = Closing ? FPlatformTime::Seconds() - Closing->LastReceiveRealtime : 0.0;
+	for (TPair<TWeakObjectPtr<APawn>, FVictimState>& Pair : Victims)
+	{
+		FVictimState& State = Pair.Value;
+		ARixePlayerState* Enemy = State.LastEnemy.Get();
+		const double SinceHit = FRixeKillCredit::SecondsBeforeQuit(World->GetTimeSeconds() - State.LastEnemyTime, Silent);
+		if (State.Player.Get() != LeaverPS || !Enemy || !FRixeKillCredit::QuitGivesKill(State.bDead, bMatchOver, bFreeForAll, SinceHit))
+		{
+			continue;
+		}
+		State.bDead = true;	// this pawn has given its kill
+		++Enemy->RixeKills;
+		UE_LOG(LogRixeScore, Log, TEXT("Quit of %s credited to %s (hit %.1f s before, silent for %.1f s)."), *LeaverPS->GetPlayerName(),
+			*Enemy->GetPlayerName(), SinceHit, Silent);
+		return;
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------
