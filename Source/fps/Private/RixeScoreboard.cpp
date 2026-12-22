@@ -513,7 +513,8 @@ TArray<ARixePlayerState*> URixeScoreTracker::AwardAssists(const FVictimState& St
 
 int32 URixeScoreTracker::MatchKeyOf(ARixePlayerState* Player)
 {
-	if (!Player || Player->IsABot())
+	// After a restart, a player still loading keeps its state of the match before, with the number of that match.
+	if (!Player || Player->IsABot() || Player->IsFromPreviousLevel())
 	{
 		return 0;
 	}
@@ -604,16 +605,20 @@ void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
 		FVictimState& State = Pair.Value;
 		ARixePlayerState* Enemy = State.LastEnemy.Get();
 		const double SinceHit = FRixeKillCredit::SecondsBeforeQuit(World->GetTimeSeconds() - State.LastEnemyTime, Silent);
-		if (State.Player.Get() != LeaverPS || !Enemy || !FRixeKillCredit::QuitGivesKill(State.bDead, bMatchOver, bFreeForAll, SinceHit))
+		if (State.Player.Get() != LeaverPS || !Enemy || !FRixeKillCredit::QuitGivesKill(State.bDead, bMatchOver, false, SinceHit))
 		{
 			continue;
+		}
+		Book.EndSeries(MatchKeyOf(LeaverPS));	// leaving under fire ends the series in every mode
+		if (!FRixeKillCredit::QuitGivesKill(State.bDead, bMatchOver, bFreeForAll, SinceHit))
+		{
+			return;	// Gun Game: nobody earns the elimination
 		}
 		State.bDead = true;	// this pawn has given its kill
 		++Enemy->RixeKills;
 		UE_LOG(LogRixeScore, Log, TEXT("Quit of %s credited to %s (hit %.1f s before, silent for %.1f s)."), *LeaverPS->GetPlayerName(),
 			*Enemy->GetPlayerName(), SinceHit, Silent);
 		CountForDistinctions(Enemy, Enemy->RixeTeam, LeaverPS, AwardAssists(State, Enemy, LeaverPS->RixeTeam, LeaverPS->GetPlayerName()));
-		Book.EndSeries(MatchKeyOf(LeaverPS));
 		// Last: the point may end the match, so neither State nor the map is used afterwards.
 		GiveTeamPointAgainst(Mode, Pair.Key.Get(true), LeaverPS->RixeTeam);
 		return;

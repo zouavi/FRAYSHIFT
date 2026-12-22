@@ -219,11 +219,11 @@ bool FRixeDistinctionsLinesTest::RunTest(const FString& Parameters)
 	if (TestEqual(TEXT("title, one line each, reminder"), Lines.Num(), 7))
 	{
 		TestEqual(TEXT("title"), Lines[0], FString(TEXT("DISTINCTIONS")));
-		TestEqual(TEXT("support, with its reason"), Lines[1], FString(TEXT("MEILLEUR SOUTIEN : A, 5 assistances")));
-		TestEqual(TEXT("series"), Lines[2], FString(TEXT("SANG-FROID : B, 6 éliminations sans mourir")));
+		TestEqual(TEXT("support, with its reason"), Lines[1], FString(TEXT("MEILLEUR SOUTIEN : A, 5 assistances retenues")));
+		TestEqual(TEXT("series"), Lines[2], FString(TEXT("SANG-FROID : B, 6 éliminations retenues sans mourir")));
 		TestEqual(TEXT("attack"), Lines[3], FString(TEXT("MEILLEURE ATTAQUE : C, 7 éliminations retenues")));
 		TestEqual(TEXT("different opponents"), Lines[4], FString(TEXT("ADVERSAIRES VARIÉS : D, 4 adversaires différents éliminés")));
-		TestEqual(TEXT("the team is named in words, not only by a colour"), Lines[5], FString(TEXT("ESPRIT D'ÉQUIPE : équipe bleue, 6 éliminations sur 11 faites à plusieurs")));
+		TestEqual(TEXT("the team is named in words, not only by a colour"), Lines[5], FString(TEXT("ESPRIT D'ÉQUIPE : équipe bleue, 6 éliminations faites à plusieurs sur 11 retenues")));
 		TestTrue(TEXT("computed by the host, no bonus"), Lines[6].Contains(TEXT("hôte")) && Lines[6].Contains(TEXT("sans bonus")));
 	}
 	TestTrue(TEXT("a new name on the end screen"), FRixeDistinctionRule::Rename(Given, TEXT("B"), TEXT("Zoe")) && Given[1].Player == TEXT("Zoe")

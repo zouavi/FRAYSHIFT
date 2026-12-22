@@ -102,8 +102,8 @@ class AssistsTest(unittest.TestCase):
 
 class DistinctionsTest(unittest.TestCase):
     board = "Scoreboard ({0}, red 9, blue 1): [R Alice K6 D0] assists 0 points 0 [B Bob K0 D1] assists 4 points 0\n"
-    lines = ("DISTINCTIONS | MEILLEUR SOUTIEN : Bob, 4 assistances | SANG-FROID : Alice, 6 éliminations sans mourir | "
-             "ESPRIT D'ÉQUIPE : équipe rouge, 4 éliminations sur 10 faites à plusieurs | Calculées par l'hôte")
+    lines = ("DISTINCTIONS | MEILLEUR SOUTIEN : Bob, 4 assistances retenues | SANG-FROID : Alice, 6 éliminations retenues sans mourir | "
+             "ESPRIT D'ÉQUIPE : équipe rouge, 4 éliminations faites à plusieurs sur 10 retenues | Calculées par l'hôte")
 
     def agree(self, given: list[str], host: str, clients: list[str]) -> bool:
         text = self.board.format("host") + "".join(f"Distinctions given: {g}\n" for g in given) + f"Distinctions (host): {host}\n"

@@ -52,7 +52,9 @@ private:
 
 /**
  * What the server counts during one match. Players are known by their match key (FRixeMatchKeys), so that a new name,
- * a reconnection or leaving and joining again does not start the caps again. Key 0 = a bot or nobody: never counted.
+ * a reconnection or leaving and joining again with the same private seat does not start the caps again. A guest who
+ * restarts the game or uses another code gets a new seat and cannot be recognised: accepted, a distinction gives no reward.
+ * Key 0 = a bot or nobody: never counted.
  */
 struct FPS_API FRixeDistinctionBook
 {
@@ -77,7 +79,7 @@ struct FPS_API FRixeDistinctionBook
 	void CountKill(int32 Killer, int32 KillerTeam, int32 Victim, TConstArrayView<int32> Helpers);
 	/** Any death, whatever the cause: it ends the series. */
 	void CountDeath(int32 Player);
-	/** The player left while an opponent earned the elimination: not a death, but the series is over. */
+	/** The player left just after being hit: not a death, but the series is over. */
 	void EndSeries(int32 Player);
 
 	TMap<int32, FPlayer> Players;

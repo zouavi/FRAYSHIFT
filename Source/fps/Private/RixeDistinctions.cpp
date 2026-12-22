@@ -179,10 +179,10 @@ TArray<FString> FRixeDistinctionRule::Lines(const TArray<FRixeDistinction>& Dist
 		switch (D.Kind)
 		{
 		case ERixeDistinction::Support:
-			Out.Add(FString::Printf(TEXT("MEILLEUR SOUTIEN : %s, %d assistances"), *D.Player, D.Value));
+			Out.Add(FString::Printf(TEXT("MEILLEUR SOUTIEN : %s, %d assistances retenues"), *D.Player, D.Value));
 			break;
 		case ERixeDistinction::CoolHead:
-			Out.Add(FString::Printf(TEXT("SANG-FROID : %s, %d éliminations sans mourir"), *D.Player, D.Value));
+			Out.Add(FString::Printf(TEXT("SANG-FROID : %s, %d éliminations retenues sans mourir"), *D.Player, D.Value));
 			break;
 		case ERixeDistinction::Attack:
 			Out.Add(FString::Printf(TEXT("MEILLEURE ATTAQUE : %s, %d éliminations retenues"), *D.Player, D.Value));
@@ -191,7 +191,7 @@ TArray<FString> FRixeDistinctionRule::Lines(const TArray<FRixeDistinction>& Dist
 			Out.Add(FString::Printf(TEXT("ADVERSAIRES VARIÉS : %s, %d adversaires différents éliminés"), *D.Player, D.Value));
 			break;
 		case ERixeDistinction::TeamSpirit:
-			Out.Add(FString::Printf(TEXT("ESPRIT D'ÉQUIPE : équipe %s, %d éliminations sur %d faites à plusieurs"),
+			Out.Add(FString::Printf(TEXT("ESPRIT D'ÉQUIPE : équipe %s, %d éliminations faites à plusieurs sur %d retenues"),
 				D.Team == 0 ? TEXT("rouge") : TEXT("bleue"), D.Value, D.Total));
 			break;
 		}
