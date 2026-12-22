@@ -8,7 +8,7 @@ starts from what the previous one saved. `rixe.test.fov` logs the saved value an
   2. 120 is set and saved as the menu does; 3. the next start still has 120, aiming narrows the view and releasing
      the button gives it back;
   4. a 21:9 and a 4:3 window show the same height as 16:9 (wider screens only see more at the sides);
-  5. 200 is brought back to 120 and 10 to 70: a saved value never leaves the range.
+  5. 200 is brought back to 120 and 10 to 70; at 70 aiming still narrows the view and releasing gives it back.
 
 The windows show briefly on the desktop: a hidden renderer (-nullrhi) has no real view to measure.
 
@@ -37,7 +37,7 @@ RUNS = [
     ("wide", WIDE, [READ, *AIM], 3),
     ("ultrawide", ULTRAWIDE, [READ], 1),
     ("square", SQUARE, [READ, "rixe.test.after 4 rixe.test.fov 200", "rixe.test.after 5 rixe.test.fov 10"], 3),
-    ("after_low", WIDE, [READ], 1),
+    ("after_low", WIDE, [READ, *AIM], 3),
 ]
 
 
@@ -68,6 +68,8 @@ def check(runs: dict[str, list[dict[str, float]]]) -> dict[str, bool]:
         "same_height_on_4_3": near(square[0]["height"], wide[0]["height"]),
         "wider_screen_sees_more_sideways": ultra[0]["sideways"] > wide[0]["sideways"] > square[0]["sideways"],
         "200_becomes_120": near(square[1]["value"], 120),
+        "aiming_narrows_at_70": last[1]["sideways"] < last[0]["sideways"] - 5,
+        "aiming_off_restores_at_70": near(last[2]["sideways"], last[0]["sideways"]),
         "10_becomes_70": near(square[2]["value"], 70) and near(last[0]["value"], 70) and near(last[0]["sideways"], 70),
     }
 

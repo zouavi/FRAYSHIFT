@@ -15,7 +15,7 @@ def view(value, aspect=16 / 9, sideways=None):
 def good():
     return {"new_player": [view(70), view(120)], "wide": [view(120), view(120, sideways=60), view(120)],
             "ultrawide": [view(120, 1260 / 540)], "square": [view(120, 4 / 3), view(120, 4 / 3), view(70, 4 / 3)],
-            "after_low": [view(70)]}
+            "after_low": [view(70), view(70, sideways=40), view(70)]}
 
 
 class FovRulesTest(unittest.TestCase):
@@ -36,6 +36,8 @@ class FovRulesTest(unittest.TestCase):
                 ("square", 0, view(120, 4 / 3, 100), "same_height_on_4_3"),
                 ("square", 1, view(200 - 21, 4 / 3), "200_becomes_120"),
                 ("after_low", 0, view(10), "10_becomes_70"),
+                ("after_low", 1, view(70, sideways=75), "aiming_narrows_at_70"),
+                ("after_low", 2, view(70, sideways=40), "aiming_off_restores_at_70"),
                 ("ultrawide", 0, view(120), "window_shapes")):
             runs = good()
             runs[run][index] = wrong
