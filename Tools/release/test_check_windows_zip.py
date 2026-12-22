@@ -93,6 +93,14 @@ class CliTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("missing Shipping executable", result.stderr)
 
+    def test_development_game_left_beside_the_shipping_one(self):
+        names = ["fps.exe", "fps/Binaries/Win64/fps-Win64-Shipping.exe",
+                 "fps/Binaries/Win64/fps.exe"]
+        self.assertEqual(self.run_zip(names).returncode, 0)
+        result = self.run_zip(names, shipping=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Development executable beside the Shipping one", result.stderr)
+
     def test_shipping_executable_must_share_launcher_wrapper(self):
         result = self.run_zip(["Windows/fps.exe",
                                "Other/fps/Binaries/Win64/fps-Win64-Shipping.exe"],
