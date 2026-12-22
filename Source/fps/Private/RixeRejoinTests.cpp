@@ -178,6 +178,21 @@ bool FRixeRejoinSeatTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeRejoinFrozenHostTest, "RIXE.Rejoin.FrozenHost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeRejoinFrozenHostTest::RunTest(const FString& Parameters)
+{
+	const double Lost = FRixeRejoinDesk::LostAfter;
+	TestFalse(TEXT("someone who quits is heard until the end"), FRixeRejoinDesk::IsDropOut(0.1, 0.5, 1000.0));
+	TestTrue(TEXT("a player who fell silent dropped out"), FRixeRejoinDesk::IsDropOut(Lost, 0.5, 1000.0));
+	TestFalse(TEXT("a slow frame is not a freeze"), FRixeRejoinDesk::IsDropOut(0.1, Lost - 1.0, 1000.0));
+	TestTrue(TEXT("farewell read in the first frame after a freeze of the host"), FRixeRejoinDesk::IsDropOut(0.0, 16.0, 1000.0));
+	TestTrue(TEXT("farewell read just after the freeze"), FRixeRejoinDesk::IsDropOut(0.0, 0.5, 1.0));
+	TestFalse(TEXT("quits long after a freeze"), FRixeRejoinDesk::IsDropOut(0.1, 0.5, Lost));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeRejoinPendingTest, "RIXE.Rejoin.PendingIsNotBack",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
