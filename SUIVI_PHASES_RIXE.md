@@ -3572,3 +3572,74 @@ Spec 22.3 asks for separate volumes for weapons, footsteps, explosions, interfac
 - An assist between three real players was not run in a packaged game; the rule is covered by automation tests.
 
 **Limits:** objectives, defence, support and healing give no points yet. No XP and no career counter changes. No sound for an assist.
+
+## 201. Phase 4 — Spawn traps (spec 35.1) (22 December 2026)
+
+Spec 35.1 asks that players do not appear again and again where enemies are waiting for them. Until now the choice of a start only looked at the present: enemies near or in sight, recent deaths nearby.
+
+**Change (C++, `URixeSpawnSelector`):** when enemies end two lives within 5 s of a spawn in the same zone (10 m) in 30 s, that zone is left aside: it ranks after every other hidden start, but before a start in an enemy's sight.
+- For the team concerned only; for everybody in Gun Game.
+- Falls, suicides and departures never count, so nobody can move the spawns on purpose without an enemy kill.
+- Nobody is moved after appearing and nobody is invulnerable.
+- The server log gives each early death, each trapped start avoided, and the totals by team and by start at the end of the match.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on `3a2d4e9f` (code of sections 201 to 205 together): fpsEditor and fps (game) builds OK, automation RIXE 90/90 (new: `RIXE.Spawn.Trap`, `RIXE.Save.Export`, `RIXE.Display.Attempt`, `RIXE.GraphicsPresets.InterfaceSize`), CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- Packaged Development build of the same commit (private test build), one host and one real client with bots, `match_rules_test.py --case standard`: PASSED. 21 spawns, 11 moved to a better start, none in an enemy's sight, 2 hit within 3 s, none killed within 5 s.
+
+**Limits:** the values (5 s, 10 m, 30 s, two lives) are provisional. No trapped zone appeared in the packaged match, so the avoidance itself is covered by the automation test only.
+
+## 202. Phase 4 — Readable export of the statistics (spec 65) (22 December 2026)
+
+Spec 65 asks for an export that a player can open in a spreadsheet or a script, beside the backup file that only the game reads.
+
+**Change (C++, `RixeStatsExport`, « Mes données »):** the player picks a folder and what to export (everything, team deathmatch, Gun Game), and gets one CSV and one JSON file with the same values.
+- Each value has its unit, its origin (counted on this PC, credited by the match host, calculated) and says if it is available. A value never recorded stays empty instead of showing zero.
+- The files say themselves what they do not hold: no detail by match, map, weapon or period, and no check by a central service.
+- Friends, the local identifier and other players are never in the files. Nothing is sent.
+- The files get a new name each time, and a failed write leaves no half file.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Automation test `RIXE.Save.Export` (in the 90/90 of section 201): content of both files, empty values, real zeros, Gun Game draws, quoting, and a write that fails.
+- Packaged build, screenshots of « Mes données » at 1280×720 and 960×600: the export row is shown and fits.
+
+**Limits:** the export was not started by a click in a packaged game, and the files were not opened in a spreadsheet program.
+
+## 203. Phase 4 — A new display must be confirmed (spec 30.8) (22 December 2026)
+
+Spec 30.8 asks that a wrong resolution or window mode never leaves the player in front of a black screen.
+
+**Change (C++, `FRixeDisplayChange`, graphics screen, section "Affichage"):** a new window mode or resolution is only tried. The screen asks "Garder cet affichage ?" for 15 s; without an answer the old display comes back.
+- The working display is written to disk before the attempt, so a game that stops in the middle of it starts with the old one.
+- The new display is saved only once the player keeps it. A save of another setting during the attempt keeps the old one.
+- The prototype row that saved a new window mode at once is hidden.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Packaged build `3a2d4e9f`, `Tools/display_test.py` (new): PASSED. The attempt is shown and not saved, no answer brings the old display back, a kept display is saved and is still there after a restart, borderless fills the screen, a game stopped during the attempt starts with the old display, and a normal start repairs nothing.
+- Portable tests of that tool (`test_display.py`): 5/5.
+- Portable check of the startup path (`test_estuaire.py`) adapted: the deferred and the direct start both put the display back first, then apply the settings. A packaged first start shows the default preset applied right after the engine is ready.
+
+**Limits:** Alt+Enter and F11 stay engine shortcuts and change the window without the question. The refresh rate cannot be chosen.
+
+## 204. Phase 4 — Size of the menus and of the HUD (spec 22.3 and 30.5) (22 December 2026)
+
+Spec 22.3 and 30.5 ask for a size of the interface and of its texts that the player chooses.
+
+**Change (C++, graphics screen):** "Taille des menus et du HUD", 80 to 120 % in steps of 10, applied at once and saved. A graphics preset never changes it, and "Annuler mes changements" brings the opened value back.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Automation test `RIXE.GraphicsPresets.InterfaceSize` (in the 90/90 of section 201): bounds, steps, saving and reading back.
+- Packaged build `3a2d4e9f`, screenshots looked at: HUD, menu, graphics screen and « Mes données » at 120 % in 1280×720 and 960×600, graphics screen at 80 % in 1280×720, menu at 120 % in 1920×1080. Everything stays inside the screen; at 80 % in 1280×720 the texts are small but legible.
+
+**Limits:** one size for the menus and the HUD together.
+
+## 205. Phase 5 — Bug report from the lobby (spec 69.1) (22 December 2026)
+
+Spec 69.1 wants the bug report within reach after a match. Players of a private game come back to the lobby after each match, and only the pause menu had the button.
+
+**Change (C++, `SRixeLobbyPanel`, `ARixeLobbyView`):** the lobby has a "Signaler un bug" button, which opens the same page as the pause menu, over the lobby. Nothing changes in what the report holds or in how it is prepared.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Packaged build `3a2d4e9f`, lobby host with `rixe.test.lobbybug` (new test command): the button is in the lobby and the bug report page opens over it (screenshots looked at).
+
+**Limits:** a text that is being written is lost when the match starts. The button that closes the page still reads "Retour aux amis".

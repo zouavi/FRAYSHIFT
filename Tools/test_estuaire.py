@@ -109,11 +109,16 @@ LogRixeGraphics: Display: engine: {0}""".format(fields)
         init = cpp.split("void URixeGraphicsSubsystem::Initialize(", 1)[1].split("\n}", 1)[0]
         # A game instance can be initialized before UGameEngine allows scalability changes.
         early = init.index("!GEngine->IsInitialized()")
-        deferred = init.index("GetOnPostEngineInit().AddUObject(this, &URixeGraphicsSubsystem::ApplyAndSave)")
+        deferred = init.index("GetOnPostEngineInit().AddWeakLambda(this, ")
         self.assertLess(init.index("State.Load(StatePath())"), early)
         self.assertLess(init.index("if (GIsEditor)"), early)
         self.assertLess(early, deferred)
-        self.assertLess(init.index("return;", deferred), init.index("ApplyAndSave();"))
+        # The deferred start and the direct one do the same: the working display first, then the settings.
+        later, direct = init[deferred:].split("return;", 1)
+        for start in (later, direct):
+            self.assertEqual(start.count("ApplyAndSave();"), 1)
+            self.assertLess(start.index("RestoreDisplay();"), start.index("ApplyAndSave();"))
+        self.assertNotIn("ApplyAndSave();", init[:deferred])
         shutdown = cpp.split("void URixeGraphicsSubsystem::Deinitialize()", 1)[1].split("\n}", 1)[0]
         self.assertIn("GetOnPostEngineInit().RemoveAll(this)", shutdown)
         apply = cpp.split("void URixeGraphicsSubsystem::ApplyAndSave()", 1)[1].split("\n}", 1)[0]
