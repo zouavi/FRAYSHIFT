@@ -30,7 +30,8 @@
 //                             saves it; then logs how far the arms, the camera and the hand moved during S s (default 2).
 //   rixe.test.colours [PRESET [ALLY ENEMY]]  with PRESET (0 official to 4 custom, ALLY and ENEMY hues in degrees), chooses the
 //                             team colours like the menu does and saves them; half a second later logs the choice and every
-//                             colour the characters, the overhead bars and the team labels of the HUD really have.
+//                             colour the characters, the overhead bars (shown, then hidden) and the team labels of the HUD
+//                             really have.
 //   rixe.test.tap KEY [S]    presses KEY once and lets it go S s later (default 0.1). Input.+key presses it again every frame.
 //   rixe.test.keys [ACTION KEY|default]  opens the menu on its keys tab; with ACTION, chooses KEY in the first box of that
 //                             action, or clicks its "Defaut" button; half a second later logs which actions share a key,
@@ -809,8 +810,8 @@ static void LogColours(UGameInstance& GI, URixeTeamColoursSubsystem& Choice)
 		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.colours: no team yet"));
 		return;
 	}
-	// 0 for the side of the player, 1 for the other one.
-	TArray<FLinearColor> Bodies[2], Bars[2];
+	// 0 for the side of the player, 1 for the other one. A bar that is not shown keeps the colour of its last use.
+	TArray<FLinearColor> Bodies[2], Bars[2], Hidden[2];
 	for (TActorIterator<ACharacter> It(W); It; ++It)
 	{
 		const FByteProperty* Field = RixeReflect::Find<FByteProperty>(*It, TEXT("Team Byte"));
@@ -838,7 +839,9 @@ static void LogColours(UGameInstance& GI, URixeTeamColoursSubsystem& Choice)
 				? Cast<UProgressBar>(Widget->WidgetTree->FindWidget(TEXT("Bar"))) : nullptr;
 			if (Bar)
 			{
-				Bars[Side].Add(Bar->GetFillColorAndOpacity());
+				const ESlateVisibility Shown = Widget->GetVisibility();
+				const bool bHidden = Shown == ESlateVisibility::Collapsed || Shown == ESlateVisibility::Hidden;
+				(bHidden ? Hidden : Bars)[Side].Add(Bar->GetFillColorAndOpacity());
 			}
 		}
 	}
@@ -860,10 +863,11 @@ static void LogColours(UGameInstance& GI, URixeTeamColoursSubsystem& Choice)
 	}
 	const ENetMode Mode = W->GetNetMode();
 	RixeColours::FPair Pair;
-	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.colours: %s, preset %d, active %d, team %d; ally bodies [%s] bars [%s]; enemy bodies [%s] bars [%s]; ")
-		TEXT("TxtTeam [%s] LblRed [%s] LblBlue [%s]"), Mode == NM_Client ? TEXT("client") : Mode == NM_Standalone ? TEXT("alone") : TEXT("host"),
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.colours: %s, preset %d, active %d, team %d; ally bodies [%s] bars [%s] hidden [%s]; ")
+		TEXT("enemy bodies [%s] bars [%s] hidden [%s]; TxtTeam [%s] LblRed [%s] LblBlue [%s]"), Mode == NM_Client ? TEXT("client") : Mode == NM_Standalone ? TEXT("alone") : TEXT("host"),
 		Choice.GetPrefs()->Preset, Choice.GetActivePair(Pair), PS->RixeTeam,
-		*ColourList(Bodies[0]), *ColourList(Bars[0]), *ColourList(Bodies[1]), *ColourList(Bars[1]),
+		*ColourList(Bodies[0]), *ColourList(Bars[0]), *ColourList(Hidden[0]),
+		*ColourList(Bodies[1]), *ColourList(Bars[1]), *ColourList(Hidden[1]),
 		*ColourList(Labels[0]), *ColourList(Labels[1]), *ColourList(Labels[2]));
 }
 
