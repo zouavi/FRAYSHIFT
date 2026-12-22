@@ -10,9 +10,14 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeSpawn, Log, All);
+
+// Columns of a CSV capture (issue 251). Place: all the work done here for a new pawn; Move: the teleports, part of Place;
+// SightTraces: number of line traces. The Blueprint respawn around it is in none of them. Compiled out in Shipping.
+CSV_DEFINE_CATEGORY(RixeSpawn, true);
 
 double FRixeSpawnRules::Score(const FRixeSpawnCandidate& C)
 {
@@ -169,8 +174,12 @@ FRixeSpawnCandidate URixeSpawnSelector::Evaluate(const APlayerStart* Start, cons
 			Walls.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
 			const FVector Eye = Other->GetPawnViewLocation();
 			Params.AddIgnoredActor(Pawn);
-			Result.bSeenByEnemy = !World->LineTraceTestByChannel(Eye, Place, ECC_Visibility, Params, Walls)
-				|| !World->LineTraceTestByChannel(Eye, Place + FVector(0.0, 0.0, 60.0), ECC_Visibility, Params, Walls);
+			const auto IsClear = [&](const FVector& Target)
+			{
+				CSV_CUSTOM_STAT(RixeSpawn, SightTraces, 1, ECsvCustomStatOp::Accumulate);
+				return !World->LineTraceTestByChannel(Eye, Target, ECC_Visibility, Params, Walls);
+			};
+			Result.bSeenByEnemy = IsClear(Place) || IsClear(Place + FVector(0.0, 0.0, 60.0));
 		}
 	}
 	if (const double* Used = LastUse.Find(Start))
@@ -200,6 +209,7 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	{
 		return;	// an older pawn changing hands, or not a match character
 	}
+	CSV_SCOPED_TIMING_STAT(RixeSpawn, Place);
 	TArray<APlayerStart*> Starts;
 	const APlayerStart* From = nullptr;
 	double FromDistance = 400.0;	// bots are created up to 255 cm away from their start
@@ -234,6 +244,7 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	int32 Used = Starts.IndexOfByKey(From);
 	for (const int32 Index : FRixeSpawnRules::Rank(Candidates))
 	{
+		CSV_SCOPED_TIMING_STAT(RixeSpawn, Move);
 		const APlayerStart* Start = Starts[Index];
 		if (Start == From || Pawn->TeleportTo(Start->GetActorLocation() + Offset, Start->GetActorRotation()))
 		{
