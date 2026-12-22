@@ -174,6 +174,7 @@ void URixeRejoinSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	LogoutHandle = FGameModeEvents::OnGameModeLogoutEvent().AddUObject(this, &URixeRejoinSubsystem::HandleLogout);
 	PreLoadHandle = FCoreUObjectDelegates::PreLoadMapWithContext.AddUObject(this, &URixeRejoinSubsystem::HandlePreLoadMap);
+	CheckedAt = FPlatformTime::Seconds();
 	// Not a game timer: those stand still while the world is paused, which the offline game after a loss can be.
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
 	{
@@ -231,7 +232,8 @@ void URixeRejoinSubsystem::HandleLogout(AGameModeBase* GameMode, AController* Ex
 	}
 	// The controller has already lost its connection here, but the seat still knows it. Someone who quits says so.
 	const UNetConnection* Connection = Codes->ConnectionOf(PS->RixeSeat);
-	if (!Connection || FPlatformTime::Seconds() - Connection->LastReceiveRealtime < FRixeRejoinDesk::LostAfter)
+	const double Now = FPlatformTime::Seconds();
+	if (!Connection || !FRixeRejoinDesk::IsDropOut(Now - Connection->LastReceiveRealtime, Now - CheckedAt, Now - FreezeEndedAt))
 	{
 		UE_LOG(LogRixeRejoin, Log, TEXT("Rejoin: %s left, no place kept."), *PS->GetPlayerName());
 		return;
@@ -247,7 +249,7 @@ void URixeRejoinSubsystem::HandleLogout(AGameModeBase* GameMode, AController* Ex
 	// Still loading after a restart: these counters are those of the match before.
 	Record.Match = PS->IsFromPreviousLevel() ? nullptr : World;
 	const int32 Grace = GetDefault<URixeRejoinSettings>()->GraceFor(GS->bGunGame);
-	if (Desk.Leave(PS->RixeSeat, Record, FPlatformTime::Seconds(), Grace))
+	if (Desk.Leave(PS->RixeSeat, Record, Now, Grace))
 	{
 		UE_LOG(LogRixeRejoin, Log, TEXT("Rejoin: %s dropped out (team %d, %d/%d), place kept for %d s."), *Record.Name, Record.Team, Record.Kills, Record.Deaths, Grace);
 		GS->MulticastRejoinNotice(Record.Name, Grace);
@@ -427,6 +429,12 @@ void URixeRejoinSubsystem::HandlePreLoadMap(const FWorldContext& Context, const 
 
 void URixeRejoinSubsystem::Tick()
 {
+	const double Now = FPlatformTime::Seconds();
+	if (Now - CheckedAt >= FRixeRejoinDesk::LostAfter)
+	{
+		FreezeEndedAt = Now;
+	}
+	CheckedAt = Now;
 	const FWorldContext* Context = Client.IsActive() ? GetGameInstance()->GetWorldContext() : nullptr;
 	const UWorld* World = Context ? Context->World() : nullptr;
 	if (!World)
