@@ -22,6 +22,11 @@ DEFINE_LOG_CATEGORY_STATIC(LogRixeRejoin, Log, All);
 
 // ------------------------------------------------------------------------------------------------ Host: places kept
 
+bool FRixeRejoinDesk::IsDropOut(double Silence, double SinceCheck, double SinceFreeze)
+{
+	return Silence >= LostAfter || SinceCheck >= LostAfter || SinceFreeze < LostAfter;
+}
+
 bool FRixeRejoinDesk::Leave(const FString& Seat, FRixeRejoinRecord Record, double Now, double Grace)
 {
 	if (Seat.IsEmpty() || Grace <= 0.0)
