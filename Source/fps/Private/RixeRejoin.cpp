@@ -14,7 +14,6 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
-#include "TimerManager.h"
 #include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeRejoin, Log, All);
@@ -173,19 +172,18 @@ void URixeRejoinSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	LogoutHandle = FGameModeEvents::OnGameModeLogoutEvent().AddUObject(this, &URixeRejoinSubsystem::HandleLogout);
-	if (UGameInstance* GI = GetGameInstance())
+	// Not a game timer: those stand still while the world is paused, which the offline game after a loss can be.
+	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
 	{
-		GI->GetTimerManager().SetTimer(TickHandle, FTimerDelegate::CreateUObject(this, &URixeRejoinSubsystem::Tick), 1.0f, true);
-	}
+		Tick();
+		return true;
+	}), 1.0f);
 }
 
 void URixeRejoinSubsystem::Deinitialize()
 {
 	FGameModeEvents::OnGameModeLogoutEvent().Remove(LogoutHandle);
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		GI->GetTimerManager().ClearTimer(TickHandle);
-	}
+	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	Super::Deinitialize();
 }
 
@@ -374,7 +372,7 @@ bool URixeRejoinSubsystem::HandleFailure(ENetworkFailure::Type Type, const FStri
 void URixeRejoinSubsystem::StayOnHomeMap() const
 {
 	// The engine asks for the reload during this call and does it on the next frame.
-	GetGameInstance()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
 	{
 		FWorldContext* Context = GetGameInstance()->GetWorldContext();
 		const UWorld* World = Context ? Context->World() : nullptr;
@@ -382,6 +380,7 @@ void URixeRejoinSubsystem::StayOnHomeMap() const
 		{
 			Context->TravelURL.Reset();
 		}
+		return false;
 	}));
 }
 

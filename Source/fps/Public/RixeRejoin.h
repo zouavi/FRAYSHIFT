@@ -2,8 +2,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Engine/EngineBaseTypes.h"
-#include "Engine/TimerHandle.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "UObject/WeakObjectPtr.h"
 #include "RixeRejoin.generated.h"
@@ -161,5 +161,5 @@ private:
 	bool bLeftMatch = false;	// player: the lost match is unloaded, so a client world means "back"
 	FString HomeMap;	// player: the offline map shown after the loss
 	FDelegateHandle LogoutHandle;
-	FTimerHandle TickHandle;
+	FTSTicker::FDelegateHandle TickHandle;
 };
