@@ -26,9 +26,9 @@ public:
 	static void TrimBullet(AActor* Bullet);
 
 	/**
-	 * Bullets do not stop each other. The nine pellets of a Shotgun shot start at one point, each 16 cm in radius, and a
-	 * bullet is spent by the first thing it touches: they used each other up at the muzzle and the Shotgun never hurt
-	 * anyone. Characters, walls and everything else stop a bullet as before.
+	 * Bullets do not stop each other. The nine pellets of a Shotgun shot start at one point and a bullet is spent by the
+	 * first thing it touches: they used each other up at the muzzle and the Shotgun hurt almost nobody. Characters,
+	 * walls and everything else stop a bullet as before. Called when a bullet appears and again when it has hit.
 	 */
 	static void LetBulletsCross(AActor* Bullet);
 
@@ -50,6 +50,13 @@ protected:
 
 private:
 	void Watch(AActor* Actor);
+
+	/**
+	 * A bullet that hits something movable stays for a moment, and its Blueprint gives it a physics profile that blocks
+	 * every channel again: at close range the first pellets stopped the next ones in front of the target.
+	 */
+	UFUNCTION()
+	void HandleBulletHit(AActor* SelfActor, AActor* OtherActor, FVector NormalImpulse, const FHitResult& Hit);
 
 	FDelegateHandle SpawnHandle;
 };

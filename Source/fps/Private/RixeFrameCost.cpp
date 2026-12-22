@@ -46,6 +46,8 @@ void URixeFrameCostSubsystem::Watch(AActor* Actor)
 		TrimBullet(Actor);
 		// This event comes before the bullet's first move: no pellet has touched another one yet.
 		LetBulletsCross(Actor);
+		// Sent after the Blueprint's own hit event, so after its change of collision profile.
+		Actor->OnActorHit.AddUniqueDynamic(this, &URixeFrameCostSubsystem::HandleBulletHit);
 	}
 	else if (IsWeaponClass(Actor->GetClass()))
 	{
@@ -55,6 +57,11 @@ void URixeFrameCostSubsystem::Watch(AActor* Actor)
 			TrimWeapon(Actor);
 		}));
 	}
+}
+
+void URixeFrameCostSubsystem::HandleBulletHit(AActor* SelfActor, AActor* /*OtherActor*/, FVector /*NormalImpulse*/, const FHitResult& /*Hit*/)
+{
+	LetBulletsCross(SelfActor);
 }
 
 bool URixeFrameCostSubsystem::IsWeaponClass(const UClass* Class)
