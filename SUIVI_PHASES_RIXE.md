@@ -3584,7 +3584,7 @@ Spec 35.1 asks that players do not appear again and again where enemies are wait
 - The server log gives each early death, each trapped start avoided, and the totals by team and by start at the end of the match.
 
 **Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
-- `Tools/verify.ps1` on `3a2d4e9f` (code of sections 201 to 205 together): fpsEditor and fps (game) builds OK, automation RIXE 90/90 (new: `RIXE.Spawn.Trap`, `RIXE.Save.Export`, `RIXE.Display.Attempt`, `RIXE.GraphicsPresets.InterfaceSize`), CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- `Tools/verify.ps1` on `3a2d4e9f` (code of sections 201 to 205 together): fpsEditor and fps (game) builds OK, automation RIXE 90/90 (new: `RIXE.Spawn.Trap`, `RIXE.Save.Export`, `RIXE.Display.Attempt`, `RIXE.GraphicsPresets.InterfaceSize`), CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load. Same results on `a876d51` (review fixes: "ready" taken off, page closed on a lost connection, button in the top bar).
 - Packaged Development build of the same commit (private test build), one host and one real client with bots, `match_rules_test.py --case standard`: PASSED. 21 spawns, 11 moved to a better start, none in an enemy's sight, 2 hit within 3 s, none killed within 5 s.
 
 **Limits:** the values (5 s, 10 m, 30 s, two lives) are provisional. No trapped zone appeared in the packaged match, so the avoidance itself is covered by the automation test only.
@@ -3625,21 +3625,21 @@ Spec 30.8 asks that a wrong resolution or window mode never leaves the player in
 
 Spec 22.3 and 30.5 ask for a size of the interface and of its texts that the player chooses.
 
-**Change (C++, graphics screen):** "Taille des menus et du HUD", 80 to 120 % in steps of 10, applied at once and saved. A graphics preset never changes it, and "Annuler mes changements" brings the opened value back.
+**Change (C++, graphics screen):** "Taille des menus et du HUD", 80 to 120 % in steps of 10, applied at once and saved. A graphics preset never changes it, and "Annuler mes changements" brings the opened value back. A line under it says that the lobby always fills the screen and does not follow this size.
 
 **Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
 - Automation test `RIXE.GraphicsPresets.InterfaceSize` (in the 90/90 of section 201): bounds, steps, saving and reading back.
 - Packaged build `3a2d4e9f`, screenshots looked at: HUD, menu, graphics screen and « Mes données » at 120 % in 1280×720 and 960×600, graphics screen at 80 % in 1280×720, menu at 120 % in 1920×1080. Everything stays inside the screen; at 80 % in 1280×720 the texts are small but legible.
 
-**Limits:** one size for the menus and the HUD together.
+**Limits:** one size for the menus and the HUD together; no effect in the lobby.
 
 ## 205. Phase 5 — Bug report from the lobby (spec 69.1) (22 December 2026)
 
 Spec 69.1 wants the bug report within reach after a match. Players of a private game come back to the lobby after each match, and only the pause menu had the button.
 
-**Change (C++, `SRixeLobbyPanel`, `ARixeLobbyView`):** the lobby has a "Signaler un bug" button, which opens the same page as the pause menu, over the lobby. Nothing changes in what the report holds or in how it is prepared.
+**Change (C++, `SRixeLobbyPanel`, `ARixeLobbyView`):** the lobby has a "Signaler un bug" button, which opens the same page as the pause menu, over the lobby. Opening it takes the player's "ready" off, so that the match does not start while they write, and a lost connection closes the page. Nothing changes in what the report holds or in how it is prepared.
 
 **Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
-- Packaged build `3a2d4e9f`, lobby host with `rixe.test.lobbybug` (new test command): the button is in the lobby and the bug report page opens over it (screenshots looked at).
+- Packaged build `3a2d4e9f`, lobby host with `rixe.test.lobbybug` (new test command): the button is in the lobby and the bug report page opens over it (screenshots looked at, before the button moved from the left column to the top bar).
 
-**Limits:** a text that is being written is lost when the match starts. The button that closes the page still reads "Retour aux amis".
+**Limits:** a text that is being written is lost when the connection to the host is lost. The new place of the button and the "ready" taken off were not looked at in a packaged game. The button that closes the page still reads "Retour aux amis".
