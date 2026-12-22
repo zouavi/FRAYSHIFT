@@ -63,6 +63,7 @@ def check(logs: dict[str, str], screen: str) -> dict[str, bool]:
         "every_measure_made": True,
         "starts_in_the_window": silent[0] == (START, silent[0][1], False),
         "attempt_is_shown": silent[2][0] == LARGER and silent[2][2],
+        "attempt_is_not_saved": silent[2][1] == START,
         "no_answer_brings_the_old_one_back": silent[3] == (START, START, False),
         "kept_is_saved": keep[2] == (KEPT, KEPT, False),
         "kept_after_a_restart": restart[0] == (KEPT, KEPT, False),

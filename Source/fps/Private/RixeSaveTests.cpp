@@ -510,6 +510,17 @@ bool FRixeStatsExportTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Gun Game keeps its own values"), Find(All, TEXT("gun_game"), TEXT("kills_per_death"))->Value.Get(-1.0), 2.5);
 	TestTrue(TEXT("no XP in Gun Game"), Find(All, TEXT("gun_game"), TEXT("xp")) == nullptr);
 
+	TestFalse(TEXT("Gun Game: draws never recorded"), Find(All, TEXT("gun_game"), TEXT("draws"))->Value.IsSet());
+
+	FSnapshot Known;
+	Known.Counters = { { TEXT("matches_played"), 10 }, { TEXT("losses"), 10 }, { TEXT("gungame_matches_played"), 3 }, { TEXT("gungame_draws"), 1 }, { TEXT("gungame_wins"), 2 } };
+	const TArray<FRow> KnownRows = Rows(Known);
+	TestTrue(TEXT("every match has a result: no win is a real zero"), Find(KnownRows, TEXT("team_deathmatch"), TEXT("wins"))->Value == TOptional<double>(0.0)
+		&& Find(KnownRows, TEXT("team_deathmatch"), TEXT("draws"))->Value == TOptional<double>(0.0)
+		&& Find(KnownRows, TEXT("team_deathmatch"), TEXT("win_rate"))->Value == TOptional<double>(0.0));
+	TestTrue(TEXT("Gun Game: draws and the missing zero"), Find(KnownRows, TEXT("gun_game"), TEXT("draws"))->Value == TOptional<double>(1.0)
+		&& Find(KnownRows, TEXT("gun_game"), TEXT("losses"))->Value == TOptional<double>(0.0));
+
 	const FString Csv = ToCsv(Snapshot);
 	TestTrue(TEXT("CSV: byte order mark, then the header"), Csv.StartsWith(TEXT("\uFEFFmode,field,value,unit,status,origin,definition\r\n"), ESearchCase::CaseSensitive));
 	TestTrue(TEXT("CSV: quotes and commas"), Csv.Contains(TEXT("export,game_version,\"1.0, \"\"essai\"\"\",")));

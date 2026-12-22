@@ -74,6 +74,8 @@ bool FRixeDisplayChange::Keep()
 	}
 	bWaiting = false;
 	Save(After);
+	// If the file cannot be deleted, the next start must put back the kept mode, not the old one.
+	FFileHelper::SaveStringToFile(After.ToString(), *Path);
 	Forget();
 	return true;
 }
@@ -108,7 +110,7 @@ bool FRixeDisplayChange::RestoreAfterStop()
 	{
 		Save(Working);
 	}
-	Forget();	// unreadable: nothing was saved during the attempt either, so the settings are still the old ones
+	Forget();	// unreadable: the settings keep what they hold, the old mode except for a stop right after the attempt began
 	return bRead;
 }
 

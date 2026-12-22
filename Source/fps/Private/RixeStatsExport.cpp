@@ -67,17 +67,24 @@ namespace
 			Out.Add({ Mode, Field, Value, Decimals, Unit, Origin, Definition });
 		};
 		const TOptional<double> Matches = Get(RixeCareerCounters::MatchesPlayed);
-		const TOptional<double> Wins = Get(RixeCareerCounters::Wins);
+		TOptional<double> Wins = Get(RixeCareerCounters::Wins);
+		TOptional<double> Losses = Get(RixeCareerCounters::Losses);
+		TOptional<double> Draws = Get(RixeCareerCounters::Draws);
+		if (Matches.IsSet() && Wins.Get(0.0) + Losses.Get(0.0) + Draws.Get(0.0) == Matches.GetValue())
+		{
+			// A counter is only written once it has counted something. Every match has a recorded result here,
+			// so a missing result is a real zero.
+			Wins = Wins.Get(0.0);
+			Losses = Losses.Get(0.0);
+			Draws = Draws.Get(0.0);
+		}
 		const TOptional<double> Kills = Get(RixeCareerCounters::Kills);
 		const TOptional<double> Deaths = Get(RixeCareerCounters::Deaths);
 
 		Add(RixeCareerCounters::MatchesPlayed, Matches, 0, TEXT("matches"), CountedHere, TEXT("Parties terminées pendant que le joueur y était."));
 		Add(RixeCareerCounters::Wins, Wins, 0, TEXT("matches"), CountedHere, TEXT("Parties gagnées."));
-		Add(RixeCareerCounters::Losses, Get(RixeCareerCounters::Losses), 0, TEXT("matches"), CountedHere, TEXT("Parties perdues."));
-		if (!bGunGame)
-		{
-			Add(RixeCareerCounters::Draws, Get(RixeCareerCounters::Draws), 0, TEXT("matches"), CountedHere, TEXT("Parties nulles."));
-		}
+		Add(RixeCareerCounters::Losses, Losses, 0, TEXT("matches"), CountedHere, TEXT("Parties perdues."));
+		Add(RixeCareerCounters::Draws, Draws, 0, TEXT("matches"), CountedHere, TEXT("Parties nulles."));
 		Add(RixeCareerCounters::Kills, Kills, 0, TEXT("kills"), FromHost, TEXT("Éliminations attribuées au joueur par l'hôte de la partie."));
 		Add(RixeCareerCounters::Deaths, Deaths, 0, TEXT("deaths"), CountedHere, TEXT("Morts du joueur."));
 		Add(TEXT("win_rate"), Ratio(Wins, Matches, 100.0), 1, TEXT("percent"), Calculated, TEXT("wins / matches_played x 100."));
@@ -210,6 +217,8 @@ bool Write(const FString& Folder, const FSnapshot& Snapshot, FString& OutNote)
 	}
 	if (!RixeSaveFile::WriteText(Path(TEXT(".csv")), ToCsv(Snapshot)) || !RixeSaveFile::WriteText(Path(TEXT(".json")), ToJson(Snapshot)))
 	{
+		// The name was free, so this is our own file: no half export is left behind.
+		IFileManager::Get().Delete(*Path(TEXT(".csv")), false, true, true);
 		OutNote = TEXT("Export impossible : le dossier est absent, plein ou protégé en écriture.");
 		return false;
 	}

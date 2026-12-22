@@ -829,7 +829,9 @@ void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 FRixeDisplayChange URixeGraphicsSubsystem::MakeDisplayChange()
 {
-	// Shown without going through the settings object: any save made during the attempt still writes the old mode.
+	// Shown without going through the settings object. In a window the engine still copies the new size there and
+	// confirms it (UGameEngine::OnViewportResized): the ticker of TryDisplay puts the old mode back, so that a save
+	// made during the attempt still writes the old one.
 	auto Show = [](const FRixeDisplayMode& Mode)
 	{
 		const UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
@@ -873,7 +875,7 @@ bool URixeGraphicsSubsystem::TryDisplay(const FRixeDisplayMode& Wanted)
 	}
 	UE_LOG(LogRixeGraphics, Log, TEXT("Display: trying %s, was %s"), *Wanted.ToString(), *Working.ToString());
 	// Core ticker: runs in real time, also while the game is paused by the menu.
-	DisplayTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+	DisplayTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Working](float)
 	{
 		if (Display.Tick(FPlatformTime::Seconds()))
 		{
@@ -881,8 +883,15 @@ bool URixeGraphicsSubsystem::TryDisplay(const FRixeDisplayMode& Wanted)
 			EndDisplayChange(TEXT("no answer, old display back"));
 			return false;
 		}
+		UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+		if (Settings && (Settings->GetScreenResolution() != Working.Size || Settings->GetFullscreenMode() != Working.Window))
+		{
+			Settings->SetScreenResolution(Working.Size);
+			Settings->SetFullscreenMode(Working.Window);
+			Settings->ConfirmVideoMode();	// only the values: the window keeps the mode being tried
+		}
 		return true;
-	}), 0.25f);
+	}));
 	RefreshPanel();
 	return true;
 }

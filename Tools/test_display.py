@@ -13,7 +13,7 @@ def line(screen, saved, waiting=0):
 def good():
     borderless, full = f"borderless {SCREEN}", f"fullscreen {SCREEN}"
     return {
-        "no_answer": [line(START, full), line(START, full, 1), line(LARGER, full, 1), line(START, START)],
+        "no_answer": [line(START, full), line(START, full, 1), line(LARGER, START, 1), line(START, START)],
         "keep": [line(START, START, 1), line(KEPT, KEPT), line(KEPT, KEPT)],
         "restart": [line(KEPT, KEPT), line(KEPT, KEPT, 1), line(borderless, KEPT, 1)],
         "after_stop": [RESTORED, line(KEPT, KEPT)],
@@ -33,6 +33,7 @@ class DisplayRulesTest(unittest.TestCase):
         for run, index, wrong, name in (
                 ("no_answer", 0, line(LARGER, START), "starts_in_the_window"),
                 ("no_answer", 2, line(START, START, 1), "attempt_is_shown"),
+                ("no_answer", 2, line(LARGER, LARGER, 1), "attempt_is_not_saved"),
                 ("no_answer", 3, line(LARGER, LARGER), "no_answer_brings_the_old_one_back"),
                 ("no_answer", 3, line(START, LARGER), "no_answer_brings_the_old_one_back"),
                 ("keep", 2, line(KEPT, START), "kept_is_saved"),
