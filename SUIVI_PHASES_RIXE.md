@@ -3778,3 +3778,23 @@ Order to follow: `verify.ps1`, `package_test_build.ps1`, `packaged_suite.py`.
 - The two others show what the suite is for. `capacity` failed three times out of three: a player refused because the match is full is not told so. This is a real defect, already on `main`, corrected in a separate pull request. `gungame` failed once and passed twice, so it is shown as unstable: in the failed run the third player was connected but had no team and no weapon. The cause is not known, because the next run had written over the logs; the suite keeps them since then.
 - `Tools/match_rules_test.py --case gungame --require-win --time-limit 2`: refused at once with the reason, exit code 2, no game started (command run by hand).
 - **Not verified:** `Tools/verify.ps1 -NoUBA` to its end (its first complete run was in progress when this was written; the result goes into the next section), the copy of the logs after a real failure (unit test only, added after this run), the refusal of a ZIP with two games on a real ZIP (unit test only), a second PC.
+
+## 213. Tools — The game ends its own performance capture, and the cost of each game-thread scope (issue 251, 22 December 2026)
+
+Three gaps of the measuring tool. The 12 runs of 16 December (section 170) had a cut last line, because the tool closed the window during the capture. They also ended with exit code 777003, so the tool could not tell a good run from a crash. And a capture gave the total time of the game thread, not where it goes.
+
+**Cause of exit code 777003 (corrects section 170, which blamed the crash monitor):** a defect of the engine at the end of the process, only after a CSV capture. The thread that writes the CSV is stopped by a global destructor, when the lock of the memory allocator no longer exists, and crashes there (access violation). Every file is already written and the log closed. A game that made no capture exits with code 0: players are not affected.
+
+**Change (tools only, nothing in the game):** the capture ended by the game and the scopes come from work done locally with Codex.
+- `Tools/perf_baseline.py` asks the game to stop the capture itself (`rixe.test.after N csvprofile stop` with `-ExitAfterCsvProfiling`). The game completes the CSV and exits. A run with another exit code than 0, without the end line in its log, or ended by force is refused.
+- It also sets `csv.ForceExit 1`, the engine's own option to end the process as soon as the CSV is complete, so the defect above is not reached and a real crash stays visible.
+- New option `--game-thread`: for every scope of the profiler, its average over the window and on the slowest 5 % of the frames, the most expensive first.
+- The last rows of a complete capture (header again, then the metadata) are read as such.
+- `docs/PHASE2_BENCHMARK.md` describes this.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Portable tool tests: 179 pass in 22 files, among them those of this tool and of the comparison script, with the last rows of a real complete capture and a run refused for each of the three reasons.
+- `Tools/perf_baseline.py --game-thread` on a packaged Development test build of `e047321`, Arena, 5 v 5 with bots, 1920x1080, 60 s: the game ended by itself with exit code 0 and the CSV is complete (5203 frames). The run before the change `csv.ForceExit 1`, on `796db7c`, had a complete CSV too and ended with 777003.
+- Where the game thread spends more on the slowest 5 % of the frames, average then slowest frames, in ms: animation 1.49 and 3.34, waiting for the end of the physics 1.44 and 2.52, ticking actors 1.12 and 2.03, character movement 0.89 and 1.54, timers 0.06 and 0.41. In the capture of `796db7c` the timer peaks of 3 to 6.5 ms fall on the frames where bots come back: this is the search for a spawn point, handled in draft pull request 393.
+- `Tools/verify.ps1 -NoUBA` (section 212, not yet run as a whole then) ran in full for the first time on `ac1b391`, a local test build that holds this tool: both builds, 104 of 104 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load. `Tools/package_test_build.ps1` then made the package in 350 s.
+- **Not verified:** frame times are not a new baseline, because the PC was in use during the capture on `e047321` (86.7 fps on average, 1 % low 38.1, against 86.8 and 60.7 on `796db7c`); the client side of the tool (`--client`) after this change; another PC.
