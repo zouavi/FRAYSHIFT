@@ -205,7 +205,7 @@ bool FRixeReducedMotionSavedTest::RunTest(const FString&)
 	FRixeGraphicsState S;
 	TestFalse(TEXT("normal at first start"), S.bReducedMotion);
 	S.bReducedMotion = true;
-	S.SelectPreset(ERixeGraphicsPreset::Competitive);
+	S.SelectPreset(ERixeGraphicsPreset::UltraPerformance);
 	TestTrue(TEXT("a preset leaves it alone"), S.bReducedMotion);
 	FString Json = S.ToJson();
 	FRixeGraphicsState L;
