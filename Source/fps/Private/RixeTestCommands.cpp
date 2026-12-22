@@ -28,6 +28,10 @@
 //                             whether the sprint is held for the player, whether the character sprints, and its speed.
 //   rixe.test.motion [0|1] [S]  with 0 or 1, chooses the normal or the reduced movement of the weapon like the menu does and
 //                             saves it; then logs how far the arms, the camera and the hand moved during S s (default 2).
+//   rixe.test.colours [PRESET [ALLY ENEMY]]  with PRESET (0 official to 4 custom, ALLY and ENEMY hues in degrees), chooses the
+//                             team colours like the menu does and saves them; half a second later logs the choice and every
+//                             colour the characters, the overhead bars (shown, then hidden) and the team labels of the HUD
+//                             really have.
 //   rixe.test.tap KEY [S]    presses KEY once and lets it go S s later (default 0.1). Input.+key presses it again every frame.
 //   rixe.test.keys [ACTION KEY|default]  opens the menu on its keys tab; with ACTION, chooses KEY in the first box of that
 //                             action, or clicks its "Defaut" button; half a second later logs which actions share a key,
@@ -65,6 +69,7 @@
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
 #include "RixeSprintToggle.h"
+#include "RixeTeamColours.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -73,8 +78,10 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/InputKeySelector.h"
 #include "Components/PanelWidget.h"
+#include "Components/ProgressBar.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/TextBlock.h"
+#include "Components/WidgetComponent.h"
 #include "Containers/Ticker.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameUserSettings.h"
@@ -91,6 +98,7 @@
 #include "GameFramework/PlayerState.h"
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "SceneView.h"
@@ -775,6 +783,127 @@ static void Motion(const TArray<FString>& Args, UWorld* World)
 	}));
 }
 
+/** Every different colour with how many times it was found, for example "0.05/0.22/0.95 x4"; "none" without any. */
+static FString ColourList(const TArray<FLinearColor>& Colours)
+{
+	TMap<FString, int32> Found;
+	for (const FLinearColor& C : Colours)
+	{
+		++Found.FindOrAdd(FString::Printf(TEXT("%.2f/%.2f/%.2f"), C.R, C.G, C.B));
+	}
+	Found.KeySort(TLess<FString>());
+	TArray<FString> Parts;
+	for (const TPair<FString, int32>& Colour : Found)
+	{
+		Parts.Add(FString::Printf(TEXT("%s x%d"), *Colour.Key, Colour.Value));
+	}
+	return Parts.IsEmpty() ? TEXT("none") : FString::Join(Parts, TEXT(", "));
+}
+
+static void LogColours(UGameInstance& GI, URixeTeamColoursSubsystem& Choice)
+{
+	UWorld* W = GI.GetWorld();
+	const APlayerController* PC = GI.GetFirstLocalPlayerController();
+	const ARixePlayerState* PS = PC ? PC->GetPlayerState<ARixePlayerState>() : nullptr;
+	if (!W || !PS || PS->RixeTeam < 0)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.colours: no team yet"));
+		return;
+	}
+	// 0 for the side of the player, 1 for the other one. A bar that is not shown keeps the colour of its last use.
+	TArray<FLinearColor> Bodies[2], Bars[2], Hidden[2];
+	for (TActorIterator<ACharacter> It(W); It; ++It)
+	{
+		const FByteProperty* Field = RixeReflect::Find<FByteProperty>(*It, TEXT("Team Byte"));
+		if (!Field)
+		{
+			continue;
+		}
+		const int32 Side = Field->GetPropertyValue_InContainer(*It) == PS->RixeTeam ? 0 : 1;
+		for (const UMeshComponent* Mesh : TInlineComponentArray<UMeshComponent*>(*It))
+		{
+			for (int32 i = 0; i < Mesh->GetNumMaterials(); ++i)
+			{
+				const UMaterialInstanceDynamic* Material = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
+				FLinearColor Tint;
+				if (Material && Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Paint Tint")), Tint))
+				{
+					Bodies[Side].Add(Tint);
+				}
+			}
+		}
+		for (const UWidgetComponent* Component : TInlineComponentArray<UWidgetComponent*>(*It))
+		{
+			const UUserWidget* Widget = Component->GetUserWidgetObject();
+			const UProgressBar* Bar = Widget && Widget->WidgetTree && Widget->GetClass()->GetName() == TEXT("WBP_RixeHealthBar_C")
+				? Cast<UProgressBar>(Widget->WidgetTree->FindWidget(TEXT("Bar"))) : nullptr;
+			if (Bar)
+			{
+				const ESlateVisibility Shown = Widget->GetVisibility();
+				const bool bHidden = Shown == ESlateVisibility::Collapsed || Shown == ESlateVisibility::Hidden;
+				(bHidden ? Hidden : Bars)[Side].Add(Bar->GetFillColorAndOpacity());
+			}
+		}
+	}
+	TArray<FLinearColor> Labels[3];
+	const FName Names[3] = { TEXT("TxtTeam"), TEXT("LblRed"), TEXT("LblBlue") };
+	for (TObjectIterator<UUserWidget> It; It; ++It)
+	{
+		if (It->GetClass()->GetName() != TEXT("WBP_RixeHUD_C") || It->GetWorld() != W || !It->WidgetTree)
+		{
+			continue;
+		}
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (const UTextBlock* Text = Cast<UTextBlock>(It->WidgetTree->FindWidget(Names[i])))
+			{
+				Labels[i].Add(Text->GetColorAndOpacity().GetSpecifiedColor());
+			}
+		}
+	}
+	const ENetMode Mode = W->GetNetMode();
+	RixeColours::FPair Pair;
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.colours: %s, preset %d, active %d, team %d; ally bodies [%s] bars [%s] hidden [%s]; ")
+		TEXT("enemy bodies [%s] bars [%s] hidden [%s]; TxtTeam [%s] LblRed [%s] LblBlue [%s]"), Mode == NM_Client ? TEXT("client") : Mode == NM_Standalone ? TEXT("alone") : TEXT("host"),
+		Choice.GetPrefs()->Preset, Choice.GetActivePair(Pair), PS->RixeTeam,
+		*ColourList(Bodies[0]), *ColourList(Bars[0]), *ColourList(Hidden[0]),
+		*ColourList(Bodies[1]), *ColourList(Bars[1]), *ColourList(Hidden[1]),
+		*ColourList(Labels[0]), *ColourList(Labels[1]), *ColourList(Labels[2]));
+}
+
+static void Colours(const TArray<FString>& Args, UWorld* World)
+{
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeTeamColoursSubsystem* Choice = GI ? GI->GetSubsystem<URixeTeamColoursSubsystem>() : nullptr;
+	if (!Choice)
+	{
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		// The same steps as the menu: the values of the choice, then its own save function.
+		URixeColourPrefs* Prefs = Choice->GetPrefs();
+		Prefs->Preset = static_cast<uint8>(FMath::Clamp(FCString::Atoi(*Args[0]), 0, 255));
+		if (Args.Num() > 2)
+		{
+			Prefs->AllyHue = FCString::Atof(*Args[1]);
+			Prefs->EnemyHue = FCString::Atof(*Args[2]);
+		}
+		Choice->SavePrefs();
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.colours: %s asked, save %s"), *FString::Join(Args, TEXT(" ")),
+			Choice->IsSaveFailed() ? TEXT("failed") : TEXT("done"));
+	}
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI = TWeakObjectPtr<UGameInstance>(GI),
+		WeakChoice = TWeakObjectPtr<URixeTeamColoursSubsystem>(Choice)](float)
+	{
+		if (WeakGI.IsValid() && WeakChoice.IsValid())
+		{
+			LogColours(*WeakGI, *WeakChoice);
+		}
+		return false;
+	}), 0.5f);
+}
+
 static void SendKey(APlayerController* PC, const FKey& Key, EInputEvent Event)
 {
 	if (PC)
@@ -841,6 +970,10 @@ static FAutoConsoleCommandWithWorldAndArgs DisplayCmd(TEXT("rixe.test.display"),
 static FAutoConsoleCommandWithWorldAndArgs FovCmd(TEXT("rixe.test.fov"),
 	TEXT("Test only: optionally set and save the field of view, then log the value and what the screen shows. Args: [DEGREES]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Fov));
+
+static FAutoConsoleCommandWithWorldAndArgs ColoursCmd(TEXT("rixe.test.colours"),
+	TEXT("rixe.test.colours [PRESET [ALLY ENEMY]]: chooses and saves the team colours, then logs the ones on screen. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Colours));
 
 static FAutoConsoleCommandWithWorldAndArgs TapCmd(TEXT("rixe.test.tap"),
 	TEXT("rixe.test.tap KEY [SECONDS]: presses a key once and lets it go. Test only."),
