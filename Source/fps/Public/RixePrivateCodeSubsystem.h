@@ -104,6 +104,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|PrivateCode")
 	FString GetLastMessage() const { return LastMessage; }
 
+	/** Player side: joins, hosts or gives up. Drops the explanation of the last connection problem, shown or still to show. */
+	void ForgetNote();
+
 	UPROPERTY(BlueprintAssignable, Category = "RIXE|PrivateCode")
 	FRixeCodeResult OnJoinResult;
 

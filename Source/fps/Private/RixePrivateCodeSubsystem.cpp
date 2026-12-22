@@ -377,6 +377,12 @@ void URixePrivateCodeSubsystem::DeliverPendingNote()
 	const UGameInstance* GI = GetGameInstance();
 	const UWorld* World = GI ? GI->GetWorld() : nullptr;
 	const double Age = FPlatformTime::Seconds() - PendingNoteSince;
+	// 4 s: a quick rejoin (match restart, immediate retry) shows nothing. Asked first: in the frame of the loss the
+	// world still counts as a client's, and the note would be dropped below as if the player were back in a match.
+	if (Age < 4.0)
+	{
+		return;
+	}
 	if (!World || Age > 120.0 || URixeRejoinSubsystem::ModeOf(World) != NM_Standalone)
 	{
 		if (World && URixeRejoinSubsystem::ModeOf(World) != NM_Standalone)
@@ -394,8 +400,7 @@ void URixePrivateCodeSubsystem::DeliverPendingNote()
 		}
 	}
 	URixeMenuButtonsSubsystem* Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>();
-	// 4 s: a quick rejoin (match restart, immediate retry) shows nothing.
-	if (Age < 4.0 || (Menu && Menu->IsHomeComing()))
+	if (Menu && Menu->IsHomeComing())
 	{
 		return;
 	}
@@ -404,6 +409,15 @@ void URixePrivateCodeSubsystem::DeliverPendingNote()
 	{
 		UE_LOG(LogRixeCode, Log, TEXT("Network error shown to the player: %s"), *PendingNote);
 		PendingNote.Reset();
+	}
+}
+
+void URixePrivateCodeSubsystem::ForgetNote()
+{
+	PendingNote.Reset();
+	if (URixeMenuButtonsSubsystem* Menu = GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeMenuButtonsSubsystem>() : nullptr)
+	{
+		Menu->ShowHomeNotice(FString());
 	}
 }
 

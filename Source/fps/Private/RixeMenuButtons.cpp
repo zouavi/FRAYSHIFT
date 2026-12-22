@@ -669,7 +669,7 @@ bool URixeMenuButtonsSubsystem::ShowHomeNotice(const FString& Text)
 	auto* Notice = Menu ? Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("HomeNotice"))) : nullptr;
 	if (!Notice) return false;
 	Notice->SetText(FText::FromString(Text));
-	Notice->GetParent()->SetVisibility(ESlateVisibility::HitTestInvisible);
+	Notice->GetParent()->SetVisibility(Text.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	return true;
 }
 

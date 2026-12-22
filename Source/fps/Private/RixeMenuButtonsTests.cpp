@@ -293,6 +293,8 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("last message shown"), Notice->GetText().ToString(), FString(Message));
 		TestTrue(TEXT("line visible"), Notice->GetParent()->GetVisibility() == ESlateVisibility::HitTestInvisible);
 	}
+	TestTrue(TEXT("no message any more"), Buttons->ShowHomeNotice(FString()));
+	TestTrue(TEXT("line hidden again"), Notice->GetParent()->GetVisibility() == ESlateVisibility::Collapsed);
 	auto* Pages = Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages")));
 	if (!TestNotNull(TEXT("menu page switcher"), Pages)) return false;
 	TestEqual(TEXT("one shared career page"), Pages->GetNumWidgets(), 7);

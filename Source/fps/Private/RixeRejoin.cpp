@@ -419,6 +419,11 @@ bool URixeRejoinSubsystem::StopRetrying(bool bCancel)
 		}
 	}
 	Client.Stop();
+	// The player moves on: the last connection problem no longer explains what is on the screen.
+	if (URixePrivateCodeSubsystem* Codes = GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>())
+	{
+		Codes->ForgetNote();
+	}
 	return bWasActive;
 }
 

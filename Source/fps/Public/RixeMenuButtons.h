@@ -42,7 +42,7 @@ public:
 	void OpenLobbyTab(FName Tab);
 	bool IsMenuVisible() const;
 
-	/** Shows a line above the start page, which covers the chat box. False when the menu is not that page. */
+	/** Shows a line above the start page, which covers the chat box; empty: hides it. False when the menu is not that page. */
 	bool ShowHomeNotice(const FString& Text);
 
 	/** True while the start page of the current map has still to open. */
