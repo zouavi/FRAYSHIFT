@@ -216,6 +216,7 @@ Switching voice back on needs a sender id that does not come from the PC, and an
   - Bots do not call it and keep `MaxWalkSpeed`.
 - **Connection codes (C++, spec section 79):** `URixePrivateCodeSubsystem`. Host `/code [minutes]`, `/code ip`, `/code menu`, `/code off`, `/code show`, `/code copy`; player `/join CODE` or the code in the main-menu join field. A `RIXE-` code carries the host's address: the player confirms before connecting. Internet play needs port forwarding or a virtual network.
 - **Player cap:** `[/Script/Engine.GameSession] MaxPlayers=12`; a 13th human is refused with "Server full"; bots use no seat. A Gun Game (`?GunGame`) takes 8 players, host included (`ARixeGameSession::InitOptions`).
+- **Coming back after a lost connection (C++, spec section 26, 22 Dec 2026):** `URixeRejoinSubsystem` (`Source/fps/Public/RixeRejoin.h`). Host: keeps the name, team and counters of a private-code guest who dropped out, by seat, in memory only, for `[/Script/fps.RixeRejoinSettings]` `GraceSeconds` / `GunGameGraceSeconds` (120 s). Player: goes back to the same host by itself every `RetrySeconds` (5 s); `/join stop` ends it. Position, health and weapons are not restored. Test: `Tools/net_rejoin_test.py`.
 - Chat routing: `WBP_RixeHUD.RixeChatCommand2` → `URixeSafetySubsystem` → `URixePrivateCodeSubsystem::HandleChatCommand` → moderation, then local profile.
 - **Server moderation:** `URixeModerationSubsystem`, see [docs/PLAYER_HOSTING.md](docs/PLAYER_HOSTING.md).
 
