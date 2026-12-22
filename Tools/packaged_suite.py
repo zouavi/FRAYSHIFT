@@ -23,7 +23,7 @@ SUITE = {
     "score": ["match_rules_test.py", "--case", "score", "--tag", "suite_score"],
     "time": ["match_rules_test.py", "--case", "time", "--tag", "suite_time"],
     "gungame": ["match_rules_test.py", "--case", "gungame", "--aim", "--require-win", "--ladder", "AR,Sniper,Pistol",
-                "--tag", "suite_gungame"],
+                "--time-limit", "600", "--timeout", "300", "--tag", "suite_gungame"],
     "respawn": ["respawn_weapon_test.py"],
     "recap": ["death_recap_test.py"],
     "sprint": ["sprint_test.py"],

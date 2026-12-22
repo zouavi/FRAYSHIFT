@@ -339,6 +339,8 @@ def main() -> int:
     ap.add_argument("--ladder", help="Gun Game: keep only these weapons of the ladder, in its order, for example "
                     "AR,Sniper,Pistol, so that three players among bots can reach the last one (default: all 8)")
     args = ap.parse_args()
+    if args.require_win and args.time_limit < 60:
+        ap.error("--require-win needs a match long enough to climb the ladder: add for example --time-limit 600 --timeout 300")
     if args.require_win and (args.case != "gungame" or not args.aim):
         ap.error("--require-win requires --case gungame --aim")
     if args.rename and args.case != "gungame":
