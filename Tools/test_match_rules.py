@@ -3,7 +3,8 @@ import contextlib
 import io
 import unittest
 
-from match_rules_test import assists_match, check_careers, check_spawns, last_board, last_weapon_win, live_rename, settled_places, shorter
+from match_rules_test import (assists_match, check_careers, check_spawns, distinctions_agree, last_board, last_weapon_win,
+                              live_rename, settled_places, shorter)
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -97,6 +98,34 @@ class AssistsTest(unittest.TestCase):
             self.assertFalse(assists_match(self.host.split("\n", 1)[1].format(" local", "", 260),
                                            self.client.format("", " local", 260)))
             self.assertFalse(assists_match("", ""))
+
+
+class DistinctionsTest(unittest.TestCase):
+    board = "Scoreboard ({0}, red 9, blue 1): [R Alice K6 D0] assists 0 points 0 [B Bob K0 D1] assists 4 points 0\n"
+    lines = ("DISTINCTIONS | MEILLEUR SOUTIEN : Bob, 4 assistances retenues | SANG-FROID : Alice, 6 éliminations retenues sans mourir | "
+             "ESPRIT D'ÉQUIPE : équipe rouge, 4 éliminations faites à plusieurs sur 10 retenues | Calculées par l'hôte")
+
+    def agree(self, given: list[str], host: str, clients: list[str]) -> bool:
+        text = self.board.format("host") + "".join(f"Distinctions given: {g}\n" for g in given) + f"Distinctions (host): {host}\n"
+        with contextlib.redirect_stdout(io.StringIO()):
+            return distinctions_agree(text + "ProcessServerTravel\nDistinctions given: other\n",
+                                      [f"Distinctions (client): none\nDistinctions (client): {c}\n----SeamlessTravel\n" for c in clients])
+
+    def test_same_lines_everywhere(self):
+        self.assertTrue(self.agree([self.lines], self.lines, [self.lines, self.lines]))
+        self.assertTrue(self.agree(["none"], "none", ["none"]))
+
+    def test_missing_twice_or_different(self):
+        self.assertFalse(self.agree([], "none", ["none"]))
+        self.assertFalse(self.agree(["none", "none"], "none", ["none"]))
+        self.assertFalse(self.agree([self.lines], self.lines, [self.lines, "none"]))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(distinctions_agree(self.board.format("host") + "Distinctions given: none\nDistinctions (host): none\n", [""]))
+
+    def test_one_player_named_twice_or_unknown(self):
+        for name in ("Bob", "BP_ShooterNPC_C_7"):
+            lines = self.lines.replace("Alice", name)
+            self.assertFalse(self.agree([lines], lines, [lines]))
 
 
 class CareerTest(unittest.TestCase):

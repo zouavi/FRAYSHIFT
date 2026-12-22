@@ -1,6 +1,7 @@
 // RIXE player state: scoreboard counters, team and cleaned player names.
 #include "RixePlayerState.h"
 #include "RixeGunGameDirector.h"
+#include "RixeMatchClock.h"
 #include "RixeModeration.h"
 #include "RixeRejoin.h"
 #include "Net/UnrealNetwork.h"
@@ -249,5 +250,11 @@ void ARixePlayerState::SetPlayerName(const FString& S)
 	if (URixeGunGameDirector* GunGame = !IsABot() && GetWorld() ? GetWorld()->GetSubsystem<URixeGunGameDirector>() : nullptr)
 	{
 		GunGame->HandleRename(Current, Name);
+	}
+	// Already chosen on the end screen: the line follows the name, like the table above it.
+	ARixeGameState* RGS = !IsABot() && GetWorld() ? GetWorld()->GetGameState<ARixeGameState>() : nullptr;
+	if (RGS && !Current.IsEmpty() && FRixeDistinctionRule::Rename(RGS->Distinctions, Current, Name))
+	{
+		RGS->ForceNetUpdate();
 	}
 }
