@@ -3692,3 +3692,21 @@ Spec 75.3 asks for a weaker head bob for players who feel sick. The camera never
 - Looked at in 1280x720 (100 %) and 960x540 (120 %, after scrolling): the row is readable.
 
 **Limits:** the 30 % kept for the draw and the reload is a provisional value.
+
+## 209. Phase 2 — The weapon is always in hand after a respawn on a client (22 December 2026)
+
+Seen on 22 December: on a remote client, after a death, the weapon, the arms and the ammunition bar were sometimes missing until the next life (2 runs out of 6, package `7510e74`). It was not checked whether earlier builds had it.
+
+**Cause:** the weapon can reach the client before the player it belongs to. Its owner is still unknown when the player's list of weapons arrives, so the "weapon activated" message is lost and nothing is shown.
+
+**Change (C++, `ARixeCharacter::PostNetReceive`):** before the received values are announced, every held weapon that has no owner yet gets this player as its owner. Only on the client, for display; the server decides as before.
+
+**Tests added:** `RIXE.Weapon.ArrivesBeforePawn`; `rixe.test.report` now has one `Hands:` line per player; `Tools/respawn_weapon_test.py`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Commit `bd788a7c`: editor build and game build succeeded, 97 automation tests out of 97, `CompileAllBlueprints` with 0 errors and 0 warnings. The next commit only changes the verdict of the test tool.
+- Packaged build `bd788a7c`, `Tools/respawn_weapon_test.py` (one host, two clients) passed: 11 lives of the client and 1 of the others; 15 weapons arrived before their player, so the fault did happen, and every one was in hand and visible.
+- Packaged build `bd788a7c`, 8 pictures of the client before and after its respawn: `Hands:` says weapon owned, weapon, arms and body shown; the last picture was looked at and has the weapon and the ammunition bar.
+- Packaged build `bd788a7c`, `Tools/sprint_test.py`: failed once, then passed 3 times out of 3. In the failed run the player stood still (speed 0) at each of the first five readings, which ends a sprint; why it did not walk is not known. This test has no remote client, so it does not run the changed code.
+
+**Limits:** one PC, local connection. Not checked between two PCs or over the Internet, nor whether builds before `7510e74` had the fault.
