@@ -62,8 +62,10 @@ def came_back(host: str, client: str) -> bool:
     lost, returned = client.find(LOST), RETURNED.search(client)
     if lost < 0 or not returned or returned.start() < lost or int(returned.group(1)) < 1:
         return False
-    # The scoreboards of both sides show the player with at least the kept score.
-    for log, side in ((host[back.end():], "host"), (client[returned.end():], "client")):
+    # The scoreboards of both sides show the player with at least the kept score. The client's boards end with that stay:
+    # once the connection is lost again it logs empty ones.
+    stay = client[returned.end():].split(LOST)[0]
+    for log, side in ((host[back.end():], "host"), (stay, "client")):
         board = last_board(log, side)
         rows = [r for r in board[2] if r[1] == name] if board else []
         if len(rows) != 1 or int(rows[0][2]) < int(kills) or int(rows[0][3]) < int(deaths):

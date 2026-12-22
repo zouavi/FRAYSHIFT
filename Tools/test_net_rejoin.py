@@ -23,6 +23,11 @@ class RejoinVerdicts(unittest.TestCase):
         self.assertTrue(self.verdict())
         self.assertTrue(self.verdict(host_board=board("host", 2, 6)))
 
+    def test_boards_after_the_stay_are_ignored(self):
+        empty = "Scoreboard (client, red 0, blue 0):\n"
+        self.assertTrue(self.verdict(client=LOST + RETURN + board("client") + LOST + empty))
+        self.assertFalse(self.verdict(client=LOST + RETURN + LOST + board("client")))
+
     def test_something_lost(self):
         self.assertFalse(self.verdict(back=BACK.replace("Drop1", "Joueur-1")))
         self.assertFalse(self.verdict(back=BACK.replace("team 1 kept", "team balanced")))
