@@ -1,7 +1,9 @@
 """First-match evidence for Gun Game renames and last-weapon wins."""
+import contextlib
+import io
 import unittest
 
-from match_rules_test import check_spawns, last_board, last_weapon_win, live_rename, settled_places
+from match_rules_test import check_careers, check_spawns, last_board, last_weapon_win, live_rename, settled_places
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -56,6 +58,36 @@ class LastBoardTest(unittest.TestCase):
     def test_an_empty_board_during_a_match_still_counts(self):
         empty = "Scoreboard (client, red 17, blue 21):\n"
         self.assertEqual(last_board(self.board + empty, "client"), (17, 21, []))
+
+
+class CareerTest(unittest.TestCase):
+    # First match: A kills B and a bot, a bot kills B. Second match: B falls just after A hit them, then B kills A.
+    HOST = ("LogRixeScore: Death of B (team 3) by A (team 2): outcome 0.\n"
+            "LogRixeScore: Death of BP_ShooterNPC_C_7 (team 1) by A (team 2): outcome 0.\n"
+            "LogRixeScore: Death of B (team 3) by - (team 1): outcome 0.\nGun Game over: A wins.\n"
+            "ProcessServerTravel\nLogRixeScore: Death of B (team 3) by - (team -1): outcome 1.\n"
+            "LogRixeScore: Death of A (team 2) by B (team 3): outcome 0.\n")
+    WINNER = {"gungame_matches_played": 1, "gungame_wins": 1, "gungame_kills": 2}
+    LOSER = {"gungame_matches_played": 1, "gungame_losses": 1, "gungame_deaths": 1}
+
+    def result(self, *careers: dict) -> list[str]:
+        checks: dict[str, bool] = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            check_careers(list(careers), self.HOST, checks)
+        return [name for name, ok in checks.items() if not ok]
+
+    def test_own_counters(self):
+        self.assertEqual(self.result(self.WINNER, self.LOSER), [])
+        self.assertEqual(self.result(self.WINNER, {**self.LOSER, "gungame_kills": 1}), [])  # kill of the next match
+
+    def test_career_or_xp_changed(self):
+        self.assertEqual(self.result({**self.WINNER, "xp": 10}, self.LOSER), ["career_and_xp_untouched"])
+
+    def test_match_kill_or_winner_missing(self):
+        self.assertIn("gun_game_match_counted", self.result(self.WINNER, {}))
+        for wrong in (1, 5):  # the bot missing, more than the whole log
+            self.assertEqual(self.result({**self.WINNER, "gungame_kills": wrong}, self.LOSER), ["gun_game_kills_counted"])
+        self.assertEqual(self.result(self.WINNER, {"gungame_matches_played": 1, "gungame_wins": 1}), ["one_winner_counted"])
 
 
 class SpawnTest(unittest.TestCase):

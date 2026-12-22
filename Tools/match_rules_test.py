@@ -18,7 +18,8 @@ Launches a command-line listen host (with bots) and a loopback client, from a pa
                     A second client joins: all three players must be in a team of their own and on every
                     scoreboard, with the first weapon of the ladder and nothing else. With --aim they also shoot
                     (see --help): every kill must be made with the weapon of the killer's step, and each client must
-                    hold every weapon the host gave it.
+                    hold every weapon the host gave it. Each player starts with an empty user directory: the match
+                    must be counted in the Gun Game counters of Career.txt, and career, kills and XP stay untouched.
 
 Every case also reads the server's spawn log: the match characters must have been placed by the adaptive choice, and
 an idle remote player must stand on, and look along, a start the server chose. The share of spawns hit within 3 s is
@@ -37,8 +38,11 @@ import argparse
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
+
+from packaged_kill_xp_test import career
 
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
 BAD = re.compile(r"NetworkFailure|TravelFailure|Connection TIMED OUT|Blueprint Runtime Error|Accessed None|"
@@ -47,6 +51,8 @@ RULES = re.compile(r"Match rules: first team to (\d+), time limit (\d+) s\.")
 GUN_RULES = re.compile(r"Match rules: Gun Game \(free-for-all, no team score limit\), time limit (\d+) s\.")
 GUN_ON = re.compile(r"Gun Game on: (\d+) steps\.")
 GUN_TEAM = re.compile(r"Gun Game team: (.+) (\d+) -> (\d+)\.")
+# A death the score gives to a player: by an enemy player (a bot is "-"), or outcome 1, the last enemy who hit the victim.
+CREDITED = re.compile(r"LogRixeScore: Death of .+ \(team -?\d+\) by (?:(?!- \().+ \(team -?\d+\): outcome 0|.+ \(team -?\d+\): outcome 1)\.")
 GUN_DEATH = re.compile(r"Gun Game death: (.+) by (.+) with (\S+), counted 1; killer step (\d+),")
 GUN_WEAPON = re.compile(r"Gun Game weapon: (.+) step (\d+), \[(.*)\] -> (\S+)\.")
 HOLDS = re.compile(r"rixe\.test\.aim: holds (\S+)")
@@ -150,6 +156,26 @@ def live_rename(host: str, client: str) -> bool:
     names = LOCAL_ROW.findall(client.split("----SeamlessTravel")[0])
     return (len(changes) == 1 and changes[0][1] > 0 and changes[0][0] != "Nova1"
             and changes[0][0] in names[:-1] and names[-1] == "Nova1")
+
+
+def check_careers(careers: list[dict[str, int]], host: str, checks: dict[str, bool]) -> None:
+    """Gun Game has its own counters: the first match is in them for everyone, and career, kills and XP stay empty."""
+    print(f"  careers {careers}")
+    own = [{k[len("gungame_"):]: v for k, v in c.items() if k.startswith("gungame_")} for c in careers]
+    checks["career_and_xp_untouched"] = not any(v for c in careers for k, v in c.items()
+                                                if k in ("matches_played", "wins", "losses", "draws", "kills", "deaths", "xp"))
+    checks["gun_game_match_counted"] = bool(own) and all(
+        c.get("matches_played", 0) >= 1
+        and c["matches_played"] == sum(c.get(k, 0) for k in ("wins", "losses", "draws")) for c in own)
+    first, *_ = host.split("ProcessServerTravel")
+    if (over := GUN_OVER.search(first)) and over.group(1).endswith(" wins") and all(c.get("matches_played") == 1 for c in own):
+        checks["one_winner_counted"] = sorted(c.get("wins", 0) for c in own) == [0] * (len(own) - 1) + [1]
+    # The next match may already have kills: at least those of the first one, at most all.
+    kills = [len(CREDITED.findall(part)) for part in (first, host)]
+    counted = sum(c.get("kills", 0) for c in own)
+    checks["gun_game_kills_counted"] = kills[0] <= counted <= kills[1]
+    if not checks["gun_game_kills_counted"]:
+        print(f"  kills counted {counted}, on the server {kills[0]} in the first match and {kills[1]} in all")
 
 
 def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: dict[str, bool]) -> None:
@@ -304,6 +330,15 @@ def main() -> int:
     if gun_game:
         host_args.append(LOG_EVERY)
     client2_args = [a.replace(client_log.name, client2_log.name) for a in client_args]
+    users: list[Path] = []
+    if gun_game:
+        # An empty career each, instead of the one the processes of one build share.
+        root = Path(tempfile.mkdtemp(prefix="rixe-gungame-"))
+        users = [root / role for role in ("host", "client1", "client2")]
+        for user, options, log in zip(users, (host_args, client_args, client2_args), (host_log, client_log, client2_log)):
+            user.mkdir()
+            options[options.index(f"-log={log.name}")] = f"-abslog={log}"
+            options.append(f"-UserDir={user}")
     commands = []
     if not args.aim:
         commands.append("rixe.test.report 1")
@@ -369,6 +404,7 @@ def main() -> int:
         # One ladder per match: the mode must survive the restart, and no match may fall back to team rules.
         checks["gun_game_every_match"] = GUN_ON.findall(h)[:2] == ["8", "8"] and not RULES.search(h)
         check_free_for_all(h, [c, c2], args.aim, checks)
+        check_careers([career(user) for user in users], h, checks)
         if args.require_win:
             checks["last_weapon_win"] = last_weapon_win(h, ladder())
         checks["client2_followed_restart"] = "----SeamlessTravel finished" in c2
