@@ -3,14 +3,18 @@
 
 A listen host opens a private game (rixe.test.connecthost, 127.0.0.1) and two clients join with its code:
 
-  * "drop": its process is frozen for longer than the host's time-out, then resumed. The host keeps the place,
-    the client notices the loss, retries by itself and must get the same name, team and score back;
+  * "drop": it shoots until it has a kill or a death (rixe.test.aim), then its process is frozen for longer than the
+    host's time-out, then resumed. The host keeps the place, the client notices the loss, retries by itself and must
+    get the same name, team and score back;
   * "kick": the host kicks it. It must not retry and no place may be kept;
   * at the end the host is closed: the first client retries, then gives up by itself when the time is over.
 
 The time-outs and the retry time are shortened on the command line (Development builds only). One PC and the
 loopback address: this proves neither a second machine nor Internet. The logs can contain travel options, so keep
 them local. Only the test's own copies of rixe_code.txt are removed.
+
+The build must be made with -ubtargs="-ProjectDefine:RIXE_TEST_AIM=1": bots leave an idle player alone, so without
+it the score stays at 0/0 and nothing would be proven. Never publish such a build.
 
 Example:
   python Tools/net_rejoin_test.py --build D:/RIXE_Builds/dev-<sha>/Windows
@@ -132,7 +136,7 @@ def main() -> int:
         step("the host never created its code", lambda: "Connection code created" in text(paths["host"])
              and codes["host"].is_file(), "host")
         invitation = codes["host"].read_bytes()
-        start("drop", f'{MAP} -ExecCmds="rixe.test.rename 1 Drop,rixe.test.connectjoin 4"', invitation)
+        start("drop", f'{MAP} -ExecCmds="rixe.test.rename 1 Drop,rixe.test.connectjoin 4,rixe.test.aim"', invitation)
         name = "Drop1"
         step("the first client never joined", lambda: players() == 2, "host", "drop")
         step("the first client never scored nor died", client_score, "host", "drop")
