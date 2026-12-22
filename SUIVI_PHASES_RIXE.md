@@ -3440,3 +3440,26 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 **Limits:** the list covers the usual look-alike letters, not every sign of Unicode.
 
 **Not verified:** a second real client with such a name (unit test only).
+
+## 191. Phase 5 — Coming back after a lost connection (spec 26) (22 December 2026)
+
+**Change:**
+- When a player who joined by private code loses the connection, the host keeps the name, team, kills and deaths for a grace period. The place counts as taken for newcomers, and the chat tells the players.
+- The player's game tries to come back by itself from the menu. `/join stop` ends the attempts, the one under way included. Joining another game ends them too.
+- Back in the same match, the player gets the score back, and the old team when that does not widen the gap between the teams.
+- Only a real loss keeps a place: the host must have heard nothing for 5 s. A player who quits, or who was kicked or banned, keeps none.
+- One network address keeps two places at most. The host can kick or ban a player who is away; a moderator cannot. Revoking the code gives up all the places.
+- A connection that comes back and drops again within 30 s keeps its first time limit.
+
+**Evidence (code `4cb63a3`, Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `fpsEditor` and `fps` builds succeeded; RIXE automation tests 80/80; `CompileAllBlueprints` 0 errors, 0 warnings.
+- `Tools/net_rejoin_test.py` **PASSED** on a private packaged Development build of `39c9706`, which holds this code plus the loading, field-of-view and Gun Game test changes that follow: loopback clients, client process frozen past the time limit. The player came back after 17 s with the same team and score (3/0), then a second time (7/0); a kick was final; the player whose place was refused gave up alone; a player who opened another map during an attempt kept hosting without a crash.
+- Earlier packaged runs failed and led to fixes. In the game: a game still connecting was taken for a joined one, so the attempts never ended; opening another map during an attempt could crash. In the test: it read the scoreboard of a renamed player, or the empty one shown after the host had closed, and its kick check was too strict.
+
+**Limits:**
+- A game joined by address has no seat, so no place is kept. A game that was closed and started again has lost its seat.
+- No bot takes the place after the grace period.
+- A player whose game sends its goodbye after a long cut is still counted as lost. A third absent player behind one address keeps no place.
+- RIXE writes neither the address nor the seat to its log, but the engine's own network lines hold the whole login address, code included: raw logs stay private.
+
+**Not verified:** a real cut of the network (the test freezes the client's process); two machines or the Internet.

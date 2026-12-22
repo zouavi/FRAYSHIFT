@@ -1,5 +1,7 @@
 #include "RixeMenuButtons.h"
 #include "RixeLobby.h"
+#include "RixeRejoin.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -151,7 +153,7 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			{
 				LastWorld = World;
 				bPausedHome = false;
-				if (World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("RixeHome")))
+				if (URixeRejoinSubsystem::ModeOf(World) == NM_Standalone && World->URL.HasOption(TEXT("RixeHome")))
 				{
 					RixeMenuButtons::OpenHome(*GetGameInstance(), LobbyMenu);
 					// The start screen uses the arena as its backdrop. Keep bots and the match clock idle.
@@ -361,7 +363,7 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	}
 	// The Blueprint's QuitGame action is only appropriate outside a network match.
 	const UWorld* MenuWorld = Menu->GetWorld();
-	if (MenuWorld && MenuWorld->GetNetMode() != NM_Standalone)
+	if (MenuWorld && URixeRejoinSubsystem::ModeOf(MenuWorld) != NM_Standalone)
 	{
 		UButton* Quit = Cast<UButton>(Tree.FindWidget(TEXT("BtnQuit")));
 		UTextBlock* Caption = Cast<UTextBlock>(Tree.FindWidget(TEXT("BtnQuit_Txt")));
@@ -372,7 +374,7 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			Caption->SetText(LOCTEXT("LeaveMatch", "QUITTER LA PARTIE"));
 		}
 	}
-	const bool bHome = MenuWorld && MenuWorld->GetNetMode() == NM_Standalone && MenuWorld->URL.HasOption(TEXT("RixeHome"));
+	const bool bHome = MenuWorld && URixeRejoinSubsystem::ModeOf(MenuWorld) == NM_Standalone && MenuWorld->URL.HasOption(TEXT("RixeHome"));
 	const bool bInLobby = MenuWorld && MenuWorld->GetGameState<ARixeLobbyState>();
 	if (bHome)
 	{
@@ -668,8 +670,11 @@ void URixeMenuButtonsSubsystem::ChooseDepot()
 
 void URixeMenuButtonsSubsystem::CreateLobby()
 {
-	const UWorld* World = GetGameInstance()->GetWorld();
-	if (!World || World->GetNetMode() != NM_Standalone || !World->URL.HasOption(TEXT("RixeHome"))) return;
+	UWorld* World = GetGameInstance()->GetWorld();
+	if (!World || URixeRejoinSubsystem::ModeOf(World) != NM_Standalone || !World->URL.HasOption(TEXT("RixeHome"))) return;
+	// A connection still being tried would later close this lobby or pull the host out of it.
+	if (URixeRejoinSubsystem* Rejoin = GetGameInstance()->GetSubsystem<URixeRejoinSubsystem>()) Rejoin->StopRetrying(true);
+	GEngine->CancelPending(World);
 	UGameplayStatics::OpenLevel(GetGameInstance(), FName(*GetHostUrl()), true,
 		TEXT("listen?game=/Script/fps.RixeLobbyMode"));
 }
@@ -935,12 +940,13 @@ void URixeMenuButtonsSubsystem::UpdateLobby()
 		for (const APlayerState* PS : GS->PlayerArray)
 			if (IsValid(PS) && !PS->IsABot()) Players.Add(PS->GetPlayerName().Left(15));
 	}
-	const bool bHome = World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"));
+	const ENetMode NetMode = URixeRejoinSubsystem::ModeOf(World);
+	const bool bHome = NetMode == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"));
 	const FString Map = bHome ? GetHostMap() : World->GetMapName();
 	const TCHAR* Place = Map.EndsWith(TEXT("Lvl_RixeDepot")) ? TEXT("DÉPÔT") :
 		Map.EndsWith(TEXT("Lvl_RixeRange")) ? TEXT("STAND DE TIR") : TEXT("ARÈNE");
-	const TCHAR* Mode = World->GetNetMode()==NM_Standalone ? TEXT("LOCAL") :
-		World->GetNetMode()==NM_ListenServer ? TEXT("HÔTE") : TEXT("EN LIGNE");
+	const TCHAR* Mode = NetMode==NM_Standalone ? TEXT("LOCAL") :
+		NetMode==NM_ListenServer ? TEXT("HÔTE") : TEXT("EN LIGNE");
 	const ARixeGameState* Match = Cast<ARixeGameState>(GS);
 	const bool bGunGame = bHome ? IsGunGameChosen() : Match && Match->bGunGame;
 	FString Summary = FString::Printf(TEXT("SALON   /   %s     ·     %s%s     ·     %d JOUEUR%s"),Mode,Place,

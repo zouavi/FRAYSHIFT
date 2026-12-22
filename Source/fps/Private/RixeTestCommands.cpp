@@ -18,6 +18,8 @@
 //                             whether that pawn is gone and how many pawns of its class have no controller.
 //   rixe.test.after S COMMAND  runs any console command S s after the local player has a pawn, for example
 //                             "rixe.test.after 2 Input.+key RightMouseButton 1" to hold the aim button.
+//   rixe.test.whenretry COMMAND  player: after a lost match, runs a console command once, while a new connection is
+//                             being tried, for example "rixe.test.whenretry open MAP?listen".
 //   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
@@ -51,6 +53,8 @@
 #include "EngineUtils.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/NetDriver.h"
+#include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -152,6 +156,37 @@ static void After(const TArray<FString>& Args, UWorld* World)
 		}
 		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.after %.1f: %s"), Delay, *Command);
 		GEngine->Exec(GI->GetWorld(), *Command);
+		return false;
+	}), 0.1f);
+}
+
+static void WhenRetry(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 1 || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.whenretry COMMAND ..."));
+		return;
+	}
+	const FString Command = FString::Join(Args, TEXT(" "));
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	bool bWasInMatch = false;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Command, bWasInMatch](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		if (!GI)
+		{
+			return false;
+		}
+		const FWorldContext* Context = GI->GetWorldContext();
+		UWorld* W = Context ? Context->World() : nullptr;
+		const UNetDriver* Driver = W ? W->GetNetDriver() : nullptr;
+		bWasInMatch |= Driver && Driver->GetNetMode() == NM_Client;
+		if (!W || Driver || !bWasInMatch || !Context->PendingNetGame)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.whenretry: %s"), *Command);
+		GEngine->Exec(W, *Command);
 		return false;
 	}), 0.1f);
 }
@@ -528,6 +563,10 @@ static FAutoConsoleCommandWithWorldAndArgs ChatCmd(TEXT("rixe.test.chat"),
 static FAutoConsoleCommandWithWorldAndArgs AfterCmd(TEXT("rixe.test.after"),
 	TEXT("Test only: run a console command S s after the local player has a pawn. Args: S COMMAND ..."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&After));
+
+static FAutoConsoleCommandWithWorldAndArgs WhenRetryCmd(TEXT("rixe.test.whenretry"),
+	TEXT("Test only: after a lost match, run a console command while a new connection is being tried. Args: COMMAND ..."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&WhenRetry));
 
 static FAutoConsoleCommandWithWorldAndArgs WhenPlayerCmd(TEXT("rixe.test.whenplayer"),
 	TEXT("Test only: host, once the remote player NAME has a pawn, run a chat command. Args: NAME /command ..."),

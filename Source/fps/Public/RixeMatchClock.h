@@ -79,6 +79,10 @@ public:
 
 	void ApplyEndBanner(UUserWidget& Hud) const;
 
+	/** Chat note on every PC: Player dropped out and has Seconds to come back, or is back (0). See URixeRejoinSubsystem. */
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastRejoinNotice(const FString& Player, int32 Seconds);
+
 	virtual void BeginPlay() override;
 	virtual void Destroyed() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

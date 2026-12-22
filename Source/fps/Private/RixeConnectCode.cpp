@@ -253,6 +253,17 @@ namespace RixeConnect
 			Invite.Address >> 24, (Invite.Address >> 16) & 255, (Invite.Address >> 8) & 255, Invite.Address & 255,
 			static_cast<uint32>(Invite.Port), *Alias, KeyOption, *Hex(Invite.Secret), SeatOption, *Seat);
 	}
+
+	bool HasSeat(const FString& URL)
+	{
+		int32 Start = INDEX_NONE;
+		if (!URL.FindChar(TEXT('?'), Start))
+		{
+			return false;
+		}
+		const FString Options = URL.RightChop(Start);
+		return !UGameplayStatics::ParseOption(Options, KeyOption).IsEmpty() && !UGameplayStatics::ParseOption(Options, SeatOption).IsEmpty();
+	}
 }
 
 void FRixeConnectGate::Open(uint64 Secret, int64 InExpiry, int32 InMaxUses)
@@ -337,4 +348,26 @@ void FRixeConnectGate::Refuse(const UObject* Connection)
 			It.RemoveCurrent();
 		}
 	}
+}
+
+void FRixeConnectGate::RefuseSeat(const FString& Seat)
+{
+	if (!Seat.IsEmpty())
+	{
+		Refused.Add(Seat);
+		Live.Remove(Seat);
+	}
+}
+
+const UObject* FRixeConnectGate::ConnectionOf(const FString& Seat) const
+{
+	const TWeakObjectPtr<const UObject>* Connection = Live.Find(Seat);
+	return Connection ? Connection->Get(true) : nullptr;
+}
+
+FString FRixeConnectGate::SeatOf(const FString& Options) const
+{
+	const FString Seat = UGameplayStatics::ParseOption(Options, RixeConnect::SeatOption);
+	const FString* Used = Seats.Find(Seat);
+	return Used && *Used == UGameplayStatics::ParseOption(Options, RixeConnect::KeyOption) ? Seat : FString();
 }
