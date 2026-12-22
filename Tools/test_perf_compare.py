@@ -25,6 +25,7 @@ def host_log(map_name="arena", preset="balanced"):
         "LogRixeGraphics: Display:   ray tracing: r.RayTracing.Enable=0 r.Lumen.HardwareRayTracing=0 IsRayTracingEnabled=0\n"
         f"LogRixeTest: Report: world=7 mode=host map={Path(baseline.MAPS[map_name]).name} "
         "time=30 pawn=Player team=1 widgets[]\n"
+        f"LogCore: Engine exit requested (reason: {baseline.CAPTURE_END})\n"
     )
 
 
@@ -58,6 +59,8 @@ class ComparisonTest(unittest.TestCase):
         self.assertIn("rixe.gfx.Show" if preset == "balanced" else "rixe.gfx.Preset perf", cmd)
         self.assertIn("rixe.test.report 30", cmd)
         self.assertIn("TeamSize 10", cmd)
+        self.assertTrue(cmd.endswith("rixe.test.after 85 csvprofile stop"))
+        self.assertIn("-ExitAfterCsvProfiling", argv)
         log = folder / "Saved/Logs" / f"perf_{map_name}_team10.log"
         self.assertIn(f"-log={log.name}", argv)
         log.parent.mkdir(parents=True)
@@ -147,15 +150,24 @@ class ComparisonTest(unittest.TestCase):
             self.run_comparison(lambda argv: self.write_capture(argv, 5, pawns=10))
         self.assertFalse((self.out / "comparison.json").exists())
 
-    def test_reject_early_exit_even_with_a_full_csv(self):
-        def launch(argv):
-            host = self.write_capture(argv, 10)
-            host.poll.return_value = 0
-            return host
+    def test_reject_failed_or_unconfirmed_end_even_with_a_full_csv(self):
+        for code, log, message in ((777003, None, "exited with code 777003"),
+                                   (0, "LogCore: Engine exit requested (reason: closed)\n", "end of the capture"),
+                                   (0, "", "end of the capture")):
+            with self.subTest(code=code, log=log):
+                self.out = self.root / f"output-{code}-{len(log or '')}"
 
-        with self.assertRaisesRegex(SystemExit, "early host exit"):
-            self.run_comparison(launch)
-        self.assertFalse((self.out / "comparison.json").exists())
+                def launch(argv):
+                    host = self.write_capture(argv, 10)
+                    host.wait.return_value = code
+                    if log is not None:
+                        path = self.out / "reference-1/Saved/Logs/perf_arena_team10.log"
+                        path.write_text(log, encoding="utf-8")
+                    return host
+
+                with self.assertRaisesRegex(SystemExit, message):
+                    self.run_comparison(launch)
+                self.assertFalse((self.out / "comparison.json").exists())
 
     def test_reject_ambiguous_capture(self):
         def launch(argv):
