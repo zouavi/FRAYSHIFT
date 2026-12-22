@@ -536,7 +536,7 @@ def validate_runner_tests(pattern: str) -> None:
     """Run portable runner regressions as part of the existing static CI."""
     result = subprocess.run(
         [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", pattern, "-v"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
+        cwd=ROOT, capture_output=True, text=True, timeout=120, check=False,
     )
     output = result.stdout + result.stderr
     require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
@@ -545,9 +545,7 @@ def validate_runner_tests(pattern: str) -> None:
 
 
 def main() -> None:
-    validate_runner_tests("test_perf_*.py")
-    validate_runner_tests("test_packaged_late_join.py")
-    validate_runner_tests("test_net_moderation.py")
+    validate_runner_tests("test_*.py")
     validate_packaged_restart_maps()
     validate_spec_splitter_collisions()
     validate_asset_provenance_manifest()
