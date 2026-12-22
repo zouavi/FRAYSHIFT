@@ -7,6 +7,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
+#include "RixeDistinctions.h"
 #include "RixeGunGame.h"
 #include "RixeMatchClock.generated.h"
 
@@ -66,6 +67,10 @@ public:
 	/** Gun Game winners once the match is over: one name, or several for a draw. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
 	TArray<FString> GunGameWinners;
+
+	/** Distinctions of the match that has just ended (URixeScoreTracker); empty while it runs, or when nobody earned one. */
+	UPROPERTY(Replicated)
+	TArray<FRixeDistinction> Distinctions;
 
 	/**
 	 * Server: ends the running match with a WinningTeam value (1 to 4), sets the rules' bMatchOver and restarts the

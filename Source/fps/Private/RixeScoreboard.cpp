@@ -288,6 +288,8 @@ void URixeScoreTracker::RefreshTeams()
 	for (APlayerState* PS : GS->PlayerArray)
 	{
 		ARixePlayerState* RPS = Cast<ARixePlayerState>(PS);
+		// Known early, so that a place kept after a lost connection has it too.
+		MatchKeyOf(RPS);
 		const int32 Team = RPS ? RixeScore::ReadPawnTeam(RPS->GetPawn()) : -1;
 		if (Team >= 0 && RPS->RixeTeam != Team)
 		{
@@ -321,6 +323,12 @@ void URixeScoreTracker::RefreshTeams()
 		{
 			It.RemoveCurrent();
 		}
+	}
+	// The elimination that ends the match is counted in the same frame as its point, so it is already in.
+	ARixeGameState* RGS = World->GetGameState<ARixeGameState>();
+	if (RGS && !bDistinctionsPublished && RGS->GetWinningTeam() != 0)
+	{
+		PublishDistinctions(*RGS);
 	}
 }
 
@@ -444,7 +452,7 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 	Death.DamageCauser = DamageCauser;
 	OnDeath.Broadcast(Death);
 
-	const bool bRecentEnemy = State.LastEnemy.IsValid() && Now - State.LastEnemyTime <= FRixeKillCredit::LastEnemyWindow;
+	const bool bRecentEnemy = FRixeKillCredit::FallGivesKill(RGS && RGS->bGunGame, State.LastEnemy.IsValid() ? Now - State.LastEnemyTime : -1.0);
 	const FRixeKillCredit::EOutcome Outcome = FRixeKillCredit::Decide(VictimTeam, AttackerTeam, bAttackerIsVictim, bRecentEnemy);
 	const FString VictimName = VictimPS ? VictimPS->GetPlayerName() : Victim->GetName();
 	switch (Outcome)
@@ -452,12 +460,13 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 	case FRixeKillCredit::EOutcome::EnemyKill:
 		if (AttackerPS) { ++AttackerPS->RixeKills; }
 		if (VictimPS) { ++VictimPS->RixeDeaths; }
-		AwardAssists(State, AttackerPS, VictimTeam, VictimName);
+		CountForDistinctions(AttackerPS, AttackerTeam, VictimPS, AwardAssists(State, AttackerPS, VictimTeam, VictimName));
 		break;
 	case FRixeKillCredit::EOutcome::LastEnemyKill:
 		++State.LastEnemy->RixeKills;
 		if (VictimPS) { ++VictimPS->RixeDeaths; }
-		AwardAssists(State, State.LastEnemy.Get(), VictimTeam, VictimName);
+		CountForDistinctions(State.LastEnemy.Get(), State.LastEnemy->RixeTeam, VictimPS,
+			AwardAssists(State, State.LastEnemy.Get(), VictimTeam, VictimName));
 		break;
 	case FRixeKillCredit::EOutcome::TeamKill:
 		if (AttackerPS) { ++AttackerPS->RixeTeamKills; }
@@ -466,26 +475,28 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 		if (VictimPS) { ++VictimPS->RixeDeaths; }
 		break;
 	}
+	// Killed by a teammate too: the player did die.
+	Book.CountDeath(MatchKeyOf(VictimPS));
 	UE_LOG(LogRixeScore, Log, TEXT("Death of %s (team %d) by %s (team %d): outcome %d."),
 		*VictimName, VictimTeam,
 		AttackerPS ? *AttackerPS->GetPlayerName() : TEXT("-"), AttackerTeam, static_cast<int32>(Outcome));
 
 	if (bRecap)
 	{
-		// In Gun Game a suicide or a fall gives nothing to anybody.
-		const bool bLastEnemy = Outcome == FRixeKillCredit::EOutcome::LastEnemyKill && !(RGS && RGS->bGunGame);
+		const bool bLastEnemy = Outcome == FRixeKillCredit::EOutcome::LastEnemyKill;
 		VictimPS->ClientRixeDeathRecap(FRixeDeathRecap::Make(State.Hits, State.DroppedHits, Now,
 			bLastEnemy ? State.LastEnemy->GetPlayerName() : FString()));
 	}
 }
 
-void URixeScoreTracker::AwardAssists(const FVictimState& State, const ARixePlayerState* Credited, int32 VictimTeam, const FString& VictimName) const
+TArray<ARixePlayerState*> URixeScoreTracker::AwardAssists(const FVictimState& State, const ARixePlayerState* Credited, int32 VictimTeam, const FString& VictimName) const
 {
+	TArray<ARixePlayerState*> Helpers;
 	const UWorld* World = GetWorld();
 	const ARixeGameState* RGS = World ? World->GetGameState<ARixeGameState>() : nullptr;
 	if (!World || (RGS && RGS->bGunGame))
 	{
-		return;
+		return Helpers;
 	}
 	for (ARixePlayerState* Helper : FRixeAssistRule::Pick(State.Parts, Credited, World->GetTimeSeconds()))
 	{
@@ -493,9 +504,53 @@ void URixeScoreTracker::AwardAssists(const FVictimState& State, const ARixePlaye
 		if (!Helper->IsInactive() && FRixeKillCredit::AreEnemies(VictimTeam, Helper->RixeTeam))
 		{
 			++Helper->RixeAssists;
+			Helpers.Add(Helper);
 			UE_LOG(LogRixeScore, Log, TEXT("Assist of %s on %s."), *Helper->GetPlayerName(), *VictimName);
 		}
 	}
+	return Helpers;
+}
+
+int32 URixeScoreTracker::MatchKeyOf(ARixePlayerState* Player)
+{
+	if (!Player || Player->IsABot())
+	{
+		return 0;
+	}
+	if (Player->RixeMatchKey == 0)
+	{
+		Player->RixeMatchKey = MatchKeys.Give(Player->RixeSeat);
+	}
+	return Player->RixeMatchKey;
+}
+
+void URixeScoreTracker::CountForDistinctions(ARixePlayerState* Killer, int32 KillerTeam, ARixePlayerState* Victim, const TArray<ARixePlayerState*>& Helpers)
+{
+	TArray<int32, TInlineAllocator<4>> HelperKeys;
+	for (ARixePlayerState* Helper : Helpers)
+	{
+		HelperKeys.Add(MatchKeyOf(Helper));
+	}
+	Book.CountKill(MatchKeyOf(Killer), KillerTeam, MatchKeyOf(Victim), HelperKeys);
+}
+
+void URixeScoreTracker::PublishDistinctions(ARixeGameState& GameState)
+{
+	bDistinctionsPublished = true;
+	TArray<FRixeDistinctionRule::FCandidate> Candidates;
+	for (APlayerState* PS : GameState.PlayerArray)
+	{
+		ARixePlayerState* Player = Cast<ARixePlayerState>(PS);
+		const int32 Key = Player && !Player->IsInactive() ? MatchKeyOf(Player) : 0;
+		if (Key != 0 && !(GameState.bGunGame && FRixeDistinctionRule::HasGunGameTitle(GameState.GunGameWinners, Player->GetPlayerName())))
+		{
+			Candidates.Add({ Key, Player->GetPlayerName() });
+		}
+	}
+	GameState.Distinctions = FRixeDistinctionRule::Pick(Book, Candidates, GameState.bGunGame);
+	GameState.ForceNetUpdate();
+	const TArray<FString> Lines = FRixeDistinctionRule::Lines(GameState.Distinctions);
+	UE_LOG(LogRixeScore, Log, TEXT("Distinctions given: %s"), Lines.IsEmpty() ? TEXT("none") : *FString::Join(Lines, TEXT(" | ")));
 }
 
 /** The team point of a credited quit. The Blueprint adds a point to the opponents of the team it is given. */
@@ -531,7 +586,7 @@ void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
 {
 	const UWorld* World = GetWorld();
 	// The event is shared by every world of the process (PIE), and bots never quit: they are removed.
-	const ARixePlayerState* LeaverPS = Exiting && Exiting->IsA<APlayerController>() ? Exiting->GetPlayerState<ARixePlayerState>() : nullptr;
+	ARixePlayerState* LeaverPS = Exiting && Exiting->IsA<APlayerController>() ? Exiting->GetPlayerState<ARixePlayerState>() : nullptr;
 	if (!World || !Mode || Mode->GetWorld() != World || !LeaverPS)
 	{
 		return;
@@ -557,7 +612,8 @@ void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
 		++Enemy->RixeKills;
 		UE_LOG(LogRixeScore, Log, TEXT("Quit of %s credited to %s (hit %.1f s before, silent for %.1f s)."), *LeaverPS->GetPlayerName(),
 			*Enemy->GetPlayerName(), SinceHit, Silent);
-		AwardAssists(State, Enemy, LeaverPS->RixeTeam, LeaverPS->GetPlayerName());
+		CountForDistinctions(Enemy, Enemy->RixeTeam, LeaverPS, AwardAssists(State, Enemy, LeaverPS->RixeTeam, LeaverPS->GetPlayerName()));
+		Book.EndSeries(MatchKeyOf(LeaverPS));
 		// Last: the point may end the match, so neither State nor the map is used afterwards.
 		GiveTeamPointAgainst(Mode, Pair.Key.Get(true), LeaverPS->RixeTeam);
 		return;
@@ -651,12 +707,16 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	constexpr int32 MaxRows = 10;
 	const int32 Shown = FMath::Min(MaxRows, FMath::Max3(Teams[0].Num(), Teams[1].Num(), 1));
 	const float PanelH = HeaderH + ColumnsH + RowH * Shown + 8.f;
-	const float FooterH = bFreeForAll ? 0.f : 22.f;
+	// Under the panels: how the points are made, then the rules of the distinctions, or who has earned one.
+	const TArray<FString> Notes = bMatchOver ? FRixeDistinctionRule::Lines(GS->Distinctions) : FRixeDistinctionRule::CriteriaLines(bFreeForAll);
+	const float LegendH = bFreeForAll ? 0.f : 22.f;
+	const float FooterH = LegendH + (bMatchOver ? FRixeDistinctionRule::EndHeight(Notes.Num()) : FRixeDistinctionRule::CriteriaHeight(Notes.Num()));
 	const float Top = RixeScore::PanelTop(Screen.Y, PanelH + FooterH, bMatchOver && !bFreeForAll);
 
 	const FSlateFontInfo TitleFont = FCoreStyle::GetDefaultFontStyle("Bold", 13);
 	const FSlateFontInfo HeaderFont = FCoreStyle::GetDefaultFontStyle("Bold", 18);
 	const FSlateFontInfo ColumnFont = FCoreStyle::GetDefaultFontStyle("Bold", 9);
+	const FSlateFontInfo NoteFont = FCoreStyle::GetDefaultFontStyle("Bold", 11);
 	const FSlateFontInfo RowFont = FCoreStyle::GetDefaultFontStyle("Regular", 12);
 	const FSlateFontInfo LocalFont = FCoreStyle::GetDefaultFontStyle("Bold", 12);
 	const FLinearColor Dim(0.75f, 0.8f, 0.85f, 0.9f);
@@ -669,6 +729,19 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		Text(OutDrawElements, L + 2, AllottedGeometry, FString::Printf(TEXT("Points : élimination %d, assistance %d, victoire de l'équipe %d"),
 			FRixeContribution::PerKill, FRixeContribution::PerAssist, FRixeContribution::ForVictory), ColumnFont, Screen.X * 0.5f, Top + PanelH + 6.f,
 			EAlign::Centre, Dim);
+	}
+	float NoteY = Top + PanelH + LegendH + FRixeDistinctionRule::Padding;
+	if (bMatchOver && !Notes.IsEmpty())
+	{
+		Box(OutDrawElements, L, AllottedGeometry, Left0, Top + PanelH + LegendH, NumPanels * PanelW + (NumPanels - 1) * Gap,
+			FooterH - LegendH, RixePresentation::Ink);
+	}
+	for (int32 I = 0; I < Notes.Num(); ++I)
+	{
+		const bool bTitle = bMatchOver && I == 0, bSmall = !bMatchOver || I == Notes.Num() - 1;
+		Text(OutDrawElements, L + 2, AllottedGeometry, Notes[I], bTitle ? TitleFont : (bSmall ? ColumnFont : NoteFont), Screen.X * 0.5f, NoteY,
+			EAlign::Centre, bTitle ? RixePresentation::Signal : (bSmall ? Dim : FLinearColor::White));
+		NoteY += bTitle ? FRixeDistinctionRule::TitleH : (bSmall ? FRixeDistinctionRule::NoteH : FRixeDistinctionRule::LineH);
 	}
 
 	static const TCHAR* const TeamNames[2] = { TEXT("ROUGE"), TEXT("BLEUE") };
@@ -844,6 +917,12 @@ bool URixeScoreboardSubsystem::LogTick(float DeltaTime)
 		}
 	}
 	UE_LOG(LogRixeScore, Log, TEXT("%s"), *Line);
+	if (RGS && RGS->GetWinningTeam() != 0)
+	{
+		const TArray<FString> Given = FRixeDistinctionRule::Lines(RGS->Distinctions);
+		UE_LOG(LogRixeScore, Log, TEXT("Distinctions (%s): %s"), World->GetNetMode() == NM_Client ? TEXT("client") : TEXT("host"),
+			Given.IsEmpty() ? TEXT("none") : *FString::Join(Given, TEXT(" | ")));
+	}
 #endif
 	return true;
 }
