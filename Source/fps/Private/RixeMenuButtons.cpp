@@ -24,6 +24,7 @@
 #include "RixePresentation.h"
 #include "RixeTeamColours.h"
 #include "RixeCrosshair.h"
+#include "RixeFieldOfView.h"
 #include "RixeLoadingScreenSubsystem.h"
 #include "Engine/LocalPlayer.h"
 
@@ -34,6 +35,7 @@
 #include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Slider.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -145,6 +147,8 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	if (!IsRunningDedicatedServer() && !IsRunningCommandlet())
 	{
+		// The Blueprint game instance has read its settings by now: its Init event runs before the subsystems start.
+		RixeFieldOfView::ApplyAtStart(*GetGameInstance(), UGameplayStatics::DoesSaveGameExist(TEXT("RixeReglages"), 0));
 		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this, LastWorld = TWeakObjectPtr<UWorld>(), bPausedHome = false](float) mutable
 		{
 			// Open once per home world, including a return from a hosted match.
@@ -340,6 +344,7 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		Sounds->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenSounds);
 		RixeMenuButtons::Append(AudioPage, SoundRow, Cast<UVerticalBoxSlot>(VolumeRow->Slot));
 	}
+	AddFieldOfView(Tree, *JoinButton, *JoinText);
 	// The crosshair (spec 21) and loading-screen (spec 72) screens sit at the end of the Graphics tab.
 	if (UVerticalBox* GraphicsPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageGfx"))))
 	{
@@ -456,6 +461,57 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		RefreshModels();
 	}
 	return true;
+}
+
+void URixeMenuButtonsSubsystem::AddFieldOfView(UWidgetTree& Tree, const UButton& LikeButton, const UTextBlock& LikeText)
+{
+	USlider* Slider = Cast<USlider>(Tree.FindWidget(TEXT("SldFov")));
+	UHorizontalBox* Row = Cast<UHorizontalBox>(Tree.FindWidget(TEXT("RowFov")));
+	const UTextBlock* Label = Cast<UTextBlock>(Tree.FindWidget(TEXT("RowFov_Lbl")));
+	UVerticalBox* Page = Row ? Cast<UVerticalBox>(Row->GetParent()) : nullptr;
+	if (!Slider || !Label || !Page)
+	{
+		return;
+	}
+	Slider->SetMinValue(RixeFieldOfView::Min);
+	Slider->SetMaxValue(RixeFieldOfView::Max);
+	// The Blueprint shows, applies and saves the value when the slider changes. Nothing happens for a value already allowed.
+	Slider->SetValue(RixeFieldOfView::Clamp(Slider->GetValue()));
+	FieldOfViewSlider = Slider;
+
+	UButton* Reset = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnFovReset"), LOCTEXT("FovReset", "Réinitialiser"),
+		LikeButton, LikeText);
+	CastChecked<UHorizontalBoxSlot>(Reset->Slot)->SetPadding(FMargin(14.f, 0.f, 0.f, 0.f));
+	Reset->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ResetFieldOfView);
+
+	UTextBlock* Note = RixeMenuButtons::MakeText(Tree,
+		LOCTEXT("FovNote", "Angle horizontal sur un écran 16:9. Une valeur élevée peut réduire les performances."), *Label);
+	FSlateFontInfo Font = Label->GetFont();
+	Font.Size = FMath::Max(8.f, Font.Size * 0.75f);
+	Note->SetFont(Font);
+	Note->SetAutoWrapText(true);
+	// A vertical box cannot insert into a live menu: take off what follows, add the note, put the rest back.
+	const int32 At = Page->GetChildIndex(Row) + 1;
+	TArray<TPair<UWidget*, const UVerticalBoxSlot*>> Below;
+	while (At < Page->GetChildrenCount())
+	{
+		UWidget* Child = Page->GetChildAt(At);
+		Below.Emplace(Child, Cast<UVerticalBoxSlot>(Child->Slot));
+		Page->RemoveChildAt(At);
+	}
+	RixeMenuButtons::Append(Page, Note, Cast<UVerticalBoxSlot>(Row->Slot));
+	for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
+	{
+		RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
+	}
+}
+
+void URixeMenuButtonsSubsystem::ResetFieldOfView()
+{
+	if (USlider* Slider = FieldOfViewSlider.Get())
+	{
+		Slider->SetValue(RixeFieldOfView::Default);
+	}
 }
 
 void URixeMenuButtonsSubsystem::AddHomeNavigation()

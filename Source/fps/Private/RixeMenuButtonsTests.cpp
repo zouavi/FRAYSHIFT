@@ -4,6 +4,9 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include <limits>
+
+#include "RixeFieldOfView.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeMenuButtons.h"
 #include "RixeLobby.h"
@@ -15,6 +18,8 @@
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/Slider.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/VerticalBox.h"
 #include "Engine/Engine.h"
@@ -79,6 +84,38 @@ bool FRixeMenuGraphicsRowTest::RunTest(const FString& Parameters)
 		const UWidget* Row = Menu->WidgetTree->FindWidget(Name);
 		TestTrue(FString::Printf(TEXT("%s of the prototype is hidden"), Name), Row && Row->GetVisibility() == ESlateVisibility::Collapsed);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFieldOfViewTest, "RIXE.FieldOfView",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// The limits of spec 75 and the value the camera reads, on the real game instance class. Nothing is written to a save.
+bool FRixeFieldOfViewTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("below the minimum"), RixeFieldOfView::Clamp(5.0), 70.0);
+	TestEqual(TEXT("above the maximum"), RixeFieldOfView::Clamp(170.0), 120.0);
+	TestEqual(TEXT("an allowed value is kept"), RixeFieldOfView::Clamp(103.0), 103.0);
+	TestEqual(TEXT("a broken value"), RixeFieldOfView::Clamp(std::numeric_limits<double>::quiet_NaN()), 70.0);
+
+	UClass* GameClass = LoadClass<UGameInstance>(nullptr, TEXT("/Game/Rixe/Blueprints/BP_RixeGameInstance.BP_RixeGameInstance_C"));
+	if (!TestNotNull(TEXT("the project's game instance"), GameClass)) return false;
+	UGameInstance* Game = NewObject<UGameInstance>(GEngine, GameClass);
+	double Value = 0.0;
+	TestTrue(TEXT("the value is found"), RixeFieldOfView::Read(*Game, Value));
+	TestTrue(TEXT("written"), RixeFieldOfView::Write(*Game, 500.0) && RixeFieldOfView::Read(*Game, Value));
+	TestEqual(TEXT("never written outside the limits"), Value, 120.0);
+	RixeFieldOfView::Write(*Game, 95.0);
+	RixeFieldOfView::ApplyAtStart(*Game, true);
+	RixeFieldOfView::Read(*Game, Value);
+	TestEqual(TEXT("a saved value is kept"), Value, 95.0);
+	RixeFieldOfView::ApplyAtStart(*Game, false);
+	RixeFieldOfView::Read(*Game, Value);
+	TestEqual(TEXT("a new player gets the default"), Value, 70.0);
+
+	UGameInstance* Plain = NewObject<UGameInstance>(GEngine);
+	TestFalse(TEXT("a game instance without the value"), RixeFieldOfView::Read(*Plain, Value));
+	RixeFieldOfView::ApplyAtStart(*Plain, false);
 	return true;
 }
 
@@ -152,7 +189,24 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	const UTextBlock* Title = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("Title")));
 	TestTrue(TEXT("the live menu uses the project name"), Title && Title->GetText().ToString() == TEXT("FRAYSHIFT"));
 	TestTrue(TEXT("the panel material is available"), FPackageName::DoesPackageExist(TEXT("/Game/Rixe/Materials/M_FrayPanels")));
+	USlider* Fov = Cast<USlider>(Menu->WidgetTree->FindWidget(TEXT("SldFov")));
+	UButton* FovReset = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnFovReset")));
+	UHorizontalBox* FovRow = Cast<UHorizontalBox>(Menu->WidgetTree->FindWidget(TEXT("RowFov")));
+	if (!TestTrue(TEXT("field of view slider and its reset"), Fov && FovReset && FovRow)) return false;
+	TestEqual(TEXT("smallest field of view"), Fov->GetMinValue(), 70.f);
+	TestEqual(TEXT("largest field of view"), Fov->GetMaxValue(), 120.f);
+	UVerticalBox* FovPage = Cast<UVerticalBox>(FovRow->GetParent());
+	if (!TestNotNull(TEXT("settings page"), FovPage)) return false;
+	const int32 FovPageCount = FovPage->GetChildrenCount();
+	const int32 FovRowCount = FovRow->GetChildrenCount();
+	const UTextBlock* FovNote = Cast<UTextBlock>(FovPage->GetChildAt(FovPage->GetChildIndex(FovRow) + 1));
+	TestTrue(TEXT("the note follows the slider"), FovNote && FovNote->GetText().ToString().Contains(TEXT("16:9")));
+	Fov->SetValue(110.f);
+	FovReset->OnClicked.Broadcast();
+	TestEqual(TEXT("reset goes back to the default"), Fov->GetValue(), 70.f);
 	TestFalse(TEXT("opening the menu again adds nothing"), Buttons->AddToMenu(Menu));
+	TestEqual(TEXT("one note only"), FovPage->GetChildrenCount(), FovPageCount);
+	TestEqual(TEXT("one reset only"), FovRow->GetChildrenCount(), FovRowCount);
 	TestEqual(TEXT("still four rows more"), Page->GetChildrenCount(), Before + 4);
 
 	// Walk each selector in the actual menu, including the stock reset and wraparound.

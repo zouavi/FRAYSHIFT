@@ -88,6 +88,12 @@ private:
 	UFUNCTION()
 	void OpenColours();
 
+	/** Field of view row of the settings (spec 75): approved limits, a button back to the default, and a note. */
+	void AddFieldOfView(class UWidgetTree& Tree, const class UButton& LikeButton, const class UTextBlock& LikeText);
+	UFUNCTION()
+	void ResetFieldOfView();
+	TWeakObjectPtr<class USlider> FieldOfViewSlider;
+
 	UFUNCTION()
 	void OpenCrosshair();
 
