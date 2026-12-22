@@ -8,6 +8,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/UserInterfaceSettings.h"
 #include "Engine/World.h"
 #include "UnrealClient.h"
 #include "UnrealEngine.h"
@@ -505,6 +506,13 @@ void FRixeGraphicsState::ResetToDefault()
 	CustomConfigs.Reset();
 	LastBenchmark = FRixeBenchmarkReport();
 	PreviousBenchmark = FRixeBenchmarkReport();
+	InterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
+}
+
+int32 FRixeGraphicsRules::CleanInterfaceSize(int32 Percent)
+{
+	const int32 Inside = FMath::Clamp(Percent, MinInterfaceSize, MaxInterfaceSize);
+	return FMath::DivideAndRoundNearest(Inside, InterfaceSizeStep) * InterfaceSizeStep;
 }
 
 void FRixeGraphicsState::AddBenchmark(const FRixeBenchmarkReport& Report)
@@ -626,6 +634,7 @@ FString FRixeGraphicsState::ToJson() const
 	Root->SetStringField(TEXT("Preset"), PresetKey(Preset));
 	Root->SetStringField(TEXT("CustomName"), CustomName);
 	Root->SetObjectField(TEXT("Values"), ValuesToJson(Values));
+	Root->SetNumberField(TEXT("InterfaceSize"), InterfaceSize);
 	TArray<TSharedPtr<FJsonValue>> List;
 	for (const FRixeGraphicsCustomConfig& C : CustomConfigs)
 	{
@@ -723,6 +732,9 @@ bool FRixeGraphicsState::FromJson(const FString& Json)
 	// A preset always takes its current table values (a later tuning reaches players who kept the preset).
 	Values = P == ERixeGraphicsPreset::Custom ? V : FRixeGraphicsRules::PresetValues(P);
 	CustomConfigs = MoveTemp(Configs);
+	int32 Size = FRixeGraphicsRules::NormalInterfaceSize;	// absent in files written before 22 Dec 2026
+	Root->TryGetNumberField(TEXT("InterfaceSize"), Size);
+	InterfaceSize = FRixeGraphicsRules::CleanInterfaceSize(Size);
 	CustomName.Empty();
 	FString Name;
 	if (P == ERixeGraphicsPreset::Custom && Root->TryGetStringField(TEXT("CustomName"), Name) && FindCustomConfig(Name) != INDEX_NONE)
@@ -1066,6 +1078,7 @@ void URixeGraphicsSubsystem::Deinitialize()
 		Bench.Reset();
 	}
 	CloseGraphicsPanel();
+	ShowInterfaceSize(FRixeGraphicsRules::NormalInterfaceSize);	// in the editor, the setting outlives the game
 	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
 	{
 		Viewport->OnWidgetAdded.Remove(WidgetAddedHandle);
@@ -1143,6 +1156,7 @@ void URixeGraphicsSubsystem::ApplyAndSave()
 	Caps = FRixeGraphicsCaps::Detect();
 	Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
 	ApplyToEngine(Applied, true);
+	ShowInterfaceSize(State.InterfaceSize);
 	RefreshMenuLabel();
 	SaveState();
 	UE_LOG(LogRixeGraphics, Log, TEXT("Applied %s: %s"), *GetActive().DisplayName, *Applied.ToString());
@@ -1387,6 +1401,20 @@ bool URixeGraphicsSubsystem::DeleteCustomConfig(const FString& Name)
 	return true;
 }
 
+void URixeGraphicsSubsystem::ShowInterfaceSize(int32 Percent)
+{
+	// The game viewport multiplies its own scale (from the window size) by this one, for every widget it holds.
+	GetMutableDefault<UUserInterfaceSettings>()->ApplicationScale = FRixeGraphicsRules::CleanInterfaceSize(Percent) / 100.f;
+}
+
+void URixeGraphicsSubsystem::SetInterfaceSize(int32 Percent)
+{
+	State.InterfaceSize = FRixeGraphicsRules::CleanInterfaceSize(Percent);
+	ShowInterfaceSize(State.InterfaceSize);
+	SaveState();
+	UE_LOG(LogRixeGraphics, Log, TEXT("Interface size %d %%"), State.InterfaceSize);
+}
+
 void URixeGraphicsSubsystem::ResetToFirstInstall()
 {
 	CancelBenchmark();
@@ -1564,6 +1592,18 @@ namespace
 			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Sweep](float Delta) { return Sweep->Tick(Delta); }));
 		}));
 #endif
+
+	FAutoConsoleCommandWithWorldAndArgs GfxInterfaceCmd(
+		TEXT("rixe.gfx.Interface"),
+		TEXT("rixe.gfx.Interface <80-120> : size of the menus, the HUD and their texts, in percent"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			URixeGraphicsSubsystem* G = FindGraphics(World);
+			if (G && Args.Num() == 1 && Args[0].IsNumeric())
+			{
+				G->SetInterfaceSize(FCString::Atoi(*Args[0]));
+			}
+		}));
 
 	FAutoConsoleCommandWithWorldAndArgs GfxShowCmd(
 		TEXT("rixe.gfx.Show"),

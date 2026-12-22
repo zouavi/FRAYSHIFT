@@ -164,6 +164,15 @@ struct FPS_API FRixeGraphicsRules
 	static constexpr float MinResolutionScale = 50.f;
 	static constexpr float MaxResolutionScale = 100.f;
 	static constexpr int32 MaxCustomConfigs = 20;
+
+	// Size of the menus, the HUD and their texts, in percent of the normal size (spec 22.3, 30.5).
+	static constexpr int32 MinInterfaceSize = 80;
+	static constexpr int32 MaxInterfaceSize = 120;
+	static constexpr int32 InterfaceSizeStep = 10;
+	static constexpr int32 NormalInterfaceSize = 100;
+	/** The nearest offered size. */
+	static int32 CleanInterfaceSize(int32 Percent);
+
 	static constexpr int32 MaxCustomNameLength = 32;
 
 	static constexpr int32 NumGroups = 11;	// index NumGroups = resolution scale, NumGroups + 1 = hardware ray tracing
@@ -213,6 +222,8 @@ public:
 	/** Last two benchmark runs, for the before/after comparison. */
 	FRixeBenchmarkReport LastBenchmark;
 	FRixeBenchmarkReport PreviousBenchmark;
+	/** Independent of the preset: a preset changes how the game looks, not how well its texts are read. */
+	int32 InterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
 
 	/**
 	 * A damaged file is set aside and the last valid copy ("<Path>.bak") is used instead. Returns false without any
@@ -301,6 +312,16 @@ public:
 	/** False when the name is unknown or the change could not be written (IsSaveFailed). */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
 	bool DeleteCustomConfig(const FString& Name);
+
+	/** Size of the menus, the HUD and their texts in percent, applied at once and saved (spec 22.3, 30.5). */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Graphics")
+	int32 GetInterfaceSize() const { return State.InterfaceSize; }
+
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
+	void SetInterfaceSize(int32 Percent);
+
+	/** Sends a size to the engine, without saving it. */
+	static void ShowInterfaceSize(int32 Percent);
 
 	/** True when the last save could not be written: the graphics screen says so. */
 	bool IsSaveFailed() const { return bSaveFailed; }

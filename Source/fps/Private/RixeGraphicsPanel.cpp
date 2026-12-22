@@ -167,6 +167,7 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 	OpenedPreset = Preset;
 	OpenedName = CustomName;
 	OpenedChoice = Choice;
+	OpenedInterfaceSize = InterfaceSize();
 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	ChildSlot
@@ -387,6 +388,7 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 
 	// 3. Window mode and size.
 	BuildDisplay(Box);
+	BuildInterfaceSize(Box);
 
 	// 4. Footer.
 	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
@@ -464,6 +466,52 @@ void SRixeGraphicsPanel::StepSize(int32 Step)
 		Pick.Size = Sizes[Next];
 		DisplayPick = Pick;
 	}
+}
+
+int32 SRixeGraphicsPanel::InterfaceSize() const
+{
+	return Graphics.IsValid() ? Graphics->GetInterfaceSize() : FRixeGraphicsRules::NormalInterfaceSize;
+}
+
+void SRixeGraphicsPanel::SetInterfaceSize(int32 Percent)
+{
+	if (Graphics.IsValid())
+	{
+		Graphics->SetInterfaceSize(Percent);
+	}
+}
+
+void SRixeGraphicsPanel::BuildInterfaceSize(const TSharedRef<SVerticalBox>& Box)
+{
+	using namespace RixeGfxUI;
+	using FRules = FRixeGraphicsRules;
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("InterfaceTitle", "Taille des menus et du HUD"))];
+	Box->AddSlot().AutoHeight()
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			Button(FText::FromString(TEXT("−")), [this]() { SetInterfaceSize(InterfaceSize() - FRules::InterfaceSizeStep); },
+				nullptr, [this]() { return Graphics.IsValid() && InterfaceSize() > FRules::MinInterfaceSize; })
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f)
+		[
+			SNew(SBox).MinDesiredWidth(110.f).HAlign(HAlign_Center)
+			[
+				SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("%d %%"), InterfaceSize())); })
+			]
+		]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			Button(FText::FromString(TEXT("+")), [this]() { SetInterfaceSize(InterfaceSize() + FRules::InterfaceSizeStep); },
+				nullptr, [this]() { return Graphics.IsValid() && InterfaceSize() < FRules::MaxInterfaceSize; })
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
+		[
+			Button(LOCTEXT("InterfaceNormal", "100 % (conseillé)"), [this]() { SetInterfaceSize(FRules::NormalInterfaceSize); },
+				[this]() { return InterfaceSize() == FRules::NormalInterfaceSize; })
+		]
+	];
 }
 
 bool SRixeGraphicsPanel::IsNewDisplay() const
@@ -895,11 +943,12 @@ void SRixeGraphicsPanel::SetValue(int32 Group, int32 Value)
 
 bool SRixeGraphicsPanel::CanUndo() const
 {
-	return Preset != OpenedPreset || CustomName != OpenedName || Choice != OpenedChoice;
+	return Preset != OpenedPreset || CustomName != OpenedName || Choice != OpenedChoice || InterfaceSize() != OpenedInterfaceSize;
 }
 
 void SRixeGraphicsPanel::Undo()
 {
+	SetInterfaceSize(OpenedInterfaceSize);
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
 		if (OpenedPreset != ERixeGraphicsPreset::Custom)
