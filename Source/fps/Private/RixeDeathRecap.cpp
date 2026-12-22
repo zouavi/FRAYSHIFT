@@ -1,0 +1,258 @@
+// RIXE death recap (spec 36.1): the rows, the text and the overlay.
+#include "RixeDeathRecap.h"
+
+#include "RixeMatchClock.h"
+#include "RixePlayerState.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Engine/World.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rows and text
+
+void FRixeDeathRecap::AddHit(TArray<FRixeRecapHit>& Rows, int32& Dropped, const FRixeRecapHit& Hit)
+{
+	if (Rows.Num() > 0)
+	{
+		FRixeRecapHit& Last = Rows.Last();
+		if (Last.Source == Hit.Source && Last.Attacker == Hit.Attacker && Last.Weapon == Hit.Weapon && Last.bArea == Hit.bArea
+			&& Hit.LastTime - Last.LastTime <= RowGap && Last.Count < MAX_uint8)
+		{
+			Last.Lost += Hit.Lost;
+			++Last.Count;
+			Last.Metres = Hit.Metres;
+			Last.LastTime = Hit.LastTime;
+			return;
+		}
+	}
+	if (Rows.Num() >= MaxRows)
+	{
+		Rows.RemoveAt(0);
+		++Dropped;
+	}
+	FRixeRecapHit& Row = Rows.Add_GetRef(Hit);
+	Row.Count = 1;
+	Row.Time = static_cast<float>(Hit.LastTime);
+}
+
+FRixeDeathRecap FRixeDeathRecap::Make(const TArray<FRixeRecapHit>& Rows, int32 Dropped, double Now, const FString& CreditedTo)
+{
+	FRixeDeathRecap Recap;
+	Recap.Hits = Rows;
+	for (FRixeRecapHit& Row : Recap.Hits)
+	{
+		Row.Time = static_cast<float>(FMath::Max(0.0, Now - Row.Time));
+	}
+	Recap.Dropped = static_cast<uint8>(FMath::Clamp(Dropped, 0, 255));
+	Recap.CreditedTo = CreditedTo;
+	return Recap;
+}
+
+double FRixeDeathRecap::HealthLost(double PreviousHp, double Hp, double Damage)
+{
+	const double Left = FMath::Max(0.0, Hp);
+	const double Before = PreviousHp >= 0.0 ? PreviousHp : Left + Damage;
+	return FMath::Clamp(Before - Left, 0.0, FMath::Max(0.0, Damage));
+}
+
+namespace RixeRecapText
+{
+	static FString Who(const FRixeRecapHit& Hit)
+	{
+		switch (Hit.Source)
+		{
+		case ERixeHitSource::Self: return TEXT("toi");
+		case ERixeHitSource::World: return TEXT("chute ou décor");
+		default: return Hit.Attacker.IsEmpty() ? TEXT("joueur inconnu") : Hit.Attacker;
+		}
+	}
+
+	static FString With(const FRixeRecapHit& Hit)
+	{
+		const FString Weapon = Hit.Weapon.IsNone() ? FString(TEXT("arme inconnue")) : Hit.Weapon.ToString();
+		return Hit.bArea ? Weapon + TEXT(", explosion") : Weapon;
+	}
+
+	static FString HitLine(const FRixeRecapHit& Hit)
+	{
+		FString Line = FString::Printf(TEXT("-%.1f s   %s"), Hit.Time, *Who(Hit));
+		if (Hit.Source != ERixeHitSource::World)
+		{
+			Line += FString::Printf(TEXT(" (%s)"), *With(Hit));
+		}
+		Line += FString::Printf(TEXT("   -%d PV"), FMath::RoundToInt(Hit.Lost));
+		if (Hit.Count > 1)
+		{
+			Line += FString::Printf(TEXT(" en %d impacts"), Hit.Count);
+		}
+		if (Hit.Metres > 0.f)
+		{
+			Line += FString::Printf(TEXT("   ~%d m"), FMath::Max(1, FMath::RoundToInt(Hit.Metres)));
+		}
+		return Line;
+	}
+}
+
+TArray<FString> FRixeDeathRecap::Lines() const
+{
+	using namespace RixeRecapText;
+	TArray<FString> Out;
+	if (Hits.IsEmpty())
+	{
+		return Out;
+	}
+	const FRixeRecapHit& Final = Hits.Last();
+	switch (Final.Source)
+	{
+	case ERixeHitSource::Player:
+		// "Last hit", not "eliminated by": other players may have done most of it.
+		Out.Add(FString::Printf(TEXT("Dernier coup : %s (%s)"), *Who(Final), *With(Final)));
+		break;
+	case ERixeHitSource::Self:
+		Out.Add(TEXT("Dernier coup : ton propre tir"));
+		break;
+	default:
+		Out.Add(TEXT("Dernier coup : chute ou décor"));
+		break;
+	}
+	if (!CreditedTo.IsEmpty())
+	{
+		Out.Add(FString::Printf(TEXT("Élimination comptée pour %s"), *CreditedTo));
+	}
+	const int32 First = FMath::Max(0, Hits.Num() - ShownRows);
+	const int32 Older = First + Dropped;
+	if (Older > 0)
+	{
+		Out.Add(FString::Printf(TEXT("%d plus ancien%s non affiché%s"), Older, Older > 1 ? TEXT("s") : TEXT(""), Older > 1 ? TEXT("s") : TEXT("")));
+	}
+	for (int32 i = First; i < Hits.Num(); ++i)
+	{
+		Out.Add(HitLine(Hits[i]));
+	}
+
+	// Each source's share, as soon as there are two.
+	TArray<TPair<FString, float>> Shares;
+	for (const FRixeRecapHit& Hit : Hits)
+	{
+		const FString Name = Who(Hit);
+		TPair<FString, float>* Share = Shares.FindByPredicate([&Name](const TPair<FString, float>& S) { return S.Key == Name; });
+		if (!Share)
+		{
+			Share = &Shares.Emplace_GetRef(Name, 0.f);
+		}
+		Share->Value += Hit.Lost;
+	}
+	if (Shares.Num() > 1)
+	{
+		Shares.StableSort([](const TPair<FString, float>& A, const TPair<FString, float>& B) { return A.Value > B.Value; });
+		TArray<FString> Parts;
+		for (int32 i = 0; i < FMath::Min(4, Shares.Num()); ++i)
+		{
+			Parts.Add(FString::Printf(TEXT("%s %d"), *Shares[i].Key, FMath::RoundToInt(Shares[i].Value)));
+		}
+		FString Line = TEXT("PV perdus : ") + FString::Join(Parts, TEXT(", "));
+		if (Shares.Num() > 4)
+		{
+			Line += FString::Printf(TEXT(", +%d autres"), Shares.Num() - 4);
+		}
+		Out.Add(Line);
+	}
+	return Out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Overlay
+
+void URixeDeathRecapWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	SetVisibility(ESlateVisibility::HitTestInvisible);
+	ForceVolatile(true);
+}
+
+void URixeDeathRecapWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	const APlayerController* PC = GetOwningPlayer();
+	ARixePlayerState* PS = PC ? PC->GetPlayerState<ARixePlayerState>() : nullptr;
+	if (PS && PC->WasInputKeyJustPressed(EKeys::BackSpace))
+	{
+		PS->CloseDeathRecap();
+	}
+}
+
+int32 URixeDeathRecapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+	FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const
+{
+	LayerId = Super::NativePaint(Args, AllottedGeometry, MyCullingRect, OutDrawElements, LayerId, InWidgetStyle, bParentEnabled);
+	const APlayerController* PC = GetOwningPlayer();
+	const ARixePlayerState* PS = PC ? PC->GetPlayerState<ARixePlayerState>() : nullptr;
+	const FRixeDeathRecap* Recap = PS ? PS->GetDeathRecap() : nullptr;
+	const ARixeGameState* GS = GetWorld() ? GetWorld()->GetGameState<ARixeGameState>() : nullptr;
+	if (!Recap || !GS || GS->GetWinningTeam() != 0 || !FSlateApplication::IsInitialized())
+	{
+		return LayerId;
+	}
+	FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer();
+	TArray<FString> Lines = Recap->Lines();
+	if (!Renderer || Lines.IsEmpty())
+	{
+		return LayerId;
+	}
+	Lines.Add(TEXT("Retour arrière : fermer"));
+
+	const TSharedRef<FSlateFontMeasure> Measure = Renderer->GetFontMeasureService();
+	const FSlateFontInfo Title = FCoreStyle::GetDefaultFontStyle("Bold", 15), Other = FCoreStyle::GetDefaultFontStyle("Bold", 11);
+	float Width = 0.f;
+	for (int32 i = 0; i < Lines.Num(); ++i)
+	{
+		Width = FMath::Max(Width, static_cast<float>(Measure->Measure(Lines[i], i == 0 ? Title : Other).X));
+	}
+	const FVector2f Screen = AllottedGeometry.GetLocalSize();
+	const FVector2f Size(Width + 24.f, 34.f + 20.f * (Lines.Num() - 1));
+	const float Left = (Screen.X - Size.X) * 0.5f;
+	const float Top = FMath::Clamp(Screen.Y * 0.58f, 0.f, FMath::Max(0.f, Screen.Y - Size.Y - 16.f));
+	static const FSlateColorBrush White(FLinearColor::White);
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2f(Left, Top))),
+		&White, ESlateDrawEffect::None, FLinearColor(0.004f, 0.01f, 0.02f, 0.8f));
+	float Y = Top + 4.f;
+	for (int32 i = 0; i < Lines.Num(); ++i)
+	{
+		const FSlateFontInfo& Font = i == 0 ? Title : Other;
+		const FVector2f TextSize(Measure->Measure(Lines[i], Font));
+		const FLinearColor Colour = i == 0 ? FLinearColor::White : FLinearColor(0.75f, 0.9f, 1.f, i + 1 == Lines.Num() ? 0.6f : 0.9f);
+		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 2,
+			AllottedGeometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(FVector2f((Screen.X - TextSize.X) * 0.5f, Y))),
+			Lines[i], Font, ESlateDrawEffect::None, Colour);
+		Y += i == 0 ? 24.f : 20.f;
+	}
+	return LayerId + 2;
+}
+
+void URixeDeathRecapSubsystem::PlayerControllerChanged(APlayerController* NewPlayerController)
+{
+	Super::PlayerControllerChanged(NewPlayerController);
+	if (!NewPlayerController || !NewPlayerController->IsLocalController() || IsRunningDedicatedServer())
+	{
+		return;
+	}
+	if (Widget && Widget->GetOwningPlayer() == NewPlayerController && Widget->IsInViewport())
+	{
+		return;
+	}
+	if (Widget)
+	{
+		Widget->RemoveFromParent();
+	}
+	Widget = CreateWidget<URixeDeathRecapWidget>(NewPlayerController, URixeDeathRecapWidget::StaticClass(), TEXT("RixeDeathRecap"));
+	if (Widget)
+	{
+		Widget->AddToPlayerScreen(-5);	// under the scoreboard, the HUD and the menus
+	}
+}

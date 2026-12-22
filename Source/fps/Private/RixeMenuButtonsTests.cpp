@@ -4,18 +4,65 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include <limits>
+
+#include "RixeFieldOfView.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeMenuButtons.h"
+#include "RixeLobby.h"
+#include "RixeGameSession.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "RixePresentation.h"
 #include "Components/TextBlock.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/Slider.h"
 #include "Components/WidgetSwitcher.h"
 #include "Components/VerticalBox.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Misc/PackageName.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeLobbyContractTest, "RIXE.Lobby.PrivateMode",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeLobbyContractTest::RunTest(const FString& Parameters)
+{
+	const auto* Mode = GetDefault<ARixeLobbyMode>();
+	TestTrue(TEXT("private admission from startup"), Mode->GameSessionClass == ARixeGameSession::StaticClass());
+	TestTrue(TEXT("lobby game state"), Mode->GameStateClass == ARixeLobbyState::StaticClass());
+	TestTrue(TEXT("lobby player state"), Mode->PlayerStateClass == ARixeLobbyMember::StaticClass());
+	TestFalse(TEXT("no combat pawn"), Mode->DefaultPawnClass != nullptr);
+	TestFalse(TEXT("a new participant is not ready"), GetDefault<ARixeLobbyMember>()->bLobbyReady);
+	TestTrue(TEXT("retain connections during launch"), Mode->bUseSeamlessTravel);
+	TestEqual(TEXT("host travel mode path"), ARixeLobbyMode::StaticClass()->GetPathName(), FString(TEXT("/Script/fps.RixeLobbyMode")));
+	// The mode chosen on the home screen must survive lobby -> match -> lobby.
+	const FString Map(TEXT("/Game/Rixe/Maps/Lvl_RixeDepot"));
+	for (const bool bGunGame : { false, true })
+	{
+		const FURL Match(nullptr, *ARixeLobbyMode::MatchUrl(Map, bGunGame), TRAVEL_Absolute);
+		const FURL Return(nullptr, *ARixeLobbyMode::ReturnUrl(Map, bGunGame), TRAVEL_Absolute);
+		TestTrue(TEXT("match URL"), Match.Map == Map && Match.HasOption(TEXT("listen")) && Match.HasOption(TEXT("RixeLobbyMatch")));
+		TestTrue(TEXT("return URL"), Return.Map == Map && Return.HasOption(TEXT("listen")) && Return.HasOption(TEXT("RixeLobbyReturn")));
+		TestEqual(TEXT("match mode"), Match.HasOption(TEXT("GunGame")), bGunGame);
+		TestEqual(TEXT("lobby mode"), Return.HasOption(TEXT("GunGame")), bGunGame);
+	}
+	const FProperty* ModeProp = ARixeLobbyState::StaticClass()->FindPropertyByName(TEXT("bGunGame"));
+	TestTrue(TEXT("guests receive the mode"), ModeProp && ModeProp->HasAnyPropertyFlags(CPF_Net));
+	auto* Controller = LoadClass<APlayerController>(nullptr,
+		TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterPlayerController.BP_ShooterPlayerController_C"));
+	if (!TestNotNull(TEXT("lobby controller"), Controller)) return false;
+	for (const TCHAR* Name : { TEXT("OpenRixeMenu"), TEXT("CloseRixeMenu") })
+	{
+		auto* Action = Controller->FindFunctionByName(Name);
+		TestTrue(Name, Action && Action->NumParms == 0);
+	}
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMenuGraphicsRowTest, "RIXE.MenuGraphicsRow",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -32,11 +79,43 @@ bool FRixeMenuGraphicsRowTest::RunTest(const FString& Parameters)
 	URixeGraphicsSubsystem* Graphics = NewObject<URixeGraphicsSubsystem>(Game);
 	TestTrue(TEXT("the preset row is added"), Graphics->AddToMenu(Menu));
 	TestNotNull(TEXT("preset row"), Menu->WidgetTree->FindWidget(TEXT("RixeRowPreset")));
-	for (const TCHAR* Name : { TEXT("RowQuality"), TEXT("RowAA") })
+	for (const TCHAR* Name : { TEXT("RowQuality"), TEXT("RowAA"), TEXT("RowWindow") })
 	{
 		const UWidget* Row = Menu->WidgetTree->FindWidget(Name);
 		TestTrue(FString::Printf(TEXT("%s of the prototype is hidden"), Name), Row && Row->GetVisibility() == ESlateVisibility::Collapsed);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFieldOfViewTest, "RIXE.FieldOfView",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// The limits of spec 75 and the value the camera reads, on the real game instance class. Nothing is written to a save.
+bool FRixeFieldOfViewTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("below the minimum"), RixeFieldOfView::Clamp(5.0), 70.0);
+	TestEqual(TEXT("above the maximum"), RixeFieldOfView::Clamp(170.0), 120.0);
+	TestEqual(TEXT("an allowed value is kept"), RixeFieldOfView::Clamp(103.0), 103.0);
+	TestEqual(TEXT("a broken value"), RixeFieldOfView::Clamp(std::numeric_limits<double>::quiet_NaN()), 70.0);
+
+	UClass* GameClass = LoadClass<UGameInstance>(nullptr, TEXT("/Game/Rixe/Blueprints/BP_RixeGameInstance.BP_RixeGameInstance_C"));
+	if (!TestNotNull(TEXT("the project's game instance"), GameClass)) return false;
+	UGameInstance* Game = NewObject<UGameInstance>(GEngine, GameClass);
+	double Value = 0.0;
+	TestTrue(TEXT("the value is found"), RixeFieldOfView::Read(*Game, Value));
+	TestTrue(TEXT("written"), RixeFieldOfView::Write(*Game, 500.0) && RixeFieldOfView::Read(*Game, Value));
+	TestEqual(TEXT("never written outside the limits"), Value, 120.0);
+	RixeFieldOfView::Write(*Game, 95.0);
+	RixeFieldOfView::ApplyAtStart(*Game, true);
+	RixeFieldOfView::Read(*Game, Value);
+	TestEqual(TEXT("a saved value is kept"), Value, 95.0);
+	RixeFieldOfView::ApplyAtStart(*Game, false);
+	RixeFieldOfView::Read(*Game, Value);
+	TestEqual(TEXT("a new player gets the default"), Value, 70.0);
+
+	UGameInstance* Plain = NewObject<UGameInstance>(GEngine);
+	TestFalse(TEXT("a game instance without the value"), RixeFieldOfView::Read(*Plain, Value));
+	RixeFieldOfView::ApplyAtStart(*Plain, false);
 	return true;
 }
 
@@ -67,12 +146,12 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("nothing to do without a widget"), Buttons->AddToMenu(nullptr));
 	TestTrue(TEXT("the row is added to the menu"), Buttons->AddToMenu(Menu));
-	TestEqual(TEXT("three rows more"), Page->GetChildrenCount(), Before + 3);
+	TestEqual(TEXT("four rows more"), Page->GetChildrenCount(), Before + 4);
 
 	const int32 Row = Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowSocial")));
 	TestEqual(TEXT("under the multiplayer help text"), Row,
 		Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("TxtNetHelp"))) + 1);
-	TestNotNull(TEXT("lobby summary"),Page->GetChildAt(Before+2));
+	TestNotNull(TEXT("lobby summary"),Page->GetChildAt(Before+3));
 	TestEqual(TEXT("before the training title"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("HdrRange"))), Row + 1);
 	TestEqual(TEXT("training buttons precede the lobby"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RowRange"))), Row + 2);
 
@@ -110,8 +189,34 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	const UTextBlock* Title = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("Title")));
 	TestTrue(TEXT("the live menu uses the project name"), Title && Title->GetText().ToString() == TEXT("FRAYSHIFT"));
 	TestTrue(TEXT("the panel material is available"), FPackageName::DoesPackageExist(TEXT("/Game/Rixe/Materials/M_FrayPanels")));
+	USlider* Fov = Cast<USlider>(Menu->WidgetTree->FindWidget(TEXT("SldFov")));
+	UButton* FovReset = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnFovReset")));
+	UHorizontalBox* FovRow = Cast<UHorizontalBox>(Menu->WidgetTree->FindWidget(TEXT("RowFov")));
+	if (!TestTrue(TEXT("field of view slider and its reset"), Fov && FovReset && FovRow)) return false;
+	TestEqual(TEXT("smallest field of view"), Fov->GetMinValue(), 70.f);
+	TestEqual(TEXT("largest field of view"), Fov->GetMaxValue(), 120.f);
+	UVerticalBox* FovPage = Cast<UVerticalBox>(FovRow->GetParent());
+	if (!TestNotNull(TEXT("settings page"), FovPage)) return false;
+	const int32 FovPageCount = FovPage->GetChildrenCount();
+	const int32 FovRowCount = FovRow->GetChildrenCount();
+	const UTextBlock* FovNote = Cast<UTextBlock>(FovPage->GetChildAt(FovPage->GetChildIndex(FovRow) + 1));
+	TestTrue(TEXT("the note follows the slider"), FovNote && FovNote->GetText().ToString().Contains(TEXT("16:9")));
+	UHorizontalBox* AimRow = Cast<UHorizontalBox>(Menu->WidgetTree->FindWidget(TEXT("RowAim")));
+	UButton* SprintHold = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnSprintHold")));
+	UButton* SprintToggle = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnSprintToggle")));
+	if (!TestTrue(TEXT("sprint row"), AimRow && SprintHold && SprintToggle)) return false;
+	UVerticalBox* AimPage = Cast<UVerticalBox>(AimRow->GetParent());
+	TestTrue(TEXT("right under the aim row"), AimPage && AimPage->GetChildAt(AimPage->GetChildIndex(AimRow) + 1) == SprintHold->GetParent());
+	TestTrue(TEXT("both choices answer"), SprintHold->OnClicked.IsBound() && SprintToggle->OnClicked.IsBound());
+	const int32 AimPageCount = AimPage ? AimPage->GetChildrenCount() : 0;
+	Fov->SetValue(110.f);
+	FovReset->OnClicked.Broadcast();
+	TestEqual(TEXT("reset goes back to the default"), Fov->GetValue(), 70.f);
 	TestFalse(TEXT("opening the menu again adds nothing"), Buttons->AddToMenu(Menu));
-	TestEqual(TEXT("still three rows more"), Page->GetChildrenCount(), Before + 3);
+	TestEqual(TEXT("one sprint row only"), AimPage ? AimPage->GetChildrenCount() : -1, AimPageCount);
+	TestEqual(TEXT("one note only"), FovPage->GetChildrenCount(), FovPageCount);
+	TestEqual(TEXT("one reset only"), FovRow->GetChildrenCount(), FovRowCount);
+	TestEqual(TEXT("still four rows more"), Page->GetChildrenCount(), Before + 4);
 
 	// Walk each selector in the actual menu, including the stock reset and wraparound.
 	const TArray<TArray<FString>> Catalog = {
@@ -148,6 +253,28 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the Depot map exists"), FPackageName::DoesPackageExist(Buttons->GetHostMap()));
 	Arena->OnClicked.Broadcast();
 	TestTrue(TEXT("back to Arena"), Buttons->GetHostMap().EndsWith(TEXT("Lvl_ArenaShooter")));
+	UButton* TeamMatch = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnModeTeam")));
+	UButton* GunGame = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnModeGunGame")));
+	if (!TestNotNull(TEXT("a team deathmatch button"), TeamMatch) || !TestNotNull(TEXT("a Gun Game button"), GunGame))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the mode is chosen right under the map"),
+		Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowMode"))),
+		Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowMap"))) + 1);
+	const auto IsMarked = [](const UButton* Button)
+	{
+		const UTextBlock* Label = Cast<UTextBlock>(Button->GetContent());
+		return Label && Label->GetText().ToString().EndsWith(TEXT("✓"));
+	};
+	TestTrue(TEXT("team deathmatch at start"), !Buttons->IsGunGameChosen() && IsMarked(TeamMatch) && !IsMarked(GunGame));
+	GunGame->OnClicked.Broadcast();
+	TestTrue(TEXT("Gun Game is chosen"), Buttons->IsGunGameChosen() && IsMarked(GunGame) && !IsMarked(TeamMatch));
+	TestTrue(TEXT("the map choice stays"), IsMarked(Arena) && Buttons->GetHostMap().EndsWith(TEXT("Lvl_ArenaShooter")));
+	TestEqual(TEXT("the hosted map asks for the mode"), Buttons->GetHostUrl(), Buttons->GetHostMap() + TEXT("?GunGame"));
+	TeamMatch->OnClicked.Broadcast();
+	TestEqual(TEXT("no option for team deathmatch"), Buttons->GetHostUrl(), Buttons->GetHostMap());
+	TestTrue(TEXT("back to team deathmatch"), !Buttons->IsGunGameChosen() && IsMarked(TeamMatch));
 	TestNull(TEXT("pause keeps its normal tabs"), Menu->WidgetTree->FindWidget(TEXT("TabSettings")));
 	Buttons->AddHomeNavigation();
 	Buttons->AddHomeNavigation();

@@ -10,7 +10,7 @@ class UUserWidget;
 class UWidget;
 
 /**
- * Map choice (Arena or Depot) for the hosted match, and
+ * Map choice (Arena or Depot) and mode choice (team deathmatch or Gun Game) for the hosted match, and
  * "Amis" and "Partie privée" buttons in the multiplayer section of the pause menu (WBP_RixeMenu).
  * Added from C++ when the menu is shown; they open the friends screen and the connection code screen.
  */
@@ -29,11 +29,22 @@ public:
 	/** Package name of the map the player chose to host. Kept until the game is closed. */
 	const FString& GetHostMap() const;
 
-	/** The node the menu's Host button gives to Open Level: the chosen map, Arena outside a game. */
+	/** True if the player chose to host a Gun Game (spec 52). Kept until the game is closed. */
+	bool IsGunGameChosen() const { return HostModeIndex == 1; }
+
+	/** The chosen map, with "?GunGame" when a Gun Game is chosen. */
+	FString GetHostUrl() const;
+
+	/** The node the menu's Host button gives to Open Level: GetHostUrl(), or Arena outside a game. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|Menu", meta = (WorldContext = "WorldContext"))
 	static FName HostMapName(const UObject* WorldContext);
 
-	/** Install the main navigation only on the standalone start screen. */
+	void OpenLobbyTab(FName Tab);
+	bool IsMenuVisible() const;
+	UFUNCTION()
+	void LeaveMatch();
+
+	/** Install the main navigation on the start screen or a lobby menu. */
 	void AddHomeNavigation();
 
 private:
@@ -63,7 +74,10 @@ private:
 	void OpenFriends();
 
 	UFUNCTION()
-	void LeaveMatch();
+	void CreateLobby();
+	UFUNCTION()
+	void ReturnToLobby();
+	TWeakObjectPtr<class ARixeLobbyView> LobbyView;
 
 	UFUNCTION()
 	void OpenPrivateMatch();
@@ -73,6 +87,21 @@ private:
 
 	UFUNCTION()
 	void OpenColours();
+
+	/** Field of view row of the settings (spec 75): approved limits, a button back to the default, and a note. */
+	void AddFieldOfView(class UWidgetTree& Tree, const class UButton& LikeButton, const class UTextBlock& LikeText);
+	UFUNCTION()
+	void ResetFieldOfView();
+	TWeakObjectPtr<class USlider> FieldOfViewSlider;
+
+	/** Sprint row of the settings (spec 22.3), under the aim row it looks like: hold the key, or press it once. */
+	void AddSprintMode(class UWidgetTree& Tree);
+	UFUNCTION()
+	void HoldToSprint();
+	UFUNCTION()
+	void PressToSprint();
+	void ShowSprintMode();
+	TWeakObjectPtr<class UButton> SprintButtons[2];
 
 	UFUNCTION()
 	void OpenCrosshair();
@@ -87,10 +116,20 @@ private:
 	void ChooseDepot();
 
 	void ChooseMap(int32 Index);
-	void ShowChosenMap();
+	void ShowChoices();
+
+	UFUNCTION()
+	void ChooseTeamMatch();
+
+	UFUNCTION()
+	void ChooseGunGame();
+
+	void ChooseMode(int32 Index);
 
 	int32 HostMapIndex = 0;
+	int32 HostModeIndex = 0;
 	TWeakObjectPtr<class UButton> MapButtons[2];
+	TWeakObjectPtr<class UButton> ModeButtons[2];
 
 	UFUNCTION()
 	void NextRifle();

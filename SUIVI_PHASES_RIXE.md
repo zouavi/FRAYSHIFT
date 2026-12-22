@@ -139,6 +139,45 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
 | 9 — Consoles | Accès, certification, licences, budget et tests réels | **Différée** | Phases 7 et 8 et accord du propriétaire requis. |
 
+### Phase 3 — alias et révocation d’une invitation sur Arena (20 décembre 2026)
+
+Le paquet Windows Development correspondant à `d137333` a passé les sept contrôles de `Tools/net_private_game_test.py --build <Windows>` sur un PC sans rendu. Le test utilise quatre processus avec des dossiers utilisateur distincts et des pseudonymes fictifs. L’adresse seule est refusée. Le code donne accès à la partie. Après révocation, une nouvelle tentative avec la même copie du code échoue et l’invité présent reste connecté. Les deux tableaux de scores montrent les mêmes alias distincts.
+
+Le test confirme la lecture des deux pseudonymes locaux et cherche ces noms et les identifiants de profil de 32 caractères dans les journaux des autres processus. Aucun trouvé. Les journaux de développement peuvent contenir des options de connexion privées, dont `RixeKey`. Les garder en local. Cette observation ne vérifie ni le contenu de tous les paquets ni la confidentialité des adresses entre clients sur des machines distinctes.
+
+### Phase 3 — code privé et révocation sur Dépôt (20 décembre 2026)
+
+Sur le même paquet Development Windows correspondant à `d137333`, le test des invitations a également passé les sept contrôles sur Dépôt, avec des profils isolés et sans rendu, exclusivement sur `127.0.0.1`. Le lanceur de vérification a sélectionné `/Game/Rixe/Maps/Lvl_RixeDepot` et demandé la liaison sur l’adresse locale. Les journaux ont confirmé le chargement de Dépôt par l’hôte et l’invité. Après révocation, l’invité était toujours connecté et une nouvelle tentative avec le même code a été refusée. Aucun fichier de code de test ne subsistait après l’essai.
+
+Aucun journal brut, pseudonyme réel ou code n’est publié. Le test à deux PC et sur deux réseaux reste ouvert (#250) ; cette preuve locale ne valide pas toute la phase 3.
+
+### Phases 3, 4, 5 et 7 — partie privée, modération et Jeu d’armes sur un PC (20 décembre 2026)
+
+Base `064e3f7` sur Windows, UE 5.8, Arena, éditeur sans rendu. Le module existant provient de la copie Estuaire à l’arborescence Git identique. Aucun changement de code du jeu.
+
+- `Tools/net_gate_test.py` a réussi ses 4 contrôles. Après exclusion, l’invité a tenté de reprendre la même place avec le même code. Le serveur a refusé la connexion et l’hôte est resté seul.
+- `Tools/net_moderation_test.py` a réussi ses 7 contrôles, dont l’exclusion par un modérateur, le maintien du témoin connecté et la persistance du bannissement après redémarrage. Le premier lancement à froid a dépassé 90 s avant l’écoute du serveur. Le second a utilisé le délai standard de 300 s.
+- `Tools/match_rules_test.py --editor D:/UE_5.8 --case gungame --time-limit 90 --rename --tag nova20` a réussi ses 14 contrôles. Le premier client a changé de pseudo au palier 1. Les trois tableaux de fin de manche contenaient chacun les trois joueurs, sans doublon. Les deux clients ont suivi la relance sans reconnexion. Le pseudo de test a repris sa valeur de profil à la manche suivante.
+- Les 68 tests Unreal de la suite RIXE ont réussi (code de sortie 0), dont les tests de profil local et de sauvegarde.
+- Les 54 tests Python de `unittest discover -s Tools` ont réussi, dont quatre tests sur les traces de changement de pseudo.
+- Sur une compilation locale réservée aux essais (`-ProjectDefine:RIXE_TEST_AIM=1`), `Tools/match_rules_test.py --editor D:/UE_5.8 --case gungame --time-limit 600 --aim --require-win --tag win20` a réussi ses 21 contrôles. En 213 s, le serveur a compté dix éliminations entre joueurs, couvrant les huit armes. Au palier 8, le pistolet a donné la victoire au tireur avant la limite de temps. Les deux clients ont suivi la relance. Les 123 relevés des trois processus montrent des compteurs de carrière et des XP inchangés, conformément aux règles du mode.
+- `Tools/split_spec.py check` et `Tools/validate_project.py` ont réussi avec les dépendances du dépôt.
+
+Limites — trois joueurs, sans renommage au-delà du premier palier. Les journaux du mode `-game` signalent des erreurs de démarrage GameFeatureData et Python des plugins Unreal (ToolsetDefinition, AgentSkill) hors des contrôles réseau. Aucun essai empaqueté ou entre PC distincts dans cette série. Statut des phases inchangé.
+
+### Phase 2 — coupure et reconnexion sur Arena et Dépôt (20 décembre 2026)
+
+Base `8bbe15a`, UE 5.8, Windows Development empaqueté, un PC, un hôte et deux clients sans rendu. Le premier essai sur Dépôt a révélé une lecture de l’ancien état de partie par le HUD du client reconnecté. Le contrôle renforcé a ensuite détecté sur les deux cartes une lecture du contrôleur d’un bot après destruction du personnage. Le client libère désormais les références à son ancien état sans écraser un éventuel remplaçant. Le gestionnaire de bots laisse le moteur supprimer le contrôleur avec le personnage.
+
+Après correction, `Tools/net_conditions_test.py --build <Windows> --map depot --profile bad` et le même essai avec `--map arena` ont réussi. Le client A subit la simulation réseau et une suspension de 45 s. B reste connecté. Un nouveau processus A2 rejoint ensuite la partie. Les deux clients suivent la relance suivante et détectent le départ de l’hôte sans quitter le jeu.
+
+| Carte | Aller-retour médian A / B / A2 (ms) | Délai avant exclusion de A (s) | Départ de l’hôte détecté par B (s) |
+|---|---|---|---|
+| Dépôt | 359,7 / 26,0 / 362,6 | 30,5 | 60,6 |
+| Arena | 363,8 / 24,9 / 362,4 | 30,3 | 60,9 |
+
+Les contrôles ont vérifié les cartes chargées et les journaux des quatre processus par essai. Les 69 tests Unreal et 58 tests Python ont réussi. Une exécution finale par carte, avec limite de score à 20 et délai serveur à 30 s. Ces essais locaux ne valident ni Internet ni la disparition définitive de la sortie intermittente de Dépôt (#296).
+
 ### Phase 2 — preuves par critère au 14 décembre 2026
 
 Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conserve le commit et les conditions de son essai. Les expériences EOS, dont les §§65–74, sont historiques. La [décision du 6 décembre](DECISIONS_ZERO_DATA_2026-12-06.md) s’applique depuis le §78 et le retrait figure au §150.
@@ -1103,7 +1142,7 @@ The first attempts failed because of the test helper, not the game: bots scored 
 **Not done:**
 - The 4.0 s delay for objective modes, because no objective mode exists yet.
 - Choosing spawn points by distance and line of sight to enemies. The spawn point is still a random team start.
-- Death cam.
+- Death cam. (22 December 2026: it exists, a view from above after a death, seen in the packaged build `7510e74a`.)
 - Per-player kill credit and K/D (phase 5 statistics).
 - A real disconnect over the network. `OnLogout` was exercised by calling the function directly.
 - Packaged-build and separate-machine tests.
@@ -3263,3 +3302,436 @@ The copy back (about 0.4 to 0.5 ms) and the navigation rebuild (0.14 ms) are cle
 - `--case gungame --time-limit 60` and `--case time --time-limit 60` (team match, regression): passed.
 
 **Not verified:** a win by the last weapon in a live match (unit test only); a kill with the LMG; a suicide or fall in a live match; a pickup in a live match (no map has one); more than three players; two machines or the Internet; a packaged build.
+
+## 181. Phase 2 — six relances et contrôle de la déconnexion forcée (20 décembre 2026, #296)
+
+Paquet Windows Development correspondant à `d137333`, dont le code du jeu est inchangé dans `c1bb607`. Empreinte SHA-256 de l’exécutable interne `DEC6086BA14F3963A51BD0598A3CA0B7DB69D108D52FF77F384FDBE60181F0FD`. Un seul PC, rendu actif, profils séparés, parties en équipe à 20 points.
+
+| Ordre de lancement | Relances suivies par l’hôte et le client | Sortie avant nettoyage | Fichier de plantage |
+|---|---:|---|---|
+| Depot seul, nouveaux processus | 2/2 | Aucune | Aucun |
+| Arena | 2/2 | Aucune | Aucun |
+| Depot juste après Arena | 2/2 | Aucune | Aucun |
+
+`Tools/packaged_listen_restart_test.py --build <Windows> --travels 2 --map <carte>` a vérifié la carte, le personnage, les équipes, la mobilité et l’interface après les relances. Le code de sortie 1 des six processus provient de leur arrêt forcé par le test. Aucune reconnexion automatique, erreur de script ou panne réseau relevée. Ces trois essais ne déterminent pas la cause du défaut intermittent.
+
+**Arrivée tardive.** `Tools/packaged_late_join_test.py --build <Windows> --map <carte> --warmup 12 --play 23 --play-after 100` utilise désormais des profils séparés, conserve les journaux antérieurs et vérifie que le premier client est encore actif avant la coupure. Il attend la fin du processus avant de lancer son remplaçant. Les rapports confirment un personnage jouable sur la carte attendue et le suivi de la relance par le second client.
+
+- Depot a réussi avec un délai maximal de 15 s pour l’arrêt. Arrivées à 22,5 puis 63,2 s de la manche en cours.
+- Sur Arena, un premier arrêt forcé a dépassé 15 s. Le test a échoué et n’a pas lancé le remplaçant. Avec la même limite de 30 s que le test de relance, le nouvel essai a réussi. Arrivées à 21,5 puis 67,2 s. Arrêts du premier client, du second et de l’hôte en 3,92 s, 5,11 s et 0,39 s.
+
+Le délai dépassé concerne le nettoyage demandé par le test. Aucune conclusion sur deux PC ou deux réseaux. Le ticket #296 reste ouvert.
+
+## 182. Phase 4 — modération de Dépôt et persistance du bannissement (21 décembre 2026)
+
+Le paquet Windows Development correspondant à `d137333` (exécutable interne SHA-256 `DEC6086BA14F3963A51BD0598A3CA0B7DB69D108D52FF77F384FDBE60181F0FD`) a passé les huit contrôles de `Tools/net_moderation_test.py` sur Dépôt, sans rendu, sur un PC. Le lanceur a imposé la liaison locale `127.0.0.1`. Les profils de chaque processus étaient séparés ; seuls les deux hôtes successifs partageaient le magasin de bannissements isolé du test.
+
+Le test a confirmé les deux exclusions, le bannissement, le refus du joueur banni avant et après redémarrage, le maintien du modérateur et le chargement de Dépôt par les deux hôtes. Deux alertes de mouvement sans immobilisation prolongée sur le client modérateur ; aucune erreur de script reconnue par le test. Le délai de fermeture était de 120 s ; les arrêts observés ont tous pris moins de 2 s. Les journaux, les copies de profils et le magasin de bannissements ne sont pas publiés. Aucun exécutable de serveur dédié ni réseau distant testé ; la phase 4 et #253 restent ouverts.
+
+## 183. Dépôt — deux matchs en salon privé sur un PC (21 décembre 2026)
+
+Sur `49e67c1f3dcbb232ad211da653f1e2d5ed7dc84b` ([#367](https://github.com/zouavi/FRAYSHIFT/pull/367)), deux processus UE 5.8 Win64 Development Editor en mode `-game`, profils isolés, D3D SM6, 960 × 600, sans son, 25 FPS maximum et résolution interne demandée de 65 %. Hôte lancé directement sur Dépôt en écoute locale, matchs de 35 s avec bots. Ces paramètres de test ne mesurent ni Ultra ni le budget CPU. Les sources du jeu, le contenu et la configuration sont identiques sur `ead910f` après intégration de `f5fda61`.
+
+- L’adresse seule est refusée (`RIXE_CODE_REQUIRED`). Depuis l’accueil, l’invité rejoint via « Rejoindre par code » avec le code copié dans le salon. À un prêt sur deux, le lancement reste désactivé. À deux prêts, l’hôte lance le match.
+- Hôte rouge, invité bleu. Scores rouge–bleu de 6–7 puis 8–9. Après chaque fin au chronomètre, retour automatique au même salon avec deux joueurs et zéro prêt. Les deux joueurs ont confirmé à nouveau avant le deuxième départ, sans ressaisie du code. Les journaux locaux `host.log` et `guest.log` du lot `lobby-v4-guest-depot-20261221` montrent une admission réussie côté hôte et quatre transitions achevées côté invité. Les deux processus ont quitté normalement.
+- Après les deux matchs, les onglets Statistiques et Profil affichent deux victoires et 300 XP chez l’invité, deux défaites et 200 XP chez l’hôte, sans élimination personnelle. Les deux fichiers de carrière concordent. Après fermeture et relance du profil invité sur le code fusionné `4ed1f65` (checkout documentaire `3e20ec0`, journal local `resume.log`), les menus affichent toujours deux victoires et 300 XP. Restauration sur un autre PC non vérifiée.
+- Lors de cette relance distincte, l’ancien invité a sélectionné Dépôt depuis l’accueil et créé un salon privé par le menu. Un hôte, zéro prêt, code masqué. Pause et reprise de l’aperçu, sortie du salon puis retour à l’accueil avec Dépôt encore sélectionné.
+- Défauts observés à cette taille de fenêtre : la bannière de victoire chevauche le tableau final et certains clics après changement de fenêtre ont dû être répétés. Erreurs Python des outils expérimentaux Unreal au démarrage. Le test à deux joueurs et la création depuis l’accueil sont deux essais distincts. Aucun test de serveur dédié, de réseaux distincts ou de paquet Windows V4. Les tickets #250, #253, #255 et #296 restent ouverts.
+
+Après intégration de main sur `ead910f`, compilation fpsEditor Win64 Development réussie, CompileAllBlueprints sans erreur ni avertissement, 70/70 tests Unreal RIXE et 70 + 18 tests Python réussis. Les neuf contrôles GitHub ont réussi avant fusion en `4ed1f65`.
+
+## 184. Phase 6 — provenance du Shipping privé historique (21 décembre 2026)
+
+Le seul ZIP Shipping retrouvé sous `RIXE_Builds` est le lot privé `2fab8a8` (SHA-256 `b304f4c33281d42f17b8dac8cc702adf2c80e28d7fd6c7c6c5d37aacdb60d3f3`). Il précède le salon V4. Contrôle en lecture seule avec `Tools/release/check_windows_zip.py`, puis lecture de chaque entrée et comparaison SHA-256 avec `payload.sha256`. Les 30 chemins et empreintes concordent. Les trois notices LICENSE, LICENSE-ARTWORK.md et THIRD_PARTY_NOTICES.md correspondent octet pour octet au commit historique.
+
+Les 13 DLL correspondent par SHA-256 aux fichiers installés avec UE 5.8. Huit sont aux mêmes chemins sous Engine (DbgHelp, MsQuic, NVIDIA Aftermath, Ogg, Vorbis, Vorbisfile, XAudio2 et ONNX Runtime). Les cinq autres correspondent à Agility SDK 1.618.5 (D3D12Core et d3d12SDKLayers), DirectML 1.15.4 et oneTBB 2022.3.0 (tbb12 et tbbmalloc).
+
+La liste `distributable files.txt` du [paquet Microsoft 1.618.5](https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.618.5) nomme les deux DLL Direct3D. Leurs signatures Microsoft locales sont valides. Les sections PE x64 correspondent à celles du paquet Microsoft, mais les empreintes des fichiers complets diffèrent. Aucune conclusion juridique ni validation du ZIP. Il reste à vérifier les conditions et notices applicables à chaque dépendance, les contenus cuits et le prochain candidat exact sur Windows propre (#257). Windows Sandbox absent sur le poste. Aucun ZIP publié.
+
+## 185. Dépôt — lisibilité des résultats par équipe (21 décembre 2026)
+
+Sur `8629bfbba94fd855c0d76793cb2fca2131d38c1d`, UE 5.8 Win64 Development Editor en mode `-game`, un hôte avec bots et profil isolé. Depuis l’accueil, choix de Dépôt, création du salon privé, confirmation puis lancement. Deux matchs de 18 s, limite de 30 FPS pour cet essai fonctionnel. Le journal local `depot-score-ce495b0/game.log` confirme les scores et quatre transitions achevées.
+
+Le chevauchement signalé au §183 a disparu sur les deux écrans observés. À 960 × 600, victoire bleue 2–1. Après retour au même salon, nouvelle confirmation et relance en fenêtre agrandie, égalité 3–3. Dans les deux cas, le message de retour reste au-dessus du titre et des lignes du tableau. Deux retours automatiques avec zéro prêt puis sortie vers l’accueil.
+
+Le test `RIXE.Scoreboard.EndLayout` couvre le calcul de position avec une et dix lignes. Seule une ligne de joueur a été observée en jeu. Le maintien de Tab, le rendu côté invité après ce correctif, les autres formats d’écran et le paquet Windows restent à vérifier. Aucune mesure Ultra ni modification des critères de phase.
+
+## 186. Dépôt en paquet Windows Development (21 décembre 2026)
+
+UE 5.8, Win64 Development privé, `36273548d032ad4102452db54dfb6374b650fd33`. Cuisson sans erreur ni avertissement. SHA-256 du lanceur `Windows/fps.exe` = `92BA074A5F9C1216ADC0684B67A5A546999BB91CA31A3D6F2767BE6FB50620EA`. Journaux locaux dans `dev-3627354-lobby` (uat.log, Host.log, Guest.log). Deux profils isolés sur un PC, boucle locale, fenêtres 960 × 600, sans son, plafond de 30 FPS et manches de 30 s avec bots.
+
+Depuis le lanceur, choix de Dépôt et création du salon privé. Copie du code puis « Rejoindre par code » sur le second client. Lancement grisé avec le seul invité prêt, actif après confirmation de l’hôte. Trois matchs par équipe, une seule connexion acceptée et six transitions achevées sur chaque instance. Après chaque match, retour automatique au même salon, deux joueurs et zéro prêt après réplication. Deux relances sans ressaisir le code. Les deux processus ont quitté normalement, sans erreur fatale ni échec d’ensure relevé.
+
+Scores rouge–bleu de 4–7, 4–7 et 2–5. Au troisième résultat côté invité, le message de retour laisse visibles le titre et une ligne par équipe (§185). Après deux matchs, les onglets Statistiques et Profil indiquent deux victoires et 300 XP pour l’invité. Après fermeture, les fichiers de carrière indiquent trois victoires et 450 XP pour l’invité, trois défaites et 300 XP pour l’hôte. Après relance de Windows/fps.exe avec le répertoire invité (Resume.log), les menus affichent toujours trois parties, trois victoires et 450 XP. Le fichier de carrière reste identique après cette seconde fermeture.
+
+Inventaire avec l’outil de la PR #373. Les listes de conteneurs du Shipping historique `2fab8a8` et du Development `3627354` donnent chacune 266 chemins de paquets projet distincts, aucun bloqué ou absent du manifeste correspondant. Pour le Development, même ensemble que le manifeste UFS, dont 160 sous EPIC_EULA_TERMS_ONLY et 106 sous RIXE_LICENCE. Les deux audits restent non conclusifs (sortie 2). Les chemins identifiés ne prouvent ni les droits de redistribution ni la couverture de toutes les dépendances.
+
+Sur ce même paquet, `net_moderation_test.py --map depot` a confirmé l’expulsion par l’hôte et par un modérateur, le maintien du témoin connecté, le refus de l’adresse bannie et la persistance du bannissement après redémarrage (mod.txt). Le premier essai de connexion tardive a échoué avant lancement sur la sortie localisée de `tasklist` avec Python en mode UTF-8. Les scripts de connexion tardive et de redémarrage (#374) lisent désormais le nom du processus en octets et bloquent le lancement si la vérification échoue. Cinq tests de régression réussis.
+
+Deux essais supplémentaires en ligne de commande sur Dépôt, avec limite de score réduite pour le test.
+
+- `packaged_listen_restart_test.py --map depot --travels 2` (restart.txt). Deux transitions par instance sans reconnexion. Équipes opposées, personnage présent, six widgets sans doublon ni omission. Quatre avertissements de collision côté client, aucun blocage prolongé détecté.
+- `packaged_late_join_test.py --map depot` avec les délais par défaut. Première exécution en jeu interrompue après l’arrivée tardive, faute de confirmation de l’arrêt forcé du client A sous 30 s (late2.txt). Nouvel essai réussi (late3.txt, préfixe retry3627354). Arrêt de A en 1,25 s, deux connexions acceptées, une par client, deux transitions serveur et aucune erreur réseau ou de script détectée. A et B utilisent des profils distincts. Ce scénario ne vérifie pas la récupération du même profil.
+
+Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écran, la stabilité longue, les essais sur deux PC, les droits et le prochain Shipping exact sur Windows propre. Aucun ZIP publié. Aucune conclusion sur les FPS Ultra ni sur le budget de 8 ms. Critères et pourcentages inchangés.
+
+## 187. Phase 5 — Gun Game: step on screen, mode choice when hosting, 8-player limit (#262) (21 December 2026)
+
+**Change:**
+- On screen: the player's step, current weapon and next weapon, then the final table at the end of the match. The order of the weapons is replicated by the server, so a client shows the order of its host.
+- Host page: a "Mode" line under the map (team match or « Jeu d'armes »). The lobby text names the mode.
+- A Gun Game accepts 8 players at most, whatever the server setting; a team match keeps its own limit.
+- Private lobby V4: the chosen mode follows the group from the lobby to the match and back. Nothing is played in the lobby itself, so the Gun Game rules stay off there (defect found by the packaged test, fixed in `a736dc0`).
+- `Tools/net_lobby_gungame_test.py`: packaged test with 3 players in one lobby. `Tools/match_rules_test.py` no longer reads the empty line a client logs between two maps as a scoreboard.
+- A full game now answers "the game is full" without naming the private code, since the limit can come from the mode.
+- The headless test tools run each game at 60 frames per second at most. Without a limit, three hidden games use all four processors of this PC and a map change can stop for ever: the engine decompresses the map on background-priority threads that then get no processor time.
+- `Tools/net_gate_test.py`: import repaired (broken since #369). The tool itself was not run.
+
+**Evidence** (code `6521455b`, UE 5.8.4, one PC, Windows Development package `dev-6521455b-gungame`, private):
+- `Tools/verify.ps1`: fpsEditor and fps builds succeeded; `RIXE` automation tests 72/72; `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `net_lobby_gungame_test.py --time-limit 40`, host + 2 loopback clients: passed (two Gun Games in a row from the same lobby, each return to the lobby proven, home, then a team match).
+- The same test without the frame limit failed: the players stayed in the transition map at the fourth map change. Repeated runs of 40 matches: failed 4 times without a limit, passed with normal priority for the decompression tasks, passed with the 60 frames per second limit. The game itself is not changed here; a player's own frame rate is unlimited by default, so a PC with few cores under full load could be affected.
+- `match_rules_test.py --case gungame --time-limit 60`, host + 2 loopback clients: passed. On the earlier code `a736dc0`, a first run failed on `everyone_on_boards`, because the test read the line logged between two maps; test corrected, then passed twice.
+- `match_rules_test.py --case time --time-limit 60` (team match, regression): passed, red 18, blue 22, blue wins, restart followed.
+- Screenshots of a packaged windowed client (package of `a736dc0`; the later code changes only a message and test commands): step, weapon, next weapon and best opponent during the match; final table with the three players at the end.
+
+**Limits:** the HUD Blueprint still shows the red and blue score box and the team label in a Gun Game; that is visual work, left out of this change. These matches ended on time: nobody climbed the ladder in the package.
+
+**Not verified:** a packaged Gun Game won with the last weapon; the "Mode" line on a real screen (unit tests and code only); the refusal of a ninth real client (unit test only); two machines or the Internet.
+
+## 188. Phase 5 — Safer spawn choice by the server (spec 35.1) (22 December 2026)
+
+**Change:**
+- `URixeSpawnSelector` (C++, server only): when a player or bot gets a new pawn on a `PlayerStart`, the server compares the starts of the same team (every start in Gun Game) and moves the pawn to the best one in the frame of its creation.
+- The score rises with the distance to the nearest enemy (up to 40 m) and with an ally close by. It falls for an enemy within 12 m, an enemy with a clear line of sight, a start used in the last 15 s, a recent death within 10 m in the last 10 s, and an occupied start.
+- Only what blocks visibility hides a player from sight. The host's own view is turned the right way on the next frame.
+- A remote player's view is turned to the chosen start as well (`ClientSetRotation`). The first version did not do it: a packaged Gun Game match showed a client that came back to life at the right place, but looked 180° the wrong way. Fixed in `90b9322`.
+- The host logs each spawn, each hit received within 3 s of a spawn, and a total per match.
+- Finding 6 of section 172 was already closed by `bc74222`.
+
+**Evidence (code `90b9322`, Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `fpsEditor` and `fps` builds succeeded; RIXE automation tests 75/75; `CompileAllBlueprints` 0 errors, 0 warnings.
+- Packaged Windows Development build of a later commit that contains this one (`c2a5693`, local, not published), over the loopback address, both passed:
+  - `Tools/match_rules_test.py --case standard`, a host, one client and the bots: 21 spawns, 2 of them players, 13 moved to a better start. The client saw itself on the start chosen by the server. 3 spawns were hit within 3 s (14 %); an earlier sample gave 6 of 21 (29 %).
+  - `--case gungame --time-limit 60`, a host and two clients: 77 spawns, 7 of them players, 66 moved. Both clients saw themselves on the chosen start, looking the right way, also after a death. 73 spawns were in an enemy's sight and 25 were hit within 3 s (32 %).
+- The target of the specification (fewer than 10 %) is **not reached** in these samples, which are almost only bots.
+
+**Limits:** the weights are first values, to be tuned with real players. When every start is seen by an enemy, the least bad one is used: there is no added protection time.
+
+**Not verified:** two machines or the Internet; matches with human players only; how the spawns feel.
+
+## 189. Phase 5 — Gun Game counted apart in the career (#262) (22 December 2026)
+
+**Change:** matches, kills and wins of a Gun Game have their own counters in the local career file and the career screen. They give no XP and do not change the team match figures. Career files written before this change stay readable. `match_rules_test.py --case gungame` now compares each player's counters with the final scoreboard.
+
+**Evidence (code `dd6348a`, the same files as this commit apart from this document, Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `fpsEditor` and `fps` builds succeeded; RIXE automation tests 75/75; `CompileAllBlueprints` 0 errors, 0 warnings.
+- Packaged Windows Development build of a later commit that contains this one (`c2a5693`, local, not published), over the loopback address: `Tools/match_rules_test.py --case gungame --time-limit 60`, a host, two clients and the bots, passed. For each of the three players the new match and kill counters agreed with the final scoreboard, and the XP and team match figures did not move.
+
+**Not verified:** the win counter in a package (this match ended on time; unit test only); the career screen on a real display; two machines or the Internet.
+
+## 190. Phase 5 — Look-alike letters in player names (section 172, finding 10) (22 December 2026)
+
+**Change:** when the host checks that a name is not already used in the match, letters of other alphabets that look like Latin ones (Cyrillic and Greek, small and capital) count as the Latin letter. A player can no longer take a name that looks the same as another player's. The name shown is not changed.
+
+**Evidence (code `f3f1a86`, the same C++ changes as this commit, tested on top of the Gun Game counters of section 189, Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `fpsEditor` and `fps` builds succeeded; RIXE automation tests 76/76; `CompileAllBlueprints` 0 errors, 0 warnings.
+
+**Limits:** the list covers the usual look-alike letters, not every sign of Unicode.
+
+**Not verified:** a second real client with such a name (unit test only).
+
+## 191. Phase 5 — Coming back after a lost connection (spec 26) (22 December 2026)
+
+**Change:**
+- When a player who joined by private code loses the connection, the host keeps the name, team, kills and deaths for a grace period. The place counts as taken for newcomers, and the chat tells the players.
+- The player's game tries to come back by itself from the menu. `/join stop` ends the attempts, the one under way included. Joining another game ends them too.
+- Back in the same match, the player gets the score back, and the old team when that does not widen the gap between the teams.
+- Only a real loss keeps a place: the host must have heard nothing for 5 s. A player who quits, or who was kicked or banned, keeps none.
+- One network address keeps two places at most. The host can kick or ban a player who is away; a moderator cannot. Revoking the code gives up all the places.
+- A connection that comes back and drops again within 30 s keeps its first time limit.
+
+**Evidence (code `4cb63a3`, Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `fpsEditor` and `fps` builds succeeded; RIXE automation tests 80/80; `CompileAllBlueprints` 0 errors, 0 warnings.
+- `Tools/net_rejoin_test.py` **PASSED** on a private packaged Development build of `39c9706`, which holds this code plus the loading, field-of-view and Gun Game test changes that follow: loopback clients, client process frozen past the time limit. The player came back after 17 s with the same team and score (3/0), then a second time (7/0); a kick was final; the player whose place was refused gave up alone; a player who opened another map during an attempt kept hosting without a crash.
+- Earlier packaged runs failed and led to fixes. In the game: a game still connecting was taken for a joined one, so the attempts never ended; opening another map during an attempt could crash. In the test: it read the scoreboard of a renamed player, or the empty one shown after the host had closed, and its kick check was too strict.
+
+**Limits:**
+- A game joined by address has no seat, so no place is kept. A game that was closed and started again has lost its seat.
+- No bot takes the place after the grace period.
+- A player whose game sends its goodbye after a long cut is still counted as lost. A third absent player behind one address keeps no place.
+- RIXE writes neither the address nor the seat to its log, but the engine's own network lines hold the whole login address, code included: raw logs stay private.
+
+**Not verified:** a real cut of the network (the test freezes the client's process); two machines or the Internet.
+
+## 192. Phase 5 — Map changes on a fully loaded PC (22 December 2026)
+
+**Change:** `TaskGraph.TaskPriorities.IoDispatcherAsyncTasks=nnn` in `Config/DefaultEngine.ini`: the engine decompresses a map at normal instead of background priority. Section 187 showed that without it, on this 4-core PC, a map change could stop for ever when other programs used all the processors.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Code `c2a5693` (this setting on top of the return after a lost connection): `fpsEditor` and `fps` builds succeeded; RIXE automation tests 79/79; `CompileAllBlueprints` 0 errors, 0 warnings. Its private packaged build passed `Tools/match_rules_test.py` in a team match and in a Gun Game with two clients, map restarts included.
+- Code `39c9706` (the later stack, same setting): a packaged build started alone reports `TaskGraph.TaskPriorities.IoDispatcherAsyncTasks = "nnn"`, set by the project's configuration.
+
+**Limits:** one PC only.
+
+## 193. Phase 5 — Field of view: 70 to 120 degrees (spec 75) (22 December 2026)
+
+**Change:**
+- The slider of the Graphics page goes from 70 to 120 degrees for every player and mode. A new player starts at 70. A saved value outside the limits is brought inside them.
+- A reset button puts 70 back. A line under the slider says that the angle is horizontal on a 16:9 screen and that a high value can lower the performance.
+- On other screen shapes the engine keeps the height of the view: a wide screen shows more on the sides.
+- `rixe.test.fov` (test builds) and `Tools/fov_test.py`: packaged check of the default, the limits, the saved value, aiming and three screen shapes.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Code `39c9706` (the same C++ as this change, on the rejoin and loading changes of sections 191 and 192, plus the Gun Game test change that follows): `fpsEditor` and `fps` builds succeeded; RIXE automation tests 81/81; `CompileAllBlueprints` 0 errors, 0 warnings.
+- `Tools/fov_test.py` **PASSED** on a private packaged Development build of the later stack `9394c8e`: a new player starts at 70, 120 is kept after a restart, 200 becomes 120 and 10 becomes 70, aiming narrows the view and gives it back, 21:9 and 4:3 windows keep the same height.
+
+**Limits:** 70 as the lowest value is an assumption: the owner decision fixes the default (70) and the highest value (120). The weaker head bob asked by section 75.3 is not done. (Done later, section 208.)
+
+**Not verified:** the slider, the button and the line moved by hand on a real screen; the performance at 120 degrees; how it feels.
+
+## 194. Phase 5 — Test of a Gun Game won with the last weapon (#262) (22 December 2026)
+
+**Change (test tools only, no change for players):**
+- `rixe.test.aim`, which exists only in builds made with `RIXE_TEST_AIM=1`, shoots enemy players before bots: a bot gives no step.
+- `Tools/match_rules_test.py --ladder AR,Sniper,Pistol` plays a Gun Game with fewer weapons, set on the command line of the host.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Code `39c9706` (the same `Source/` and `Config/` as this change): `fpsEditor` and `fps` builds succeeded; RIXE automation tests 81/81; `CompileAllBlueprints` 0 errors, 0 warnings.
+- `Tools/match_rules_test.py` Gun Game case with `--aim --require-win`, on a private packaged Development build (`RIXE_TEST_AIM=1`) of the later stack `9394c8e`, one host and two clients: **PASSED** in two runs of three. In each run one player killed with the rifle, the sniper rifle and the pistol in turn, won the match, and only that player had the win counted. In the next match the steps started again from the first weapon.
+- The third run also had its winner, but **FAILED** on another check (`same_blueprint_team_can_kill`): no kill between two players of the same Blueprint team happened before it ended.
+
+**Limits:** the win is checked on a ladder of three weapons, not on the full one.
+
+## 195. Phase 5 — A player who leaves just after being hit gives the kill (#262) (22 December 2026)
+
+**Approved rule (`DECISIONS_GAMEPLAY_2026-11-25.md`, section 2):** when a player leaves, or loses the connection, within 5 s of enemy damage, the last enemy who hurt them gets the kill. The Blueprint gave the team point on a clean exit only when the pawn was still there, and nobody's kill count changed.
+
+**Change (C++):**
+- When a player leaves, the last enemy who hurt them in the last 5 s gets a kill and the team point (once per pawn, shared with the Blueprint's own check). For a lost connection the 5 s are counted at the moment the host last heard from the player, because the host only gives up later.
+- The player who left gets no death.
+- Test-only commands `rixe.test.hurt` (only in `RIXE_TEST_AIM=1` builds) and `rixe.test.leavehurt`; `Tools/net_quit_credit_test.py`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change (`28b32d8`, same files as this branch): fpsEditor and fps (game) builds OK, automation RIXE 82/82, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- Packaged Development build with one host and real clients (`net_quit_credit_test.py`): PASSED. A player who left 2.1 s after a hit and a player whose game was frozen 1.2 s after a hit (the host gave up 15 s later) each gave the last enemy one kill and one team point; a player who left about 8 s after a hit gave nothing. Nobody who left got a death. This package was built from the later stack `9394c8e`, which contains this change, not from this change alone.
+
+## 196. Phase 6 — Gun Game step of each player in the score table (spec 52.1) (22 December 2026)
+
+**Change (C++):** in Gun Game the Tab table shows each player's step ("PALIER", for example 4/20) and sorts by it before kills. A bot shows "-". The values come from the standings that every client already receives; nothing new is sent.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 196 to 198 (`97573dd`, same files as this branch): fpsEditor and fps builds Succeeded, Automation RIXE 84/84, CompileAllBlueprints 0 errors / 0 warnings
+- Packaged Development build of the later stack `9394c8e`, which contains this change: a Gun Game match with three players and a win ran twice without error. The step column was checked by automation tests, not looked at on a screen.
+
+## 197. Phase 5 — Warning when the connection is bad (spec 35.3) (22 December 2026)
+
+**Change (C++):** a client whose connection to the host is slow, uneven or loses packets reads it under the match clock; when nothing arrives for 3 s the text says that the host is not answering. Three bad seconds out of five are needed, and five good ones to remove the text. The host sees nothing. No address is shown or logged and no game rule changes.
+
+**Assumption:** the limits (200 ms delay, 40 ms variation, 5 % loss, 3 s of silence) are starting values, to be tuned with real Internet games.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 196 to 198 (`97573dd`, same files as this branch): fpsEditor and fps builds Succeeded, Automation RIXE 84/84, CompileAllBlueprints 0 errors / 0 warnings
+- Packaged Development build of the later stack `9394c8e`, which contains this change: `net_conditions_test.py --profile bad` (emulated 360 ms round trip, about 5 % loss) PASSED. The client with the bad connection read the "slow" and "unstable" texts; the client with the good connection read none.
+
+## 198. Separate volumes per kind of sound (22 December 2026)
+
+Spec 22.3 asks for separate volumes for weapons, footsteps, explosions, interface and communications. The game only had a general volume and four volumes for the hit, head hit, elimination and damage sounds.
+
+- The "Sons" screen has five new sliders with a "listen" button: weapons (shots, reloads, impacts), steps and movement, explosions, interface and hit feedback, messages. There is no voice chat, so messages are the only communications.
+- `URixeSoundPrefs::GroupVolumes`, saved with the other sound choices (export, import and reset cover it). A save from before this change keeps full volume; edited values are brought back between 0 and 100 %.
+- A volume can only lower a sound, never raise it above the default, so it gives no advantage. Doors, objects and deaths only follow the general volume.
+- The visual sound indicator (spec 76) is not affected: a player who lowers the steps still sees what the character can hear.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 196 to 198 (`97573dd`, same files as this branch): fpsEditor and fps builds Succeeded, Automation RIXE 84/84, CompileAllBlueprints 0 errors / 0 warnings
+- Not checked by ear and not looked at on a screen.
+
+## 199. Phase 6 — Death recap (spec 36.1) (22 December 2026)
+
+**Change (C++):** a player who dies reads why: the last hit (who, with what), who got the elimination when it is somebody else, then the last hits since full health with their time before the death, attacker, weapon, health lost and distance, and each attacker's share when there are several. Backspace closes it; it goes away at the respawn.
+- The host builds it from the damage it applied and sends it to the dead player only. The distance is rounded to the metre and no position is sent.
+- In Gun Game the elimination line is left out, because a death without a killer gives nothing to anyone there.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 199 and 200 (`9394c8e`, same files as this branch): fpsEditor and fps (game) builds OK, automation RIXE 86/86, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- Packaged Development build, one host and real clients (`death_recap_test.py`): PASSED. The victim read one recap per death with the right attacker, times, health and distance; another player received only the recaps of their own deaths.
+
+**Limits:** the hit zone (head, body) asked by the spec is not shown, because the damage event does not carry it.
+
+## 200. Phase 4 — Assists and contribution points (spec 3 and 55.5) (22 December 2026)
+
+**Change (C++):** in team matches the table shows eliminations, assists, deaths and points.
+- An assist goes to an enemy who took at least 20 % of the health the victim lost to enemies and whose last hit is less than 10 s old, two at most per death, never to the player who got the elimination. The threshold, the time and the cap are first values to tune.
+- Points: 100 per elimination, 60 per assist, 150 for the winning team, from the score table of the specification.
+- A player who comes back after a lost connection keeps the assists.
+- Gun Game counts no assist and keeps its own table.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 199 and 200 (`9394c8e`, same files as this branch): fpsEditor and fps (game) builds OK, automation RIXE 86/86, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- An assist between three real players was not run in a packaged game; the rule is covered by automation tests.
+
+**Limits:** objectives, defence, support and healing give no points yet. No XP and no career counter changes. No sound for an assist.
+
+## 201. Phase 4 — Spawn traps (spec 35.1) (22 December 2026)
+
+Spec 35.1 asks that players do not appear again and again where enemies are waiting for them. Until now the choice of a start only looked at the present: enemies near or in sight, recent deaths nearby.
+
+**Change (C++, `URixeSpawnSelector`):** when enemies end two lives within 5 s of a spawn in the same zone (10 m) in 30 s, that zone is left aside: it ranks after every other hidden start, but before a start in an enemy's sight.
+- For the team concerned only; for everybody in Gun Game.
+- Falls, suicides and departures never count, so nobody can move the spawns on purpose without an enemy kill.
+- Nobody is moved after appearing and nobody is invulnerable.
+- The server log gives each early death, each trapped start avoided, and the totals by team and by start at the end of the match.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on `3a2d4e9f` (code of sections 201 to 205 together): fpsEditor and fps (game) builds OK, automation RIXE 90/90 (new: `RIXE.Spawn.Trap`, `RIXE.Save.Export`, `RIXE.Display.Attempt`, `RIXE.GraphicsPresets.InterfaceSize`), CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load. Same results on `a876d51` (review fixes: "ready" taken off, page closed on a lost connection, button in the top bar).
+- Packaged Development build of the same commit (private test build), one host and one real client with bots, `match_rules_test.py --case standard`: PASSED. 21 spawns, 11 moved to a better start, none in an enemy's sight, 2 hit within 3 s, none killed within 5 s.
+
+**Limits:** the values (5 s, 10 m, 30 s, two lives) are provisional. No trapped zone appeared in the packaged match, so the avoidance itself is covered by the automation test only.
+
+## 202. Phase 4 — Readable export of the statistics (spec 65) (22 December 2026)
+
+Spec 65 asks for an export that a player can open in a spreadsheet or a script, beside the backup file that only the game reads.
+
+**Change (C++, `RixeStatsExport`, « Mes données »):** the player picks a folder and what to export (everything, team deathmatch, Gun Game), and gets one CSV and one JSON file with the same values.
+- Each value has its unit, its origin (counted on this PC, credited by the match host, calculated) and says if it is available. A value never recorded stays empty instead of showing zero.
+- The files say themselves what they do not hold: no detail by match, map, weapon or period, and no check by a central service.
+- Friends, the local identifier and other players are never in the files. Nothing is sent.
+- The files get a new name each time, and a failed write leaves no half file.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Automation test `RIXE.Save.Export` (in the 90/90 of section 201): content of both files, empty values, real zeros, Gun Game draws, quoting, and a write that fails.
+- Packaged build, screenshots of « Mes données » at 1280×720 and 960×600: the export row is shown and fits.
+
+**Limits:** the export was not started by a click in a packaged game, and the files were not opened in a spreadsheet program.
+
+## 203. Phase 4 — A new display must be confirmed (spec 30.8) (22 December 2026)
+
+Spec 30.8 asks that a wrong resolution or window mode never leaves the player in front of a black screen.
+
+**Change (C++, `FRixeDisplayChange`, graphics screen, section "Affichage"):** a new window mode or resolution is only tried. The screen asks "Garder cet affichage ?" for 15 s; without an answer the old display comes back.
+- The working display is written to disk before the attempt, so a game that stops in the middle of it starts with the old one.
+- The new display is saved only once the player keeps it. A save of another setting during the attempt keeps the old one.
+- The prototype row that saved a new window mode at once is hidden.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Packaged build `3a2d4e9f`, `Tools/display_test.py` (new): PASSED. The attempt is shown and not saved, no answer brings the old display back, a kept display is saved and is still there after a restart, borderless fills the screen, a game stopped during the attempt starts with the old display, and a normal start repairs nothing.
+- Portable tests of that tool (`test_display.py`): 5/5.
+- Portable check of the startup path (`test_estuaire.py`) adapted: the deferred and the direct start both put the display back first, then apply the settings. A packaged first start shows the default preset applied right after the engine is ready.
+
+**Limits:** Alt+Enter and F11 stay engine shortcuts and change the window without the question. The refresh rate cannot be chosen.
+
+## 204. Phase 4 — Size of the menus and of the HUD (spec 22.3 and 30.5) (22 December 2026)
+
+Spec 22.3 and 30.5 ask for a size of the interface and of its texts that the player chooses.
+
+**Change (C++, graphics screen):** "Taille des menus et du HUD", 80 to 120 % in steps of 10, applied at once and saved. A graphics preset never changes it, and "Annuler mes changements" brings the opened value back. A line under it says that the lobby always fills the screen and does not follow this size.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Automation test `RIXE.GraphicsPresets.InterfaceSize` (in the 90/90 of section 201): bounds, steps, saving and reading back.
+- Packaged build `3a2d4e9f`, screenshots looked at: HUD, menu, graphics screen and « Mes données » at 120 % in 1280×720 and 960×600, graphics screen at 80 % in 1280×720, menu at 120 % in 1920×1080. Everything stays inside the screen; at 80 % in 1280×720 the texts are small but legible.
+
+**Limits:** one size for the menus and the HUD together; no effect in the lobby.
+
+## 205. Phase 5 — Bug report from the lobby (spec 69.1) (22 December 2026)
+
+Spec 69.1 wants the bug report within reach after a match. Players of a private game come back to the lobby after each match, and only the pause menu had the button.
+
+**Change (C++, `SRixeLobbyPanel`, `ARixeLobbyView`):** the lobby has a "Signaler un bug" button, which opens the same page as the pause menu, over the lobby. Opening it takes the player's "ready" off, so that the match does not start while they write, and a lost connection closes the page. Nothing changes in what the report holds or in how it is prepared.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Packaged build `3a2d4e9f`, lobby host with `rixe.test.lobbybug` (new test command): the button is in the lobby and the bug report page opens over it (screenshots looked at, before the button moved from the left column to the top bar).
+
+**Limits:** a text that is being written is lost when the connection to the host is lost. The new place of the button and the "ready" taken off were not looked at in a packaged game. The button that closes the page still reads "Retour aux amis".
+
+## 206. Phase 4 — Sprint on one press (spec 22.3) (22 December 2026)
+
+Spec 22.3 asks for a sprint that can be held or switched with one press. Only the held key existed.
+
+**Change (C++, `URixeSprintToggleSubsystem`, `URixeGraphicsSubsystem`, `RixeMenuButtons`):**
+- The Controls tab ("Commandes") has a "Mode de course" row: "Maintenir" (hold the key, default, as before) or "Basculer" (one press). The choice is saved on the PC and follows erased or restored data.
+- With one press, the sprint goes on until a second press, 0.4 s without a direction, aiming, firing or a reload. A new life or an open menu starts without it. It follows the keys chosen for the sprint. The Blueprint and the server rules of the sprint are unchanged: the option only holds the key for the player.
+- Test commands: `rixe.test.sprint` and `rixe.test.tap`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Commit `7510e74a`: editor build and game build succeeded, 96 automation tests out of 96, `CompileAllBlueprints` with 0 errors and 0 warnings.
+- Packaged build `7510e74a`, `Tools/sprint_test.py` passed: held by default, on and off with one press, stopped by a stop, the choice kept in the next run, speed 570 then 633 with the sprint on.
+- Reviews found defects in the first version (keys changed by the player, a new life), corrected before this commit.
+
+**Limits:** the "Mode de course" row was not looked at on a screen. Not tried with a real mouse and keyboard.
+
+## 207. Phase 4 — Keys that do several things, default keys of one action (spec 32.2) (22 December 2026)
+
+The keys tab let two actions share a key without a word, and only offered to reset every key at once.
+
+**Change (C++, `RixeKeyBindings`, `RixeMenuButtons`):**
+- A warning names each key that does several things and its actions, whose names change colour. The fixed keys of the game (M, Escape, Tab, F11) count too. A shared key stays allowed.
+- An action whose keys were changed has a "Défaut" button, which gives back its shipped keys and leaves the others alone.
+- The pages opened from the menu read "Retour" instead of "Retour aux amis", because they also open from the lobby and the pause menu.
+- Test command: `rixe.test.keys`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Commit `7510e74a`: editor build and game build succeeded, 96 automation tests out of 96, `CompileAllBlueprints` with 0 errors and 0 warnings.
+- Packaged build `7510e74a`, `Tools/keys_test.py` passed: shared keys named, the fixed key Tab named, one action back to its shipped keys while the others stay changed, the changes kept in the next run.
+- Looked at in 1280x720 (100 %) and 960x540 (120 %): the warning, the changed key and its "Défaut" button are visible.
+
+**Limits:** no ready-made key sets.
+
+## 208. Phase 4 — Less movement of the weapon on the screen (spec 75.3) (22 December 2026)
+
+Spec 75.3 asks for a weaker head bob for players who feel sick. The camera never bobs in this game: only the arms and the weapon move.
+
+**Change (C++, `FRixeViewMotion`, `ARixeCharacter::AnimateView`, `SRixeGraphicsPanel`):**
+- The graphics screen offers "Mouvement de l'arme à l'écran": Normal (default) or Réduit. Reduced removes the movement of the walk and keeps 30 % of the draw and reload movements. Every preset keeps the choice.
+- The view, the aim and the shots are the same with both choices.
+- Test command: `rixe.test.motion`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Commit `7510e74a`: editor build and game build succeeded, 96 automation tests out of 96, `CompileAllBlueprints` with 0 errors and 0 warnings.
+- Packaged build `7510e74a`, `Tools/motion_test.py` passed, walking at 570: Normal moves the arms by 1.00 cm and 0.84 degrees and the hand by 4.42 cm in the view; Reduced moves both by 0.00 cm. The camera moves by 0.00 cm with both. The choice is kept in the next run.
+- Looked at in 1280x720 (100 %) and 960x540 (120 %, after scrolling): the row is readable.
+
+**Limits:** the 30 % kept for the draw and the reload is a provisional value.
+
+## 209. Phase 2 — The weapon is always in hand after a respawn on a client (22 December 2026)
+
+Seen on 22 December: on a remote client, after a death, the weapon, the arms and the ammunition bar were sometimes missing until the next life (2 runs out of 6, package `7510e74`). It was not checked whether earlier builds had it.
+
+**Cause:** the weapon can reach the client before the player it belongs to. Its owner is still unknown when the player's list of weapons arrives, so the "weapon activated" message is lost and nothing is shown.
+
+**Change (C++, `ARixeCharacter::PostNetReceive`):** before the received values are announced, every held weapon that has no owner yet gets this player as its owner. Only on the client, for display; the server decides as before.
+
+**Tests added:** `RIXE.Weapon.ArrivesBeforePawn`; `rixe.test.report` now has one `Hands:` line per player; `Tools/respawn_weapon_test.py`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Commit `bd788a7c`: editor build and game build succeeded, 97 automation tests out of 97, `CompileAllBlueprints` with 0 errors and 0 warnings. The next commit only changes the verdict of the test tool.
+- Packaged build `bd788a7c`, `Tools/respawn_weapon_test.py` (one host, two clients) passed: 11 lives of the client and 1 of the others; 15 weapons arrived before their player, so the fault did happen, and every one was in hand and visible.
+- Packaged build `bd788a7c`, 8 pictures of the client before and after its respawn: `Hands:` says weapon owned, weapon, arms and body shown; the last picture was looked at and has the weapon and the ammunition bar.
+- Packaged build `bd788a7c`, `Tools/sprint_test.py`: failed once, then passed 3 times out of 3. In the failed run the player stood still (speed 0) at each of the first five readings, which ends a sprint; why it did not walk is not known. This test has no remote client, so it does not run the changed code.
+
+**Limits:** one PC, local connection. Not checked between two PCs or over the Internet, nor whether builds before `7510e74` had the fault.
+
+## 210. Phase 3 — End-of-match distinctions (22 December 2026)
+
+Spec 6 asks for a few distinctions at the end of a match, with their criteria shown, that do not reward only kills.
+
+**Change (C++, `RixeDistinctions`, `URixeScoreTracker`, `ARixeGameState`, score table):**
+- Under the final table, at most a few lines: best support (assists), cool head (best series of kills without dying), best attack (kills), and team spirit for a team (share of its kills made with help). In Gun Game: cool head, attack and varied opponents only. Each line says why, nobody gets two. During the match, the same table shows the criteria.
+- The server counts them during the match. Kills and assists on the same opponent count only up to a limit (5 and 3), bots never count, and a minimum is needed: without it, no line.
+- The winner of a Gun Game gets none.
+- They are kept by nobody: no XP, no career counter, nothing sent.
+- A player who comes back with the same code keeps the same counts, after a lost connection and after leaving by the menu.
+- In a Gun Game draw nobody has the title, so the tied players can receive a distinction.
+- A new name chosen on the end screen also changes the distinction line.
+- Also corrected: in Gun Game a suicide or a fall no longer gives a kill to the last enemy (`DECISIONS_GUN_GAME`).
+- Leaving just after being hit ends the series of kills without dying, in Gun Game too (nobody earns the elimination there).
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on `bf32b8b`: `fpsEditor` and `fps` built, 101/101 `RIXE.*` automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 assets failed to load.
+- Packaged Development build of `bf32b8b` (test define `RIXE_TEST_AIM=1`, private), one host, one or two real clients and bots on this PC, `Tools/match_rules_test.py`: a match ended by the score limit, one by the time limit, a Gun Game won with the last weapon and 90 s Gun Games over several matches. All pass; the host and each client logged the same distinctions as the server gave (`distinctions_agree`).
+- In all of these matches the answer was "none": nobody reached the minimum against at least three real opponents. **A distinction given in a packaged match was not seen**; it is covered by the automation tests only.
+- Same build: weapon in hand after 11 respawns of a client, and the sprint test: pass.
+- A first Gun Game run failed because my command had left the default 2 s match, in which nobody can climb; the same test passed with a real duration.
+- `Tools/net_rejoin_test.py` on this build: 5 of its 6 checks pass, `came_back_same_place` **fails**. The place is kept after a silent drop, but not when the host process itself was frozen: it then reads the farewell of its players late and counts them as having quit. Older packages, made before this change, fail in the same way in some runs, so it does not come from the distinctions. Corrected in a separate pull request.
+
+**Limits:** a guest who restarts the game or uses another code gets a new private seat and cannot be recognised, so its counts and caps start again; the same for a direct connection without a code. Three or more players who agree together can still produce a line. The host runs the server and could cheat. Accepted because a distinction gives nothing. The numbers (5 and 3 per opponent; 6 kills, 4 assists, a series of 4, 10 team kills) are provisional, for the owner to confirm.

@@ -19,6 +19,11 @@ namespace RixeCareerCounters
 	const TCHAR* const Kills = TEXT("kills");
 	const TCHAR* const Xp = TEXT("xp");
 
+	FString ForGunGame(const FString& Counter)
+	{
+		return TEXT("gungame_") + Counter;
+	}
+
 	int64 XpFor(const FString& Counter)
 	{
 		if (Counter == Kills)
@@ -188,12 +193,6 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 		TrackedGameState = GS;
 		Tracker.Reset();
 	}
-	// Gun Game stats are kept apart from career stats, kills and XP (DECISIONS_GUN_GAME_2026-12-15).
-	if (GS->bGunGame)
-	{
-		return true;
-	}
-
 	const APlayerController* PC = LP->GetPlayerController(World);
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	if (Pawn)
@@ -207,11 +206,36 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 	double Hp = 0.0;
 	const bool bHpKnown = ReadPawnHealth(Pawn, Hp);
 
+	const ARixePlayerState* PS = PC ? Cast<ARixePlayerState>(PC->PlayerState) : nullptr;
+	int32 Result = GS->GetWinningTeam();
+	int32 Team = ReadPawnTeam(Pawn);
+	if (GS->bGunGame)
+	{
+		// Free-for-all: this player is "team 0", so a win of theirs reads 1 and a win of anyone else 2.
+		Team = 0;
+		if (Result != 0)
+		{
+			if (!PS)
+			{
+				return true;	// without the player's name the result is unknown: look again on the next tick
+			}
+			Result = URixeMatchLibrary::FreeForAllResultFor(GS->GunGameWinners, PS->GetPlayerName());
+		}
+	}
+
 	TArray<FString> ToAdd;
-	Tracker.Observe(GS->GetWinningTeam(), Pawn ? Pawn->GetUniqueID() : 0, ReadPawnTeam(Pawn), bHpKnown, Hp, ToAdd);
-	if (const ARixePlayerState* PS = PC ? Cast<ARixePlayerState>(PC->PlayerState) : nullptr)
+	Tracker.Observe(Result, Pawn ? Pawn->GetUniqueID() : 0, Team, bHpKnown, Hp, ToAdd);
+	if (PS)
 	{
 		Tracker.ObserveKills(PS->GetUniqueID(), PS->RixeKills, ToAdd);
+	}
+	if (GS->bGunGame)
+	{
+		// Kept apart from career stats, kills and XP (DECISIONS_GUN_GAME_2026-12-15).
+		for (FString& Counter : ToAdd)
+		{
+			Counter = RixeCareerCounters::ForGunGame(Counter);
+		}
 	}
 	if (ToAdd.Num() > 0)
 	{

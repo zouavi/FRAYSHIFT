@@ -27,6 +27,8 @@ import sys
 import time
 from pathlib import Path
 
+from match_rules_test import CAP_FPS
+
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
 FORBIDDEN = (":", "\u00a6", "\u3164")
 # The test command appends a counter, which falls after the 20th character and is clipped away.
@@ -68,7 +70,7 @@ def main() -> int:
     host_log, a_log, b_log, c_log = (logs / f"{args.tag}_{n}.log" for n in ("host", "clientA", "clientB", "clientC"))
     for old in (host_log, a_log, b_log, c_log):
         old.unlink(missing_ok=True)
-    quiet = "-nullrhi -nosound -unattended"
+    quiet = f"-nullrhi {CAP_FPS} -nosound -unattended"
 
     def client(log: Path, rename: str) -> subprocess.Popen:
         return subprocess.Popen(f'"{exe}" 127.0.0.1 {quiet} -ExecCmds="rixe.test.rename {rename}" -log={log.name}')

@@ -28,8 +28,10 @@ import sys
 import time
 from pathlib import Path
 
+from match_rules_test import CAP_FPS
+
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
-LIGHT = ["-nullrhi", "-nosound", "-unattended"]
+LIGHT = ["-nullrhi", CAP_FPS, "-nosound", "-unattended"]
 
 
 def text(path: Path) -> str:

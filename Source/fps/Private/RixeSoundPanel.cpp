@@ -114,6 +114,34 @@ void SRixeSoundPanel::Construct(const FArguments& InArgs)
 			]);
 	}
 
+	Line(RixeSoundText(LOCTEXT("Volumes", "Volumes par type de son"), 18));
+	const FText Groups[] = { LOCTEXT("VolWeapons", "Armes"), LOCTEXT("VolSteps", "Pas et mouvements"), LOCTEXT("VolExplosions", "Explosions"),
+		LOCTEXT("VolInterface", "Interface et touches"), LOCTEXT("VolMessages", "Messages") };
+	const ERixeSound Samples[] = { ERixeSound::ShotAR, ERixeSound::Footstep, ERixeSound::Explosion, ERixeSound::UiClick, ERixeSound::ChatMessage };
+	static_assert(UE_ARRAY_COUNT(Groups) == static_cast<int32>(ERixeVolumeGroup::Count) && UE_ARRAY_COUNT(Samples) == UE_ARRAY_COUNT(Groups),
+		"One name and one sample per volume group");
+	for (int32 i = 0; i < static_cast<int32>(ERixeVolumeGroup::Count); ++i)
+	{
+		const ERixeVolumeGroup Group = static_cast<ERixeVolumeGroup>(i);
+		const ERixeSound Sample = Samples[i];
+		auto Listen = [A, Sample]() { if (A.IsValid()) { A->Preview(Sample, 1.f); } };
+		Line(SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().VAlign(VAlign_Center).AutoWidth()[ SNew(SBox).WidthOverride(190.f)[ RixeSoundText(Groups[i]) ] ]
+			+ SHorizontalBox::Slot().VAlign(VAlign_Center).AutoWidth()
+			[
+				RixeSoundSlider(0.f, 1.f, [Prefs, Group]() { return Prefs()->GroupVolume(Group); },
+					[Prefs, Group](float V) { Prefs()->GroupVolume(Group) = V; }, [Save, Listen]() { Save(); Listen(); })
+			]
+			+ SHorizontalBox::Slot().VAlign(VAlign_Center).AutoWidth().Padding(8.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(60.f)
+				[
+					RixeSoundText(TAttribute<FText>::CreateLambda([Prefs, Group]() { return FText::AsPercent(Prefs()->GroupVolume(Group)); }))
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth()[ RixeSoundButton(LOCTEXT("Listen", "Écouter"), Listen) ]);
+	}
+
 	Line(RixeSoundText(LOCTEXT("Indicator", "Indicateur visuel des sons (accessibilité)"), 18));
 	Line(RixeSoundCheck(LOCTEXT("IndicatorOn", "Activer"), [Prefs]() { return Prefs()->bIndicator; },
 		[Prefs, Save](bool b) { Prefs()->bIndicator = b; Save(); }));

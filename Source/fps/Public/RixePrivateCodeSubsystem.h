@@ -10,6 +10,7 @@
 
 class AGameModeBase;
 class SRixeConnectPanel;
+class UNetConnection;
 
 namespace RixeCode
 {
@@ -49,6 +50,8 @@ public:
 	/** Host: no new player can join with the connection code. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|ConnectCode")
 	void RevokeConnectCode();
+	/** Discard previous seats and reject direct joins even if endpoint lookup fails. */
+	void BeginPrivateLobby();
 
 	/** The active connection code, empty when there is none or it expired. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|ConnectCode")
@@ -73,8 +76,16 @@ public:
 	FString ApproveConnect(const FString& Options);
 	/** Host: a guest is in the game (ARixeGameSession::PostLogin); its seat now belongs to this connection. */
 	void BindSeat(const APlayerController* Player);
+	/** Host: seat already let in, from a login URL or from a player's connection; empty without one. A secret: RIXE never logs it (the engine's own network log lines hold the whole login URL). */
+	FString SeatOf(const FString& Options) const { return ConnectGate.SeatOf(Options); }
+	FString SeatOf(const APlayerController* Player) const;
+	bool IsSeatRefused(const FString& Seat) const { return ConnectGate.IsRefused(Seat); }
 	/** Host: the player was kicked or banned; its seat can no longer join with the code. */
 	void RefuseSeat(const APlayerController* Player);
+	/** Host: the same for a player who is away. */
+	void RefuseAbsentSeat(const FString& Seat) { ConnectGate.RefuseSeat(Seat); }
+	/** Host: connection last tied to a seat, even while it is being closed. */
+	const UNetConnection* ConnectionOf(const FString& Seat) const;
 
 	/** A connection code opens the private match screen so the player confirms; anything else is refused. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|PrivateCode")
@@ -84,7 +95,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|PrivateCode")
 	static bool LooksLikeCode(const FString& Text);
 
-	/** Chat commands: /code [minutes], /code ip ADDRESS, /code menu, /code off, /code show, /code copy, /join CODE. */
+	/** Chat commands: /code [minutes], /code ip ADDRESS, /code menu, /code off, /code show, /code copy, /join CODE, /join stop. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|PrivateCode")
 	bool HandleChatCommand(const FString& Msg, FString& OutNote);
 

@@ -1,21 +1,62 @@
 #include "RixeCharacter.h"
 #include "RixeCharacterMovement.h"
 #include "RixeDoor.h"
+#include "RixeGraphicsPresets.h"
 #include "RixeMatchClock.h"
 #include "RixeReflect.h"
 #include "RixeScoreboard.h"
+#include "RixeSpawnSelector.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "UObject/UnrealType.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/GameStateBase.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogRixeWeapon, Log, All);
+
 ARixeCharacter::ARixeCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<URixeCharacterMovement>(ACharacter::CharacterMovementComponentName))
 {
+}
+
+void ARixeCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	if (URixeSpawnSelector* Selector = GetWorld() ? GetWorld()->GetSubsystem<URixeSpawnSelector>() : nullptr)
+	{
+		Selector->PlaceNewPawn(this, NewController);
+	}
+}
+
+void ARixeCharacter::PostNetReceive()
+{
+	Super::PostNetReceive();
+	RixeOwnHeldWeapons();
+}
+
+void ARixeCharacter::RixeOwnHeldWeapons()
+{
+	static const FName OwnedWeapons(TEXT("Owned Weapons"));
+	const FArrayProperty* List = RixeReflect::Find<FArrayProperty>(this, OwnedWeapons);
+	const FObjectPropertyBase* Item = List ? CastField<FObjectPropertyBase>(List->Inner) : nullptr;
+	if (!Item)
+	{
+		return;
+	}
+	FScriptArrayHelper_InContainer Weapons(List, this);
+	for (int32 i = 0; i < Weapons.Num(); ++i)
+	{
+		AActor* Weapon = Cast<AActor>(Item->GetObjectPropertyValue(Weapons.GetRawPtr(i)));
+		if (IsValid(Weapon) && !Weapon->GetOwner())
+		{
+			Weapon->SetOwner(this);
+			UE_LOG(LogRixeWeapon, Log, TEXT("%s arrived before its player %s: owner set"), *Weapon->GetName(), *GetName());
+		}
+	}
 }
 
 void ARixeCharacter::Tick(float DeltaSeconds)
@@ -35,6 +76,20 @@ void ARixeCharacter::Tick(float DeltaSeconds)
 	{
 		AnimateView(DeltaSeconds);
 	}
+}
+
+FRixeViewMotion FRixeViewMotion::At(float Draw, float Tilt, float Sway, float Rise, bool bReduced)
+{
+	if (bReduced)
+	{
+		Draw *= ReducedShare;
+		Tilt *= ReducedShare;
+		Sway = Rise = 0.f;
+	}
+	FRixeViewMotion Motion;
+	Motion.Offset = FVector(-1.6f * Draw, 0.65f * Sway - 2.f * Tilt, 0.4f * Rise - 4.f * Draw - 1.1f * Tilt);
+	Motion.Rotation = FRotator(3.f * Tilt - 4.f * Draw, 0.55f * Sway, -10.f * Tilt + 3.f * Draw);
+	return Motion;
 }
 
 void ARixeCharacter::AnimateView(float DeltaSeconds)
@@ -95,8 +150,9 @@ void ARixeCharacter::AnimateView(float DeltaSeconds)
 	const float Weight = 1.f - FMath::Clamp(Movement->RixeGetAdsAlpha(), 0.f, 1.f);
 	const float Sway = FMath::Sin(StridePhase) * StrideWeight;
 	const float Rise = FMath::Cos(2.f * StridePhase) * StrideWeight;
-	const FVector Offset(-1.6f * Draw, 0.65f * Sway - 2.f * Tilt, 0.4f * Rise - 4.f * Draw - 1.1f * Tilt);
-	const FRotator Rotation(3.f * Tilt - 4.f * Draw, 0.55f * Sway, -10.f * Tilt + 3.f * Draw);
+	const UGameInstance* Game = GetGameInstance();
+	const URixeGraphicsSubsystem* Options = Game ? Game->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const FRixeViewMotion Motion = FRixeViewMotion::At(Draw, Tilt, Sway, Rise, Options && Options->IsMotionReduced());
 	if (Weight <= KINDA_SMALL_NUMBER || Draw + Tilt + StrideWeight <= KINDA_SMALL_NUMBER)
 	{
 		return;
@@ -111,9 +167,9 @@ void ARixeCharacter::AnimateView(float DeltaSeconds)
 	const FQuat Basis = Arms->GetAttachParent() ? Arms->GetAttachParent()->GetComponentQuat().Inverse() * GetActorQuat() : FQuat::Identity;
 	RestPose = Arms->GetRelativeTransform();
 	LastPose = RestPose;
-	LastPose.AddToTranslation(Basis.RotateVector(Offset * Weight));
+	LastPose.AddToTranslation(Basis.RotateVector(Motion.Offset * Weight));
 	// Rotate about the viewer instead of sweeping the arms around the feet.
-	const FQuat Delta = Basis * (Rotation * Weight).Quaternion() * Basis.Inverse();
+	const FQuat Delta = Basis * (Motion.Rotation * Weight).Quaternion() * Basis.Inverse();
 	if (Camera && Arms->GetAttachParent())
 	{
 		const FVector Pivot = Arms->GetAttachParent()->GetComponentTransform().InverseTransformPosition(Camera->GetComponentLocation());

@@ -23,6 +23,12 @@ namespace RixeCareerCounters
 	extern const TCHAR* const Kills;			// eliminations credited to this player by the server (ARixePlayerState::RixeKills)
 	extern const TCHAR* const Xp;				// experience, stored so that a later change of values never takes any back
 
+	/**
+	 * Name of the same counter for Gun Game ("gungame_kills"). The mode keeps its own statistics, which are worth no XP
+	 * and never touch the career ones (spec 52.2, DECISIONS_GUN_GAME_2026-12-15).
+	 */
+	FPS_API FString ForGunGame(const FString& Counter);
+
 	constexpr int64 XpPerKill = 10;
 	constexpr int64 XpPerMatch = 100;	// a finished match
 	constexpr int64 XpWinBonus = 50;	// added to a won match
@@ -39,6 +45,7 @@ namespace RixeCareerCounters
 /**
  * Pure rules (no world, no UObject), so they can be unit tested. One instance follows one match (one GameState).
  * Match result values: WinningTeam 0 = running, 1 = red wins, 2 = blue wins, 3 = draw. Pawn team byte: 0 red, 1 blue.
+ * A Gun Game is given as team 0 against everyone else (URixeMatchLibrary::FreeForAllResultFor).
  */
 struct FRixeCareerStatsTracker
 {
@@ -76,7 +83,7 @@ private:
  * Watches the local player's own pawn and the match result on this machine and adds them to the career save
  * (URixeLocalProfileSubsystem). A death is counted on the machine of the player who dies; a match is counted when it
  * ends while the player was in it (leaving before the end counts nothing). Kills are the server-credited ARixePlayerState::RixeKills (SUIVI 93) of the local player, counted per increase seen after the first sighting.
- * Dedicated servers have no local player.
+ * Dedicated servers have no local player. A Gun Game goes to its own counters (RixeCareerCounters::ForGunGame).
  */
 UCLASS()
 class FPS_API URixeCareerStatsSubsystem : public UGameInstanceSubsystem

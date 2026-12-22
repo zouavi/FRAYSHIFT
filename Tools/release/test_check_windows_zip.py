@@ -47,14 +47,18 @@ class PathsTest(unittest.TestCase):
 
 
 class CliTest(unittest.TestCase):
-    def run_zip(self, entries, digest_matches=True):
+    def run_zip(self, entries, digest_matches=True, shipping=False):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "release.zip"
             with ZipFile(path, "w") as archive:
-                for name in entries:
-                    archive.writestr(name, b"fixture")
+                for entry in entries:
+                    name, payload = entry if isinstance(entry, tuple) else (entry, b"fixture")
+                    archive.writestr(name, payload)
             sha = hashlib.sha256(path.read_bytes()).hexdigest() if digest_matches else "0" * 64
-            return subprocess.run([sys.executable, str(SCRIPT), str(path), "--sha256", sha],
+            args = [sys.executable, str(SCRIPT), str(path), "--sha256", sha]
+            if shipping:
+                args.append("--require-shipping-layout")
+            return subprocess.run(args,
                                   capture_output=True, text=True, check=False)
 
     def test_cli_pass(self):
@@ -71,3 +75,42 @@ class CliTest(unittest.TestCase):
         result = self.run_zip(["fps.exe", "Saved/ExampleName.log"])
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("ExampleName", result.stdout + result.stderr)
+
+    def test_shipping_layout_root_or_single_wrapper(self):
+        for wrapper in ("", "Windows/"):
+            with self.subTest(wrapper=wrapper):
+                result = self.run_zip([wrapper + "fps.exe",
+                                       wrapper + "fps/Binaries/Win64/fps-Win64-Shipping.exe"],
+                                      shipping=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("build configuration, payload contents and startup not checked",
+                              result.stdout)
+
+    def test_development_layout_is_not_shipping(self):
+        names = ["fps.exe", "fps/Binaries/Win64/fps.exe"]
+        self.assertEqual(self.run_zip(names).returncode, 0)
+        result = self.run_zip(names, shipping=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing Shipping executable", result.stderr)
+
+    def test_shipping_executable_must_share_launcher_wrapper(self):
+        result = self.run_zip(["Windows/fps.exe",
+                               "Other/fps/Binaries/Win64/fps-Win64-Shipping.exe"],
+                              shipping=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("Other", result.stderr)
+
+    def test_shipping_layout_rejects_empty_executables(self):
+        result = self.run_zip([("fps.exe", b""),
+                               ("fps/Binaries/Win64/fps-Win64-Shipping.exe", b"")],
+                              shipping=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("empty Windows launcher", result.stderr)
+        self.assertIn("empty Shipping executable", result.stderr)
+
+    def test_shipping_layout_rejects_two_launchers(self):
+        result = self.run_zip(["fps.exe", "Windows/fps.exe",
+                               "fps/Binaries/Win64/fps-Win64-Shipping.exe"],
+                              shipping=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("multiple Windows launcher locations", result.stderr)
