@@ -76,6 +76,11 @@ namespace RixeLobby
 			AddTab(TEXT("PROFIL"), TEXT("TabProfile"));
 			AddTab(TEXT("STATISTIQUES"), TEXT("TabStats"));
 			Nav->AddSlot().FillWidth(1)[SNew(SSpacer)];
+			// Up here: the column on the left has no height to spare under the list of players.
+			Nav->AddSlot().AutoWidth().Padding(0,0,8,0)[Action(TEXT("Signaler un bug"), [this]()
+			{
+				if (View.IsValid()) View->OpenBugReport();
+			})];
 			Nav->AddSlot().AutoWidth()[Action(TEXT("AMIS"), [this]() { SetFriends(!bFriends); }, true)];
 
 			const auto Left = SNew(SVerticalBox);
@@ -124,10 +129,6 @@ namespace RixeLobby
 			Left->AddSlot().AutoHeight().Padding(0,8,0,0)[Action(TEXT("Quitter le salon"), [this]()
 			{
 				if (Menu.IsValid()) Menu->LeaveMatch();
-			})];
-			Left->AddSlot().AutoHeight().Padding(0,8,0,0)[Action(TEXT("Signaler un bug"), [this]()
-			{
-				if (View.IsValid()) View->OpenBugReport();
 			})];
 
 			// Project the foreground trio in the same design space as the scaled menu.
@@ -415,13 +416,16 @@ void ARixeLobbyView::OpenBugReport()
 	Mode.SetWidgetToFocus(Panel->GetInitialFocus());
 	PC->SetInputMode(Mode);
 	bPanelOnTop = true;
+	// Everybody ready lets the host start, which would close the page and lose the text being written.
+	if (auto* Member = PC->GetPlayerState<ARixeLobbyMember>(); Member && Member->bLobbyReady) Member->ServerSetReady(false);
 }
 
 void ARixeLobbyView::EndPlay(const EEndPlayReason::Type Reason)
 {
-	// A match that starts must not stay under the panel, without mouse or keyboard.
-	if (auto* PC = Cast<APlayerController>(GetOwner()); bPanelOnTop && IsValid(PC) && PC->IsLocalController() && PC->GetGameInstance())
-		if (auto* Profile = PC->GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>()) Profile->CloseFriendsPanel();
+	// A match that starts must not stay under the panel, without mouse or keyboard. Nor the home screen after a lost
+	// connection: the player controller is already gone there, so do not ask for it (only the local view sets the flag).
+	if (UGameInstance* Game = GetGameInstance(); Game && bPanelOnTop)
+		if (auto* Profile = Game->GetSubsystem<URixeLocalProfileSubsystem>()) Profile->CloseFriendsPanel();
 	if (Overlay && Viewport.IsValid()) Viewport->RemoveViewportWidgetContent(Overlay.ToSharedRef());
 	Overlay.Reset();
 	for (auto& HUD : HiddenHUDs)

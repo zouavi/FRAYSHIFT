@@ -512,6 +512,11 @@ void SRixeGraphicsPanel::BuildInterfaceSize(const TSharedRef<SVerticalBox>& Box)
 				[this]() { return InterfaceSize() == FRules::NormalInterfaceSize; })
 		]
 	];
+	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+	[
+		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Grey)
+		.Text(LOCTEXT("InterfaceLobby", "Le salon remplit toujours l’écran : ce réglage ne le change pas."))
+	];
 }
 
 bool SRixeGraphicsPanel::IsNewDisplay() const
