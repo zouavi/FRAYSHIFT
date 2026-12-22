@@ -3735,3 +3735,19 @@ Spec 6 asks for a few distinctions at the end of a match, with their criteria sh
 - `Tools/net_rejoin_test.py` on this build: 5 of its 6 checks pass, `came_back_same_place` **fails**. The place is kept after a silent drop, but not when the host process itself was frozen: it then reads the farewell of its players late and counts them as having quit. Older packages, made before this change, fail in the same way in some runs, so it does not come from the distinctions. Corrected in a separate pull request.
 
 **Limits:** a guest who restarts the game or uses another code gets a new private seat and cannot be recognised, so its counts and caps start again; the same for a direct connection without a code. Three or more players who agree together can still produce a line. The host runs the server and could cheat. Accepted because a distinction gives nothing. The numbers (5 and 3 per opponent; 6 kills, 4 assists, a series of 4, 10 team kills) are provisional, for the owner to confirm.
+
+## 211. Phase 3 — The place of a player is kept after the host itself froze (22 December 2026)
+
+Correction of the return after a lost connection (section 191): that section recorded a passing run, but the test did not pass every time. When the host's own computer freezes for several seconds, its players give up and say goodbye. The host reads that goodbye only once it runs again, so they looked heard just now and counted as having quit: name, team and score were lost.
+
+**Change (C++, `URixeRejoinSubsystem`):**
+- The host already checks the rejoin state about every second. A gap of 5 s or more between two checks means that the host was frozen; a departure in that frame or in the next 5 s is a lost connection, and the place is kept as usual (120 s, the existing setting).
+- Side effect, accepted: someone who really quits in those 5 s also has a place kept until the delay ends.
+- Two missing includes, hidden until now by the grouped compile.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- On `796db7c` (this pull request without this section): `fpsEditor` and `fps` built, 102/102 `RIXE.*` automation tests, `RIXE.Rejoin.FrozenHost` included, `CompileAllBlueprints` 0 errors, 0 warnings, 0 assets failed to load.
+- Packaged Development build of `796db7c` (test define `RIXE_TEST_AIM=1`, private), `Tools/net_rejoin_test.py`, one host and three real clients on this PC by loopback, places kept 90 s by the test: 6 runs of 6 pass. The lost player came back with the same team and score, after a process killed and after a host frozen for about 27 s; the players who were removed or opened another map did not. Before the change, 3 runs of 4 failed.
+- In 3 of the 6 runs the players' own close was the first thing the host read after the freeze, 0.06 s after it: this is the case that lost the place before, and the changed code kept it. In the 3 others the host reported the time-out itself, which the old rule already accepted.
+- Same build, `Tools/net_quit_credit_test.py`: passes; the two players who quit normally got no place ("left, no place kept"), the one whose process was suspended got one.
+- **Not verified:** two computers, a host that freezes for another reason than a suspended process (disk, sleep), and the accepted side effect in a real match.
