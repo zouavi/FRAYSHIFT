@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
 
 from packaged_kill_xp_test import career
@@ -57,6 +58,7 @@ GUN_DEATH = re.compile(r"Gun Game death: (.+) by (.+) with (\S+), counted 1; kil
 GUN_WEAPON = re.compile(r"Gun Game weapon: (.+) step (\d+), \[(.*)\] -> (\S+)\.")
 HOLDS = re.compile(r"rixe\.test\.aim: holds (\S+)")
 LOCAL_ROW = re.compile(r"\[F (\S+) K\d+ D\d+ local\]")
+RECAP = re.compile(r"Death recap shown: Dernier coup : (.+?) \(([^(),]+)(?:, explosion)?\)")
 GUN_RENAME = re.compile(r"Gun Game rename: (.+) -> (.+), step (\d+)\.")
 GUN_OVER = re.compile(r"Gun Game over: (.*)\.")
 TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins|draw)\.")
@@ -185,6 +187,22 @@ def check_careers(careers: list[dict[str, int]], host: str, checks: dict[str, bo
         print(f"  kills counted {counted}, on the server {kills[0]} in the first match and {kills[1]} in all")
 
 
+def recaps_agree(match: str, clients: list[str]) -> bool:
+    """Each client killed by a player was shown that player and weapon, once per such death (spec 36.1)."""
+    killed = 0
+    for client in clients:
+        own = client.split("----SeamlessTravel")[0]
+        names = set(LOCAL_ROW.findall(own))
+        expected = Counter((m.group(2), m.group(3)) for m in GUN_DEATH.finditer(match)
+                           if m.group(1) in names and m.group(2) != "-")
+        shown = Counter(m.groups() for m in RECAP.finditer(own))
+        killed += sum(expected.values())
+        if expected - shown:
+            print(f"  recaps of {sorted(names)} missing {dict(expected - shown)}, shown {dict(shown)}")
+            return False
+    return killed > 0
+
+
 def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: dict[str, bool],
                        steps: list[str]) -> None:
     """Every player alone in a team above red (0) and blue (1), and listed on every scoreboard."""
@@ -218,6 +236,7 @@ def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: di
               f"weapons {sorted({k[2] for k in kills})}, best step {max((k[3] for k in kills), default=0)}")
         checks["same_blueprint_team_can_kill"] = bool(same)
         checks["kill_weapon_known"] = bool(kills) and all(k[2] != "None" for k in kills)
+        checks["recaps_name_killer_and_weapon"] = recaps_agree(match, clients)
         checks["a_kill_moves_up"] = any(k[3] > 1 for k in kills)
 
 
