@@ -30,6 +30,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	/** Server: a new pawn is moved to the safest start of its team (URixeSpawnSelector). */
 	virtual void PossessedBy(AController* NewController) override;
+	/** Client: runs before the Blueprint reacts to the received weapons (see RixeOwnHeldWeapons). */
+	virtual void PostNetReceive() override;
 	ARixeCharacter(const FObjectInitializer& ObjectInitializer);
 
 	// --- Interaction (phase 2 item 3, spec 43.3). Provisional Claude defaults, see SUIVI section 57. ---
@@ -88,6 +90,13 @@ private:
 	float StrideWeight = 0.f;
 
 	void AnimateView(float DeltaSeconds);
+
+	/**
+	 * Client: this pawn becomes the owner of the weapons it holds that have none yet. A weapon can arrive before its
+	 * pawn; the engine then fills in its owner after the pawn's own notifies. "Activate Weapon" (BP_ShooterWeaponBase)
+	 * tells the pawn through GetOwner: the call was lost, and the player had no arms, weapon or ammunition on the screen.
+	 */
+	void RixeOwnHeldWeapons();
 
 	/** Server: reach and line-of-sight check from the server's own view point of this pawn. */
 	bool RixeServerCanReach(const ARixeDoor* Door) const;

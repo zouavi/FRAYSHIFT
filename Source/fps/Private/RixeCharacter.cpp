@@ -16,6 +16,8 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/GameStateBase.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogRixeWeapon, Log, All);
+
 ARixeCharacter::ARixeCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<URixeCharacterMovement>(ACharacter::CharacterMovementComponentName))
 {
@@ -27,6 +29,33 @@ void ARixeCharacter::PossessedBy(AController* NewController)
 	if (URixeSpawnSelector* Selector = GetWorld() ? GetWorld()->GetSubsystem<URixeSpawnSelector>() : nullptr)
 	{
 		Selector->PlaceNewPawn(this, NewController);
+	}
+}
+
+void ARixeCharacter::PostNetReceive()
+{
+	Super::PostNetReceive();
+	RixeOwnHeldWeapons();
+}
+
+void ARixeCharacter::RixeOwnHeldWeapons()
+{
+	static const FName OwnedWeapons(TEXT("Owned Weapons"));
+	const FArrayProperty* List = RixeReflect::Find<FArrayProperty>(this, OwnedWeapons);
+	const FObjectPropertyBase* Item = List ? CastField<FObjectPropertyBase>(List->Inner) : nullptr;
+	if (!Item)
+	{
+		return;
+	}
+	FScriptArrayHelper_InContainer Weapons(List, this);
+	for (int32 i = 0; i < Weapons.Num(); ++i)
+	{
+		AActor* Weapon = Cast<AActor>(Item->GetObjectPropertyValue(Weapons.GetRawPtr(i)));
+		if (IsValid(Weapon) && !Weapon->GetOwner())
+		{
+			Weapon->SetOwner(this);
+			UE_LOG(LogRixeWeapon, Log, TEXT("%s arrived before its player %s: owner set"), *Weapon->GetName(), *GetName());
+		}
 	}
 }
 
