@@ -40,6 +40,8 @@ public:
 	const FString& GetStatus() const { return Status; }
 	const FString& GetCurrentId() const { return CurrentId; }
 	int32 NumReports() const { return ReportCount; }
+	/** The description: the only field that must be filled. */
+	TSharedPtr<SWidget> GetInitialFocus() const;
 
 private:
 	/** Reads the fields, and the context and technical texts once so that the preview and the file are the same. */

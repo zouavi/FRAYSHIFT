@@ -303,7 +303,7 @@ void SRixeFriendsPanel::RebuildList()
 
 TSharedPtr<SWidget> SRixeFriendsPanel::GetInitialFocus() const
 {
-	return CodeBox;
+	return IsBugPageShown() ? BugPage->GetInitialFocus() : TSharedPtr<SWidget>(CodeBox);
 }
 
 FReply SRixeFriendsPanel::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)

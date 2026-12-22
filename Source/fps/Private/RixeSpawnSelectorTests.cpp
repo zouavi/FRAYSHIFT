@@ -70,6 +70,34 @@ bool FRixeSpawnHistoryTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSpawnTrapTest, "RIXE.Spawn.Trap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSpawnTrapTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("killed by an enemy at once"), FRixeSpawnRules::IsEarlyDeath(true, 1.0));
+	TestFalse(TEXT("killed later"), FRixeSpawnRules::IsEarlyDeath(true, FRixeSpawnRules::EarlyDeathSeconds));
+	TestFalse(TEXT("a fall or a suicide never counts"), FRixeSpawnRules::IsEarlyDeath(false, 1.0));
+
+	const auto Trapped = [](FRixeSpawnCandidate Candidate)
+	{
+		Candidate.RecentEarlyDeaths = FRixeSpawnRules::TrapDeaths;
+		return Candidate;
+	};
+	using RixeSpawnTest::Enemy;
+	FRixeSpawnCandidate Once = Enemy(4000.0);
+	Once.RecentEarlyDeaths = 1;
+	TestEqual(TEXT("one early death is no trap"), FRixeSpawnRules::Score(Once), FRixeSpawnRules::Score(Enemy(4000.0)));
+	TestEqual(TEXT("a closer hidden start replaces a trapped one"), FRixeSpawnRules::Rank({ Trapped(Enemy(4000.0)), Enemy(1500.0) })[0], 1);
+	TestEqual(TEXT("a trapped start is still better than one in sight"), FRixeSpawnRules::Rank({ Enemy(4000.0, true), Trapped(Enemy(2000.0)) })[0], 1);
+	TestEqual(TEXT("every start trapped: the usual order"), FRixeSpawnRules::Rank({ Trapped(Enemy(1500.0)), Trapped(Enemy(3000.0)) })[0], 1);
+
+	FRixeSpawnCandidate Worn = Trapped(Enemy(4000.0));
+	Worn.SinceLastUse = Worn.SinceDeathNearby = 0.0;
+	TestEqual(TEXT("the same deaths are not counted twice"), FRixeSpawnRules::Score(Worn), FRixeSpawnRules::Score(Trapped(Enemy(4000.0))));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSpawnEnemyTest, "RIXE.Spawn.Enemy",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 

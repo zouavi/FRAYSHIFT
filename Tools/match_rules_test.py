@@ -75,6 +75,8 @@ LOG_EVERY = "-ini:Engine:[ConsoleVariables]:rixe.scoreboard.LogEvery=1"
 SPAWN = re.compile(r"Spawn: (player|bot) team (-?\d+), (\S+) -> (\S+), score (-?\d+), enemy (-?\d+) cm, seen ([01]), "
                    r"hidden starts (\d+) of (\d+), at \((-?\d+) (-?\d+)\) yaw (-?\d+)\.")
 EARLY_HIT = re.compile(r"Early hit: ")
+EARLY_DEATH = re.compile(r"Early death: ")
+TRAP_AVOIDED = re.compile(r"Spawn trap avoided: ")
 PLACE = re.compile(r"Report: world=(\d+) .* at=(?:none|(-?\d+),(-?\d+),(-?\d+))\s*$", re.M)
 # Test overrides go through the command-line ini (no spaces, so the same text works in a list or a string).
 OVERRIDE = "-ini:Engine:[ConsoleVariables]:rixe.match.{}={}"
@@ -289,7 +291,8 @@ def check_spawns(host: str, idle_clients: list[str], checks: dict[str, bool]) ->
     if spawns:
         moved, seen, early = sum(s[2] != s[3] for s in spawns), sum(s[6] == "1" for s in spawns), len(EARLY_HIT.findall(host))
         print(f"spawns: {len(spawns)} ({len(starts)} of players), moved to a better start {moved}, in an enemy's sight {seen}, "
-              f"hit within 3 s {early} ({100 * early / len(spawns):.0f} %)")
+              f"hit within 3 s {early} ({100 * early / len(spawns):.0f} %), "
+              f"killed within 5 s {len(EARLY_DEATH.findall(host))}, trapped starts avoided {len(TRAP_AVOIDED.findall(host))}")
     for number, client in enumerate(idle_clients, 1):
         places = settled_places(client)
         lost = [p for p in places if not on_a_start(p, starts)]

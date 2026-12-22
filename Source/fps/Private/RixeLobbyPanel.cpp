@@ -1,5 +1,7 @@
 #include "RixeLobby.h"
+#include "RixeBugReportPanel.h"
 #include "RixeCrosshair.h"
+#include "RixeFriendsPanel.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeMenuButtons.h"
 #include "RixePresentation.h"
@@ -74,6 +76,11 @@ namespace RixeLobby
 			AddTab(TEXT("PROFIL"), TEXT("TabProfile"));
 			AddTab(TEXT("STATISTIQUES"), TEXT("TabStats"));
 			Nav->AddSlot().FillWidth(1)[SNew(SSpacer)];
+			// Up here: the column on the left has no height to spare under the list of players.
+			Nav->AddSlot().AutoWidth().Padding(0,0,8,0)[Action(TEXT("Signaler un bug"), [this]()
+			{
+				if (View.IsValid()) View->OpenBugReport();
+			})];
 			Nav->AddSlot().AutoWidth()[Action(TEXT("AMIS"), [this]() { SetFriends(!bFriends); }, true)];
 
 			const auto Left = SNew(SVerticalBox);
@@ -384,7 +391,10 @@ void ARixeLobbyView::RefreshPanel()
 		return;
 	}
 	if (PC->GetViewTarget() != this) PC->SetViewTarget(this);
-	if (!Overlay->GetVisibility().IsVisible() || !PC->bShowMouseCursor)
+	// The bug report panel gives back a shared input mode when it closes: the lobby takes its own again.
+	const bool bPanelWasOnTop = bPanelOnTop;
+	bPanelOnTop = GI->GetSubsystem<URixeLocalProfileSubsystem>()->GetFriendsPanel().IsValid();
+	if (!Overlay->GetVisibility().IsVisible() || !PC->bShowMouseCursor || (bPanelWasOnTop && !bPanelOnTop))
 	{
 		Overlay->SetVisibility(EVisibility::Visible);
 		PC->SetInputMode(FInputModeUIOnly());
@@ -393,8 +403,29 @@ void ARixeLobbyView::RefreshPanel()
 	StaticCastSharedPtr<RixeLobby::SPanelView>(Overlay)->Refresh();
 }
 
+void ARixeLobbyView::OpenBugReport()
+{
+	auto* PC = Cast<APlayerController>(GetOwner());
+	auto* Profile = PC && PC->GetGameInstance() ? PC->GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+	if (!Profile) return;
+	Profile->OpenFriendsPanel();
+	const TSharedPtr<SRixeFriendsPanel> Panel = Profile->GetFriendsPanel();
+	if (!Panel) return;
+	Panel->ShowBugPage();
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(Panel->GetInitialFocus());
+	PC->SetInputMode(Mode);
+	bPanelOnTop = true;
+	// Everybody ready lets the host start, which would close the page and lose the text being written.
+	if (auto* Member = PC->GetPlayerState<ARixeLobbyMember>(); Member && Member->bLobbyReady) Member->ServerSetReady(false);
+}
+
 void ARixeLobbyView::EndPlay(const EEndPlayReason::Type Reason)
 {
+	// A match that starts must not stay under the panel, without mouse or keyboard. Nor the home screen after a lost
+	// connection: the player controller is already gone there, so do not ask for it (only the local view sets the flag).
+	if (UGameInstance* Game = GetGameInstance(); Game && bPanelOnTop)
+		if (auto* Profile = Game->GetSubsystem<URixeLocalProfileSubsystem>()) Profile->CloseFriendsPanel();
 	if (Overlay && Viewport.IsValid()) Viewport->RemoveViewportWidgetContent(Overlay.ToSharedRef());
 	Overlay.Reset();
 	for (auto& HUD : HiddenHUDs)

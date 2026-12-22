@@ -77,6 +77,8 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	bool GetBadgePoint(int32 Slot, FVector& Point) const;
+	/** "Signaler un bug" from the lobby (spec 69.1): players come back here after each match. */
+	void OpenBugReport();
 	RixeLobby::FMotion Motion;
 	bool bFixed = false;
 
@@ -98,4 +100,5 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<class USkeletalMeshComponent>> Models;
 	TSharedPtr<class SWidget> Overlay;
+	bool bPanelOnTop = false;
 };

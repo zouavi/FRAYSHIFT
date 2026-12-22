@@ -22,6 +22,8 @@
 //                             being tried, for example "rixe.test.whenretry open MAP?listen".
 //   rixe.test.fov [DEGREES]  with DEGREES, sets the player's field of view like the menu does and saves it; then logs the value,
 //                             the camera's field and what the screen really shows (sideways and in height).
+//   rixe.test.display [MODE X Y | keep | revert]  tries a display (MODE: windowed, borderless or fullscreen) like the graphics
+//                             screen, or answers its question; then logs the display, the saved settings and whether it waits.
 //   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
@@ -44,6 +46,7 @@
 #include "RixeCareerStats.h"
 #include "RixeFieldOfView.h"
 #include "RixeFriendsPanel.h"
+#include "RixeGraphicsPresets.h"
 #include "RixeGunGameDirector.h"
 #include "RixeLobby.h"
 #include "RixeLocalProfileSubsystem.h"
@@ -57,6 +60,7 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Containers/Ticker.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -643,6 +647,40 @@ static void Fov(const TArray<FString>& Args, UWorld* World)
 		FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / View.ProjectionMatrix.M[1][1])), Size.X, Size.Y);
 }
 
+static void DisplayAttempt(const TArray<FString>& Args, UWorld* World)
+{
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeGraphicsSubsystem* Graphics = GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+	if (!Graphics || !Settings)
+	{
+		return;
+	}
+	if (Args.Num() == 1 && Args[0] == TEXT("keep"))
+	{
+		Graphics->KeepDisplay();
+	}
+	else if (Args.Num() == 1 && Args[0] == TEXT("revert"))
+	{
+		Graphics->RevertDisplay();
+	}
+	else if (Args.Num() > 0)
+	{
+		FRixeDisplayMode Wanted;
+		const bool bTried = FRixeDisplayMode::FromString(FString::Join(Args, TEXT(" ")), Wanted) && Graphics->TryDisplay(Wanted);
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.display: %s %s"), *Wanted.ToString(), bTried ? TEXT("tried") : TEXT("not tried"));
+	}
+	FRixeDisplayMode Saved;
+	Saved.Window = Settings->GetFullscreenMode();
+	Saved.Size = Settings->GetScreenResolution();
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.display: screen %s, settings %s, waiting %d"),
+		*URixeGraphicsSubsystem::CurrentDisplay().ToString(), *Saved.ToString(), Graphics->IsDisplayWaiting() ? 1 : 0);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs DisplayCmd(TEXT("rixe.test.display"),
+	TEXT("Test only: tries, keeps or refuses a display like the graphics screen, then logs it."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DisplayAttempt));
+
 static FAutoConsoleCommandWithWorldAndArgs FovCmd(TEXT("rixe.test.fov"),
 	TEXT("Test only: optionally set and save the field of view, then log the value and what the screen shows. Args: [DEGREES]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Fov));
@@ -948,5 +986,50 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
 	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DataPage));
+
+static void LobbyBug(const TArray<FString>& Args, UWorld* World)
+{
+	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
+	const FString ShotPath = Args.Num() > 0 ? Args[0] : FString();
+	const double Start = FPlatformTime::Seconds();
+	bool bOpened = false;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, ShotPath, Start, bOpened](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		const URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+		UWorld* W = GI ? GI->GetWorld() : nullptr;
+		if (!P || FPlatformTime::Seconds() - Start > 600.0)
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.lobbybug: gave up"));
+			return false;
+		}
+		if (bOpened)
+		{
+			if (P->GetFriendsPanel())
+			{
+				return true;	// until the match starts, or the player closes it
+			}
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobbybug: closed"));
+			return false;
+		}
+		for (ARixeLobbyView* Lobby : TActorRange<ARixeLobbyView>(W))
+		{
+			Lobby->OpenBugReport();
+			const TSharedPtr<SRixeFriendsPanel> Panel = P->GetFriendsPanel();
+			bOpened = Panel && Panel->IsBugPageShown();
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobbybug: %s"), bOpened ? TEXT("open") : TEXT("not open"));
+			if (bOpened && !ShotPath.IsEmpty() && GEngine)
+			{
+				GEngine->Exec(W, *FString::Printf(TEXT("rixe.gfx.Shot %s 1"), *ShotPath));
+			}
+			return bOpened;
+		}
+		return true;
+	}), 0.5f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs LobbyBugCmd(TEXT("rixe.test.lobbybug"),
+	TEXT("Test only: in the next lobby, open the bug report from the lobby button, log when it closes, optional screenshot. Args: [PATH]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&LobbyBug));
 }
 #endif

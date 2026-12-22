@@ -179,6 +179,43 @@ bool FRixeGraphicsDamagedFileTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeInterfaceSizeTest, "RIXE.GraphicsPresets.InterfaceSize", GfxTestFlags)
+bool FRixeInterfaceSizeTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("under the range"), FRixeGraphicsRules::CleanInterfaceSize(10), 80);
+	TestEqual(TEXT("over the range"), FRixeGraphicsRules::CleanInterfaceSize(500), 120);
+	TestEqual(TEXT("nearest step"), FRixeGraphicsRules::CleanInterfaceSize(94), 90);
+
+	FRixeGraphicsState S;
+	TestEqual(TEXT("first start"), S.InterfaceSize, 100);
+	S.InterfaceSize = 120;
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestEqual(TEXT("a preset leaves it alone"), S.InterfaceSize, 120);
+	FRixeGraphicsState L;
+	TestTrue(TEXT("json read back"), L.FromJson(S.ToJson()));
+	TestEqual(TEXT("saved"), L.InterfaceSize, 120);
+
+	FString Json = S.ToJson();
+	TestEqual(TEXT("the test changes the size"), Json.ReplaceInline(TEXT("\"InterfaceSize\": 120"), TEXT("\"InterfaceSize\": 5000")), 1);
+	TestTrue(TEXT("a size out of range does not lose the file"), L.FromJson(Json));
+	TestEqual(TEXT("brought back into the range"), L.InterfaceSize, 120);
+	TestEqual(TEXT("the test removes the size"), Json.ReplaceInline(TEXT("\"InterfaceSize\""), TEXT("\"Other\"")), 1);
+	TestTrue(TEXT("a file from an older version"), L.FromJson(Json));
+	TestEqual(TEXT("reads as the normal size"), L.InterfaceSize, 100);
+	L.InterfaceSize = 80;
+	L.ResetToDefault();
+	TestEqual(TEXT("local data reset"), L.InterfaceSize, 100);
+
+	// What the game viewport asks the engine, for one window size.
+	UUserInterfaceSettings* Settings = GetMutableDefault<UUserInterfaceSettings>();
+	TGuardValue<float> Restore(Settings->ApplicationScale, Settings->ApplicationScale);
+	URixeGraphicsSubsystem::ShowInterfaceSize(100);
+	const float Normal = Settings->GetDPIScaleBasedOnSize(FIntPoint(1920, 1080));
+	URixeGraphicsSubsystem::ShowInterfaceSize(120);
+	TestEqual(TEXT("everything is drawn 1.2 times larger"), Settings->GetDPIScaleBasedOnSize(FIntPoint(1920, 1080)), Normal * 1.2f, 0.001f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGraphicsCustomTest, "RIXE.GraphicsPresets.CustomConfigs", GfxTestFlags)
 
 bool FRixeGraphicsCustomTest::RunTest(const FString& Parameters)
