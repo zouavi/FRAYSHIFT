@@ -89,11 +89,19 @@ struct FPS_API FRixeDistinctionBook
 /** Rules and texts. The numbers are starting values to be tuned. */
 struct FPS_API FRixeDistinctionRule
 {
+	// One constant per line: MSVC refuses "A = 1, B = 2" in an exported struct (C2487).
 	/** Against farming one friend: what counts against the same opponent in one match. */
-	static constexpr int32 MaxKillsPerOpponent = 5, MaxAssistsPerOpponent = 3;
+	static constexpr int32 MaxKillsPerOpponent = 5;
+	static constexpr int32 MaxAssistsPerOpponent = 3;
 	/** Nobody receives a distinction for next to nothing. */
-	static constexpr int32 MinKills = 6, MinAssists = 4, MinSeries = 4, MinSeriesOpponents = 2, MinOpponents = 3;
-	static constexpr int32 MinTeamKills = 10, MinTeamAssisted = 3, MinTeamHelpers = 2;
+	static constexpr int32 MinKills = 6;
+	static constexpr int32 MinAssists = 4;
+	static constexpr int32 MinSeries = 4;
+	static constexpr int32 MinSeriesOpponents = 2;
+	static constexpr int32 MinOpponents = 3;
+	static constexpr int32 MinTeamKills = 10;
+	static constexpr int32 MinTeamAssisted = 3;
+	static constexpr int32 MinTeamHelpers = 2;
 
 	/** Someone still in the match at its end. */
 	struct FCandidate
@@ -116,7 +124,10 @@ struct FPS_API FRixeDistinctionRule
 	static TArray<FString> CriteriaLines(bool bGunGame);
 
 	/** Room these lines take under the scoreboard, in its units. */
-	static constexpr float TitleH = 20.f, LineH = 18.f, NoteH = 16.f, Padding = 6.f;
+	static constexpr float TitleH = 20.f;
+	static constexpr float LineH = 18.f;
+	static constexpr float NoteH = 16.f;
+	static constexpr float Padding = 6.f;
 	static float EndHeight(int32 NumLines) { return NumLines < 2 ? 0.f : Padding + TitleH + LineH * (NumLines - 2) + NoteH; }
 	static float CriteriaHeight(int32 NumLines) { return Padding + NoteH * NumLines; }
 };
