@@ -616,6 +616,13 @@ void URixeAudioSubsystem::Play(UWorld* World, const FRixeAudioEvent& Event)
 		RixeAudio::LogPlay(Event, TEXT("no audio"));
 		return;
 	}
+	// The group volume only changes what is heard: the visual indicator still shows what the character can hear.
+	const float GroupVolume = GetPrefs()->VolumeOf(Event.Sound);
+	if (GroupVolume <= 0.f)
+	{
+		RixeAudio::LogPlay(Event, TEXT("group volume at zero"));
+		return;
+	}
 	const TArray<int16>& Samples = RixeAudioSynth::Samples(Event.Sound);
 	const float Seconds = static_cast<float>(Samples.Num()) / RixeAudioSynth::SampleRate;
 
@@ -627,7 +634,7 @@ void URixeAudioSubsystem::Play(UWorld* World, const FRixeAudioEvent& Event)
 	Wave->SoundGroup = SOUNDGROUP_Effects;
 	Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()), Samples.Num() * sizeof(int16));
 
-	const float Volume = RixeAudio::Level(Event.Sound) * Event.Volume;
+	const float Volume = RixeAudio::Level(Event.Sound) * Event.Volume * GroupVolume;
 	UAudioComponent* Voice = Event.bSpatial
 		? UGameplayStatics::SpawnSoundAtLocation(World, Wave, Event.Location, FRotator::ZeroRotator, Volume, Event.Pitch, 0.f, Attenuation)
 		: UGameplayStatics::SpawnSound2D(World, Wave, Volume, Event.Pitch);

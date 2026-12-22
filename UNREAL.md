@@ -191,7 +191,7 @@ Not done yet: reaction to firing, per-weapon settings, cross-platform sync (no a
 
 Every sound is original and synthesized at run time (`RixeAudioSynth`), with no asset. `URixeAudioSubsystem` (GameInstance, not on a dedicated server) reads what the machine already knows (replicated Blueprint variables such as `Current HP`, `Current Weapon`, `Current Bullets`, `RixeHitSeq`, movement, doors, match state, chat) and plays through the master submix, so the menu's master volume applies. Sounds in the world are spatialized and muffled by walls. No RPC is added. Console: `rixe.audio.Enabled`, `rixe.audio.Log`. Renaming one of those Blueprint variables silences its sound: `RIXE.Audio.BlueprintNames` fails.
 
-The pause menu's Audio tab opens a "Sons" screen (C++ Slate, `RixeSoundPanel`): three library sounds, volume and on/off for hit, head hit, elimination and damage taken (spec 77), and the optional visual sound indicator (spec 76, off by default, `RixeSoundIndicator`). Saved in the `RixeSounds` slot, covered by export, import and full reset.
+The pause menu's Audio tab opens a "Sons" screen (C++ Slate, `RixeSoundPanel`): three library sounds, volume and on/off for hit, head hit, elimination and damage taken (spec 77), a volume for weapons, steps and movement, explosions, interface and hit feedback, and messages (spec 22.3: 0 to 100 % of the default level, on top of the general volume; doors, objects and deaths only follow the general volume; the visual indicator is not affected), and the optional visual sound indicator (spec 76, off by default, `RixeSoundIndicator`). Saved in the `RixeSounds` slot, covered by export, import and full reset.
 
 ## Text chat
 
