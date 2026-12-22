@@ -1,7 +1,7 @@
 """First-match evidence for Gun Game renames and last-weapon wins."""
 import unittest
 
-from match_rules_test import last_board, last_weapon_win, live_rename
+from match_rules_test import check_spawns, last_board, last_weapon_win, live_rename, settled_places
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -56,3 +56,42 @@ class LastBoardTest(unittest.TestCase):
     def test_an_empty_board_during_a_match_still_counts(self):
         empty = "Scoreboard (client, red 17, blue 21):\n"
         self.assertEqual(last_board(self.board + empty, "client"), (17, 21, []))
+
+
+class SpawnTest(unittest.TestCase):
+    host = ("LogRixeSpawn: Spawn: player team 1, PlayerStart_3 -> PlayerStart_7, score 100, enemy 5200 cm, seen 0, "
+            "hidden starts 5 of 8, at (1200 -340) yaw 179.\n"
+            "LogRixeSpawn: Spawn: bot team 0, PlayerStart_1 -> PlayerStart_1, score -80, enemy 900 cm, seen 1, "
+            "hidden starts 0 of 8, at (0 0) yaw 90.\n")
+
+    @staticmethod
+    def report(place: str, world: int = 4) -> str:
+        return f"LogRixeTest: Report: world={world} mode=client map=Arena time=3 pawn=BP team=1 widgets[A=1 B=2] at={place}\n"
+
+    def result(self, client: str, host: str | None = None) -> dict:
+        checks: dict = {}
+        check_spawns(self.host if host is None else host, [client], checks)
+        return checks
+
+    def test_player_on_the_chosen_start(self):
+        # 179 and -180 degrees are one degree apart.
+        self.assertEqual(self.result(self.report("1210,-338,-180") * 2), {"spawns_chosen": True, "client1_on_chosen_start": True})
+
+    def test_wrong_place_or_view(self):
+        for place in ("1300,-340,179", "1200,-340,90"):
+            self.assertFalse(self.result(self.report(place) * 2)["client1_on_chosen_start"])
+
+    def test_the_start_of_a_bot_does_not_count(self):
+        self.assertFalse(self.result(self.report("0,0,90") * 2)["client1_on_chosen_start"])
+
+    def test_nothing_reported_or_chosen(self):
+        self.assertFalse(self.result(self.report("none") * 3)["client1_on_chosen_start"])
+        self.assertFalse(self.result(self.report("1200,-340,179") * 2, "")["spawns_chosen"])
+
+    def test_only_settled_places_count(self):
+        moving = self.report("0,0,0") + self.report("1200,-340,179") * 3 + self.report("5,5,5")
+        self.assertEqual(settled_places(moving), [(1200, -340, 179)])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -20,6 +20,10 @@ Launches a command-line listen host (with bots) and a loopback client, from a pa
                     (see --help): every kill must be made with the weapon of the killer's step, and each client must
                     hold every weapon the host gave it.
 
+Every case also reads the server's spawn log: the match characters must have been placed by the adaptive choice, and
+an idle remote player must stand on, and look along, a start the server chose. The share of spawns hit within 3 s is
+printed for information only (bots are not a playtest).
+
 A short --time-limit (for example 2) ends the match before any elimination, so the result is a draw;
 a longer one (for example 60) usually gives a win on time.
 
@@ -58,6 +62,10 @@ DEATH = re.compile(r"LogRixeScore: Death of .* \(team (-?\d+)\) by .* \(team -?\
 # then never ends. The game resets t.MaxFPS from its settings, so the cap must go through the setting itself.
 CAP_FPS = "-ini:GameUserSettings:[/Script/Engine.GameUserSettings]:FrameRateLimit=60"
 LOG_EVERY = "-ini:Engine:[ConsoleVariables]:rixe.scoreboard.LogEvery=1"
+SPAWN = re.compile(r"Spawn: (player|bot) team (-?\d+), (\S+) -> (\S+), score (-?\d+), enemy (-?\d+) cm, seen ([01]), "
+                   r"hidden starts (\d+) of (\d+), at \((-?\d+) (-?\d+)\) yaw (-?\d+)\.")
+EARLY_HIT = re.compile(r"Early hit: ")
+PLACE = re.compile(r"Report: world=(\d+) .* at=(?:none|(-?\d+),(-?\d+),(-?\d+))\s*$", re.M)
 # Test overrides go through the command-line ini (no spaces, so the same text works in a list or a string).
 OVERRIDE = "-ini:Engine:[ConsoleVariables]:rixe.match.{}={}"
 
@@ -179,6 +187,43 @@ def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: di
         checks["a_kill_moves_up"] = any(k[3] > 1 for k in kills)
 
 
+def settled_places(client: str) -> list[tuple[int, int, int]]:
+    """Places (x, y, yaw) an idle player reported at least twice in a row, once each, in order."""
+    places: list[tuple[int, int, int]] = []
+    previous = None
+    for m in PLACE.finditer(client):
+        current = m.groups()
+        if current[1] is not None and current == previous:
+            place = (int(m.group(2)), int(m.group(3)), int(m.group(4)))
+            if not places or places[-1] != place:
+                places.append(place)
+        previous = current
+    return places
+
+
+def on_a_start(place: tuple[int, int, int], starts: list[tuple[int, int, int]]) -> bool:
+    """Within half a metre of a start chosen by the server, looking its way (2 degrees, across +-180 too)."""
+    return any(abs(place[0] - x) <= 50 and abs(place[1] - y) <= 50 and abs((place[2] - yaw + 180) % 360 - 180) <= 2
+               for x, y, yaw in starts)
+
+
+def check_spawns(host: str, idle_clients: list[str], checks: dict[str, bool]) -> None:
+    """The adaptive choice placed the characters, and idle remote players stand where and as the server chose."""
+    spawns = [m.groups() for m in SPAWN.finditer(host)]
+    starts = [(int(s[9]), int(s[10]), int(s[11])) for s in spawns if s[0] == "player"]
+    checks["spawns_chosen"] = bool(starts)
+    if spawns:
+        moved, seen, early = sum(s[2] != s[3] for s in spawns), sum(s[6] == "1" for s in spawns), len(EARLY_HIT.findall(host))
+        print(f"spawns: {len(spawns)} ({len(starts)} of players), moved to a better start {moved}, in an enemy's sight {seen}, "
+              f"hit within 3 s {early} ({100 * early / len(spawns):.0f} %)")
+    for number, client in enumerate(idle_clients, 1):
+        places = settled_places(client)
+        lost = [p for p in places if not on_a_start(p, starts)]
+        checks[f"client{number}_on_chosen_start"] = bool(places) and not lost
+        if lost or not places:
+            print(f"  client {number}: places {places}, not on a chosen start {lost}")
+
+
 def check_score(host_text: str, client_text: str, limit: int, checks: dict[str, bool]) -> None:
     # Only the first match: everything before the restart.
     match = host_text.split("ProcessServerTravel")[0]
@@ -260,6 +305,9 @@ def main() -> int:
         host_args.append(LOG_EVERY)
     client2_args = [a.replace(client_log.name, client2_log.name) for a in client_args]
     commands = []
+    if not args.aim:
+        commands.append("rixe.test.report 1")
+        client2_args.append("-ExecCmds=rixe.test.report 1")
     if gun_game and args.aim:
         host_args.append("-ExecCmds=rixe.test.aim")
         client2_args.append("-ExecCmds=rixe.test.aim")
@@ -296,6 +344,8 @@ def main() -> int:
         elif args.case == "score":
             if not wait_for(lambda: count(host_log, r"ProcessServerTravel") >= 1, args.timeout, host, client):
                 raise RuntimeError("no team reached the score limit (or no restart)")
+        elif not wait_for(lambda: settled_places(text(client_log)), args.timeout, host, client):
+            raise RuntimeError("the client never stood still on a start")
         time.sleep(5)
     except RuntimeError as e:
         steps.append(str(e))
@@ -341,6 +391,7 @@ def main() -> int:
         checks["restarted"] = "ProcessServerTravel" in h and len(rules) >= 2
         checks["client_followed_restart"] = "----SeamlessTravel finished" in c
         checks["client_stayed_connected"] = c.count("Welcomed by server") == 1
+    check_spawns(h, [] if args.aim else ([c, c2] if gun_game else [c]), checks)
     checks["client_welcomed"] = "Welcomed by server" in c
     bad = [ln for ln in (h + c + c2).splitlines() if BAD.search(ln)]
     checks["no_errors"] = not bad

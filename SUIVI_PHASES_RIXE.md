@@ -3398,3 +3398,24 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 **Limits:** the HUD Blueprint still shows the red and blue score box and the team label in a Gun Game; that is visual work, left out of this change. These matches ended on time: nobody climbed the ladder in the package.
 
 **Not verified:** a packaged Gun Game won with the last weapon; the "Mode" line on a real screen (unit tests and code only); the refusal of a ninth real client (unit test only); two machines or the Internet.
+
+## 188. Phase 5 — Safer spawn choice by the server (spec 35.1) (22 December 2026)
+
+**Change:**
+- `URixeSpawnSelector` (C++, server only): when a player or bot gets a new pawn on a `PlayerStart`, the server compares the starts of the same team (every start in Gun Game) and moves the pawn to the best one in the frame of its creation.
+- The score rises with the distance to the nearest enemy (up to 40 m) and with an ally close by. It falls for an enemy within 12 m, an enemy with a clear line of sight, a start used in the last 15 s, a recent death within 10 m in the last 10 s, and an occupied start.
+- Only what blocks visibility hides a player from sight. The host's own view is turned the right way on the next frame.
+- A remote player's view is turned to the chosen start as well (`ClientSetRotation`). The first version did not do it: a packaged Gun Game match showed a client that came back to life at the right place, but looked 180° the wrong way. Fixed in `90b9322`.
+- The host logs each spawn, each hit received within 3 s of a spawn, and a total per match.
+- Finding 6 of section 172 was already closed by `bc74222`.
+
+**Evidence (code `90b9322`, Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `fpsEditor` and `fps` builds succeeded; RIXE automation tests 75/75; `CompileAllBlueprints` 0 errors, 0 warnings.
+- Packaged Windows Development build of a later commit that contains this one (`c2a5693`, local, not published), over the loopback address, both passed:
+  - `Tools/match_rules_test.py --case standard`, a host, one client and the bots: 21 spawns, 2 of them players, 13 moved to a better start. The client saw itself on the start chosen by the server. 3 spawns were hit within 3 s (14 %); an earlier sample gave 6 of 21 (29 %).
+  - `--case gungame --time-limit 60`, a host and two clients: 77 spawns, 7 of them players, 66 moved. Both clients saw themselves on the chosen start, looking the right way, also after a death. 73 spawns were in an enemy's sight and 25 were hit within 3 s (32 %).
+- The target of the specification (fewer than 10 %) is **not reached** in these samples, which are almost only bots.
+
+**Limits:** the weights are first values, to be tuned with real players. When every start is seen by an enemy, the least bad one is used: there is no added protection time.
+
+**Not verified:** two machines or the Internet; matches with human players only; how the spawns feel.
