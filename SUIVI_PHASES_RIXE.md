@@ -3546,3 +3546,29 @@ Spec 22.3 asks for separate volumes for weapons, footsteps, explosions, interfac
 **Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
 - `Tools/verify.ps1` on the code of this change together with sections 196 to 198 (`97573dd`, same files as this branch): fpsEditor and fps builds Succeeded, Automation RIXE 84/84, CompileAllBlueprints 0 errors / 0 warnings
 - Not checked by ear and not looked at on a screen.
+
+## 199. Phase 6 — Death recap (spec 36.1) (22 December 2026)
+
+**Change (C++):** a player who dies reads why: the last hit (who, with what), who got the elimination when it is somebody else, then the last hits since full health with their time before the death, attacker, weapon, health lost and distance, and each attacker's share when there are several. Backspace closes it; it goes away at the respawn.
+- The host builds it from the damage it applied and sends it to the dead player only. The distance is rounded to the metre and no position is sent.
+- In Gun Game the elimination line is left out, because a death without a killer gives nothing to anyone there.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 199 and 200 (`9394c8e`, same files as this branch): fpsEditor and fps (game) builds OK, automation RIXE 86/86, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- Packaged Development build, one host and real clients (`death_recap_test.py`): PASSED. The victim read one recap per death with the right attacker, times, health and distance; another player received only the recaps of their own deaths.
+
+**Limits:** the hit zone (head, body) asked by the spec is not shown, because the damage event does not carry it.
+
+## 200. Phase 4 — Assists and contribution points (spec 3 and 55.5) (22 December 2026)
+
+**Change (C++):** in team matches the table shows eliminations, assists, deaths and points.
+- An assist goes to an enemy who took at least 20 % of the health the victim lost to enemies and whose last hit is less than 10 s old, two at most per death, never to the player who got the elimination. The threshold, the time and the cap are first values to tune.
+- Points: 100 per elimination, 60 per assist, 150 for the winning team, from the score table of the specification.
+- A player who comes back after a lost connection keeps the assists.
+- Gun Game counts no assist and keeps its own table.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on the code of this change together with sections 199 and 200 (`9394c8e`, same files as this branch): fpsEditor and fps (game) builds OK, automation RIXE 86/86, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- An assist between three real players was not run in a packaged game; the rule is covered by automation tests.
+
+**Limits:** objectives, defence, support and healing give no points yet. No XP and no career counter changes. No sound for an assist.

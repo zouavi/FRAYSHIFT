@@ -242,6 +242,7 @@ void URixeRejoinSubsystem::HandleLogout(AGameModeBase* GameMode, AController* Ex
 	Record.Team = PS->RixeTeam;
 	Record.Kills = PS->RixeKills;
 	Record.Deaths = PS->RixeDeaths;
+	Record.Assists = PS->RixeAssists;
 	Record.TeamKills = PS->RixeTeamKills;
 	// Still loading after a restart: these counters are those of the match before.
 	Record.Match = PS->IsFromPreviousLevel() ? nullptr : World;
@@ -276,6 +277,7 @@ void URixeRejoinSubsystem::HandlePostLogin(APlayerController* Player, const FStr
 	{
 		PS->RixeKills = Record.Kills;
 		PS->RixeDeaths = Record.Deaths;
+		PS->RixeAssists = Record.Assists;
 		PS->RixeTeamKills = Record.TeamKills;
 		bTeam = !GS->bGunGame && RestoreTeam(Player, Record.Team);
 		PS->ForceNetUpdate();

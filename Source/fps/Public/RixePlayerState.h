@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerState.h"
+#include "RixeDeathRecap.h"
 #include "RixePlayerState.generated.h"
 
 /**
@@ -23,6 +24,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
 	int32 RixeDeaths = 0;
 
+	/** Enemy eliminations this player helped with (team matches only, FRixeAssistRule). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
+	int32 RixeAssists = 0;
+
 	/** Teammates eliminated (friendly-fire modes only). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Score")
 	int32 RixeTeamKills = 0;
@@ -41,6 +46,14 @@ public:
 	/** A moderator's /kick; the server checks the right itself. */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void ServerRixeModeratorKick(const FString& TargetName);
+
+	/** To the player who died, and only to them (URixeScoreTracker). */
+	UFUNCTION(Client, Reliable)
+	void ClientRixeDeathRecap(const FRixeDeathRecap& Recap);
+
+	/** This machine's own player: the recap to show now, or null once respawned, closed or out of time. */
+	const FRixeDeathRecap* GetDeathRecap() const;
+	void CloseDeathRecap() { DeathRecap.Hits.Reset(); }
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -67,4 +80,9 @@ private:
 	int32 RefusedRenames = 0;
 	/** Server: at most one /kick request a second from this player. */
 	double LastModeratorKickTime = -1.0;
+
+	/** Owning player's machine. */
+	FRixeDeathRecap DeathRecap;
+	double DeathRecapTime = 0.0;
+	TWeakObjectPtr<APawn> DeathRecapPawn;
 };

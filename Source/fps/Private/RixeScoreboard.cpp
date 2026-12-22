@@ -3,12 +3,14 @@
 #include "RixePresentation.h"
 #include "RixeReflect.h"
 
+#include "RixeGunGameDirector.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeTeamColours.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Engine/GameInstance.h"
+#include "UObject/StructOnScope.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -24,7 +26,6 @@
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
-#include "UObject/StructOnScope.h"
 #include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeScore, Log, All);
@@ -40,6 +41,7 @@ namespace RixeScore
 {
 	static const FName TeamByte(TEXT("Team Byte"));
 	static const FName CurrentHp(TEXT("Current HP"));
+	static const FName MaxHp(TEXT("Max HP"));
 
 	/** Blueprint variable "Team Byte" of a pawn (0 red, 1 blue), or -1. */
 	static int32 ReadPawnTeam(const APawn* Pawn)
@@ -48,16 +50,46 @@ namespace RixeScore
 		return Prop ? static_cast<int32>(Prop->GetPropertyValue_InContainer(Pawn)) : -1;
 	}
 
-	bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
+	static bool ReadPawnNumber(const APawn* Pawn, FName Name, double& Out)
 	{
-		const FNumericProperty* Prop = RixeReflect::Find<FNumericProperty>(Pawn, CurrentHp);
+		const FNumericProperty* Prop = RixeReflect::Find<FNumericProperty>(Pawn, Name);
 		if (!Prop)
 		{
 			return false;
 		}
 		const void* Value = Prop->ContainerPtrToValuePtr<void>(Pawn);
-		OutHp = Prop->IsFloatingPoint() ? Prop->GetFloatingPointPropertyValue(Value) : static_cast<double>(Prop->GetSignedIntPropertyValue(Value));
+		Out = Prop->IsFloatingPoint() ? Prop->GetFloatingPointPropertyValue(Value) : static_cast<double>(Prop->GetSignedIntPropertyValue(Value));
 		return true;
+	}
+
+	bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
+	{
+		return ReadPawnNumber(Pawn, CurrentHp, OutHp);
+	}
+
+	/** The project's exploding projectiles are the "Grenade" ones (URixeAudioSubsystem::IsBulletClass uses the same rule). */
+	static bool IsExplosive(const AActor* DamageCauser)
+	{
+		for (const UClass* Class = DamageCauser ? DamageCauser->GetClass() : nullptr; Class; Class = Class->GetSuperClass())
+		{
+			if (Class->GetName().Contains(TEXT("Grenade")))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Name of a weapon class: BP_Rixe_SMG_C gives SMG, and a bot's template weapon BP_ShooterWeapon_Rifle_C gives Rifle. */
+	static FName ShotWeaponName(const FString& ClassName)
+	{
+		FString Name = ClassName;
+		if (!Name.RemoveFromStart(TEXT("BP_ShooterWeapon_")))
+		{
+			return FRixeGunGameNames::WeaponFromClassName(ClassName);
+		}
+		Name.RemoveFromEnd(TEXT("_C"));
+		return Name.IsEmpty() ? NAME_None : FName(*Name);
 	}
 
 	/** Blueprint int variable of the game state (RedScore, BlueScore), or -1. */
@@ -90,6 +122,44 @@ bool FRixeKillCredit::CanBeDecidingDeath(int32 WinningTeam, bool bTimeUp, int32 
 	return !bTimeUp && ((WinningTeam == 1 && VictimTeam == 1) || (WinningTeam == 2 && VictimTeam == 0));
 }
 
+void FRixeAssistRule::Add(TArray<FPart>& Parts, ARixePlayerState* Player, double Lost, double Now)
+{
+	if (!Player || Lost <= 0.0)
+	{
+		return;
+	}
+	FPart* Part = Parts.FindByPredicate([Player](const FPart& P) { return P.Player.Get() == Player; });
+	if (!Part)
+	{
+		Part = &Parts.AddDefaulted_GetRef();
+		Part->Player = Player;
+	}
+	Part->Lost += Lost;
+	Part->LastTime = Now;
+}
+
+TArray<ARixePlayerState*> FRixeAssistRule::Pick(const TArray<FPart>& Parts, const ARixePlayerState* Credited, double Now)
+{
+	double Total = 0.0;
+	TArray<FPart> Earned;
+	for (const FPart& Part : Parts)
+	{
+		Total += Part.Lost;
+		if (Part.Player.IsValid() && Part.Player.Get() != Credited && Now - Part.LastTime <= Window)
+		{
+			Earned.Add(Part);
+		}
+	}
+	Earned.RemoveAll([Total](const FPart& Part) { return Part.Lost < MinShare * Total; });
+	Earned.StableSort([](const FPart& A, const FPart& B) { return A.Lost > B.Lost; });
+	TArray<ARixePlayerState*> Out;
+	for (int32 I = 0; I < FMath::Min(Earned.Num(), MaxPerDeath); ++I)
+	{
+		Out.Add(Earned[I].Player.Get());
+	}
+	return Out;
+}
+
 void FRixeScoreRow::Sort(TArray<FRixeScoreRow>& Rows)
 {
 	Rows.Sort([](const FRixeScoreRow& A, const FRixeScoreRow& B)
@@ -97,6 +167,10 @@ void FRixeScoreRow::Sort(TArray<FRixeScoreRow>& Rows)
 		if (A.Step != B.Step)
 		{
 			return A.Step > B.Step;
+		}
+		if (A.Points != B.Points)
+		{
+			return A.Points > B.Points;
 		}
 		if (A.Kills != B.Kills)
 		{
@@ -143,6 +217,7 @@ void URixeScoreTracker::Deinitialize()
 		World->GetTimerManager().ClearTimer(TeamTimer);
 	}
 	Victims.Reset();
+	ShotWeapons.Reset();
 	Super::Deinitialize();
 }
 
@@ -151,6 +226,54 @@ void URixeScoreTracker::Watch(AActor* Actor)
 	if (APawn* Pawn = Cast<APawn>(Actor))
 	{
 		Pawn->OnTakeAnyDamage.AddUniqueDynamic(this, &URixeScoreTracker::HandleDamage);
+		Pawn->OnTakeRadialDamage.AddUniqueDynamic(this, &URixeScoreTracker::HandleRadialDamage);
+	}
+	else
+	{
+		RememberShot(Actor);
+	}
+}
+
+void URixeScoreTracker::RememberShot(const AActor* Actor)
+{
+	const APawn* Shooter = Actor ? Cast<APawn>(Actor->GetOwner()) : nullptr;
+	const UObject* Item = nullptr;
+	for (const FName Variable : { FName(TEXT("Current Weapon")), FName(TEXT("Weapon")) })	// a player's, then a bot's
+	{
+		const FObjectPropertyBase* Held = Item ? nullptr : RixeReflect::Find<FObjectPropertyBase>(Shooter, Variable);
+		Item = Held ? Held->GetObjectPropertyValue_InContainer(Shooter) : Item;
+	}
+	const FName Weapon = Item ? RixeScore::ShotWeaponName(Item->GetClass()->GetName()) : NAME_None;
+	// A weapon given to the pawn names itself.
+	if (!Weapon.IsNone() && RixeScore::ShotWeaponName(Actor->GetClass()->GetName()).IsNone())
+	{
+		ShotWeapons.Add(Actor, Weapon);
+	}
+}
+
+FName URixeScoreTracker::WeaponOf(const AActor* DamageCauser) const
+{
+	if (const FName* Shot = ShotWeapons.Find(DamageCauser))
+	{
+		return *Shot;
+	}
+	for (const AActor* Actor = DamageCauser; Actor; Actor = Actor->GetOwner())
+	{
+		const FName Weapon = FRixeGunGameNames::WeaponFromClassName(Actor->GetClass()->GetName());
+		if (!Weapon.IsNone())
+		{
+			return Weapon;
+		}
+	}
+	return NAME_None;
+}
+
+void URixeScoreTracker::HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin,
+	const FHitResult& HitInfo, AController* InstigatedBy, AActor* DamageCauser)
+{
+	if (APawn* Victim = Cast<APawn>(DamagedActor))
+	{
+		Victims.FindOrAdd(Victim).bRadialHit = true;
 	}
 }
 
@@ -169,6 +292,27 @@ void URixeScoreTracker::RefreshTeams()
 		if (Team >= 0 && RPS->RixeTeam != Team)
 		{
 			RPS->RixeTeam = Team;
+		}
+		// Healing between two hits must not hide part of the next one; full health makes the old hits irrelevant.
+		APawn* Pawn = RPS ? RPS->GetPawn() : nullptr;
+		double Hp = 0.0, MaxHp = 0.0;
+		if (Pawn && RixeScore::ReadPawnHealth(Pawn, Hp) && Hp > 0.0)
+		{
+			FVictimState& State = Victims.FindOrAdd(Pawn);
+			State.LastHp = Hp;
+			if ((!State.Hits.IsEmpty() || !State.Parts.IsEmpty()) && RixeScore::ReadPawnNumber(Pawn, RixeScore::MaxHp, MaxHp) && Hp >= MaxHp)
+			{
+				State.Hits.Reset();
+				State.DroppedHits = 0;
+				State.Parts.Reset();
+			}
+		}
+	}
+	for (auto It = ShotWeapons.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
 		}
 	}
 	for (auto It = Victims.CreateIterator(); It; ++It)
@@ -235,14 +379,57 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 
 	State.Player = VictimPS;
 	const double Now = World->GetTimeSeconds();
-	if (!bAttackerIsVictim && AttackerPS && FRixeKillCredit::AreEnemies(VictimTeam, AttackerTeam))
+	const bool bEnemyHit = !bAttackerIsVictim && AttackerPS && FRixeKillCredit::AreEnemies(VictimTeam, AttackerTeam);
+	if (bEnemyHit)
 	{
 		State.LastEnemy = AttackerPS;
 		State.LastEnemyTime = Now;
 	}
 
 	double Hp = 1.0;
-	if (!RixeScore::ReadPawnHealth(Victim, Hp) || Hp > 0.0)
+	const bool bHpKnown = RixeScore::ReadPawnHealth(Victim, Hp);
+	const bool bArea = State.bRadialHit || RixeScore::IsExplosive(DamageCauser);
+	State.bRadialHit = false;
+	const bool bRecap = VictimPS && !VictimPS->IsABot();
+	double Lost = 0.0;
+	if (bHpKnown)
+	{
+		double Before = State.LastHp;
+		if (Before < 0.0 && !RixeScore::ReadPawnNumber(Victim, RixeScore::MaxHp, Before))
+		{
+			Before = -1.0;
+		}
+		Lost = FRixeDeathRecap::HealthLost(Before, Hp, Damage);
+		State.LastHp = Hp;
+		if (bEnemyHit)
+		{
+			FRixeAssistRule::Add(State.Parts, AttackerPS, Lost, Now);
+		}
+	}
+	if (bRecap && bHpKnown)
+	{
+		FRixeRecapHit Hit;
+		Hit.Lost = static_cast<float>(Lost);
+		Hit.LastTime = Now;
+		Hit.bArea = bArea;
+		const bool bOwnHit = AttackerPawn == Victim || (AttackerPS && AttackerPS == VictimPS);
+		Hit.Source = bOwnHit ? ERixeHitSource::Self : (bAttackerIsVictim ? ERixeHitSource::World : ERixeHitSource::Player);
+		if (Hit.Source != ERixeHitSource::World)
+		{
+			Hit.Weapon = WeaponOf(DamageCauser);
+		}
+		if (Hit.Source == ERixeHitSource::Player)
+		{
+			Hit.Attacker = AttackerPS ? AttackerPS->GetPlayerName() : FString();
+			Hit.Metres = AttackerPawn ? static_cast<float>(FVector::Dist(AttackerPawn->GetActorLocation(), Victim->GetActorLocation()) / 100.0) : 0.f;
+		}
+		// A hit that took nothing (a teammate's, refused by the rules) is not a hit.
+		if (Hit.Lost > 0.f || Hp <= 0.0)
+		{
+			FRixeDeathRecap::AddHit(State.Hits, State.DroppedHits, Hit);
+		}
+	}
+	if (!bHpKnown || Hp > 0.0)
 	{
 		return;
 	}
@@ -259,15 +446,18 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 
 	const bool bRecentEnemy = State.LastEnemy.IsValid() && Now - State.LastEnemyTime <= FRixeKillCredit::LastEnemyWindow;
 	const FRixeKillCredit::EOutcome Outcome = FRixeKillCredit::Decide(VictimTeam, AttackerTeam, bAttackerIsVictim, bRecentEnemy);
+	const FString VictimName = VictimPS ? VictimPS->GetPlayerName() : Victim->GetName();
 	switch (Outcome)
 	{
 	case FRixeKillCredit::EOutcome::EnemyKill:
 		if (AttackerPS) { ++AttackerPS->RixeKills; }
 		if (VictimPS) { ++VictimPS->RixeDeaths; }
+		AwardAssists(State, AttackerPS, VictimTeam, VictimName);
 		break;
 	case FRixeKillCredit::EOutcome::LastEnemyKill:
 		++State.LastEnemy->RixeKills;
 		if (VictimPS) { ++VictimPS->RixeDeaths; }
+		AwardAssists(State, State.LastEnemy.Get(), VictimTeam, VictimName);
 		break;
 	case FRixeKillCredit::EOutcome::TeamKill:
 		if (AttackerPS) { ++AttackerPS->RixeTeamKills; }
@@ -277,8 +467,35 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 		break;
 	}
 	UE_LOG(LogRixeScore, Log, TEXT("Death of %s (team %d) by %s (team %d): outcome %d."),
-		VictimPS ? *VictimPS->GetPlayerName() : *Victim->GetName(), VictimTeam,
+		*VictimName, VictimTeam,
 		AttackerPS ? *AttackerPS->GetPlayerName() : TEXT("-"), AttackerTeam, static_cast<int32>(Outcome));
+
+	if (bRecap)
+	{
+		// In Gun Game a suicide or a fall gives nothing to anybody.
+		const bool bLastEnemy = Outcome == FRixeKillCredit::EOutcome::LastEnemyKill && !(RGS && RGS->bGunGame);
+		VictimPS->ClientRixeDeathRecap(FRixeDeathRecap::Make(State.Hits, State.DroppedHits, Now,
+			bLastEnemy ? State.LastEnemy->GetPlayerName() : FString()));
+	}
+}
+
+void URixeScoreTracker::AwardAssists(const FVictimState& State, const ARixePlayerState* Credited, int32 VictimTeam, const FString& VictimName) const
+{
+	const UWorld* World = GetWorld();
+	const ARixeGameState* RGS = World ? World->GetGameState<ARixeGameState>() : nullptr;
+	if (!World || (RGS && RGS->bGunGame))
+	{
+		return;
+	}
+	for (ARixePlayerState* Helper : FRixeAssistRule::Pick(State.Parts, Credited, World->GetTimeSeconds()))
+	{
+		// Someone who has joined the victim's team since does not profit from it.
+		if (!Helper->IsInactive() && FRixeKillCredit::AreEnemies(VictimTeam, Helper->RixeTeam))
+		{
+			++Helper->RixeAssists;
+			UE_LOG(LogRixeScore, Log, TEXT("Assist of %s on %s."), *Helper->GetPlayerName(), *VictimName);
+		}
+	}
 }
 
 /** The team point of a credited quit. The Blueprint adds a point to the opponents of the team it is given. */
@@ -340,6 +557,7 @@ void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
 		++Enemy->RixeKills;
 		UE_LOG(LogRixeScore, Log, TEXT("Quit of %s credited to %s (hit %.1f s before, silent for %.1f s)."), *LeaverPS->GetPlayerName(),
 			*Enemy->GetPlayerName(), SinceHit, Silent);
+		AwardAssists(State, Enemy, LeaverPS->RixeTeam, LeaverPS->GetPlayerName());
 		// Last: the point may end the match, so neither State nor the map is used afterwards.
 		GiveTeamPointAgainst(Mode, Pair.Key.Get(true), LeaverPS->RixeTeam);
 		return;
@@ -427,13 +645,14 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	// Layout, in the widget's DPI-scaled units: the panels side by side, under the HUD's score box and the clock.
 	const FVector2f Screen = AllottedGeometry.GetLocalSize();
 	const float Gap = 16.f;
-	const float PanelW = FMath::Min(440.f, (Screen.X - 3.f * Gap) * 0.5f);
+	const float PanelW = FMath::Min(bFreeForAll ? 440.f : 480.f, (Screen.X - 3.f * Gap) * 0.5f);
 	const float Left0 = (Screen.X - NumPanels * PanelW - (NumPanels - 1) * Gap) * 0.5f;
 	const float HeaderH = 44.f, ColumnsH = 24.f, RowH = 26.f;
 	constexpr int32 MaxRows = 10;
 	const int32 Shown = FMath::Min(MaxRows, FMath::Max3(Teams[0].Num(), Teams[1].Num(), 1));
 	const float PanelH = HeaderH + ColumnsH + RowH * Shown + 8.f;
-	const float Top = RixeScore::PanelTop(Screen.Y, PanelH, bMatchOver && !bFreeForAll);
+	const float FooterH = bFreeForAll ? 0.f : 22.f;
+	const float Top = RixeScore::PanelTop(Screen.Y, PanelH + FooterH, bMatchOver && !bFreeForAll);
 
 	const FSlateFontInfo TitleFont = FCoreStyle::GetDefaultFontStyle("Bold", 13);
 	const FSlateFontInfo HeaderFont = FCoreStyle::GetDefaultFontStyle("Bold", 18);
@@ -445,6 +664,12 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	const int32 L = LayerId + 1;
 	Text(OutDrawElements, L + 2, AllottedGeometry, bMatchOver ? TEXT("FIN DE PARTIE") : TEXT("TABLEAU DES SCORES"), TitleFont,
 		Screen.X * 0.5f, Top - 26.f, EAlign::Centre, FLinearColor::White);
+	if (!bFreeForAll)
+	{
+		Text(OutDrawElements, L + 2, AllottedGeometry, FString::Printf(TEXT("Points : élimination %d, assistance %d, victoire de l'équipe %d"),
+			FRixeContribution::PerKill, FRixeContribution::PerAssist, FRixeContribution::ForVictory), ColumnFont, Screen.X * 0.5f, Top + PanelH + 6.f,
+			EAlign::Centre, Dim);
+	}
 
 	static const TCHAR* const TeamNames[2] = { TEXT("ROUGE"), TEXT("BLEUE") };
 	static const TCHAR* const ScoreVars[2] = { TEXT("RedScore"), TEXT("BlueScore") };
@@ -466,13 +691,20 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 				EAlign::Right, FLinearColor::White);
 		}
 
-		const float ColKills = X + PanelW - 150.f, ColDeaths = X + PanelW - 90.f, ColPing = X + PanelW - 16.f;
+		const float ColDeaths = X + PanelW - (bFreeForAll ? 90.f : 76.f), ColPing = X + PanelW - 16.f;
+		const float ColKills = X + PanelW - (bFreeForAll ? 150.f : 190.f);
+		const float ColAssists = X + PanelW - 130.f, ColPoints = X + PanelW - 238.f;
 		const float ColTop = Top + HeaderH + 6.f;
 		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("JOUEUR"), ColumnFont, X + 14.f, ColTop, EAlign::Left, Dim);
 		const float ColStep = X + PanelW - 210.f;
 		if (bFreeForAll)
 		{
 			Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("PALIER"), ColumnFont, ColStep, ColTop, EAlign::Right, Dim);
+		}
+		else
+		{
+			Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("PTS"), ColumnFont, ColPoints, ColTop, EAlign::Right, Dim);
+			Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("ASSIST."), ColumnFont, ColAssists, ColTop, EAlign::Right, Dim);
 		}
 		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("ÉLIM."), ColumnFont, ColKills, ColTop, EAlign::Right, Dim);
 		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("MORTS"), ColumnFont, ColDeaths, ColTop, EAlign::Right, Dim);
@@ -506,6 +738,11 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 			{
 				Text(OutDrawElements, L + 2, AllottedGeometry, Row.Step > 0 ? FString::Printf(TEXT("%d/%d"), Row.Step, GS->GunGameLadder.Num())
 					: FString(TEXT("-")), Font, ColStep, TextY, EAlign::Right, RixePresentation::Signal);
+			}
+			else
+			{
+				Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Points), Font, ColPoints, TextY, EAlign::Right, FLinearColor::White);
+				Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Assists), Font, ColAssists, TextY, EAlign::Right, FLinearColor::White);
 			}
 			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Kills), Font, ColKills, TextY, EAlign::Right, FLinearColor::White);
 			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Deaths), Font, ColDeaths, TextY, EAlign::Right, FLinearColor::White);
@@ -543,6 +780,12 @@ void URixeScoreboardSubsystem::GatherRows(const UWorld* World, const APlayerCont
 		const FRixeGunGameStanding* Standing = bGunGame && !Row.bBot
 			? RGS->GunGameStandings.FindByPredicate([&Row](const FRixeGunGameStanding& S) { return S.Player == Row.Name; }) : nullptr;
 		Row.Step = Standing ? Standing->Step : 0;
+		if (!bGunGame)
+		{
+			// Winning side: 1 red (team 0), 2 blue (team 1).
+			Row.Assists = RPS->RixeAssists;
+			Row.Points = FRixeContribution::Points(Row.Kills, Row.Assists, RGS && RPS->RixeTeam >= 0 && RGS->GetWinningTeam() == RPS->RixeTeam + 1);
+		}
 	}
 	FRixeScoreRow::Sort(OutRows);
 }
@@ -593,6 +836,10 @@ bool URixeScoreboardSubsystem::LogTick(float DeltaTime)
 			if (Row.Step > 0)
 			{
 				Line += FString::Printf(TEXT(" step %d"), Row.Step);
+			}
+			if (!bFreeForAll)
+			{
+				Line += FString::Printf(TEXT(" assists %d points %d"), Row.Assists, Row.Points);
 			}
 		}
 	}

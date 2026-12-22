@@ -8,6 +8,7 @@
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Containers/Ticker.h"
+#include "RixeDeathRecap.h"
 #include "RixeScoreboard.generated.h"
 
 class AController;
@@ -83,19 +84,56 @@ struct FRixeKillCredit
 	static bool AreEnemies(int32 TeamA, int32 TeamB) { return TeamA >= 0 && TeamB >= 0 && TeamA != TeamB; }
 };
 
+/**
+ * Assists of a team match (spec 55.5: time window, threshold and cap). The numbers are starting values to be tuned.
+ * Not in Gun Game (its decision 6).
+ */
+struct FRixeAssistRule
+{
+	/** Health one enemy player took from the victim in this life. */
+	struct FPart
+	{
+		TWeakObjectPtr<ARixePlayerState> Player;
+		double Lost = 0.0;
+		double LastTime = 0.0;
+	};
+
+	static constexpr double Window = 10.0;		// seconds since that enemy's last hit
+	static constexpr double MinShare = 0.2;		// of all the health enemy players took
+	static constexpr int32 MaxPerDeath = 2;
+
+	static void Add(TArray<FPart>& Parts, ARixePlayerState* Player, double Lost, double Now);
+
+	/** Everyone who earns an assist, most damage first; never the player credited with the elimination. */
+	static TArray<ARixePlayerState*> Pick(const TArray<FPart>& Parts, const ARixePlayerState* Credited, double Now);
+};
+
+/** Contribution score of a team match, from the approved starting values (spec section 3). */
+struct FRixeContribution
+{
+	static constexpr int32 PerKill = 100, PerAssist = 60, ForVictory = 150;
+	static int32 Points(int32 Kills, int32 Assists, bool bTeamWon)
+	{
+		return PerKill * Kills + PerAssist * Assists + (bTeamWon ? ForVictory : 0);
+	}
+};
+
 /** One scoreboard row (display data only). */
 struct FRixeScoreRow
 {
 	FString Name;
 	int32 Kills = 0;
 	int32 Deaths = 0;
+	/** Both stay 0 in Gun Game. */
+	int32 Assists = 0;
+	int32 Points = 0;
 	int32 PingMs = 0;
 	/** Gun Game: ladder step, 1 = first weapon. 0 outside Gun Game and for someone who is not on the ladder (a bot). */
 	int32 Step = 0;
 	bool bLocal = false;
 	bool bBot = false;
 
-	/** Highest Gun Game step first, then most kills, then fewest deaths, then name: a stable order for the same numbers. */
+	/** Highest Gun Game step first, then most points, then most kills, then fewest deaths, then name: a stable order for the same numbers. */
 	static void Sort(TArray<FRixeScoreRow>& Rows);
 };
 
@@ -130,6 +168,9 @@ public:
 	/** Server: every death that can still count, once per pawn, in the server's event order. */
 	FRixeOnDeath OnDeath;
 
+	/** Server: the weapon behind a hit's damage causer (projectile, weapon or pawn), or None. */
+	FName WeaponOf(const AActor* DamageCauser) const;
+
 protected:
 	/** Game and PIE worlds only (not the editor world). */
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -141,6 +182,14 @@ private:
 	UFUNCTION()
 	void HandleDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser);
 
+	/** Runs before HandleDamage for the same hit. */
+	UFUNCTION()
+	void HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin, const FHitResult& HitInfo,
+		AController* InstigatedBy, AActor* DamageCauser);
+
+	/** A projectile is owned by the shooter's pawn and does not know its weapon: remembered when it is spawned. */
+	void RememberShot(const AActor* Actor);
+
 	/** A player left. Their pawn is already gone after a lost connection: the hits are found by player state. */
 	void HandleLogout(AGameModeBase* Mode, AController* Exiting);
 
@@ -150,7 +199,17 @@ private:
 		TWeakObjectPtr<ARixePlayerState> LastEnemy;
 		double LastEnemyTime = -1000.0;
 		bool bDead = false;
+		/** For the death recap: health after the last hit or check (-1 unknown), and the hits of this life. */
+		double LastHp = -1.0;
+		bool bRadialHit = false;
+		int32 DroppedHits = 0;
+		TArray<FRixeRecapHit> Hits;
+		/** For the assists: what each enemy player took in this life. */
+		TArray<FRixeAssistRule::FPart> Parts;
 	};
+	/** Credits the assists of an elimination that Credited has just earned on this victim. */
+	void AwardAssists(const FVictimState& State, const ARixePlayerState* Credited, int32 VictimTeam, const FString& VictimName) const;
+	TMap<TWeakObjectPtr<const AActor>, FName> ShotWeapons;
 	TMap<TWeakObjectPtr<APawn>, FVictimState> Victims;
 	FDelegateHandle SpawnHandle;
 	FDelegateHandle LogoutHandle;

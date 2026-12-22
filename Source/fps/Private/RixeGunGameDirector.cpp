@@ -241,13 +241,6 @@ void URixeGunGameDirector::SyncPlayers()
 	Present = MoveTemp(Now);
 	SyncTeams();
 	QueueWeaponCheck();
-	for (auto It = ShotWeapons.CreateIterator(); It; ++It)
-	{
-		if (!It.Key().IsValid())
-		{
-			It.RemoveCurrent();
-		}
-	}
 
 	ARixeGameState* RGS = Cast<ARixeGameState>(GS);
 	if (RGS && !RGS->bGunGame)
@@ -492,31 +485,6 @@ void URixeGunGameDirector::HandleSpawned(AActor* Actor)
 	{
 		QueueWeaponCheck();	// a loadout or a pickup
 	}
-	const FObjectPropertyBase* Held = RixeReflect::Find<FObjectPropertyBase>(Shooter, TEXT("Current Weapon"));
-	const UObject* Item = Held ? Held->GetObjectPropertyValue_InContainer(Shooter) : nullptr;
-	const FName Weapon = Item ? FRixeGunGameNames::WeaponFromClassName(Item->GetClass()->GetName()) : NAME_None;
-	// A weapon given to the pawn names itself.
-	if (!Weapon.IsNone() && FRixeGunGameNames::WeaponFromClassName(ClassName).IsNone())
-	{
-		ShotWeapons.Add(Actor, Weapon);
-	}
-}
-
-FName URixeGunGameDirector::WeaponOf(const AActor* DamageCauser) const
-{
-	if (const FName* Shot = ShotWeapons.Find(DamageCauser))
-	{
-		return *Shot;
-	}
-	for (const AActor* Actor = DamageCauser; Actor; Actor = Actor->GetOwner())
-	{
-		const FName Weapon = FRixeGunGameNames::WeaponFromClassName(Actor->GetClass()->GetName());
-		if (!Weapon.IsNone())
-		{
-			return Weapon;
-		}
-	}
-	return NAME_None;
 }
 
 void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
@@ -541,7 +509,8 @@ void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
 		return;
 	}
 	const bool bByPlayer = Cause.GetValue() == ERixeGunGameDeath::Weapon;
-	const FName Weapon = bByPlayer ? WeaponOf(Death.DamageCauser) : NAME_None;
+	const URixeScoreTracker* Tracker = GetWorld()->GetSubsystem<URixeScoreTracker>();
+	const FName Weapon = bByPlayer && Tracker ? Tracker->WeaponOf(Death.DamageCauser) : NAME_None;
 	const uint64 Tick = GFrameCounter;
 	const bool bCounted = Match.ReportDeath(Victim, bByPlayer ? Killer : FString(), Cause.GetValue(), Weapon, Tick);
 	const FRixeGunGamePlayer* KillerState = bByPlayer ? Match.Find(Killer) : nullptr;

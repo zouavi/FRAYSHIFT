@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
 
 from packaged_kill_xp_test import career
@@ -57,12 +58,15 @@ GUN_DEATH = re.compile(r"Gun Game death: (.+) by (.+) with (\S+), counted 1; kil
 GUN_WEAPON = re.compile(r"Gun Game weapon: (.+) step (\d+), \[(.*)\] -> (\S+)\.")
 HOLDS = re.compile(r"rixe\.test\.aim: holds (\S+)")
 LOCAL_ROW = re.compile(r"\[F (\S+) K\d+ D\d+ local\]")
+RECAP = re.compile(r"Death recap shown: Dernier coup : (.+?) \(([^(),]+)(?:, explosion)?\)")
 GUN_RENAME = re.compile(r"Gun Game rename: (.+) -> (.+), step (\d+)\.")
 GUN_OVER = re.compile(r"Gun Game over: (.*)\.")
 TIME_UP = re.compile(r"Match time up: red (\d+), blue (\d+), (red wins|blue wins|draw)\.")
 # Scoreboard log (rixe.scoreboard.LogEvery) and the server's line for each death.
 BOARD = re.compile(r"Scoreboard \((host|client), red (-?\d+), blue (-?\d+)\):(.*)")
 ROW = re.compile(r"\[([RBF]) (\S+) K(\d+) D(\d+)(?: local)?\]")
+ASSIST_ROW = re.compile(r"\[([RB]) (\S+) K(\d+) D\d+(?: local)?\] assists (\d+) points (\d+)")
+ASSIST = re.compile(r"LogRixeScore: Assist of (\S+) on .*\.")
 DEATH = re.compile(r"LogRixeScore: Death of .* \(team (-?\d+)\) by .* \(team -?\d+\): outcome \d+\.")
 # Several uncapped processes on one PC starve the engine's low-priority loading threads, and a level change
 # then never ends. The game resets t.MaxFPS from its settings, so the cap must go through the setting itself.
@@ -141,6 +145,25 @@ def last_board(log_text: str, side: str):
     return int(m.group(2)), int(m.group(3)), sorted(ROW.findall(m.group(4)))
 
 
+def assist_rows(log_text: str, side: str) -> list[tuple[str, str, int, int, int]]:
+    """(team, name, kills, assists, points) of the human rows of the last scoreboard line of one side, sorted."""
+    board = last_board(log_text, side)
+    lines = [m.group(4) for m in BOARD.finditer(log_text) if m.group(1) == side and board
+             and sorted(ROW.findall(m.group(4))) == board[2]]
+    return sorted((t, n, int(k), int(a), int(p)) for t, n, k, a, p in ASSIST_ROW.findall(lines[-1])) if lines else []
+
+
+def assists_match(host_text: str, client_text: str) -> bool:
+    """Both sides show the assists the host logged, and points worth 100 per kill, 60 per assist, 150 for a win."""
+    rows = assist_rows(host_text, "host")
+    logged = [m.group(1) for m in ASSIST.finditer(host_text)]
+    board = last_board(host_text, "host")
+    print(f"assists logged: {len(logged)}; rows {rows}")
+    if not rows or len(rows) != len(board[2]) or rows != assist_rows(client_text, "client"):
+        return False
+    return all(a == logged.count(n) and p - 100 * k - 60 * a in (0, 150) for _, n, k, a, p in rows)
+
+
 def last_weapon_win(host: str, steps: list[str]) -> bool:
     """Only credit a decisive kill in the first match, never a win on time."""
     match = host.split("ProcessServerTravel")[0]
@@ -185,6 +208,22 @@ def check_careers(careers: list[dict[str, int]], host: str, checks: dict[str, bo
         print(f"  kills counted {counted}, on the server {kills[0]} in the first match and {kills[1]} in all")
 
 
+def recaps_agree(match: str, clients: list[str]) -> bool:
+    """Each client killed by a player was shown that player and weapon, once per such death (spec 36.1)."""
+    killed = 0
+    for client in clients:
+        own = client.split("----SeamlessTravel")[0]
+        names = set(LOCAL_ROW.findall(own))
+        expected = Counter((m.group(2), m.group(3)) for m in GUN_DEATH.finditer(match)
+                           if m.group(1) in names and m.group(2) != "-")
+        shown = Counter(m.groups() for m in RECAP.finditer(own))
+        killed += sum(expected.values())
+        if expected - shown:
+            print(f"  recaps of {sorted(names)} missing {dict(expected - shown)}, shown {dict(shown)}")
+            return False
+    return killed > 0
+
+
 def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: dict[str, bool],
                        steps: list[str]) -> None:
     """Every player alone in a team above red (0) and blue (1), and listed on every scoreboard."""
@@ -218,6 +257,7 @@ def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: di
               f"weapons {sorted({k[2] for k in kills})}, best step {max((k[3] for k in kills), default=0)}")
         checks["same_blueprint_team_can_kill"] = bool(same)
         checks["kill_weapon_known"] = bool(kills) and all(k[2] != "None" for k in kills)
+        checks["recaps_name_killer_and_weapon"] = recaps_agree(match, clients)
         checks["a_kill_moves_up"] = any(k[3] > 1 for k in kills)
 
 
@@ -274,6 +314,7 @@ def check_score(host_text: str, client_text: str, limit: int, checks: dict[str, 
     checks["client_board_matches"] = bool(client) and client == host
     if not checks["client_board_matches"]:
         print(f"  host   {host}\n  client {client}")
+    checks["assists_match"] = assists_match(match, client_text.split("----SeamlessTravel")[0])
 
 
 def main() -> int:

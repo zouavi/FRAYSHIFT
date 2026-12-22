@@ -88,9 +88,7 @@ protected:
 private:
 	void SyncPlayers();
 	void HandleDeath(const FRixeDeathEvent& Death);
-	/** A projectile is owned by the shooter's pawn and does not know its weapon: remembered when it is spawned. */
 	void HandleSpawned(AActor* Actor);
-	FName WeaponOf(const AActor* DamageCauser) const;
 	void PublishStandings();
 	void FinishMatch();
 
@@ -108,7 +106,6 @@ private:
 	FRixeGunGameMatch Match;
 	TSet<FString> Present;
 	TMap<FString, uint8> Teams;
-	TMap<TWeakObjectPtr<const AActor>, FName> ShotWeapons;
 	FDelegateHandle DeathHandle;
 	FDelegateHandle SpawnHandle;
 	FTimerHandle SyncTimer;
