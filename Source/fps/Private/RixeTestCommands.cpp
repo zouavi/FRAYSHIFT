@@ -27,6 +27,9 @@
 //   rixe.test.sprint [0|1]   with 0 or 1, chooses "hold" or "one press" like the menu does and saves it; then logs the choice,
 //                             whether the sprint is held for the player, whether the character sprints, and its speed.
 //   rixe.test.tap KEY [S]    presses KEY once and lets it go S s later (default 0.1). Input.+key presses it again every frame.
+//   rixe.test.keys [ACTION KEY|default]  opens the menu on its keys tab; with ACTION, chooses KEY in the first box of that
+//                             action, or clicks its "Defaut" button; half a second later logs which actions share a key,
+//                             which ones have the button, and the warning.
 //   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
@@ -51,6 +54,7 @@
 #include "RixeFriendsPanel.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeGunGameDirector.h"
+#include "RixeKeyBindings.h"
 #include "RixeLobby.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeMenuButtons.h"
@@ -62,6 +66,10 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/InputKeySelector.h"
+#include "Components/PanelWidget.h"
+#include "Components/TextBlock.h"
 #include "Containers/Ticker.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameUserSettings.h"
@@ -83,6 +91,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/Package.h"
+#include "UObject/UObjectIterator.h"
 #include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeTest, Log, All);
@@ -1044,6 +1053,114 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 		return true;
 	}), 0.5f);
 }
+
+/** The menu on screen, or null. */
+static UUserWidget* ShownMenu(const UWorld* World)
+{
+	for (TObjectIterator<UUserWidget> It; It; ++It)
+	{
+		if (It->GetWorld() == World && It->IsInViewport() && It->WidgetTree && It->WidgetTree->FindWidget(TEXT("PageKeys")))
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+/** Name of the action (mapping) and row of every line of the keys tab. */
+static TArray<TPair<FString, UUserWidget*>> KeyRows(const UUserWidget& Menu)
+{
+	TArray<TPair<FString, UUserWidget*>> Rows;
+	const UPanelWidget* List = Cast<UPanelWidget>(Menu.WidgetTree->FindWidget(TEXT("KeyList")));
+	for (UWidget* Child : List ? List->GetAllChildren() : TArray<UWidget*>())
+	{
+		UUserWidget* Row = Cast<UUserWidget>(Child);
+		if (const FNameProperty* Name = Row ? FindFProperty<FNameProperty>(Row->GetClass(), TEXT("MappingName")) : nullptr)
+		{
+			Rows.Emplace(Name->GetPropertyValue_InContainer(Row).ToString(), Row);
+		}
+	}
+	return Rows;
+}
+
+static void Keys(const TArray<FString>& Args, UWorld* World)
+{
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	UUserWidget* Menu = ShownMenu(World);
+	UFunction* Open = PC && !Menu ? PC->FindFunction(TEXT("OpenRixeMenu")) : nullptr;
+	if (Open && Open->NumParms == 0)
+	{
+		PC->ProcessEvent(Open, nullptr);
+		Menu = ShownMenu(World);
+	}
+	UButton* Tab = Menu ? Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabKeys"))) : nullptr;
+	if (!Tab)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.keys: no menu"));
+		return;
+	}
+	if (!RixeKeyBindings::IsShown(*Menu))
+	{
+		Tab->OnClicked.Broadcast();
+	}
+	if (Args.Num() > 1)
+	{
+		bool bDone = false;
+		for (const auto& [Action, Row] : KeyRows(*Menu))
+		{
+			if (Action != Args[0])
+			{
+				continue;
+			}
+			if (Args[1] == TEXT("default"))
+			{
+				const UButton* Reset = Cast<UButton>(Row->WidgetTree->FindWidget(TEXT("RixeKeyReset")));
+				bDone = Reset && Reset->GetVisibility() == ESlateVisibility::Visible;
+				if (bDone)
+				{
+					Reset->OnClicked.Broadcast();
+				}
+			}
+			else if (UInputKeySelector* Box = Cast<UInputKeySelector>(Row->GetWidgetFromName(TEXT("Key1"))))
+			{
+				Box->OnKeySelected.Broadcast(FInputChord(FKey(*Args[1])));
+				bDone = true;
+			}
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: %s %s %s"), *Args[0], *Args[1], bDone ? TEXT("done") : TEXT("not done"));
+	}
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakMenu = TWeakObjectPtr<UUserWidget>(Menu)](float)
+	{
+		const UUserWidget* Shown = WeakMenu.Get();
+		if (!Shown)
+		{
+			return false;
+		}
+		TArray<FString> Shared, Changed;
+		for (const auto& [Action, Row] : KeyRows(*Shown))
+		{
+			const UTextBlock* Name = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Lbl")));
+			const UWidget* Reset = Row->WidgetTree->FindWidget(TEXT("RixeKeyReset"));
+			if (Name && Name->GetColorAndOpacity() == FSlateColor(RixeKeyBindings::Warning))
+			{
+				Shared.Add(Action);
+			}
+			if (Reset && Reset->GetVisibility() == ESlateVisibility::Visible)
+			{
+				Changed.Add(Action);
+			}
+		}
+		const UTextBlock* Note = Cast<UTextBlock>(Shown->WidgetTree->FindWidget(TEXT("RixeKeyConflicts")));
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: shown %d, shared [%s], changed [%s], note [%s]"), RixeKeyBindings::IsShown(*Shown),
+			*FString::Join(Shared, TEXT(" ")), *FString::Join(Changed, TEXT(" ")),
+			Note && Note->IsVisible() ? *Note->GetText().ToString().Replace(TEXT("\n"), TEXT(" | ")) : TEXT(""));
+		return false;
+	}), 0.5f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs KeysCmd(TEXT("rixe.test.keys"),
+	TEXT("rixe.test.keys [ACTION KEY|default]: opens the keys tab, chooses a key or resets one action, then logs the warnings. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Keys));
 
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
 	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),

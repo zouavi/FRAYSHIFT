@@ -1,0 +1,160 @@
+#include "RixeKeyBindings.h"
+#include "RixeMenuButtons.h"
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/HorizontalBox.h"
+#include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
+#include "GameplayTagContainer.h"
+#include "InputMappingContext.h"
+#include "UserSettings/EnhancedInputUserSettings.h"
+
+namespace RixeKeyBindingsTests
+{
+	/** Settings of a player who has changed nothing, with the keys the game really ships. Null if a context is missing. */
+	static UEnhancedInputUserSettings* DefaultKeys()
+	{
+		UEnhancedInputUserSettings* Settings = NewObject<UEnhancedInputUserSettings>();
+		Settings->Initialize(NewObject<ULocalPlayer>(GEngine));	// no key profile without a player
+		for (const TCHAR* Path : { TEXT("/Game/Input/IMC_Default.IMC_Default"), TEXT("/Game/Variant_Shooter/Input/IMC_Weapons.IMC_Weapons"),
+			TEXT("/Game/Rixe/Input/IMC_Rixe.IMC_Rixe") })
+		{
+			const UInputMappingContext* Context = LoadObject<UInputMappingContext>(nullptr, Path);
+			if (!Context || !Settings->RegisterInputMappingContext(Context)) return nullptr;
+		}
+		return Settings->GetActiveKeyProfile() ? Settings : nullptr;
+	}
+
+	static bool Choose(UEnhancedInputUserSettings& Settings, FName Action, const FKey& Key)
+	{
+		FMapPlayerKeyArgs Args;
+		Args.MappingName = Action;
+		Args.Slot = EPlayerMappableKeySlot::First;
+		Args.NewKey = Key;
+		FGameplayTagContainer Failure;
+		Settings.MapPlayerKey(Args, Failure);
+		return Failure.IsEmpty();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeKeyConflictsTest, "RIXE.KeyBindings.Conflicts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FRixeKeyConflictsTest::RunTest(const FString&)
+{
+	using namespace RixeKeyBindings;
+	const auto Action = [](const TCHAR* Name, TArray<FKey> Keys) { return FAction{ FText::FromString(Name), MoveTemp(Keys) }; };
+
+	TArray<FAction> List = { Action(TEXT("Sauter"), { EKeys::SpaceBar, EKeys::Invalid }), Action(TEXT("Recharger"), { EKeys::R, EKeys::R }),
+		Action(TEXT("Viser"), { EKeys::Invalid, EKeys::Gamepad_LeftTrigger }), Action(TEXT("Tirer"), { EKeys::Gamepad_LeftTrigger }) };
+	TestEqual(TEXT("an empty box, one key in both boxes and a pad key are no conflict"), FindConflicts(List).Num(), 0);
+	TestTrue(TEXT("no conflict, no text"), Describe(FindConflicts(List), List).IsEmpty());
+
+	List[2].Keys.Add(EKeys::R);
+	List[3].Keys.Add(EKeys::Tab);
+	const TArray<FConflict> Found = FindConflicts(List);
+	if (!TestEqual(TEXT("a shared key and a key of the game"), Found.Num(), 2)) return false;
+	TestTrue(TEXT("the shared key"), Found[0].Key == EKeys::R && Found[0].Actions == TArray<int32>({ 1, 2 }) && Found[0].FixedUse.IsEmpty());
+	TestTrue(TEXT("the key of the game"), Found[1].Key == EKeys::Tab && Found[1].Actions == TArray<int32>({ 3 }) && !Found[1].FixedUse.IsEmpty());
+	const FString Text = Describe(Found, List).ToString();
+	TestTrue(TEXT("both actions are named together"), Text.Contains(TEXT("Recharger, Viser")));
+	TestTrue(TEXT("and what the game does with the key"), Text.Contains(TEXT("Tirer, ") + FixedUse(EKeys::Tab).ToString()));
+
+	List = { Action(TEXT("A"), { EKeys::A, EKeys::B, EKeys::C, EKeys::D }), Action(TEXT("B"), { EKeys::A, EKeys::B, EKeys::C, EKeys::D }) };
+	TArray<FString> Lines;
+	Describe(FindConflicts(List), List).ToString().ParseIntoArrayLines(Lines);
+	TestEqual(TEXT("title, three keys, and a mark for the rest"), Lines.Num(), 5);
+
+	for (const FKey& Key : { EKeys::M, EKeys::Escape, EKeys::Tab, EKeys::F11 })
+	{
+		TestFalse(FString::Printf(TEXT("%s is used by the game"), *Key.ToString()), FixedUse(Key).IsEmpty());
+	}
+	TestTrue(TEXT("an ordinary key is free"), FixedUse(EKeys::P).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeKeyResetTest, "RIXE.KeyBindings.Menu",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FRixeKeyResetTest::RunTest(const FString&)
+{
+	using namespace RixeKeyBindingsTests;
+	UEnhancedInputUserSettings* Settings = DefaultKeys();
+	UClass* MenuClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeMenu.WBP_RixeMenu_C"));
+	UClass* RowClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeKeyRow.WBP_RixeKeyRow_C"));
+	if (!TestNotNull(TEXT("the key contexts of the game register"), Settings) || !TestNotNull(TEXT("the pause menu loads"), MenuClass)
+		|| !TestNotNull(TEXT("the key row loads"), RowClass))
+	{
+		return false;
+	}
+	UGameInstance* Game = NewObject<UGameInstance>(GEngine);
+	UUserWidget* Menu = CreateWidget<UUserWidget>(Game, MenuClass);
+	NewObject<URixeMenuButtonsSubsystem>(Game)->AddToMenu(Menu);
+	UPanelWidget* List = Cast<UPanelWidget>(Menu->WidgetTree->FindWidget(TEXT("KeyList")));
+	const UTextBlock* Note = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("RixeKeyConflicts")));
+	const FNameProperty* Mapping = FindFProperty<FNameProperty>(RowClass, TEXT("MappingName"));
+	if (!TestNotNull(TEXT("the menu still has its key list"), List) || !TestNotNull(TEXT("the menu has the warning"), Note)
+		|| !TestNotNull(TEXT("the rows still name their key"), Mapping))
+	{
+		return false;
+	}
+
+	// One row for every action of the game, as the menu makes them in a running game.
+	TMap<FName, UUserWidget*> Rows;
+	for (const auto& [Action, Keys] : Settings->GetActiveKeyProfile()->GetPlayerMappingRows())
+	{
+		UUserWidget* Row = CreateWidget<UUserWidget>(Game, RowClass);
+		Mapping->SetPropertyValue_InContainer(Row, Action);
+		Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Lbl")))->SetText(FText::FromName(Action));
+		List->AddChild(Row);
+		Rows.Add(Action, Row);
+	}
+	const FName Jump(TEXT("Jump")), Reload(TEXT("Reload"));
+	if (!TestTrue(TEXT("the actions used below exist"), Rows.Contains(Jump) && Rows.Contains(Reload))) return false;
+	const auto Button = [&Rows](FName Action) { return Cast<URixeKeyResetButton>(Rows[Action]->WidgetTree->FindWidget(TEXT("RixeKeyReset"))); };
+	const auto Colour = [&Rows](FName Action) { return Cast<UTextBlock>(Rows[Action]->GetWidgetFromName(TEXT("Lbl")))->GetColorAndOpacity(); };
+	const FSlateColor Normal = Colour(Jump);
+
+	RixeKeyBindings::Refresh(*Menu, *Settings);
+	TestEqual(TEXT("the keys the game ships do not clash"), Note->GetText().ToString(), FString());
+	for (const auto& [Action, Row] : Rows)
+	{
+		const URixeKeyResetButton* Reset = Button(Action);
+		TestTrue(Action.ToString() + TEXT(": nothing to reset"), Reset && Reset->GetVisibility() == ESlateVisibility::Hidden);
+	}
+	const UHorizontalBox* Line = Cast<UHorizontalBox>(Rows[Jump]->GetWidgetFromName(TEXT("Lbl"))->GetParent());
+	TestTrue(TEXT("name, button, then the two boxes"), Line && Line->GetChildrenCount() == 4 && Line->GetChildIndex(Button(Jump)) == 1);
+
+	TestTrue(TEXT("Reload takes the key of Jump"), Choose(*Settings, Reload, EKeys::SpaceBar));
+	RixeKeyBindings::Refresh(*Menu, *Settings);
+	TestTrue(TEXT("both are named"), Note->GetText().ToString().Contains(TEXT("Jump")) && Note->GetText().ToString().Contains(TEXT("Reload")));
+	TestTrue(TEXT("the warning shows"), Note->GetVisibility() != ESlateVisibility::Collapsed);
+	TestTrue(TEXT("both names change colour"), Colour(Jump) == FSlateColor(RixeKeyBindings::Warning) && Colour(Reload) == Colour(Jump));
+	TestTrue(TEXT("only the changed one can be reset"), Button(Reload)->GetVisibility() == ESlateVisibility::Visible
+		&& Button(Jump)->GetVisibility() == ESlateVisibility::Hidden);
+
+	TestTrue(TEXT("Jump is changed too"), Choose(*Settings, Jump, EKeys::P));
+	TestTrue(TEXT("Reload gets its default back"), RixeKeyBindings::ResetAction(*Settings, Reload));
+	RixeKeyBindings::Refresh(*Menu, *Settings);
+	TestTrue(TEXT("no warning any more"), Note->GetText().IsEmpty() && Note->GetVisibility() == ESlateVisibility::Collapsed);
+	TestTrue(TEXT("the names are as before"), Colour(Jump) == Normal && Colour(Reload) == Normal);
+	TestTrue(TEXT("the other change is kept"), Button(Reload)->GetVisibility() == ESlateVisibility::Hidden
+		&& Button(Jump)->GetVisibility() == ESlateVisibility::Visible);
+	TestFalse(TEXT("an unknown action is refused"), RixeKeyBindings::ResetAction(*Settings, TEXT("NoSuchAction")));
+
+	UWidgetSwitcher* Pages = Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages")));
+	UWidget* KeyPage = Menu->WidgetTree->FindWidget(TEXT("PageKeys"));
+	if (!TestTrue(TEXT("the menu still has its pages"), Pages && KeyPage)) return false;
+	Pages->SetActiveWidget(KeyPage);
+	TestTrue(TEXT("the keys tab is seen"), RixeKeyBindings::IsShown(*Menu));
+	Pages->SetActiveWidgetIndex(Pages->GetChildIndex(KeyPage) == 0 ? 1 : 0);
+	TestFalse(TEXT("another tab is not"), RixeKeyBindings::IsShown(*Menu));
+	return true;
+}
+
+#endif

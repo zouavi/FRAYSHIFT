@@ -26,6 +26,7 @@
 #include "RixeCrosshair.h"
 #include "RixeFieldOfView.h"
 #include "RixeGraphicsPresets.h"
+#include "RixeKeyBindings.h"
 #include "RixeLoadingScreenSubsystem.h"
 #include "Engine/LocalPlayer.h"
 
@@ -36,6 +37,7 @@
 #include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/ScrollBox.h"
 #include "Components/Slider.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -217,6 +219,11 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 				LobbyTicks = 0;
 				UpdateLobby();
 				ShowSprintMode();	// erased or restored data changes it from outside this menu
+			}
+			// The keys tab fills its rows and saves a new key in Blueprint: the notes about them follow what is on screen.
+			if (UUserWidget* Menu = LobbyMenu.Get(); Menu && Menu->IsInViewport() && Menu->IsVisible() && RixeKeyBindings::IsShown(*Menu))
+			{
+				if (const UEnhancedInputUserSettings* Keys = RixeKeyBindings::SettingsOf(*Menu)) RixeKeyBindings::Refresh(*Menu, *Keys);
 			}
 			return true;
 		}),0.1f);
@@ -455,6 +462,25 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	if (UButton* ResetKeys = Cast<UButton>(Tree.FindWidget(TEXT("BtnResetKeys"))))
 	{
 		ResetKeys->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::HideTalkKey);
+	}
+	// Keys used by several actions (spec 32.2), told between the list and the button that resets them all.
+	auto* KeyPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageKeys")));
+	const auto* KeyScroll = Cast<UScrollBox>(Tree.FindWidget(TEXT("KeyScroll")));
+	if (KeyPage && KeyScroll && KeyScroll->GetParent() == KeyPage)
+	{
+		auto* Shared = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RixeKeyConflicts"));
+		FSlateFontInfo Font = JoinText->GetFont();
+		Font.Size = 13;
+		Shared->SetFont(Font);
+		Shared->SetColorAndOpacity(RixeKeyBindings::Warning);
+		Shared->SetAutoWrapText(true);
+		Shared->SetVisibility(ESlateVisibility::Collapsed);
+		RixeMenuButtons::InsertUnder(KeyPage, *KeyScroll, Shared);
+		if (auto* Place = Cast<UVerticalBoxSlot>(Shared->Slot))
+		{
+			Place->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+			Place->SetPadding(FMargin(0.f, 6.f));
+		}
 	}
 	// Keep the Blueprint’s row references and keep the heading on its own line.
 	auto* Arsenal = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageArsenal")));
