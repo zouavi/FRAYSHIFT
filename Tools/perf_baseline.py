@@ -246,10 +246,11 @@ def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool,
         # Same non-Shipping override as match_rules_test.py. The log must still
         # confirm that the limit took effect and the match never restarted.
         host_options.append("-ini:Engine:[ConsoleVariables]:rixe.match.ScoreLimit=1000")
-    # The game ends the capture itself, completes the CSV, then exits. Closing its window
-    # during a capture instead can cut the last lines and crash the CSV thread.
+    # The game ends the capture itself, completes the CSV, then exits. Closing its window during a
+    # capture instead can cut the last lines. ForceExit ends the process as soon as the CSV is
+    # complete: in a normal exit after a capture, the engine's CSV thread crashes (code 777003).
     duration = warmup + seconds + (LOAD_ALLOWANCE if client else 0)
-    cmds += f", rixe.test.after {duration} csvprofile stop"
+    cmds += f", csv.ForceExit 1, rixe.test.after {duration} csvprofile stop"
     log_name = f"perf_{map_name}_team{team}"
     host_log = f"{log_name}{'_net' if client else ''}.log"
     proc = subprocess.Popen([str(exe), "fps", f"{MAPS[map_name]}?listen", f"-port={port}", "-windowed", f"-ResX={w}", f"-ResY={h}",

@@ -59,7 +59,7 @@ class ComparisonTest(unittest.TestCase):
         self.assertIn("rixe.gfx.Show" if preset == "balanced" else "rixe.gfx.Preset perf", cmd)
         self.assertIn("rixe.test.report 30", cmd)
         self.assertIn("TeamSize 10", cmd)
-        self.assertTrue(cmd.endswith("rixe.test.after 85 csvprofile stop"))
+        self.assertTrue(cmd.endswith(", csv.ForceExit 1, rixe.test.after 85 csvprofile stop"))
         self.assertIn("-ExitAfterCsvProfiling", argv)
         log = folder / "Saved/Logs" / f"perf_{map_name}_team10.log"
         self.assertIn(f"-log={log.name}", argv)
