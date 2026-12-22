@@ -23,6 +23,7 @@ Example:
   python Tools/perf_baseline.py --build D:/RIXE_Builds/dev-<sha>/Windows --teams 1 5 10
   python Tools/perf_baseline.py --build D:/RIXE_Builds/dev-<sha>/Windows --map depot --teams 10
   python Tools/perf_baseline.py --summarise path/to/capture.csv
+  python Tools/perf_baseline.py --summarise path/to/capture.csv --warmup 25 --seconds 60 --game-thread
 """
 from __future__ import annotations
 
@@ -50,11 +51,13 @@ POPULATION = {
 # Network rates (bytes/s) are only written when `stat net` runs on the host (--exec "stat net"),
 # and only on some frames, so they are averaged over their non-zero samples.
 NET = ("Replication/OutRate", "Replication/InRate", "Replication/ServerReplicateActorTimeMS")
+SCOPES = "Exclusive/GameThread/"  # game-thread time spent in one scope, its child scopes excluded
 LOAD_ALLOWANCE = 40  # seconds of start-up before the capture begins
+CAPTURE_END = "CsvProfiler.ExitAfterCsvProfiling"  # Unreal logs this when it exits by itself, CSV complete
 SPIKE_MS = 50.0  # spike threshold: a frame longer than this is visible as a hitch
 
 
-def read_csv(path: Path) -> dict[str, list[float]]:
+def read_csv(path: Path, scopes: bool = False) -> dict[str, list[float]]:
     """Return per-frame columns of an Unreal CSV profiler capture (metadata rows dropped)."""
     csv.field_size_limit(2**31 - 1)  # the trailing metadata row holds very long fields
     # UE can add counters while capturing. Use the final header, retaining only
@@ -72,7 +75,8 @@ def read_csv(path: Path) -> dict[str, list[float]]:
         if not header:
             raise SystemExit(f"{path}: no FrameTime column")
         indices = {}
-        for name in ("FrameTime", *THREADS, *MEMORY, *POPULATION, *NET):
+        extra = dict.fromkeys(n for n in header if n.startswith(SCOPES)) if scopes else ()
+        for name in ("FrameTime", *THREADS, *MEMORY, *POPULATION, *NET, *extra):
             if name in header:
                 if header.count(name) != 1:
                     raise SystemExit(f"{path}: ambiguous {name} column")
@@ -83,7 +87,13 @@ def read_csv(path: Path) -> dict[str, list[float]]:
         for i, row in enumerate(csv.reader(fh)):
             if i in headers or not row or row[0].strip().lower() == "[metadata]":
                 continue
+            # A complete capture ends with the header again, then this metadata row.
+            if len(headers) > 1 and i == max(headers) + 1 and row[:2] == ["[HasHeaderRowAtEnd]", "1"]:
+                continue
             for name, j in indices.items():
+                if name.startswith(SCOPES) and (j >= len(row) or not row[j].strip()):
+                    cols[name].append(0.0)  # this scope had not run yet
+                    continue
                 try:
                     value = float(row[j])
                 except (IndexError, ValueError):
@@ -99,13 +109,44 @@ def pct(values: list[float], p: float) -> float:
     return s[min(len(s) - 1, max(0, int(round(p / 100 * (len(s) - 1)))))]
 
 
-def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise: bool = False) -> dict:
+def game_thread_breakdown(cols: dict[str, list[float]], start: int) -> dict:
+    """Average cost of every game-thread scope, on all frames and on the slowest 5 %."""
+    times = cols.get("GameThreadTime", [])[start:]
+    if not times or any(not math.isfinite(t) or t <= 0 for t in times):
+        return {"available": False, "reason": "missing or invalid GameThreadTime"}
+    threshold = pct(times, 95)
+    slow = [i for i, ms in enumerate(times) if ms >= threshold]
+    scopes, invalid = {}, []
+    for name, column in cols.items():
+        if not name.startswith(SCOPES):
+            continue
+        v = column[start:]
+        if any(not math.isfinite(x) or x < 0 for x in v):
+            invalid.append(name.removeprefix(SCOPES))
+        elif any(v):
+            scopes[name.removeprefix(SCOPES)] = {
+                "avg_ms": round(statistics.mean(v), 3),
+                "slow_avg_ms": round(statistics.mean(v[i] for i in slow), 3),
+            }
+    if not scopes:
+        return {"available": False, "reason": "no game-thread scope in this capture"}
+    return {
+        "available": True,
+        "slow_frames": len(slow),
+        "threshold_ms": round(threshold, 3),
+        "scopes": dict(sorted(scopes.items(), key=lambda s: -s[1]["slow_avg_ms"])),
+        **({"invalid_scopes": invalid} if invalid else {}),
+    }
+
+
+def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise: bool = False,
+              game_thread: bool = False) -> dict:
     def report(value: float, digits: int) -> float:
         # Keep the original display precision for summaries. Compare raw values
         # against budgets so e.g. 16.704 ms cannot round down to a pass.
         return value if precise else round(value, digits)
 
-    cols = read_csv(path)
+    cols = read_csv(path, scopes=game_thread)
     ft = cols.get("FrameTime", [])
     if not ft:
         raise SystemExit(f"{path}: no FrameTime samples")
@@ -175,6 +216,8 @@ def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise:
             if v:
                 out[name.split("/")[1] + "_avg"] = report(statistics.mean(v), 2)
                 out[name.split("/")[1] + "_max"] = report(max(v), 2)
+    if game_thread:
+        out["game_thread"] = game_thread_breakdown(cols, start)
     return out
 
 
@@ -203,11 +246,17 @@ def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool,
         # Same non-Shipping override as match_rules_test.py. The log must still
         # confirm that the limit took effect and the match never restarted.
         host_options.append("-ini:Engine:[ConsoleVariables]:rixe.match.ScoreLimit=1000")
-    # -csvCaptureFrames is a frame budget; give it far more than needed and stop by time.
+    # The game ends the capture itself, completes the CSV, then exits. Closing its window during a
+    # capture instead can cut the last lines. ForceExit ends the process as soon as the CSV is
+    # complete: in a normal exit after a capture, the engine's CSV thread crashes (code 777003).
+    duration = warmup + seconds + (LOAD_ALLOWANCE if client else 0)
+    cmds += f", csv.ForceExit 1, rixe.test.after {duration} csvprofile stop"
     log_name = f"perf_{map_name}_team{team}"
+    host_log = f"{log_name}{'_net' if client else ''}.log"
     proc = subprocess.Popen([str(exe), "fps", f"{MAPS[map_name]}?listen", f"-port={port}", "-windowed", f"-ResX={w}", f"-ResY={h}",
                              "-WinX=0", "-WinY=0", "-nosound", f"-ExecCmds={cmds}",
-                             "-csvCaptureFrames=1000000", f"-log={log_name}{'_net' if client else ''}.log", *host_options])
+                             "-csvCaptureFrames=1000000", "-ExitAfterCsvProfiling",
+                             f"-log={host_log}", *host_options])
     cli = None
     try:
         if client:
@@ -217,28 +266,26 @@ def run(exe: Path, team: int, seconds: int, warmup: int, res: str, client: bool,
                                     "-WinX=0", "-WinY=0", "-nosound",
                                     f"-log={log_name}_client.log", *client_dirs])
             time.sleep(warmup + seconds)
-        else:
-            time.sleep(warmup + seconds + LOAD_ALLOWANCE)
-        for role, child in (("host", proc), ("client", cli)):
-            if child is not None and (code := child.poll()) is not None:
-                raise SystemExit(f"team {team}: early {role} exit ({code})")
-    finally:
+            # The client must be there for the whole window, so the host cannot end before it.
+            if (code := proc.poll()) is not None:
+                raise SystemExit(f"team {team}: early host exit ({code})")
         try:
-            if cli is not None and cli.poll() is None:
-                cli.kill()
-                cli.wait(timeout=10)
-        finally:
-            # Request a graceful close to flush the CSV. Never score a forced exit.
-            if proc.poll() is None:
-                subprocess.run(["taskkill", "/PID", str(proc.pid)], capture_output=True)
-                try:
-                    code = proc.wait(timeout=60)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait(timeout=10)
-                    raise SystemExit(f"team {team}: forced host exit; CSV may be incomplete")
-                if code:
-                    raise SystemExit(f"team {team}: host exited with code {code} during shutdown")
+            # The duration starts at the first pawn: leave time to load and to exit. Never score a forced exit.
+            code = proc.wait(timeout=duration + 3 * LOAD_ALLOWANCE)
+        except subprocess.TimeoutExpired:
+            raise SystemExit(f"team {team}: forced host exit; CSV may be incomplete") from None
+        if code:
+            raise SystemExit(f"team {team}: host exited with code {code}")
+        if cli is not None and (code := cli.poll()) is not None:
+            raise SystemExit(f"team {team}: early client exit ({code})")
+    finally:
+        for child in (cli, proc):
+            if child is not None and child.poll() is None:
+                child.kill()
+                child.wait(timeout=10)
+    log = saved / "Logs" / host_log
+    if not log.is_file() or CAPTURE_END not in log.read_text(encoding="utf-8", errors="replace"):
+        raise SystemExit(f"team {team}: {log} does not show the end of the capture")
     new = set(csv_dir.glob("*.csv")) - before
     if len(new) != 1:
         raise SystemExit(f"team {team}: expected one new CSV in {csv_dir}, found {len(new)}")
@@ -260,6 +307,8 @@ def main() -> int:
     ap.add_argument("--user-dir", type=Path,
                     help="Folder without spaces for the game's Saved data, so the package is left untouched")
     ap.add_argument("--summarise", type=Path, nargs="+", help="Only summarise existing CSV files")
+    ap.add_argument("--game-thread", action="store_true",
+                    help="Add the cost of every game-thread scope, on all frames and on the slowest 5 %%")
     args = ap.parse_args()
     if args.seconds is not None and args.seconds <= 0:
         ap.error("--seconds must be positive")
@@ -268,7 +317,7 @@ def main() -> int:
 
     if args.summarise:
         for p in args.summarise:
-            print(json.dumps(summarise(p, args.warmup, args.seconds)))
+            print(json.dumps(summarise(p, args.warmup, args.seconds, game_thread=args.game_thread)))
         return 0
     if not args.build:
         ap.error("--build is required unless --summarise is given")
@@ -282,7 +331,7 @@ def main() -> int:
         path = run(exe, team, seconds, args.warmup, args.res, args.client, args.exec, args.port,
                    args.user_dir.resolve() if args.user_dir else None, map_name=args.map)
         result = {"map": args.map, "team_size": team, "client": args.client, "res": args.res,
-                  **summarise(path, args.warmup, seconds)}
+                  **summarise(path, args.warmup, seconds, game_thread=args.game_thread)}
         print(json.dumps(result), flush=True)
         time.sleep(5)
     return 0
