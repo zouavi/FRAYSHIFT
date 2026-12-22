@@ -27,8 +27,9 @@ from match_rules_test import CAP_FPS, MAP, text, wait_for
 LINE = re.compile(r"rixe\.test\.motion: reduced ([01]), speed (\d+), arms ([\d.]+) cm ([\d.]+) deg, "
                   r"camera ([\d.]+) cm, hand in view ([\d.]+) cm")
 STILL = 0.05     # cm and degrees: the arms don't move
-RUNS = [("first", ["tap W 10", "motion 0 3", "motion 1 3"], (3, 4, 8.5)),
-        ("second", ["tap W 5", "motion"], (3, 4))]
+# There and back, never into a wall; the choice changes while the player stands, so the measure holds only the new one.
+RUNS = [("first", ["tap W 3", "motion 0 2", "motion 1 3", "tap S 2.5"], (3, 3.5, 7, 7.5)),
+        ("second", ["tap W 3", "motion"], (3, 3.5))]
 
 
 def lines(log: str) -> list[tuple[float, ...]]:
@@ -54,7 +55,7 @@ def main() -> int:
     for name, commands, times in RUNS:
         log = args.build / "fps" / "Saved" / "Logs" / f"{args.tag}_{name}.log"
         log.unlink(missing_ok=True)
-        wanted = len(commands) - 1
+        wanted = sum(c.startswith("motion") for c in commands)
         game = subprocess.Popen([str(exe), "fps", MAP, "-windowed", "-ResX=960", "-ResY=540", "-WinX=40", "-WinY=40",
                                  CAP_FPS, "-nosound", "-unattended", f"-abslog={log}", f"-UserDir={user}",
                                  "-ExecCmds=" + ",".join(f"rixe.test.after {t:g} rixe.test.{c}" for t, c in zip(times, commands))])
