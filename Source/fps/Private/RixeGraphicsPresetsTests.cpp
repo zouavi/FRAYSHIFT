@@ -4,6 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "RixeCharacter.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeGraphicsPanel.h"
 #include "Framework/Application/SlateApplication.h"
@@ -176,6 +177,59 @@ bool FRixeGraphicsDamagedFileTest::RunTest(const FString& Parameters)
 	IFileManager::Get().MakeDirectory(*Path, true);
 	TestFalse(TEXT("failed write reported"), L.Save(Path));
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSprintToggleSavedTest, "RIXE.GraphicsPresets.SprintToggle", GfxTestFlags)
+bool FRixeSprintToggleSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S;
+	TestFalse(TEXT("held key at first start"), S.bSprintToggle);
+	S.bSprintToggle = true;
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("a preset leaves it alone"), S.bSprintToggle);
+	FString Json = S.ToJson();
+	FRixeGraphicsState L;
+	TestTrue(TEXT("read back"), L.FromJson(Json) && L.bSprintToggle);
+	TestEqual(TEXT("the test removes the option"), Json.ReplaceInline(TEXT("\"SprintToggle\""), TEXT("\"Other\"")), 1);
+	TestTrue(TEXT("a file from an older version"), L.FromJson(Json) && !L.bSprintToggle);
+	L.bSprintToggle = true;
+	L.ResetToDefault();
+	TestFalse(TEXT("local data reset"), L.bSprintToggle);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeReducedMotionSavedTest, "RIXE.GraphicsPresets.ReducedMotion", GfxTestFlags)
+bool FRixeReducedMotionSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S;
+	TestFalse(TEXT("normal at first start"), S.bReducedMotion);
+	S.bReducedMotion = true;
+	S.SelectPreset(ERixeGraphicsPreset::UltraPerformance);
+	TestTrue(TEXT("a preset leaves it alone"), S.bReducedMotion);
+	FString Json = S.ToJson();
+	FRixeGraphicsState L;
+	TestTrue(TEXT("read back"), L.FromJson(Json) && L.bReducedMotion);
+	TestEqual(TEXT("the test removes the option"), Json.ReplaceInline(TEXT("\"ReducedMotion\""), TEXT("\"Other\"")), 1);
+	TestTrue(TEXT("a file from an older version"), L.FromJson(Json) && !L.bReducedMotion);
+	L.bReducedMotion = true;
+	L.ResetToDefault();
+	TestFalse(TEXT("local data reset"), L.bReducedMotion);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeViewMotionTest, "RIXE.Movement.ViewMotion", GfxTestFlags)
+bool FRixeViewMotionTest::RunTest(const FString&)
+{
+	const FRixeViewMotion Walk = FRixeViewMotion::At(0.f, 0.f, 1.f, 1.f, false);
+	TestTrue(TEXT("walking moves the weapon"), Walk.Offset.Equals(FVector(0.f, 0.65f, 0.4f), 0.001f)
+		&& Walk.Rotation.Equals(FRotator(0.f, 0.55f, 0.f), 0.001f));
+	const FRixeViewMotion Still = FRixeViewMotion::At(0.f, 0.f, 1.f, 1.f, true);
+	TestTrue(TEXT("not when reduced"), Still.Offset.IsNearlyZero() && Still.Rotation.IsNearlyZero());
+	const FRixeViewMotion Reload = FRixeViewMotion::At(0.f, 1.f, 0.f, 0.f, false);
+	const FRixeViewMotion Less = FRixeViewMotion::At(0.f, 1.f, 0.f, 0.f, true);
+	TestTrue(TEXT("a reload still shows, smaller"), Less.Offset.Equals(Reload.Offset * FRixeViewMotion::ReducedShare, 0.001f)
+		&& Less.Rotation.Equals(Reload.Rotation * FRixeViewMotion::ReducedShare, 0.001f) && !Less.Rotation.IsNearlyZero());
 	return true;
 }
 

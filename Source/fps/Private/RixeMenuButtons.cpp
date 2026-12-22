@@ -25,6 +25,8 @@
 #include "RixeTeamColours.h"
 #include "RixeCrosshair.h"
 #include "RixeFieldOfView.h"
+#include "RixeGraphicsPresets.h"
+#include "RixeKeyBindings.h"
 #include "RixeLoadingScreenSubsystem.h"
 #include "Engine/LocalPlayer.h"
 
@@ -35,6 +37,7 @@
 #include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/ScrollBox.h"
 #include "Components/Slider.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -80,6 +83,12 @@ namespace RixeMenuButtons
 		return Index == 0 ? LOCTEXT("TeamMatch", "Match à mort par équipe") : LOCTEXT("GunGame", "Jeu d'armes");
 	}
 
+	/** The words of the aim row above it. */
+	static FText SprintName(int32 Index)
+	{
+		return Index == 0 ? LOCTEXT("SprintHold", "MAINTENIR") : LOCTEXT("SprintToggle", "BASCULER");
+	}
+
 	/** Marks the chosen button of a row. */
 	static void ShowChoice(const TWeakObjectPtr<UButton>& Button, const FText& Name, bool bSelected)
 	{
@@ -111,6 +120,24 @@ namespace RixeMenuButtons
 			To->SetSize(Like->GetSize());
 			To->SetHorizontalAlignment(Like->GetHorizontalAlignment());
 			To->SetVerticalAlignment(Like->GetVerticalAlignment());
+		}
+	}
+
+	/** A vertical box cannot insert into a live menu: takes off what follows Above, adds Child, puts the rest back. */
+	static void InsertUnder(UVerticalBox* Box, const UWidget& Above, UWidget* Child)
+	{
+		const int32 At = Box->GetChildIndex(&Above) + 1;
+		TArray<TPair<UWidget*, const UVerticalBoxSlot*>> Below;
+		while (At < Box->GetChildrenCount())
+		{
+			UWidget* Next = Box->GetChildAt(At);
+			Below.Emplace(Next, Cast<UVerticalBoxSlot>(Next->Slot));
+			Box->RemoveChildAt(At);
+		}
+		Append(Box, Child, Cast<UVerticalBoxSlot>(Above.Slot));
+		for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
+		{
+			Append(Box, Entry.Key, Entry.Value);
 		}
 	}
 
@@ -191,6 +218,12 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			{
 				LobbyTicks = 0;
 				UpdateLobby();
+				ShowSprintMode();	// erased or restored data changes it from outside this menu
+			}
+			// The keys tab fills its rows and saves a new key in Blueprint: the notes about them follow what is on screen.
+			if (UUserWidget* Menu = LobbyMenu.Get(); Menu && Menu->IsInViewport() && Menu->IsVisible() && RixeKeyBindings::IsShown(*Menu))
+			{
+				if (const UEnhancedInputUserSettings* Keys = RixeKeyBindings::SettingsOf(*Menu)) RixeKeyBindings::Refresh(*Menu, *Keys);
 			}
 			return true;
 		}),0.1f);
@@ -345,6 +378,7 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		RixeMenuButtons::Append(AudioPage, SoundRow, Cast<UVerticalBoxSlot>(VolumeRow->Slot));
 	}
 	AddFieldOfView(Tree, *JoinButton, *JoinText);
+	AddSprintMode(Tree);
 	// The crosshair (spec 21) and loading-screen (spec 72) screens sit at the end of the Graphics tab.
 	if (UVerticalBox* GraphicsPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageGfx"))))
 	{
@@ -429,6 +463,25 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	{
 		ResetKeys->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::HideTalkKey);
 	}
+	// Keys used by several actions (spec 32.2), told between the list and the button that resets them all.
+	auto* KeyPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageKeys")));
+	const auto* KeyScroll = Cast<UScrollBox>(Tree.FindWidget(TEXT("KeyScroll")));
+	if (KeyPage && KeyScroll && KeyScroll->GetParent() == KeyPage)
+	{
+		auto* Shared = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RixeKeyConflicts"));
+		FSlateFontInfo Font = JoinText->GetFont();
+		Font.Size = 13;
+		Shared->SetFont(Font);
+		Shared->SetColorAndOpacity(RixeKeyBindings::Warning);
+		Shared->SetAutoWrapText(true);
+		Shared->SetVisibility(ESlateVisibility::Collapsed);
+		RixeMenuButtons::InsertUnder(KeyPage, *KeyScroll, Shared);
+		if (auto* Place = Cast<UVerticalBoxSlot>(Shared->Slot))
+		{
+			Place->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+			Place->SetPadding(FMargin(0.f, 6.f));
+		}
+	}
 	// Keep the Blueprint’s row references and keep the heading on its own line.
 	auto* Arsenal = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageArsenal")));
 	auto* Head = Cast<UTextBlock>(Tree.FindWidget(TEXT("TxtArsenal")));
@@ -490,19 +543,64 @@ void URixeMenuButtonsSubsystem::AddFieldOfView(UWidgetTree& Tree, const UButton&
 	Font.Size = FMath::Max(8.f, Font.Size * 0.75f);
 	Note->SetFont(Font);
 	Note->SetAutoWrapText(true);
-	// A vertical box cannot insert into a live menu: take off what follows, add the note, put the rest back.
-	const int32 At = Page->GetChildIndex(Row) + 1;
-	TArray<TPair<UWidget*, const UVerticalBoxSlot*>> Below;
-	while (At < Page->GetChildrenCount())
+	RixeMenuButtons::InsertUnder(Page, *Row, Note);
+}
+
+void URixeMenuButtonsSubsystem::AddSprintMode(UWidgetTree& Tree)
+{
+	UHorizontalBox* AimRow = Cast<UHorizontalBox>(Tree.FindWidget(TEXT("RowAim")));
+	const UTextBlock* AimLabel = Cast<UTextBlock>(Tree.FindWidget(TEXT("RowAim_Lbl")));
+	const UButton* AimHold = Cast<UButton>(Tree.FindWidget(TEXT("BtnAimHold")));
+	const UButton* AimToggle = Cast<UButton>(Tree.FindWidget(TEXT("BtnAimToggle")));
+	const UTextBlock* AimText = AimHold ? Cast<UTextBlock>(AimHold->GetContent()) : nullptr;
+	UVerticalBox* Page = AimRow ? Cast<UVerticalBox>(AimRow->GetParent()) : nullptr;
+	if (!AimLabel || !AimToggle || !AimText || !Page)
 	{
-		UWidget* Child = Page->GetChildAt(At);
-		Below.Emplace(Child, Cast<UVerticalBoxSlot>(Child->Slot));
-		Page->RemoveChildAt(At);
+		return;
 	}
-	RixeMenuButtons::Append(Page, Note, Cast<UVerticalBoxSlot>(Row->Slot));
-	for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
+	UHorizontalBox* Row = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowSprint"));
+	UTextBlock* Label = RixeMenuButtons::MakeText(Tree, LOCTEXT("SprintMode", "Mode de course"), *AimLabel);
+	Label->SetMinDesiredWidth(AimLabel->GetMinDesiredWidth());
+	Row->AddChildToHorizontalBox(Label);
+	RixeMenuButtons::CopySlot(Cast<UHorizontalBoxSlot>(Label->Slot), AimLabel);
+	SprintButtons[0] = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnSprintHold"), RixeMenuButtons::SprintName(0), *AimHold, *AimText);
+	SprintButtons[1] = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnSprintToggle"), RixeMenuButtons::SprintName(1), *AimToggle, *AimText);
+	for (const auto& Button : SprintButtons)
 	{
-		RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
+		// The Blueprint tints the aim button in use, and that tint came with the copy.
+		Button->SetBackgroundColor(FLinearColor::White);
+	}
+	SprintButtons[0]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::HoldToSprint);
+	SprintButtons[1]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::PressToSprint);
+	RixeMenuButtons::InsertUnder(Page, *AimRow, Row);
+	ShowSprintMode();
+}
+
+void URixeMenuButtonsSubsystem::HoldToSprint()
+{
+	if (URixeGraphicsSubsystem* Options = GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>())
+	{
+		Options->SetSprintToggle(false);
+	}
+	ShowSprintMode();
+}
+
+void URixeMenuButtonsSubsystem::PressToSprint()
+{
+	if (URixeGraphicsSubsystem* Options = GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>())
+	{
+		Options->SetSprintToggle(true);
+	}
+	ShowSprintMode();
+}
+
+void URixeMenuButtonsSubsystem::ShowSprintMode()
+{
+	const URixeGraphicsSubsystem* Options = GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>();
+	const int32 Mode = Options && Options->IsSprintToggle() ? 1 : 0;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		RixeMenuButtons::ShowChoice(SprintButtons[i], RixeMenuButtons::SprintName(i), i == Mode);
 	}
 }
 

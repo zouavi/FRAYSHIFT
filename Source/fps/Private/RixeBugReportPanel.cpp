@@ -178,7 +178,7 @@ void SRixeBugReportPanel::Construct(const FArguments& InArgs)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f).HAlign(HAlign_Right)
 		[
-			RixeBugButton(LOCTEXT("Back", "Retour aux amis"), [this]() { OnBack.ExecuteIfBound(); })
+			RixeBugButton(LOCTEXT("Back", "Retour"), [this]() { OnBack.ExecuteIfBound(); })
 		]
 	];
 	Refresh();

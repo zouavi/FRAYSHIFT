@@ -24,6 +24,14 @@
 //                             the camera's field and what the screen really shows (sideways and in height).
 //   rixe.test.display [MODE X Y | keep | revert]  tries a display (MODE: windowed, borderless or fullscreen) like the graphics
 //                             screen, or answers its question; then logs the display, the saved settings and whether it waits.
+//   rixe.test.sprint [0|1]   with 0 or 1, chooses "hold" or "one press" like the menu does and saves it; then logs the choice,
+//                             whether the sprint is held for the player, whether the character sprints, and its speed.
+//   rixe.test.motion [0|1] [S]  with 0 or 1, chooses the normal or the reduced movement of the weapon like the menu does and
+//                             saves it; then logs how far the arms, the camera and the hand moved during S s (default 2).
+//   rixe.test.tap KEY [S]    presses KEY once and lets it go S s later (default 0.1). Input.+key presses it again every frame.
+//   rixe.test.keys [ACTION KEY|default]  opens the menu on its keys tab; with ACTION, chooses KEY in the first box of that
+//                             action, or clicks its "Defaut" button; half a second later logs which actions share a key,
+//                             which ones have the button, and the warning.
 //   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
@@ -48,6 +56,7 @@
 #include "RixeFriendsPanel.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeGunGameDirector.h"
+#include "RixeKeyBindings.h"
 #include "RixeLobby.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeMenuButtons.h"
@@ -55,9 +64,16 @@
 #include "RixeReflect.h"
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
+#include "RixeSprintToggle.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/InputKeySelector.h"
+#include "Components/PanelWidget.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/TextBlock.h"
 #include "Containers/Ticker.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameUserSettings.h"
@@ -79,6 +95,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/Package.h"
+#include "UObject/UObjectIterator.h"
 #include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeTest, Log, All);
@@ -647,6 +664,112 @@ static void Fov(const TArray<FString>& Args, UWorld* World)
 		FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / View.ProjectionMatrix.M[1][1])), Size.X, Size.Y);
 }
 
+static void Sprint(const TArray<FString>& Args, UWorld* World)
+{
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeGraphicsSubsystem* Options = GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const URixeSprintToggleSubsystem* Toggle = GI ? GI->GetSubsystem<URixeSprintToggleSubsystem>() : nullptr;
+	const APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Options || !Toggle || !Pawn)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.sprint: no player"));
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		Options->SetSprintToggle(Args[0] == TEXT("1"));
+	}
+	const FBoolProperty* Sprinting = RixeReflect::Find<FBoolProperty>(Pawn, TEXT("RixeSprinting"));
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.sprint: one press %d, held for the player %d, sprinting %d, speed %.0f"),
+		Options->IsSprintToggle(), Toggle->IsHolding(), Sprinting && Sprinting->GetPropertyValue_InContainer(Pawn), Pawn->GetVelocity().Size2D());
+}
+
+static void Motion(const TArray<FString>& Args, UWorld* World)
+{
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeGraphicsSubsystem* Options = GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const FObjectPropertyBase* Field = Pawn ? RixeReflect::Find<FObjectPropertyBase>(Pawn, TEXT("FirstPersonMesh")) : nullptr;
+	const USkeletalMeshComponent* Arms = Field ? Cast<USkeletalMeshComponent>(Field->GetObjectPropertyValue_InContainer(Pawn)) : nullptr;
+	const UCameraComponent* Camera = nullptr;
+	if (Arms)
+	{
+		for (const UCameraComponent* Found : TInlineComponentArray<UCameraComponent*>(Pawn))
+		{
+			Camera = !Camera && Found->IsAttachedTo(Arms) ? Found : Camera;
+		}
+	}
+	if (!Options || !Camera)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.motion: no player"));
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		Options->SetMotionReduced(Args[0] == TEXT("1"));
+	}
+	const double End = FPlatformTime::Seconds() + (Args.Num() > 1 ? FMath::Clamp(FCString::Atod(*Args[1]), 0.1, 60.0) : 2.0);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakPawn = TWeakObjectPtr<const APawn>(Pawn),
+		WeakArms = TWeakObjectPtr<const USkeletalMeshComponent>(Arms), WeakCamera = TWeakObjectPtr<const UCameraComponent>(Camera),
+		WeakOptions = TWeakObjectPtr<const URixeGraphicsSubsystem>(Options), End, Speed = 0.0, ArmsAt = FBox(ForceInit),
+		ArmsTurn = FBox(ForceInit), CameraAt = FBox(ForceInit), HandAt = FBox(ForceInit)](float) mutable
+	{
+		const APawn* Player = WeakPawn.Get();
+		const USkeletalMeshComponent* Mesh = WeakArms.Get();
+		const UCameraComponent* View = WeakCamera.Get();
+		if (!Player || !Mesh || !View || !WeakOptions.IsValid())
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.motion: the player left"));
+			return false;
+		}
+		Speed = FMath::Max(Speed, Player->GetVelocity().Size2D());
+		const FTransform Actor = Player->GetActorTransform();
+		const FRotator Turn = Mesh->GetRelativeRotation().GetNormalized();
+		ArmsAt += Mesh->GetRelativeLocation();
+		ArmsTurn += FVector(Turn.Pitch, Turn.Yaw, Turn.Roll);
+		CameraAt += Actor.InverseTransformPosition(View->GetComponentLocation());
+		HandAt += View->GetComponentTransform().InverseTransformPosition(Mesh->GetSocketLocation(TEXT("hand_r")));
+		if (FPlatformTime::Seconds() < End)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.motion: reduced %d, speed %.0f, arms %.2f cm %.2f deg, camera %.2f cm, hand in view %.2f cm"),
+			WeakOptions->IsMotionReduced(), Speed, ArmsAt.GetSize().Size(), ArmsTurn.GetSize().Size(), CameraAt.GetSize().Size(), HandAt.GetSize().Size());
+		return false;
+	}));
+}
+
+static void SendKey(APlayerController* PC, const FKey& Key, EInputEvent Event)
+{
+	if (PC)
+	{
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, Event, Event == IE_Released ? 0.f : 1.f));
+	}
+}
+
+static void Tap(const TArray<FString>& Args, UWorld* World)
+{
+	const FKey Key(Args.Num() > 0 ? *Args[0] : TEXT(""));
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	if (!GI || !Key.IsValid())
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.tap KEY [SECONDS]"));
+		return;
+	}
+	SendKey(GI->GetFirstLocalPlayerController(), Key, IE_Pressed);
+	TWeakObjectPtr<UGameInstance> WeakGI = GI;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Key](float)
+	{
+		if (UGameInstance* Game = WeakGI.Get())
+		{
+			SendKey(Game->GetFirstLocalPlayerController(), Key, IE_Released);
+		}
+		return false;
+	}), Args.Num() > 1 ? FMath::Max(0.05f, FCString::Atof(*Args[1])) : 0.1f);
+}
+
 static void DisplayAttempt(const TArray<FString>& Args, UWorld* World)
 {
 	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
@@ -684,6 +807,18 @@ static FAutoConsoleCommandWithWorldAndArgs DisplayCmd(TEXT("rixe.test.display"),
 static FAutoConsoleCommandWithWorldAndArgs FovCmd(TEXT("rixe.test.fov"),
 	TEXT("Test only: optionally set and save the field of view, then log the value and what the screen shows. Args: [DEGREES]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Fov));
+
+static FAutoConsoleCommandWithWorldAndArgs TapCmd(TEXT("rixe.test.tap"),
+	TEXT("rixe.test.tap KEY [SECONDS]: presses a key once and lets it go. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Tap));
+
+static FAutoConsoleCommandWithWorldAndArgs SprintCmd(TEXT("rixe.test.sprint"),
+	TEXT("rixe.test.sprint [0|1]: hold (0) or one press (1) to sprint, then logs what the character does. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Sprint));
+
+static FAutoConsoleCommandWithWorldAndArgs MotionCmd(TEXT("rixe.test.motion"),
+	TEXT("rixe.test.motion [0|1] [SECONDS]: normal (0) or reduced (1) movement of the weapon, then logs how far it moved. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Motion));
 
 static FAutoConsoleCommandWithWorldAndArgs RenameCmd(TEXT("rixe.test.rename"),
 	TEXT("Test only: once in a match, ask N times to be renamed NAME<i>. Args: N NAME"),
@@ -982,6 +1117,120 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 		return true;
 	}), 0.5f);
 }
+
+/** The menu on screen, or null. */
+static UUserWidget* ShownMenu(const UWorld* World)
+{
+	for (TObjectIterator<UUserWidget> It; It; ++It)
+	{
+		if (It->GetWorld() == World && It->IsInViewport() && It->WidgetTree && It->WidgetTree->FindWidget(TEXT("PageKeys")))
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+/** Name of the action (mapping) and row of every line of the keys tab. */
+static TArray<TPair<FString, UUserWidget*>> KeyRows(const UUserWidget& Menu)
+{
+	TArray<TPair<FString, UUserWidget*>> Rows;
+	const UPanelWidget* List = Cast<UPanelWidget>(Menu.WidgetTree->FindWidget(TEXT("KeyList")));
+	for (UWidget* Child : List ? List->GetAllChildren() : TArray<UWidget*>())
+	{
+		UUserWidget* Row = Cast<UUserWidget>(Child);
+		if (const FNameProperty* Name = Row ? FindFProperty<FNameProperty>(Row->GetClass(), TEXT("MappingName")) : nullptr)
+		{
+			Rows.Emplace(Name->GetPropertyValue_InContainer(Row).ToString(), Row);
+		}
+	}
+	return Rows;
+}
+
+static void Keys(const TArray<FString>& Args, UWorld* World)
+{
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	UUserWidget* Menu = ShownMenu(World);
+	UFunction* Open = PC && !Menu ? PC->FindFunction(TEXT("OpenRixeMenu")) : nullptr;
+	if (Open && Open->NumParms == 0)
+	{
+		PC->ProcessEvent(Open, nullptr);
+		Menu = ShownMenu(World);
+	}
+	UButton* Tab = Menu ? Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabKeys"))) : nullptr;
+	if (!Tab)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.keys: no menu"));
+		return;
+	}
+	if (!RixeKeyBindings::IsShown(*Menu))
+	{
+		Tab->OnClicked.Broadcast();
+	}
+	if (Args.Num() > 1)
+	{
+		bool bDone = false;
+		for (const auto& [Action, Row] : KeyRows(*Menu))
+		{
+			if (Action != Args[0])
+			{
+				continue;
+			}
+			if (Args[1] == TEXT("default"))
+			{
+				const UButton* Reset = Cast<UButton>(Row->WidgetTree->FindWidget(TEXT("RixeKeyReset")));
+				bDone = Reset && Reset->GetVisibility() == ESlateVisibility::Visible;
+				if (bDone)
+				{
+					Reset->OnClicked.Broadcast();
+				}
+			}
+			else if (UInputKeySelector* Box = Cast<UInputKeySelector>(Row->GetWidgetFromName(TEXT("Key1"))))
+			{
+				Box->OnKeySelected.Broadcast(FInputChord(FKey(*Args[1])));
+				bDone = true;
+			}
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: %s %s %s"), *Args[0], *Args[1], bDone ? TEXT("done") : TEXT("not done"));
+	}
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakMenu = TWeakObjectPtr<UUserWidget>(Menu), Named = Args.Num() > 1 ? Args[0] : FString()](float)
+	{
+		const UUserWidget* Shown = WeakMenu.Get();
+		if (!Shown)
+		{
+			return false;
+		}
+		TArray<FString> Shared, Changed;
+		FString InBox;
+		for (const auto& [Action, Row] : KeyRows(*Shown))
+		{
+			const UTextBlock* Name = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Lbl")));
+			const UWidget* Reset = Row->WidgetTree->FindWidget(TEXT("RixeKeyReset"));
+			if (Name && Name->GetColorAndOpacity() == FSlateColor(RixeKeyBindings::Warning))
+			{
+				Shared.Add(Action);
+			}
+			if (Reset && Reset->GetVisibility() == ESlateVisibility::Visible)
+			{
+				Changed.Add(Action);
+			}
+			const UInputKeySelector* Box = Action == Named ? Cast<UInputKeySelector>(Row->GetWidgetFromName(TEXT("Key1"))) : nullptr;
+			if (Box)
+			{
+				InBox = Box->GetSelectedKey().Key.ToString();
+			}
+		}
+		const UTextBlock* Note = Cast<UTextBlock>(Shown->WidgetTree->FindWidget(TEXT("RixeKeyConflicts")));
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: shown %d, shared [%s], changed [%s], box [%s], note [%s]"), RixeKeyBindings::IsShown(*Shown),
+			*FString::Join(Shared, TEXT(" ")), *FString::Join(Changed, TEXT(" ")), *InBox,
+			Note && Note->IsVisible() ? *Note->GetText().ToString().Replace(TEXT("\n"), TEXT(" | ")) : TEXT(""));
+		return false;
+	}), 0.5f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs KeysCmd(TEXT("rixe.test.keys"),
+	TEXT("rixe.test.keys [ACTION KEY|default]: opens the keys tab, chooses a key or resets one action, then logs the warnings. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Keys));
 
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
 	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),

@@ -125,7 +125,7 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
 		[
-			RixeSaveButton(LOCTEXT("Back", "Retour aux amis"), [this]() { bEraseArmed = false; OnBack.ExecuteIfBound(); })
+			RixeSaveButton(LOCTEXT("Back", "Retour"), [this]() { bEraseArmed = false; OnBack.ExecuteIfBound(); })
 		]
 	];
 	Refresh();

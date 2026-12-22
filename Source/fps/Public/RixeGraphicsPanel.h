@@ -82,6 +82,9 @@ private:
 	void BuildInterfaceSize(const TSharedRef<SVerticalBox>& Box);
 	int32 InterfaceSize() const;
 	void SetInterfaceSize(int32 Percent);
+	void BuildMotion(const TSharedRef<SVerticalBox>& Box);
+	bool IsMotionReduced() const;
+	void SetMotionReduced(bool bReduced);
 	/** The display picked in the row: what the screen shows until the player picks another one. */
 	FRixeDisplayMode PickedDisplay() const;
 	void PickWindow(EWindowMode::Type Window);
@@ -101,6 +104,7 @@ private:
 	FString OpenedName;
 	FRixeGraphicsValues OpenedChoice;
 	int32 OpenedInterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
+	bool bOpenedMotionReduced = false;
 
 	TOptional<FRixeDisplayMode> DisplayPick;
 	bool bShowAll = false;

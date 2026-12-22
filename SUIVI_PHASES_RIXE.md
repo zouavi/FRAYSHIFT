@@ -1142,7 +1142,7 @@ The first attempts failed because of the test helper, not the game: bots scored 
 **Not done:**
 - The 4.0 s delay for objective modes, because no objective mode exists yet.
 - Choosing spawn points by distance and line of sight to enemies. The spawn point is still a random team start.
-- Death cam.
+- Death cam. (22 December 2026: it exists, a view from above after a death, seen in the packaged build `7510e74a`.)
 - Per-player kill credit and K/D (phase 5 statistics).
 - A real disconnect over the network. `OnLogout` was exercised by calling the function directly.
 - Packaged-build and separate-machine tests.
@@ -3486,7 +3486,7 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 - Code `39c9706` (the same C++ as this change, on the rejoin and loading changes of sections 191 and 192, plus the Gun Game test change that follows): `fpsEditor` and `fps` builds succeeded; RIXE automation tests 81/81; `CompileAllBlueprints` 0 errors, 0 warnings.
 - `Tools/fov_test.py` **PASSED** on a private packaged Development build of the later stack `9394c8e`: a new player starts at 70, 120 is kept after a restart, 200 becomes 120 and 10 becomes 70, aiming narrows the view and gives it back, 21:9 and 4:3 windows keep the same height.
 
-**Limits:** 70 as the lowest value is an assumption: the owner decision fixes the default (70) and the highest value (120). The weaker head bob asked by section 75.3 is not done.
+**Limits:** 70 as the lowest value is an assumption: the owner decision fixes the default (70) and the highest value (120). The weaker head bob asked by section 75.3 is not done. (Done later, section 208.)
 
 **Not verified:** the slider, the button and the line moved by hand on a real screen; the performance at 120 degrees; how it feels.
 
@@ -3643,3 +3643,52 @@ Spec 69.1 wants the bug report within reach after a match. Players of a private 
 - Packaged build `3a2d4e9f`, lobby host with `rixe.test.lobbybug` (new test command): the button is in the lobby and the bug report page opens over it (screenshots looked at, before the button moved from the left column to the top bar).
 
 **Limits:** a text that is being written is lost when the connection to the host is lost. The new place of the button and the "ready" taken off were not looked at in a packaged game. The button that closes the page still reads "Retour aux amis".
+
+## 206. Phase 4 — Sprint on one press (spec 22.3) (22 December 2026)
+
+Spec 22.3 asks for a sprint that can be held or switched with one press. Only the held key existed.
+
+**Change (C++, `URixeSprintToggleSubsystem`, `URixeGraphicsSubsystem`, `RixeMenuButtons`):**
+- The Controls tab ("Commandes") has a "Mode de course" row: "Maintenir" (hold the key, default, as before) or "Basculer" (one press). The choice is saved on the PC and follows erased or restored data.
+- With one press, the sprint goes on until a second press, 0.4 s without a direction, aiming, firing or a reload. A new life or an open menu starts without it. It follows the keys chosen for the sprint. The Blueprint and the server rules of the sprint are unchanged: the option only holds the key for the player.
+- Test commands: `rixe.test.sprint` and `rixe.test.tap`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Commit `7510e74a`: editor build and game build succeeded, 96 automation tests out of 96, `CompileAllBlueprints` with 0 errors and 0 warnings.
+- Packaged build `7510e74a`, `Tools/sprint_test.py` passed: held by default, on and off with one press, stopped by a stop, the choice kept in the next run, speed 570 then 633 with the sprint on.
+- Reviews found defects in the first version (keys changed by the player, a new life), corrected before this commit.
+
+**Limits:** the "Mode de course" row was not looked at on a screen. Not tried with a real mouse and keyboard.
+
+## 207. Phase 4 — Keys that do several things, default keys of one action (spec 32.2) (22 December 2026)
+
+The keys tab let two actions share a key without a word, and only offered to reset every key at once.
+
+**Change (C++, `RixeKeyBindings`, `RixeMenuButtons`):**
+- A warning names each key that does several things and its actions, whose names change colour. The fixed keys of the game (M, Escape, Tab, F11) count too. A shared key stays allowed.
+- An action whose keys were changed has a "Défaut" button, which gives back its shipped keys and leaves the others alone.
+- The pages opened from the menu read "Retour" instead of "Retour aux amis", because they also open from the lobby and the pause menu.
+- Test command: `rixe.test.keys`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Commit `7510e74a`: editor build and game build succeeded, 96 automation tests out of 96, `CompileAllBlueprints` with 0 errors and 0 warnings.
+- Packaged build `7510e74a`, `Tools/keys_test.py` passed: shared keys named, the fixed key Tab named, one action back to its shipped keys while the others stay changed, the changes kept in the next run.
+- Looked at in 1280x720 (100 %) and 960x540 (120 %): the warning, the changed key and its "Défaut" button are visible.
+
+**Limits:** no ready-made key sets.
+
+## 208. Phase 4 — Less movement of the weapon on the screen (spec 75.3) (22 December 2026)
+
+Spec 75.3 asks for a weaker head bob for players who feel sick. The camera never bobs in this game: only the arms and the weapon move.
+
+**Change (C++, `FRixeViewMotion`, `ARixeCharacter::AnimateView`, `SRixeGraphicsPanel`):**
+- The graphics screen offers "Mouvement de l'arme à l'écran": Normal (default) or Réduit. Reduced removes the movement of the walk and keeps 30 % of the draw and reload movements. Every preset keeps the choice.
+- The view, the aim and the shots are the same with both choices.
+- Test command: `rixe.test.motion`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Commit `7510e74a`: editor build and game build succeeded, 96 automation tests out of 96, `CompileAllBlueprints` with 0 errors and 0 warnings.
+- Packaged build `7510e74a`, `Tools/motion_test.py` passed, walking at 570: Normal moves the arms by 1.00 cm and 0.84 degrees and the hand by 4.42 cm in the view; Reduced moves both by 0.00 cm. The camera moves by 0.00 cm with both. The choice is kept in the next run.
+- Looked at in 1280x720 (100 %) and 960x540 (120 %, after scrolling): the row is readable.
+
+**Limits:** the 30 % kept for the draw and the reload is a provisional value.

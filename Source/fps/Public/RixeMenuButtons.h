@@ -94,6 +94,15 @@ private:
 	void ResetFieldOfView();
 	TWeakObjectPtr<class USlider> FieldOfViewSlider;
 
+	/** Sprint row of the settings (spec 22.3), under the aim row it looks like: hold the key, or press it once. */
+	void AddSprintMode(class UWidgetTree& Tree);
+	UFUNCTION()
+	void HoldToSprint();
+	UFUNCTION()
+	void PressToSprint();
+	void ShowSprintMode();
+	TWeakObjectPtr<class UButton> SprintButtons[2];
+
 	UFUNCTION()
 	void OpenCrosshair();
 
