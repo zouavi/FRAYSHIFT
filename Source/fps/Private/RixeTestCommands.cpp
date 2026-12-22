@@ -20,6 +20,8 @@
 //                             "rixe.test.after 2 Input.+key RightMouseButton 1" to hold the aim button.
 //   rixe.test.whenretry COMMAND  player: after a lost match, runs a console command once, while a new connection is
 //                             being tried, for example "rixe.test.whenretry open MAP?listen".
+//   rixe.test.fov [DEGREES]  with DEGREES, sets the player's field of view like the menu does and saves it; then logs the value,
+//                             the camera's field and what the screen really shows (sideways and in height).
 //   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
@@ -37,6 +39,7 @@
 #if !UE_BUILD_SHIPPING
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeCareerStats.h"
+#include "RixeFieldOfView.h"
 #include "RixeFriendsPanel.h"
 #include "RixeGunGameDirector.h"
 #include "RixeLobby.h"
@@ -53,6 +56,8 @@
 #include "EngineUtils.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/NetDriver.h"
 #include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
@@ -62,6 +67,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "SceneView.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/Package.h"
@@ -551,6 +557,49 @@ static void Rename(const TArray<FString>& Args, UWorld* World)
 		return Sent >= Count;
 	});
 }
+
+static void Fov(const TArray<FString>& Args, UWorld* World)
+{
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	if (!GI)
+	{
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		// The same steps as the menu: the value of the game instance, then its own save function.
+		UFunction* Save = GI->FindFunction(TEXT("SaveSettings"));
+		const bool bSet = Args[0].IsNumeric() && RixeFieldOfView::Write(*GI, FCString::Atod(*Args[0]));
+		if (bSet && Save && Save->ParmsSize == 0)
+		{
+			GI->ProcessEvent(Save, nullptr);
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.fov: %s asked and saved"), *Args[0]);
+		}
+		else
+		{
+			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.fov: %s not saved"), *Args[0]);
+		}
+	}
+	double Value = 0.0;
+	RixeFieldOfView::Read(*GI, Value);
+	const APlayerController* PC = GI->GetFirstLocalPlayerController();
+	const ULocalPlayer* Player = PC ? PC->GetLocalPlayer() : nullptr;
+	FSceneViewProjectionData View;
+	if (!Player || !Player->ViewportClient || !Player->ViewportClient->Viewport || !PC->PlayerCameraManager
+		|| !Player->GetProjectionData(Player->ViewportClient->Viewport, View))
+	{
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.fov: value %.2f, no view"), Value);
+		return;
+	}
+	const FIntPoint Size = View.GetConstrainedViewRect().Size();
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.fov: value %.2f, camera %.2f, sideways %.2f, height %.2f, screen %dx%d"), Value,
+		PC->PlayerCameraManager->GetFOVAngle(), FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / View.ProjectionMatrix.M[0][0])),
+		FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / View.ProjectionMatrix.M[1][1])), Size.X, Size.Y);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs FovCmd(TEXT("rixe.test.fov"),
+	TEXT("Test only: optionally set and save the field of view, then log the value and what the screen shows. Args: [DEGREES]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Fov));
 
 static FAutoConsoleCommandWithWorldAndArgs RenameCmd(TEXT("rixe.test.rename"),
 	TEXT("Test only: once in a match, ask N times to be renamed NAME<i>. Args: N NAME"),
