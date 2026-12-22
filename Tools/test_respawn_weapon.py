@@ -10,6 +10,11 @@ def hands(pawn, name="Victim1", local=1, alive=1, weapon="BP_Rifle_C", owned=1, 
 
 
 class RespawnWeapon(unittest.TestCase):
+    def test_verdict_needs_the_race(self):
+        self.assertEqual(runner.verdict(True, 2), ("PASSED", 0))
+        self.assertEqual(runner.verdict(True, 0)[1], 3)
+        self.assertEqual(runner.verdict(False, 2), ("FAILED", 1))
+
     def test_weapon_in_every_life(self):
         log = hands(1) * 3 + hands(1, alive=0, weapon="none") + hands(2, weapon="none", owned=0) + hands(2) * 2
         self.assertEqual(runner.empty_hands(log, True), [])

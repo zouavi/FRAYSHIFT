@@ -6,8 +6,8 @@ A headless listen host and one loopback client. On the host, an enemy kills the 
 to the arms and to the body: "On Weapon Activated" sets both, with the ammunition display. The other players that
 the client sees are held to the same rule, except the arms, which only their owner sees.
 
-A weapon can reach the client before its pawn: that is when the hands stayed empty. The number of times it happened
-is printed; it depends on the network, so a run without any proves less.
+A weapon can reach the client before its pawn: that is when the hands stayed empty. It depends on the network, so a run
+where it never happened proves nothing about the fix: the verdict is then INCONCLUSIVE (exit code 3), run it again.
 
 The build must contain the test commands (RunUAT ... -ubtargs="-ProjectDefine:RIXE_TEST_AIM=1"). Never publish it.
 
@@ -55,6 +55,15 @@ def empty_hands(log: str, local: bool) -> list[str]:
 def seen_lives(log: str) -> int:
     """Lives of the client that lasted long enough to be judged."""
     return sum(len(reports) > GRACE for reports in lives(log, True).values())
+
+
+def verdict(ok, early):
+    """The last line and the exit code, from the checks and the number of weapons that arrived before their player."""
+    if not ok:
+        return "FAILED", 1
+    if not early:
+        return "INCONCLUSIVE: no weapon arrived before its player, run it again", 3
+    return "PASSED", 0
 
 
 def main() -> int:
@@ -116,6 +125,7 @@ def main() -> int:
     client = logs[PLAYER]
     joined = client[max(client.find("mode=client"), 0):]
     mine, others = empty_hands(joined, True), empty_hands(joined, False)
+    early = len(EARLY.findall(joined))
     checks = {
         "every_life_seen": seen_lives(joined) >= args.deaths,
         "weapon_in_hand": not mine,
@@ -124,14 +134,14 @@ def main() -> int:
     }
     print(" ".join(f"{k}={v}" for k, v in checks.items()))
     print(f"  {seen_lives(joined)} lives of the client, {len(lives(joined, False))} of the others; "
-          f"weapons that arrived before their player: {len(EARLY.findall(client))}")
+          f"weapons that arrived before their player: {early}")
     for line in (mine + others)[:8]:
         print("  empty: " + line[:200])
     for s in steps:
         print("STEP FAILED: " + s)
-    ok = all(checks.values()) and not steps
-    print("PASSED" if ok else "FAILED", f"(logs: {root})")
-    return 0 if ok else 1
+    word, code = verdict(all(checks.values()) and not steps, early)
+    print(word, f"(logs: {root})")
+    return code
 
 
 if __name__ == "__main__":
