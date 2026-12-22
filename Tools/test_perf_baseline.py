@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
 import sys
 import tempfile
 import unittest
@@ -26,7 +27,11 @@ class MapSelectionTest(unittest.TestCase):
             def launch(argv):
                 self.assertIn(f"{expected_path}?listen", argv)
                 self.assertIn(f"-log=perf_{map_name}_team10.log", argv)
+                self.assertIn("-ExitAfterCsvProfiling", argv)
                 (csv_dir / "capture.csv").write_text("FrameTime\n" + "16\n" * 150, encoding="utf-8")
+                log = build / "fps" / "Saved" / "Logs" / f"perf_{map_name}_team10.log"
+                log.parent.mkdir()
+                log.write_text(perf_baseline.CAPTURE_END, encoding="utf-8")
                 return Mock(pid=1, **{"poll.return_value": None, "wait.return_value": 0})
 
             argv = ["perf_baseline.py", "--build", str(build), "--teams", "10",
@@ -87,6 +92,57 @@ class MeasurementWindowTest(unittest.TestCase):
                 perf_baseline.summarise(csv, 0, 3)
 
 
+class GameThreadTest(unittest.TestCase):
+    def summarise(self, data, *options):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "host.csv"
+            path.write_text(data, encoding="utf-8")
+            argv = ["perf_baseline.py", "--summarise", str(path), "--warmup", "1", "--seconds", "2", *options]
+            output = io.StringIO()
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(output):
+                self.assertEqual(perf_baseline.main(), 0)
+            return json.loads(output.getvalue())
+
+    def test_slow_frames_are_those_of_the_measured_window(self):
+        # Unreal adds columns while it records, then writes the complete header again.
+        data = ("FrameTime,GameThreadTime\n" + "20,100\n" * 100 + "10,6,1,2,70\n" * 188 + "10,18,8,2,0\n" * 12
+                + "FrameTime,GameThreadTime,Exclusive/GameThread/Animation,"
+                  "Exclusive/GameThread/EventWait/EndPhysics,Exclusive/RenderThread/Animation\n"
+                + "[HasHeaderRowAtEnd],1\n")
+        self.assertNotIn("game_thread", self.summarise(data))
+        report = self.summarise(data, "--game-thread")
+        self.assertEqual(report["frames"], 200)
+        self.assertNotIn("missing_samples", report)
+        self.assertEqual(report["game_thread"], {
+            "available": True, "slow_frames": 12, "threshold_ms": 18,  # every frame at the threshold counts
+            "scopes": {"Animation": {"avg_ms": 1.42, "slow_avg_ms": 8},
+                       "EventWait/EndPhysics": {"avg_ms": 2, "slow_avg_ms": 2}}})
+
+    def test_scope_cost_on_the_slowest_frames(self):
+        cols = {"GameThreadTime": [10, 4] * 50, "Exclusive/GameThread/TickActors": [8, 2] * 50,
+                "Exclusive/GameThread/Animation": [1, 3] * 50, "Exclusive/GameThread/Unused": [0] * 100,
+                "Exclusive/GameThread/Broken": [math.nan] + [1] * 99}
+        report = perf_baseline.game_thread_breakdown(cols, 0)
+        self.assertEqual(report["slow_frames"], 50)
+        self.assertEqual(list(report["scopes"].items()), [("TickActors", {"avg_ms": 5, "slow_avg_ms": 8}),
+                                                          ("Animation", {"avg_ms": 2, "slow_avg_ms": 1})])
+        self.assertEqual(report["invalid_scopes"], ["Broken"])
+
+    def test_scope_not_run_yet_costs_nothing(self):
+        data = ("FrameTime,GameThreadTime\n" + "10,6\n" * 250 + "10,6,4\n" * 50
+                + "FrameTime,GameThreadTime,Exclusive/GameThread/UI\n[HasHeaderRowAtEnd],1\n")
+        self.assertEqual(self.summarise(data, "--game-thread")["game_thread"]["scopes"],
+                         {"UI": {"avg_ms": 1, "slow_avg_ms": 1}})
+
+    def test_unavailable_breakdown_says_why(self):
+        for cols in ({}, {"GameThreadTime": [10]}, {"GameThreadTime": [0], "Exclusive/GameThread/UI": [1]},
+                     {"GameThreadTime": [12], "Exclusive/GameThread/UI": [0]}):
+            with self.subTest(cols=cols):
+                report = perf_baseline.game_thread_breakdown(cols, 0)
+                self.assertFalse(report["available"])
+                self.assertTrue(report["reason"])
+
+
 class CaptureTest(unittest.TestCase):
     def summarise(self, data, warmup=0):
         with tempfile.TemporaryDirectory() as root:
@@ -125,6 +181,13 @@ class CaptureTest(unittest.TestCase):
         self.assertEqual(result["pawns_moving_min"], 0)
         self.assertEqual(result["pawns_moving_median"], 20)
         self.assertEqual(result["OutRate_avg"], 100)
+
+    def test_complete_capture_ends_with_its_header_and_one_metadata_row(self):
+        frames = "FrameTime,GPUTime\n" + "16,10\n" * 150
+        end = "FrameTime,GPUTime\n[HasHeaderRowAtEnd],1\n"
+        self.assertEqual(self.summarise(frames + end)["frames"], 150)
+        with self.assertRaises(SystemExit):  # anywhere else it is a damaged timeline
+            self.summarise(frames + "[HasHeaderRowAtEnd],1\n" + "16,10\n" + end)
 
     def test_reject_ambiguous_or_damaged_timeline(self):
         for data in ("", "GPUTime\n16\n", "FrameTime,GPUTime\n16,10\nGPUTime,FrameTime\n", "FrameTime,FrameTime\n" + "16,16\n" * 100,
