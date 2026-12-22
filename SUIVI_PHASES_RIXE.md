@@ -3710,3 +3710,28 @@ Seen on 22 December: on a remote client, after a death, the weapon, the arms and
 - Packaged build `bd788a7c`, `Tools/sprint_test.py`: failed once, then passed 3 times out of 3. In the failed run the player stood still (speed 0) at each of the first five readings, which ends a sprint; why it did not walk is not known. This test has no remote client, so it does not run the changed code.
 
 **Limits:** one PC, local connection. Not checked between two PCs or over the Internet, nor whether builds before `7510e74` had the fault.
+
+## 210. Phase 3 — End-of-match distinctions (22 December 2026)
+
+Spec 6 asks for a few distinctions at the end of a match, with their criteria shown, that do not reward only kills.
+
+**Change (C++, `RixeDistinctions`, `URixeScoreTracker`, `ARixeGameState`, score table):**
+- Under the final table, at most a few lines: best support (assists), cool head (best series of kills without dying), best attack (kills), and team spirit for a team (share of its kills made with help). In Gun Game: cool head, attack and varied opponents only. Each line says why, nobody gets two. During the match, the same table shows the criteria.
+- The server counts them during the match. Kills and assists on the same opponent count only up to a limit (5 and 3), bots never count, and a minimum is needed: without it, no line.
+- The winner of a Gun Game gets none.
+- They are kept by nobody: no XP, no career counter, nothing sent.
+- A player who comes back with the same code keeps the same counts, after a lost connection and after leaving by the menu.
+- In a Gun Game draw nobody has the title, so the tied players can receive a distinction.
+- A new name chosen on the end screen also changes the distinction line.
+- Also corrected: in Gun Game a suicide or a fall no longer gives a kill to the last enemy (`DECISIONS_GUN_GAME`).
+- Leaving just after being hit ends the series of kills without dying, in Gun Game too (nobody earns the elimination there).
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1` on `bf32b8b`: `fpsEditor` and `fps` built, 101/101 `RIXE.*` automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 assets failed to load.
+- Packaged Development build of `bf32b8b` (test define `RIXE_TEST_AIM=1`, private), one host, one or two real clients and bots on this PC, `Tools/match_rules_test.py`: a match ended by the score limit, one by the time limit, a Gun Game won with the last weapon and 90 s Gun Games over several matches. All pass; the host and each client logged the same distinctions as the server gave (`distinctions_agree`).
+- In all of these matches the answer was "none": nobody reached the minimum against at least three real opponents. **A distinction given in a packaged match was not seen**; it is covered by the automation tests only.
+- Same build: weapon in hand after 11 respawns of a client, and the sprint test: pass.
+- A first Gun Game run failed because my command had left the default 2 s match, in which nobody can climb; the same test passed with a real duration.
+- `Tools/net_rejoin_test.py` on this build: 5 of its 6 checks pass, `came_back_same_place` **fails**. The place is kept after a silent drop, but not when the host process itself was frozen: it then reads the farewell of its players late and counts them as having quit. Older packages, made before this change, fail in the same way in some runs, so it does not come from the distinctions. Corrected in a separate pull request.
+
+**Limits:** a guest who restarts the game or uses another code gets a new private seat and cannot be recognised, so its counts and caps start again; the same for a direct connection without a code. Three or more players who agree together can still produce a line. The host runs the server and could cheat. Accepted because a distinction gives nothing. The numbers (5 and 3 per opponent; 6 kills, 4 assists, a series of 4, 10 team kills) are provisional, for the owner to confirm.

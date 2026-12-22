@@ -22,6 +22,10 @@ bool FRixeScoreboardLayoutTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("title clears the end subtitle"), Top - 26.f >= Height * 0.4f);
 			TestTrue(TEXT("last row fits"), Top + PanelHeight <= Height - 16.f);
 		}
+		// Ten rows, how the points are made (22) and the most distinctions a match can give: title, 3 players, 2 equal teams, reminder.
+		const float Full = 336.f + 22.f + FRixeDistinctionRule::EndHeight(7);
+		TestTrue(TEXT("title still clears the end subtitle"), RixeScore::PanelTop(Height, Full, true) - 26.f >= Height * 0.4f);
+		TestTrue(TEXT("the distinctions fit"), RixeScore::PanelTop(Height, Full, true) + Full <= Height - 16.f);
 	}
 	TestEqual(TEXT("live table stays in place"), RixeScore::PanelTop(1080.f, 102.f, false), 216.f);
 	TestEqual(TEXT("short viewport keeps the full table"), RixeScore::PanelTop(600.f, 336.f, true), 248.f);
@@ -49,6 +53,10 @@ bool FRixeScoreboardCreditTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("unknown attacker team, recent enemy"), FRixeKillCredit::Decide(0, -1, false, true) == EOutcome::LastEnemyKill);
 	TestFalse(TEXT("unknown victim team"), FRixeKillCredit::AreEnemies(-1, 0));
 	TestEqual(TEXT("credit window"), FRixeKillCredit::LastEnemyWindow, 5.0);
+	TestTrue(TEXT("fall just after an enemy hit"), FRixeKillCredit::FallGivesKill(false, 5.0));
+	TestFalse(TEXT("fall too long after an enemy hit"), FRixeKillCredit::FallGivesKill(false, 5.1));
+	TestFalse(TEXT("fall without any enemy hit"), FRixeKillCredit::FallGivesKill(false, -1.0));
+	TestFalse(TEXT("fall in Gun Game"), FRixeKillCredit::FallGivesKill(true, 1.0));
 	return true;
 }
 
