@@ -3463,3 +3463,13 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 - RIXE writes neither the address nor the seat to its log, but the engine's own network lines hold the whole login address, code included: raw logs stay private.
 
 **Not verified:** a real cut of the network (the test freezes the client's process); two machines or the Internet.
+
+## 192. Phase 5 — Map changes on a fully loaded PC (22 December 2026)
+
+**Change:** `TaskGraph.TaskPriorities.IoDispatcherAsyncTasks=nnn` in `Config/DefaultEngine.ini`: the engine decompresses a map at normal instead of background priority. Section 187 showed that without it, on this 4-core PC, a map change could stop for ever when other programs used all the processors.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Code `c2a5693` (this setting on top of the return after a lost connection): `fpsEditor` and `fps` builds succeeded; RIXE automation tests 79/79; `CompileAllBlueprints` 0 errors, 0 warnings. Its private packaged build passed `Tools/match_rules_test.py` in a team match and in a Gun Game with two clients, map restarts included.
+- Code `39c9706` (the later stack, same setting): a packaged build started alone reports `TaskGraph.TaskPriorities.IoDispatcherAsyncTasks = "nnn"`, set by the project's configuration.
+
+**Limits:** one PC only.
