@@ -51,11 +51,33 @@ class RejoinVerdicts(unittest.TestCase):
         self.assertFalse(runner.kick_is_final(host, LOST))
         self.assertFalse(runner.kick_is_final("", ""))
 
+    def test_waited_for_answer(self):
+        frozen = LOST + RETURN + LOST + "Rejoin: attempt 1.\n"
+        back = "Rejoin: attempt 2.\nRejoin: back in the match after 2 attempts.\n"
+        self.assertTrue(runner.waited_for_answer(frozen, frozen + back))
+        self.assertFalse(runner.waited_for_answer(frozen, frozen))
+        self.assertFalse(runner.waited_for_answer(LOST + RETURN, LOST + RETURN + back))
+        self.assertFalse(runner.waited_for_answer(LOST + RETURN + LOST, LOST + RETURN + LOST + back))
+        self.assertFalse(runner.waited_for_answer("", back))
+
+    def test_kept_hosting(self):
+        def modes(name, n=10):
+            return f"Report: world=5 mode={name} map=X\n" * n
+        moved = modes("client") + LOST + modes("alone") + "Rejoin: attempt 1.\n" + runner.MOVED + " 1 attempts.\n"
+        self.assertTrue(runner.kept_hosting(moved + modes("host")))
+        self.assertFalse(runner.kept_hosting(moved + modes("host", 3)))
+        self.assertFalse(runner.kept_hosting(moved + modes("host") + modes("alone", 1)))
+        self.assertFalse(runner.kept_hosting(moved + modes("host") + modes("client", 1)))
+        self.assertFalse(runner.kept_hosting(moved + "Rejoin: attempt 2.\n" + modes("host")))
+        self.assertFalse(runner.kept_hosting(modes("host")))
+
     def test_gave_up(self):
         self.assertTrue(runner.gave_up(LOST + RETURN + LOST + END))
         self.assertFalse(runner.gave_up(LOST + RETURN + LOST))
         self.assertFalse(runner.gave_up(LOST + END))
         self.assertFalse(runner.gave_up(LOST + RETURN + END))
+        self.assertTrue(runner.gave_up(LOST + RETURN + LOST + RETURN + LOST + END))
+        self.assertFalse(runner.gave_up(LOST + RETURN + LOST + END + RETURN))
 
 
 if __name__ == "__main__":

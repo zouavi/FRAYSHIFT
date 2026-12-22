@@ -371,9 +371,9 @@ void URixePrivateCodeSubsystem::DeliverPendingNote()
 	const UGameInstance* GI = GetGameInstance();
 	const UWorld* World = GI ? GI->GetWorld() : nullptr;
 	const double Age = FPlatformTime::Seconds() - PendingNoteSince;
-	if (!World || Age > 120.0 || World->GetNetMode() == NM_Client || World->GetNetMode() == NM_ListenServer)
+	if (!World || Age > 120.0 || URixeRejoinSubsystem::ModeOf(World) != NM_Standalone)
 	{
-		if (World && World->GetNetMode() != NM_Standalone)
+		if (World && URixeRejoinSubsystem::ModeOf(World) != NM_Standalone)
 		{
 			UE_LOG(LogRixeCode, Log, TEXT("Network error not shown: back in a match."));
 		}

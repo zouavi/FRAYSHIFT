@@ -7,6 +7,9 @@
 #include "RixeConnectCode.h"
 #include "RixePlayerState.h"
 #include "RixeRejoin.h"
+#include "Engine/Engine.h"
+#include "Engine/PendingNetGame.h"
+#include "Engine/World.h"
 #include "UObject/Package.h"
 
 namespace RixeRejoinTest
@@ -172,6 +175,29 @@ bool FRixeRejoinSeatTest::RunTest(const FString& Parameters)
 	const URixeRejoinSettings* Settings = GetDefault<URixeRejoinSettings>();
 	TestTrue(TEXT("a grace period in both modes, within bounds"), Settings->GraceFor(false) > 0 && Settings->GraceFor(true) > 0
 		&& Settings->GraceFor(false) <= 600 && Settings->RetrySeconds > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeRejoinPendingTest, "RIXE.Rejoin.PendingIsNotBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeRejoinPendingTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	TestTrue(TEXT("offline map"), URixeRejoinSubsystem::ModeOf(World) == NM_Standalone);
+
+	UPendingNetGame* Pending = NewObject<UPendingNetGame>();
+	Pending->URL = FURL(nullptr, TEXT("203.0.113.5:7777/Game/Map"), TRAVEL_Absolute);
+	Context.PendingNetGame = Pending;
+	TestTrue(TEXT("the engine already says client while the connection is only tried"), World->GetNetMode() == NM_Client);
+	TestTrue(TEXT("still the offline map"), URixeRejoinSubsystem::ModeOf(World) == NM_Standalone);
+	TestTrue(TEXT("no world"), URixeRejoinSubsystem::ModeOf(nullptr) == NM_Standalone);
+
+	Context.PendingNetGame = nullptr;
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
 	return true;
 }
 

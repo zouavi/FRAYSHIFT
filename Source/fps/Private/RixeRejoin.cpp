@@ -9,6 +9,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetConnection.h"
+#include "Engine/NetDriver.h"
 #include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
@@ -319,6 +320,12 @@ bool URixeRejoinSubsystem::RestoreTeam(APlayerController* Player, int32 Team) co
 	return true;
 }
 
+ENetMode URixeRejoinSubsystem::ModeOf(const UWorld* World)
+{
+	const UNetDriver* Driver = World ? World->GetNetDriver() : nullptr;
+	return Driver ? Driver->GetNetMode() : NM_Standalone;
+}
+
 FString URixeRejoinSubsystem::NoticeText(const FString& Player, int32 Seconds)
 {
 	if (Seconds <= 0)
@@ -376,7 +383,7 @@ void URixeRejoinSubsystem::StayOnHomeMap() const
 	{
 		FWorldContext* Context = GetGameInstance()->GetWorldContext();
 		const UWorld* World = Context ? Context->World() : nullptr;
-		if (World && World->GetNetMode() == NM_Standalone && World->GetOutermost()->GetName() == HomeMap && Context->TravelURL == TEXT("?closed"))
+		if (World && ModeOf(World) == NM_Standalone && World->GetOutermost()->GetName() == HomeMap && Context->TravelURL == TEXT("?closed"))
 		{
 			Context->TravelURL.Reset();
 		}
@@ -388,7 +395,7 @@ bool URixeRejoinSubsystem::StopRetrying(bool bCancel)
 {
 	const bool bWasActive = Client.IsActive();
 	FWorldContext* Context = bWasActive && bCancel ? GetGameInstance()->GetWorldContext() : nullptr;
-	if (Context && Context->World() && Context->World()->GetNetMode() == NM_Standalone)
+	if (Context && Context->World())
 	{
 		if (Context->TravelURL == Client.GetTarget())
 		{
@@ -411,22 +418,27 @@ void URixeRejoinSubsystem::Tick()
 	{
 		return;
 	}
-	if (World->GetNetMode() != NM_Standalone)
+	const ENetMode Mode = ModeOf(World);
+	if (Mode != NM_Standalone)
 	{
-		if (World->GetNetMode() == NM_Client && !bLeftMatch)
+		if (Mode == NM_Client && !bLeftMatch)
 		{
 			return;	// still the lost match
 		}
-		UE_LOG(LogRixeRejoin, Log, TEXT("Rejoin: %s after %d attempts."), World->GetNetMode() == NM_Client ? TEXT("back in the match") : TEXT("stopped, hosting"), Client.GetAttempts());
-		if (World->GetNetMode() == NM_Client)
+		UE_LOG(LogRixeRejoin, Log, TEXT("Rejoin: %s after %d attempts."), Mode == NM_Client ? TEXT("back in the match") : TEXT("stopped, hosting"), Client.GetAttempts());
+		if (Mode == NM_Client)
 		{
 			Client.Back(FPlatformTime::Seconds());
 		}
 		else
 		{
-			Client.Stop();
+			StopRetrying(true);	// an attempt left running would later close the hosted game or pull the player out of it
 		}
 		return;
+	}
+	if (!bLeftMatch && !Context->TravelURL.IsEmpty())
+	{
+		return;	// the lost match has no driver any more, but the menu map only loads on the next frame
 	}
 	bLeftMatch = true;
 	const FString Map = World->GetOutermost()->GetName();
@@ -437,7 +449,7 @@ void URixeRejoinSubsystem::Tick()
 	if (Map != HomeMap)
 	{
 		UE_LOG(LogRixeRejoin, Log, TEXT("Rejoin: stopped, the player opened another map."));
-		Client.Stop();
+		StopRetrying(true);
 		return;
 	}
 	if (!Context->PendingNetGame && Client.IsOver(FPlatformTime::Seconds()))

@@ -7,6 +7,8 @@ A listen host opens a private game (rixe.test.connecthost, 127.0.0.1) and two cl
     host's time-out, then resumed. The host keeps the place, the client notices the loss, retries by itself and must
     get the same name, team and score back;
   * "kick": the host kicks it. It must not retry and no place may be kept;
+  * then the host itself is frozen, so that an attempt stays without an answer: "drop" must not take it for a return and
+    must come back once the host answers; "move", a third client, hosts its own game during that attempt and must keep it;
   * at the end the host is closed: the first client retries, then gives up by itself when the time is over.
 
 The time-outs and the retry time are shortened on the command line (Development builds only). One PC and the
@@ -39,9 +41,11 @@ RETRY_FOR = 90      # seconds a client keeps trying (and a host keeps a place)
 KICKED = "Kicked1"
 DROPPED = re.compile(r"Rejoin: (\S+) dropped out \(team (-?\d+), (\d+)/(\d+)\), place kept for (\d+) s\.")
 BACK = re.compile(r"Rejoin: (\S+) is back after (\d+) s \((same|new) match, (team -?\d+ kept|team balanced), (\d+)/(\d+)\)\.")
+MOVED = "Rejoin: stopped, hosting after"
 LOST = "Rejoin: connection lost, trying to come back."
 RETURNED = re.compile(r"Rejoin: back in the match after (\d+) attempts\.")
 GAVE_UP = re.compile(r"Rejoin: given up after (\d+) attempts\.")
+MODE = re.compile(r"Report: world=\d+ mode=(\w+) ")
 
 
 def came_back(host: str, client: str) -> bool:
@@ -72,13 +76,40 @@ def kick_is_final(host: str, client: str) -> bool:
 
 
 def gave_up(client: str) -> bool:
-    """After the return, the closed host starts a second series that ends by itself."""
-    returned = RETURNED.search(client)
-    if not returned:
+    """After the last return, the closed host starts a new series that ends by itself."""
+    returns = list(RETURNED.finditer(client))
+    if not returns:
         return False
-    after = client[returned.end():]
+    after = client[returns[-1].end():]
     end = GAVE_UP.search(after)
     return bool(end) and 0 <= after.find(LOST) < end.start() and int(end.group(1)) >= 1
+
+
+def last_series(client: str) -> str:
+    """The log since the last lost connection, empty without one."""
+    lost = client.rfind(LOST)
+    return client[lost:] if lost >= 0 else ""
+
+
+def is_trying(client: str) -> bool:
+    return "Rejoin: attempt " in last_series(client)
+
+
+def waited_for_answer(frozen: str, client: str) -> bool:
+    """While the host was frozen the attempt was not taken for a return; the client came back afterwards."""
+    if not client.startswith(frozen) or not is_trying(frozen) or RETURNED.search(last_series(frozen)):
+        return False
+    return bool(RETURNED.search(client[len(frozen):]))
+
+
+def kept_hosting(client: str) -> bool:
+    """The player who hosted during an attempt still hosts at the end, and never tried again."""
+    series = last_series(client)
+    start = series.find(MOVED)
+    if start < 0 or not is_trying(series[:start]) or "Rejoin: " in series[start + len(MOVED):]:
+        return False
+    modes = MODE.findall(series[start:])
+    return len(modes) >= 10 and set(modes) == {"host"}
 
 
 def main() -> int:
@@ -100,13 +131,14 @@ def main() -> int:
     if root.exists():
         ap.error("choose a fresh --tag to preserve prior results")
     root.mkdir(parents=True)
-    paths = {role: root / role / "game.log" for role in ("host", "drop", "kick")}
+    paths = {role: root / role / "game.log" for role in ("host", "drop", "kick", "move")}
     codes = {role: root / role / "Saved/Logs/rixe_code.txt" for role in paths}
     settings = " ".join(f"-ini:Game:[/Script/fps.RixeRejoinSettings]:{key}={RETRY_FOR}"
                         for key in ("GraceSeconds", "GunGameGraceSeconds"))
     quiet = f"-nullrhi {CAP_FPS} {TIMEOUT_INI.format(TIMEOUT)} {settings} -nosound -unattended {LOG_EVERY}"
     procs: dict[str, subprocess.Popen] = {}
     steps: list[str] = []
+    frozen = ""
 
     def start(role: str, arguments: str, invitation: bytes | None = None) -> None:
         user = root / role
@@ -156,6 +188,25 @@ def main() -> int:
         time.sleep(TIMEOUT + 15)    # long enough for a wrong retry
         if procs["kick"].poll() is not None or players() != 2:
             raise RuntimeError("the kicked client came back or closed")
+        subprocess.run(["taskkill", "/PID", str(procs.pop("kick").pid), "/T", "/F"], capture_output=True)
+        start("move", f'{MAP} -ExecCmds="rixe.test.rename 1 Mover,rixe.test.connectjoin 4,rixe.test.report 2,'
+                      f'rixe.test.whenretry open {MAP}?listen"', invitation)
+        step("the third client never joined", lambda: players() == 3, "host", "drop", "move")
+        time.sleep(5)
+        if not suspend(procs["host"].pid):
+            raise RuntimeError("the host could not be frozen")
+        try:
+            step("no attempt while the host was frozen", lambda: all(text(paths[r]).count(LOST) == n
+                 and is_trying(text(paths[r])) for r, n in (("drop", 2), ("move", 1))), "host", "drop", "move",
+                 seconds=TIMEOUT + 60)
+            time.sleep(5)       # the attempt is still without an answer: several checks of the client
+            frozen = text(paths["drop"])
+        finally:
+            suspend(procs["host"].pid, resume=True)
+        step("the client did not come back to the unfrozen host",
+             lambda: waited_for_answer(frozen, text(paths["drop"])), "host", "drop", "move")
+        step("the third client does not host", lambda: MOVED in text(paths["move"]), "move", seconds=60)
+        time.sleep(10)
         subprocess.run(["taskkill", "/PID", str(procs["host"].pid), "/T", "/F"], capture_output=True)
         step("the client never gave up", lambda: gave_up(text(paths["drop"])), "drop")
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
@@ -172,12 +223,14 @@ def main() -> int:
     checks = {
         "came_back_same_place": came_back(logs["host"], logs["drop"]),
         "kick_is_final": kick_is_final(logs["host"], logs["kick"]),
+        "waited_for_answer": waited_for_answer(frozen, logs["drop"]),
+        "kept_hosting": kept_hosting(logs["move"]),
         "gave_up_alone": gave_up(logs["drop"]),
         "no_errors": all(log and not BAD.search(log) for log in logs.values()),
     }
     print(" ".join(f"{k}={v}" for k, v in checks.items()))
     for role, log in logs.items():
-        for line in re.findall(r"Rejoin: .*", log)[:12]:
+        for line in re.findall(r"Rejoin: .*", log)[:20]:
             print(f"  {role}: {line.strip()[:160]}")
     for s in steps:
         print("STEP FAILED: " + s)

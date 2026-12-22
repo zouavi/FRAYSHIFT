@@ -146,6 +146,12 @@ public:
 	/** Player: does something else (joins another game, "/join stop"). True when attempts were running. bCancel also ends the attempt under way. */
 	bool StopRetrying(bool bCancel = false);
 
+	/**
+	 * What this world is now, not what it is about to become: UWorld::GetNetMode() already says "client" for the offline
+	 * menu map while a connection is only being tried.
+	 */
+	static ENetMode ModeOf(const UWorld* World);
+
 	/** Chat note for everybody: Seconds left to come back, or 0 when the player is back. */
 	static FString NoticeText(const FString& Player, int32 Seconds);
 
