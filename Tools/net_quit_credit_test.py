@@ -4,10 +4,10 @@
 A headless listen host and three loopback clients, one after the other. On the host, a living enemy hits each of
 them once (rixe.test.hurt, 10 health: nobody dies of it):
 
-  * Quitter1 leaves by itself about 3 s after the hit: that enemy gets a kill and its team a point;
+  * Quitter1 leaves by itself about 2 s after the hit: that enemy gets a kill and its team a point;
   * Dropper1 is closed by force just after the hit, so the host only notices when the connection times out (15 s
     here, 60 s in the game): the silence is not counted in the 5 s, so the enemy still gets both;
-  * Late1 leaves about 9 s after the hit: nobody gets anything.
+  * Late1 leaves about 8 s after the hit: nobody gets anything.
 
 The leaver never gets a death, and at the end the team scores are exactly the credited deaths plus the two quits.
 The build must contain the test commands (RunUAT ... -ubtargs="-ProjectDefine:RIXE_TEST_AIM=1"). Never publish it.
@@ -31,9 +31,8 @@ from net_name_test import BAD, MAP, REPORT, text, wait_for
 
 TIMEOUT = 15        # seconds before a silent connection is dropped
 QUITTER, DROPPER, LATE = "Quitter1", "Dropper1", "Late1"
-# Seconds after the player's pawn: the hit (host side), then its own way out.
-HIT_AFTER = {QUITTER: 7, DROPPER: 7, LATE: 3}
-LEAVE_AFTER = {QUITTER: 10, LATE: 12}
+HIT_AFTER = 6       # seconds after the player's pawn, seen by the host
+LEAVE_AFTER = {QUITTER: 2, LATE: 8}     # seconds after the hit, seen by the player
 HURT = re.compile(r"rixe\.test\.hurt (\S+): \d+ from (\S+) \(team (\d)\)")
 QUIT = re.compile(r"Quit of (\S+) credited to (\S+) \(hit (-?[\d.]+) s before, silent for (-?[\d.]+) s\)\.")
 DEATH = re.compile(r"LogRixeScore: Death of (\S+) \(team (-?\d+)\) by (\S+) \(team (-?\d+)\): outcome (\d+)\.")
@@ -148,12 +147,12 @@ def main() -> int:
 
     try:
         start("host", "rixe.test.connecthost 0,rixe.test.report 2,"
-              + ",".join(f"rixe.test.hurt {name} {after}" for name, after in HIT_AFTER.items()))
+              + ",".join(f"rixe.test.hurt {name} {HIT_AFTER}" for name in (QUITTER, DROPPER, LATE)))
         step("the host never created its code", lambda: "Connection code created" in host_log()
              and codes["host"].is_file(), "host")
         invitation = codes["host"].read_bytes()
         for name in (QUITTER, DROPPER, LATE):
-            leave = f",rixe.test.after {LEAVE_AFTER[name]} disconnect" if name in LEAVE_AFTER else ""
+            leave = f",rixe.test.leavehurt {LEAVE_AFTER[name]}" if name in LEAVE_AFTER else ""
             start(name, f"rixe.test.rename 1 {name[:-1]},rixe.test.connectjoin 4{leave}", invitation)
             step(f"{name} was never hit", lambda: any(m.group(1) == name for m in HURT.finditer(host_log())), "host", name)
             if name == DROPPER:

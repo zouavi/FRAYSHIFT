@@ -28,6 +28,7 @@
 //                             Compiled only with RIXE_TEST_AIM=1 (see below): published test builds are Development.
 //   rixe.test.hurt NAME S [D]  host: S s after the remote player NAME has a pawn, a living enemy of that player takes
 //                             D health (default 10) from it once. Compiled only with RIXE_TEST_AIM=1.
+//   rixe.test.leavehurt S     player: leaves the match S s after its first loss of health in it.
 //   rixe.test.datapage M [PATH]  once M more matches are in the career, opens "Mes donnees", logs its level text,
 //                             saves a screenshot to PATH if given, and closes it.
 #include "CoreMinimal.h"
@@ -535,6 +536,48 @@ static FAutoConsoleCommandWithWorldAndArgs LobbyCmd(TEXT("rixe.test.lobby"),
 static FAutoConsoleCommandWithWorldAndArgs ReportCmd(TEXT("rixe.test.report"),
 	TEXT("Test only: log the map, local pawn, team and on-screen widgets (host: all players) every S s. Args: [S]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Report));
+
+static void LeaveHurt(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() < 1 || !Args[0].IsNumeric() || !World)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.leavehurt SECONDS"));
+		return;
+	}
+	const double Delay = FCString::Atod(*Args[0]);
+	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	const double Start = FPlatformTime::Seconds();
+	double Best = 0.0;
+	double HurtAt = -1.0;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Delay, Start, Best, HurtAt](float) mutable
+	{
+		UGameInstance* GI = WeakGI.Get();
+		const double Now = FPlatformTime::Seconds();
+		if (!GI || Now - Start > MaxWaitSeconds)
+		{
+			return false;
+		}
+		UWorld* W = GI->GetWorld();
+		const APlayerController* PC = GI->GetFirstLocalPlayerController();
+		double Hp = 0.0;
+		if (HurtAt < 0.0 && W && W->GetNetMode() == NM_Client && PC && RixeScore::ReadPawnHealth(PC->GetPawn(), Hp))
+		{
+			Best = FMath::Max(Best, Hp);
+			HurtAt = Hp < Best ? Now : HurtAt;
+		}
+		if (HurtAt < 0.0 || Now - HurtAt < Delay)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.leavehurt: leaving %.1f s after a hit"), Now - HurtAt);
+		GEngine->Exec(W, TEXT("disconnect"));
+		return false;
+	}), 0.1f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs LeaveHurtCmd(TEXT("rixe.test.leavehurt"),
+	TEXT("Test only: leave the match S s after the first loss of health. Args: S"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&LeaveHurt));
 
 static void Rename(const TArray<FString>& Args, UWorld* World)
 {
