@@ -3419,3 +3419,13 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 **Limits:** the weights are first values, to be tuned with real players. When every start is seen by an enemy, the least bad one is used: there is no added protection time.
 
 **Not verified:** two machines or the Internet; matches with human players only; how the spawns feel.
+
+## 189. Phase 5 — Gun Game counted apart in the career (#262) (22 December 2026)
+
+**Change:** matches, kills and wins of a Gun Game have their own counters in the local career file and the career screen. They give no XP and do not change the team match figures. Career files written before this change stay readable. `match_rules_test.py --case gungame` now compares each player's counters with the final scoreboard.
+
+**Evidence (code `dd6348a`, the same files as this commit apart from this document, Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `fpsEditor` and `fps` builds succeeded; RIXE automation tests 75/75; `CompileAllBlueprints` 0 errors, 0 warnings.
+- Packaged Windows Development build of a later commit that contains this one (`c2a5693`, local, not published), over the loopback address: `Tools/match_rules_test.py --case gungame --time-limit 60`, a host, two clients and the bots, passed. For each of the three players the new match and kill counters agreed with the final scoreboard, and the XP and team match figures did not move.
+
+**Not verified:** the win counter in a package (this match ended on time; unit test only); the career screen on a real display; two machines or the Internet.
