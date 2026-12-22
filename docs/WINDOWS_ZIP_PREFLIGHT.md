@@ -18,4 +18,4 @@ Portable regression suite: `python -m unittest discover -s Tools/release -p test
 py -3.11 Tools/release/check_windows_zip.py FRAYSHIFT-candidate.zip --sha256 EXPECTED_64_HEX_DIGITS --require-shipping-layout
 ```
 
-This option checks for a non-empty `fps.exe` launcher and `fps/Binaries/Win64/fps-Win64-Shipping.exe` in the same staged root (optionally under one wrapper directory). Do not use it for a Development ZIP. Matching filenames do not certify the build configuration; save the actual Shipping packaging log.
+This option checks for a non-empty `fps.exe` launcher and `fps/Binaries/Win64/fps-Win64-Shipping.exe` in the same staged root (optionally under one wrapper directory). It refuses a Development game (`fps/Binaries/Win64/fps.exe`) left in the same folder. Do not use it for a Development ZIP. Matching filenames do not certify the build configuration; save the actual Shipping packaging log.
