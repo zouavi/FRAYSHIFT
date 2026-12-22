@@ -89,6 +89,17 @@ bool FRixeScoreboardSortTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("then fewest deaths"), Rows[1].Name, FString(TEXT("cat")));
 	TestEqual(TEXT("then name"), Rows[2].Name, FString(TEXT("amy")));
 	TestEqual(TEXT("last"), Rows[3].Name, FString(TEXT("zed")));
+
+	// Gun Game: the step on the ladder decides, whatever the number of kills; a bot (no step) is last.
+	Rows[0].Step = 0;
+	Rows[1].Step = 2;
+	Rows[2].Step = 4;
+	Rows[3].Step = 2;
+	FRixeScoreRow::Sort(Rows);
+	TestEqual(TEXT("highest step first"), Rows[0].Name, FString(TEXT("amy")));
+	TestEqual(TEXT("same step: fewest deaths"), Rows[1].Name, FString(TEXT("cat")));
+	TestEqual(TEXT("same step, more deaths"), Rows[2].Name, FString(TEXT("zed")));
+	TestEqual(TEXT("no step: last"), Rows[3].Name, FString(TEXT("bob")));
 	return true;
 }
 

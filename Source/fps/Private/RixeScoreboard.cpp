@@ -94,6 +94,10 @@ void FRixeScoreRow::Sort(TArray<FRixeScoreRow>& Rows)
 {
 	Rows.Sort([](const FRixeScoreRow& A, const FRixeScoreRow& B)
 	{
+		if (A.Step != B.Step)
+		{
+			return A.Step > B.Step;
+		}
 		if (A.Kills != B.Kills)
 		{
 			return A.Kills > B.Kills;
@@ -465,6 +469,11 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		const float ColKills = X + PanelW - 150.f, ColDeaths = X + PanelW - 90.f, ColPing = X + PanelW - 16.f;
 		const float ColTop = Top + HeaderH + 6.f;
 		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("JOUEUR"), ColumnFont, X + 14.f, ColTop, EAlign::Left, Dim);
+		const float ColStep = X + PanelW - 210.f;
+		if (bFreeForAll)
+		{
+			Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("PALIER"), ColumnFont, ColStep, ColTop, EAlign::Right, Dim);
+		}
 		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("ÉLIM."), ColumnFont, ColKills, ColTop, EAlign::Right, Dim);
 		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("MORTS"), ColumnFont, ColDeaths, ColTop, EAlign::Right, Dim);
 		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("PING"), ColumnFont, ColPing, ColTop, EAlign::Right, Dim);
@@ -493,6 +502,11 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 				continue;
 			}
 			Text(OutDrawElements, L + 2, AllottedGeometry, Name, Font, X + 14.f, TextY, EAlign::Left, FLinearColor::White);
+			if (bFreeForAll)
+			{
+				Text(OutDrawElements, L + 2, AllottedGeometry, Row.Step > 0 ? FString::Printf(TEXT("%d/%d"), Row.Step, GS->GunGameLadder.Num())
+					: FString(TEXT("-")), Font, ColStep, TextY, EAlign::Right, RixePresentation::Signal);
+			}
 			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Kills), Font, ColKills, TextY, EAlign::Right, FLinearColor::White);
 			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Deaths), Font, ColDeaths, TextY, EAlign::Right, FLinearColor::White);
 			Text(OutDrawElements, L + 2, AllottedGeometry, Row.bBot ? FString(TEXT("BOT")) : FString::FromInt(Row.PingMs), Font, ColPing, TextY,
@@ -510,6 +524,8 @@ void URixeScoreboardSubsystem::GatherRows(const UWorld* World, const APlayerCont
 	{
 		return;
 	}
+	const ARixeGameState* RGS = Cast<ARixeGameState>(GS);
+	const bool bGunGame = RGS && RGS->bGunGame;
 	for (const APlayerState* PS : GS->PlayerArray)
 	{
 		const ARixePlayerState* RPS = Cast<ARixePlayerState>(PS);
@@ -524,6 +540,9 @@ void URixeScoreboardSubsystem::GatherRows(const UWorld* World, const APlayerCont
 		Row.PingMs = FMath::RoundToInt32(RPS->GetPingInMilliseconds());
 		Row.bLocal = LocalPC && RPS == LocalPC->PlayerState;
 		Row.bBot = RPS->IsABot();
+		const FRixeGunGameStanding* Standing = bGunGame && !Row.bBot
+			? RGS->GunGameStandings.FindByPredicate([&Row](const FRixeGunGameStanding& S) { return S.Player == Row.Name; }) : nullptr;
+		Row.Step = Standing ? Standing->Step : 0;
 	}
 	FRixeScoreRow::Sort(OutRows);
 }
@@ -571,6 +590,10 @@ bool URixeScoreboardSubsystem::LogTick(float DeltaTime)
 		for (const FRixeScoreRow& Row : Rows)
 		{
 			Line += FString::Printf(TEXT(" [%s %s K%d D%d%s]"), bFreeForAll ? TEXT("F") : (T == 0 ? TEXT("R") : TEXT("B")), *Row.Name, Row.Kills, Row.Deaths, Row.bLocal ? TEXT(" local") : TEXT(""));
+			if (Row.Step > 0)
+			{
+				Line += FString::Printf(TEXT(" step %d"), Row.Step);
+			}
 		}
 	}
 	UE_LOG(LogRixeScore, Log, TEXT("%s"), *Line);

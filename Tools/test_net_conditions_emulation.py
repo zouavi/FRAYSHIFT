@@ -37,6 +37,7 @@ class EmulationVerificationTests(unittest.TestCase):
                 "suspend": lambda *args, **kwargs: True,
                 "kill": lambda *args: None,
                 "stats": lambda *args: {"samples": 5},
+                "warning_problems": lambda *args: [],  # covered by test_net_conditions_warning.py
             }.items():
                 stack.enter_context(mock.patch.object(runner, name, value))
             stack.enter_context(mock.patch.object(runner.sys, "argv",

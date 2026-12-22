@@ -90,10 +90,12 @@ struct FRixeScoreRow
 	int32 Kills = 0;
 	int32 Deaths = 0;
 	int32 PingMs = 0;
+	/** Gun Game: ladder step, 1 = first weapon. 0 outside Gun Game and for someone who is not on the ladder (a bot). */
+	int32 Step = 0;
 	bool bLocal = false;
 	bool bBot = false;
 
-	/** Most kills first, then fewest deaths, then name: a stable order for the same numbers. */
+	/** Highest Gun Game step first, then most kills, then fewest deaths, then name: a stable order for the same numbers. */
 	static void Sort(TArray<FRixeScoreRow>& Rows);
 };
 

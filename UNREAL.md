@@ -169,6 +169,10 @@ The prototype counts the eliminations of each team (`TeamScores`): the Red score
 
 Red | Blue score at the top, the time left and the score to reach under it (C++ overlay, 3 Dec 2026), end banner (victory or draw), chat at the bottom left, key help, microphone indicator. Outlined text to stay readable on a light background.
 
+**Connection warning (C++, spec 35.3, 22 Dec 2026):** `URixeNetStatsSubsystem` measures a client's own connection once a second (delay, its variation, lost packets, time since anything arrived). `FRixeLinkQuality` warns when three of the last five seconds were bad and stops after five good ones; three seconds without any packet warn at once. The overlay under the clock paints the text. The limits (200 ms, 40 ms, 5 %, 3 s) are starting values. The host sees nothing; an address is never shown or logged, and no game rule reads the measurements.
+
+**Gun Game step in the score table (22 Dec 2026):** the Tab table has a "PALIER" column in Gun Game, filled from the standings the server already sends, and sorts by it first.
+
 ## Customisable crosshair (C++, spec section 21)
 
 `URixeCrosshairSubsystem` (LocalPlayer subsystem, `Source/fps/.../RixeCrosshair.*`) adds a full-screen, hit-test-invisible `URixeCrosshairWidget` (Z order -10, under the HUD, menus and scope) whenever the local player controller changes, so it also returns after a `servertravel`. It paints a **cross** or **round** shape with size, thickness, gap, arm length, circle diameter, colour, opacity, centre dot, black outline and contrast halo. **Dynamic** mode opens it with the local pawn's own speed and while falling; it fades out while aiming down sights (reads `BP_ShooterCharacter.RixeAdsAlpha`). Purely visual: it reads nothing about other players.
@@ -187,7 +191,7 @@ Not done yet: reaction to firing, per-weapon settings, cross-platform sync (no a
 
 Every sound is original and synthesized at run time (`RixeAudioSynth`), with no asset. `URixeAudioSubsystem` (GameInstance, not on a dedicated server) reads what the machine already knows (replicated Blueprint variables such as `Current HP`, `Current Weapon`, `Current Bullets`, `RixeHitSeq`, movement, doors, match state, chat) and plays through the master submix, so the menu's master volume applies. Sounds in the world are spatialized and muffled by walls. No RPC is added. Console: `rixe.audio.Enabled`, `rixe.audio.Log`. Renaming one of those Blueprint variables silences its sound: `RIXE.Audio.BlueprintNames` fails.
 
-The pause menu's Audio tab opens a "Sons" screen (C++ Slate, `RixeSoundPanel`): three library sounds, volume and on/off for hit, head hit, elimination and damage taken (spec 77), and the optional visual sound indicator (spec 76, off by default, `RixeSoundIndicator`). Saved in the `RixeSounds` slot, covered by export, import and full reset.
+The pause menu's Audio tab opens a "Sons" screen (C++ Slate, `RixeSoundPanel`): three library sounds, volume and on/off for hit, head hit, elimination and damage taken (spec 77), a volume for weapons, steps and movement, explosions, interface and hit feedback, and messages (spec 22.3: 0 to 100 % of the default level, on top of the general volume; doors, objects and deaths only follow the general volume; the visual indicator is not affected), and the optional visual sound indicator (spec 76, off by default, `RixeSoundIndicator`). Saved in the `RixeSounds` slot, covered by export, import and full reset.
 
 ## Text chat
 
