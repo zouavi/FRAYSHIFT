@@ -3473,3 +3473,19 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 - Code `39c9706` (the later stack, same setting): a packaged build started alone reports `TaskGraph.TaskPriorities.IoDispatcherAsyncTasks = "nnn"`, set by the project's configuration.
 
 **Limits:** one PC only.
+
+## 193. Phase 5 — Field of view: 70 to 120 degrees (spec 75) (22 December 2026)
+
+**Change:**
+- The slider of the Graphics page goes from 70 to 120 degrees for every player and mode. A new player starts at 70. A saved value outside the limits is brought inside them.
+- A reset button puts 70 back. A line under the slider says that the angle is horizontal on a 16:9 screen and that a high value can lower the performance.
+- On other screen shapes the engine keeps the height of the view: a wide screen shows more on the sides.
+- `rixe.test.fov` (test builds) and `Tools/fov_test.py`: packaged check of the default, the limits, the saved value, aiming and three screen shapes.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Code `39c9706` (the same C++ as this change, on the rejoin and loading changes of sections 191 and 192, plus the Gun Game test change that follows): `fpsEditor` and `fps` builds succeeded; RIXE automation tests 81/81; `CompileAllBlueprints` 0 errors, 0 warnings.
+- `Tools/fov_test.py` **PASSED** on a private packaged Development build of the later stack `9394c8e`: a new player starts at 70, 120 is kept after a restart, 200 becomes 120 and 10 becomes 70, aiming narrows the view and gives it back, 21:9 and 4:3 windows keep the same height.
+
+**Limits:** 70 as the lowest value is an assumption: the owner decision fixes the default (70) and the highest value (120). The weaker head bob asked by section 75.3 is not done.
+
+**Not verified:** the slider, the button and the line moved by hand on a real screen; the performance at 120 degrees; how it feels.
