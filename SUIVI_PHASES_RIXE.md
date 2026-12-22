@@ -3429,3 +3429,14 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 - Packaged Windows Development build of a later commit that contains this one (`c2a5693`, local, not published), over the loopback address: `Tools/match_rules_test.py --case gungame --time-limit 60`, a host, two clients and the bots, passed. For each of the three players the new match and kill counters agreed with the final scoreboard, and the XP and team match figures did not move.
 
 **Not verified:** the win counter in a package (this match ended on time; unit test only); the career screen on a real display; two machines or the Internet.
+
+## 190. Phase 5 — Look-alike letters in player names (section 172, finding 10) (22 December 2026)
+
+**Change:** when the host checks that a name is not already used in the match, letters of other alphabets that look like Latin ones (Cyrillic and Greek, small and capital) count as the Latin letter. A player can no longer take a name that looks the same as another player's. The name shown is not changed.
+
+**Evidence (code `f3f1a86`, the same C++ changes as this commit, tested on top of the Gun Game counters of section 189, Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `fpsEditor` and `fps` builds succeeded; RIXE automation tests 76/76; `CompileAllBlueprints` 0 errors, 0 warnings.
+
+**Limits:** the list covers the usual look-alike letters, not every sign of Unicode.
+
+**Not verified:** a second real client with such a name (unit test only).
