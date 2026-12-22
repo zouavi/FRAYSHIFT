@@ -1,5 +1,6 @@
 // Switches off per-frame engine work whose result nothing in RIXE uses (game thread budget, docs/PHASE2_BENCHMARK.md).
-// No gameplay, hit, replication or visual effect: see each function for why.
+// No gameplay, hit, replication or visual effect: see each function for why. The one exception is LetBulletsCross, a
+// collision rule: it is here because this class already sees every bullet on every machine.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -8,7 +9,7 @@
 
 class USkeletalMeshComponent;
 
-/** Watches the actors a match spawns, on every machine, and trims the two kinds below. */
+/** Watches the actors a match spawns, on every machine, and handles the two kinds below. */
 UCLASS()
 class FPS_API URixeFrameCostSubsystem : public UWorldSubsystem
 {
@@ -23,6 +24,13 @@ public:
 	 * dynamic navmesh (Depot) every shot rebuilt the tiles it crossed, twice. Collision is not touched.
 	 */
 	static void TrimBullet(AActor* Bullet);
+
+	/**
+	 * Bullets do not stop each other. The nine pellets of a Shotgun shot start at one point, each 16 cm in radius, and a
+	 * bullet is spent by the first thing it touches: they used each other up at the muzzle and the Shotgun never hurt
+	 * anyone. Characters, walls and everything else stop a bullet as before.
+	 */
+	static void LetBulletsCross(AActor* Bullet);
 
 	/**
 	 * Stops the tick of the weapon's hidden skeletal meshes: they have no animation, so each tick wrote the same

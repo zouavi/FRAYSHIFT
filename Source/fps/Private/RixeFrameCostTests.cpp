@@ -6,8 +6,10 @@
 
 #include "RixeFrameCost.h"
 
+#include "Components/BoxComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/CollisionProfile.h"
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -56,6 +58,79 @@ bool FRixeFrameCostBulletTest::RunTest(const FString& Parameters)
 			TestFalse(Name + TEXT(" is no navigation obstacle"), Parts[i]->CanEverAffectNavigation());
 			TestEqual(Name + TEXT(" keeps its collision mode"), static_cast<int32>(Parts[i]->GetCollisionEnabled()), static_cast<int32>(Enabled[i]));
 			TestTrue(Name + TEXT(" keeps its collision responses"), Parts[i]->GetCollisionResponseToChannels() == Responses[i]);
+		}
+	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFrameCostPelletsTest, "RIXE.FrameCost.Pellets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeFrameCostPelletsTest::RunTest(const FString& Parameters)
+{
+	UClass* BulletClass = RixeFrameCostTests::Load(RixeFrameCostTests::Bullet);
+	if (!TestNotNull(TEXT("bullet class"), BulletClass))
+	{
+		return false;
+	}
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+
+	// A Shotgun shot: every pellet starts at the same point and flies its own way in a cone of 6.5 degrees.
+	const auto Shoot = [World, BulletClass](const FVector& Muzzle)
+	{
+		TArray<AActor*> Pellets;
+		for (int32 i = 0; i < 9; ++i)
+		{
+			const float Turn = UE_TWO_PI * i / 9;
+			const FTransform Start(FRotator(6.5f * FMath::Sin(Turn), 6.5f * FMath::Cos(Turn), 0.f), Muzzle);
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			Pellets.Add(World->SpawnActor<AActor>(BulletClass, Start, Spawn));
+		}
+		return Pellets;
+	};
+	// Flies each pellet as its movement component does and counts those that something stopped.
+	const auto CountStopped = [](const TArray<AActor*>& Pellets, float Distance)
+	{
+		int32 Stopped = 0;
+		for (AActor* Pellet : Pellets)
+		{
+			FHitResult Hit;
+			Pellet->GetRootComponent()->MoveComponent(Pellet->GetActorForwardVector() * Distance, Pellet->GetActorRotation(), true, &Hit);
+			Stopped += Hit.bBlockingHit ? 1 : 0;
+		}
+		return Stopped;
+	};
+
+	// Without the watcher: this is the defect, and the proof that the check below can fail.
+	const TArray<AActor*> Before = Shoot(FVector::ZeroVector);
+	if (TestFalse(TEXT("a pellet is missing"), Before.Contains(nullptr)))
+	{
+		TestTrue(TEXT("pellets left alone stop each other"), CountStopped(Before, 1000.f) > 0);
+	}
+
+	URixeFrameCostSubsystem* Watcher = World->GetSubsystem<URixeFrameCostSubsystem>();
+	if (TestNotNull(TEXT("the watcher runs in a game world"), Watcher))
+	{
+		Watcher->OnWorldBeginPlay(*World);
+		const FVector Muzzle(0.f, 100000.f, 0.f);
+		const TArray<AActor*> After = Shoot(Muzzle);
+		if (TestFalse(TEXT("a pellet of the second shot is missing"), After.Contains(nullptr)))
+		{
+			TestEqual(TEXT("pellets stopped by another pellet"), CountStopped(After, 1000.f), 0);
+
+			// Only the other bullets are let through: a character in the way still stops all nine.
+			AActor* Target = World->SpawnActor<AActor>();
+			UBoxComponent* Body = NewObject<UBoxComponent>(Target);
+			Target->SetRootComponent(Body);
+			Body->InitBoxExtent(FVector(10.f, 1000.f, 1000.f));
+			Body->SetCollisionProfileName(UCollisionProfile::Pawn_ProfileName);
+			Body->RegisterComponent();
+			Body->SetWorldLocation(Muzzle + FVector(2000.f, 0.f, 0.f));
+			TestEqual(TEXT("pellets stopped by a character"), CountStopped(After, 2000.f), 9);
 		}
 	}
 	GEngine->DestroyWorldContext(World);
