@@ -99,9 +99,16 @@ def ladder() -> list[str]:
     return re.findall(r'^\+?WeaponSequence="?(\w+)"?', ini, re.M)
 
 
-def check_weapons(match: str, clients: list[str], kills: list, aim: bool, checks: dict[str, bool]) -> None:
+def shorter(steps: list[str], kept: list[str]) -> list[str]:
+    """Command-line options that leave only `kept` of the ladder; a test of the end, not of the approved 8 steps."""
+    if len(kept) < 2 or [s for s in steps if s in kept] != kept:
+        raise ValueError(f"--ladder needs at least two weapons, in the order of {','.join(steps)}")
+    return [f"-ini:Game:[/Script/fps.RixeGunGameSettings]:-WeaponSequence={s}" for s in steps if s not in kept]
+
+
+def check_weapons(match: str, clients: list[str], kills: list, aim: bool, checks: dict[str, bool],
+                  steps: list[str]) -> None:
     """The server gives each player the weapon of their step, and the clients really hold it."""
-    steps = ladder()
     given = [(m.group(1), int(m.group(2)), m.group(3), m.group(4)) for m in GUN_WEAPON.finditer(match)]
     checks["weapon_of_the_step_given"] = bool(given) and all(0 < g[1] <= len(steps) and g[3] == steps[g[1] - 1] for g in given)
     print(f"  weapons given {[(g[0], g[1], g[3]) for g in given][:20]}")
@@ -178,7 +185,8 @@ def check_careers(careers: list[dict[str, int]], host: str, checks: dict[str, bo
         print(f"  kills counted {counted}, on the server {kills[0]} in the first match and {kills[1]} in all")
 
 
-def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: dict[str, bool]) -> None:
+def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: dict[str, bool],
+                       steps: list[str]) -> None:
     """Every player alone in a team above red (0) and blue (1), and listed on every scoreboard."""
     match = host_text.split("ProcessServerTravel")[0]
     first: dict[str, int] = {}  # the red or blue the Blueprints gave, at the last spawn
@@ -203,7 +211,7 @@ def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: di
                                        and {r[0] for r in b[2]} == {"F"} for b in boards)
     if not checks["everyone_on_boards"]:
         print(f"  boards list {[sorted(r[1] for r in b[2]) if b else None for b in boards]}")
-    check_weapons(match, clients, kills, aim, checks)
+    check_weapons(match, clients, kills, aim, checks, steps)
     if aim:
         same = sum(k[4] for k in kills)
         print(f"  kills between players {len(kills)}, between players of one Blueprint team {same}, "
@@ -284,11 +292,20 @@ def main() -> int:
     ap.add_argument("--windowed", action="store_true", help="Render the client in a window (for screenshots)")
     ap.add_argument("--rename", action="store_true", help="Gun Game: rename client 1 during play and check all boards")
     ap.add_argument("--require-win", action="store_true", help="Require a Gun Game victory with the last weapon")
+    ap.add_argument("--ladder", help="Gun Game: keep only these weapons of the ladder, in its order, for example "
+                    "AR,Sniper,Pistol, so that three players among bots can reach the last one (default: all 8)")
     args = ap.parse_args()
     if args.require_win and (args.case != "gungame" or not args.aim):
         ap.error("--require-win requires --case gungame --aim")
     if args.rename and args.case != "gungame":
         ap.error("--rename requires --case gungame")
+    if args.ladder and args.case != "gungame":
+        ap.error("--ladder requires --case gungame")
+    weapons = args.ladder.split(",") if args.ladder else ladder()
+    try:
+        short_ladder = shorter(ladder(), weapons)
+    except ValueError as e:
+        ap.error(str(e))
 
     if args.build:
         image = "fps.exe"
@@ -329,6 +346,8 @@ def main() -> int:
         client_args.append(LOG_EVERY)
     if gun_game:
         host_args.append(LOG_EVERY)
+    host_args += short_ladder
+    client_args += short_ladder
     client2_args = [a.replace(client_log.name, client2_log.name) for a in client_args]
     users: list[Path] = []
     if gun_game:
@@ -402,11 +421,11 @@ def main() -> int:
         checks["rules_override"] = bool(rules) and rules[0] == str(args.time_limit)
         checks["gun_game_over"] = bool(GUN_OVER.search(h))
         # One ladder per match: the mode must survive the restart, and no match may fall back to team rules.
-        checks["gun_game_every_match"] = GUN_ON.findall(h)[:2] == ["8", "8"] and not RULES.search(h)
-        check_free_for_all(h, [c, c2], args.aim, checks)
+        checks["gun_game_every_match"] = GUN_ON.findall(h)[:2] == [str(len(weapons))] * 2 and not RULES.search(h)
+        check_free_for_all(h, [c, c2], args.aim, checks, weapons)
         check_careers([career(user) for user in users], h, checks)
         if args.require_win:
-            checks["last_weapon_win"] = last_weapon_win(h, ladder())
+            checks["last_weapon_win"] = last_weapon_win(h, weapons)
         checks["client2_followed_restart"] = "----SeamlessTravel finished" in c2
         checks["client2_stayed_connected"] = c2.count("Welcomed by server") == 1
         if args.rename:

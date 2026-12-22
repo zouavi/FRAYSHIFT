@@ -3489,3 +3489,16 @@ Restent à vérifier sur ce lot le maintien de Tab, les autres formats d’écra
 **Limits:** 70 as the lowest value is an assumption: the owner decision fixes the default (70) and the highest value (120). The weaker head bob asked by section 75.3 is not done.
 
 **Not verified:** the slider, the button and the line moved by hand on a real screen; the performance at 120 degrees; how it feels.
+
+## 194. Phase 5 — Test of a Gun Game won with the last weapon (#262) (22 December 2026)
+
+**Change (test tools only, no change for players):**
+- `rixe.test.aim`, which exists only in builds made with `RIXE_TEST_AIM=1`, shoots enemy players before bots: a bot gives no step.
+- `Tools/match_rules_test.py --ladder AR,Sniper,Pistol` plays a Gun Game with fewer weapons, set on the command line of the host.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Code `39c9706` (the same `Source/` and `Config/` as this change): `fpsEditor` and `fps` builds succeeded; RIXE automation tests 81/81; `CompileAllBlueprints` 0 errors, 0 warnings.
+- `Tools/match_rules_test.py` Gun Game case with `--aim --require-win`, on a private packaged Development build (`RIXE_TEST_AIM=1`) of the later stack `9394c8e`, one host and two clients: **PASSED** in two runs of three. In each run one player killed with the rifle, the sniper rifle and the pistol in turn, won the match, and only that player had the win counted. In the next match the steps started again from the first weapon.
+- The third run also had its winner, but **FAILED** on another check (`same_blueprint_team_can_kill`): no kill between two players of the same Blueprint team happened before it ended.
+
+**Limits:** the win is checked on a ladder of three weapons, not on the full one.

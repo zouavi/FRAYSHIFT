@@ -3,7 +3,7 @@ import contextlib
 import io
 import unittest
 
-from match_rules_test import check_careers, check_spawns, last_board, last_weapon_win, live_rename, settled_places
+from match_rules_test import check_careers, check_spawns, last_board, last_weapon_win, live_rename, settled_places, shorter
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -23,6 +23,20 @@ class FinalWeaponTest(unittest.TestCase):
     def test_timeout_and_next_round_do_not_count(self):
         for prefix in ("Gun Game time up: winners Alice.\n", "ProcessServerTravel\n", "Gun Game over: draw.\n"):
             self.assertFalse(last_weapon_win(prefix + self.death + self.result, self.steps))
+
+
+class ShortLadderTest(unittest.TestCase):
+    steps = ["AR", "SMG", "Sniper", "Pistol"]
+
+    def test_removes_only_the_other_weapons(self):
+        self.assertEqual(shorter(self.steps, self.steps), [])
+        self.assertEqual([o.rsplit(":", 1)[1] for o in shorter(self.steps, ["AR", "Pistol"])],
+                         ["-WeaponSequence=SMG", "-WeaponSequence=Sniper"])
+
+    def test_refuses_another_order_or_unknown_weapon(self):
+        for kept in (["Pistol", "AR"], ["AR", "Bow"], ["AR", "AR"], ["AR"]):
+            with self.assertRaises(ValueError):
+                shorter(self.steps, kept)
 
 
 class RenameTest(unittest.TestCase):
