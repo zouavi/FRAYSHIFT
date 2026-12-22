@@ -6,7 +6,8 @@ A listen host opens a private game (rixe.test.connecthost, 127.0.0.1) and two cl
   * "drop": it shoots until it has a kill or a death (rixe.test.aim), then its process is frozen for longer than the
     host's time-out, then resumed. The host keeps the place, the client notices the loss, retries by itself and must
     get the same name, team and score back;
-  * "kick": the host kicks it. It must not retry and no place may be kept;
+  * "kick": the host kicks it. No place may be kept. Its game only sees a lost connection, so it may try once: the host
+    refuses its code and it must stop there;
   * then the host itself is frozen, so that an attempt stays without an answer: "drop" must not take it for a return and
     must come back once the host answers; "move", a third client, hosts its own game during that attempt and must keep it;
   * at the end the host is closed: the first client retries, then gives up by itself when the time is over.
@@ -70,9 +71,22 @@ def came_back(host: str, client: str) -> bool:
     return True
 
 
+def remote_scored(host: str) -> bool:
+    """The host's last scoreboard shows a remote player with a kill or a death (the host's own row ends with "local")."""
+    boards = re.findall(r"Scoreboard \(host, [^)]*\):(.*)", host)
+    rows = re.findall(r"\[[RBF] \S+ K(\d+) D(\d+)\]", boards[-1]) if boards else []
+    return any(row != ("0", "0") for row in rows)
+
+
 def kick_is_final(host: str, client: str) -> bool:
-    """A kicked player neither retries nor keeps a place."""
-    return (f"Removed {KICKED}." in host and f"Rejoin: {KICKED} " not in host and "Rejoin: " not in client)
+    """A kicked player keeps no place; its game may try once, is refused and stops."""
+    if f"Removed {KICKED}." not in host or f"Rejoin: {KICKED} " in host or RETURNED.search(client):
+        return False
+    if "Rejoin: " not in client:
+        return True
+    end = GAVE_UP.search(client)
+    return (bool(end) and int(end.group(1)) == 1 and client.count(LOST) == 1 and client.count("Rejoin: attempt ") == 1
+            and "Rejoin: " not in client[end.end():])
 
 
 def gave_up(client: str) -> bool:
@@ -158,9 +172,7 @@ def main() -> int:
         return int(found[-1][0]) if found else 0
 
     def client_score() -> bool:
-        """The host's scoreboard shows a remote player with a kill or a death."""
-        board = last_board(text(paths["host"]), "host")
-        return bool(board) and any(r[1] == name and r[2:4] != ("0", "0") for r in board[2])
+        return remote_scored(text(paths["host"]))
 
     try:
         start("host", f'{MAP} -ExecCmds="rixe.test.connecthost 0,rixe.test.report 2,'
@@ -168,8 +180,7 @@ def main() -> int:
         step("the host never created its code", lambda: "Connection code created" in text(paths["host"])
              and codes["host"].is_file(), "host")
         invitation = codes["host"].read_bytes()
-        start("drop", f'{MAP} -ExecCmds="rixe.test.rename 1 Drop,rixe.test.connectjoin 4,rixe.test.aim"', invitation)
-        name = "Drop1"
+        start("drop", f'{MAP} -ExecCmds="rixe.test.connectjoin 4,rixe.test.aim"', invitation)
         step("the first client never joined", lambda: players() == 2, "host", "drop")
         step("the first client never scored nor died", client_score, "host", "drop")
         if not suspend(procs["drop"].pid):

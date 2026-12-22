@@ -44,11 +44,23 @@ class RejoinVerdicts(unittest.TestCase):
     def test_order(self):
         self.assertFalse(runner.came_back(BACK + GONE + board("host"), LOST + RETURN + board("client")))
 
+    def test_remote_scored(self):
+        line = "Scoreboard (host, red 3, blue 4): [R Host K{} D1 local] [B Joueur11 K{} D0]\n"
+        self.assertTrue(runner.remote_scored(line.format(0, 1)))
+        self.assertFalse(runner.remote_scored(line.format(3, 0)))
+        self.assertFalse(runner.remote_scored(line.format(0, 1) + line.format(0, 0)))
+        self.assertFalse(runner.remote_scored(""))
+
     def test_kick(self):
         host = "Removed Kicked1.\n"
         self.assertTrue(runner.kick_is_final(host + GONE, "LogNet: closed\n"))
         self.assertFalse(runner.kick_is_final(host + GONE.replace("Drop1", "Kicked1"), ""))
+        refused = LOST + "Rejoin: attempt 1.\nRejoin: given up after 1 attempts.\n"
+        self.assertTrue(runner.kick_is_final(host, refused))
         self.assertFalse(runner.kick_is_final(host, LOST))
+        self.assertFalse(runner.kick_is_final(host, LOST + END))
+        self.assertFalse(runner.kick_is_final(host, LOST + RETURN))
+        self.assertFalse(runner.kick_is_final(host, refused + refused))
         self.assertFalse(runner.kick_is_final("", ""))
 
     def test_waited_for_answer(self):
