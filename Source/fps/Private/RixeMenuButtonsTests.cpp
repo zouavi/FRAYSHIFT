@@ -276,8 +276,23 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("no option for team deathmatch"), Buttons->GetHostUrl(), Buttons->GetHostMap());
 	TestTrue(TEXT("back to team deathmatch"), !Buttons->IsGunGameChosen() && IsMarked(TeamMatch));
 	TestNull(TEXT("pause keeps its normal tabs"), Menu->WidgetTree->FindWidget(TEXT("TabSettings")));
+	TestFalse(TEXT("no message line outside the start page"), Buttons->ShowHomeNotice(TEXT("Partie complète")));
+	const TArray<UWidget*> PlayPage = Page->GetAllChildren();
 	Buttons->AddHomeNavigation();
 	Buttons->AddHomeNavigation();
+	auto* Notice = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("HomeNotice")));
+	if (!TestNotNull(TEXT("message line on the start page"), Notice)) return false;
+	TArray<UWidget*> WithLine = Page->GetAllChildren();
+	TestTrue(TEXT("the line comes first"), WithLine.Num() > 0 && WithLine[0] == Notice->GetParent());
+	WithLine.RemoveAt(0);
+	TestTrue(TEXT("the rest of the page keeps its order"), WithLine == PlayPage);
+	TestTrue(TEXT("no message yet"), Notice->GetParent()->GetVisibility() == ESlateVisibility::Collapsed);
+	for (const TCHAR* Message : { TEXT("Partie complète"), TEXT("Connexion perdue") })
+	{
+		TestTrue(TEXT("message taken"), Buttons->ShowHomeNotice(Message));
+		TestEqual(TEXT("last message shown"), Notice->GetText().ToString(), FString(Message));
+		TestTrue(TEXT("line visible"), Notice->GetParent()->GetVisibility() == ESlateVisibility::HitTestInvisible);
+	}
 	auto* Pages = Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages")));
 	if (!TestNotNull(TEXT("menu page switcher"), Pages)) return false;
 	TestEqual(TEXT("one shared career page"), Pages->GetNumWidgets(), 7);

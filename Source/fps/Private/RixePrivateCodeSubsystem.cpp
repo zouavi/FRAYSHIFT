@@ -1,6 +1,7 @@
 // RIXE phase 3 (private path): connection codes (RixeConnectCode.h). No online service and no account.
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeGameSession.h"
+#include "RixeMenuButtons.h"
 #include "RixeModeration.h"
 #include "RixeRejoin.h"
 #include "RixeLocalProfileSubsystem.h"
@@ -61,7 +62,12 @@ void URixePrivateCodeSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		GI->GetTimerManager().SetTimer(WatchdogHandle, FTimerDelegate::CreateUObject(this, &URixePrivateCodeSubsystem::Watchdog), 5.0f, true);
-		GI->GetTimerManager().SetTimer(NoteHandle, FTimerDelegate::CreateUObject(this, &URixePrivateCodeSubsystem::DeliverPendingNote), 1.0f, true);
+		// Not a game timer: those stand still while the start page pauses the offline map, where the player comes back.
+		NoteHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+		{
+			DeliverPendingNote();
+			return true;
+		}), 1.0f);
 	}
 	if (GEngine && !IsRunningDedicatedServer())
 	{
@@ -326,27 +332,27 @@ void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriv
 	}
 	else if (Error.Contains(TEXT("Server full"), ESearchCase::IgnoreCase))
 	{
-		Note = TEXT("Partie complete : il n'y a plus de place.");
+		Note = TEXT("Partie complète : il n'y a plus de place.");
 	}
 	else if (Type == ENetworkFailure::OutdatedClient || Type == ENetworkFailure::OutdatedServer)
 	{
-		Note = TEXT("Version du jeu differente de celle de l'hote : mets le jeu a jour.");
+		Note = TEXT("Version du jeu différente de celle de l'hôte : mettez le jeu à jour.");
 	}
 	else if (bConnecting && Type == ENetworkFailure::ConnectionTimeout)
 	{
-		Note = TEXT("L'hote ne repond pas : il a peut-etre quitte, ou son pare-feu bloque la connexion.");
+		Note = TEXT("L'hôte ne répond pas : il a peut-être quitté, ou son pare-feu bloque la connexion.");
 	}
 	else if (bConnecting)
 	{
-		Note = TEXT("Connexion a l'hote impossible.");
+		Note = TEXT("Connexion à l'hôte impossible.");
 	}
 	else if (Error.Contains(TEXT("Host closed the connection"), ESearchCase::IgnoreCase))
 	{
-		Note = TEXT("L'hote a quitte la partie.");
+		Note = TEXT("L'hôte a quitté la partie.");
 	}
 	else
 	{
-		Note = TEXT("Connexion a l'hote perdue.");
+		Note = TEXT("Connexion à l'hôte perdue.");
 	}
 	URixeRejoinSubsystem* Rejoin = GI->GetSubsystem<URixeRejoinSubsystem>();
 	const bool bGaveUp = Rejoin && Rejoin->HandleFailure(Type, Error, bConnecting, Note);
@@ -387,8 +393,14 @@ void URixePrivateCodeSubsystem::DeliverPendingNote()
 			return;	// connecting again (code join): wait for the outcome
 		}
 	}
+	URixeMenuButtonsSubsystem* Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>();
 	// 4 s: a quick rejoin (match restart, immediate retry) shows nothing.
-	if (Age >= 4.0 && RixeCode::ShowNote(GI, PendingNote))
+	if (Age < 4.0 || (Menu && Menu->IsHomeComing()))
+	{
+		return;
+	}
+	// The start page covers the HUD: the note goes on the page while it is open.
+	if ((Menu && Menu->IsMenuVisible() && Menu->ShowHomeNotice(PendingNote)) || RixeCode::ShowNote(GI, PendingNote))
 	{
 		UE_LOG(LogRixeCode, Log, TEXT("Network error shown to the player: %s"), *PendingNote);
 		PendingNote.Reset();
@@ -400,8 +412,8 @@ void URixePrivateCodeSubsystem::Deinitialize()
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		GI->GetTimerManager().ClearTimer(WatchdogHandle);
-		GI->GetTimerManager().ClearTimer(NoteHandle);
 	}
+	FTSTicker::GetCoreTicker().RemoveTicker(NoteHandle);
 	if (GEngine && NetFailureHandle.IsValid())
 	{
 		GEngine->OnNetworkFailure().Remove(NetFailureHandle);

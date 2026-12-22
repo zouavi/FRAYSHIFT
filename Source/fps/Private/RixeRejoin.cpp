@@ -382,7 +382,7 @@ bool URixeRejoinSubsystem::HandleFailure(ENetworkFailure::Type Type, const FStri
 	{
 		bLeftMatch = false;
 		HomeMap.Reset();
-		Note = TEXT("Connexion perdue : reconnexion automatique en cours (/join stop pour rester ici).");
+		Note = TEXT("Connexion perdue : reconnexion automatique en cours (pour rester ici : /join stop dans le chat).");
 		UE_LOG(LogRixeRejoin, Log, TEXT("Rejoin: connection lost, trying to come back."));
 	}
 	return false;
