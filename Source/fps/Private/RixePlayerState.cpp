@@ -115,8 +115,47 @@ FString ARixePlayerState::CleanPlayerName(const FString& In)
 	return Out;
 }
 
+FString ARixePlayerState::NameSkeleton(const FString& Name)
+{
+	// Look-alikes of Latin letters (ToLower only knows ASCII: capitals have their own lines, by the shape of the capital). Not the full Unicode confusables table: the common cases.
+	struct FFold { TCHAR From; TCHAR To; };
+	static const FFold Folds[] = {
+		{0x0430, 'a'}, {0x0435, 'e'}, {0x043E, 'o'}, {0x0440, 'p'}, {0x0441, 'c'}, {0x0443, 'y'}, {0x0445, 'x'},
+		{0x0455, 's'}, {0x0456, 'i'}, {0x0458, 'j'}, {0x04CF, 'l'}, {0x043A, 'k'}, {0x0442, 't'}, {0x043D, 'h'}, {0x043C, 'm'},
+		{0x0432, 'b'}, {0x0491, 'r'},
+		{0x03B1, 'a'}, {0x03B5, 'e'}, {0x03B9, 'i'}, {0x03BA, 'k'}, {0x03BD, 'v'}, {0x03BF, 'o'}, {0x03C1, 'p'}, {0x03C4, 't'},
+		{0x03C5, 'u'}, {0x03C7, 'x'}, {0x03B7, 'n'},
+		{0x0410, 'a'}, {0x0412, 'b'}, {0x0415, 'e'}, {0x041A, 'k'}, {0x041C, 'm'}, {0x041D, 'h'}, {0x041E, 'o'}, {0x0420, 'p'},
+		{0x0421, 'c'}, {0x0422, 't'}, {0x0423, 'y'}, {0x0425, 'x'}, {0x0405, 's'}, {0x0406, 'i'}, {0x0408, 'j'}, {0x04C0, 'l'},
+		{0x0391, 'a'}, {0x0392, 'b'}, {0x0395, 'e'}, {0x0396, 'z'}, {0x0397, 'h'}, {0x0399, 'i'}, {0x039A, 'k'}, {0x039C, 'm'},
+		{0x039D, 'n'}, {0x039F, 'o'}, {0x03A1, 'p'}, {0x03A4, 't'}, {0x03A5, 'y'}, {0x03A7, 'x'},
+		{'1', 'l'}, {'0', 'o'}, {'|', 'l'}, {0x0131, 'i'},
+	};
+	FString Out;
+	for (const TCHAR Raw : Name.ToLower())
+	{
+		TCHAR C = Raw;
+		if (C >= 0xFF01 && C <= 0xFF5E)
+		{
+			C = static_cast<TCHAR>(C - 0xFF01 + 0x21);	// full-width ASCII
+			C = FChar::ToLower(C);
+		}
+		for (const FFold& F : Folds)
+		{
+			if (F.From == C)
+			{
+				C = F.To;
+				break;
+			}
+		}
+		Out.AppendChar(C);
+	}
+	return Out;
+}
+
 bool ARixePlayerState::IsNameHeldByOtherPlayer(const FString& Name) const
 {
+	const FString Skeleton = NameSkeleton(Name);
 	const UWorld* World = GetWorld();
 	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
 	if (!GS)
@@ -125,7 +164,7 @@ bool ARixePlayerState::IsNameHeldByOtherPlayer(const FString& Name) const
 	}
 	for (const APlayerState* Other : GS->PlayerArray)
 	{
-		if (Other && Other != this && !Other->IsABot() && !Other->IsInactive() && Other->GetPlayerName().Equals(Name, ESearchCase::IgnoreCase))
+		if (Other && Other != this && !Other->IsABot() && !Other->IsInactive() && NameSkeleton(Other->GetPlayerName()) == Skeleton)
 		{
 			return true;
 		}
