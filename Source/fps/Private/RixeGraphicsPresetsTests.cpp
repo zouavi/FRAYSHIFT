@@ -179,6 +179,25 @@ bool FRixeGraphicsDamagedFileTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSprintToggleSavedTest, "RIXE.GraphicsPresets.SprintToggle", GfxTestFlags)
+bool FRixeSprintToggleSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S;
+	TestFalse(TEXT("held key at first start"), S.bSprintToggle);
+	S.bSprintToggle = true;
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("a preset leaves it alone"), S.bSprintToggle);
+	FString Json = S.ToJson();
+	FRixeGraphicsState L;
+	TestTrue(TEXT("read back"), L.FromJson(Json) && L.bSprintToggle);
+	TestEqual(TEXT("the test removes the option"), Json.ReplaceInline(TEXT("\"SprintToggle\""), TEXT("\"Other\"")), 1);
+	TestTrue(TEXT("a file from an older version"), L.FromJson(Json) && !L.bSprintToggle);
+	L.bSprintToggle = true;
+	L.ResetToDefault();
+	TestFalse(TEXT("local data reset"), L.bSprintToggle);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeInterfaceSizeTest, "RIXE.GraphicsPresets.InterfaceSize", GfxTestFlags)
 bool FRixeInterfaceSizeTest::RunTest(const FString&)
 {

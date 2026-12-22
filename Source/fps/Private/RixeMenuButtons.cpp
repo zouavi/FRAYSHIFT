@@ -25,6 +25,7 @@
 #include "RixeTeamColours.h"
 #include "RixeCrosshair.h"
 #include "RixeFieldOfView.h"
+#include "RixeGraphicsPresets.h"
 #include "RixeLoadingScreenSubsystem.h"
 #include "Engine/LocalPlayer.h"
 
@@ -80,6 +81,12 @@ namespace RixeMenuButtons
 		return Index == 0 ? LOCTEXT("TeamMatch", "Match à mort par équipe") : LOCTEXT("GunGame", "Jeu d'armes");
 	}
 
+	/** The words of the aim row above it. */
+	static FText SprintName(int32 Index)
+	{
+		return Index == 0 ? LOCTEXT("SprintHold", "MAINTENIR") : LOCTEXT("SprintToggle", "BASCULER");
+	}
+
 	/** Marks the chosen button of a row. */
 	static void ShowChoice(const TWeakObjectPtr<UButton>& Button, const FText& Name, bool bSelected)
 	{
@@ -111,6 +118,24 @@ namespace RixeMenuButtons
 			To->SetSize(Like->GetSize());
 			To->SetHorizontalAlignment(Like->GetHorizontalAlignment());
 			To->SetVerticalAlignment(Like->GetVerticalAlignment());
+		}
+	}
+
+	/** A vertical box cannot insert into a live menu: takes off what follows Above, adds Child, puts the rest back. */
+	static void InsertUnder(UVerticalBox* Box, const UWidget& Above, UWidget* Child)
+	{
+		const int32 At = Box->GetChildIndex(&Above) + 1;
+		TArray<TPair<UWidget*, const UVerticalBoxSlot*>> Below;
+		while (At < Box->GetChildrenCount())
+		{
+			UWidget* Next = Box->GetChildAt(At);
+			Below.Emplace(Next, Cast<UVerticalBoxSlot>(Next->Slot));
+			Box->RemoveChildAt(At);
+		}
+		Append(Box, Child, Cast<UVerticalBoxSlot>(Above.Slot));
+		for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
+		{
+			Append(Box, Entry.Key, Entry.Value);
 		}
 	}
 
@@ -345,6 +370,7 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		RixeMenuButtons::Append(AudioPage, SoundRow, Cast<UVerticalBoxSlot>(VolumeRow->Slot));
 	}
 	AddFieldOfView(Tree, *JoinButton, *JoinText);
+	AddSprintMode(Tree);
 	// The crosshair (spec 21) and loading-screen (spec 72) screens sit at the end of the Graphics tab.
 	if (UVerticalBox* GraphicsPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageGfx"))))
 	{
@@ -490,19 +516,59 @@ void URixeMenuButtonsSubsystem::AddFieldOfView(UWidgetTree& Tree, const UButton&
 	Font.Size = FMath::Max(8.f, Font.Size * 0.75f);
 	Note->SetFont(Font);
 	Note->SetAutoWrapText(true);
-	// A vertical box cannot insert into a live menu: take off what follows, add the note, put the rest back.
-	const int32 At = Page->GetChildIndex(Row) + 1;
-	TArray<TPair<UWidget*, const UVerticalBoxSlot*>> Below;
-	while (At < Page->GetChildrenCount())
+	RixeMenuButtons::InsertUnder(Page, *Row, Note);
+}
+
+void URixeMenuButtonsSubsystem::AddSprintMode(UWidgetTree& Tree)
+{
+	UHorizontalBox* AimRow = Cast<UHorizontalBox>(Tree.FindWidget(TEXT("RowAim")));
+	const UTextBlock* AimLabel = Cast<UTextBlock>(Tree.FindWidget(TEXT("RowAim_Lbl")));
+	const UButton* AimHold = Cast<UButton>(Tree.FindWidget(TEXT("BtnAimHold")));
+	const UButton* AimToggle = Cast<UButton>(Tree.FindWidget(TEXT("BtnAimToggle")));
+	const UTextBlock* AimText = AimHold ? Cast<UTextBlock>(AimHold->GetContent()) : nullptr;
+	UVerticalBox* Page = AimRow ? Cast<UVerticalBox>(AimRow->GetParent()) : nullptr;
+	if (!AimLabel || !AimToggle || !AimText || !Page)
 	{
-		UWidget* Child = Page->GetChildAt(At);
-		Below.Emplace(Child, Cast<UVerticalBoxSlot>(Child->Slot));
-		Page->RemoveChildAt(At);
+		return;
 	}
-	RixeMenuButtons::Append(Page, Note, Cast<UVerticalBoxSlot>(Row->Slot));
-	for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
+	UHorizontalBox* Row = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowSprint"));
+	UTextBlock* Label = RixeMenuButtons::MakeText(Tree, LOCTEXT("SprintMode", "Mode de course"), *AimLabel);
+	Label->SetMinDesiredWidth(AimLabel->GetMinDesiredWidth());
+	Row->AddChildToHorizontalBox(Label);
+	RixeMenuButtons::CopySlot(Cast<UHorizontalBoxSlot>(Label->Slot), AimLabel);
+	SprintButtons[0] = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnSprintHold"), RixeMenuButtons::SprintName(0), *AimHold, *AimText);
+	SprintButtons[1] = RixeMenuButtons::MakeButton(Tree, *Row, TEXT("RixeBtnSprintToggle"), RixeMenuButtons::SprintName(1), *AimToggle, *AimText);
+	SprintButtons[0]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::HoldToSprint);
+	SprintButtons[1]->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::PressToSprint);
+	RixeMenuButtons::InsertUnder(Page, *AimRow, Row);
+	ShowSprintMode();
+}
+
+void URixeMenuButtonsSubsystem::HoldToSprint()
+{
+	if (URixeGraphicsSubsystem* Options = GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>())
 	{
-		RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
+		Options->SetSprintToggle(false);
+	}
+	ShowSprintMode();
+}
+
+void URixeMenuButtonsSubsystem::PressToSprint()
+{
+	if (URixeGraphicsSubsystem* Options = GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>())
+	{
+		Options->SetSprintToggle(true);
+	}
+	ShowSprintMode();
+}
+
+void URixeMenuButtonsSubsystem::ShowSprintMode()
+{
+	const URixeGraphicsSubsystem* Options = GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>();
+	const int32 Chosen = Options && Options->IsSprintToggle() ? 1 : 0;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		RixeMenuButtons::ShowChoice(SprintButtons[i], RixeMenuButtons::SprintName(i), i == Chosen);
 	}
 }
 

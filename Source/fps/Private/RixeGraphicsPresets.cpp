@@ -507,6 +507,7 @@ void FRixeGraphicsState::ResetToDefault()
 	LastBenchmark = FRixeBenchmarkReport();
 	PreviousBenchmark = FRixeBenchmarkReport();
 	InterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
+	bSprintToggle = false;
 }
 
 int32 FRixeGraphicsRules::CleanInterfaceSize(int32 Percent)
@@ -635,6 +636,7 @@ FString FRixeGraphicsState::ToJson() const
 	Root->SetStringField(TEXT("CustomName"), CustomName);
 	Root->SetObjectField(TEXT("Values"), ValuesToJson(Values));
 	Root->SetNumberField(TEXT("InterfaceSize"), InterfaceSize);
+	Root->SetBoolField(TEXT("SprintToggle"), bSprintToggle);
 	TArray<TSharedPtr<FJsonValue>> List;
 	for (const FRixeGraphicsCustomConfig& C : CustomConfigs)
 	{
@@ -735,6 +737,8 @@ bool FRixeGraphicsState::FromJson(const FString& Json)
 	int32 Size = FRixeGraphicsRules::NormalInterfaceSize;	// absent in files written before 22 Dec 2026
 	Root->TryGetNumberField(TEXT("InterfaceSize"), Size);
 	InterfaceSize = FRixeGraphicsRules::CleanInterfaceSize(Size);
+	bSprintToggle = false;	// absent in files written before 22 Dec 2026
+	Root->TryGetBoolField(TEXT("SprintToggle"), bSprintToggle);
 	CustomName.Empty();
 	FString Name;
 	if (P == ERixeGraphicsPreset::Custom && Root->TryGetStringField(TEXT("CustomName"), Name) && FindCustomConfig(Name) != INDEX_NONE)
@@ -1413,6 +1417,13 @@ void URixeGraphicsSubsystem::SetInterfaceSize(int32 Percent)
 	ShowInterfaceSize(State.InterfaceSize);
 	SaveState();
 	UE_LOG(LogRixeGraphics, Log, TEXT("Interface size %d %%"), State.InterfaceSize);
+}
+
+void URixeGraphicsSubsystem::SetSprintToggle(bool bToggle)
+{
+	State.bSprintToggle = bToggle;
+	SaveState();
+	UE_LOG(LogRixeGraphics, Log, TEXT("Sprint: %s"), bToggle ? TEXT("one press") : TEXT("held key"));
 }
 
 void URixeGraphicsSubsystem::ResetToFirstInstall()

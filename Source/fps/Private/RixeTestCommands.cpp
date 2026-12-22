@@ -24,6 +24,9 @@
 //                             the camera's field and what the screen really shows (sideways and in height).
 //   rixe.test.display [MODE X Y | keep | revert]  tries a display (MODE: windowed, borderless or fullscreen) like the graphics
 //                             screen, or answers its question; then logs the display, the saved settings and whether it waits.
+//   rixe.test.sprint [0|1]   with 0 or 1, chooses "hold" or "one press" like the menu does and saves it; then logs the choice,
+//                             whether the sprint is held for the player, whether the character sprints, and its speed.
+//   rixe.test.tap KEY [S]    presses KEY once and lets it go S s later (default 0.1). Input.+key presses it again every frame.
 //   rixe.test.aim [S]        for S s (default 600) after the local player has a pawn, turns to the nearest visible
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
@@ -55,6 +58,7 @@
 #include "RixeReflect.h"
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
+#include "RixeSprintToggle.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -647,6 +651,56 @@ static void Fov(const TArray<FString>& Args, UWorld* World)
 		FMath::RadiansToDegrees(2.0 * FMath::Atan(1.0 / View.ProjectionMatrix.M[1][1])), Size.X, Size.Y);
 }
 
+static void Sprint(const TArray<FString>& Args, UWorld* World)
+{
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	URixeGraphicsSubsystem* Options = GI ? GI->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	const URixeSprintToggleSubsystem* Toggle = GI ? GI->GetSubsystem<URixeSprintToggleSubsystem>() : nullptr;
+	const APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Options || !Toggle || !Pawn)
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.sprint: no player"));
+		return;
+	}
+	if (Args.Num() > 0)
+	{
+		Options->SetSprintToggle(Args[0] == TEXT("1"));
+	}
+	const FBoolProperty* Sprinting = RixeReflect::Find<FBoolProperty>(Pawn, TEXT("RixeSprinting"));
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.sprint: one press %d, held for the player %d, sprinting %d, speed %.0f"),
+		Options->IsSprintToggle(), Toggle->IsHolding(), Sprinting && Sprinting->GetPropertyValue_InContainer(Pawn), Pawn->GetVelocity().Size2D());
+}
+
+static void SendKey(APlayerController* PC, const FKey& Key, EInputEvent Event)
+{
+	if (PC)
+	{
+		PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, Event, Event == IE_Released ? 0.f : 1.f));
+	}
+}
+
+static void Tap(const TArray<FString>& Args, UWorld* World)
+{
+	const FKey Key(Args.Num() > 0 ? *Args[0] : TEXT(""));
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	if (!GI || !Key.IsValid())
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.tap KEY [SECONDS]"));
+		return;
+	}
+	SendKey(GI->GetFirstLocalPlayerController(), Key, IE_Pressed);
+	TWeakObjectPtr<UGameInstance> WeakGI = GI;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Key](float)
+	{
+		if (UGameInstance* Game = WeakGI.Get())
+		{
+			SendKey(Game->GetFirstLocalPlayerController(), Key, IE_Released);
+		}
+		return false;
+	}), Args.Num() > 1 ? FMath::Max(0.05f, FCString::Atof(*Args[1])) : 0.1f);
+}
+
 static void DisplayAttempt(const TArray<FString>& Args, UWorld* World)
 {
 	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
@@ -684,6 +738,14 @@ static FAutoConsoleCommandWithWorldAndArgs DisplayCmd(TEXT("rixe.test.display"),
 static FAutoConsoleCommandWithWorldAndArgs FovCmd(TEXT("rixe.test.fov"),
 	TEXT("Test only: optionally set and save the field of view, then log the value and what the screen shows. Args: [DEGREES]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Fov));
+
+static FAutoConsoleCommandWithWorldAndArgs TapCmd(TEXT("rixe.test.tap"),
+	TEXT("rixe.test.tap KEY [SECONDS]: presses a key once and lets it go. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Tap));
+
+static FAutoConsoleCommandWithWorldAndArgs SprintCmd(TEXT("rixe.test.sprint"),
+	TEXT("rixe.test.sprint [0|1]: hold (0) or one press (1) to sprint, then logs what the character does. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Sprint));
 
 static FAutoConsoleCommandWithWorldAndArgs RenameCmd(TEXT("rixe.test.rename"),
 	TEXT("Test only: once in a match, ask N times to be renamed NAME<i>. Args: N NAME"),

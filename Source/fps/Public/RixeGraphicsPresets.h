@@ -224,6 +224,8 @@ public:
 	FRixeBenchmarkReport PreviousBenchmark;
 	/** Independent of the preset: a preset changes how the game looks, not how well its texts are read. */
 	int32 InterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
+	/** One press of the sprint key instead of holding it (spec 22.3). Kept with the display options to share their save, export and reset. */
+	bool bSprintToggle = false;
 
 	/**
 	 * A damaged file is set aside and the last valid copy ("<Path>.bak") is used instead. Returns false without any
@@ -319,6 +321,13 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
 	void SetInterfaceSize(int32 Percent);
+
+	/** Sprint on one press instead of a held key (spec 22.3), applied by URixeSprintToggleSubsystem and saved. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Input")
+	bool IsSprintToggle() const { return State.bSprintToggle; }
+
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Input")
+	void SetSprintToggle(bool bToggle);
 
 	/** Sends a size to the engine, without saving it. */
 	static void ShowInterfaceSize(int32 Percent);
