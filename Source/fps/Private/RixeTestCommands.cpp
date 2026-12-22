@@ -36,8 +36,8 @@
 //                             living enemy and clicks the fire button, so kills come from real shots; every 5 s logs
 //                             the server's kill count and the career counters (kills, xp, matches, wins).
 //                             Compiled only with RIXE_TEST_AIM=1 (see below): published test builds are Development.
-//   rixe.test.hurt NAME S [D]  host: S s after the remote player NAME has a pawn, a living enemy of that player takes
-//                             D health (default 10) from it once. Compiled only with RIXE_TEST_AIM=1.
+//   rixe.test.hurt NAME S [D] [T]  host: S s after the remote player NAME has a pawn, a living enemy of that player takes
+//                             D health (default 10) from it, in T lives (default 1). Compiled only with RIXE_TEST_AIM=1.
 //   rixe.test.leavehurt S     player: leaves the match S s after its first loss of health in it.
 //   rixe.test.datapage M [PATH]  once M more matches are in the career, opens "Mes donnees", logs its level text,
 //                             saves a screenshot to PATH if given, and closes it.
@@ -65,6 +65,7 @@
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
 #include "RixeSprintToggle.h"
+#include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Blueprint/UserWidget.h"
@@ -84,6 +85,7 @@
 #include "Engine/NetDriver.h"
 #include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -295,6 +297,37 @@ static int32 TeamOf(const APawn* Pawn)
 	return Prop ? Prop->GetPropertyValue_InContainer(Pawn) : -1;
 }
 
+/** 1 when the mesh plays the animations this weapon asks for ("On Weapon Activated" of BP_ShooterCharacter sets them). */
+static bool HasWeaponPose(const USkeletalMeshComponent* Mesh, const AActor* Weapon, const TCHAR* Variable)
+{
+	const FClassProperty* Wanted = Weapon ? FindFProperty<FClassProperty>(Weapon->GetClass(), Variable) : nullptr;
+	const UObject* Class = Wanted ? Wanted->GetObjectPropertyValue_InContainer(Weapon) : nullptr;
+	return Class && Mesh && Mesh->GetAnimInstance() && Mesh->GetAnimInstance()->GetClass() == Class;
+}
+
+/** What each living player holds and shows: the arms and the ammunition need a weapon that told its pawn (Tools/respawn_weapon_test.py). */
+static void ReportHands(UWorld* W)
+{
+	for (const ACharacter* Pawn : TActorRange<ACharacter>(W))
+	{
+		const FObjectPropertyBase* Current = FindFProperty<FObjectPropertyBase>(Pawn->GetClass(), TEXT("Current Weapon"));
+		const FObjectPropertyBase* View = FindFProperty<FObjectPropertyBase>(Pawn->GetClass(), TEXT("FirstPersonMesh"));
+		const FNumericProperty* Health = FindFProperty<FNumericProperty>(Pawn->GetClass(), TEXT("Current HP"));
+		if (!Current || !View || !Health || !Pawn->GetPlayerState())
+		{
+			continue;
+		}
+		const void* Value = Health->ContainerPtrToValuePtr<void>(Pawn);
+		const double HP = Health->IsFloatingPoint() ? Health->GetFloatingPointPropertyValue(Value) : static_cast<double>(Health->GetSignedIntPropertyValue(Value));
+		const AActor* Weapon = Cast<AActor>(Current->GetObjectPropertyValue_InContainer(Pawn));
+		const USkeletalMeshComponent* Arms = Cast<USkeletalMeshComponent>(View->GetObjectPropertyValue_InContainer(Pawn));
+		UE_LOG(LogRixeTest, Log, TEXT("Hands: %s pawn=%u local=%d alive=%d weapon=%s owned=%d shown=%d arms=%d body=%d"),
+			*Pawn->GetPlayerState()->GetPlayerName(), Pawn->GetUniqueID(), Pawn->IsLocallyControlled(), HP > 0.0,
+			Weapon ? *Weapon->GetClass()->GetName() : TEXT("none"), Weapon && Weapon->GetOwner() == Pawn, Weapon && !Weapon->IsHidden(),
+			HasWeaponPose(Arms, Weapon, TEXT("First Person Anim Instance")), HasWeaponPose(Pawn->GetMesh(), Weapon, TEXT("Third Person Anim Instance")));
+	}
+}
+
 static void ReportOnce(UWorld* W)
 {
 	TArray<UUserWidget*> Widgets;
@@ -316,6 +349,7 @@ static void ReportOnce(UWorld* W)
 		? FString::Printf(TEXT("%.0f,%.0f,%.0f"), Local->GetPawn()->GetActorLocation().X, Local->GetPawn()->GetActorLocation().Y,
 			FRotator::NormalizeAxis(Local->GetControlRotation().Yaw))
 		: FString(TEXT("none"));
+	ReportHands(W);
 	const TCHAR* Mode = W->GetNetMode() == NM_Client ? TEXT("client") : (W->GetNetMode() == NM_ListenServer ? TEXT("host") : TEXT("alone"));
 	UE_LOG(LogRixeTest, Log, TEXT("Report: world=%u mode=%s map=%s time=%.0f pawn=%s team=%d widgets[%s] at=%s"),
 		W->GetUniqueID(), Mode, *W->GetMapName(), W->GetTimeSeconds(),
@@ -1004,16 +1038,18 @@ static void Hurt(const TArray<FString>& Args, UWorld* World)
 {
 	if (Args.Num() < 2 || !World)
 	{
-		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.hurt NAME SECONDS [DAMAGE]"));
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.hurt NAME SECONDS [DAMAGE] [TIMES]"));
 		return;
 	}
 	const FString Name = Args[0];
 	const double Delay = FCString::Atod(*Args[1]);
 	const float Damage = Args.Num() > 2 ? FCString::Atof(*Args[2]) : 10.f;
+	int32 Times = Args.Num() > 3 ? FCString::Atoi(*Args[3]) : 1;
 	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();
+	TWeakObjectPtr<APawn> LastHit;
 	double SeenAt = -1.0;
 	const double Start = FPlatformTime::Seconds();
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Name, Delay, Damage, SeenAt, Start](float) mutable
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Name, Delay, Damage, Times, LastHit, SeenAt, Start](float) mutable
 	{
 		const double Now = FPlatformTime::Seconds();
 		UGameInstance* GI = WeakGI.Get();
@@ -1035,7 +1071,7 @@ static void Hurt(const TArray<FString>& Args, UWorld* World)
 				Target = PC->GetPawn();
 			}
 		}
-		if (!Target)
+		if (!Target || Target == LastHit)	// not back yet from the last hit
 		{
 			SeenAt = -1.0;
 			return true;
@@ -1056,14 +1092,15 @@ static void Hurt(const TArray<FString>& Args, UWorld* World)
 			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.hurt %s: %.0f from %s (team %d)"), *Name, Damage,
 				*Enemy->GetPlayerState()->GetPlayerName(), EnemyTeam);
 			UGameplayStatics::ApplyDamage(Target, Damage, Enemy->GetController(), Enemy, nullptr);
-			return false;
+			LastHit = Target;
+			return --Times > 0;
 		}
 		return true;	// no living enemy yet
 	}), 0.25f);
 }
 
 static FAutoConsoleCommandWithWorldAndArgs HurtCmd(TEXT("rixe.test.hurt"),
-	TEXT("Test only: host, an enemy hits the remote player NAME once. Args: NAME SECONDS [DAMAGE]"),
+	TEXT("Test only: host, an enemy hits the remote player NAME once per life. Args: NAME SECONDS [DAMAGE] [TIMES]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Hurt));
 #endif // RIXE_TEST_AIM
 
