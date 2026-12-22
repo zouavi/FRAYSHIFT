@@ -33,14 +33,17 @@ double FRixeSpawnRules::Score(const FRixeSpawnCandidate& C)
 	{
 		Score += 10.0;
 	}
+	double History = 0.0;
 	if (C.SinceLastUse >= 0.0 && C.SinceLastUse < ReuseSeconds)
 	{
-		Score -= 40.0 * (1.0 - C.SinceLastUse / ReuseSeconds);
+		History += 40.0 * (1.0 - C.SinceLastUse / ReuseSeconds);
 	}
 	if (C.SinceDeathNearby >= 0.0 && C.SinceDeathNearby < DeathSeconds)
 	{
-		Score -= 30.0 * (1.0 - C.SinceDeathNearby / DeathSeconds);
+		History += 30.0 * (1.0 - C.SinceDeathNearby / DeathSeconds);
 	}
+	// A trapped zone stays bad for as long as it is remembered. Not added to the rest: the same deaths are already in it.
+	Score -= IsTrapped(C) ? FMath::Max(History, 90.0) : History;
 	if (C.bOccupied)
 	{
 		Score -= 1000.0;
@@ -59,6 +62,16 @@ TArray<int32> FRixeSpawnRules::Rank(const TArray<FRixeSpawnCandidate>& Candidate
 	}
 	Order.StableSort([&Scores](int32 A, int32 B) { return Scores[A] > Scores[B]; });
 	return Order;
+}
+
+bool FRixeSpawnRules::IsEarlyDeath(bool bKilledByEnemy, double SecondsSinceSpawn)
+{
+	return bKilledByEnemy && SecondsSinceSpawn >= 0.0 && SecondsSinceSpawn < EarlyDeathSeconds;
+}
+
+bool FRixeSpawnRules::IsTrapped(const FRixeSpawnCandidate& Candidate)
+{
+	return Candidate.RecentEarlyDeaths >= TrapDeaths;
 }
 
 bool FRixeSpawnRules::IsEnemy(bool bFreeForAll, int32 OwnTeam, int32 OtherTeam)
@@ -111,6 +124,15 @@ void URixeSpawnSelector::Deinitialize()
 	if (NumSpawns > 0)
 	{
 		UE_LOG(LogRixeSpawn, Log, TEXT("Spawns of the match: %d, hit within %.0f s: %d."), NumSpawns, FRixeSpawnRules::EarlySeconds, NumEarlyHits);
+		FString ByStart;
+		EarlyDeathsByStart.ValueSort([](int32 A, int32 B) { return A > B; });
+		for (const TPair<FString, int32>& Entry : EarlyDeathsByStart)
+		{
+			ByStart += FString::Printf(TEXT("%s%s %d"), ByStart.IsEmpty() ? TEXT("") : TEXT(", "), *Entry.Key, Entry.Value);
+		}
+		UE_LOG(LogRixeSpawn, Log, TEXT("Killed within %.0f s of a spawn: %d (red %d, blue %d), trapped starts avoided %d, by start: %s."),
+			FRixeSpawnRules::EarlyDeathSeconds, NumEarlyDeaths, EarlyDeathsByTeam[0], EarlyDeathsByTeam[1], NumTrapsAvoided,
+			ByStart.IsEmpty() ? TEXT("none") : *ByStart);
 	}
 	if (URixeScoreTracker* Tracker = GetWorld() ? GetWorld()->GetSubsystem<URixeScoreTracker>() : nullptr)
 	{
@@ -162,6 +184,10 @@ FRixeSpawnCandidate URixeSpawnSelector::Evaluate(const APlayerStart* Start, cons
 			Result.SinceDeathNearby = Now - Death.Time;	// the list is in time order: the last one found is the latest
 		}
 	}
+	for (const FEarlyDeath& Death : EarlyDeaths)
+	{
+		Result.RecentEarlyDeaths += (bFreeForAll || Death.Team == Team) && FVector::Dist(Place, Death.Start) < FRixeSpawnRules::DeathRadius ? 1 : 0;
+	}
 	return Result;
 }
 
@@ -193,6 +219,7 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	}
 	const double Now = World->GetTimeSeconds();
 	Deaths.RemoveAll([Now](const FDeathSpot& Death) { return Now - Death.Time > FRixeSpawnRules::DeathSeconds; });
+	EarlyDeaths.RemoveAll([Now](const FEarlyDeath& Death) { return Now - Death.Time > FRixeSpawnRules::TrapMemorySeconds; });
 	const bool bFreeForAll = FRixeGunGameNames::IsRequested(Mode->OptionsString);
 	const int32 Team = RixeSpawn::TeamOfStart(From);
 	Starts.RemoveAll([Team, bFreeForAll](const APlayerStart* Start) { return !bFreeForAll && RixeSpawn::TeamOfStart(Start) != Team; });
@@ -215,6 +242,18 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 		}
 	}
 	const APlayerStart* Chosen = Starts[Used];
+	TArray<FRixeSpawnCandidate> WithoutTraps = Candidates;
+	for (FRixeSpawnCandidate& Candidate : WithoutTraps)
+	{
+		Candidate.RecentEarlyDeaths = 0;
+	}
+	const int32 Usual = FRixeSpawnRules::Rank(WithoutTraps)[0];
+	if (Usual != Used && FRixeSpawnRules::IsTrapped(Candidates[Usual]) && !FRixeSpawnRules::IsTrapped(Candidates[Used]))
+	{
+		++NumTrapsAvoided;
+		UE_LOG(LogRixeSpawn, Log, TEXT("Spawn trap avoided: %s (%d early deaths in %.0f s), %s instead."),
+			*Starts[Usual]->GetName(), Candidates[Usual].RecentEarlyDeaths, FRixeSpawnRules::TrapMemorySeconds, *Chosen->GetName());
+	}
 	LastUse.Add(Chosen, Now);
 	for (auto It = Fresh.CreateIterator(); It; ++It)
 	{
@@ -224,6 +263,14 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 		}
 	}
 	Fresh.Add(Pawn, Now);
+	for (auto It = Births.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || Now - It.Value().Time > FRixeSpawnRules::EarlyDeathSeconds)
+		{
+			It.RemoveCurrent();
+		}
+	}
+	Births.Add(Pawn, { Chosen, Now, Team });
 	++NumSpawns;
 	Pawn->OnTakeAnyDamage.AddUniqueDynamic(this, &URixeSpawnSelector::HandleDamage);
 
@@ -260,10 +307,34 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 
 void URixeSpawnSelector::HandleDeath(const FRixeDeathEvent& Death)
 {
-	if (Death.Victim)
+	if (!Death.Victim)
 	{
-		Deaths.Add({ Death.Victim->GetActorLocation(), GetWorld()->GetTimeSeconds() });
+		return;
 	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	Deaths.Add({ Death.Victim->GetActorLocation(), Now });
+	FBirth Birth;
+	if (!Births.RemoveAndCopyValue(Death.Victim, Birth) || !Birth.Start.IsValid())
+	{
+		return;
+	}
+	const AGameModeBase* Mode = GetWorld()->GetAuthGameMode();
+	const bool bFreeForAll = Mode && FRixeGunGameNames::IsRequested(Mode->OptionsString);
+	const bool bByEnemy = Death.KillerPawn
+		? Death.KillerPawn != Death.Victim && FRixeSpawnRules::IsEnemy(bFreeForAll, RixeSpawn::TeamOfPawn(Death.Victim), RixeSpawn::TeamOfPawn(Death.KillerPawn))
+		: Death.KillerPS != nullptr;
+	if (!FRixeSpawnRules::IsEarlyDeath(bByEnemy, Now - Birth.Time))
+	{
+		return;
+	}
+	EarlyDeaths.Add({ Birth.Start->GetActorLocation(), Now, Birth.Team });
+	++NumEarlyDeaths;
+	++EarlyDeathsByStart.FindOrAdd(Birth.Start->GetName());
+	if (!bFreeForAll && (Birth.Team == 0 || Birth.Team == 1))
+	{
+		++EarlyDeathsByTeam[Birth.Team];
+	}
+	UE_LOG(LogRixeSpawn, Log, TEXT("Early death: %s, %.1f s after its spawn on %s."), *GetNameSafe(Death.Victim), Now - Birth.Time, *Birth.Start->GetName());
 }
 
 void URixeSpawnSelector::HandleDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser)

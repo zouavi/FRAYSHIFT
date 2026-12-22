@@ -27,6 +27,8 @@ struct FPS_API FRixeSpawnCandidate
 	double SinceLastUse = -1.0;
 	/** Time since the last death close to this start, or negative when there was none. */
 	double SinceDeathNearby = -1.0;
+	/** Lives begun in this zone and ended by an enemy right after the spawn, in the last TrapMemorySeconds. */
+	int32 RecentEarlyDeaths = 0;
 	/** Somebody stands on it. */
 	bool bOccupied = false;
 };
@@ -44,12 +46,20 @@ struct FPS_API FRixeSpawnRules
 	static constexpr double DeathRadius = 1000.0;
 	/** A hit this soon after a spawn counts as a bad spawn (target: fewer than 10 %). */
 	static constexpr double EarlySeconds = 3.0;
+	/** Spawn trap (spec 35.1): this many lives ended by an enemy this soon after a spawn in the same zone, in this time. */
+	static constexpr double EarlyDeathSeconds = 5.0;
+	static constexpr double TrapMemorySeconds = 30.0;
+	static constexpr int32 TrapDeaths = 2;
 
 	/** Higher is better. */
 	static double Score(const FRixeSpawnCandidate& Candidate);
 
 	/** Indices from the best start to the worst; equal scores keep their order, so the result is deterministic. */
 	static TArray<int32> Rank(const TArray<FRixeSpawnCandidate>& Candidates);
+
+	/** Only a kill by an enemy counts: nobody can move the spawns by falling, killing themselves or leaving. */
+	static bool IsEarlyDeath(bool bKilledByEnemy, double SecondsSinceSpawn);
+	static bool IsTrapped(const FRixeSpawnCandidate& Candidate);
 
 	/** Free-for-all: everybody. Teams: another known team (-1 = not a match character). */
 	static bool IsEnemy(bool bFreeForAll, int32 OwnTeam, int32 OtherTeam);
@@ -82,6 +92,20 @@ private:
 		double Time;
 	};
 
+	struct FBirth
+	{
+		TWeakObjectPtr<const APlayerStart> Start;
+		double Time = 0.0;
+		int32 Team = -1;
+	};
+
+	struct FEarlyDeath
+	{
+		FVector Start;
+		double Time;
+		int32 Team;
+	};
+
 	FRixeSpawnCandidate Evaluate(const APlayerStart* Start, const APawn* Pawn, int32 Team, bool bFreeForAll) const;
 	void HandleDeath(const FRixeDeathEvent& Death);
 
@@ -92,6 +116,14 @@ private:
 	TArray<FDeathSpot> Deaths;
 	/** Pawns not hit yet, with their spawn time. */
 	TMap<TWeakObjectPtr<const AActor>, double> Fresh;
+	/** Where and when the living characters appeared, and the lives that ended too soon in the last TrapMemorySeconds. */
+	TMap<TWeakObjectPtr<const AActor>, FBirth> Births;
+	TArray<FEarlyDeath> EarlyDeaths;
+	/** Whole match, for the summary: early deaths by start name and by team (red, blue). */
+	TMap<FString, int32> EarlyDeathsByStart;
+	int32 EarlyDeathsByTeam[2] = { 0, 0 };
+	int32 NumEarlyDeaths = 0;
+	int32 NumTrapsAvoided = 0;
 	FDelegateHandle DeathHandle;
 	int32 NumSpawns = 0;
 	int32 NumEarlyHits = 0;
