@@ -32,11 +32,12 @@ namespace RixeKeyBindingsTests
 		return Settings->GetActiveKeyProfile() ? Settings : nullptr;
 	}
 
-	static bool Choose(UEnhancedInputUserSettings& Settings, FName Action, const FKey& Key)
+	static bool Choose(UEnhancedInputUserSettings& Settings, FName Action, const FKey& Key,
+		EPlayerMappableKeySlot Slot = EPlayerMappableKeySlot::First)
 	{
 		FMapPlayerKeyArgs Args;
 		Args.MappingName = Action;
-		Args.Slot = EPlayerMappableKeySlot::First;
+		Args.Slot = Slot;
 		Args.NewKey = Key;
 		FGameplayTagContainer Failure;
 		Settings.MapPlayerKey(Args, Failure);
@@ -146,6 +147,17 @@ bool FRixeKeyResetTest::RunTest(const FString&)
 	TestTrue(TEXT("the other change is kept"), Button(Reload)->GetVisibility() == ESlateVisibility::Hidden
 		&& Button(Jump)->GetVisibility() == ESlateVisibility::Visible);
 	TestFalse(TEXT("an unknown action is refused"), RixeKeyBindings::ResetAction(*Settings, TEXT("NoSuchAction")));
+
+	TestTrue(TEXT("Reload also takes the key of Interact, in its second box"), Choose(*Settings, Reload, EKeys::E, EPlayerMappableKeySlot::Second));
+	RixeKeyBindings::Refresh(*Menu, *Settings);
+	TestTrue(TEXT("a second key is compared too"), Note->GetText().ToString().Contains(TEXT("Reload")));
+	TestTrue(TEXT("a second key can be reset"), Button(Reload)->GetVisibility() == ESlateVisibility::Visible);
+	TestTrue(TEXT("Reload gets its default back again"), RixeKeyBindings::ResetAction(*Settings, Reload));
+	RixeKeyBindings::Refresh(*Menu, *Settings);
+	TestTrue(TEXT("no warning after the second reset"), Note->GetText().IsEmpty() && Button(Reload)->GetVisibility() == ESlateVisibility::Hidden);
+	TArray<FKey> Left;
+	Settings->GetActiveKeyProfile()->GetMappedKeysInRow(Reload, Left);
+	TestTrue(TEXT("only the shipped key is left"), Left.Contains(EKeys::R) && !Left.Contains(EKeys::E));
 
 	UWidgetSwitcher* Pages = Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages")));
 	UWidget* KeyPage = Menu->WidgetTree->FindWidget(TEXT("PageKeys"));

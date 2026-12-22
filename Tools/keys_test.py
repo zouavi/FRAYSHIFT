@@ -25,7 +25,7 @@ from pathlib import Path
 
 from match_rules_test import CAP_FPS, MAP, text, wait_for
 
-LINE = re.compile(r"rixe\.test\.keys: shown ([01]), shared \[([^\]]*)\], changed \[([^\]]*)\], note \[([^\r\n]*)\]")
+LINE = re.compile(r"rixe\.test\.keys: shown ([01]), shared \[([^\]]*)\], changed \[([^\]]*)\], box \[([^\]]*)\], note \[([^\r\n]*)\]")
 
 
 def at(seconds: float, command: str = "") -> str:
@@ -34,19 +34,19 @@ def at(seconds: float, command: str = "") -> str:
 
 NOTHING = (set(), set(), 0)
 BOTH = ({"Reload", "Interact", "Jump"}, {"Reload", "Jump"}, 2)
-# name, commands, expected (marked actions, actions with a button, keys named by the warning) of each line in order
+# name, commands, expected (marked actions, actions with a button, keys named by the warning, key in the box of the action just changed)
 RUNS = [
     ("first", [at(3), at(5, "Reload E"), at(7, "Jump Tab")],
-     [NOTHING, ({"Reload", "Interact"}, {"Reload"}, 1), BOTH]),
+     [(*NOTHING, ""), ({"Reload", "Interact"}, {"Reload"}, 1, "E"), (*BOTH, "Tab")]),
     ("second", [at(3), at(5, "Reload default"), at(7, "Jump default")],
-     [BOTH, ({"Jump"}, {"Jump"}, 1), NOTHING]),
-    ("third", [at(3)], [NOTHING]),
+     [(*BOTH, ""), ({"Jump"}, {"Jump"}, 1, "R"), (*NOTHING, "SpaceBar")]),
+    ("third", [at(3)], [(*NOTHING, "")]),
 ]
 
 
-def states(log: str) -> list[tuple[str, set[str], set[str], int]]:
-    """(tab shown, marked actions, actions with a button, keys named by the warning) of every line, in order."""
-    return [(m[1], set(m[2].split()), set(m[3].split()), m[4].count(" | ")) for m in LINE.finditer(log)]
+def states(log: str) -> list[tuple[str, set[str], set[str], int, str]]:
+    """(tab shown, marked actions, actions with a button, keys named by the warning, key in the box) of every line, in order."""
+    return [(m[1], set(m[2].split()), set(m[3].split()), m[5].count(" | "), m[4]) for m in LINE.finditer(log)]
 
 
 def main() -> int:

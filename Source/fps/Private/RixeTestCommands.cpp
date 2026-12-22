@@ -1193,7 +1193,7 @@ static void Keys(const TArray<FString>& Args, UWorld* World)
 		}
 		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: %s %s %s"), *Args[0], *Args[1], bDone ? TEXT("done") : TEXT("not done"));
 	}
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakMenu = TWeakObjectPtr<UUserWidget>(Menu)](float)
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakMenu = TWeakObjectPtr<UUserWidget>(Menu), Named = Args.Num() > 1 ? Args[0] : FString()](float)
 	{
 		const UUserWidget* Shown = WeakMenu.Get();
 		if (!Shown)
@@ -1201,6 +1201,7 @@ static void Keys(const TArray<FString>& Args, UWorld* World)
 			return false;
 		}
 		TArray<FString> Shared, Changed;
+		FString InBox;
 		for (const auto& [Action, Row] : KeyRows(*Shown))
 		{
 			const UTextBlock* Name = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Lbl")));
@@ -1213,10 +1214,15 @@ static void Keys(const TArray<FString>& Args, UWorld* World)
 			{
 				Changed.Add(Action);
 			}
+			const UInputKeySelector* Box = Action == Named ? Cast<UInputKeySelector>(Row->GetWidgetFromName(TEXT("Key1"))) : nullptr;
+			if (Box)
+			{
+				InBox = Box->GetSelectedKey().Key.ToString();
+			}
 		}
 		const UTextBlock* Note = Cast<UTextBlock>(Shown->WidgetTree->FindWidget(TEXT("RixeKeyConflicts")));
-		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: shown %d, shared [%s], changed [%s], note [%s]"), RixeKeyBindings::IsShown(*Shown),
-			*FString::Join(Shared, TEXT(" ")), *FString::Join(Changed, TEXT(" ")),
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.keys: shown %d, shared [%s], changed [%s], box [%s], note [%s]"), RixeKeyBindings::IsShown(*Shown),
+			*FString::Join(Shared, TEXT(" ")), *FString::Join(Changed, TEXT(" ")), *InBox,
 			Note && Note->IsVisible() ? *Note->GetText().ToString().Replace(TEXT("\n"), TEXT(" | ")) : TEXT(""));
 		return false;
 	}), 0.5f);
