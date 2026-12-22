@@ -35,12 +35,14 @@ Example:
 from __future__ import annotations
 
 import argparse
+import math
 import re
 import subprocess
 import sys
 import tempfile
 import time
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 from packaged_kill_xp_test import career
@@ -81,6 +83,12 @@ SPAWN = re.compile(r"Spawn: (player|bot) team (-?\d+), (\S+) -> (\S+), score (-?
 EARLY_HIT = re.compile(r"Early hit: ")
 EARLY_DEATH = re.compile(r"Early death: ")
 TRAP_AVOIDED = re.compile(r"Spawn trap avoided: ")
+# The same lines with their time, to count again the lives ended early around a start (zones of 10 m, 30 s, two lives).
+STAMP = r"^\[(\d+\.\d+\.\d+-\d+\.\d+\.\d+:\d+)\]\[[ \d]+\]LogRixeSpawn: "
+TRAP_LINE = re.compile(STAMP + r"(?:Early death: \S+, [\d.]+ s after its spawn on (?P<died>\S+)\.|"
+                       r"Spawn trap avoided: (?P<left>\S+) \((?P<count>\d+) early deaths in 30 s\), (?P<used>\S+) instead\.|"
+                       r"Spawn: (?:player|bot) team (?P<team>-?\d+), \S+ -> (?P<chosen>\S+), score .* at \((?P<x>-?\d+) (?P<y>-?\d+)\)|"
+                       r"(?P<over>Killed within) )", re.M)
 PLACE = re.compile(r"Report: world=(\d+) .* at=(?:none|(-?\d+),(-?\d+),(-?\d+))\s*$", re.M)
 # Test overrides go through the command-line ini (no spaces, so the same text works in a list or a string).
 OVERRIDE = "-ini:Engine:[ConsoleVariables]:rixe.match.{}={}"
@@ -300,6 +308,50 @@ def on_a_start(place: tuple[int, int, int], starts: list[tuple[int, int, int]]) 
                for x, y, yaw in starts)
 
 
+def trap_faults(host: str) -> list[str]:
+    """Counts again, from the host log, the early deaths behind each trapped start the server left aside.
+
+    Characters appear up to 2.6 m from their start, so the place of a start is known to about 3 m and the count has a
+    range: at least the deaths of that very start, at most those within 13 m. The team of an early death is not in the
+    log: in a team match only the highest count can be checked, in Gun Game (free-for-all) both.
+    """
+    places: dict[str, list[tuple[int, int]]] = {}
+    for m in TRAP_LINE.finditer(host):
+        if m["chosen"]:
+            places.setdefault(m["chosen"], []).append((int(m["x"]), int(m["y"])))
+    centre = {name: (sum(x for x, _ in at) / len(at), sum(y for _, y in at) / len(at)) for name, at in places.items()}
+
+    def near(a: str, b: str) -> bool:
+        return a == b or a not in centre or b not in centre or math.dist(centre[a], centre[b]) < 1300
+
+    faults: list[str] = []
+    deaths: list[tuple[float, str]] = []
+    waiting = None
+    for m in TRAP_LINE.finditer(host):
+        now = datetime.strptime(m[1], "%Y.%m.%d-%H.%M.%S:%f").timestamp()
+        if m["over"]:
+            deaths, waiting = [], None  # each match starts with an empty memory
+        elif m["died"]:
+            deaths.append((now, m["died"]))
+        elif m["left"]:
+            waiting = (now, m["left"], int(m["count"]), m["used"])
+            most = sum(now - at < 31 and near(m["left"], start) for at, start in deaths)
+            if not 2 <= int(m["count"]) <= most:
+                faults.append(f"{m[1]}: {m['count']} early deaths announced around {m['left']}, at most {most} in the log")
+        elif waiting:
+            then, left, count, used = waiting
+            waiting = None
+            if m["chosen"] != used:
+                faults.append(f"{m[1]}: {used} announced instead of {left}, but {m['chosen']} used")
+            if m["team"] == "-1":
+                least = {name: sum(then - at < 29 and start == name for at, start in deaths) for name in (left, used)}
+                if count < least[left]:
+                    faults.append(f"{m[1]}: {count} early deaths announced around {left}, at least {least[left]} in the log")
+                if least[used] >= 2:
+                    faults.append(f"{m[1]}: {used} used instead of {left}, with {least[used]} early deaths itself")
+    return faults
+
+
 def check_spawns(host: str, idle_clients: list[str], checks: dict[str, bool]) -> None:
     """The adaptive choice placed the characters, and idle remote players stand where and as the server chose."""
     spawns = [m.groups() for m in SPAWN.finditer(host)]
@@ -310,6 +362,10 @@ def check_spawns(host: str, idle_clients: list[str], checks: dict[str, bool]) ->
         print(f"spawns: {len(spawns)} ({len(starts)} of players), moved to a better start {moved}, in an enemy's sight {seen}, "
               f"hit within 3 s {early} ({100 * early / len(spawns):.0f} %), "
               f"killed within 5 s {len(EARLY_DEATH.findall(host))}, trapped starts avoided {len(TRAP_AVOIDED.findall(host))}")
+    faults = trap_faults(host)
+    checks["trapped_starts_right"] = not faults
+    for fault in faults:
+        print(f"  trapped start: {fault}")
     for number, client in enumerate(idle_clients, 1):
         places = settled_places(client)
         lost = [p for p in places if not on_a_start(p, starts)]
