@@ -16,8 +16,10 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Styling/CoreStyle.h"
 #include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
@@ -258,6 +260,11 @@ void SRixeGraphicsPanel::Refresh()
 	Body->ClearChildren();
 	Warnings.Reset();
 	Sync();
+	if (Graphics.IsValid() && Graphics->IsDisplayWaiting())
+	{
+		BuildDisplayQuestion();
+		return;
+	}
 
 	TSharedRef<SButton> Close = Button(LOCTEXT("Close", "Fermer (Échap)"), [this]() { OnClose.ExecuteIfBound(); });
 	CloseButton = Close;
@@ -378,7 +385,10 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 		.Visibility_Lambda([this]() { return Graphics.IsValid() && Graphics->IsSaveFailed() ? EVisibility::Visible : EVisibility::Collapsed; })
 	];
 
-	// 3. Footer.
+	// 3. Window mode and size.
+	BuildDisplay(Box);
+
+	// 4. Footer.
 	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
 	[
 		SNew(SHorizontalBox)
@@ -395,6 +405,179 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 			SNew(STextBlock).ColorAndOpacity(Grey).Text(LOCTEXT("Promise", "Appliqué tout de suite. Sans effet sur le gameplay."))
 		]
 	];
+}
+
+TArray<FIntPoint> SRixeGraphicsPanel::DisplaySizes(EWindowMode::Type Window)
+{
+	TArray<FIntPoint> All;
+	if (Window == EWindowMode::Fullscreen)
+	{
+		UKismetSystemLibrary::GetSupportedFullscreenResolutions(All);
+	}
+	else if (Window == EWindowMode::Windowed)
+	{
+		UKismetSystemLibrary::GetConvenientWindowedResolutions(All);
+	}
+	// The menus need about this much room; a smaller list is kept only when the screen offers nothing else.
+	TArray<FIntPoint> Usable = All.FilterByPredicate([](const FIntPoint& Size) { return Size.X >= 1024 && Size.Y >= 720; });
+	TArray<FIntPoint>& Sizes = Usable.IsEmpty() ? All : Usable;
+	Sizes.Sort([](const FIntPoint& A, const FIntPoint& B) { return A.X != B.X ? A.X < B.X : A.Y < B.Y; });
+	return Sizes;
+}
+
+FRixeDisplayMode SRixeGraphicsPanel::PickedDisplay() const
+{
+	return DisplayPick.Get(URixeGraphicsSubsystem::CurrentDisplay());
+}
+
+void SRixeGraphicsPanel::PickWindow(EWindowMode::Type Window)
+{
+	const FRixeDisplayMode Current = URixeGraphicsSubsystem::CurrentDisplay();
+	if (Window == Current.Window)
+	{
+		DisplayPick.Reset();
+		return;
+	}
+	FRixeDisplayMode Pick;
+	Pick.Window = Window;
+	const TArray<FIntPoint> Sizes = DisplaySizes(Window);
+	const UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+	Pick.Size = Settings ? Settings->GetDesktopResolution() : Current.Size;
+	if (!Sizes.IsEmpty() && !Sizes.Contains(Pick.Size))
+	{
+		Pick.Size = Sizes.Last();
+	}
+	DisplayPick = Pick;
+}
+
+void SRixeGraphicsPanel::StepSize(int32 Step)
+{
+	FRixeDisplayMode Pick = PickedDisplay();
+	const TArray<FIntPoint> Sizes = DisplaySizes(Pick.Window);
+	// The next one in that direction, also from a size that is not in the list (a window dragged by its border).
+	auto Before = [](const FIntPoint& A, const FIntPoint& B) { return A.X != B.X ? A.X < B.X : A.Y < B.Y; };
+	const int32 Next = Step > 0
+		? Sizes.IndexOfByPredicate([&](const FIntPoint& Size) { return Before(Pick.Size, Size); })
+		: Sizes.FindLastByPredicate([&](const FIntPoint& Size) { return Before(Size, Pick.Size); });
+	if (Sizes.IsValidIndex(Next))
+	{
+		Pick.Size = Sizes[Next];
+		DisplayPick = Pick;
+	}
+}
+
+bool SRixeGraphicsPanel::IsNewDisplay() const
+{
+	const FRixeDisplayMode Current = URixeGraphicsSubsystem::CurrentDisplay();
+	const FRixeDisplayMode Pick = PickedDisplay();
+	return Pick.Window != Current.Window || (Pick.Window != EWindowMode::WindowedFullscreen && Pick.Size != Current.Size);
+}
+
+void SRixeGraphicsPanel::BuildDisplay(const TSharedRef<SVerticalBox>& Box)
+{
+	using namespace RixeGfxUI;
+	TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+	auto AddMode = [&](const FText& Name, EWindowMode::Type Window)
+	{
+		Row->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+		[
+			Button(Name, [this, Window]() { PickWindow(Window); }, [this, Window]() { return PickedDisplay().Window == Window; })
+		];
+	};
+	AddMode(LOCTEXT("ModeWindow", "Fenêtré"), EWindowMode::Windowed);
+	AddMode(LOCTEXT("ModeBorderless", "Plein écran sans bordure"), EWindowMode::WindowedFullscreen);
+	AddMode(LOCTEXT("ModeFull", "Plein écran"), EWindowMode::Fullscreen);
+
+	auto HasSizes = [this]() { return PickedDisplay().Window != EWindowMode::WindowedFullscreen; };
+	Row->AddSlot().AutoWidth().Padding(12.f, 0.f, 0.f, 0.f)
+	[
+		Button(FText::FromString(TEXT("−")), [this]() { StepSize(-1); }, nullptr, HasSizes)
+	];
+	Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f)
+	[
+		SNew(SBox).MinDesiredWidth(110.f).HAlign(HAlign_Center)
+		[
+			SNew(STextBlock).Text_Lambda([this]()
+			{
+				const FRixeDisplayMode Pick = PickedDisplay();
+				return FText::FromString(FString::Printf(TEXT("%d × %d"), Pick.Size.X, Pick.Size.Y));
+			})
+		]
+	];
+	Row->AddSlot().AutoWidth()
+	[
+		Button(FText::FromString(TEXT("+")), [this]() { StepSize(1); }, nullptr, HasSizes)
+	];
+	Row->AddSlot().FillWidth(1.f).HAlign(HAlign_Right)
+	[
+		Button(LOCTEXT("TryDisplay", "Essayer"), [this]()
+		{
+			if (Graphics.IsValid() && !Graphics->TryDisplay(PickedDisplay()))
+			{
+				Status = TEXT("Affichage non changé : l'ancien réglage n'a pas pu être mis de côté.");
+			}
+		}, nullptr, [this]() { return IsNewDisplay(); })
+	];
+
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("DisplayTitle", "Affichage"))];
+	Box->AddSlot().AutoHeight()[Row];
+	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+	[
+		Line(FText::Format(LOCTEXT("DisplayHelp", "Essai de {0} secondes : sans réponse, l'ancien affichage revient tout seul."),
+			FText::AsNumber(FMath::RoundToInt32(FRixeDisplayChange::AnswerSeconds))), Grey)
+	];
+}
+
+void SRixeGraphicsPanel::BuildDisplayQuestion()
+{
+	using namespace RixeGfxUI;
+	Body->AddSlot().AutoHeight()[RixePresentation::Title(LOCTEXT("KeepTitle", "Garder cet affichage ?"))];
+	Body->AddSlot().AutoHeight().Padding(0.f, 12.f)
+	[
+		SNew(STextBlock).AutoWrapText(true).Font(FCoreStyle::GetDefaultFontStyle("Bold", 16)).ColorAndOpacity(Warning)
+		.Text_Lambda([this]()
+		{
+			return FText::Format(LOCTEXT("KeepCountdown", "Retour à l'ancien affichage dans {0} s"),
+				FText::AsNumber(Graphics.IsValid() ? Graphics->DisplaySecondsLeft() : 0));
+		})
+	];
+	// The focus is on the safe answer: a key pressed in front of a black screen gives the old display back.
+	TSharedRef<SButton> Back = Button(LOCTEXT("DisplayBack", "Revenir (Échap)"), [this]()
+	{
+		if (Graphics.IsValid())
+		{
+			Graphics->RevertDisplay();
+		}
+	});
+	CloseButton = Back;
+	Body->AddSlot().AutoHeight()
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth()[Back]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+		[
+			Button(LOCTEXT("DisplayKeep", "Conserver"), [this]()
+			{
+				if (Graphics.IsValid())
+				{
+					Graphics->KeepDisplay();
+				}
+			})
+		]
+	];
+	FSlateApplication::Get().SetKeyboardFocus(Back);
+}
+
+void SRixeGraphicsPanel::DisplayChanged()
+{
+	DisplayPick.Reset();
+	Status.Reset();
+	const bool bAsked = Graphics.IsValid() && Graphics->IsDisplayWaiting();
+	Refresh();
+	if (!bAsked && CloseButton.IsValid())
+	{
+		FSlateApplication::Get().SetKeyboardFocus(CloseButton);
+	}
 }
 
 void SRixeGraphicsPanel::AddOptionRow(const TSharedRef<SVerticalBox>& Box, int32 Group)
@@ -805,6 +988,11 @@ FReply SRixeGraphicsPanel::OnPreviewKeyDown(const FGeometry& MyGeometry, const F
 {
 	if (InKeyEvent.GetKey() == EKeys::Escape)
 	{
+		if (Graphics.IsValid() && Graphics->IsDisplayWaiting())
+		{
+			Graphics->RevertDisplay();
+			return FReply::Handled();
+		}
 		OnClose.ExecuteIfBound();
 		return FReply::Handled();
 	}
@@ -849,8 +1037,17 @@ void URixeGraphicsSubsystem::ShowGraphicsPanel()
 	PC->bShowMouseCursor = true;
 }
 
+void URixeGraphicsSubsystem::RefreshPanel()
+{
+	if (Panel)
+	{
+		Panel->DisplayChanged();
+	}
+}
+
 void URixeGraphicsSubsystem::CloseGraphicsPanel()
 {
+	RevertDisplay();	// closing the screen is not a yes
 	if (!Panel)
 	{
 		return;
@@ -966,6 +1163,11 @@ bool URixeGraphicsSubsystem::AddToMenu(UUserWidget* Menu)
 	if (UWidget* OldMethodRow = Tree.FindWidget(TEXT("RowAA")))
 	{
 		OldMethodRow->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	// And the window mode row, which saved a new mode without asking (spec 30.8): the graphics screen has it.
+	if (UWidget* OldWindowRow = Tree.FindWidget(TEXT("RowWindow")))
+	{
+		OldWindowRow->SetVisibility(ESlateVisibility::Collapsed);
 	}
 	const int32 At = Page->GetChildIndex(OldRow) + 1;
 	struct FSaved { UWidget* Widget; FMargin Padding; FSlateChildSize Size; EHorizontalAlignment H; EVerticalAlignment V; };

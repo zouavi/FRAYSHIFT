@@ -79,7 +79,7 @@ bool FRixeMenuGraphicsRowTest::RunTest(const FString& Parameters)
 	URixeGraphicsSubsystem* Graphics = NewObject<URixeGraphicsSubsystem>(Game);
 	TestTrue(TEXT("the preset row is added"), Graphics->AddToMenu(Menu));
 	TestNotNull(TEXT("preset row"), Menu->WidgetTree->FindWidget(TEXT("RixeRowPreset")));
-	for (const TCHAR* Name : { TEXT("RowQuality"), TEXT("RowAA") })
+	for (const TCHAR* Name : { TEXT("RowQuality"), TEXT("RowAA"), TEXT("RowWindow") })
 	{
 		const UWidget* Row = Menu->WidgetTree->FindWidget(Name);
 		TestTrue(FString::Printf(TEXT("%s of the prototype is hidden"), Name), Row && Row->GetVisibility() == ESlateVisibility::Collapsed);

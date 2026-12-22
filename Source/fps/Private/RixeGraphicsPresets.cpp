@@ -9,6 +9,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "UnrealClient.h"
+#include "UnrealEngine.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/FileManager.h"
 #include "Misc/CoreDelegates.h"
@@ -814,10 +816,110 @@ void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (GEngine && !GEngine->IsInitialized())
 	{
 		Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
-		FCoreDelegates::GetOnPostEngineInit().AddUObject(this, &URixeGraphicsSubsystem::ApplyAndSave);
+		FCoreDelegates::GetOnPostEngineInit().AddWeakLambda(this, [this]()
+		{
+			RestoreDisplay();
+			ApplyAndSave();
+		});
 		return;
 	}
+	RestoreDisplay();
 	ApplyAndSave();
+}
+
+FRixeDisplayChange URixeGraphicsSubsystem::MakeDisplayChange()
+{
+	// Shown without going through the settings object: any save made during the attempt still writes the old mode.
+	auto Show = [](const FRixeDisplayMode& Mode)
+	{
+		const UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+		UGameUserSettings::RequestResolutionChange(Mode.Size.X, Mode.Size.Y, Mode.Window, false,
+			Settings ? Settings->GetClosestMonitorIndex() : INDEX_NONE);
+	};
+	auto Save = [](const FRixeDisplayMode& Mode)
+	{
+		if (UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings())
+		{
+			Settings->SetScreenResolution(Mode.Size);
+			Settings->SetFullscreenMode(Mode.Window);
+			Settings->ApplyResolutionSettings(false);
+			Settings->ConfirmVideoMode();
+			Settings->SaveSettings();
+		}
+	};
+	return FRixeDisplayChange(FPaths::Combine(FPaths::GetPath(StatePath()), TEXT("display-before.txt")), Show, Save);
+}
+
+FRixeDisplayMode URixeGraphicsSubsystem::CurrentDisplay()
+{
+	FRixeDisplayMode Mode;
+	Mode.Window = GSystemResolution.WindowMode;
+	Mode.Size = FIntPoint(GSystemResolution.ResX, GSystemResolution.ResY);
+	const FViewport* Viewport = GEngine && GEngine->GameViewport ? GEngine->GameViewport->Viewport : nullptr;
+	if (Mode.Window != EWindowMode::Fullscreen && Viewport && Viewport->GetSizeXY().GetMin() > 0)
+	{
+		Mode.Size = Viewport->GetSizeXY();	// a window dragged by its border, or the whole screen
+	}
+	return Mode;
+}
+
+bool URixeGraphicsSubsystem::TryDisplay(const FRixeDisplayMode& Wanted)
+{
+	// In the editor the window belongs to the editor.
+	const FRixeDisplayMode Working = CurrentDisplay();
+	if (GIsEditor || Bench.IsValid() || !Display.Try(Working, Wanted, FPlatformTime::Seconds()))
+	{
+		return false;
+	}
+	UE_LOG(LogRixeGraphics, Log, TEXT("Display: trying %s, was %s"), *Wanted.ToString(), *Working.ToString());
+	// Core ticker: runs in real time, also while the game is paused by the menu.
+	DisplayTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+	{
+		if (Display.Tick(FPlatformTime::Seconds()))
+		{
+			DisplayTicker.Reset();
+			EndDisplayChange(TEXT("no answer, old display back"));
+			return false;
+		}
+		return true;
+	}), 0.25f);
+	RefreshPanel();
+	return true;
+}
+
+void URixeGraphicsSubsystem::KeepDisplay()
+{
+	if (Display.Keep())
+	{
+		EndDisplayChange(TEXT("new display kept"));
+	}
+}
+
+void URixeGraphicsSubsystem::RevertDisplay()
+{
+	if (Display.Revert())
+	{
+		EndDisplayChange(TEXT("refused, old display back"));
+	}
+}
+
+void URixeGraphicsSubsystem::EndDisplayChange(const TCHAR* Result)
+{
+	UE_LOG(LogRixeGraphics, Log, TEXT("Display: %s"), Result);
+	if (DisplayTicker.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(DisplayTicker);
+		DisplayTicker.Reset();
+	}
+	RefreshPanel();
+}
+
+void URixeGraphicsSubsystem::RestoreDisplay()
+{
+	if (Display.RestoreAfterStop())
+	{
+		UE_LOG(LogRixeGraphics, Warning, TEXT("Display: the last run ended during an attempt, old display back"));
+	}
 }
 
 namespace
@@ -947,6 +1049,7 @@ struct URixeGraphicsSubsystem::FBenchRun
 void URixeGraphicsSubsystem::Deinitialize()
 {
 	FCoreDelegates::GetOnPostEngineInit().RemoveAll(this);
+	RevertDisplay();
 	if (Bench.IsValid())
 	{
 		FTSTicker::GetCoreTicker().RemoveTicker(Bench->Ticker);

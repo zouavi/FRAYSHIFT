@@ -57,6 +57,12 @@ public:
 	static FText GroupName(int32 Group);
 	static FText LevelName(int32 Level);
 	static FText GroupHelp(int32 Group);
+	/** After an attempt began or ended: shows the question, or the settings again. */
+	void DisplayChanged();
+
+	/** Sizes offered for a window mode, smallest first; empty for borderless, which always fills the screen. */
+	static TArray<FIntPoint> DisplaySizes(EWindowMode::Type Window);
+
 	static FText PresetHelp(ERixeGraphicsPreset Preset);
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
@@ -71,6 +77,13 @@ private:
 	void BuildSaved(const TSharedRef<SVerticalBox>& Box);
 	void BuildBenchmark(const TSharedRef<SVerticalBox>& Box);
 	void AddOptionRow(const TSharedRef<SVerticalBox>& Box, int32 Group);
+	void BuildDisplay(const TSharedRef<SVerticalBox>& Box);
+	void BuildDisplayQuestion();
+	/** The display picked in the row: what the screen shows until the player picks another one. */
+	FRixeDisplayMode PickedDisplay() const;
+	void PickWindow(EWindowMode::Type Window);
+	void StepSize(int32 Step);
+	bool IsNewDisplay() const;
 
 	TWeakObjectPtr<URixeGraphicsSubsystem> Graphics;
 	FSimpleDelegate OnClose;
@@ -85,6 +98,7 @@ private:
 	FString OpenedName;
 	FRixeGraphicsValues OpenedChoice;
 
+	TOptional<FRixeDisplayMode> DisplayPick;
 	bool bShowAll = false;
 	bool bShowSaved = false;
 	bool bShowBenchmark = false;

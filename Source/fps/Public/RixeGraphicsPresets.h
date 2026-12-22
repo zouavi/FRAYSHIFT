@@ -4,6 +4,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "RixeDisplayChange.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeGraphicsPresets.generated.h"
 
@@ -266,7 +268,8 @@ public:
 	/**
 	 * Replaces the prototype 4-level quality row of WBP_RixeMenu (PageGfx/RowQuality, hidden) with a "Preset" row
 	 * whose button shows the active preset and opens the graphics screen. The prototype anti-aliasing row (RowAA) is
-	 * hidden too: the anti-aliasing level sets the method. True if the row was added.
+	 * hidden too: the anti-aliasing level sets the method. So is its window mode row (RowWindow), which saved a new
+	 * mode at once: the graphics screen asks to confirm it (spec 30.8). True if the row was added.
 	 */
 	bool AddToMenu(UUserWidget* Menu);
 
@@ -310,6 +313,16 @@ public:
 
 	static FString StatePath();
 
+	/** What the screen shows now, not what the settings file says. */
+	static FRixeDisplayMode CurrentDisplay();
+
+	/** Tries a window mode and size; without KeepDisplay() in time the old one comes back (spec 30.8). */
+	bool TryDisplay(const FRixeDisplayMode& Wanted);
+	void KeepDisplay();
+	void RevertDisplay();
+	bool IsDisplayWaiting() const { return Display.IsWaiting(); }
+	int32 DisplaySecondsLeft() const { return Display.SecondsLeft(FPlatformTime::Seconds()); }
+
 	/**
 	 * Built-in benchmark (spec 30.2): measures the six presets one after another on the current view, without
 	 * moving the camera, frame limit and vertical sync off during the measure. The player's choice is applied again
@@ -352,6 +365,9 @@ private:
 	void HandleWidgetRemoved(UWidget* Widget);
 	void ShowGraphicsPanel();
 	void RefreshMenuLabel();
+	void EndDisplayChange(const TCHAR* Result);
+	void RestoreDisplay();
+	void RefreshPanel();
 
 	UFUNCTION()
 	void HandleMenuButton();
@@ -369,4 +385,8 @@ private:
 	TArray<FRixeGraphicsFallback> Fallbacks;
 	FRixeGraphicsCaps Caps;
 	TSharedPtr<FBenchRun> Bench;
+
+	FRixeDisplayChange Display = MakeDisplayChange();
+	static FRixeDisplayChange MakeDisplayChange();
+	FTSTicker::FDelegateHandle DisplayTicker;
 };
