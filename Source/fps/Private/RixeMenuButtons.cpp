@@ -565,10 +565,10 @@ void URixeMenuButtonsSubsystem::PressToSprint()
 void URixeMenuButtonsSubsystem::ShowSprintMode()
 {
 	const URixeGraphicsSubsystem* Options = GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>();
-	const int32 Chosen = Options && Options->IsSprintToggle() ? 1 : 0;
+	const int32 Mode = Options && Options->IsSprintToggle() ? 1 : 0;
 	for (int32 i = 0; i < 2; ++i)
 	{
-		RixeMenuButtons::ShowChoice(SprintButtons[i], RixeMenuButtons::SprintName(i), i == Chosen);
+		RixeMenuButtons::ShowChoice(SprintButtons[i], RixeMenuButtons::SprintName(i), i == Mode);
 	}
 }
 
