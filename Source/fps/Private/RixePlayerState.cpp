@@ -7,8 +7,33 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "UObject/UnrealType.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogRixeRecap, Log, All);
+
+void ARixePlayerState::ClientRixeDeathRecap_Implementation(const FRixeDeathRecap& Recap)
+{
+	const APlayerController* PC = GetPlayerController();
+	DeathRecap = Recap;
+	DeathRecapTime = FPlatformTime::Seconds();
+	DeathRecapPawn = PC ? PC->GetPawn() : nullptr;
+	UE_LOG(LogRixeRecap, Log, TEXT("Death recap shown: %s"), *FString::Join(Recap.Lines(), TEXT(" | ")));
+}
+
+const FRixeDeathRecap* ARixePlayerState::GetDeathRecap() const
+{
+	constexpr double Seconds = 10.0;
+	if (DeathRecap.Hits.IsEmpty() || FPlatformTime::Seconds() - DeathRecapTime > Seconds)
+	{
+		return nullptr;
+	}
+	// The message can arrive before the health does: only another pawn means a respawn.
+	const APlayerController* PC = GetPlayerController();
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	return Pawn && Pawn != DeathRecapPawn.Get() ? nullptr : &DeathRecap;
+}
 
 void ARixePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {

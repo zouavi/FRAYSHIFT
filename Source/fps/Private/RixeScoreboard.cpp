@@ -3,6 +3,7 @@
 #include "RixePresentation.h"
 #include "RixeReflect.h"
 
+#include "RixeGunGameDirector.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
 #include "RixePrivateCodeSubsystem.h"
@@ -40,6 +41,7 @@ namespace RixeScore
 {
 	static const FName TeamByte(TEXT("Team Byte"));
 	static const FName CurrentHp(TEXT("Current HP"));
+	static const FName MaxHp(TEXT("Max HP"));
 
 	/** Blueprint variable "Team Byte" of a pawn (0 red, 1 blue), or -1. */
 	static int32 ReadPawnTeam(const APawn* Pawn)
@@ -48,16 +50,34 @@ namespace RixeScore
 		return Prop ? static_cast<int32>(Prop->GetPropertyValue_InContainer(Pawn)) : -1;
 	}
 
-	bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
+	static bool ReadPawnNumber(const APawn* Pawn, FName Name, double& Out)
 	{
-		const FNumericProperty* Prop = RixeReflect::Find<FNumericProperty>(Pawn, CurrentHp);
+		const FNumericProperty* Prop = RixeReflect::Find<FNumericProperty>(Pawn, Name);
 		if (!Prop)
 		{
 			return false;
 		}
 		const void* Value = Prop->ContainerPtrToValuePtr<void>(Pawn);
-		OutHp = Prop->IsFloatingPoint() ? Prop->GetFloatingPointPropertyValue(Value) : static_cast<double>(Prop->GetSignedIntPropertyValue(Value));
+		Out = Prop->IsFloatingPoint() ? Prop->GetFloatingPointPropertyValue(Value) : static_cast<double>(Prop->GetSignedIntPropertyValue(Value));
 		return true;
+	}
+
+	bool ReadPawnHealth(const APawn* Pawn, double& OutHp)
+	{
+		return ReadPawnNumber(Pawn, CurrentHp, OutHp);
+	}
+
+	/** The project's exploding projectiles are the "Grenade" ones (URixeAudioSubsystem::IsBulletClass uses the same rule). */
+	static bool IsExplosive(const AActor* DamageCauser)
+	{
+		for (const UClass* Class = DamageCauser ? DamageCauser->GetClass() : nullptr; Class; Class = Class->GetSuperClass())
+		{
+			if (Class->GetName().Contains(TEXT("Grenade")))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Blueprint int variable of the game state (RedScore, BlueScore), or -1. */
@@ -143,6 +163,7 @@ void URixeScoreTracker::Deinitialize()
 		World->GetTimerManager().ClearTimer(TeamTimer);
 	}
 	Victims.Reset();
+	ShotWeapons.Reset();
 	Super::Deinitialize();
 }
 
@@ -151,6 +172,50 @@ void URixeScoreTracker::Watch(AActor* Actor)
 	if (APawn* Pawn = Cast<APawn>(Actor))
 	{
 		Pawn->OnTakeAnyDamage.AddUniqueDynamic(this, &URixeScoreTracker::HandleDamage);
+		Pawn->OnTakeRadialDamage.AddUniqueDynamic(this, &URixeScoreTracker::HandleRadialDamage);
+	}
+	else
+	{
+		RememberShot(Actor);
+	}
+}
+
+void URixeScoreTracker::RememberShot(const AActor* Actor)
+{
+	const APawn* Shooter = Actor ? Cast<APawn>(Actor->GetOwner()) : nullptr;
+	const FObjectPropertyBase* Held = RixeReflect::Find<FObjectPropertyBase>(Shooter, TEXT("Current Weapon"));
+	const UObject* Item = Held ? Held->GetObjectPropertyValue_InContainer(Shooter) : nullptr;
+	const FName Weapon = Item ? FRixeGunGameNames::WeaponFromClassName(Item->GetClass()->GetName()) : NAME_None;
+	// A weapon given to the pawn names itself.
+	if (!Weapon.IsNone() && FRixeGunGameNames::WeaponFromClassName(Actor->GetClass()->GetName()).IsNone())
+	{
+		ShotWeapons.Add(Actor, Weapon);
+	}
+}
+
+FName URixeScoreTracker::WeaponOf(const AActor* DamageCauser) const
+{
+	if (const FName* Shot = ShotWeapons.Find(DamageCauser))
+	{
+		return *Shot;
+	}
+	for (const AActor* Actor = DamageCauser; Actor; Actor = Actor->GetOwner())
+	{
+		const FName Weapon = FRixeGunGameNames::WeaponFromClassName(Actor->GetClass()->GetName());
+		if (!Weapon.IsNone())
+		{
+			return Weapon;
+		}
+	}
+	return NAME_None;
+}
+
+void URixeScoreTracker::HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin,
+	const FHitResult& HitInfo, AController* InstigatedBy, AActor* DamageCauser)
+{
+	if (APawn* Victim = Cast<APawn>(DamagedActor))
+	{
+		Victims.FindOrAdd(Victim).bRadialHit = true;
 	}
 }
 
@@ -169,6 +234,26 @@ void URixeScoreTracker::RefreshTeams()
 		if (Team >= 0 && RPS->RixeTeam != Team)
 		{
 			RPS->RixeTeam = Team;
+		}
+		// Healing between two hits must not hide part of the next one; full health makes the old hits irrelevant.
+		APawn* Pawn = RPS && !RPS->IsABot() ? RPS->GetPawn() : nullptr;
+		double Hp = 0.0, MaxHp = 0.0;
+		if (Pawn && RixeScore::ReadPawnHealth(Pawn, Hp) && Hp > 0.0)
+		{
+			FVictimState& State = Victims.FindOrAdd(Pawn);
+			State.LastHp = Hp;
+			if (!State.Hits.IsEmpty() && RixeScore::ReadPawnNumber(Pawn, RixeScore::MaxHp, MaxHp) && Hp >= MaxHp)
+			{
+				State.Hits.Reset();
+				State.DroppedHits = 0;
+			}
+		}
+	}
+	for (auto It = ShotWeapons.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
 		}
 	}
 	for (auto It = Victims.CreateIterator(); It; ++It)
@@ -242,7 +327,40 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 	}
 
 	double Hp = 1.0;
-	if (!RixeScore::ReadPawnHealth(Victim, Hp) || Hp > 0.0)
+	const bool bHpKnown = RixeScore::ReadPawnHealth(Victim, Hp);
+	const bool bArea = State.bRadialHit || RixeScore::IsExplosive(DamageCauser);
+	State.bRadialHit = false;
+	const bool bRecap = VictimPS && !VictimPS->IsABot();
+	if (bRecap && bHpKnown)
+	{
+		double Before = State.LastHp;
+		if (Before < 0.0 && !RixeScore::ReadPawnNumber(Victim, RixeScore::MaxHp, Before))
+		{
+			Before = -1.0;
+		}
+		FRixeRecapHit Hit;
+		Hit.Lost = static_cast<float>(FRixeDeathRecap::HealthLost(Before, Hp, Damage));
+		Hit.LastTime = Now;
+		Hit.bArea = bArea;
+		const bool bOwnHit = AttackerPawn == Victim || (AttackerPS && AttackerPS == VictimPS);
+		Hit.Source = bOwnHit ? ERixeHitSource::Self : (bAttackerIsVictim ? ERixeHitSource::World : ERixeHitSource::Player);
+		if (Hit.Source != ERixeHitSource::World)
+		{
+			Hit.Weapon = WeaponOf(DamageCauser);
+		}
+		if (Hit.Source == ERixeHitSource::Player)
+		{
+			Hit.Attacker = AttackerPS ? AttackerPS->GetPlayerName() : FString();
+			Hit.Metres = AttackerPawn ? static_cast<float>(FVector::Dist(AttackerPawn->GetActorLocation(), Victim->GetActorLocation()) / 100.0) : 0.f;
+		}
+		State.LastHp = Hp;
+		// A hit that took nothing (a teammate's, refused by the rules) is not a hit.
+		if (Hit.Lost > 0.f || Hp <= 0.0)
+		{
+			FRixeDeathRecap::AddHit(State.Hits, State.DroppedHits, Hit);
+		}
+	}
+	if (!bHpKnown || Hp > 0.0)
 	{
 		return;
 	}
@@ -279,6 +397,14 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 	UE_LOG(LogRixeScore, Log, TEXT("Death of %s (team %d) by %s (team %d): outcome %d."),
 		VictimPS ? *VictimPS->GetPlayerName() : *Victim->GetName(), VictimTeam,
 		AttackerPS ? *AttackerPS->GetPlayerName() : TEXT("-"), AttackerTeam, static_cast<int32>(Outcome));
+
+	if (bRecap)
+	{
+		// In Gun Game a suicide or a fall gives nothing to anybody.
+		const bool bLastEnemy = Outcome == FRixeKillCredit::EOutcome::LastEnemyKill && !(RGS && RGS->bGunGame);
+		VictimPS->ClientRixeDeathRecap(FRixeDeathRecap::Make(State.Hits, State.DroppedHits, Now,
+			bLastEnemy ? State.LastEnemy->GetPlayerName() : FString()));
+	}
 }
 
 /** The team point of a credited quit. The Blueprint adds a point to the opponents of the team it is given. */

@@ -8,6 +8,7 @@
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Containers/Ticker.h"
+#include "RixeDeathRecap.h"
 #include "RixeScoreboard.generated.h"
 
 class AController;
@@ -130,6 +131,9 @@ public:
 	/** Server: every death that can still count, once per pawn, in the server's event order. */
 	FRixeOnDeath OnDeath;
 
+	/** Server: the weapon behind a hit's damage causer (projectile, weapon or pawn), or None. */
+	FName WeaponOf(const AActor* DamageCauser) const;
+
 protected:
 	/** Game and PIE worlds only (not the editor world). */
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -141,6 +145,14 @@ private:
 	UFUNCTION()
 	void HandleDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser);
 
+	/** Runs before HandleDamage for the same hit. */
+	UFUNCTION()
+	void HandleRadialDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, FVector Origin, const FHitResult& HitInfo,
+		AController* InstigatedBy, AActor* DamageCauser);
+
+	/** A projectile is owned by the shooter's pawn and does not know its weapon: remembered when it is spawned. */
+	void RememberShot(const AActor* Actor);
+
 	/** A player left. Their pawn is already gone after a lost connection: the hits are found by player state. */
 	void HandleLogout(AGameModeBase* Mode, AController* Exiting);
 
@@ -150,7 +162,13 @@ private:
 		TWeakObjectPtr<ARixePlayerState> LastEnemy;
 		double LastEnemyTime = -1000.0;
 		bool bDead = false;
+		/** For the death recap: health after the last hit or check (-1 unknown), and the hits of this life. */
+		double LastHp = -1.0;
+		bool bRadialHit = false;
+		int32 DroppedHits = 0;
+		TArray<FRixeRecapHit> Hits;
 	};
+	TMap<TWeakObjectPtr<const AActor>, FName> ShotWeapons;
 	TMap<TWeakObjectPtr<APawn>, FVictimState> Victims;
 	FDelegateHandle SpawnHandle;
 	FDelegateHandle LogoutHandle;
