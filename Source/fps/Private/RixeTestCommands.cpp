@@ -647,7 +647,7 @@ static bool PanelOpen(UGameInstance* GI)
 	return P && P->GetFriendsPanel().IsValid();
 }
 
-/** The nearest living enemy pawn the local camera can see, or null. */
+/** The living enemy pawn to shoot, seen by the local camera: the nearest player, else the nearest bot (which gives no Gun Game step), or null. */
 static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 {
 	APawn* Own = PC->GetPawn();
@@ -660,6 +660,7 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeTestAim), false, Own);
 	APawn* Best = nullptr;
 	double BestDist = TNumericLimits<double>::Max();
+	bool bBestIsPlayer = false;
 	for (APawn* P : TActorRange<APawn>(W))
 	{
 		if (P == Own || P->IsHidden() || P->GetTearOff())
@@ -678,7 +679,8 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 		}
 		const FVector Target = P->GetActorLocation();
 		const double Dist = FVector::DistSquared(OutEye, Target);
-		if (Dist >= BestDist)
+		const bool bPlayer = P->GetPlayerState() && !P->GetPlayerState()->IsABot();
+		if (bPlayer != bBestIsPlayer ? bBestIsPlayer : Dist >= BestDist)
 		{
 			continue;
 		}
@@ -689,6 +691,7 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 		}
 		Best = P;
 		BestDist = Dist;
+		bBestIsPlayer = bPlayer;
 	}
 	return Best;
 }
@@ -775,7 +778,7 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 }
 
 static FAutoConsoleCommandWithWorldAndArgs AimCmd(TEXT("rixe.test.aim"),
-	TEXT("Test only: for S s, turn to the nearest visible enemy and fire, logging kills and career counters. Args: [S]"),
+	TEXT("Test only: for S s, turn to the nearest visible enemy player (else bot) and fire, logging kills and career counters. Args: [S]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Aim));
 #endif // RIXE_TEST_AIM
 
