@@ -9,12 +9,14 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "Containers/Ticker.h"
 #include "RixeDeathRecap.h"
+#include "RixeDistinctions.h"
 #include "RixeScoreboard.generated.h"
 
 class AController;
 class AGameModeBase;
 class APawn;
 class APlayerState;
+class ARixeGameState;
 class ARixePlayerState;
 class UDamageType;
 
@@ -62,6 +64,15 @@ struct FRixeKillCredit
 	 * WinningTeam: 1 red (team 0) wins, 2 blue (team 1) wins, 3 draw.
 	 */
 	static bool CanBeDecidingDeath(int32 WinningTeam, bool bTimeUp, int32 VictimTeam);
+
+	/**
+	 * A suicide or a fall within LastEnemyWindow of an enemy's hit gives that enemy the kill (section 2). Not in a
+	 * free-for-all: a fall in Gun Game gives no step and no kill to anybody. Negative seconds: no enemy hit.
+	 */
+	static bool FallGivesKill(bool bFreeForAll, double SecondsSinceEnemyHit)
+	{
+		return !bFreeForAll && SecondsSinceEnemyHit >= 0.0 && SecondsSinceEnemyHit <= LastEnemyWindow;
+	}
 
 	/** Seconds between the last enemy hit and the moment the player really left; hits after it count as 0. */
 	static double SecondsBeforeQuit(double SecondsSinceEnemyHit, double SilentSeconds)
@@ -207,8 +218,19 @@ private:
 		/** For the assists: what each enemy player took in this life. */
 		TArray<FRixeAssistRule::FPart> Parts;
 	};
-	/** Credits the assists of an elimination that Credited has just earned on this victim. */
-	void AwardAssists(const FVictimState& State, const ARixePlayerState* Credited, int32 VictimTeam, const FString& VictimName) const;
+	/** Credits the assists of an elimination that Credited has just earned on this victim, and returns who got one. */
+	TArray<ARixePlayerState*> AwardAssists(const FVictimState& State, const ARixePlayerState* Credited, int32 VictimTeam, const FString& VictimName) const;
+
+	/** Distinctions (spec section 6): an elimination that has just been credited. */
+	void CountForDistinctions(ARixePlayerState* Killer, int32 KillerTeam, ARixePlayerState* Victim, const TArray<ARixePlayerState*>& Helpers);
+	/** A player's number in this match, given the first time it is asked for; 0 for a bot or nobody. */
+	int32 MatchKeyOf(ARixePlayerState* Player);
+	/** Once, when the match is over: chosen among the players still here, then sent to every PC. */
+	void PublishDistinctions(ARixeGameState& GameState);
+	FRixeDistinctionBook Book;
+	FRixeMatchKeys MatchKeys;
+	bool bDistinctionsPublished = false;
+
 	TMap<TWeakObjectPtr<const AActor>, FName> ShotWeapons;
 	TMap<TWeakObjectPtr<APawn>, FVictimState> Victims;
 	FDelegateHandle SpawnHandle;

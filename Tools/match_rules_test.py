@@ -67,6 +67,10 @@ BOARD = re.compile(r"Scoreboard \((host|client), red (-?\d+), blue (-?\d+)\):(.*
 ROW = re.compile(r"\[([RBF]) (\S+) K(\d+) D(\d+)(?: local)?\]")
 ASSIST_ROW = re.compile(r"\[([RB]) (\S+) K(\d+) D\d+(?: local)?\] assists (\d+) points (\d+)")
 ASSIST = re.compile(r"LogRixeScore: Assist of (\S+) on .*\.")
+# Distinctions of the end of a match: computed once by the host, then shown by every PC ("none" without any).
+GIVEN = re.compile(r"Distinctions given: (.*)")
+SHOWN = re.compile(r"Distinctions \((host|client)\): (.*)")
+NAMED = re.compile(r"(?:MEILLEUR SOUTIEN|SANG-FROID|MEILLEURE ATTAQUE|ADVERSAIRES VARI\S+S) : (.+?), \d+ ")
 DEATH = re.compile(r"LogRixeScore: Death of .* \(team (-?\d+)\) by .* \(team -?\d+\): outcome \d+\.")
 # Several uncapped processes on one PC starve the engine's low-priority loading threads, and a level change
 # then never ends. The game resets t.MaxFPS from its settings, so the cap must go through the setting itself.
@@ -164,6 +168,19 @@ def assists_match(host_text: str, client_text: str) -> bool:
     if not rows or len(rows) != len(board[2]) or rows != assist_rows(client_text, "client"):
         return False
     return all(a == logged.count(n) and p - 100 * k - 60 * a in (0, 150) for _, n, k, a, p in rows)
+
+
+def distinctions_agree(host_text: str, client_texts: list[str]) -> bool:
+    """The host gives the distinctions once, every PC shows the same lines, and each names another human player."""
+    match = host_text.split("ProcessServerTravel")[0]
+    given = [g.strip() for g in GIVEN.findall(match)]
+    shown = [[line.strip() for side, line in SHOWN.findall(t) if side == who]
+             for who, t in [("host", match)] + [("client", c.split("----SeamlessTravel")[0]) for c in client_texts]]
+    named = NAMED.findall(given[0]) if given else []
+    board = last_board(match, "host")
+    print(f"distinctions given {given}, shown last {[s[-1] if s else None for s in shown]}")
+    return (len(given) == 1 and all(s and s[-1] == given[0] for s in shown) and len(set(named)) == len(named)
+            and bool(board) and set(named) <= {r[1] for r in board[2]})
 
 
 def last_weapon_win(host: str, steps: list[str]) -> bool:
@@ -318,6 +335,7 @@ def check_score(host_text: str, client_text: str, limit: int, checks: dict[str, 
     if not checks["client_board_matches"]:
         print(f"  host   {host}\n  client {client}")
     checks["assists_match"] = assists_match(match, client_text.split("----SeamlessTravel")[0])
+    checks["distinctions_agree"] = distinctions_agree(host_text, [client_text])
 
 
 def main() -> int:
@@ -378,7 +396,7 @@ def main() -> int:
     rules_line, end_line = (GUN_RULES, GUN_OVER) if gun_game else (RULES, TIME_UP)
     host_args = [*launch, f"{MAP}?listen{'?GunGame' if gun_game else ''}", *mode, f"-port={args.port}", CAP_FPS, "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
     if args.case == "time":
-        host_args += [OVERRIDE.format("ScoreLimit", 1000), OVERRIDE.format("TimeLimit", args.time_limit)]
+        host_args += [OVERRIDE.format("ScoreLimit", 1000), OVERRIDE.format("TimeLimit", args.time_limit), LOG_EVERY]
     elif gun_game:
         host_args.append(OVERRIDE.format("TimeLimit", args.time_limit))
     elif args.case == "score":
@@ -386,7 +404,7 @@ def main() -> int:
     client_view = (["-windowed", "-ResX=960", "-ResY=540", "-WinX=40", "-WinY=40"] if args.windowed
                    else ["-nullrhi"])
     client_args = [*launch, f"127.0.0.1:{args.port}", *mode, *client_view, CAP_FPS, "-nosound", "-unattended", f"-log={client_log.name}"]
-    if args.case == "score" or gun_game:
+    if args.case != "standard":
         client_args.append(LOG_EVERY)
     if gun_game:
         host_args.append(LOG_EVERY)
@@ -468,6 +486,7 @@ def main() -> int:
         checks["gun_game_every_match"] = GUN_ON.findall(h)[:2] == [str(len(weapons))] * 2 and not RULES.search(h)
         check_free_for_all(h, [c, c2], args.aim, checks, weapons)
         check_careers([career(user) for user in users], h, checks)
+        checks["distinctions_agree"] = distinctions_agree(h, [c, c2])
         if args.require_win:
             checks["last_weapon_win"] = last_weapon_win(h, weapons)
         checks["client2_followed_restart"] = "----SeamlessTravel finished" in c2
@@ -478,6 +497,7 @@ def main() -> int:
             print("  " + ln)
     else:
         checks["rules_override"] = bool(rules) and rules[0] == ("1000", str(args.time_limit))
+        checks["distinctions_agree"] = distinctions_agree(h, [c])
         up = TIME_UP.search(h)
         if up:
             red, blue, result = int(up.group(1)), int(up.group(2)), up.group(3)
