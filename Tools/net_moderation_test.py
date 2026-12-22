@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 from match_rules_test import CAP_FPS
-from packaged_listen_restart_test import MAPS, stalled_characters
+from packaged_listen_restart_test import MAPS, stalled_against, stalled_characters
 
 ROOT = Path(__file__).resolve().parents[1]
 PORT = 7792
@@ -166,7 +166,7 @@ def main() -> int:
     for role, path in log.items():
         count, stalled = stalled_characters(text(path))
         if count:
-            print(f"stuck_warnings {role}={count} stalled={stalled}")
+            print(f"stuck_warnings {role}={count} stalled={stalled_against(text(path), stalled) or stalled}")
         if stalled:
             steps.append(f"{role}: character movement stalled")
     expected = Path(MAPS[args.map]).name
