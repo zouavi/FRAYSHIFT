@@ -17,6 +17,9 @@ Scenario:
   3. reconnect: a fresh client A2 joins from this PC and must be welcomed;
   4. host leaving: the host is stopped without warning; clients B and A2 must
      notice and stay alive (no crash) instead of hanging in the match.
+  In the player's own warning (spec 35.3, "Connection warning:" in the log), the clean
+  client B must see nothing while it plays and that the host is silent once it left;
+  client A must be warned with the "bad" profile.
 
 Checks are log based. Engine packet simulation adds lag/loss inside the game,
 it does not reproduce a real Internet path, NAT or a firewall.
@@ -55,6 +58,8 @@ LOST = re.compile(r"NetworkFailure|ConnectionLost|ConnectionTimeout|Connection T
 STATS = re.compile(r"NetStats role=(\w+) conn=(\d+) rtt_ms=([\d.]+) jitter_ms=([\d.]+) "
                    r"in_loss_pct=([\d.]+) out_loss_pct=([\d.]+) in_lost=(\d+) out_lost=(\d+) "
                    r"in_pkts=(\d+) out_pkts=(\d+)")
+WARNING = re.compile(r"Connection warning: (?!none)(.+)")
+SILENT_HOST = "NE RÉPOND PLUS"
 TIMED_OUT = re.compile(r"Connection TIMED OUT")
 PROFILES = {
     # Engine presets (BaseEngine.ini [PacketSimulationProfile.*]), applied in and out.
@@ -128,6 +133,22 @@ def stats(path: Path, role: str, start: int = 0, stop: int | None = None) -> dic
         "in_lost_pct": round(100 * int(last[6]) / in_pkts, 2),
         "out_lost_pct": round(100 * int(last[7]) / out_pkts, 2),
     }
+
+
+def warnings(log: str, start: int = 0, stop: int | None = None) -> list[str]:
+    """Connection warnings shown to the player in this part of the log, without their end ("none")."""
+    return [m.group(1).strip() for ln in log.splitlines()[start:stop] if (m := WARNING.search(ln))]
+
+
+def warning_problems(profile: str, warn_a: list[str], warn_b: list[str], warn_b_after: list[str]) -> list[str]:
+    problems = []
+    if profile == "bad" and not warn_a:
+        problems.append("client A played on a bad network without any warning")
+    if warn_b:
+        problems.append(f"client B was warned on a clean network: {warn_b}")
+    if not any(SILENT_HOST in w for w in warn_b_after):
+        problems.append("client B was not told that the host stopped answering")
+    return problems
 
 
 def check_map(log: str, expected: str, restarted: bool, role: str) -> None:
@@ -291,6 +312,12 @@ def main() -> int:
         time.sleep(3)
 
     script_bad = [ln for p in (host_log, a_log, b_log, a2_log) for ln in lines(p, SCRIPT_ERRORS)]
+    warn_a = warnings(text(a_log), 0, marks.get("a_before_freeze"))
+    warn_b = warnings(text(b_log), 0, marks.get("b_before_host"))
+    warn_b_after = warnings(text(b_log), marks["b_before_host"]) if "b_before_host" in marks else []
+    print(f"warnings A={warn_a} B={warn_b} B_after_host_left={warn_b_after}")
+    if "b_before_host" in marks:
+        steps += warning_problems(args.profile, warn_a, warn_b, warn_b_after)
     st_a = stats(a_log, "client", 0, marks.get("a_before_freeze"))
     st_b = stats(b_log, "client", 0, marks.get("b_before_host"))
     st_a2 = stats(a2_log, "client", 0, marks.get("a2_before_host"))

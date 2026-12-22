@@ -169,6 +169,10 @@ The prototype counts the eliminations of each team (`TeamScores`): the Red score
 
 Red | Blue score at the top, the time left and the score to reach under it (C++ overlay, 3 Dec 2026), end banner (victory or draw), chat at the bottom left, key help, microphone indicator. Outlined text to stay readable on a light background.
 
+**Connection warning (C++, spec 35.3, 22 Dec 2026):** `URixeNetStatsSubsystem` measures a client's own connection once a second (delay, its variation, lost packets, time since anything arrived). `FRixeLinkQuality` warns when three of the last five seconds were bad and stops after five good ones; three seconds without any packet warn at once. The overlay under the clock paints the text. The limits (200 ms, 40 ms, 5 %, 3 s) are starting values. The host sees nothing; an address is never shown or logged, and no game rule reads the measurements.
+
+**Gun Game step in the score table (22 Dec 2026):** the Tab table has a "PALIER" column in Gun Game, filled from the standings the server already sends, and sorts by it first.
+
 ## Customisable crosshair (C++, spec section 21)
 
 `URixeCrosshairSubsystem` (LocalPlayer subsystem, `Source/fps/.../RixeCrosshair.*`) adds a full-screen, hit-test-invisible `URixeCrosshairWidget` (Z order -10, under the HUD, menus and scope) whenever the local player controller changes, so it also returns after a `servertravel`. It paints a **cross** or **round** shape with size, thickness, gap, arm length, circle diameter, colour, opacity, centre dot, black outline and contrast halo. **Dynamic** mode opens it with the local pawn's own speed and while falling; it fades out while aiming down sights (reads `BP_ShooterCharacter.RixeAdsAlpha`). Purely visual: it reads nothing about other players.

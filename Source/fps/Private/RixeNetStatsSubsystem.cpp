@@ -4,6 +4,7 @@
 #include "Engine/NetConnection.h"
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 
@@ -15,10 +16,79 @@ static TAutoConsoleVariable<float> CVarRixeNetLogStats(
 	TEXT("Seconds between network measurement log lines (RTT, jitter, loss, throughput) per connection. 0 = off."),
 	ECVF_Default);
 
+ERixeLinkWarning FRixeLinkQuality::Judge(const FRixeLinkSample& Sample)
+{
+	if (Sample.LossPct >= BadLossPct)
+	{
+		return ERixeLinkWarning::Loss;
+	}
+	if (Sample.DelayMs >= BadDelayMs)
+	{
+		return ERixeLinkWarning::Delay;
+	}
+	return Sample.JitterMs >= BadJitterMs ? ERixeLinkWarning::Variation : ERixeLinkWarning::None;
+}
+
+ERixeLinkWarning FRixeLinkQuality::Add(const FRixeLinkSample& Sample, double SecondsSinceReceive)
+{
+	if (SecondsSinceReceive >= SilentSeconds)
+	{
+		// The other numbers are old by now: they start again when packets arrive.
+		Last.Reset();
+		return Shown = ERixeLinkWarning::Silent;
+	}
+	if (Shown == ERixeLinkWarning::Silent)
+	{
+		Shown = ERixeLinkWarning::None;
+	}
+	Last.Add(Judge(Sample));
+	if (Last.Num() > Window)
+	{
+		Last.RemoveAt(0);
+	}
+	int32 Bad = 0;
+	ERixeLinkWarning Latest = ERixeLinkWarning::None;
+	for (const ERixeLinkWarning One : Last)
+	{
+		if (One != ERixeLinkWarning::None)
+		{
+			++Bad;
+			Latest = One;
+		}
+	}
+	if (Bad >= BadToWarn)
+	{
+		Shown = Latest;
+	}
+	else if (Bad == 0 && Last.Num() == Window)
+	{
+		Shown = ERixeLinkWarning::None;
+	}
+	return Shown;
+}
+
+void FRixeLinkQuality::Reset()
+{
+	Last.Reset();
+	Shown = ERixeLinkWarning::None;
+}
+
+FString FRixeLinkQuality::TextFor(ERixeLinkWarning Warning)
+{
+	switch (Warning)
+	{
+	case ERixeLinkWarning::Loss: return TEXT("CONNEXION INSTABLE : DONNÉES PERDUES");
+	case ERixeLinkWarning::Delay: return TEXT("CONNEXION LENTE : PING ÉLEVÉ");
+	case ERixeLinkWarning::Variation: return TEXT("CONNEXION INSTABLE : PING IRRÉGULIER");
+	case ERixeLinkWarning::Silent: return TEXT("L'HÔTE NE RÉPOND PLUS");
+	default: return FString();
+	}
+}
+
 void URixeNetStatsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	// Check once a second whether logging is due, so the CVar can be changed at run time.
+	// Once a second: watch the connection, and check whether logging is due, so the CVar can be changed at run time.
 	TickerHandle = FTSTicker::GetCoreTicker().AddTicker(
 		FTickerDelegate::CreateUObject(this, &URixeNetStatsSubsystem::Tick), 1.0f);
 }
@@ -43,8 +113,36 @@ static void LogConnection(const TCHAR* Role, int32 Index, const UNetConnection* 
 		Conn->InBytesPerSecond, Conn->OutBytesPerSecond);
 }
 
+void URixeNetStatsSubsystem::WatchLink()
+{
+	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	const UNetDriver* Driver = World && !World->IsInSeamlessTravel() ? World->GetNetDriver() : nullptr;
+	const UNetConnection* Server = Driver ? Driver->ServerConnection : nullptr;
+	const APlayerController* PC = Server ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
+	const ERixeLinkWarning Before = Link.Current();
+	if (!PC || !PC->PlayerState)
+	{
+		Link.Reset();	// not in a match as a client, or still loading it
+	}
+	else
+	{
+		FRixeLinkSample Sample;
+		Sample.DelayMs = Server->AvgLag * 1000.f;
+		Sample.JitterMs = Server->GetAverageJitterInMS();
+		Sample.LossPct = 100.f * FMath::Max(Server->GetInLossPercentage().GetAvgLossPercentage(), Server->GetOutLossPercentage().GetAvgLossPercentage());
+		// The engine sets the receive time on the connection's first tick.
+		Link.Add(Sample, Server->LastReceiveRealtime > 0.0 ? FPlatformTime::Seconds() - Server->LastReceiveRealtime : 0.0);
+	}
+	if (Link.Current() != Before)
+	{
+		const FString Text = FRixeLinkQuality::TextFor(Link.Current());
+		UE_LOG(LogRixeNet, Log, TEXT("Connection warning: %s"), Text.IsEmpty() ? TEXT("none") : *Text);
+	}
+}
+
 bool URixeNetStatsSubsystem::Tick(float /*DeltaTime*/)
 {
+	WatchLink();
 	const float Interval = CVarRixeNetLogStats.GetValueOnGameThread();
 	if (Interval <= 0.f)
 	{

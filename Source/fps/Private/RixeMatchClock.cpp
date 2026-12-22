@@ -2,6 +2,7 @@
 #include "RixeMatchClock.h"
 #include "RixeGunGameDirector.h"
 #include "RixeLobby.h"
+#include "RixeNetStatsSubsystem.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeRejoin.h"
 #include "RixeScoreboard.h"
@@ -12,6 +13,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/TextBlock.h"
 
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
@@ -573,8 +575,17 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	{
 		const APlayerController* Owner = GetOwningPlayer();
 		const APlayerState* Own = Owner ? Owner->PlayerState : nullptr;
-		RixeMatchClock::DrawLines(OutDrawElements, LayerId + 1, AllottedGeometry,
-			URixeMatchLibrary::GunGameHudLines(GS->GunGameStandings, GS->GunGameLadder, Own ? Own->GetPlayerName() : FString()), CentreX, Top + 6.f);
+		const TArray<FString> Lines = URixeMatchLibrary::GunGameHudLines(GS->GunGameStandings, GS->GunGameLadder, Own ? Own->GetPlayerName() : FString());
+		RixeMatchClock::DrawLines(OutDrawElements, LayerId + 1, AllottedGeometry, Lines, CentreX, Top + 6.f);
+		Top += Lines.IsEmpty() ? 0.f : 20.f + 20.f * Lines.Num();	// 6 above, then the plate (34, and 20 per line after the first)
+	}
+	// Under everything else, so that nothing moves when it appears.
+	const URixeNetStatsSubsystem* Net = UGameInstance::GetSubsystem<URixeNetStatsSubsystem>(World->GetGameInstance());
+	const FString Warning = Net ? FRixeLinkQuality::TextFor(Net->GetLinkWarning()) : FString();
+	if (!Warning.IsEmpty())
+	{
+		RixeMatchClock::DrawCentredText(OutDrawElements, LayerId + 1, AllottedGeometry, Warning, FCoreStyle::GetDefaultFontStyle("Bold", 12),
+			CentreX, Top + 8.f, FLinearColor(1.f, 0.6f, 0.15f));
 	}
 	return LayerId + 2;
 }
