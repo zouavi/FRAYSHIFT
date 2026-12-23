@@ -4344,3 +4344,41 @@ round that never reports still fails.
 - Two PCs, two networks, the restore on a second PC and XP on two machines: **not run**. The owner set them aside on
   23 December 2026 until further notice. Issues 250, 254 and 255 stay open.
 - Shipping package: **not run** (it has no test commands).
+
+## 229. Phase 6 — Rights of every file in the Windows package: the audit of section 226 completed (issue 257, 23 December 2026)
+
+**Goal.** Answer the open points of section 226. **Result**: one table, `docs/THIRD_PARTY_FILE_RIGHTS.md`, gives file,
+version, origin, conditions, evidence and state (settled or open) for the 32 files of the package, the 54 linked
+libraries, the code inside engine modules and the content. The Unreal EULA is still **not read** (HTTP 403).
+
+| Open point of section 226 | Answer |
+|---|---|
+| Visual C++ 14.50 with Visual Studio 2022 | Allowed for a licensed Visual Studio user: the v14 runtime is common to 2017 to 2026. The owner must confirm that the Community licence covers them |
+| Agility SDK, DirectML | DirectML: distribution in games is written in its licence. Agility: the NuGet page calls it a "redistributable runtime"; the separate file list was not found |
+| XAudio | Redistribution allowed; the Microsoft guide names the file |
+| NVIDIA Aftermath | Allowed for the `.dll` by the Aftermath supplement, under conditions |
+| libwebsockets | Epic **did** change the sources and publishes them. The library is very probably not in the Shipping program; notice and link kept |
+| Embedded code list | Parts were missing: see the change below |
+| Content | 588 files, 586 in the manifest, no missing file, no different SHA; the two others are Epic text files. Package: 0 blocked, 0 unlisted |
+
+**Change**, `Tools/release/third_party_components.json` only (and its test): texts added for SMAA, ShaderFastLibs, the
+Open Image Denoise weights, ufbx, Geometric Tools functions, FAAArrayQueue and webgl-noise; the notice of libwebsockets
+says that Epic modified it and where; the notice of Eigen says where its source is (MPL 2.0); exact sources for
+Visual C++, XAudio and Aftermath.
+
+**Evidence**
+
+| Check | Result |
+|---|---|
+| `collect_third_party_licences.py`, file names of the Shipping package `a82fb4c` and its linker file | **Passed**: 54 components, 54 libraries, 17 files |
+| Same, names of a Development package and a Development linker file | **Passed**: 58 components, 61 libraries, 23 files |
+| Portable tests, `Tools/release` and `Tools` | **Passed**: 37 and 222 |
+
+**Limits and not verified**
+
+- Unreal EULA, terms inside the x64 Visual C++ installer, licence file inside the Aftermath download: **not read**.
+  The questions for the owner are in section 5 of the document.
+- The list of code inside engine modules cannot be proven complete.
+- The changed list was **not run** by `make_release.ps1` on a real package. The package `a82fb4c` is older than PRs
+  404, 407, 408 and 410: the final package must be made from `main` and audited again.
+- `fps.exe` still shows the placeholder copyright of Unreal. No legal review.
