@@ -50,6 +50,7 @@ SUITE = {
     "restart": ["packaged_listen_restart_test.py"],
     "xp": ["packaged_kill_xp_test.py"],
     "colours": ["colours_test.py"],
+    "restore": ["packaged_restore_test.py"],
 }
 RERUNS = 2
 
