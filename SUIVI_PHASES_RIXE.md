@@ -3981,6 +3981,11 @@ frame created more than one.
     (first frame 36 and 44 s, against about 3 s for most of the others): files not yet in the disk cache are the likely cause.
   - one frame of 394 ms during which the game had almost no processor time: another program on the PC, not known.
   None fell in the six "after" captures, which is too few to conclude anything.
+  Looked for again the same night with the build of this change (`7b39d63d`) and an Unreal trace running, to name
+  the scope that waits: 12 captures of 73 s (Arena 10 v 10 and 5 v 5, Depot 10 v 10, four each): after the 45 s warm-up, no frame over 40 ms in
+  `GarbageCollection`; one capture of 285 s with a collection every 10 s instead of 61: 28 collections, 9 ms at
+  most. So 0 in 18 ordinary captures with this change against 3 in 10 without it. This is **not a proof** that the
+  change removes it: the comparison was not planned, 12 of the 18 had the trace on, and no cause links the two.
 - Below about 10 frames per second two delays can still fall in the same frame.
 - One PC only: two machines, another processor and a Shipping build are **not verified**.
 - One Arena capture (5 v 5, first "before") was refused by the tool although its CSV was complete; its data is
