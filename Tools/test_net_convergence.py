@@ -26,8 +26,9 @@ def runner(t: float) -> tuple[float, float, float]:
     return a[0] + b[0] * k, a[1] + b[1] * k, 90.0
 
 
-def game(delay: float = 0.0, matches: int = 2, length: float = 30.0, change=None, start: float = 0.0, own: str = "1") -> str:
-    """The log of one game. "change" may modify what it sees: change(match, time, characters, door)."""
+def game(delay: float = 0.0, matches: int = 2, length: float = 30.0, change=None, start: float = 0.0, own: str = "1", crate=None, gun=None) -> str:
+    """The log of one game. "change" may modify what it sees: change(match, time, characters, door).
+    "crate" gives the place of a prop: crate(match, time). "gun": is a weapon of the map shown: gun(match, time)."""
     out = []
     for match in range(matches):
         for i in range(int(length / STEP)):
@@ -41,7 +42,12 @@ def game(delay: float = 0.0, matches: int = 2, length: float = 30.0, change=None
             door = [opened, min(1.0, (seen - 12) / 0.25) if opened else max(0.0, 1 - (seen - 20) / 0.25) if seen >= 20 else 0.0]
             if change:
                 change(match, t, characters, door)
-            out.append(line(1000 + match * (length + 5) + t, t, characters, f"dDoor,{int(door[0])},{door[1]:.1f}", own))
+            others = f"dDoor,{int(door[0])},{door[1]:.1f}"
+            if crate:
+                others += " pCrate,{:.0f},{:.0f},{:.0f}".format(*crate(match, t))
+            if gun:
+                others += f" kGun,{int(gun(match, t))}"
+            out.append(line(1000 + match * (length + 5) + t, t, characters, others, own))
         out.append(f"LogRixeTest: Where: clock={1000 + match * (length + 5) + length:.3f} time={length:.2f} ")    # travelling
     return "\n".join(out)
 
@@ -191,6 +197,50 @@ class JudgeTest(unittest.TestCase):
         self.assert_problem("door Door open or closed", lambda m, t, c, d: d.__setitem__(slice(None), [False, 0.0]))
         self.assert_problem("door Door not at the end", lambda m, t, c, d: d.__setitem__(1, 0.5))
 
+    def test_props(self):
+        still = lambda m, t: (-457.0, -1239.0, 150.0)
+        pushed = lambda m, t: (-457.0, -1239.0 - 100 * min(max(t - 10, 0), 3), 150.0)
+        late = lambda m, t: pushed(m, t - 0.5)
+        self.assertEqual({"Crate": still(0, 0)}, conv.samples(game(crate=still))[0].props)
+        self.assertEqual([], judge(game(crate=still), game(crate=still))[0])
+        self.assertEqual([], judge(game(crate=late), game(crate=pushed))[0])        # a delay
+        self.assertIn("prop Crate elsewhere than on the host", " ".join(judge(game(crate=still), game(crate=pushed))[0]))
+        self.assertIn("prop Crate is missing", " ".join(judge(game(), game(crate=still))[0]))
+
+    def test_weapons_of_the_map(self):
+        taken = lambda m, t: not 8 <= t < 18
+        late = lambda m, t: taken(m, t - 0.5)
+        self.assertEqual({"Gun": True}, conv.samples(game(gun=taken))[0].pickups)
+        self.assertEqual(([], []), judge(game(0.2, gun=late), game(gun=taken)))     # a delay
+        problems = judge(game(gun=lambda m, t: True), game(gun=taken))[0]
+        self.assertIn("weapon of the map Gun shown, not as on the host", " ".join(problems))
+        self.assertIn("match 2: weapon of the map", " ".join(judge(game(gun=lambda m, t: m or taken(m, t)), game(gun=taken))[0]))
+        self.assertIn("Gun taken, not as on the host", " ".join(judge(game(gun=lambda m, t: t < 8), game(gun=taken))[0]))
+        self.assertIn("weapon of the map Gun is missing", " ".join(judge(game(), game(gun=taken))[0]))
+        always = lambda m, t: True
+        self.assertIn("no weapon of the map was taken", " ".join(judge(game(gun=always), game(gun=always))[1]))
+
+    def test_player_who_joins_later(self):
+        def look(player: str, host: str):
+            with contextlib.redirect_stdout(io.StringIO()):
+                return conv.judge({"host": host, "Ocelot": player}, late=("Ocelot",))
+        taken = lambda m, t: not (8 <= t < 18 or 22 <= t < 26)
+        def took(match, t, characters, door):
+            if t >= 8:
+                characters["1"] = (*characters["1"][:2], "Shotgun", characters["1"][3])
+        good = game(gun=taken, change=took)
+        self.assertEqual(([], []), look(game(0.1, start=12, gun=taken, change=took), good))
+        self.assertIn("Gun shown, not as on the host", " ".join(look(game(start=10, gun=lambda m, t: m or t < 8 or t >= 10, change=took), good)[0]))
+        self.assertIn("weapon of 1", " ".join(look(game(start=12, gun=taken), good)[0]))
+        unsure = " ".join(look(game(start=4, gun=taken, change=took), good)[1])
+        self.assertIn("no weapon of the map was taken at that moment", unsure)
+        self.assertIn("every character had their first weapon", unsure)
+
+    def test_player_put_elsewhere_did_not_walk(self):
+        def put(match, t, characters, door):
+            characters["1"] = (*characters["1"][:3], (3000.0 * (int(t) % 2), 0.0, 90.0))
+        self.assertIn("only walked 0 m", " ".join(judge(game(change=put), game(change=put))[1]))
+
     def test_nothing_to_judge(self):
         self.assertTrue(judge("")[1])
         self.assertTrue(judge(game(), "")[1])
@@ -220,7 +270,7 @@ class ReadAgainTest(unittest.TestCase):
     def read(self, change=lambda folder: None) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)
-            for player, log in (("host", game()), ("Axolotl", game(0.2)), ("Quetzal", game(0.02))):
+            for player, log in (("host", game()), ("Axolotl", game(0.2)), ("Quetzal", game(0.02)), ("Ocelot", game(0.1, start=12))):
                 network = self.NETWORK.format(300 if player == "Axolotl" else 20) * 5
                 (folder / f"{player}.log").write_text(network + log + "\n", encoding="utf-8")
             change(folder)

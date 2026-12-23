@@ -3,8 +3,9 @@
 
 The host decides everything; each player only sees a copy of it, later. This test measures the difference. A listen
 host with its bots and two players, one of them behind the engine's "bad" network (100 to 200 ms and 5 % of the packets
-lost each way), run and shoot. Ten times per second each game writes what it has of every character and door
-(rixe.test.where). All the games run on the same PC, so their lines can be put side by side by the clock. For each
+lost each way), run and shoot, and the host puts them on the weapons that lie on the map (rixe.test.fetch). After a
+restart a third player joins the match that is going on. Ten times per second each game writes what it has of every
+character, door, movable prop and weapon of the map (rixe.test.where). All the games run on the same PC, so their lines can be put side by side by the clock. For each
 line of a player, in each match:
   * place: a character must be where the host had it at some moment close in time (a delay is normal, a place where the
     host never had it is not). A character the host sees at rest must be at the same place. The player's own character
@@ -13,6 +14,8 @@ line of a player, in each match:
   * team and weapon must be the ones of the host, and the health of the characters of the players too. The health of the
     bots stays on the host: the players' games always show it full, and it is not judged;
   * doors must be open or closed as on the host, and at the end of their movement;
+  * a prop of the map that something could move must be where the host has it: characters stand on it and hide behind it;
+  * a weapon that lies on the map must be shown or taken as on the host, also for the player who joined later;
   * the host must rarely put a player with a perfect network back at another place;
   * once a player is in a match, their game must have characters until its end, and never lose the connection.
 Each difference that lasts less than GRACE seconds is a delay and is only measured.
@@ -48,6 +51,9 @@ PORT = 7794
 INCONCLUSIVE = 3
 FAILURE = "failure.txt"     # in the evidence folder: what stopped the run
 PLAYERS = {"Axolotl": "bad", "Quetzal": "none"}     # name: network profile
+LATE = {"Ocelot": "average"}                        # same, for the player who joins a match that is going on
+EVERYONE = {**PLAYERS, **LATE}
+TOOK = re.compile(r"LogRixeWeapon: \S+ took \S+: index")     # the host: a character took a weapon that lay on the map
 WHERE = re.compile(r"Where: clock=([\d.]+) time=([\d.]+) (.*)")
 SHOW_CORRECTIONS = "p.NetShowCorrections 1"
 CORRECTION = re.compile(r"\*\*\* Client: Error for ")    # the host put this player back at another place
@@ -75,10 +81,12 @@ class Sample(NamedTuple):
     characters: dict[str, Character]
     doors: dict[str, tuple[bool, float]]
     own: str        # the character of the player of this game
+    props: dict[str, tuple[float, float, float]] = {}
+    pickups: dict[str, bool] = {}   # weapons that lie on the map: shown (True) or taken
 
 
 class Track:
-    """What the host had of one character or door, in the order of time."""
+    """What the host had of one character, door or prop, in the order of time."""
 
     def __init__(self) -> None:
         self.clocks: list[float] = []
@@ -97,7 +105,7 @@ def samples(log: str) -> list[Sample]:
     out: list[Sample] = []
     match, empty = 0, False
     for m in WHERE.finditer(log):
-        characters, doors, own = {}, {}, ""
+        characters, doors, props, pickups, own = {}, {}, {}, {}, ""
         for part in m.group(3).split():
             fields = part[1:].split(",")
             if part[0] == "c":
@@ -105,6 +113,10 @@ def samples(log: str) -> list[Sample]:
                 characters[name] = Character(int(team), float(hp), weapon, tuple(map(float, at)))
             elif part[0] == "o":
                 own = fields[0]
+            elif part[0] == "p":
+                props[fields[0]] = tuple(map(float, fields[1:]))
+            elif part[0] == "k":
+                pickups[fields[0]] = fields[1] == "1"
             else:
                 doors[fields[0]] = (fields[1] == "1", float(fields[2]))
         if not characters:
@@ -112,7 +124,7 @@ def samples(log: str) -> list[Sample]:
             continue
         match += empty
         empty = False
-        out.append(Sample(float(m.group(1)), match, characters, doors, own))
+        out.append(Sample(float(m.group(1)), match, characters, doors, own, props, pickups))
     return out
 
 
@@ -141,11 +153,17 @@ class View:
         self.own_limit = max(BODY, WALK * round_trip)   # round_trip in seconds
         self.characters: dict[str, Track] = defaultdict(Track)
         self.doors: dict[str, Track] = defaultdict(Track)
+        self.props: dict[str, Track] = defaultdict(Track)
+        self.pickups: dict[str, Track] = defaultdict(Track)
         for s in host:
             for name, c in s.characters.items():
                 self.characters[name].add(s.clock, c)
             for name, d in s.doors.items():
                 self.doors[name].add(s.clock, d)
+            for name, at in s.props.items():
+                self.props[name].add(s.clock, at)
+            for name, shown in s.pickups.items():
+                self.pickups[name].add(s.clock, shown)
         self.path: list[float] = []         # distances between each character and its path on the host
         self.rest: list[float] = []         # same for the characters at rest on the host
         self.own: list[float] = []          # same as path for the character of the player, who is ahead of the host
@@ -154,24 +172,29 @@ class View:
         self.own_away = 0.0                 # same for the character of the player
         self.walked = 0.0                   # cm, by the character of the player
         self.wrong: dict[str, int] = defaultdict(int)
+        self.prop_away = 0.0                # cm, the farthest that a prop was from its path on the host
         # The first and last moments of a match have nothing to be compared with.
         start = max(host[0].clock, player[0].clock) + GRACE
         self.used = [s for s in player if start <= s.clock <= host[-1].clock - GRACE]
         for s in self.used:
             self.compare(s)
-        self.door_uses = self.hits = 0      # on the host, while the player was compared with it
+        self.door_uses = self.hits = self.taken = 0     # on the host, while the player was compared with it
         self.silence = 0.0                  # longest time without any character, from the first line compared to the end of the match
         if self.used:
             first, last = self.used[0].clock, self.used[-1].clock
             opened = [[d[0] for d in t.between(first, last)] for t in self.doors.values()]
             health = [[c.hp for c in t.between(first, last)] for n, t in self.characters.items() if n in people]
             self.door_uses = sum(a != b for v in opened for a, b in zip(v, v[1:]))
+            weapons = [t.between(first, last) for t in self.pickups.values()]
+            self.taken = sum(a and not b for v in weapons for a, b in zip(v, v[1:]))
             self.hits = sum(b < a for v in health for a, b in zip(v, v[1:]))
             clocks = [s.clock for s in player if s.clock >= first] + [min(host[-1].clock, end)]
             self.silence = max(b - a for a, b in zip(clocks, clocks[1:]))
         for a, b in zip(self.used, self.used[1:]):
             if a.own == b.own and a.own in a.characters and a.own in b.characters:
-                self.walked += math.dist(a.characters[a.own].at, b.characters[b.own].at)
+                step = math.dist(a.characters[a.own].at, b.characters[b.own].at)
+                if step <= 2 * WALK * (b.clock - a.clock) + BODY:   # more: put on a weapon of the map, or appeared again
+                    self.walked += step
 
     def compare(self, s: Sample) -> None:
         off: dict[str, float] = {}
@@ -214,6 +237,21 @@ class View:
                 self.wrong[f"door {name} open or closed"] += 1
             elif near and len({d[0] for d in near}) == 1 and abs(s.doors[name][1] - near[0][0]) > 0.05:
                 self.wrong[f"door {name} not at the end of its movement"] += 1
+        for name, track in self.props.items():
+            near = track.between(s.clock - GRACE, s.clock + GRACE)
+            if name not in s.props:
+                self.wrong[f"prop {name} is missing"] += 1
+            elif near:
+                away = off_the_path(s.props[name], near)
+                self.prop_away = max(self.prop_away, away)
+                if away > REST_TOLERANCE:
+                    self.wrong[f"prop {name} elsewhere than on the host"] += 1
+        for name, track in self.pickups.items():
+            near = track.between(s.clock - GRACE, s.clock + GRACE)
+            if name not in s.pickups:
+                self.wrong[f"weapon of the map {name} is missing"] += 1
+            elif near and s.pickups[name] not in near:
+                self.wrong[f"weapon of the map {name} {'shown' if s.pickups[name] else 'taken'}, not as on the host"] += 1
 
     def problems(self) -> list[str]:
         out = [f"{what}: {n} lines" for what, n in self.wrong.items()]
@@ -239,7 +277,8 @@ class View:
                 f"at most {self.silence:.1f} s without a character\n    others, from their path on the host: {spread(self.path)}, "
                 f"one over {BODY:.0f} cm for {max(self.longest_away.values(), default=0.0):.1f} s at most\n    own character, which walked "
                 f"{self.walked / 100:.0f} m: {spread(self.own)}, over {BODY:.0f} cm for {self.own_away:.1f} s at most\n"
-                f"    at rest on the host: {spread(self.rest)}")
+                f"    at rest on the host: {spread(self.rest)}\n    {len(self.props)} movable props, at most {self.prop_away:.0f} cm from their path on the host"
+                f"\n    {len(self.pickups)} weapons lie on the map, taken {self.taken} times")
 
 
 def whole_lines(path: Path) -> str:
@@ -247,8 +286,28 @@ def whole_lines(path: Path) -> str:
     return text(path).rpartition("\n")[0]
 
 
-def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] | None = None) -> tuple[list[str], list[str]]:
-    """(problems, reasons to say nothing) from the logs of the host ("host") and of the players, and their round trips (s)."""
+def nothing_to_miss(host: list[Sample]) -> list[str]:
+    """Why a player who joins now would see the right weapons even from a host that says nothing of what was taken.
+    "host": what the host had of this match until now."""
+    if not host or not host[-1].pickups:
+        return []
+    out = []
+    if all(host[-1].pickups.values()):
+        out.append("no weapon of the map was taken at that moment")
+    began: dict[str, str] = {}
+    for s in host:
+        for name, c in s.characters.items():
+            if c.weapon != "none":
+                began.setdefault(name, c.weapon)
+    if all(c.weapon in ("none", began.get(name)) for name, c in host[-1].characters.items()):
+        out.append("every character had their first weapon")
+    return out
+
+
+def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] | None = None,
+          late: tuple[str, ...] = ()) -> tuple[list[str], list[str]]:
+    """(problems, reasons to say nothing) from the logs of the host ("host") and of the players, and their round trips (s).
+    "late": the players who join a match that is going on. One whole match is enough for them."""
     problems: list[str] = []
     unsure: list[str] = []
     read = {n: samples(log) for n, log in logs.items()}
@@ -265,6 +324,10 @@ def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] 
             unsure.append(f"{name} wrote no line")
             continue
         first = next((s.match for s in reversed(host) if s.clock <= player[0].clock), 0)    # the match the player came into
+        if name in late:
+            came = [s for s in host if s.match == first and s.clock <= player[0].clock]
+            print(f"{name} joined match {first + 1} of the host after {player[0].clock - came[0].clock if came else 0:.0f} s", flush=True)
+            unsure += [f"{name} joined, but {why}" for why in nothing_to_miss(came)]
         judged = 0
         for match in sorted({s.match for s in player}):
             theirs, ours = [s for s in player if s.match == match], [s for s in host if s.match == match + first]
@@ -277,11 +340,14 @@ def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] 
                 continue    # the end of the match the player came into
             door_uses += view.door_uses
             hits += view.hits
+            if view.pickups and not view.taken:
+                unsure.append(f"{name}, match {match + 1}: no weapon of the map was taken")
             judged += bool(view.path) and bool(view.own)
             if view.walked < WALKED:
                 unsure.append(f"{name}, match {match + 1}: the player only walked {view.walked / 100:.0f} m")
-        if judged < matches:
-            unsure.append(f"{name}: {judged} matches could be compared, {matches} wanted")
+        wanted = 1 if name in late else matches
+        if judged < wanted:
+            unsure.append(f"{name}: {judged} matches could be compared, {wanted} wanted")
     if any(s.doors for s in host) and not door_uses:
         unsure.append("no door was used")
     if not hits:
@@ -294,15 +360,15 @@ def corrections(log: str) -> int | None:
     return len(CORRECTION.findall(log)) if SHOW_CORRECTIONS in log else None
 
 
-def play(exe: Path, logs: Path, map_name: str, timeout: int) -> None:
-    """Host and players until both players have followed a restart and played on. Raises RuntimeError."""
+def play(exe: Path, logs: Path, map_name: str, timeout: int, *options: str) -> None:
+    """Two players follow a restart, a third one joins, all follow another restart and play on. Raises RuntimeError."""
     procs: list[subprocess.Popen] = []
 
     def launch(name: str, target: str, cmds: str, *extra: str) -> subprocess.Popen:
         user = logs / f"user_{name}"
         user.mkdir()
         procs.append(subprocess.Popen([str(exe), "fps", target, "-nullrhi", CAP_FPS, "-nosound", "-unattended", "-nosteam",
-                                       f"-ExecCmds=rixe.test.where, {cmds}", f"-abslog={logs / name}.log", f"-UserDir={user}", *extra]))
+                                       f"-ExecCmds=rixe.test.where, {cmds}", f"-abslog={logs / name}.log", f"-UserDir={user}", *options, *extra]))
         return procs[-1]
 
     def step(label: str, cond) -> None:
@@ -310,19 +376,28 @@ def play(exe: Path, logs: Path, map_name: str, timeout: int) -> None:
             raise RuntimeError(f"not reached: {label}")
         print("ok: " + label, flush=True)
 
-    try:
-        launch("host", f"{MAPS[map_name]}?listen", "rixe.test.report 2", f"-port={PORT}", SHORT_MATCH)
-        step("host listening", lambda: f"listening on port {PORT}" in text(logs / "host.log"))
-        for name, profile in PLAYERS.items():
+    def join(players: dict[str, str]) -> None:
+        for name, profile in players.items():
             launch(name, f"127.0.0.1:{PORT}",
                    f"{SHOW_CORRECTIONS}, rixe.net.LogStats 2, rixe.test.rename 1 {name}, rixe.test.aim, rixe.test.after 2 Input.+key W 1",
                    *filter(None, [PROFILES[profile]]))
+
+    def restart(players: dict[str, str], label: str) -> None:
+        before = {n: count(logs / f"{n}.log", "----SeamlessTravel finished") for n in players}
+        step(label, lambda: all(count(logs / f"{n}.log", "----SeamlessTravel finished") > before[n] for n in players))
+
+    try:
+        launch("host", f"{MAPS[map_name]}?listen", "rixe.test.report 2, rixe.test.fetch 3", f"-port={PORT}", SHORT_MATCH)
+        step("host listening", lambda: f"listening on port {PORT}" in text(logs / "host.log"))
+        join(PLAYERS)
         step("both players in the match", lambda: ({f"{n}1" for n in PLAYERS} <= all_names(logs / "host.log")
                                                    and len(last_names(logs / "host.log")) == 1 + len(PLAYERS)))
-        before = {n: count(logs / f"{n}.log", "----SeamlessTravel finished") for n in PLAYERS}
         time.sleep(20)
-        step("both players followed a restart",
-             lambda: all(count(logs / f"{n}.log", "----SeamlessTravel finished") > before[n] for n in PLAYERS))
+        restart(PLAYERS, "both players followed a restart")
+        join(LATE)
+        step("a third player joined the match", lambda: ({f"{n}1" for n in LATE} <= all_names(logs / "host.log")
+                                                         and len(last_names(logs / "host.log")) == 1 + len(EVERYONE)))
+        restart(EVERYONE, "the three players followed a restart")
         time.sleep(35)
         if any(p.poll() is not None for p in procs):
             raise RuntimeError("a game closed before the end")
@@ -338,6 +413,9 @@ def main() -> int:
     what.add_argument("--read", type=Path, help="Evidence folder of an earlier run: judge it again, play nothing")
     ap.add_argument("--map", choices=MAPS, default="arena")
     ap.add_argument("--timeout", type=int, default=240, help="Seconds allowed for each step")
+    ap.add_argument("--loose-props", action="store_true", help="Leave the crates of the map to physics, as before their correction: the test must fail")
+    ap.add_argument("--loose-pickups", action="store_true", help="Let each game decide which weapons of the map are taken, as before: the test must fail")
+    ap.add_argument("--old-taken-index", action="store_true", help="Do not tell the players that a weapon was taken in hand, as before: the test must fail")
     ap.add_argument("--logs", type=Path, default=ROOT / "Saved" / "Logs", help="Parent of the new evidence directory")
     args = ap.parse_args()
     problems: list[str] = []
@@ -353,18 +431,23 @@ def main() -> int:
         logs = Path(tempfile.mkdtemp(prefix="convergence_", dir=args.logs.resolve()))
         print(f"Local evidence: {logs}", flush=True)
         try:
-            play(exe, logs, args.map, args.timeout)
+            play(exe, logs, args.map, args.timeout, *(option for option, wanted in (("-RixeLooseProps", args.loose_props), ("-RixeLoosePickups", args.loose_pickups),
+                                                                               ("-RixeOldTakenIndex", args.old_taken_index)) if wanted))
         except RuntimeError as e:
             (logs / FAILURE).write_text(str(e), encoding="utf-8")
     if (logs / FAILURE).is_file():      # also when an earlier run is judged again
         problems.append((logs / FAILURE).read_text(encoding="utf-8"))
-    networks = {n: stats(logs / f"{n}.log", "client") for n in PLAYERS}
-    found, unsure = judge({n: whole_lines(logs / f"{n}.log") for n in ("host", *PLAYERS)},
+    networks = {n: stats(logs / f"{n}.log", "client") for n in EVERYONE}
+    found, unsure = judge({n: whole_lines(logs / f"{n}.log") for n in ("host", *EVERYONE)}, late=tuple(LATE),
                           round_trips={n: s["rtt_med"] / 1000 for n, s in networks.items() if s})
     problems += found
     problems += [f"script error in {p.name}: {ln}" for p in sorted(logs.glob("*.log")) for ln in lines(p, SCRIPT_ERRORS)[:3]]
-    problems += [f"{n} lost the connection: {ln}" for n in PLAYERS for ln in lines(logs / f"{n}.log", LOST)[:2]]
-    for name, profile in PLAYERS.items():
+    problems += [f"{n} lost the connection: {ln}" for n in EVERYONE for ln in lines(logs / f"{n}.log", LOST)[:2]]
+    took = len(TOOK.findall(text(logs / "host.log")))
+    print(f"The characters took {took} weapons of the map", flush=True)
+    if not took and " k" in text(logs / "host.log"):
+        unsure.append("no character took a weapon of the map")
+    for name, profile in EVERYONE.items():
         network = networks[name]
         put_back = corrections(text(logs / f"{name}.log"))
         print(f"{name}, network {profile}: {network}, put back at another place by the host: "
