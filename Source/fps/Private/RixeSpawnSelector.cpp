@@ -10,9 +10,15 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "Misc/Optional.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeSpawn, Log, All);
+
+// Columns of a CSV capture (issue 251). Place: all the work done here for a new pawn; Move: the teleports, part of Place;
+// SightTraces: number of line traces. The Blueprint respawn around it is in none of them. Compiled out in Shipping.
+CSV_DEFINE_CATEGORY(RixeSpawn, true);
 
 double FRixeSpawnRules::Score(const FRixeSpawnCandidate& C)
 {
@@ -62,6 +68,29 @@ TArray<int32> FRixeSpawnRules::Rank(const TArray<FRixeSpawnCandidate>& Candidate
 	}
 	Order.StableSort([&Scores](int32 A, int32 B) { return Scores[A] > Scores[B]; });
 	return Order;
+}
+
+int32 FRixeSpawnRules::Choose(TArray<FRixeSpawnCandidate>& Candidates, TFunctionRef<bool(int32)> IsSeen, TFunctionRef<bool(int32)> Take)
+{
+	TArray<int32> Order = Rank(Candidates);
+	for (int32 Next = 0; Next < Order.Num();)
+	{
+		const int32 First = Order[Next];
+		if (!Candidates[First].bSeenByEnemy && IsSeen(First))
+		{
+			Candidates[First].bSeenByEnemy = true;
+			Order = Rank(Candidates);	// the starts refused so far keep their places: this one was behind them and only went down
+		}
+		else if (Take(First))
+		{
+			return First;
+		}
+		else
+		{
+			++Next;
+		}
+	}
+	return INDEX_NONE;
 }
 
 bool FRixeSpawnRules::IsEarlyDeath(bool bKilledByEnemy, double SecondsSinceSpawn)
@@ -141,37 +170,17 @@ void URixeSpawnSelector::Deinitialize()
 	Super::Deinitialize();
 }
 
-FRixeSpawnCandidate URixeSpawnSelector::Evaluate(const APlayerStart* Start, const APawn* Pawn, int32 Team, bool bFreeForAll) const
+FRixeSpawnCandidate URixeSpawnSelector::Evaluate(const APlayerStart* Start, const TArray<FOther>& Others, int32 Team, bool bFreeForAll) const
 {
-	const UWorld* World = GetWorld();
-	const double Now = World->GetTimeSeconds();
+	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector Place = Start->GetActorLocation();
 	FRixeSpawnCandidate Result;
-	for (const APawn* Other : TActorRange<APawn>(World))
+	for (const FOther& Other : Others)
 	{
-		const int32 OtherTeam = RixeSpawn::TeamOfPawn(Other);
-		if (Other == Pawn || OtherTeam < 0 || !RixeSpawn::IsAlive(Other))
-		{
-			continue;
-		}
-		const double Distance = FVector::Dist(Place, Other->GetActorLocation());
+		const double Distance = FVector::Dist(Place, Other.Location);
 		Result.bOccupied |= Distance < 100.0;
-		const bool bEnemy = FRixeSpawnRules::IsEnemy(bFreeForAll, Team, OtherTeam);
-		double& Nearest = bEnemy ? Result.NearestEnemy : Result.NearestAlly;
+		double& Nearest = Other.bEnemy ? Result.NearestEnemy : Result.NearestAlly;
 		Nearest = Nearest < 0.0 ? Distance : FMath::Min(Nearest, Distance);
-		if (bEnemy && !Result.bSeenByEnemy)
-		{
-			// What hides a character, by its answer to the visibility channel: a trigger volume in a doorway is no wall.
-			// Another character in the way protects nobody.
-			FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeSpawnSight), false, Other);
-			FCollisionResponseParams Walls(ECR_Block);
-			Walls.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
-			Walls.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
-			const FVector Eye = Other->GetPawnViewLocation();
-			Params.AddIgnoredActor(Pawn);
-			Result.bSeenByEnemy = !World->LineTraceTestByChannel(Eye, Place, ECC_Visibility, Params, Walls)
-				|| !World->LineTraceTestByChannel(Eye, Place + FVector(0.0, 0.0, 60.0), ECC_Visibility, Params, Walls);
-		}
 	}
 	if (const double* Used = LastUse.Find(Start))
 	{
@@ -191,6 +200,37 @@ FRixeSpawnCandidate URixeSpawnSelector::Evaluate(const APlayerStart* Start, cons
 	return Result;
 }
 
+bool URixeSpawnSelector::IsInSight(const APlayerStart* Start, const TArray<FOther>& Others, const APawn* Pawn) const
+{
+	const UWorld* World = GetWorld();
+	const FVector Place = Start->GetActorLocation();
+	for (const FOther& Other : Others)
+	{
+		if (!Other.bEnemy)
+		{
+			continue;
+		}
+		// What hides a character, by its answer to the visibility channel: a trigger volume in a doorway is no wall.
+		// Another character in the way protects nobody.
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeSpawnSight), false, Other.Pawn);
+		FCollisionResponseParams Walls(ECR_Block);
+		Walls.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+		Walls.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
+		const FVector Eye = Other.Pawn->GetPawnViewLocation();
+		Params.AddIgnoredActor(Pawn);
+		const auto IsClear = [&](const FVector& Target)
+		{
+			CSV_CUSTOM_STAT(RixeSpawn, SightTraces, 1, ECsvCustomStatOp::Accumulate);
+			return !World->LineTraceTestByChannel(Eye, Target, ECC_Visibility, Params, Walls);
+		};
+		if (IsClear(Place) || IsClear(Place + FVector(0.0, 0.0, 60.0)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 {
 	UWorld* World = GetWorld();
@@ -200,6 +240,7 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	{
 		return;	// an older pawn changing hands, or not a match character
 	}
+	CSV_SCOPED_TIMING_STAT(RixeSpawn, Place);
 	TArray<APlayerStart*> Starts;
 	const APlayerStart* From = nullptr;
 	double FromDistance = 400.0;	// bots are created up to 255 cm away from their start
@@ -225,30 +266,50 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	Starts.RemoveAll([Team, bFreeForAll](const APlayerStart* Start) { return !bFreeForAll && RixeSpawn::TeamOfStart(Start) != Team; });
 	Starts.Sort([](const APlayerStart& A, const APlayerStart& B) { return A.GetFName().LexicalLess(B.GetFName()); });
 
+	TArray<FOther> Others;
+	for (const APawn* Other : TActorRange<APawn>(World))
+	{
+		const int32 OtherTeam = RixeSpawn::TeamOfPawn(Other);
+		if (Other != Pawn && OtherTeam >= 0 && RixeSpawn::IsAlive(Other))
+		{
+			Others.Add({ Other, Other->GetActorLocation(), FRixeSpawnRules::IsEnemy(bFreeForAll, Team, OtherTeam) });
+		}
+	}
 	TArray<FRixeSpawnCandidate> Candidates;
 	for (const APlayerStart* Start : Starts)
 	{
-		Candidates.Add(Evaluate(Start, Pawn, Team, bFreeForAll));
+		Candidates.Add(Evaluate(Start, Others, Team, bFreeForAll));
+	}
+	TArray<TOptional<bool>> Sights;	// by start; unset while nobody asked
+	Sights.SetNum(Starts.Num());
+	const auto IsSeen = [&](int32 Index)
+	{
+		if (!Sights[Index].IsSet())
+		{
+			Sights[Index] = IsInSight(Starts[Index], Others, Pawn);
+		}
+		return Sights[Index].GetValue();
+	};
+	int32 Usual = INDEX_NONE;	// the choice without the trap rule, needed only when there is a trap; asked before anything moves
+	if (Candidates.ContainsByPredicate(&FRixeSpawnRules::IsTrapped))
+	{
+		TArray<FRixeSpawnCandidate> WithoutTraps = Candidates;
+		for (FRixeSpawnCandidate& Candidate : WithoutTraps)
+		{
+			Candidate.RecentEarlyDeaths = 0;
+		}
+		Usual = FRixeSpawnRules::Choose(WithoutTraps, IsSeen, [](int32) { return true; });
 	}
 	const FVector Offset = Pawn->GetActorLocation() - From->GetActorLocation();
-	int32 Used = Starts.IndexOfByKey(From);
-	for (const int32 Index : FRixeSpawnRules::Rank(Candidates))
+	const int32 Best = FRixeSpawnRules::Choose(Candidates, IsSeen, [&](int32 Index)
 	{
+		CSV_SCOPED_TIMING_STAT(RixeSpawn, Move);
 		const APlayerStart* Start = Starts[Index];
-		if (Start == From || Pawn->TeleportTo(Start->GetActorLocation() + Offset, Start->GetActorRotation()))
-		{
-			Used = Index;
-			break;
-		}
-	}
+		return Start == From || Pawn->TeleportTo(Start->GetActorLocation() + Offset, Start->GetActorRotation());
+	});
+	const int32 Used = Best != INDEX_NONE ? Best : Starts.IndexOfByKey(From);
 	const APlayerStart* Chosen = Starts[Used];
-	TArray<FRixeSpawnCandidate> WithoutTraps = Candidates;
-	for (FRixeSpawnCandidate& Candidate : WithoutTraps)
-	{
-		Candidate.RecentEarlyDeaths = 0;
-	}
-	const int32 Usual = FRixeSpawnRules::Rank(WithoutTraps)[0];
-	if (Usual != Used && FRixeSpawnRules::IsTrapped(Candidates[Usual]) && !FRixeSpawnRules::IsTrapped(Candidates[Used]))
+	if (Usual != INDEX_NONE && Usual != Used && FRixeSpawnRules::IsTrapped(Candidates[Usual]) && !FRixeSpawnRules::IsTrapped(Candidates[Used]))
 	{
 		++NumTrapsAvoided;
 		UE_LOG(LogRixeSpawn, Log, TEXT("Spawn trap avoided: %s (%d early deaths in %.0f s), %s instead."),
@@ -293,15 +354,22 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 		const FRotator View = Chosen->GetActorRotation();
 		PC->ClientSetRotation(FRotator(View.Pitch, View.Yaw, 0.0));
 	}
+	// "hidden starts N of M": M starts were looked at, N of them are out of sight and free. The sight of the others could not
+	// change the choice and is not known.
+	int32 Looked = 0;
 	int32 Hidden = 0;
-	for (const FRixeSpawnCandidate& Candidate : Candidates)
+	for (int32 Index = 0; Index < Sights.Num(); ++Index)
 	{
-		Hidden += Candidate.bSeenByEnemy || Candidate.bOccupied ? 0 : 1;
+		if (Sights[Index].IsSet())
+		{
+			++Looked;
+			Hidden += Sights[Index].GetValue() || Candidates[Index].bOccupied ? 0 : 1;
+		}
 	}
 	const FRixeSpawnCandidate& Picked = Candidates[Used];
 	UE_LOG(LogRixeSpawn, Log, TEXT("Spawn: %s team %d, %s -> %s, score %.0f, enemy %.0f cm, seen %d, hidden starts %d of %d, at (%.0f %.0f) yaw %.0f."),
 		PC ? TEXT("player") : TEXT("bot"), bFreeForAll ? -1 : Team, *From->GetName(), *Chosen->GetName(), FRixeSpawnRules::Score(Picked),
-		Picked.NearestEnemy, Picked.bSeenByEnemy ? 1 : 0, Hidden, Candidates.Num(),
+		Picked.NearestEnemy, Picked.bSeenByEnemy ? 1 : 0, Hidden, Looked,
 		Pawn->GetActorLocation().X, Pawn->GetActorLocation().Y, FRotator::NormalizeAxis(Chosen->GetActorRotation().Yaw));
 }
 

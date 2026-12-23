@@ -57,6 +57,14 @@ struct FPS_API FRixeSpawnRules
 	/** Indices from the best start to the worst; equal scores keep their order, so the result is deterministic. */
 	static TArray<int32> Rank(const TArray<FRixeSpawnCandidate>& Candidates);
 
+	/**
+	 * The first start of Rank that Take accepts, or INDEX_NONE, without asking for the sight of every start (line traces).
+	 * Candidates come in with bSeenByEnemy false; those found in sight are marked. Being seen only lowers a score, so a
+	 * start that is still first once its own sight is known is first whatever the others would answer. IsSeen is asked at
+	 * most once per start, and always before Take.
+	 */
+	static int32 Choose(TArray<FRixeSpawnCandidate>& Candidates, TFunctionRef<bool(int32)> IsSeen, TFunctionRef<bool(int32)> Take);
+
 	/** Only a kill by an enemy counts: nobody can move the spawns by falling, killing themselves or leaving. */
 	static bool IsEarlyDeath(bool bKilledByEnemy, double SecondsSinceSpawn);
 	static bool IsTrapped(const FRixeSpawnCandidate& Candidate);
@@ -106,7 +114,18 @@ private:
 		int32 Team;
 	};
 
-	FRixeSpawnCandidate Evaluate(const APlayerStart* Start, const APawn* Pawn, int32 Team, bool bFreeForAll) const;
+	/** A living match character other than the one being placed, read once for all the starts. */
+	struct FOther
+	{
+		const APawn* Pawn;
+		FVector Location;
+		bool bEnemy;
+	};
+
+	/** Everything about a start but its sight, which costs line traces: see IsInSight. */
+	FRixeSpawnCandidate Evaluate(const APlayerStart* Start, const TArray<FOther>& Others, int32 Team, bool bFreeForAll) const;
+	/** An enemy would have a clear line to Pawn standing on this start. */
+	bool IsInSight(const APlayerStart* Start, const TArray<FOther>& Others, const APawn* Pawn) const;
 	void HandleDeath(const FRixeDeathEvent& Death);
 
 	UFUNCTION()
