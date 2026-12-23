@@ -4,8 +4,10 @@
 //                             also logs every player's pawn and team (checks what survives a match restart).
 //   rixe.test.where [S]       every S s (default 0.1) logs, in one line, the clock of the PC, the world time and what this machine
 //                             has of each character (network id, team, health, weapon, place; "o": the one of this player) and of each
-//                             door (open, how far). Tools/net_convergence_test.py compares the host with the players.
+//                             door (open, how far), movable prop (place) and weapon on the map (shown or taken). Tools/net_convergence_test.py compares the host with the players.
 //                             Compiled only with RIXE_TEST_AIM=1: a player could read where every enemy is.
+//   rixe.test.fetch [S]       host: every S s (default 3), puts the next living player on the next weapon that lies on the map
+//                             and is not taken. The rest is the game's own way of taking it. Only with RIXE_TEST_AIM=1.
 //   rixe.test.ping KIND [S] [N]  player: asks the server for a team ping of this kind (0 auto, 1 here, 2 enemy, 3 danger, 4 help,
 //                             5 regroup, 6 defend), N times (default 1), one every S s (default 1; 0 = all at once). It skips the
 //                             limit of the player's own machine, so the server's limit is what is tested.
@@ -65,6 +67,7 @@
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeCareerStats.h"
 #include "RixeDoor.h"
+#include "RixeSharedPickups.h"
 #include "RixeFieldOfView.h"
 #include "RixeFriendsPanel.h"
 #include "RixeGraphicsPresets.h"
@@ -89,6 +92,7 @@
 #include "Components/PanelWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetComponent.h"
 #include "Containers/Ticker.h"
@@ -101,6 +105,7 @@
 #include "Engine/NetDriver.h"
 #include "Engine/PackageMapClient.h"
 #include "Engine/PendingNetGame.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
@@ -1054,6 +1059,7 @@ static void WhereOnce(UWorld* W)
 		return;
 	}
 	TArray<FString> Parts;
+	bool bOwn = false;
 	for (const ACharacter* Pawn : TActorRange<ACharacter>(W))
 	{
 		const FNetworkGUID Id = Ids->GetNetGUID(Pawn);
@@ -1075,11 +1081,35 @@ static void WhereOnce(UWorld* W)
 		if (Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled())
 		{
 			Parts.Add(FString::Printf(TEXT("o%s"), *Id.ToString()));
+			bOwn = true;
 		}
+	}
+	const APlayerController* Player = W->GetFirstPlayerController();
+	if (!bOwn && Player)	// why this player has no character of their own
+	{
+		const APawn* Pawn = Player->GetPawn();
+		Parts.Add(FString::Printf(TEXT("u%s,%s,%d,%d"), *Player->GetStateName().ToString(), Pawn ? *Pawn->GetClass()->GetName() : TEXT("none"),
+			int32(Pawn && Pawn->GetPlayerState()), int32(Pawn && Pawn->GetController() == Player)));
 	}
 	for (const ARixeDoor* Door : TActorRange<ARixeDoor>(W))
 	{
 		Parts.Add(FString::Printf(TEXT("d%s,%d,%.1f"), *Door->GetName(), int32(Door->RixeIsOpen()), Door->RixeGetOpenAlpha()));
+	}
+	for (const AStaticMeshActor* Prop : TActorRange<AStaticMeshActor>(W))	// the props of the map that something could move
+	{
+		const UStaticMeshComponent* Mesh = Prop->GetStaticMeshComponent();
+		if (Mesh && Mesh->Mobility == EComponentMobility::Movable && Mesh->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block)
+		{
+			const FVector At = Prop->GetActorLocation();
+			Parts.Add(FString::Printf(TEXT("p%s,%.0f,%.0f,%.0f"), *Prop->GetName(), At.X, At.Y, At.Z));
+		}
+	}
+	for (const AActor* Actor : TActorRange<AActor>(W))	// the weapons that lie on the map
+	{
+		if (URixeSharedPickups::IsPickup(Actor))
+		{
+			Parts.Add(FString::Printf(TEXT("k%s,%d"), *Actor->GetName(), int32(URixeSharedPickups::IsShown(*Actor))));
+		}
 	}
 	UE_LOG(LogRixeTest, Log, TEXT("Where: clock=%.3f time=%.2f %s"), FDateTime::UtcNow().ToUnixTimestampDecimal(),
 		W->GetTimeSeconds(), *FString::Join(Parts, TEXT(" ")));
@@ -1091,8 +1121,49 @@ static void Where(const TArray<FString>& Args, UWorld* World)
 }
 
 static FAutoConsoleCommandWithWorldAndArgs WhereCmd(TEXT("rixe.test.where"),
-	TEXT("Test only: log the place and state of every character and door on this machine every S s. Args: [S]"),
+	TEXT("Test only: log the place and state of every character, door, movable prop and weapon of the map on this machine every S s. Args: [S]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Where));
+
+static void FetchOnce(UWorld* W)
+{
+	static int32 NextPlayer = 0;
+	static int32 NextPickup = 0;
+	TArray<APawn*> People;
+	for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+	{
+		APawn* Pawn = It->Get() ? It->Get()->GetPawn() : nullptr;
+		double Hp = 0.0;
+		if (Pawn && RixeScore::ReadPawnHealth(Pawn, Hp) && Hp > 0.0)
+		{
+			People.Add(Pawn);
+		}
+	}
+	TArray<AActor*> Shown;
+	for (AActor* Actor : TActorRange<AActor>(W))
+	{
+		if (URixeSharedPickups::IsPickup(Actor) && URixeSharedPickups::IsShown(*Actor))
+		{
+			Shown.Add(Actor);
+		}
+	}
+	if (W->GetNetMode() == NM_Client || People.IsEmpty() || Shown.IsEmpty())
+	{
+		return;
+	}
+	APawn* Pawn = People[NextPlayer++ % People.Num()];
+	const AActor* Pickup = Shown[NextPickup++ % Shown.Num()];
+	const bool bMoved = Pawn->TeleportTo(Pickup->GetActorLocation() + FVector(0.0, 0.0, 100.0), Pawn->GetActorRotation());
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.fetch: %s to %s, %s"), *Pawn->GetName(), *Pickup->GetName(), bMoved ? TEXT("there") : TEXT("no room"));
+}
+
+static void Fetch(const TArray<FString>& Args, UWorld* World)
+{
+	Every(World, Args.Num() > 0 ? FMath::Max(0.5f, FCString::Atof(*Args[0])) : 3.f, &FetchOnce);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs FetchCmd(TEXT("rixe.test.fetch"),
+	TEXT("Test only: host, puts the players on the weapons that lie on the map, one every S s. Args: [S]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Fetch));
 
 static bool PanelOpen(UGameInstance* GI)
 {
