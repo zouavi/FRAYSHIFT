@@ -6,8 +6,9 @@
 The build comes from Tools/package_test_build.ps1 (test commands on, never publish it). One at a time: several games
 together make the seamless travel wait on this kind of PC and give false failures. A test that fails is run again
 twice; the table then says how many runs failed. It stays a failure for the exit code: an unstable test must be read,
-not hidden. The full output of each run is in --out, with the game logs of the runs that failed: the next run of the
-same test writes over them in the build.
+not hidden. A run that could not judge (exit code 3, INCONCLUSIVE) is neither: it is run again and counted apart, and a
+test that never could judge has not passed. The full output of each run is in --out, with the game logs of the runs that
+failed: the next run of the same test writes over them in the build.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import time
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
+INCONCLUSIVE = 3  # exit code of a test that could not judge
 # name: script and options
 SUITE = {
     "score": ["match_rules_test.py", "--case", "score", "--tag", "suite_score"],
@@ -60,12 +62,15 @@ def chosen(only: str) -> list[str]:
 
 def verdict(codes: list[int]) -> str:
     """codes: exit code of each run of one test, the first one first."""
-    bad = sum(c != 0 for c in codes)
     if not codes:
         return "NOT RUN"
-    if not bad:
-        return "PASSED"
-    return "FAILED" if bad == len(codes) else f"UNSTABLE ({bad} of {len(codes)} runs failed)"
+    unjudged = codes.count(INCONCLUSIVE)
+    judged = len(codes) - unjudged
+    if not judged:
+        return "INCONCLUSIVE"
+    bad = sum(c not in (0, INCONCLUSIVE) for c in codes)
+    said = "PASSED" if not bad else "FAILED" if bad == judged else f"UNSTABLE ({bad} of {judged} runs failed)"
+    return said + (f" ({unjudged} inconclusive)" if unjudged else "")
 
 
 def keep_logs(logs: Path, since: float, to: Path) -> int:
@@ -110,7 +115,7 @@ def main() -> int:
                 keep_logs(args.build / "fps" / "Saved" / "Logs", began, out / f"{run}_logs")
         rows.append((name, verdict(codes)))
         print(f"{name:<12}{verdict(codes):<32}{time.monotonic() - start:5.0f} s", flush=True)
-    good = sum(v == "PASSED" for _, v in rows)
+    good = sum(v.startswith("PASSED") for _, v in rows)
     print(f"{good} of {len(rows)} passed (details: {out})")
     return 0 if good == len(rows) else 1
 
