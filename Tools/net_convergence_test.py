@@ -7,9 +7,11 @@ lost each way), run and shoot. Ten times per second each game writes what it has
 (rixe.test.where). All the games run on the same PC, so their lines can be put side by side by the clock. For each
 line of a player, in each match:
   * place: a character must be where the host had it at some moment close in time (a delay is normal, a place where the
-    host never had it is not). A character the host sees at rest must be at the same place;
+    host never had it is not). A character the host sees at rest must be at the same place. The player's own character
+    walks ahead of the host: it may be off its path by what it walks during one round trip, but not for long;
   * presence: a living character of the host must be there, and no character that the host does not have;
-  * team, weapon and health must be the ones of the host;
+  * team and weapon must be the ones of the host, and the health of the characters of the players too. The health of the
+    bots stays on the host: the players' games always show it full, and it is not judged;
   * doors must be open or closed as on the host, and at the end of their movement.
 Each difference that lasts less than GRACE seconds is a delay and is only measured.
 
@@ -44,11 +46,12 @@ PORT = 7794
 INCONCLUSIVE = 3
 PLAYERS = {"Axolotl": "bad", "Quetzal": "none"}     # name: network profile
 WHERE = re.compile(r"Where: clock=([\d.]+) time=([\d.]+) (.*)")
-CORRECTION = re.compile(r"\*\*\* Server: Error for (\S+)")
+CORRECTION = re.compile(r"\*\*\* Client: Error for ")    # the host put this player back at another place
 GRACE = 1.5             # seconds: a difference that lasts longer is not a delay
 BODY = 84.0             # cm: width of a character
 AT_REST = 5.0           # cm: a character that moved less than this on the host during GRACE is at rest
 REST_TOLERANCE = 20.0   # cm
+WALK = 600.0            # cm/s, speed of the players of this test
 WALKED = 2000.0         # cm the player must walk in each match, for the check of their own character to mean something
 
 
@@ -83,9 +86,9 @@ class Track:
 
 
 def samples(log: str) -> list[Sample]:
-    """The lines of one game. A new match starts when the time of the world goes back."""
+    """The lines of one game. Between two matches the world is empty for a moment (its time goes on)."""
     out: list[Sample] = []
-    match, last = 0, 0.0
+    match, empty = 0, False
     for m in WHERE.finditer(log):
         characters, doors, own = {}, {}, ""
         for part in m.group(3).split():
@@ -98,9 +101,10 @@ def samples(log: str) -> list[Sample]:
             else:
                 doors[fields[0]] = (fields[1] == "1", float(fields[2]))
         if not characters:
-            continue    # between two matches
-        match += float(m.group(2)) < last
-        last = float(m.group(2))
+            empty = bool(out)
+            continue
+        match += empty
+        empty = False
         out.append(Sample(float(m.group(1)), match, characters, doors, own))
     return out
 
@@ -123,7 +127,9 @@ def percentile(values: list[float], share: float) -> float:
 class View:
     """What one player had in one match, compared with the host."""
 
-    def __init__(self, host: list[Sample], player: list[Sample]) -> None:
+    def __init__(self, host: list[Sample], player: list[Sample], people: set[str], round_trip: float = 0.0) -> None:
+        self.people = people                # the characters of the players
+        self.own_limit = max(BODY, WALK * round_trip)   # round_trip in seconds
         self.characters: dict[str, Track] = defaultdict(Track)
         self.doors: dict[str, Track] = defaultdict(Track)
         for s in host:
@@ -134,17 +140,19 @@ class View:
         self.path: list[float] = []         # distances between each character and its path on the host
         self.rest: list[float] = []         # same for the characters at rest on the host
         self.own: list[float] = []          # same as path for the character of the player, who is ahead of the host
+        self.away_since: float | None = None    # clock since which the character of the player is off its path
+        self.longest_away = 0.0             # seconds in a row
         self.walked = 0.0                   # cm, by the character of the player
         self.wrong: dict[str, int] = defaultdict(int)
         self.door_uses = sum(a[0] != b[0] for t in self.doors.values() for a, b in zip(t.values, t.values[1:]))
-        self.hits = sum(b.hp < a.hp for t in self.characters.values() for a, b in zip(t.values, t.values[1:]))
+        self.hits = sum(b.hp < a.hp for n, t in self.characters.items() if n in people for a, b in zip(t.values, t.values[1:]))
         # The first and last moments of a match have nothing to be compared with.
         start = max(host[0].clock, player[0].clock) + GRACE
         self.used = [s for s in player if start <= s.clock <= host[-1].clock - GRACE]
         for s in self.used:
             self.compare(s)
         for a, b in zip(self.used, self.used[1:]):
-            if a.own and a.own == b.own:
+            if a.own == b.own and a.own in a.characters and a.own in b.characters:
                 self.walked += math.dist(a.characters[a.own].at, b.characters[b.own].at)
 
     def compare(self, s: Sample) -> None:
@@ -162,11 +170,17 @@ class View:
                 self.wrong[f"team of {name}"] += 1
             if c.weapon not in {h.weapon for h in near}:
                 self.wrong[f"weapon of {name}"] += 1
-            if not min(h.hp for h in near) - 1 <= c.hp <= max(h.hp for h in near) + 1:
+            # A player hurt while appearing: the host may already have the loss at its first line.
+            known = self.characters[name].clocks[0] <= s.clock - GRACE
+            if name in self.people and known and not min(h.hp for h in near) - 1 <= c.hp <= max(h.hp for h in near) + 1:
                 self.wrong[f"health of {name}"] += 1
             if all(h.hp > 0 for h in near):
                 path = [h.at for h in near]
-                (self.own if name == s.own else self.path).append(off_the_path(c.at, path))
+                away = off_the_path(c.at, path)
+                (self.own if name == s.own else self.path).append(away)
+                if name == s.own:
+                    self.away_since = None if away <= BODY else self.away_since or s.clock
+                    self.longest_away = max(self.longest_away, s.clock - (self.away_since or s.clock))
                 if all(math.dist(p, path[0]) <= AT_REST for p in path):
                     self.rest.append(math.dist(c.at, path[0]))
         for name, track in self.doors.items():
@@ -180,10 +194,12 @@ class View:
 
     def problems(self) -> list[str]:
         out = [f"{what}: {n} lines" for what, n in self.wrong.items()]
-        for whose, values in (("the other characters", self.path), ("the character of the player", self.own)):
-            if values and percentile(values, 0.99) > BODY:
+        for whose, values, limit in (("the other characters", self.path, BODY), ("the character of the player", self.own, self.own_limit)):
+            if values and percentile(values, 0.99) > limit:
                 out.append(f"{whose} away from the path on the host: 99 % within {percentile(values, 0.99):.0f} cm, "
-                           f"wanted {BODY:.0f}")
+                           f"wanted {limit:.0f}")
+        if self.longest_away > GRACE:
+            out.append(f"the character of the player more than {BODY:.0f} cm away from the path on the host during {self.longest_away:.1f} s")
         if self.rest and percentile(self.rest, 0.99) > REST_TOLERANCE:
             out.append(f"characters at rest elsewhere than on the host: 99 % within {percentile(self.rest, 0.99):.0f} cm, "
                        f"wanted {REST_TOLERANCE:.0f}")
@@ -193,21 +209,23 @@ class View:
         def spread(values: list[float]) -> str:
             return "none" if not values else (f"{len(values)} places, half within {statistics.median(values):.0f} cm, 95 % {percentile(values, 0.95):.0f}, "
                                               f"99 % {percentile(values, 0.99):.0f}, all {max(values):.0f}")
-        return (f"{len(self.used)} lines, {len(self.characters)} characters, {self.hits} losses of health, {self.door_uses} door uses\n"
+        return (f"{len(self.used)} lines, {len(self.characters)} characters, {self.hits} losses of health by players, {self.door_uses} door uses\n"
                 f"    others, from their path on the host: {spread(self.path)}\n    own character, which walked {self.walked / 100:.0f} m: "
-                f"{spread(self.own)}\n    at rest on the host: {spread(self.rest)}")
+                f"{spread(self.own)}, over {BODY:.0f} cm for {self.longest_away:.1f} s at most\n    at rest on the host: {spread(self.rest)}")
 
 
-def judge(logs: dict[str, str], matches: int = 2) -> tuple[list[str], list[str]]:
-    """(problems, reasons to say nothing) from the logs of the host ("host") and of the players."""
+def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] | None = None) -> tuple[list[str], list[str]]:
+    """(problems, reasons to say nothing) from the logs of the host ("host") and of the players, and their round trips (s)."""
     problems: list[str] = []
     unsure: list[str] = []
-    host = samples(logs["host"])
+    read = {n: samples(log) for n, log in logs.items()}
+    host = read["host"]
     if not host:
         return [], ["the host wrote no line"]
     door_uses = hits = 0
+    people = {s.own for game in read.values() for s in game if s.own}
     for name in (n for n in logs if n != "host"):
-        player = samples(logs[name])
+        player = read[name]
         if not player:
             unsure.append(f"{name} wrote no line")
             continue
@@ -217,7 +235,7 @@ def judge(logs: dict[str, str], matches: int = 2) -> tuple[list[str], list[str]]
             theirs, ours = [s for s in player if s.match == match], [s for s in host if s.match == match + first]
             if not ours:
                 continue
-            view = View(ours, theirs)
+            view = View(ours, theirs, people, (round_trips or {}).get(name, 0.0))
             print(f"{name}, match {match + 1}: {view.summary()}", flush=True)
             problems += [f"{name}, match {match + 1}: {p}" for p in view.problems()]
             door_uses += view.door_uses
@@ -232,7 +250,7 @@ def judge(logs: dict[str, str], matches: int = 2) -> tuple[list[str], list[str]]
     if any(s.doors for s in host) and not door_uses:
         unsure.append("no door was used")
     if not hits:
-        unsure.append("nobody lost health")
+        unsure.append("no player lost health")
     return problems, unsure
 
 
@@ -253,11 +271,11 @@ def play(exe: Path, logs: Path, map_name: str, timeout: int) -> None:
         print("ok: " + label, flush=True)
 
     try:
-        launch("host", f"{MAPS[map_name]}?listen", "rixe.test.report 2, p.NetShowCorrections 1", f"-port={PORT}", SHORT_MATCH)
+        launch("host", f"{MAPS[map_name]}?listen", "rixe.test.report 2", f"-port={PORT}", SHORT_MATCH)
         step("host listening", lambda: f"listening on port {PORT}" in text(logs / "host.log"))
         for name, profile in PLAYERS.items():
             launch(name, f"127.0.0.1:{PORT}",
-                   f"rixe.net.LogStats 2, rixe.test.rename 1 {name}, rixe.test.aim, rixe.test.after 2 Input.+key W 1",
+                   f"p.NetShowCorrections 1, rixe.net.LogStats 2, rixe.test.rename 1 {name}, rixe.test.aim, rixe.test.after 2 Input.+key W 1",
                    *filter(None, [PROFILES[profile]]))
         step("both players in the match", lambda: {f"{n}1" for n in PLAYERS} <= last_names(logs / "host.log"))
         before = {n: count(logs / f"{n}.log", "----SeamlessTravel finished") for n in PLAYERS}
@@ -297,15 +315,17 @@ def main() -> int:
             play(exe, logs, args.map, args.timeout)
         except RuntimeError as e:
             problems.append(str(e))
-    found, unsure = judge({n: text(logs / f"{n}.log") for n in ("host", *PLAYERS)})
+    networks = {n: stats(logs / f"{n}.log", "client") for n in PLAYERS}
+    found, unsure = judge({n: text(logs / f"{n}.log") for n in ("host", *PLAYERS)},
+                          round_trips={n: s["rtt_med"] / 1000 for n, s in networks.items() if s})
     problems += found
     problems += [f"script error in {p.name}: {ln}" for p in sorted(logs.glob("*.log")) for ln in lines(p, SCRIPT_ERRORS)[:3]]
     for name, profile in PLAYERS.items():
-        network = stats(logs / f"{name}.log", "client")
-        print(f"{name}, network {profile}: {network}")
+        network = networks[name]
+        corrections = len(CORRECTION.findall(text(logs / f"{name}.log")))
+        print(f"{name}, network {profile}: {network}, put back at another place by the host {corrections} times")
         if profile == "bad" and (not network or network["rtt_med"] < 200):
             unsure.append(f"{name} did not have the bad network")
-    print(f"position corrections sent by the host: {len(CORRECTION.findall(text(logs / 'host.log')))}")
     for problem in problems:
         print("  - " + problem, file=sys.stderr)
     for reason in unsure:

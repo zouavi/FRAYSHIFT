@@ -11,9 +11,9 @@ import net_convergence_test as conv
 STEP = 0.1
 
 
-def line(clock: float, world: float, characters: dict, doors: str = "") -> str:
+def line(clock: float, world: float, characters: dict, doors: str = "", own: str = "1") -> str:
     parts = " ".join(f"c{n},{team},{hp:.0f},{weapon},{x:.0f},{y:.0f},{z:.0f}" for n, (team, hp, weapon, (x, y, z)) in characters.items())
-    return f"[2026.12.23]LogRixeTest: Where: clock={clock:.3f} time={world:.2f} {parts} o1 {doors}"
+    return f"[2026.12.23]LogRixeTest: Where: clock={clock:.3f} time={world:.2f} {parts} o{own} {doors}"
 
 
 def runner(t: float) -> tuple[float, float, float]:
@@ -23,8 +23,8 @@ def runner(t: float) -> tuple[float, float, float]:
     return a[0] + b[0] * k, a[1] + b[1] * k, 90.0
 
 
-def game(delay: float = 0.0, matches: int = 2, length: float = 30.0, change=None, start: float = 0.0) -> str:
-    """The log of one game. "change" may modify what it sees: change(match, time, characters, door) -> door."""
+def game(delay: float = 0.0, matches: int = 2, length: float = 30.0, change=None, start: float = 0.0, own: str = "1") -> str:
+    """The log of one game. "change" may modify what it sees: change(match, time, characters, door)."""
     out = []
     for match in range(matches):
         for i in range(int(length / STEP)):
@@ -38,14 +38,14 @@ def game(delay: float = 0.0, matches: int = 2, length: float = 30.0, change=None
             door = [opened, min(1.0, (seen - 12) / 0.25) if opened else max(0.0, 1 - (seen - 20) / 0.25) if seen >= 20 else 0.0]
             if change:
                 change(match, t, characters, door)
-            out.append(line(1000 + match * (length + 5) + t, t, characters, f"dDoor,{int(door[0])},{door[1]:.1f}"))
-        out.append(f"LogRixeTest: Where: clock={1000 + match * (length + 5) + length:.3f} time=0.10 ")    # travelling
+            out.append(line(1000 + match * (length + 5) + t, t, characters, f"dDoor,{int(door[0])},{door[1]:.1f}", own))
+        out.append(f"LogRixeTest: Where: clock={1000 + match * (length + 5) + length:.3f} time={length:.2f} ")    # travelling
     return "\n".join(out)
 
 
-def judge(player: str, host: str | None = None):
+def judge(player: str, host: str | None = None, round_trip: float = 0.0):
     with contextlib.redirect_stdout(io.StringIO()):
-        return conv.judge({"host": game() if host is None else host, "Axolotl": player})
+        return conv.judge({"host": game() if host is None else host, "Axolotl": player}, round_trips={"Axolotl": round_trip})
 
 
 class SamplesTest(unittest.TestCase):
@@ -86,6 +86,17 @@ class JudgeTest(unittest.TestCase):
             characters["1"] = (team, hp, weapon, (x, y, z + 150))
         self.assert_problem("the character of the player away from the path", shifted)
 
+    def test_own_character_ahead_on_a_slow_network(self):
+        def shifted(every: int):
+            def change(match, t, characters, door):
+                if round(t / STEP) % every < 10:    # for one second
+                    team, hp, weapon, (x, y, z) = characters["1"]
+                    characters["1"] = (team, hp, weapon, (x, y, z + 150))
+            return change
+        self.assertEqual([], judge(game(0.2, change=shifted(30)), round_trip=0.37)[0])
+        self.assertIn("99 % within 150 cm, wanted 84", " ".join(judge(game(0.2, change=shifted(30)), round_trip=0.03)[0]))
+        self.assertIn("more than 84 cm away", " ".join(judge(game(0.2, change=shifted(1)), round_trip=0.37)[0]))
+
     def test_wrong_place_of_another_player(self):
         def shifted(match, t, characters, door):
             team, hp, weapon, (x, y, z) = characters["2"]
@@ -122,6 +133,26 @@ class JudgeTest(unittest.TestCase):
     def test_health_loss_never_received(self):
         self.assert_problem("health of 1", lambda m, t, c, d: c.update({"1": (0, 100.0, *c["1"][2:])}))
 
+    def test_health_of_a_bot_is_not_judged(self):
+        self.assertEqual([], judge(game(0.2), game(change=lambda m, t, c, d: c.update({"2": (1, 30.0, *c["2"][2:])})))[0])
+
+    def test_health_of_another_player(self):
+        def hurt(match, t, characters, door):
+            characters["2"] = (1, 30.0, *characters["2"][2:])
+        with contextlib.redirect_stdout(io.StringIO()):
+            problems, _ = conv.judge({"host": game(), "Axolotl": game(0.2, change=hurt), "Quetzal": game(own="2")})
+        self.assertIn("Axolotl, match 1: health of 2", " ".join(problems))
+
+    def test_player_hurt_while_appearing(self):
+        def seen(first: float, hp: float):
+            def change(match, t, characters, door):
+                if t < first:
+                    characters.pop("1")
+                elif t < first + 0.2:
+                    characters["1"] = (0, hp, *characters["1"][2:])
+            return change
+        self.assertEqual([], judge(game(change=seen(12.0, 100.0)), game(change=seen(12.0, 60.0)))[0])
+
     def test_doors(self):
         self.assert_problem("door Door open or closed", lambda m, t, c, d: d.__setitem__(slice(None), [False, 0.0]))
         self.assert_problem("door Door not at the end", lambda m, t, c, d: d.__setitem__(1, 0.5))
@@ -137,7 +168,7 @@ class JudgeTest(unittest.TestCase):
             characters["1"] = (0, 100.0, *characters["1"][2:])
         problems, unsure = judge(game(0.2, change=calm), game(change=calm))
         self.assertEqual([], problems)
-        self.assertEqual({"no door was used", "nobody lost health"}, set(unsure))
+        self.assertEqual({"no door was used", "no player lost health"}, set(unsure))
 
 
 if __name__ == "__main__":
