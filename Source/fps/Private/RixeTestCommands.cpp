@@ -47,8 +47,9 @@
 //   rixe.test.hurt NAME S [D] [T]  host: S s after the remote player NAME has a pawn, a living enemy of that player takes
 //                             D health (default 10) from it, in T lives (default 1). Compiled only with RIXE_TEST_AIM=1.
 //   rixe.test.leavehurt S     player: leaves the match S s after its first loss of health in it.
-//   rixe.test.datapage M [PATH]  once M more matches are in the career, opens "Mes donnees", logs its level text,
-//                             saves a screenshot to PATH if given, and closes it.
+//   rixe.test.datapage M [PATH [FOLDER]]  once M more matches are in the career, opens "Mes donnees", logs its level text,
+//                             saves a screenshot to PATH if given, and closes it. With FOLDER, chooses that folder and
+//                             presses the button of the readable export with the mouse, then logs the answer of the page.
 #include "CoreMinimal.h"
 
 // Off unless the build asks for it (UnrealBuildTool -ProjectDefine:RIXE_TEST_AIM=1). Never publish such a build:
@@ -107,12 +108,15 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Layout/WidgetPath.h"
 #include "SceneView.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/Package.h"
 #include "UObject/UObjectIterator.h"
 #include "UObject/UnrealType.h"
+#include "Widgets/Text/STextBlock.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeTest, Log, All);
 
@@ -1297,16 +1301,73 @@ static FAutoConsoleCommandWithWorldAndArgs HurtCmd(TEXT("rixe.test.hurt"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Hurt));
 #endif // RIXE_TEST_AIM
 
+/** The button under Root that shows Label, or null. */
+static TSharedPtr<SWidget> SlateButton(const TSharedRef<SWidget>& Root, const FString& Label, TSharedPtr<SWidget> Around = nullptr)
+{
+	if (Root->GetType() == TEXT("SButton"))
+	{
+		Around = Root;
+	}
+	else if (Root->GetType() == TEXT("STextBlock") && StaticCastSharedRef<STextBlock>(Root)->GetText().ToString() == Label)
+	{
+		return Around;
+	}
+	FChildren* Children = Root->GetChildren();
+	for (int32 i = 0; i < Children->Num(); ++i)
+	{
+		if (const TSharedPtr<SWidget> Found = SlateButton(Children->GetChildAt(i), Label, Around))
+		{
+			return Found;
+		}
+	}
+	return nullptr;
+}
+
+/** Moves the mouse on the button that shows Label and clicks it, through the input path of the engine. False when a player could not do it. */
+static bool ClickSlateButton(const TSharedRef<SWidget>& Root, const FString& Label)
+{
+	const TSharedPtr<SWidget> Button = SlateButton(Root, Label);
+	if (!Button.IsValid())
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("click: no button \"%s\""), *Label);
+		return false;
+	}
+	FSlateApplication& Slate = FSlateApplication::Get();
+	const FVector2D Centre(Button->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5)));
+	const FWidgetPath Under = Slate.LocateWindowUnderMouse(Centre, Slate.GetInteractiveTopLevelWindows());
+	if (!Under.IsValid() || !Under.ContainsWidget(Button.Get()))
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("click: \"%s\" is outside the window or covered"), *Label);
+		return false;
+	}
+	const auto Event = [&Centre](const TSet<FKey>& Held, const FKey& Key)
+	{
+		return FPointerEvent(FSlateApplication::CursorPointerIndex, Centre, Centre, Held, Key, 0.f, FModifierKeysState());
+	};
+	// Several games run on one desktop in a test. In the ones that are not the active program, Slate refuses the capture of the
+	// mouse, and a button does nothing without it.
+	const bool bBefore = Slate.GetHandleDeviceInputWhenApplicationNotActive();
+	Slate.SetHandleDeviceInputWhenApplicationNotActive(true);
+	Slate.ProcessMouseMoveEvent(Event({}, FKey()));
+	Slate.ProcessMouseButtonDownEvent(nullptr, Event({ EKeys::LeftMouseButton }, EKeys::LeftMouseButton));
+	const bool bPressed = Button->HasMouseCapture();
+	Slate.ProcessMouseButtonUpEvent(Event({}, EKeys::LeftMouseButton));
+	Slate.SetHandleDeviceInputWhenApplicationNotActive(bBefore);
+	return bPressed;
+}
+
 static void DataPage(const TArray<FString>& Args, UWorld* World)
 {
 	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
 	const int64 More = Args.Num() > 0 ? FMath::Max<int64>(0, FCString::Atoi64(*Args[0])) : 0;
 	const FString ShotPath = Args.Num() > 1 ? Args[1] : FString();
+	const FString ExportFolder = Args.Num() > 2 ? Args[2] : FString();
 	const URixeLocalProfileSubsystem* P0 = WeakGI.IsValid() ? WeakGI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
 	const int64 Goal = (P0 ? P0->GetCounter(RixeCareerCounters::MatchesPlayed) : 0) + More;
 	const double Start = FPlatformTime::Seconds();
 	double OpenedAt = -1.0;
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Goal, ShotPath, Start, OpenedAt](float) mutable
+	bool bExported = false;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Goal, ShotPath, ExportFolder, Start, OpenedAt, bExported](float) mutable
 	{
 		UGameInstance* GI = WeakGI.Get();
 		URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
@@ -1317,9 +1378,22 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 		}
 		if (OpenedAt >= 0.0)
 		{
+			const TSharedPtr<SRixeFriendsPanel> Open = P->GetFriendsPanel();
+			const TSharedPtr<SRixeSavePanel> Shown = Open.IsValid() ? Open->GetDataPage() : nullptr;
+			// The page has been laid out by now, so its buttons have a place on the screen.
+			if (!ExportFolder.IsEmpty() && Shown.IsValid() && !bExported && FPlatformTime::Seconds() - OpenedAt >= 1.5)
+			{
+				bExported = true;
+				const bool bFolder = Shown->ChooseFolder(ExportFolder);
+				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: export folder=%d clicked=%d"), bFolder, bFolder && ClickSlateButton(Shown.ToSharedRef(), TEXT("Exporter (CSV et JSON)")));
+			}
 			if (FPlatformTime::Seconds() - OpenedAt < 4.0)
 			{
 				return true;
+			}
+			if (bExported && Shown.IsValid())
+			{
+				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: export says: %s"), *Shown->GetStatus());
 			}
 			P->CloseFriendsPanel();
 			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: closed"));
@@ -1463,7 +1537,7 @@ static FAutoConsoleCommandWithWorldAndArgs KeysCmd(TEXT("rixe.test.keys"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Keys));
 
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
-	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),
+	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot and readable export by a click. Args: M [PATH [FOLDER]]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DataPage));
 
 static void LobbyBug(const TArray<FString>& Args, UWorld* World)
