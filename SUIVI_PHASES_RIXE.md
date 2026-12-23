@@ -3990,3 +3990,75 @@ frame created more than one.
 - One PC only: two machines, another processor and a Shipping build are **not verified**.
 - One Arena capture (5 v 5, first "before") was refused by the tool although its CSV was complete; its data is
   used above. The tool is corrected in PR 401.
+
+## 220. Phase 6 — Shipping package of `b42195e`: built, audited, played by a host and a client (issue 257, 23 December 2026)
+
+The last Shipping package recorded was `2fab8a8` (section 173): started once, never played by two players and
+never measured. This section covers a package of the current `main`. It is private: nothing was uploaded or published.
+
+**Change** — `Tools/release/make_release.ps1`
+
+- New option `-Config Shipping` (default `Development`, as before) and `-Repo` (the worktree to package).
+- With `Shipping`, the script checks that the package holds `fps-Win64-Shipping.exe`, writes "Shipping
+  configuration" in the player notice, and starts the extracted ZIP with a new profile (`-UserDir`), not the
+  profile of the PC. A Shipping game has no log and ignores a map given on the command line, so the script says that the
+  log check, the second map and the match are **not run** and must be played by hand.
+- The script publishes nothing. Its Development path was not run again after this change.
+
+**Evidence** — commit `b42195e99cfd09f80ec1a8d381ef488c6c2469d5`, Unreal 5.8, Windows 10, one PC (4 cores),
+23 December 2026
+
+| Check | Result |
+|---|---|
+| Win64 Shipping build and package | **Passed**: `BUILD SUCCESSFUL`, exit code 0 |
+| Private ZIP | 400,333,657 bytes, 30 files, SHA-256 `ad846df9c771ea3ebc7f60306d1bcec3435365d97e34426b56ed8a5afc530577` |
+| `check_windows_zip.py --require-shipping-layout` | **Passed**, exit code 0 |
+| `audit_pak_provenance.py` | 266 project packages, 0 blocked, 0 unlisted, 0 missing notice; exit code 2 (inconclusive), its normal answer for IoStore |
+| Private files, secrets, test cheats | **None found**: 1,737 pak entries (all extracted and read), 2,524 IoStore entries and 30 ZIP files, no private name, no `.pdb`, no `FabPrivate`, no `rixe.test.*` command in either program |
+| Start of the extracted ZIP, new profile, development PC | **Passed**: still running after 75 s on the default map |
+| Start on a clean Windows | **Not run**: Windows Sandbox and Hyper-V are off on this PC; turning them on needs the administrator and a restart |
+| Host and client match, Shipping package | **Passed** on one PC (see below) |
+| Match restart | **Passed** (see below) |
+| `Tools/perf_baseline.py` | **Not run**: a Shipping build has no CSV capture; replaced by the benchmark of the game (see below) |
+| Portable tests | **Passed**: `Tools` 162, `Tools/release` 27, `split_spec.py check` |
+
+Match: two windows of the Shipping package, two new separate profiles, loopback, real menus, Arena, team deathmatch.
+
+- The host created a private room, the client joined with the pasted code, and the start stayed locked until both
+  players were ready.
+- Both windows showed the same score at the same time from 5-5 to 86-83, then 99-94 at the last capture before the
+  loading screen. The winning point and the end screen were not captured.
+- Both players came back to the same room without typing the code again. The second match started with the client still
+  connected, score and clock at zero, and stayed in step (28-29 on both windows). It was closed on purpose before its end.
+- Saved careers after the first match: host 1 match, 1 win, 150 XP; client 1 match, 1 loss, 100 XP. These are the
+  approved values. Both games closed with exit code 0 and left no crash folder.
+
+Performance: benchmark of the game ("Tester mon PC"), one game, 1920x1080 in a window, GTX 1070, Core i5-4670K,
+16 GB. Each cell gives the average images per second / the 1 % low / the longest frame in ms, over 6 s.
+
+| Preset | Arena 1 | Arena 2 | Range 1 | Range 2 |
+|---|---|---|---|---|
+| Ultra performance | 128.9 / 91.3 / 23.6 | 125.4 / 85.2 / 21.1 | 155.1 / 126.6 / 19.5 | 161.0 / 136.5 / 7.9 |
+| Performance | 95.4 / 83.5 / 15.1 | 94.6 / 79.6 / 15.2 | 115.2 / 101.4 / 11.6 | 118.4 / 105.0 / 10.1 |
+| Balanced (default) | 86.6 / 78.9 / 13.6 | 88.3 / 81.1 / 15.0 | 112.5 / 99.5 / 10.7 | 115.4 / 101.9 / 10.5 |
+| High | 27.8 / 14.9 / 1609.1 | 36.1 / 35.1 / 29.3 | 40.7 / 37.1 / 28.1 | 41.1 / 36.9 / 27.5 |
+| Very high | 30.0 / 29.2 / 34.7 | 29.7 / 28.6 / 35.4 | 34.6 / 33.1 / 30.4 | 34.7 / 33.0 / 31.3 |
+| Ultra | 14.5 / 13.9 / 71.8 | 14.6 / 14.2 / 70.2 | 17.7 / 17.3 / 58.4 | 17.7 / 17.2 / 58.6 |
+
+The 1.6 s frame came the first time the "High" preset was used and did not come back in the three later runs. Its cause
+was not looked for.
+
+**Found: the package may not start on a new Windows.** `fps-Win64-Shipping.exe` needs `MSVCP140.dll`,
+`VCRUNTIME140.dll` and `VCRUNTIME140_1.dll` (Visual C++ runtime). The ZIP holds neither these files nor the Unreal
+prerequisite installer, because the packaging command has no `-prereqs`. This is read from the program, **not tested**.
+Adding the installer changes what is distributed and its notices, so it was not done without the owner.
+
+**Limits and not verified**
+
+- Clean Windows, two separate machines, Internet, Depot and Gun Game with this package, other hardware.
+- The benchmark uses a fixed view behind the open menu and gives no game-thread or GPU time: it cannot be compared with
+  the CSV targets of section 170 and does not promise these values in a match.
+- The provenance audit compares names with the manifest; it is not a licence clearance.
+- The program contains 16 source paths of the build folder (`D:\...\Source\fps\Private\*.cpp`), without user
+  name, address or key.
+- Publication (notes, SHA-256, upload) needs the owner's explicit yes: **not done**.
