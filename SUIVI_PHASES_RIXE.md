@@ -3855,3 +3855,52 @@ New automated test `RIXE.FrameCost.Pellets`: nine bullets from one point stop ea
 - `Tools/match_rules_test.py` now says INCONCLUSIVE for that last check when a match has fewer than 12 kills, instead of FAILED. Portable tool tests: 188 pass in 23 files.
 - `Tools/packaged_suite.py` on the package of `e3c8d15`: 20 of 22 tests passed the first time. `restart` and `colours` failed one run of three each, for causes outside this change: a bot stuck on a training target of the Arena, and a still player who had no hurt enemy in sight. Each is corrected apart.
 - **Not verified:** the feel and the balance of the Shotgun now that its pellets arrive, bullets that meet a grenade in flight, two machines.
+
+## 217. Phase 3 — Packaged tests that failed one run out of three (22 December 2026)
+
+Three causes were found. Two are in the tests, the game was right; the third is a real defect of a map object.
+
+**Change (tests only, nothing for the players):**
+- Restart of the host's match: Unreal passes through an empty map without a name between two maps. A report made at that very moment counted as a player who had left the Arena. `Tools/packaged_listen_restart_test.py` and `Tools/net_moderation_test.py` no longer count that map as a place, and still require the player back in the Arena.
+- Team colours: the test player stands still, and in one run no hurt enemy came in its sight at any of its looks, so no enemy bar could be judged. `Tools/colours_test.py` now says INCONCLUSIVE (exit code 3) when that is the only thing missing. A missing bar of a teammate, a wrong colour or a missing report is still a failure.
+- `Tools/packaged_suite.py` runs an inconclusive test again and counts it apart: it neither passes nor fails a test, and a test that never could judge has not passed.
+
+**A bot stuck on a training target of the Arena (issue 292, defect of the game):** in one restart run a bot walked into a target and stayed there; Unreal reported it as stuck three times or more in a row, which the test refuses. The correction of 15 December (PR 308) let characters through the target, but its answer was saved beside a named collision profile, which Unreal applies again at each load: once the map was loaded again, the target blocked as before. The new correction keeps the saved answers. It is in PR 399, which stays open for the owner because it changes an asset and the provenance manifest.
+
+The restart and moderation tests now also print what a stuck character pushed against.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/colours_test.py` read again on the kept logs of the failed run (package of `e3c8d15`): 26 bars of teammates and 23 of enemies on the host, 24 and none on the client. The only missing thing is the enemy bar on the client: INCONCLUSIVE, exit code 3. The two other runs of that suite had passed.
+- The report made during the travel that failed one restart run on the package of `ac1b391` is a new case of `Tools/validate_project.py`: it is accepted next to a report from the right map, and a restart with no other report, a wrong map or another role is still refused.
+- Portable tool tests: 189 pass in 23 files, with new cases for the inconclusive verdict of the colours and of the suite.
+- The package of `e271edd` (the source of `main`, the lighter spawn choice of PR 393 and the correction of the target, PR 399) with these tools: the restart test and the moderation test passed three times each. No warning names a target; the 36 warnings left are characters against characters. Of the seven restart runs of the evening before the correction, only three had a warning against a target, so these six runs alone do not prove the correction; PR 399 gives the reading of the collision profile.
+- **Not verified:** two machines; an inconclusive colours run in a new packaged match (it depends on chance).
+
+## 218. Phase 2 — The server looks only at the starts that can win a spawn (issue 251, 22 December 2026)
+
+Part of the game-thread budget (issue 251). In a capture of this day (Arena, 5 v 5, 1920x1080, 60 s, one PC, 5211 frames), 29 frames had more than 1 ms in the `TimerManager` scope, up to 7.53 ms, and the peaks of 3 to 6.5 ms fall on bot respawns.
+
+**Change (C++, `URixeSpawnSelector`); the start chosen stays the same:**
+- New columns in CSV captures: `RixeSpawn/GameThread/Place` (everything done here for a new pawn), `RixeSpawn/GameThread/Move` (the teleports, part of `Place`) and `RixeSpawn/SightTraces` (number of line traces). The Blueprint respawn is in none of them. Compiled out in Shipping.
+- The other characters (place, team, alive or not) are read once per placement instead of once per start.
+- The line traces that tell whether an enemy sees a start are made only for a start that comes first in the ranking, instead of for every start. The choice without the trap rule, which only the log uses, is worked out only when a zone is trapped.
+- In the `Spawn:` log line, `hidden starts N of M` now counts the starts that were looked at (M) and those of them that are hidden and free (N). M used to be every start of the team.
+
+**Why the start is the same:** being seen only takes points away. The ranking first supposes that no start is in sight and looks at the first one only; if it is in sight it loses its points and the ranking is made again. If it is still first, no other start can pass it. Equal scores keep the order of the list. `RIXE.Spawn.Choose` compares both ways on 2000 generated cases.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 and 23 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `e3c8d15` (this change on the source of `main`): Development Editor and Win64 game builds, 104 of 104 automation tests with `RIXE.Spawn.Choose`, `CompileAllBlueprints` 0 errors, 0 warnings, 0 Blueprints that failed to load.
+- **Measure** (Arena, 5 v 5, 1920x1080, 60 s, `Tools/perf_baseline.py`; packaged aim test builds `7b3058f`, the old choice with the same columns, and `e3c8d15`, this change; two captures of each, taken in turn; 42 frames with a respawn before, 43 after):
+
+| In a frame with a respawn | Before | After |
+|---|---|---|
+| `Place`, mean of all / largest | 0.317 / 0.802 ms | 0.255 / 0.541 ms |
+| `SightTraces`, mean of all / largest | 18.6 / 60 | 8.2 / 20 |
+| `TimerManager` scope, mean of all / largest | 4.09 / 8.40 ms | 4.00 / 7.49 ms |
+
+- **The gain is small and the peaks stay.** The line traces are more than halved, but the choice of the start was only about 0.3 ms. In the four captures a frame with a respawn takes on average 8.9 ms more of game thread than the other frames: 4.0 in `TimerManager`, 1.9 in `ActorSpawning`, 0.9 in `EnvQueryManager`, 0.7 in `InstanceActorComponent`. The next gain is there, not in the choice of the start.
+- Whole captures, game thread mean / p95: 7.37 / 9.83 and 6.86 / 8.83 ms before, 6.83 / 8.74 and 6.99 / 9.06 ms after. The four are inside the targets (8 / 10 ms) at 5 v 5; the differences are as large between two captures of the same build, so they show no gain.
+- One frame of 312 ms in the first capture of this change: 304 ms are in the engine's garbage collection, with 256 KB read from the disk in the same frame. The largest garbage collection of the three other captures is 3.0 ms. The cause was not looked for.
+- `Tools/match_rules_test.py` on `e3c8d15`, all on this PC, passed in `standard` (one host, one client; 21 spawns, 2 of them of players) and in `gungame` (one host, two clients; 30 spawns, 6 of them of players): the clients' own characters appeared on the starts the server had chosen.
+- `Tools/packaged_suite.py` on the same package: 20 of 22 tests passed the first time; `restart` and `colours` failed one run of three each, for the causes given in section 217.
+- **Not verified:** the time of the Blueprint respawn itself, ten players against ten, Depot, two machines.

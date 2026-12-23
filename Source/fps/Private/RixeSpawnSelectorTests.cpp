@@ -3,6 +3,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Math/RandomStream.h"
 #include "RixeSpawnSelector.h"
 
 namespace RixeSpawnTest
@@ -12,6 +13,41 @@ namespace RixeSpawnTest
 		FRixeSpawnCandidate Result;
 		Result.NearestEnemy = Distance;
 		Result.bSeenByEnemy = bSeen;
+		return Result;
+	}
+
+	/** What FRixeSpawnRules::Choose did. */
+	struct FChoice
+	{
+		int32 Index = INDEX_NONE;
+		TArray<int32> Looks;	// starts whose sight was asked for, in order
+		TArray<int32> Tries;	// starts tried, in order
+		bool bOrderly = true;	// no start was looked at twice, or tried before it was looked at
+		TArray<FRixeSpawnCandidate> Candidates;
+	};
+
+	/** Truth: the starts with their real sight, told only when asked for. Refused: the starts where the body does not fit. */
+	static FChoice Choose(const TArray<FRixeSpawnCandidate>& Truth, const TArray<int32>& Refused = {})
+	{
+		FChoice Result;
+		Result.Candidates = Truth;
+		for (FRixeSpawnCandidate& Candidate : Result.Candidates)
+		{
+			Candidate.bSeenByEnemy = false;
+		}
+		const auto IsSeen = [&](int32 Index)
+		{
+			Result.bOrderly &= !Result.Looks.Contains(Index);
+			Result.Looks.Add(Index);
+			return Truth[Index].bSeenByEnemy;
+		};
+		const auto Take = [&](int32 Index)
+		{
+			Result.bOrderly &= Result.Looks.Contains(Index);
+			Result.Tries.Add(Index);
+			return !Refused.Contains(Index);
+		};
+		Result.Index = FRixeSpawnRules::Choose(Result.Candidates, IsSeen, Take);
 		return Result;
 	}
 }
@@ -109,6 +145,97 @@ bool FRixeSpawnEnemyTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("free-for-all: same Blueprint team"), FRixeSpawnRules::IsEnemy(true, 0, 0));
 	TestTrue(TEXT("free-for-all: own team number"), FRixeSpawnRules::IsEnemy(true, 0, 12));
 	TestFalse(TEXT("not a match character"), FRixeSpawnRules::IsEnemy(true, 0, -1));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSpawnChooseTest, "RIXE.Spawn.Choose",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSpawnChooseTest::RunTest(const FString& Parameters)
+{
+	using RixeSpawnTest::Choose;
+	using RixeSpawnTest::Enemy;
+	using RixeSpawnTest::FChoice;
+	const TArray<int32> First = { 0 };
+	const TArray<int32> Second = { 1 };
+	const TArray<int32> Both = { 0, 1 };
+
+	TestEqual(TEXT("no start"), Choose({}).Index, static_cast<int32>(INDEX_NONE));
+
+	const FChoice Hidden = Choose({ Enemy(1500.0), Enemy(4000.0), Enemy(3000.0, true) });
+	TestEqual(TEXT("the best start is hidden"), Hidden.Index, 1);
+	TestTrue(TEXT("nobody looks at the others"), Hidden.Looks == Second);
+
+	const FChoice Seen = Choose({ Enemy(6000.0, true), Enemy(1500.0), Enemy(1300.0) });
+	TestEqual(TEXT("the best start is in sight: the next one"), Seen.Index, 1);
+	TestTrue(TEXT("nobody looks at the last one"), Seen.Looks == Both);
+	TestTrue(TEXT("only the start in sight is marked"), Seen.Candidates[0].bSeenByEnemy && !Seen.Candidates[1].bSeenByEnemy);
+	TestEqual(TEXT("everything in sight: the farthest"), Choose({ Enemy(1500.0, true), Enemy(3500.0, true) }).Index, 1);
+
+	FRixeSpawnCandidate Taken = Enemy(4000.0);
+	Taken.bOccupied = true;
+	const FChoice Free = Choose({ Taken, Enemy(500.0, true) });
+	TestEqual(TEXT("an occupied start comes last, even against one in sight"), Free.Index, 1);
+	TestTrue(TEXT("nobody looks at the occupied one"), Free.Looks == Second);
+
+	const FChoice Blocked = Choose({ Enemy(4000.0), Enemy(3000.0) }, First);
+	TestEqual(TEXT("no room on the best start: the next one"), Blocked.Index, 1);
+	TestTrue(TEXT("tried from the best to the worst"), Blocked.Tries == Both);
+	TestEqual(TEXT("no room anywhere"), Choose({ Enemy(4000.0), Enemy(3000.0) }, Both).Index, static_cast<int32>(INDEX_NONE));
+
+	// Against the plain way, every start looked at and then tried from the best to the worst. Few values, so many equal scores.
+	const TArray<double> Distances = { -1.0, 500.0, 1500.0, 3000.0, 6000.0 };
+	const TArray<double> Ages = { -1.0, 0.0, 5.0, 20.0 };
+	const FRandomStream Random(251);
+	int32 NumDifferent = 0;
+	int32 NumWrongLooks = 0;
+	int32 NumLooks = 0;
+	int32 NumStarts = 0;
+	for (int32 Case = 0; Case < 2000; ++Case)
+	{
+		TArray<FRixeSpawnCandidate> Truth;
+		TArray<int32> Refused;
+		Truth.SetNum(1 + Random.RandHelper(8));
+		for (int32 Start = 0; Start < Truth.Num(); ++Start)
+		{
+			FRixeSpawnCandidate& Candidate = Truth[Start];
+			Candidate.NearestEnemy = Distances[Random.RandHelper(Distances.Num())];
+			Candidate.NearestAlly = Distances[Random.RandHelper(Distances.Num())];
+			Candidate.SinceLastUse = Ages[Random.RandHelper(Ages.Num())];
+			Candidate.SinceDeathNearby = Ages[Random.RandHelper(Ages.Num())];
+			Candidate.RecentEarlyDeaths = Random.RandHelper(4);
+			Candidate.bOccupied = Random.RandHelper(6) == 0;
+			Candidate.bSeenByEnemy = Candidate.NearestEnemy >= 0.0 && Random.RandHelper(2) == 0;
+			if (Random.RandHelper(4) == 0)
+			{
+				Refused.Add(Start);
+			}
+		}
+		int32 Expected = INDEX_NONE;
+		TArray<int32> Tries;
+		for (const int32 Start : FRixeSpawnRules::Rank(Truth))
+		{
+			Tries.Add(Start);
+			if (!Refused.Contains(Start))
+			{
+				Expected = Start;
+				break;
+			}
+		}
+		const FChoice Choice = Choose(Truth, Refused);
+		NumDifferent += Choice.Index == Expected && Choice.Tries == Tries ? 0 : 1;
+		bool bRightLooks = Choice.bOrderly;
+		for (int32 Start = 0; Start < Truth.Num(); ++Start)
+		{
+			bRightLooks &= Choice.Candidates[Start].bSeenByEnemy == (Truth[Start].bSeenByEnemy && Choice.Looks.Contains(Start));
+		}
+		NumWrongLooks += bRightLooks ? 0 : 1;
+		NumLooks += Choice.Looks.Num();
+		NumStarts += Truth.Num();
+	}
+	TestEqual(TEXT("the same start after the same tries"), NumDifferent, 0);
+	TestEqual(TEXT("each start is looked at once at most, before it is tried, and marked if in sight"), NumWrongLooks, 0);
+	TestTrue(TEXT("fewer starts are looked at"), NumLooks < NumStarts);
 	return true;
 }
 

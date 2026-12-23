@@ -524,9 +524,10 @@ def validate_packaged_restart_maps() -> None:
         for role in ("host", "client"):
             report = f"Report: world=1 mode={role} map={name} time=3 pawn=Player"
             transition = report.replace(name, "Untitled_1").replace("pawn=Player", "pawn=none")
-            valid = FINISHED.join([report, report + "\n" + transition, report])
+            carried = report.replace(name, "Untitled_2")
+            valid = FINISHED.join([report, "\n".join([report, transition, carried]), report])
             require(map_after_each_restart(valid, role, name), f"{key}: rejected valid {role} reports")
-            for middle in ("", transition, report.replace(name, "WrongMap"), report.replace(role, "other")):
+            for middle in ("", transition, carried, report.replace(name, "WrongMap"), report.replace(role, "other")):
                 invalid = FINISHED.join([report, middle, report])
                 require(not map_after_each_restart(invalid, role, name),
                         f"{key}: accepted missing or incorrect {role} report")
