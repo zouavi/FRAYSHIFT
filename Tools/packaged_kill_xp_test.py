@@ -150,8 +150,8 @@ def main() -> int:
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    busy = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout
-    if "fps.exe" in busy:
+    busy = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True).stdout
+    if b"fps.exe" in busy:
         print("FAILED: another fps.exe is already running (it may hold port 7777); close it first", file=sys.stderr)
         return 2
 

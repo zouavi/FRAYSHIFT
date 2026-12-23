@@ -453,7 +453,7 @@ def main() -> int:
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    if image in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}"], capture_output=True, text=True).stdout:
+    if image.encode() in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}"], capture_output=True).stdout:
         print(f"FAILED: another {image} is already running; wait for it to finish (one Unreal process at a time)", file=sys.stderr)
         return 2
     host_log, client_log = logs / f"{args.tag}_host.log", logs / f"{args.tag}_client.log"
