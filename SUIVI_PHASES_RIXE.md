@@ -4063,6 +4063,45 @@ Adding the installer changes what is distributed and its notices, so it was not 
   name, address or key.
 - Publication (notes, SHA-256, upload) needs the owner's explicit yes: **not done**.
 
+## 221. Phase 6 — The Shipping package holds the Visual C++ runtime installer (issue 257, 23 December 2026)
+
+Section 220 found that the package needs the Visual C++ runtime and does not hold its installer. The owner approved adding
+it on 23 December 2026. The package is private: nothing was uploaded or published.
+
+**Change**
+
+- `Tools/release/make_release.ps1 -Config Shipping` packages with Unreal's option `-prereqs` and stops if
+  `Engine/Extras/Redist/en-us/vc_redist.x64.exe` is not in the package. The Development command is unchanged.
+- `check_windows_zip.py --require-shipping-layout` refuses a package without that file, or with an empty one.
+- `PLAYER_NOTICE.txt` and `THIRD_PARTY_NOTICES.md` describe the runtime, its origin and Microsoft's terms.
+
+**Evidence** — game code `a82fb4c51a7eb0e2d17b428cbcfc17e33249148d` (no game file changed since `b42195e`), packaged with the
+script of this change, Unreal 5.8, Windows 10, one PC (4 cores), 23 December 2026
+
+| Check | Result |
+|---|---|
+| Win64 Shipping build and package | **Passed**: `BUILD SUCCESSFUL`, exit code 0 |
+| Private ZIP | 430,142,102 bytes, 32 files, SHA-256 `00eaff26db4d3bc4fe7bd29f5b07bac8756e209f4d645bda4ca5400598fb2d13` |
+| Compared with the ZIP of section 220 | The 30 earlier files have the same size and CRC-32; the only two new files are `vc_redist.x64.exe` and `vc_redist.arm64.exe` |
+| The two installers | Same SHA-256 as the files of the Unreal 5.8 installation, valid Microsoft signature, version 14.50.35719 |
+| `check_windows_zip.py --require-shipping-layout` | **Passed**; the ZIP of section 220 is refused, as intended |
+| `audit_pak_provenance.py` | 266 project packages, 0 blocked, 0 unlisted, 0 missing notice; exit code 2 (inconclusive), its normal answer for IoStore |
+| Private files, secrets, test cheats | **None found**: 1,737 pak entries, 2,524 IoStore entries, 32 ZIP files |
+| Start of the extracted ZIP, new profile, development PC | **Passed** twice: the game itself (75 s), then through the launcher `fps.exe` (50 s, the game wrote its new profile) |
+| Host and client match, restart | **Not run again**: passed in section 220 with the same game files |
+| Installer offered and run on a PC without the runtime | **Not run**: Windows Sandbox and Hyper-V are off on this PC |
+| Portable tests | **Passed**: `Tools` 162, `Tools/release` 28, `split_spec.py check` |
+
+**Limits and not verified**
+
+- That `fps.exe` offers the installer when the runtime is missing is read from the program, not seen.
+- Unreal adds the ARM64 installer beside the x64 one; it was kept. The ZIP is about 30 MB larger.
+- This ZIP takes its player notice and licences from `a82fb4c`, so it does not hold the new notices. A package meant for
+  publication must be built again after this change is merged.
+- Microsoft limits the distribution of these files to licensed Visual Studio users. The PC has Visual Studio
+  Community 2022; no qualified legal review was obtained.
+- The Development test packages already published do not hold the installer either; they were not changed.
+
 ## 222. Phase 2 — Where the game thread spends its time at 10 v 10 (issue 251, 23 December 2026)
 
 Section 219 met the targets with 5 v 5 on Arena, not with 10 v 10. This section measures what is left and which saving
@@ -4187,3 +4226,56 @@ Section 202 left one point open: nobody had started the export with a click in a
 - Portable tests: 212 of 212 on this branch after `main` was merged into it.
 
 **Not verified:** the choice of the folder in the Windows folder window (the test gives the folder to the page directly), a click by a person, a Shipping package, a second PC. In the small window of this test (640 × 360) the announcement of the winning team is drawn over the first lines of the page; the page was not looked at in a normal window here.
+
+## 226. Phase 6 — Rights and notices of every file of the Shipping ZIP (issue 257, 23 December 2026)
+
+Each file of the private ZIP of section 221 was checked before any publication. **Result: not cleared.** The ZIP lacked
+licence texts that must go with the binaries, and held a Microsoft debugging file that should not ship. Both are
+corrected in the packaging script; the rights questions below stay open. Nothing was built again, uploaded or published.
+
+**Inspected** — `FRAYSHIFT-shipping-a82fb4c-win64.zip`, SHA-256
+`00eaff26db4d3bc4fe7bd29f5b07bac8756e209f4d645bda4ca5400598fb2d13`, 32 files, and the linker file of its game executable
+(same SHA-256 as the executable in the ZIP).
+
+| Files | Origin | Rights |
+|---|---|---|
+| `vc_redist.x64.exe`, `vc_redist.arm64.exe` | Same SHA-256 as Unreal 5.8, Microsoft signature | Allowed by Microsoft to licensed Visual Studio users; right to 14.50 with Visual Studio 2022 **not verified** |
+| `dbghelp.dll` | Same as Unreal 5.8 | On Microsoft's Windows SDK redistributable list |
+| `D3D12Core.dll`, `DirectML.dll` | Same as Unreal 5.8 | Meant to ship with a game, with terms for the player; the file list of the Agility SDK was **not found** |
+| `d3d12SDKLayers.dll` | Same as Unreal 5.8 | Debug layer: Microsoft asks not to ship it. **Removed from the next packages** |
+| `xaudio2_9redist.dll` | Same as Unreal 5.8 | Licence of Microsoft's package allows it; it does not name the file |
+| `GFSDK_Aftermath_Lib.x64.dll` | Same as Unreal 5.8 | Older text allows it in an application; current NVIDIA terms **not read** |
+| `onnxruntime.dll`, `msquic.dll`, oneTBB, ogg and vorbis DLLs | Same as Unreal 5.8 | Open source; texts **were missing** |
+| `LastResort.ttf` and its `.tps` | Same as Unreal 5.8 | Allowed with its whole licence; text **was missing** |
+| `fps.exe`, `fps-Win64-Shipping.exe` | Project build, not signed | Unreal EULA and RIXE licence; 54 linked third-party libraries, texts **were missing** |
+| Five pak, ucas and utoc files | Project build | 266 project packages, 0 blocked, 0 unlisted (section 221, not run again) |
+| `StagedBuild_fps.ini`, `TessellationTable.bin`, `invisible.cur` | Unreal and packaging tool | Unreal EULA |
+| Notices and licences | This repository | Corrected by this change |
+
+**Change**
+
+- `collect_third_party_licences.py` puts the licence texts in `licences/third-party/` and stops the package on a linked
+  library, DLL, program or font that `third_party_components.json` does not know.
+- `make_release.ps1` runs it for both configurations and leaves out `d3d12SDKLayers.dll`; the ZIP preflight refuses a
+  Shipping package without the texts, or with that file.
+- The player notice names the third-party parts, the libwebsockets project and the limits on Microsoft and NVIDIA files.
+
+**Evidence**
+
+| Check | Result |
+|---|---|
+| Licence tool on the exact ZIP content and linker file, without the debug layer | **Passed**: 50 parts, 54 linked libraries, 17 programs, DLLs and fonts |
+| Same tool, Development linker file and the file names of the package `c01a10d` | **Passed**: 54 parts, 61 libraries, 23 files |
+| New preflight | Refuses the ZIP of section 221 for both reasons; accepts a local copy with the correction |
+| Shipping game started without `d3d12SDKLayers.dll`, new profile, development PC | **Passed**: running after 60 s with `D3D12Core.dll` of the package loaded |
+| Portable tests | **Passed**: `Tools` 212, `Tools/release` 36, `split_spec.py check` |
+| Changed `make_release.ps1` on a real package | **Not run**: only its syntax and the tools it calls were checked |
+
+**Limits and not verified, to settle before publication**
+
+- The current Unreal EULA could not be read (HTTP 403). It must be read again for the exact candidate.
+- The questions marked in the table: 14.50 with Visual Studio 2022, Agility SDK file list, XAudio, Aftermath.
+- Whether Epic changed the libwebsockets sources (LGPL) is not verified.
+- The parts embedded in Unreal's modules and paks are listed by hand from Epic's descriptors: the list may be incomplete.
+- `fps.exe` still shows Unreal's placeholder copyright text in its properties.
+- No qualified legal review; no run on a clean Windows; the final package must be built again from `main`.

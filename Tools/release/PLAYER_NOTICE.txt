@@ -50,6 +50,9 @@ LAUNCH
 1. Unzip the whole folder (keep the folder structure).
 2. Run fps.exe. Windows SmartScreen may warn because the build is not signed:
    "More info" > "Run anyway".
+   The game needs the Microsoft Visual C++ runtime (x64). If it is missing,
+   fps.exe offers to install it and Windows asks for permission. If that fails,
+   install "Visual C++ Redistributable (x64)" from microsoft.com and try again.
 3. You start in the arena with bots. Press M for the menu.
 
 PLAY WITH FRIENDS (one player hosts)
@@ -88,6 +91,19 @@ Examples (some modified), all governed only
 by Epic Games' terms (https://www.unrealengine.com/eula/unreal). They are not
 licensed under the FRAYSHIFT/RIXE licences below, and Epic Games is not
 responsible for this game.
+
+If the folder Engine\Extras\Redist is present, it holds Microsoft's Visual C++
+Redistributable installers, unmodified, under Microsoft's own licence terms
+(shown by the installer). They are not licensed under the licences below.
+
+The game also contains software and fonts of other companies and projects. Each
+one stays under its own licence: the list is in
+licences\third-party\INDEX.txt, with the licence texts beside it.
+FRAYSHIFT is based in part on the work of the libwebsockets project
+(https://libwebsockets.org).
+The Microsoft and NVIDIA files may be used only with this game: do not extract
+them, distribute them separately or reverse engineer them, except where the law
+or their own licence allows it.
 
 Original FRAYSHIFT/RIXE software (C++ and Blueprint game logic): PolyForm
 Noncommercial License 1.0.0. Original FRAYSHIFT/RIXE artwork (meshes,

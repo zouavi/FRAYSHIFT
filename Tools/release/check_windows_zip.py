@@ -20,6 +20,10 @@ PRIVATE_NAMES = {"career.txt", "id_rsa", "id_ed25519", "credentials.json"}
 
 SHIPPING_GAME_PATH = ("fps", "binaries", "win64", "fps-win64-shipping.exe")
 DEVELOPMENT_GAME_PATH = ("fps", "binaries", "win64", "fps.exe")
+# The launcher starts this file when the Visual C++ runtime is missing on the PC.
+RUNTIME_INSTALLER_PATH = ("engine", "extras", "redist", "en-us", "vc_redist.x64.exe")
+# Written by collect_third_party_licences.py with the licence texts.
+LICENCE_INDEX_PATH = ("licences", "third-party", "index.txt")
 
 
 def audit_entries(entries, *, require_shipping_layout=False):
@@ -69,6 +73,13 @@ def audit_entries(entries, *, require_shipping_layout=False):
             # A folder packaged twice keeps the first, Development, game beside the new one.
             if launcher[:-1] + DEVELOPMENT_GAME_PATH in files:
                 problems["Development executable beside the Shipping one"] += 1
+            if not files.get(launcher[:-1] + RUNTIME_INSTALLER_PATH):
+                problems["missing or empty Visual C++ runtime installer"] += 1
+            if not files.get(launcher[:-1] + LICENCE_INDEX_PATH):
+                problems["missing or empty third-party licence index"] += 1
+            # Microsoft asks not to ship the Direct3D debug layer.
+            if any(path[-1] == "d3d12sdklayers.dll" for path in files):
+                problems["Direct3D debug layer"] += 1
     return problems
 
 
