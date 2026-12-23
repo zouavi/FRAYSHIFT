@@ -219,7 +219,7 @@ def main() -> int:
     except ValueError as exc:
         print(f"FAILED: {exc}", file=sys.stderr)
         return 2
-    if "fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout:
+    if b"fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True).stdout:
         print("FAILED: another fps.exe is already running; close it first", file=sys.stderr)
         return 2
 

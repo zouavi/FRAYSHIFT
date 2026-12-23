@@ -46,7 +46,7 @@ class PackagedXPTest(unittest.TestCase):
             output = io.StringIO()
             with (patch.object(sys, "argv", args), patch.object(runner.tempfile, "mkdtemp", return_value=root),
                   patch.object(runner.subprocess, "Popen", side_effect=launch),
-                  patch.object(runner.subprocess, "run", return_value=Mock(stdout="")),
+                  patch.object(runner.subprocess, "run", return_value=Mock(stdout=b"")),
                   patch.object(runner.time, "monotonic", lambda: clock),
                   patch.object(runner.time, "sleep", sleep), contextlib.redirect_stdout(output)):
                 return runner.main(), output.getvalue()
