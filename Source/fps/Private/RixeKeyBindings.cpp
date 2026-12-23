@@ -11,6 +11,7 @@
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameplayTagContainer.h"
+#include "InputMappingContext.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 
 #define LOCTEXT_NAMESPACE "RixeKeyBindings"
@@ -18,6 +19,8 @@
 namespace RixeKeyBindings
 {
 	static const FName ResetName(TEXT("RixeKeyReset"));
+	static const TCHAR* const ChangesHeader = TEXT("RIXE-TOUCHES 1");
+	static constexpr int32 MaxChanges = 512;	// far more than every box of every action
 
 	FText FixedUse(const FKey& Key)
 	{
@@ -67,11 +70,96 @@ namespace RixeKeyBindings
 		return FText::Join(FText::FromString(TEXT("\n")), Lines);
 	}
 
-	UEnhancedInputUserSettings* SettingsOf(const UUserWidget& Widget)
+	UEnhancedInputUserSettings* SettingsOf(const ULocalPlayer* Player)
 	{
-		const ULocalPlayer* Player = Widget.GetOwningLocalPlayer();
 		const auto* Input = Player ? Player->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
 		return Input ? Input->GetUserSettings() : nullptr;
+	}
+
+	UEnhancedInputUserSettings* SettingsOf(const UUserWidget& Widget)
+	{
+		return SettingsOf(Widget.GetOwningLocalPlayer());
+	}
+
+	bool RegisterContexts(UEnhancedInputUserSettings& Settings)
+	{
+		bool bAll = true;
+		for (const TCHAR* Path : { TEXT("/Game/Input/IMC_Default.IMC_Default"), TEXT("/Game/Variant_Shooter/Input/IMC_Weapons.IMC_Weapons"),
+			TEXT("/Game/Rixe/Input/IMC_Rixe.IMC_Rixe") })
+		{
+			const UInputMappingContext* Context = LoadObject<UInputMappingContext>(nullptr, Path);
+			bAll &= Context != nullptr;
+			if (Context) Settings.RegisterInputMappingContext(Context);	// false when it already was: not a failure
+		}
+		return bAll;
+	}
+
+	void ResetAll(UEnhancedInputUserSettings& Settings)
+	{
+		// First: a changed key of an action that is not known yet would be "reset" to no key at all.
+		RegisterContexts(Settings);
+		if (const UEnhancedPlayerMappableKeyProfile* Profile = Settings.GetActiveKeyProfile())
+		{
+			FGameplayTagContainer Failure;
+			Settings.ResetKeyProfileIdToDefault(Profile->GetProfileIdString(), Failure);
+		}
+	}
+
+	FString WriteChanges(const UEnhancedInputUserSettings& Settings)
+	{
+		TArray<FString> Lines;
+		if (const UEnhancedPlayerMappableKeyProfile* Profile = Settings.GetActiveKeyProfile())
+		{
+			for (const auto& [Action, Row] : Profile->GetPlayerMappingRows())
+			{
+				for (const FPlayerKeyMapping& Mapping : Row.Mappings)
+				{
+					if (Mapping.IsCustomized())
+					{
+						Lines.Add(FString::Printf(TEXT("%s\t%d\t%s"), *Action.ToString(), static_cast<int32>(Mapping.GetSlot()), *Mapping.GetCurrentKey().ToString()));
+					}
+				}
+			}
+		}
+		Lines.Sort();
+		// The header alone says that the player has changed nothing: an import then gives every default key back.
+		Lines.Insert(ChangesHeader, 0);
+		return FString::Join(Lines, TEXT("\n"));
+	}
+
+	int32 ReadChanges(UEnhancedInputUserSettings& Settings, const FString& Text)
+	{
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines);
+		if (Lines.IsEmpty() || Lines[0] != ChangesHeader || Lines.Num() > 1 + MaxChanges || !Settings.GetActiveKeyProfile())
+		{
+			return INDEX_NONE;
+		}
+		ResetAll(Settings);
+		int32 Ignored = 0;
+		for (int32 i = 1; i < Lines.Num(); ++i)
+		{
+			TArray<FString> Parts;
+			Lines[i].ParseIntoArray(Parts, TEXT("\t"), false);
+			// Names are looked up, never added: the text may come from anywhere.
+			const FName Action = Parts.Num() == 3 ? FName(*Parts[0], FNAME_Find) : FName();
+			const FKey Key = Parts.Num() == 3 ? FKey(FName(*Parts[2], FNAME_Find)) : FKey();
+			const bool bBox = Parts.Num() == 3 && Parts[1].Len() == 1 && Parts[1][0] >= TEXT('0') && Parts[1][0] < TEXT('0') + static_cast<int32>(EPlayerMappableKeySlot::Unspecified);
+			if (Action.IsNone() || !bBox || (!Key.IsValid() && Parts[2] != EKeys::Invalid.ToString())
+				|| !Settings.GetActiveKeyProfile()->GetPlayerMappingRows().Contains(Action))
+			{
+				++Ignored;
+				continue;
+			}
+			FMapPlayerKeyArgs Args;
+			Args.MappingName = Action;
+			Args.Slot = static_cast<EPlayerMappableKeySlot>(Parts[1][0] - TEXT('0'));
+			Args.NewKey = Key;
+			FGameplayTagContainer Failure;
+			Settings.MapPlayerKey(Args, Failure);
+			Ignored += Failure.IsEmpty() ? 0 : 1;
+		}
+		return Ignored;
 	}
 
 	bool ResetAction(UEnhancedInputUserSettings& Settings, FName Mapping)

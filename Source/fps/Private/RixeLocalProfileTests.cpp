@@ -10,6 +10,7 @@
 #include "RixeSecureExport.h"
 #include "RixeSaveFile.h"
 #include "RixeCrosshair.h"
+#include "RixeKeyBindings.h"
 #include "RixeSoundPrefs.h"
 #include "GameFramework/SaveGame.h"
 #include "Kismet/GameplayStatics.h"
@@ -17,10 +18,14 @@
 #include "RixeConnectPanel.h"
 #include "InputCoreTypes.h"
 #include "HAL/FileManager.h"
+#include "Misc/Base64.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "UObject/Package.h"
+#include "UserSettings/EnhancedInputUserSettings.h"
 
 /** A test that resets everything must never run on the profile of the project it runs in. */
 static FString RixeProfileTestRoot()
@@ -668,7 +673,16 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	FFileHelper::SaveArrayToFile(SettingsBytes, *Settings);
 	FFileHelper::SaveStringToFile(TEXT("{\"v\":1}"), *Graphics);
 
+	// The keys the player changed: live settings, not a file.
+	UEnhancedInputUserSettings* Keys = NewObject<UEnhancedInputUserSettings>();
+	Keys->Initialize(NewObject<ULocalPlayer>(GEngine));
+	const FString DefaultKeys = RixeKeyBindings::WriteChanges(*Keys);
+	const FString ChangedKeys = DefaultKeys + TEXT("\nJump\t0\tP");
+	TestEqual(TEXT("a key is changed"), RixeKeyBindings::ReadChanges(*Keys, ChangedKeys), 0);
+	P->SetKeySettingsForTests(Keys);
+
 	const FString Plain = P->ExportCode();
+	TestFalse(TEXT("plain code carries no keys"), Plain.Contains(TEXT("@touches:")));
 	TestTrue(TEXT("plain code carries blocks and servers"), Plain.Contains(TEXT("@blocages:")) && Plain.Contains(TEXT("@serveurs:")));
 	TestFalse(TEXT("plain code carries no settings"), Plain.Contains(TEXT("@viseur:")) || Plain.Contains(TEXT("@reglages:")) || Plain.Contains(TEXT("@graphismes:")));
 	const FString Secret = P->ExportEncryptedCode(TEXT("motdepasse1"));
@@ -680,6 +694,7 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 		{
 			IFileManager::Get().Delete(*Path, false, true, true);
 		}
+		RixeKeyBindings::ResetAll(*Keys);
 	};
 	auto Read = [](const FString& Path)
 	{
@@ -704,6 +719,8 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("settings"), ReadBytes(Settings) == SettingsBytes);
 	TestEqual(TEXT("graphics"), Read(Graphics), FString(TEXT("{\"v\":1}")));
 	TestTrue(TEXT("restart is asked"), Note.Contains(TEXT("Redémarrez")));
+	TestEqual(TEXT("keys"), RixeKeyBindings::WriteChanges(*Keys), ChangedKeys);
+	TestTrue(TEXT("seven files and the keys, nothing refused"), Note.Contains(TEXT("Fichiers restaurés : 7.")) && !Note.Contains(TEXT("ignor")));
 
 	// A replaced file is kept next to the new one.
 	FFileHelper::SaveStringToFile(TEXT("autre\t\n"), *Blocks);
@@ -729,6 +746,26 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("truncated section ignored"), IFileManager::Get().FileExists(*Blocks));
 	TestTrue(TEXT("ignored parts reported"), Note.Contains(TEXT("ignor")));
 	TestEqual(TEXT("sections are not friends"), P->GetFriendNames().Num(), 0);
+	const auto KeysPart = [](const FString& Text)
+	{
+		const FTCHARToUTF8 Utf8(*Text);
+		return FString::Printf(TEXT(";@touches:%d=%s"), Utf8.Length(), *FBase64::Encode(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length()));
+	};
+	TestTrue(TEXT("a plain code with keys is imported"), P->ImportCode(TEXT("RIXE1;") + Id + KeysPart(ChangedKeys), Note));
+	TestTrue(TEXT("without its keys, and says so"), RixeKeyBindings::WriteChanges(*Keys) == DefaultKeys && Note.Contains(TEXT("ignor")));
+	FString Encrypted = RixeSecureExport::Encrypt(TEXT("RIXE1;") + Id + KeysPart(TEXT("autre chose")), TEXT("motdepasse1"));
+	RixeKeyBindings::ReadChanges(*Keys, ChangedKeys);
+	TestTrue(TEXT("a backup whose keys are damaged is imported"), P->ImportEncryptedCode(Encrypted, TEXT("motdepasse1"), Note));
+	TestTrue(TEXT("the keys of the player stay, and it says so"), RixeKeyBindings::WriteChanges(*Keys) == ChangedKeys && Note.Contains(TEXT("ignor")));
+	Encrypted = RixeSecureExport::Encrypt(TEXT("RIXE1;") + Id + TEXT(";#v1"), TEXT("motdepasse1"));
+	TestTrue(TEXT("a backup made before the keys were in it is imported"), P->ImportEncryptedCode(Encrypted, TEXT("motdepasse1"), Note));
+	TestTrue(TEXT("and leaves the keys alone"), RixeKeyBindings::WriteChanges(*Keys) == ChangedKeys && !Note.Contains(TEXT("ignor")));
+	Encrypted = RixeSecureExport::Encrypt(TEXT("RIXE1;") + Id + KeysPart(DefaultKeys), TEXT("motdepasse1"));
+	TestTrue(TEXT("the backup of a player with the default keys"), P->ImportEncryptedCode(Encrypted, TEXT("motdepasse1"), Note));
+	TestEqual(TEXT("gives them back"), RixeKeyBindings::WriteChanges(*Keys), DefaultKeys);
+	RixeKeyBindings::ReadChanges(*Keys, ChangedKeys);
+	P->ResetAllGameData();
+	TestEqual(TEXT("so does erasing everything"), RixeKeyBindings::WriteChanges(*Keys), DefaultKeys);
 
 	// The local reset also removes the copies an import kept.
 	FFileHelper::SaveStringToFile(TEXT("vieux"), *(Settings + TEXT(".bak")));

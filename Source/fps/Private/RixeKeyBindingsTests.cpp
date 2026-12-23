@@ -13,7 +13,6 @@
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "GameplayTagContainer.h"
-#include "InputMappingContext.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 
 namespace RixeKeyBindingsTests
@@ -23,13 +22,7 @@ namespace RixeKeyBindingsTests
 	{
 		UEnhancedInputUserSettings* Settings = NewObject<UEnhancedInputUserSettings>();
 		Settings->Initialize(NewObject<ULocalPlayer>(GEngine));	// no key profile without a player
-		for (const TCHAR* Path : { TEXT("/Game/Input/IMC_Default.IMC_Default"), TEXT("/Game/Variant_Shooter/Input/IMC_Weapons.IMC_Weapons"),
-			TEXT("/Game/Rixe/Input/IMC_Rixe.IMC_Rixe") })
-		{
-			const UInputMappingContext* Context = LoadObject<UInputMappingContext>(nullptr, Path);
-			if (!Context || !Settings->RegisterInputMappingContext(Context)) return nullptr;
-		}
-		return Settings->GetActiveKeyProfile() ? Settings : nullptr;
+		return RixeKeyBindings::RegisterContexts(*Settings) && Settings->GetActiveKeyProfile() ? Settings : nullptr;
 	}
 
 	static bool Choose(UEnhancedInputUserSettings& Settings, FName Action, const FKey& Key,
@@ -43,6 +36,61 @@ namespace RixeKeyBindingsTests
 		Settings.MapPlayerKey(Args, Failure);
 		return Failure.IsEmpty();
 	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeKeyChangesTest, "RIXE.KeyBindings.Changes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FRixeKeyChangesTest::RunTest(const FString&)
+{
+	using namespace RixeKeyBindingsTests;
+	using RixeKeyBindings::ReadChanges;
+	using RixeKeyBindings::WriteChanges;
+	UEnhancedInputUserSettings* Old = DefaultKeys();
+	UEnhancedInputUserSettings* New = DefaultKeys();
+	if (!TestTrue(TEXT("the key contexts of the game register"), Old && New)) return false;
+	const FName Jump(TEXT("Jump")), Reload(TEXT("Reload"));
+	const auto Keys = [](const UEnhancedInputUserSettings* Settings, FName Action)
+	{
+		TArray<FKey> Out;
+		Settings->GetActiveKeyProfile()->GetMappedKeysInRow(Action, Out);
+		return Out;
+	};
+	const FString Header = WriteChanges(*Old);
+	TestFalse(TEXT("nothing changed: the header alone"), Header.IsEmpty() || Header.Contains(TEXT("\n")));
+
+	// What one player changed is what the other one gets, and nothing else.
+	TestTrue(TEXT("a key, a second key and an emptied box"), Choose(*Old, Jump, EKeys::P)
+		&& Choose(*Old, Reload, EKeys::K, EPlayerMappableKeySlot::Second) && Choose(*Old, Reload, EKeys::Invalid));
+	const FString Text = WriteChanges(*Old);
+	TestEqual(TEXT("one line for each of them"), Text, Header + TEXT("\nJump\t0\tP\nReload\t0\tNone\nReload\t1\tK"));
+	TestTrue(TEXT("the other player has changed Jump as well"), Choose(*New, Jump, EKeys::O));
+	TestEqual(TEXT("every line is understood"), ReadChanges(*New, Text), 0);
+	TestEqual(TEXT("the same text comes out"), WriteChanges(*New), Text);
+	TestTrue(TEXT("the new key of Jump"), Keys(New, Jump).Contains(EKeys::P) && !Keys(New, Jump).Contains(EKeys::O) && !Keys(New, Jump).Contains(EKeys::SpaceBar));
+	TestTrue(TEXT("Reload has its second key only"), Keys(New, Reload).Contains(EKeys::K) && !Keys(New, Reload).Contains(EKeys::R));
+
+	// Settings that have not met the actions yet, as in the main menu.
+	UEnhancedInputUserSettings* Menu = NewObject<UEnhancedInputUserSettings>();
+	Menu->Initialize(NewObject<ULocalPlayer>(GEngine));
+	TestEqual(TEXT("in the main menu too"), ReadChanges(*Menu, Text), 0);
+	TestEqual(TEXT("with the same result"), WriteChanges(*Menu), Text);
+
+	// Damaged or forged text: what is not known is counted and left out.
+	const FString Forged = Header + TEXT("\nNoSuchAction\t0\tP\nJump\t0\tNoSuchKey\nJump\t7\tP\nJump\t-1\tP\nJump\t0\nJump\t0\tP\tP\n\t0\tP\nNone\t0\tP\nReload\t0\tL\nJump\t0\t")
+		+ FString::ChrN(5000, TEXT('x'));
+	TestEqual(TEXT("nine lines are ignored"), ReadChanges(*New, Forged), 9);
+	TestEqual(TEXT("the good one is taken"), WriteChanges(*New), Header + TEXT("\nReload\t0\tL"));
+	TestTrue(TEXT("Jump has its own key back"), Keys(New, Jump).Contains(EKeys::SpaceBar));
+	const FString TooLong = Header + FString::ChrN(5000, TEXT('+')).Replace(TEXT("+"), TEXT("\nJump\t0\tP"));
+	for (const FString& Bad : { FString(), FString(TEXT("RIXE-TOUCHES 2\nJump\t0\tP")), FString(TEXT("Jump\t0\tP")), TooLong })
+	{
+		TestEqual(TEXT("not a list of keys"), ReadChanges(*New, Bad), static_cast<int32>(INDEX_NONE));
+	}
+	TestEqual(TEXT("nothing was changed by those"), WriteChanges(*New), Header + TEXT("\nReload\t0\tL"));
+
+	TestEqual(TEXT("the header alone is read"), ReadChanges(*New, Header), 0);
+	TestEqual(TEXT("and gives every default key back"), WriteChanges(*New), Header);
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeKeyConflictsTest, "RIXE.KeyBindings.Conflicts",
