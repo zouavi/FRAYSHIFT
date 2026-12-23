@@ -2,7 +2,9 @@
 import contextlib
 import io
 import unittest
+from unittest import mock
 
+import match_rules_test
 from match_rules_test import (ENOUGH_KILLS, assists_match, check_careers, check_spawns, distinctions_agree, last_board,
                               last_weapon_win, live_rename, same_team_verdict, settled_places, shorter, slow_network,
                               trap_faults)
@@ -278,6 +280,20 @@ class SlowNetworkTest(unittest.TestCase):
     def test_preset_that_was_not_in_force(self):
         self.assertFalse(self.judge(self.log(12.0, 14.0, 310.5), "bad"))
         self.assertFalse(self.judge("", "average"))
+
+
+class ArgumentsTest(unittest.TestCase):
+    def refused(self, *arguments):
+        said = io.StringIO()
+        with mock.patch("sys.argv", ["match_rules_test.py", "--build", "none", *arguments]), contextlib.redirect_stderr(said):
+            with self.assertRaises(SystemExit) as stop:
+                match_rules_test.main()
+        self.assertEqual(stop.exception.code, 2)
+        return said.getvalue()
+
+    def test_kills_need_more_than_the_default_two_seconds(self):
+        self.assertIn("--time-limit 600", self.refused("--case", "gungame", "--aim"))
+        self.assertIn("--time-limit 600", self.refused("--case", "gungame", "--aim", "--require-win"))
 
 
 if __name__ == "__main__":
