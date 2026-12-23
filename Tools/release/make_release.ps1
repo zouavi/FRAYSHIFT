@@ -1,12 +1,20 @@
 # Builds the downloadable Windows test build from a checkout that is exactly origin/main:
-# package (Development), refuse private config or secrets in the paks, zip with the
-# player notice and licences, start the extracted game once, run the packaged
-# listen/restart test, write the SHA-256. It does not publish anything.
-# Usage: powershell -ExecutionPolicy Bypass -File Tools\release\make_release.ps1
-param([string]$Engine = "D:\UE_5.8", [string]$OutRoot = "D:\RIXE_Builds", [int]$LockTimeoutMin = 180)
+# package, refuse private config or secrets in the paks, zip with the player notice and
+# licences, start the extracted game, run the packaged listen/restart test, write the
+# SHA-256. It does not publish anything.
+# -Config Shipping makes a private Shipping candidate: Shipping has no log, no console and
+# no map on the command line, so only "starts and stays up" is checked here; the host and
+# client match must then be played by hand.
+# -Repo packages another checkout than the one this script is in.
+# Usage: powershell -ExecutionPolicy Bypass -File Tools\release\make_release.ps1 [-Config Shipping]
+param([string]$Engine = "D:\UE_5.8", [string]$OutRoot = "D:\RIXE_Builds", [int]$LockTimeoutMin = 180,
+    [ValidateSet("Development", "Shipping")][string]$Config = "Development", [string]$Repo = "")
 
 $ErrorActionPreference = "Stop"
-$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$repo = if ($Repo) { (Resolve-Path $Repo).Path } else { Split-Path (Split-Path $PSScriptRoot -Parent) -Parent }
+$shipping = $Config -eq "Shipping"
+$kind = if ($shipping) { "shipping" } else { "test" }
+$exe = if ($shipping) { "fps\Binaries\Win64\fps-Win64-Shipping.exe" } else { "fps\Binaries\Win64\fps.exe" }
 $project = Join-Path $repo "fps.uproject"
 . (Join-Path $repo "Tools\ue_lock.ps1")
 
@@ -15,10 +23,11 @@ function Fail([string]$message) { Write-Output "FAIL: $message"; exit 1 }
 if (git -C $repo status --porcelain -- Source Content Config Plugins fps.uproject) { Fail "uncommitted game changes" }
 if ((git -C $repo rev-parse HEAD) -ne (git -C $repo rev-parse origin/main)) { Fail "HEAD is not origin/main" }
 $sha = (git -C $repo rev-parse --short=7 HEAD).Trim()
-$work = Join-Path $OutRoot "pub-$sha"
+$name = if ($shipping) { "ship-$sha" } else { "pub-$sha" }
+$work = Join-Path $OutRoot $name
 $stage = Join-Path $work "Windows"
-$buildLog = Join-Path $OutRoot "build-pub-$sha.log"
-$zip = Join-Path $work "FRAYSHIFT-test-$sha-win64.zip"
+$buildLog = Join-Path $OutRoot "build-$name.log"
+$zip = Join-Path $work "FRAYSHIFT-$kind-$sha-win64.zip"
 if (Test-Path $work) { Fail "$work already exists" }
 New-Item -ItemType Directory -Force $work | Out-Null
 
@@ -30,7 +39,7 @@ if (-not (Enter-UeLock $lock (Get-Date).AddMinutes($LockTimeoutMin))) { Fail "Un
 try {
     # 1. Package
     $ErrorActionPreference = "Continue"
-    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -archive "-archivedirectory=$work" -unattended -nop4 *> $buildLog
+    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 "-clientconfig=$Config" -build -cook -stage -pak -archive "-archivedirectory=$work" -unattended -nop4 *> $buildLog
     $exit = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     if ($exit -ne 0 -or -not (Select-String -Path $buildLog -Pattern "BUILD SUCCESSFUL" -Quiet)) { Fail "packaging failed (exit $exit), see $buildLog" }
@@ -56,7 +65,9 @@ finally { Exit-UeLock $lock }
 $pack = Join-Path $work "zip-content"
 robocopy $stage $pack /E /NFL /NDL /NJH /NJS /NP /XF *.pdb Manifest_*.txt /XD Saved | Out-Null
 if ($LASTEXITCODE -ge 8) { Fail "copy failed" }
-Copy-Item (Join-Path $repo "Tools\release\PLAYER_NOTICE.txt") (Join-Path $pack "README_FIRST.txt")
+$notice = Get-Content (Join-Path $repo "Tools\release\PLAYER_NOTICE.txt") -Raw
+if ($notice -notmatch "Development configuration") { Fail "the player notice no longer names its configuration" }
+Set-Content (Join-Path $pack "README_FIRST.txt") $notice.Replace("Development configuration", "$Config configuration") -NoNewline -Encoding ascii
 New-Item -ItemType Directory -Force (Join-Path $pack "licences") | Out-Null
 foreach ($file in "LICENSE", "LICENSE-ARTWORK.md", "THIRD_PARTY_NOTICES.md") { Copy-Item (Join-Path $repo $file) (Join-Path $pack "licences") }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -64,21 +75,35 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 Set-Content "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
 
+if (-not (Test-Path (Join-Path $pack $exe))) { Fail "$exe is not in the package" }
+
 # 4. The extracted game starts and stays up, on the default map and on the second one
 $clean = Join-Path $work "clean-start"
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $clean)
-foreach ($run in @(@("default", $null), @("depot", "/Game/Rixe/Maps/Lvl_RixeDepot"))) {
+$runs = @(, @("default", $null))
+if (-not $shipping) { $runs += , @("depot", "/Game/Rixe/Maps/Lvl_RixeDepot") }
+foreach ($run in $runs) {
     $gameLog = Join-Path $work ("clean-start-" + $run[0] + ".log")
     $arguments = @($run[1], "-windowed", "-ResX=1280", "-ResY=720", "-abslog=`"$gameLog`"") | Where-Object { $_ }
-    $game = Start-Process (Join-Path $clean "fps\Binaries\Win64\fps.exe") -PassThru -ArgumentList $arguments
+    # Shipping saves in the Windows profile of the user: keep the real one out of this test.
+    if ($shipping) { $arguments += "-UserDir=`"$work\clean-start-profile`"" }
+    $game = Start-Process (Join-Path $clean $exe) -PassThru -ArgumentList $arguments
     Start-Sleep -Seconds 75
     $alive = -not $game.HasExited
     if ($alive) { Stop-Process -Id $game.Id -Force; Start-Sleep -Seconds 5 }
-    $errors = @(Select-String -Path $gameLog -Pattern "Fatal error|Accessed None|Blueprint Runtime Error|Failed to load map|Failed to load package|Can't find file")
+    $errors = @(if (-not $shipping) { Select-String -Path $gameLog -Pattern "Fatal error|Accessed None|Blueprint Runtime Error|Failed to load map|Failed to load package|Can't find file" })
     if (-not $alive -or $errors.Count -gt 0) { Fail "clean start ($($run[0])): alive=$alive, $($errors.Count) errors, see $gameLog" }
 }
 
 # 5. Host, client and two match restarts on the packaged game (one PC, loopback)
+if ($shipping) {
+    Write-Output "Private Shipping candidate for code $sha (one PC):"
+    Write-Output "- zip: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB)) MB)"
+    Write-Output "- SHA-256: $hash"
+    Write-Output "- package, private-file check and clean start on the default map: passed"
+    Write-Output "- NOT RUN: log check, second map, host/client match and restart (play them by hand)"
+    exit 0
+}
 $ErrorActionPreference = "Continue"
 $python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
 foreach ($map in "arena", "depot") {
