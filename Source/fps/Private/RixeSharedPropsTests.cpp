@@ -59,9 +59,10 @@ bool FRixeSharedPropsHoldTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("the crate is still"), Crate->GetStaticMeshComponent()->IsSimulatingPhysics());
 	TestTrue(TEXT("the crate still stops characters"), Crate->GetStaticMeshComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block);
 	TestTrue(TEXT("with nothing under it, the crate has not moved"), Crate->GetActorLocation().Equals(FVector(0, 0, 1000)));
-	TestTrue(TEXT("the crates above the floor are on it"), Left->GetActorLocation().Equals(FVector(-5060, 0, 2050), 0.3) && Right->GetActorLocation().Equals(FVector(-4945, 0, 2050), 0.3));
-	TestTrue(TEXT("the one they carry came down with them"), Top->GetActorLocation().Equals(FVector(-5000, 0, 2150), 0.5));
-	TestTrue(TEXT("the one on the floor stays there"), Down->GetActorLocation().Equals(FVector(-4700, 0, 2050), 0.3));
+	TestEqual(TEXT("the crate above the floor on the left is on it"), Left->GetActorLocation(), FVector(-5060, 0, 2050), 0.3f);
+	TestEqual(TEXT("the one on the right too"), Right->GetActorLocation(), FVector(-4945, 0, 2050), 0.3f);
+	TestEqual(TEXT("the one they carry came down with them"), Top->GetActorLocation(), FVector(-5000, 0, 2150), 0.5f);
+	TestEqual(TEXT("the one on the floor stays there"), Down->GetActorLocation(), FVector(-4700, 0, 2050), 0.3f);
 	TestTrue(TEXT("the debris is left to physics"), Debris->GetStaticMeshComponent()->BodyInstance.bSimulatePhysics);
 	TestTrue(TEXT("the shared prop too"), Shared->GetStaticMeshComponent()->BodyInstance.bSimulatePhysics);
 	TestEqual(TEXT("nothing left to hold"), URixeSharedProps::HoldLooseProps(*World), 0);
