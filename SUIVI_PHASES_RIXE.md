@@ -3815,3 +3815,22 @@ The colours chosen by the player (section 163) were only seen in the editor. A p
 - `Source/fps/Public/RixePrivateCodeSubsystem.h` only gains the forward declaration of `SWidget`, without which a file that includes this header first does not compile. Nothing changes in the game.
 - The test is now one of the tests of `Tools/packaged_suite.py`. Portable tool tests: 185 pass in 23 files.
 - **Not verified:** the colours as a person sees them, the gamepad in the settings, the colours painted on the maps, two machines.
+
+## 215. Phase 3 — The connection messages show on the start page (spec 12, 22 December 2026)
+
+Correction of section 73. A player refused because the match is full came back to the start page without a word. The same went for "the host has left" and for the attempts to come back after a lost connection. Two causes: the start page pauses the offline map, where a game timer stands still, so the message was never delivered; and the chat box that shows it is behind that page.
+
+**Change (C++):**
+- `URixePrivateCodeSubsystem` delivers the waiting message from the core ticker, which runs while the map is paused.
+- While the start page is open, the message is a line above it; in a match it stays in the chat box.
+- A message that comes in the very frame of the loss is no longer thrown away with the old match: it waits four seconds before it may be judged out of date.
+- The line goes away when the player joins another match, hosts one, gives up coming back or changes map.
+- The messages have their accents and address the player like the rest of the game.
+- `Tools/net_capacity_test.py` requires the line to be really shown to the refused player, not only received.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `e3c8d15`, a local test build that holds this change with sections 216 and 217: Development Editor and Win64 game builds, 104 of 104 automation tests (the message line comes first on the start page, is hidden without a message and keeps the order of the page), `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `Tools/net_capacity_test.py` on the package of the same code, passed twice: with two places, the third player is refused and the line is on that player's start page; with the usual capacity three clients get in.
+- `Tools/packaged_suite.py` on the same package: 20 of 22 tests passed the first time, among them the rejoin, lobby, late join, private match and quit tests. `restart` and `colours` failed one run of three each, for causes outside this change: a bot stuck on a training target of the Arena, and a still player who had no hurt enemy in sight. Each is corrected apart.
+- `Tools/net_gate_test.py --editor` on `e047321` (first version of this change), passed.
+- **Not verified:** the line as a person sees it, a host that disappears without a word on two machines, the gamepad.
