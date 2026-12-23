@@ -4062,3 +4062,70 @@ Adding the installer changes what is distributed and its notices, so it was not 
 - The program contains 16 source paths of the build folder (`D:\...\Source\fps\Private\*.cpp`), without user
   name, address or key.
 - Publication (notes, SHA-256, upload) needs the owner's explicit yes: **not done**.
+
+## 222. Phase 2 — Where the game thread spends its time at 10 v 10 (issue 251, 23 December 2026)
+
+Section 219 met the targets with 5 v 5 on Arena, not with 10 v 10. This section measures what is left and which saving
+is still possible. **No game code or asset changed.** Phase 2 stays **Non vérifiée**.
+
+**Measurement** — Unreal 5.8, Windows 10, one PC (Core i5-4670K, GTX 1070, 16 GB), packaged Development test builds,
+Balanced preset, 1920x1080, 10 v 10 bots, 60 s after a warm-up of 20 s, `perf_baseline.py --game-thread`. The code is
+`7b39d63d` (section 219).
+
+Where the time goes, Arena 10 v 10, one Unreal Insights trace of 1,223 frames, average per frame:
+
+| Game-thread work | ms | Note |
+|---|---:|---|
+| Moving the bullet-collision bodies to follow the animation (`UpdateKinematicBonesToAnim`) | 2.46 | 64.8 calls per frame, own time only |
+| Waiting for the worker threads (`WaitForTasks`) | 2.65 | mostly for animation and physics |
+| End of the physics step, waits included | 3.61 | overlaps the line above |
+| Character body meshes | 2.94 | contains part of the first line |
+| First-person arm meshes | 2.08 | contains part of the first line |
+| Character movement | 2.07 | |
+| Blueprint code | 1.25 | |
+| Bot controllers | about 1.0 | |
+| Interface (Slate) | 0.79 | |
+
+The lines overlap and do not add up. On the worker threads the physics step takes 3.97 ms, again mainly to move the
+collision bodies that follow the animation. These bodies are the largest single piece of work (section 170): every character carries one set
+on its body, and another one, of 22 bodies, on its first-person arms, which nobody else sees.
+
+**Test of the arms' bodies.** A measurement-only command (commit `9dc6d88`, never merged) switches the collision of
+the first-person arms off. Frame, game-thread and GPU times in ms:
+
+| Capture | Frame avg / p95 | 1 % low | Frames > 50 ms | Game thread avg / p95 | GPU avg |
+|---|---|---:|---:|---|---:|
+| Target | — / 16.7 | 45 | 1 per minute | 8 / 10 | 14 |
+| Arena, as it is | 13.97 / 19.68 | 34.5 | 0 | 12.71 / 18.21 | 11.72 |
+| Arena, arms off, run 1 | 12.80 / 16.65 | 33.4 | 1 (233 ms) | 9.96 / 15.12 | 11.68 |
+| Arena, arms off, run 2 | 13.88 / 19.80 | 33.0 | 0 | 10.90 / 17.03 | 11.88 |
+| Depot, as it is | 12.28 / 15.32 | 50.3 | 0 | 12.17 / 15.42 | 5.88 |
+| Depot, arms off | 11.18 / 14.75 | 53.9 | 0 | 9.95 / 14.73 | 6.04 |
+
+- The average of the game thread falls by about 2 ms (1.8 to 2.8 ms). The 95th percentile falls by 0.7 to 3.1 ms and stays
+  far above 10 ms.
+- A second Arena capture "as it is" is **invalid**: the game stopped right after the capture, the tool refused the file
+  and it is not counted.
+
+**Test of one update per frame instead of two** (`bDeferKinematicBoneUpdate`, one Arena capture each): game thread
+13.07 / 17.15 ms without it and 12.10 / 16.92 ms with it. The limbs that stop bullets can then be one frame late compared
+with the picture. Draft [#333](https://github.com/zouavi/FRAYSHIFT/pull/333) holds the same idea with 18 captures: it
+gains more there and does not reach the target either.
+
+**Not a cause:** dead bots. The CSV actor counts include destroyed actors until the next garbage collection (section 54);
+the number of characters that really tick stays at 20 or less, and the number of ticking bot controllers at 19 or less.
+
+**Conclusion.** None of the savings measured here reaches 8 ms on average with 20 characters on this PC, even the one
+that changes the rules of combat. What remains is a choice for the owner:
+
+1. keep the 10 v 10 target and accept a change that touches combat: arms without bullet collision (section 170 left this
+   to the owner: a bullet that crosses only the invisible arms would no longer hit), or limb bodies one frame late (#333);
+2. keep combat as it is and give 10 v 10 its own target, 5 v 5 keeping the present one.
+
+**Limits and not verified**
+
+- One PC, bots only, one or two captures per case. The differences between two runs of the same case reach 1 ms on the
+  average and 2 ms on the 95th percentile: small gains cannot be told apart.
+- The two tests were not combined. Their gains concern the same bodies and would not simply add up.
+- The effect of either change on hits was not tested: no such change is proposed for merging here.
+- Depot 5 v 5 still exceeds the 95th-percentile target of the game thread (section 219).
