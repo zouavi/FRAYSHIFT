@@ -215,6 +215,7 @@ class JudgeTest(unittest.TestCase):
 
 class ReadAgainTest(unittest.TestCase):
     NETWORK = "LogRixeNet: NetStats role=client conn=1 rtt_ms={} jitter_ms=1 in_loss_pct=0 out_loss_pct=0 in_lost=0 out_lost=0 in_pkts=99 out_pkts=99\n"
+    PUT_BACK = "LogNetPlayerMovement: Warning: *** Client: Error for BP_ShooterCharacter_C_1 at 1.0 is 90.0\n"
 
     def read(self, change=lambda folder: None) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as name:
@@ -253,9 +254,17 @@ class ReadAgainTest(unittest.TestCase):
         self.assertIn("Quetzal lost the connection", shown)
 
     def test_corrected_places_are_counted_only_when_the_game_wrote_them(self):
-        put_back = "LogNetPlayerMovement: Warning: *** Client: Error for BP_ShooterCharacter_C_1 at 1.0 is 90.0\n"
-        self.assertIn("not recorded", conv.corrections(put_back))
-        self.assertIn("2 times", conv.corrections(f"Command Line: -ExecCmds={conv.SHOW_CORRECTIONS}\n" + 2 * put_back))
+        self.assertIsNone(conv.corrections(self.PUT_BACK))
+        self.assertEqual(2, conv.corrections(f"Command Line: -ExecCmds={conv.SHOW_CORRECTIONS}\n" + 2 * self.PUT_BACK))
+
+    def test_player_with_a_perfect_network_put_back_too_often(self):
+        def often(name: str, times: int) -> tuple[int, str]:
+            return self.read(self.append(f"{name}.log", f"-ExecCmds={conv.SHOW_CORRECTIONS}\n" + times * self.PUT_BACK))
+        code, shown = often("Quetzal", conv.MAX_CORRECTIONS + 1)
+        self.assertEqual(1, code, shown)
+        self.assertIn("Quetzal: put back at another place", shown)
+        self.assertEqual(0, often("Quetzal", conv.MAX_CORRECTIONS)[0])
+        self.assertEqual(0, often("Axolotl", conv.MAX_CORRECTIONS + 1)[0])      # the bad network explains it
 
 
 if __name__ == "__main__":

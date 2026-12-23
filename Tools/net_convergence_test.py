@@ -13,6 +13,7 @@ line of a player, in each match:
   * team and weapon must be the ones of the host, and the health of the characters of the players too. The health of the
     bots stays on the host: the players' games always show it full, and it is not judged;
   * doors must be open or closed as on the host, and at the end of their movement;
+  * the host must rarely put a player with a perfect network back at another place;
   * once a player is in a match, their game must have characters until its end, and never lose the connection.
 Each difference that lasts less than GRACE seconds is a delay and is only measured.
 
@@ -50,6 +51,8 @@ PLAYERS = {"Axolotl": "bad", "Quetzal": "none"}     # name: network profile
 WHERE = re.compile(r"Where: clock=([\d.]+) time=([\d.]+) (.*)")
 SHOW_CORRECTIONS = "p.NetShowCorrections 1"
 CORRECTION = re.compile(r"\*\*\* Client: Error for ")    # the host put this player back at another place
+MAX_CORRECTIONS = 100   # in a run, for a player with a perfect network: 21 and 27 measured, 229 and 264 when the
+                        # bullets of a player stood in their own way
 GRACE = 1.5             # seconds: a difference that lasts longer is not a delay
 BODY = 84.0             # cm: width of a character
 AT_REST = 5.0           # cm: a character that moved less than this on the host during GRACE is at rest
@@ -286,11 +289,9 @@ def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] 
     return problems, unsure
 
 
-def corrections(log: str) -> str:
-    """How often the host put the player of this log back. Only a game started with SHOW_CORRECTIONS writes it."""
-    if SHOW_CORRECTIONS not in log:
-        return "places corrected by the host: not recorded"
-    return f"put back at another place by the host {len(CORRECTION.findall(log))} times"
+def corrections(log: str) -> int | None:
+    """How often the host put the player of this log back. None: not recorded, the game ran without SHOW_CORRECTIONS."""
+    return len(CORRECTION.findall(log)) if SHOW_CORRECTIONS in log else None
 
 
 def play(exe: Path, logs: Path, map_name: str, timeout: int) -> None:
@@ -365,7 +366,12 @@ def main() -> int:
     problems += [f"{n} lost the connection: {ln}" for n in PLAYERS for ln in lines(logs / f"{n}.log", LOST)[:2]]
     for name, profile in PLAYERS.items():
         network = networks[name]
-        print(f"{name}, network {profile}: {network}, {corrections(text(logs / f'{name}.log'))}")
+        put_back = corrections(text(logs / f"{name}.log"))
+        print(f"{name}, network {profile}: {network}, put back at another place by the host: "
+              + ("not recorded" if put_back is None else f"{put_back} times"))
+        if profile == "none" and put_back is not None and put_back > MAX_CORRECTIONS:
+            problems.append(f"{name}: put back at another place by the host {put_back} times, "
+                            f"at most {MAX_CORRECTIONS} expected on a perfect network")
         if profile == "bad" and (not network or network["rtt_med"] < 200):
             unsure.append(f"{name} did not have the bad network")
     for problem in problems:
