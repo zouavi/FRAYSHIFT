@@ -123,10 +123,9 @@ namespace RixeMenuButtons
 		}
 	}
 
-	/** A vertical box cannot insert into a live menu: takes off what follows Above, adds Child, puts the rest back. */
-	static void InsertUnder(UVerticalBox* Box, const UWidget& Above, UWidget* Child)
+	/** A vertical box cannot insert into a live menu: takes off what follows At, adds Child, puts the rest back. */
+	static void InsertAt(UVerticalBox* Box, int32 At, UWidget* Child, const UVerticalBoxSlot* LikeSlot)
 	{
-		const int32 At = Box->GetChildIndex(&Above) + 1;
 		TArray<TPair<UWidget*, const UVerticalBoxSlot*>> Below;
 		while (At < Box->GetChildrenCount())
 		{
@@ -134,11 +133,30 @@ namespace RixeMenuButtons
 			Below.Emplace(Next, Cast<UVerticalBoxSlot>(Next->Slot));
 			Box->RemoveChildAt(At);
 		}
-		Append(Box, Child, Cast<UVerticalBoxSlot>(Above.Slot));
+		Append(Box, Child, LikeSlot);
 		for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
 		{
 			Append(Box, Entry.Key, Entry.Value);
 		}
+	}
+
+	static void InsertUnder(UVerticalBox* Box, const UWidget& Above, UWidget* Child)
+	{
+		InsertAt(Box, Box->GetChildIndex(&Above) + 1, Child, Cast<UVerticalBoxSlot>(Above.Slot));
+	}
+
+	/** One framed line of text, as wide as its page. */
+	static UTextBlock* MakeStrip(UWidgetTree& Tree, const TCHAR* Name)
+	{
+		auto* Text = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+		Text->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
+		Text->SetColorAndOpacity(RixePresentation::Signal);
+		Text->SetAutoWrapText(true);
+		auto* Strip = Tree.ConstructWidget<UBorder>();
+		Strip->SetBrush(FSlateRoundedBoxBrush(RixePresentation::Ink,3.f,RixePresentation::Edge,1.f));
+		Strip->SetPadding(FMargin(12,7));
+		Strip->SetContent(Text);
+		return Text;
 	}
 
 	static UTextBlock* MakeText(UWidgetTree& Tree, const FText& Text, const UTextBlock& Like)
@@ -176,13 +194,13 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		// The Blueprint game instance has read its settings by now: its Init event runs before the subsystems start.
 		RixeFieldOfView::ApplyAtStart(*GetGameInstance(), UGameplayStatics::DoesSaveGameExist(TEXT("RixeReglages"), 0));
-		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this, LastWorld = TWeakObjectPtr<UWorld>(), bPausedHome = false](float) mutable
+		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this, bPausedHome = false](float) mutable
 		{
 			// Open once per home world, including a return from a hosted match.
 			UWorld* World = GetGameInstance()->GetWorld();
-			if (World && World != LastWorld.Get() && World->HasBegunPlay())
+			if (World && World != SeenWorld.Get() && World->HasBegunPlay())
 			{
-				LastWorld = World;
+				SeenWorld = World;
 				bPausedHome = false;
 				if (URixeRejoinSubsystem::ModeOf(World) == NM_Standalone && World->URL.HasOption(TEXT("RixeHome")))
 				{
@@ -192,7 +210,7 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 						bPausedHome = UGameplayStatics::SetGamePaused(World, true);
 				}
 			}
-			if (bPausedHome && World && World == LastWorld.Get() &&
+			if (bPausedHome && World && World == SeenWorld.Get() &&
 				(!LobbyMenu.IsValid() || !LobbyMenu->IsInViewport() || !LobbyMenu->IsVisible()))
 			{
 				UGameplayStatics::SetGamePaused(World, false);
@@ -427,14 +445,8 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		CastChecked<UTextBlock>(Private->GetContent())->SetText(LOCTEXT("JoinLobby", "Rejoindre par code"));
 	}
 	// The Blueprint retains its direct-address join for non-private servers.
-	auto* Summary = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LobbySummary"));
-	Summary->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
-	Summary->SetColorAndOpacity(RixePresentation::Signal);
-	Summary->SetAutoWrapText(true);
-	auto* Strip = Tree.ConstructWidget<UBorder>();
-	Strip->SetBrush(FSlateRoundedBoxBrush(RixePresentation::Ink,3.f,RixePresentation::Edge,1.f));
-	Strip->SetPadding(FMargin(12,7));
-	Strip->SetContent(Summary);
+	UTextBlock* Summary = RixeMenuButtons::MakeStrip(Tree, TEXT("LobbySummary"));
+	UWidget* Strip = Summary->GetParent();
 	Page->AddChildToVerticalBox(Strip)->SetPadding(FMargin(0,12,0,0));
 	LobbyMenu = Menu;
 	if (bHome || bInLobby)
@@ -619,10 +631,11 @@ void URixeMenuButtonsSubsystem::AddHomeNavigation()
 	UWidgetTree& Tree = *Menu->WidgetTree;
 	auto* Bar = Cast<UHorizontalBox>(Tree.FindWidget(TEXT("TabBar")));
 	auto* Pages = Cast<UWidgetSwitcher>(Tree.FindWidget(TEXT("Pages")));
+	auto* Page = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PagePlay")));
 	auto* Play = Cast<UButton>(Tree.FindWidget(TEXT("TabPlay")));
 	auto* Arsenal = Cast<UButton>(Tree.FindWidget(TEXT("TabArsenal")));
 	auto* Label = Arsenal ? Cast<UTextBlock>(Arsenal->GetContent()) : nullptr;
-	if (!Bar || !Pages || !Play || !Label || Tree.FindWidget(TEXT("TabSettings"))) return;
+	if (!Bar || !Pages || !Page || !Play || !Label || Tree.FindWidget(TEXT("TabSettings"))) return;
 
 	if (auto* Hint = Cast<UTextBlock>(Tree.FindWidget(TEXT("Hint"))))
 		Hint->SetText(LOCTEXT("HomeHint", "ACCUEIL"));
@@ -642,7 +655,29 @@ void URixeMenuButtonsSubsystem::AddHomeNavigation()
 	Settings->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ShowSettings);
 	Profile->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ShowProfile);
 	Stats->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::ShowStatistics);
+	// Made now, empty and hidden: adding it with the first message would rebuild a page the player is using.
+	UWidget* Notice = RixeMenuButtons::MakeStrip(Tree, TEXT("HomeNotice"))->GetParent();
+	Notice->SetVisibility(ESlateVisibility::Collapsed);
+	RixeMenuButtons::InsertAt(Page, 0, Notice, nullptr);
+	Cast<UVerticalBoxSlot>(Notice->Slot)->SetPadding(FMargin(0,0,0,12));
 	ShowHomeTabs();
+}
+
+bool URixeMenuButtonsSubsystem::ShowHomeNotice(const FString& Text)
+{
+	const UUserWidget* Menu = LobbyMenu.Get();
+	auto* Notice = Menu ? Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("HomeNotice"))) : nullptr;
+	if (!Notice) return false;
+	Notice->SetText(FText::FromString(Text));
+	Notice->GetParent()->SetVisibility(Text.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	return true;
+}
+
+bool URixeMenuButtonsSubsystem::IsHomeComing() const
+{
+	const UWorld* World = GetGameInstance()->GetWorld();
+	return World && World != SeenWorld.Get() && URixeRejoinSubsystem::ModeOf(World) == NM_Standalone &&
+		World->URL.HasOption(TEXT("RixeHome"));
 }
 
 void URixeMenuButtonsSubsystem::ShowSettings()

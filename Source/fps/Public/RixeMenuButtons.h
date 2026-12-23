@@ -41,6 +41,12 @@ public:
 
 	void OpenLobbyTab(FName Tab);
 	bool IsMenuVisible() const;
+
+	/** Shows a line above the start page, which covers the chat box; empty: hides it. False when the menu is not that page. */
+	bool ShowHomeNotice(const FString& Text);
+
+	/** True while the start page of the current map has still to open. */
+	bool IsHomeComing() const;
 	UFUNCTION()
 	void LeaveMatch();
 
@@ -141,6 +147,8 @@ private:
 	void CycleModel(int32 Group);
 	void UpdateLobby();
 	TWeakObjectPtr<UUserWidget> LobbyMenu;
+	/** The last map that began play: its start page, if it has one, has been opened. */
+	TWeakObjectPtr<UWorld> SeenWorld;
 	TWeakObjectPtr<class UTextBlock> LobbySummary;
 	int32 LobbyTicks = 0;
 	void RefreshModels();
