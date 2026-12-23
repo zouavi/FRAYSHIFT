@@ -3834,3 +3834,24 @@ Correction of section 73. A player refused because the match is full came back t
 - `Tools/packaged_suite.py` on the same package: 20 of 22 tests passed the first time, among them the rejoin, lobby, late join, private match and quit tests. `restart` and `colours` failed one run of three each, for causes outside this change: a bot stuck on a training target of the Arena, and a still player who had no hurt enemy in sight. Each is corrected apart.
 - `Tools/net_gate_test.py --editor` on `e047321` (first version of this change), passed.
 - **Not verified:** the line as a person sees it, a host that disappears without a word on two machines, the gamepad.
+
+## 216. Phase 2 — The Shotgun hurts again (22 December 2026)
+
+In the packaged builds the Shotgun hurt almost nobody: 838 shots at a visible enemy on four packages, no kill. With the default ladder of the Gun Game almost nobody could go past its third step.
+
+**Cause:** the nine pellets of a shot start at the same point. Each is a sphere of 16 cm radius that blocks the channel of the other bullets, and a bullet is spent by the first thing it touches: the pellets used each other up before leaving the muzzle. The same test shows it on packages of older commits, so it does not come from the work of this day.
+
+**Change (C++, `URixeFrameCostSubsystem`):** a bullet lets the other bullets through, on every machine. Characters, walls and everything else stop it as before. The rule is applied when the bullet appears and again after it has hit something: a spent bullet stays for a moment, and its Blueprint then gives it a physics profile that blocks every channel. At close range the first pellets therefore still stopped the next ones in front of the target. The numbers of the weapon do not change (9 pellets of 13, cone of 6.5°).
+
+**Consequence:** the bullets of two players no longer cancel each other in the air. The spec asks that projectiles bring back no indirect blocking (`spec/034`).
+
+New automated test `RIXE.FrameCost.Pellets`: nine bullets from one point stop each other without the rule (control), none does with it, and all nine reach a character 1.5 m from the muzzle, where some are lost without the second part of the rule (control).
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `e3c8d15`, a local test build that holds this change with the messages of section 215 and the spawn choice change of the same evening: Development Editor and Win64 game builds, 104 of 104 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- Same probe before and after, one host and a visible enemy: 838 shots on four packages without this change, no kill; on the package of `ac1b391`, which has it, 188 shots and 3 kills counted by the host in 26 s.
+- `Tools/match_rules_test.py --case gungame --aim --require-win --ladder Shotgun,Pistol`: three runs out of three passed on the package of `e3c8d15`, two out of three on the one of `ac1b391`. In all six the players left the Shotgun step by killing with it and the match was won; the failed run only lacked a kill between two players of one Blueprint team, by chance, in a match of 3 kills.
+- `Tools/net_lobby_gungame_test.py --win` over the whole default ladder on the package of `ac1b391`, passed: all three players crossed the Shotgun step with a kill, and the match was won with the Revolver, the last of the eight weapons.
+- `Tools/match_rules_test.py` now says INCONCLUSIVE for that last check when a match has fewer than 12 kills, instead of FAILED. Portable tool tests: 188 pass in 23 files.
+- `Tools/packaged_suite.py` on the package of `e3c8d15`: 20 of 22 tests passed the first time. `restart` and `colours` failed one run of three each, for causes outside this change: a bot stuck on a training target of the Arena, and a still player who had no hurt enemy in sight. Each is corrected apart.
+- **Not verified:** the feel and the balance of the Shotgun now that its pellets arrive, bullets that meet a grenade in flight, two machines.

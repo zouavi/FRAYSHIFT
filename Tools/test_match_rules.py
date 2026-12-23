@@ -3,8 +3,8 @@ import contextlib
 import io
 import unittest
 
-from match_rules_test import (assists_match, check_careers, check_spawns, distinctions_agree, last_board, last_weapon_win,
-                              live_rename, settled_places, shorter, trap_faults)
+from match_rules_test import (ENOUGH_KILLS, assists_match, check_careers, check_spawns, distinctions_agree, last_board,
+                              last_weapon_win, live_rename, same_team_verdict, settled_places, shorter, trap_faults)
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -38,6 +38,17 @@ class ShortLadderTest(unittest.TestCase):
         for kept in (["Pistol", "AR"], ["AR", "Bow"], ["AR", "AR"], ["AR"]):
             with self.assertRaises(ValueError):
                 shorter(self.steps, kept)
+
+
+class SameTeamTest(unittest.TestCase):
+    def test_one_such_kill_is_enough(self):
+        self.assertTrue(same_team_verdict(3, 1))
+
+    def test_none_in_a_long_match_is_a_defect(self):
+        self.assertIs(same_team_verdict(ENOUGH_KILLS, 0), False)
+
+    def test_none_in_a_short_match_says_nothing(self):
+        self.assertIsNone(same_team_verdict(ENOUGH_KILLS - 1, 0))
 
 
 class RenameTest(unittest.TestCase):

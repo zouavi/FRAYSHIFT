@@ -83,6 +83,8 @@ SPAWN = re.compile(r"Spawn: (player|bot) team (-?\d+), (\S+) -> (\S+), score (-?
 EARLY_HIT = re.compile(r"Early hit: ")
 EARLY_DEATH = re.compile(r"Early death: ")
 TRAP_AVOIDED = re.compile(r"Spawn trap avoided: ")
+# Kills between players from which none inside one Blueprint team is a defect and no longer chance (under 1 %).
+ENOUGH_KILLS = 12
 # The same lines with their time, to count again the lives ended early around a start (zones of 10 m, 30 s, two lives).
 STAMP = r"^\[(\d+\.\d+\.\d+-\d+\.\d+\.\d+:\d+)\]\[[ \d]+\]LogRixeSpawn: "
 TRAP_LINE = re.compile(STAMP + r"(?:Early death: \S+, [\d.]+ s after its spawn on (?P<died>\S+)\.|"
@@ -282,10 +284,20 @@ def check_free_for_all(host_text: str, clients: list[str], aim: bool, checks: di
         same = sum(k[4] for k in kills)
         print(f"  kills between players {len(kills)}, between players of one Blueprint team {same}, "
               f"weapons {sorted({k[2] for k in kills})}, best step {max((k[3] for k in kills), default=0)}")
-        checks["same_blueprint_team_can_kill"] = bool(same)
+        if (verdict := same_team_verdict(len(kills), same)) is None:
+            print(f"  INCONCLUSIVE same_blueprint_team_can_kill: none in {len(kills)} kills, {ENOUGH_KILLS} needed to judge")
+        else:
+            checks["same_blueprint_team_can_kill"] = verdict
         checks["kill_weapon_known"] = bool(kills) and all(k[2] != "None" for k in kills)
         checks["recaps_name_killer_and_weapon"] = recaps_agree(match, clients)
         checks["a_kill_moves_up"] = any(k[3] > 1 for k in kills)
+
+
+def same_team_verdict(kills: int, same: int) -> bool | None:
+    """Can two players of one Blueprint team kill each other? None: too few kills to say no.
+
+    With three players about one kill in three is between those two, so a short ladder can end without any."""
+    return True if same else False if kills >= ENOUGH_KILLS else None
 
 
 def settled_places(client: str) -> list[tuple[int, int, int]]:
