@@ -10,6 +10,7 @@
 #include "RixeLocalProfileSubsystem.generated.h"
 
 class SRixeFriendsPanel;
+class SWidget;
 class UEnhancedInputUserSettings;
 
 /**
