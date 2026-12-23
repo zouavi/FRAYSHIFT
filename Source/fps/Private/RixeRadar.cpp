@@ -527,7 +527,8 @@ void URixeRadarWidget::PaintRadar(const FGeometry& Geometry, FSlateWindowElement
 	const URixeRadarPrefs& P = *Prefs();
 	const double Range = P.bWide ? RixeRadar::WideRange : RixeRadar::NearRange;
 	const float R = P.Size * 0.5f;
-	const FVector2f Middle(P.bRight ? Geometry.GetLocalSize().X - 24.f - R : 24.f + R, 24.f + R);
+	// On the left the health bar comes first: the radar starts under it.
+	const FVector2f Middle(P.bRight ? Geometry.GetLocalSize().X - 24.f - R : 24.f + R, (P.bRight ? 24.f : 84.f) + R);
 	const auto At = [&Middle, R](const FVector2D& Point) { return Middle + FVector2f(Point) * R; };
 
 	FRadarMesh Mesh(Geometry.GetAccumulatedRenderTransform());
@@ -648,7 +649,7 @@ void URixeRadarWidget::PaintMarkers(const FGeometry& Geometry, FSlateWindowEleme
 		const bool bEdge = RixeRadar::ToScreen(Look.UnrotateVector(Location - Eye), Cot, Screen, 70.0, Place, Angle);
 		const FVector2f At(Place);
 		// Over the aim point the marker lets the view through.
-		const float Cover = (Place - Screen * 0.5).Size() < 90.0 ? 0.45f : 1.f;
+		const float Cover = (Place - Screen * 0.5).Size() < 90.0 ? 0.65f : 1.f;
 		const float Alpha = Cover * RixePings::Opacity(Shown.Ping.Kind, Now - Shown.Start);
 		const FLinearColor Colour = Faded(PingColour(this, Shown.Ping.Kind, Team, P.bContrast), Alpha);
 		DrawPing(Geometry, Out, Layer, Shown.Ping.Kind, At, Size, Colour);
