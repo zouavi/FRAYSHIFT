@@ -1,6 +1,7 @@
 """Portable acceptance tests for the packaged career-XP runner."""
 import contextlib
 import io
+import json
 import re
 import sys
 import tempfile
@@ -11,8 +12,23 @@ from unittest.mock import Mock, patch
 import packaged_kill_xp_test as runner
 
 
+NAME = "RIXE-Statistiques-20261223-120000"
+VALUES = {"matches_played": 1, "wins": 0, "kills": 1, "xp": 110, "level": 1}
+
+
+def write_export(folder, in_csv, in_json):
+    rows = "".join(f"team_deathmatch,{k},{v},unit,available,origin,definition\r\n" for k, v in in_csv.items())
+    # The Gun Game rows have the same field names and must not be read as the team ones.
+    (folder / f"{NAME}.csv").write_bytes(("\ufeffmode,field,value,unit,status,origin,definition\r\n"
+                                          "export,format_version,1,,available,,\r\n" + rows
+                                          + "gun_game,kills,,kills,unavailable,origin,definition\r\n").encode())
+    statistics = [{"mode": "team_deathmatch", "field": k, "value": v} for k, v in in_json.items()]
+    statistics.append({"mode": "gun_game", "field": "kills", "value": None})
+    (folder / f"{NAME}.json").write_text(json.dumps({"statistics": statistics}), encoding="utf-8")
+
+
 class PackagedXPTest(unittest.TestCase):
-    def scenario(self, client_marker):
+    def scenario(self, client_marker, clicked=1, in_csv=VALUES, in_json=VALUES):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             exe = root / "fps/Binaries/Win64/fps.exe"
@@ -28,7 +44,12 @@ class PackagedXPTest(unittest.TestCase):
                 path = Path(re.search(r'-abslog="([^"]+)"', command)[1])
                 host = "127.0.0.1" not in command
                 page = "rixe.test.datapage: Niveau 1 : 110 XP, encore 890 pour le suivant. career kills=1 xp=110 matches=1 wins=0\n"
-                closed = "rixe.test.datapage: closed\n"
+                done = f" Statistiques export\u00e9es : {NAME}.csv et {NAME}.json. Ces fichiers ne sont pas chiffr\u00e9s."
+                closed = (f"rixe.test.datapage: export folder=1 clicked={clicked}\n"
+                          f"rixe.test.datapage: export says:{done if clicked else ''}\n"
+                          "rixe.test.datapage: closed\n")
+                if clicked:
+                    write_export(runner.export_folder(path.parent), in_csv, in_json)
                 if host or client_marker == "after":
                     page += closed
                 elif client_marker == "before":
@@ -65,6 +86,28 @@ class PackagedXPTest(unittest.TestCase):
         code, output = self.scenario("before")
         self.assertEqual(code, 1)
         self.assertIn("data_pages_finished_in_time=False", output)
+
+    def failed_checks(self, **changes):
+        code, output = self.scenario("after", **changes)
+        self.assertEqual(code, 1)
+        return set(re.findall(r"client_(export_\w+)=False", output))
+
+    def test_export_without_a_click_cannot_pass(self):
+        self.assertEqual(self.failed_checks(clicked=0), {
+            "export_clicked", "export_said", "export_same_in_both", "export_values", "export_xp_formula"})
+
+    def test_export_files_must_agree(self):
+        self.assertEqual(self.failed_checks(in_json=VALUES | {"kills": 2}), {"export_same_in_both"})
+
+    def test_export_must_hold_the_career(self):
+        fewer = VALUES | {"kills": 0, "xp": 100}
+        self.assertEqual(self.failed_checks(in_csv=fewer, in_json=fewer), {"export_values"})
+        more = VALUES | {"kills": 3, "xp": 130}
+        self.assertEqual(self.failed_checks(in_csv=more, in_json=more), {"export_values"})
+
+    def test_export_with_a_missing_value_cannot_pass(self):
+        self.assertEqual(self.failed_checks(in_csv=VALUES | {"wins": ""}, in_json=VALUES | {"wins": None}),
+                         {"export_values", "export_xp_formula"})
 
 
 if __name__ == "__main__":
