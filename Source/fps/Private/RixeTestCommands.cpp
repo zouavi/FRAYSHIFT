@@ -1059,6 +1059,7 @@ static void WhereOnce(UWorld* W)
 		return;
 	}
 	TArray<FString> Parts;
+	bool bOwn = false;
 	for (const ACharacter* Pawn : TActorRange<ACharacter>(W))
 	{
 		const FNetworkGUID Id = Ids->GetNetGUID(Pawn);
@@ -1080,7 +1081,15 @@ static void WhereOnce(UWorld* W)
 		if (Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled())
 		{
 			Parts.Add(FString::Printf(TEXT("o%s"), *Id.ToString()));
+			bOwn = true;
 		}
+	}
+	const APlayerController* Player = W->GetFirstPlayerController();
+	if (!bOwn && Player)	// why this player has no character of their own
+	{
+		const APawn* Pawn = Player->GetPawn();
+		Parts.Add(FString::Printf(TEXT("u%s,%s,%d,%d"), *Player->GetStateName().ToString(), Pawn ? *Pawn->GetClass()->GetName() : TEXT("none"),
+			int32(Pawn && Pawn->GetPlayerState()), int32(Pawn && Pawn->GetController() == Player)));
 	}
 	for (const ARixeDoor* Door : TActorRange<ARixeDoor>(W))
 	{

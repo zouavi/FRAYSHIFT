@@ -65,9 +65,19 @@ class SamplesTest(unittest.TestCase):
         self.assertEqual((False, 0.0), read[0].doors["Door"])
         self.assertEqual("1", read[0].own)
 
+    def test_restart_between_two_lines(self):
+        there = {"1": (0, 100, "Rifle", (0, 0, 0))}
+        log = "\n".join([conv.TRAVELLED, line(1, 1, there), conv.TRAVELLED, line(2, 2, there), line(3, 3, {}), conv.TRAVELLED,
+                         line(4, 4, {}), line(5, 5, there), line(6, 6, there)])
+        self.assertEqual([0, 1, 2, 2], [s.match for s in conv.samples(log)])
+
     def test_negative_places_and_no_weapon(self):
         read = conv.samples("Where: clock=1.000 time=2.00 c17,1,-1,none,-12,-3400,88")
         self.assertEqual(conv.Character(1, -1.0, "none", (-12.0, -3400.0, 88.0)), read[0].characters["17"])
+
+    def test_why_no_own_character(self):
+        read = conv.samples("Where: clock=1.000 time=2.00 c17,1,100,none,0,0,88 uSpectating,none,0,0")
+        self.assertEqual(("", "Spectating,none,0,0"), (read[0].own, read[0].alone))
 
     def test_distance_to_a_path(self):
         self.assertAlmostEqual(3.0, conv.off_the_path((50, 3, 0), [(0, 0, 0), (100, 0, 0)]))

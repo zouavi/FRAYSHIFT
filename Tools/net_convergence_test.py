@@ -38,7 +38,7 @@ import sys
 import tempfile
 import time
 from bisect import bisect_left, bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import NamedTuple
 
@@ -54,6 +54,7 @@ PLAYERS = {"Axolotl": "bad", "Quetzal": "none"}     # name: network profile
 LATE = {"Ocelot": "average"}                        # same, for the player who joins a match that is going on
 EVERYONE = {**PLAYERS, **LATE}
 TOOK = re.compile(r"LogRixeWeapon: \S+ took \S+: index")     # the host: a character took a weapon that lay on the map
+TRAVELLED = "----SeamlessTravel finished"         # a game is in the next match
 WHERE = re.compile(r"Where: clock=([\d.]+) time=([\d.]+) (.*)")
 SHOW_CORRECTIONS = "p.NetShowCorrections 1"
 CORRECTION = re.compile(r"\*\*\* Client: Error for ")    # the host put this player back at another place
@@ -85,6 +86,7 @@ class Sample(NamedTuple):
     own: str        # the character of the player of this game
     props: dict[str, tuple[float, float, float]] = {}
     pickups: dict[str, bool] = {}   # weapons that lie on the map: shown (True) or taken
+    alone: str = ""     # why the player has no character of their own: state, body, has a player state, is held by this player
 
 
 class Track:
@@ -103,11 +105,15 @@ class Track:
 
 
 def samples(log: str) -> list[Sample]:
-    """The lines of one game. Between two matches the world is empty for a moment (its time goes on)."""
+    """The lines of one game. Between two matches the world is empty for a moment (its time goes on), which can be shorter than
+    the time between two lines: the end of the travel is looked at too."""
     out: list[Sample] = []
     match, empty = 0, False
-    for m in WHERE.finditer(log):
-        characters, doors, props, pickups, own = {}, {}, {}, {}, ""
+    for m in re.finditer(f"{TRAVELLED}|{WHERE.pattern}", log):
+        if m.group() == TRAVELLED:
+            empty = bool(out)
+            continue
+        characters, doors, props, pickups, own, why = {}, {}, {}, {}, "", ""
         for part in m.group(3).split():
             fields = part[1:].split(",")
             if part[0] == "c":
@@ -115,6 +121,8 @@ def samples(log: str) -> list[Sample]:
                 characters[name] = Character(int(team), float(hp), weapon, tuple(map(float, at)))
             elif part[0] == "o":
                 own = fields[0]
+            elif part[0] == "u":
+                why = part[1:]
             elif part[0] == "p":
                 props[fields[0]] = tuple(map(float, fields[1:]))
             elif part[0] == "k":
@@ -126,7 +134,7 @@ def samples(log: str) -> list[Sample]:
             continue
         match += empty
         empty = False
-        out.append(Sample(float(m.group(1)), match, characters, doors, own, props, pickups))
+        out.append(Sample(float(m.group(1)), match, characters, doors, own, props, pickups, why))
     return out
 
 
@@ -350,6 +358,9 @@ def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] 
             if view.pickups and not view.taken:
                 unsure.append(f"{name}, match {match + 1}: no weapon of the map was taken")
             judged += bool(view.path) and bool(view.own)
+            alone = Counter(s.alone for s in theirs if s.alone)
+            if alone:
+                print(f"    no character of their own in {alone.total()} lines of {len(theirs)}: {dict(alone)}", flush=True)
             if view.walked < WALKED:
                 unsure.append(f"{name}, match {match + 1}: the player only walked {view.walked / 100:.0f} m")
         wanted = 1 if name in late else matches
@@ -390,8 +401,8 @@ def play(exe: Path, logs: Path, map_name: str, timeout: int, *options: str) -> N
                    *filter(None, [PROFILES[profile]]))
 
     def restart(players: dict[str, str], label: str) -> None:
-        before = {n: count(logs / f"{n}.log", "----SeamlessTravel finished") for n in players}
-        step(label, lambda: all(count(logs / f"{n}.log", "----SeamlessTravel finished") > before[n] for n in players))
+        before = {n: count(logs / f"{n}.log", TRAVELLED) for n in players}
+        step(label, lambda: all(count(logs / f"{n}.log", TRAVELLED) > before[n] for n in players))
 
     try:
         launch("host", f"{MAPS[map_name]}?listen", "rixe.test.report 2, rixe.test.fetch 3", f"-port={PORT}", SHORT_MATCH)

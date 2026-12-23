@@ -64,7 +64,9 @@ void URixeSharedPickups::Prepare(AActor& Pickup, const bool bHost)
 	if (bHost)
 	{
 		Pickup.bAlwaysRelevant = true;		// five small actors per map
-		Pickup.SetNetUpdateFrequency(2.f);	// each change is sent at once (ShareState)
+		// Each change is sent at once (ShareState). When that packet is lost, the change goes again at the next update: with two
+		// updates per second, a player saw for more than a second a weapon that was already taken.
+		Pickup.SetNetUpdateFrequency(10.f);
 		Pickup.SetReplicates(true);
 	}
 	else if (UPrimitiveComponent* Sphere = Reach(Pickup))
