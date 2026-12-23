@@ -429,6 +429,7 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 		if (Hit.Source == ERixeHitSource::Player)
 		{
 			Hit.Attacker = AttackerPS ? AttackerPS->GetPlayerName() : FString();
+			Hit.Team = static_cast<int8>(FMath::Clamp(AttackerTeam, -1, 1));
 			Hit.Metres = AttackerPawn ? static_cast<float>(FVector::Dist(AttackerPawn->GetActorLocation(), Victim->GetActorLocation()) / 100.0) : 0.f;
 		}
 		// A hit that took nothing (a teammate's, refused by the rules) is not a hit.

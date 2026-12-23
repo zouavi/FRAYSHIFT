@@ -3,6 +3,8 @@
 
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
+#include "RixePresentation.h"
+#include "RixeTeamColours.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Engine/World.h"
 #include "Fonts/FontMeasure.h"
@@ -181,7 +183,7 @@ void URixeDeathRecapWidget::NativeTick(const FGeometry& MyGeometry, float InDelt
 	Super::NativeTick(MyGeometry, InDeltaTime);
 	const APlayerController* PC = GetOwningPlayer();
 	ARixePlayerState* PS = PC ? PC->GetPlayerState<ARixePlayerState>() : nullptr;
-	if (PS && PC->WasInputKeyJustPressed(EKeys::BackSpace))
+	if (PS && PS->GetDeathRecap() && (PC->WasInputKeyJustPressed(EKeys::BackSpace) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right)))
 	{
 		PS->CloseDeathRecap();
 	}
@@ -205,32 +207,41 @@ int32 URixeDeathRecapWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	{
 		return LayerId;
 	}
-	Lines.Add(TEXT("Retour arrière : fermer"));
+	Lines.Add(TEXT("Retour arrière ou B (manette) : fermer"));
 
 	const TSharedRef<FSlateFontMeasure> Measure = Renderer->GetFontMeasureService();
-	const FSlateFontInfo Title = FCoreStyle::GetDefaultFontStyle("Bold", 15), Other = FCoreStyle::GetDefaultFontStyle("Bold", 11);
+	const FSlateFontInfo Title = FCoreStyle::GetDefaultFontStyle("Bold", 18), Other = FCoreStyle::GetDefaultFontStyle("Bold", 13);
 	float Width = 0.f;
 	for (int32 i = 0; i < Lines.Num(); ++i)
 	{
 		Width = FMath::Max(Width, static_cast<float>(Measure->Measure(Lines[i], i == 0 ? Title : Other).X));
 	}
 	const FVector2f Screen = AllottedGeometry.GetLocalSize();
-	const FVector2f Size(Width + 24.f, 34.f + 20.f * (Lines.Num() - 1));
+	const FVector2f Size(Width + 32.f, 42.f + 23.f * (Lines.Num() - 1));
 	const float Left = (Screen.X - Size.X) * 0.5f;
 	const float Top = FMath::Clamp(Screen.Y * 0.58f, 0.f, FMath::Max(0.f, Screen.Y - Size.Y - 16.f));
 	static const FSlateColorBrush White(FLinearColor::White);
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2f(Left, Top))),
-		&White, ESlateDrawEffect::None, FLinearColor(0.004f, 0.01f, 0.02f, 0.8f));
-	float Y = Top + 4.f;
+		&White, ESlateDrawEffect::None, FLinearColor(0.004f, 0.01f, 0.02f, 0.88f));
+	// The edge has the colour of the last attacker's team; the text says the same without it.
+	FLinearColor Edge = RixePresentation::Signal;
+	if (!GS->bGunGame && Recap->Hits.Num() > 0 && Recap->Hits.Last().Team >= 0)
+	{
+		const int32 Team = Recap->Hits.Last().Team;
+		Edge = RixeColours::InterfaceColour(this, Team, RixeColours::Official(Team));
+	}
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 2, AllottedGeometry.ToPaintGeometry(FVector2f(5.f, Size.Y), FSlateLayoutTransform(FVector2f(Left, Top))),
+		&White, ESlateDrawEffect::None, Edge);
+	float Y = Top + 6.f;
 	for (int32 i = 0; i < Lines.Num(); ++i)
 	{
 		const FSlateFontInfo& Font = i == 0 ? Title : Other;
 		const FVector2f TextSize(Measure->Measure(Lines[i], Font));
-		const FLinearColor Colour = i == 0 ? FLinearColor::White : FLinearColor(0.75f, 0.9f, 1.f, i + 1 == Lines.Num() ? 0.6f : 0.9f);
+		const FLinearColor Colour = i == 0 ? FLinearColor::White : FLinearColor(0.75f, 0.9f, 1.f, i + 1 == Lines.Num() ? 0.75f : 1.f);
 		FSlateDrawElement::MakeText(OutDrawElements, LayerId + 2,
 			AllottedGeometry.ToPaintGeometry(TextSize, FSlateLayoutTransform(FVector2f((Screen.X - TextSize.X) * 0.5f, Y))),
 			Lines[i], Font, ESlateDrawEffect::None, Colour);
-		Y += i == 0 ? 24.f : 20.f;
+		Y += i == 0 ? 30.f : 23.f;
 	}
 	return LayerId + 2;
 }

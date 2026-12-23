@@ -155,7 +155,7 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("before the training title"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("HdrRange"))), Row + 1);
 	TestEqual(TEXT("training buttons precede the lobby"), Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RowRange"))), Row + 2);
 
-	for (const TCHAR* Name : { TEXT("RixeBtnFriends"), TEXT("RixeBtnPrivate"), TEXT("RixeBtnCrosshair"), TEXT("RixeBtnColours") })
+	for (const TCHAR* Name : { TEXT("RixeBtnFriends"), TEXT("RixeBtnPrivate"), TEXT("RixeBtnCrosshair"), TEXT("RixeBtnColours"), TEXT("RixeBtnRadar") })
 	{
 		const UButton* Button = Cast<UButton>(Menu->WidgetTree->FindWidget(Name));
 		TestTrue(FString::Printf(TEXT("%s does something when clicked"), Name), Button && Button->OnClicked.IsBound());
