@@ -3829,7 +3829,7 @@ Correction of section 73. A player refused because the match is full came back t
 - `Tools/net_capacity_test.py` requires the line to be really shown to the refused player, not only received.
 
 **Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
-- `Tools/verify.ps1 -NoUBA` on `e3c8d15`, a local test build that holds this change with sections 216 and 217: Development Editor and Win64 game builds, 104 of 104 automation tests (the message line comes first on the start page, is hidden without a message and keeps the order of the page), `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `Tools/verify.ps1 -NoUBA` on `e3c8d15`, a local test build that holds this change with the Shotgun and spawn choice changes of the same evening: Development Editor and Win64 game builds, 104 of 104 automation tests (the message line comes first on the start page, is hidden without a message and keeps the order of the page), `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
 - `Tools/net_capacity_test.py` on the package of the same code, passed twice: with two places, the third player is refused and the line is on that player's start page; with the usual capacity three clients get in.
 - `Tools/packaged_suite.py` on the same package: 20 of 22 tests passed the first time, among them the rejoin, lobby, late join, private match and quit tests. `restart` and `colours` failed one run of three each, for causes outside this change: a bot stuck on a training target of the Arena, and a still player who had no hurt enemy in sight. Each is corrected apart.
 - `Tools/net_gate_test.py --editor` on `e047321` (first version of this change), passed.
