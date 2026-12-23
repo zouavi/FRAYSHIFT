@@ -32,6 +32,12 @@ public:
 	virtual void PossessedBy(AController* NewController) override;
 	/** Client: runs before the Blueprint reacts to the received weapons (see RixeOwnHeldWeapons). */
 	virtual void PostNetReceive() override;
+	/**
+	 * Server: tells everybody which weapon is in hand after a weapon was taken on the map. "Add Weapon Class" adds it to
+	 * "Owned Weapons" and equips it, but leaves "RixeWeaponIdxRep", the index that the other machines follow, on the old
+	 * weapon: the player and all the others kept seeing, and hearing, the weapon from before. Called every frame.
+	 */
+	void RixeShareTakenWeapon();
 	ARixeCharacter(const FObjectInitializer& ObjectInitializer);
 
 	// --- Interaction (phase 2 item 3, spec 43.3). Provisional Claude defaults, see SUIVI section 57. ---
@@ -97,6 +103,9 @@ private:
 	 * tells the pawn through GetOwner: the call was lost, and the player had no arms, weapon or ammunition on the screen.
 	 */
 	void RixeOwnHeldWeapons();
+
+	/** Server: length of "Owned Weapons" at the last look, to see that a weapon was added. */
+	int32 RixeKnownWeapons = 0;
 
 	/** Server: reach and line-of-sight check from the server's own view point of this pawn. */
 	bool RixeServerCanReach(const ARixeDoor* Door) const;

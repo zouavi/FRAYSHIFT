@@ -15,6 +15,14 @@
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/GameStateBase.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Net/Core/PushModel/PushModel.h"
+
+// Off unless the build asks for it, like in RixeTestCommands.cpp.
+#ifndef RIXE_TEST_AIM
+#define RIXE_TEST_AIM 0
+#endif
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeWeapon, Log, All);
 
@@ -59,6 +67,46 @@ void ARixeCharacter::RixeOwnHeldWeapons()
 	}
 }
 
+void ARixeCharacter::RixeShareTakenWeapon()
+{
+	static const FName OwnedWeapons(TEXT("Owned Weapons"));
+	static const FName CurrentWeapon(TEXT("Current Weapon"));
+	static const FName SharedIndex(TEXT("RixeWeaponIdxRep"));
+	const FArrayProperty* List = RixeReflect::Find<FArrayProperty>(this, OwnedWeapons);
+	const FObjectPropertyBase* Item = List ? CastField<FObjectPropertyBase>(List->Inner) : nullptr;
+	const FObjectPropertyBase* Current = RixeReflect::Find<FObjectPropertyBase>(this, CurrentWeapon);
+	const FIntProperty* Index = RixeReflect::Find<FIntProperty>(this, SharedIndex);
+	if (!Item || !Current || !Index)
+	{
+		return;
+	}
+	FScriptArrayHelper_InContainer Weapons(List, this);
+	const int32 Before = RixeKnownWeapons;
+	RixeKnownWeapons = Weapons.Num();
+	if (Before == 0 || RixeKnownWeapons <= Before)
+	{
+		return;	// nothing new, or the equipment of the start, which comes with its own index
+	}
+	const int32 Last = RixeKnownWeapons - 1;
+	const UObject* Taken = Item->GetObjectPropertyValue(Weapons.GetRawPtr(Last));
+	const int32 Shared = Index->GetPropertyValue_InContainer(this);
+	if (Taken && Shared != Last && Current->GetObjectPropertyValue_InContainer(this) == Taken)
+	{
+#if RIXE_TEST_AIM
+		static const bool bOldIndex = FParse::Param(FCommandLine::Get(), TEXT("RixeOldTakenIndex"));
+		if (bOldIndex)	// Tools/net_convergence_test.py --old-taken-index shows what happens without this function
+		{
+			UE_LOG(LogRixeWeapon, Log, TEXT("%s took %s: index %d kept for the test"), *GetName(), *Taken->GetName(), Shared);
+			return;
+		}
+#endif
+		Index->SetPropertyValue_InContainer(this, Last);
+		MARK_PROPERTY_DIRTY(this, Index);
+		ForceNetUpdate();
+		UE_LOG(LogRixeWeapon, Log, TEXT("%s took %s: index %d -> %d for everybody"), *GetName(), *Taken->GetName(), Shared, Last);
+	}
+}
+
 void ARixeCharacter::Tick(float DeltaSeconds)
 {
 	// Remove only our own additive pose before the existing Blueprint updates the arms.
@@ -72,6 +120,10 @@ void ARixeCharacter::Tick(float DeltaSeconds)
 	}
 	bPoseActive = false;
 	Super::Tick(DeltaSeconds);
+	if (HasAuthority() && !IsActorBeingDestroyed())
+	{
+		RixeShareTakenWeapon();
+	}
 	if (IsPlayerControlled() && IsLocallyControlled() && !IsActorBeingDestroyed())
 	{
 		AnimateView(DeltaSeconds);

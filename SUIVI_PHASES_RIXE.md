@@ -4416,3 +4416,50 @@ game, no warranty and no liability about Epic's technology); `third_party_compon
 - The EULA edition accepted for 5.8 on this PC was not checked. The terms inside the x64 Visual C++ installer were not
   read. No legal review.
 - `make_release.ps1` was **not run** with these changes: the final package must be made from `main` and audited again.
+
+## 231. Phase 2 — Weapons and crates of Arena are the same for the host and every player (issue 250, 23 December 2026)
+
+**Goal.** In Arena, the host and the players did not agree on three things: the weapon in the hands of a character that
+took one from the map, the place of the 13 crates, and which weapons of the map were still there.
+
+| Cause | Correction (C++ only, no asset changed, no new RPC) |
+|---|---|
+| Taking a weapon left the replicated weapon index on the old one | `ARixeCharacter::RixeShareTakenWeapon`: the server sends the index of the weapon it just gave |
+| Each machine moved the crates with its own physics | `URixeSharedProps`: every machine lets the crates down and holds them still |
+| Each machine decided alone which weapons of the map were taken | `URixeSharedPickups`: the host decides and replicates it (at most 10 updates a second); the players' games only show it |
+
+**Visible change for the owner to judge: the crates of Arena do not move any more when they are pushed or shot.**
+
+**Test.** `Tools/net_convergence_test.py` now plays Arena too: a host, a player with a bad network, one with a perfect
+network, one with an average network who joins during a match, bots, and restarts. The host puts the players on the
+weapons of the map, one every 3 s.
+
+**Evidence** (Unreal 5.8.4, one Windows 10 PC; game code `5cc0baa`; later commits change only the test and documents)
+
+| Check | Result |
+|---|---|
+| `Tools/verify.ps1` | **Passed**: both builds, 112/112 `RIXE.*`, `CompileAllBlueprints` 0 error and 0 warning |
+| Packaged suite: gungame, latejoin, views, restart | **Passed**: 4 of 4 |
+| Arena, 10 normal packaged runs: weapons in hand, crates, weapons of the map | **The host and the players agreed in all 10**, with 33 to 41 weapons taken in each; late joiner and restarts included |
+| Same 10 runs, result of the whole test | First 6: 4 passed, 2 failed on the place of the player's own character (98 and 120 cm, 84 wanted). Last 4: 3 passed and 1 failed with the limit below, 2 passed with the old one |
+| Correction of the crates off (`-RixeLooseProps`) | **Fails** as wanted: crates elsewhere |
+| Correction of the weapons of the map off (`-RixeLoosePickups`) | **Fails** as wanted: weapons shown that the host had taken away |
+| Correction of the weapon index off (`-RixeOldTakenIndex`), 5 runs | **Fails** as wanted, 5 of 5: wrong weapon in hand; the player with the perfect network is put back 283 to 484 times instead of 57 to 78 in the 4 normal runs played beside them |
+
+**The limit that changed.** The host moves a player who is still walking. What they walk during one round trip, plus up to
+0.1 s between two lines of the host, is never in the host's trace. The test forgot the 0.1 s. Its limit is now 84 cm or
+600 cm/s x (round trip + 0.1 s); it stays 84 cm on a perfect network. It is not an effect of the correction: in 4 pairs of
+runs, the largest gap of the average player was 121 cm with it and 136 cm without it. The last 4 runs were judged again
+from their logs with the new limit; the first 6 were not.
+
+**Limits and not verified**
+
+- One of the 10 runs still fails: the game of the player with the perfect network wrote nothing for 3.2 s, just after the
+  third player's game started on the same PC (4 games, 4 cores). The host and the other games went on. The start of that
+  game is the likely cause, **not proven**.
+- With an older version of this change, one player had no character of their own during a whole match, once. It did not
+  come back in the later packaged runs. The cause is **unknown**.
+- With an older version, a lost packet left a taken weapon visible for 1.1 s. The update rate went from 2 to 10 a second;
+  it was not seen again.
+- Crates are held in every map that has loose ones; only Arena was compared.
+- **Not run**: two PCs, a real Internet connection, a Shipping package, 20 players. No cost was measured.
