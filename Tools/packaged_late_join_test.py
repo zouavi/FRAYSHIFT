@@ -48,6 +48,8 @@ from packaged_listen_restart_test import FINISHED, MAPS, SHORT_MATCH, map_after_
 
 SCRIPT_ERRORS = re.compile(r"Blueprint Runtime Error|Accessed None|Fatal error|Ensure condition failed")
 NET_ERRORS = re.compile(r"NetworkFailure|TravelFailure|Connection TIMED OUT")
+# Longest wait, after client B has played, for the round in progress to give its first report.
+SETTLE = 45
 WINDOW = ["-ExecCmds=rixe.test.report 3", "-windowed", "-ResX=640", "-ResY=360"]
 
 
@@ -164,6 +166,15 @@ def main() -> int:
     def client(log: Path) -> subprocess.Popen:
         return subprocess.Popen([str(exe), "fps", "127.0.0.1", *WINDOW, "-WinX=660", "-WinY=0", *profile(log)])
 
+    expected = Path(MAPS[args.map]).name
+    seen: dict[str, str] = {}
+
+    def every_round_reported() -> bool:
+        # Keep the logs that were checked: a restart that starts while the games are being stopped is cut short,
+        # and its round never has the time to give a report.
+        seen.update(host=text(host_log), client=text(b_log))
+        return all(map_after_each_restart(log, role, expected) for role, log in seen.items())
+
     steps: list[str] = []
     host = subprocess.Popen([str(exe), "fps", f"{MAPS[args.map]}?listen", *WINDOW, "-WinX=0", "-WinY=0", SHORT_MATCH,
                              *profile(host_log)])
@@ -197,6 +208,8 @@ def main() -> int:
             raise RuntimeError
         followed_b = count(b_log, FINISHED)
         time.sleep(args.play_after)
+        if not wait_for(every_round_reported, SETTLE, host, b):
+            print(f"no report for every round {SETTLE} s after client B played, or a game exited", flush=True)
         if count(b_log, FINISHED) <= followed_b:
             steps.append("client B did not follow a match restart")
         if host.poll() is not None:
@@ -211,9 +224,8 @@ def main() -> int:
         time.sleep(2)
 
     a_before_kill = "\n".join(text(a_log).splitlines()[:a_lines_at_kill])
-    expected = Path(MAPS[args.map]).name
     for role, log in (("host", host_log), ("client", b_log)):
-        if log.exists() and not map_after_each_restart(text(log), role, expected):
+        if log.exists() and not map_after_each_restart(seen.get(role) or text(log), role, expected):
             steps.append(f"{role} missing playable {args.map} report in one or more rounds")
     if not any(map_after_each_restart(part, "client", expected) for part in a_before_kill.split(FINISHED)):
         steps.append(f"client A missing playable {args.map} report")

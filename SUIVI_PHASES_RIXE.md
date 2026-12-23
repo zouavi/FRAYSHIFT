@@ -4309,3 +4309,38 @@ asset changed. The sizes, places, times and limits are starting values chosen by
   other screen sizes and the Shipping package: **not run**.
 - The keys page shows the English engine name "Middle Mouse Button" in the French menu.
 - Issue 263 stays open: gamepad navigation, map colours and two machines are not checked.
+
+## 228. Phase 2 — Private games on one PC: the 17 packaged network tests, and a race in the late-join test (issues 250, 254 and 255, 23 December 2026)
+
+**Goal.** Check again, on the current game, invitations, reconnection, score, moderation and lobby. No game file changed.
+
+**Evidence**, Windows Development test package of `4087e6b6` (same `Source/`, `Content/` and `Config/` as `main`
+`e57b6f0`), Unreal 5.8.4, one PC, loopback, `Tools/packaged_suite.py`
+
+| Subject | Tests | Result |
+|---|---|---|
+| Invitations | `private`, `capacity`, `names`, `addresses` | **Passed**: the address alone and a revoked code are refused, a valid code is accepted, a full game refuses; names are cleaned and made unique; no player receives the address of another |
+| Reconnection | `rejoin`, `quit` | **Passed**: back after a cut; gives up when the host is gone or the player was removed; stops if the player opens another map; leaving after a hit gives the kill |
+| Score and time | `score`, `slowscore`, `time` | **Passed**: same board on both sides (red 10, blue 9) |
+| Moderation | `moderation` | **Passed**: kick by a moderator, kick and ban by the host, ban kept after the host starts again |
+| Lobby | `lobby` | **Passed**: host and two guests, two matches, home, then a new lobby and a third launch |
+| Match and network | `restart`, `views`, `conditions`, `pings` | **Passed**: 2 restarts with no widget lost or doubled; same match seen by all, one player at 368 ms median and 5.13 % loss in |
+| XP | `xp` | **Passed**: host 15 kills and a win = 300 XP; client 5 kills and a defeat = 150 XP; export right |
+| Late join | `latejoin` | **Unstable: first run failed**, next two passed |
+
+**The late-join failure** was in the test, not in the game. The host began one more restart just as the test stopped
+the games: the logs end 0.12 s after the new map came up, too early for its first report, which the test then called
+missing. The test now waits up to 45 s for a report in every round, and checks the logs as they were at that moment. A
+round that never reports still fails.
+
+| Check | Result |
+|---|---|
+| `test_packaged_late_join.py`, three new cases (restart just before the end, restart while stopping, no report at all) | **Passed**: 8 of 8 |
+| `latejoin`, corrected, packaged, three runs | **Passed**: 3 of 3. None met the race again (2 restarts each), so only the portable cases prove that part |
+| `validate_project.py` | **Passed**; the generator smoke tests were skipped here (no numpy) and run in CI |
+
+**Limits and not verified**
+
+- Two PCs, two networks, the restore on a second PC and XP on two machines: **not run**. The owner set them aside on
+  23 December 2026 until further notice. Issues 250, 254 and 255 stay open.
+- Shipping package: **not run** (it has no test commands).
