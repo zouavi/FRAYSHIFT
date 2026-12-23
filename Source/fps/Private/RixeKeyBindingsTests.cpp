@@ -1,5 +1,6 @@
 #include "RixeKeyBindings.h"
 #include "RixeMenuButtons.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -74,6 +75,14 @@ bool FRixeKeyChangesTest::RunTest(const FString&)
 	Menu->Initialize(NewObject<ULocalPlayer>(GEngine));
 	TestEqual(TEXT("in the main menu too"), ReadChanges(*Menu, Text), 0);
 	TestEqual(TEXT("with the same result"), WriteChanges(*Menu), Text);
+
+	// The same choices read from the disk by the next start: until the actions are known, an emptied box looks unchanged.
+	TArray<uint8> Saved;
+	UGameplayStatics::SaveGameToMemory(Old, Saved);
+	UEnhancedInputUserSettings* Next = Cast<UEnhancedInputUserSettings>(UGameplayStatics::LoadGameFromMemory(Saved));
+	if (!TestNotNull(TEXT("the choices are saved and loaded"), Next)) return false;
+	Next->Initialize(NewObject<ULocalPlayer>(GEngine));
+	TestEqual(TEXT("none of them is lost"), WriteChanges(*Next), Text);
 
 	// Damaged or forged text: what is not known is counted and left out.
 	const FString Forged = Header + TEXT("\nNoSuchAction\t0\tP\nJump\t0\tNoSuchKey\nJump\t7\tP\nJump\t-1\tP\nJump\t0\nJump\t0\tP\tP\n\t0\tP\nNone\t0\tP\nReload\t0\tL\nJump\t0\t")

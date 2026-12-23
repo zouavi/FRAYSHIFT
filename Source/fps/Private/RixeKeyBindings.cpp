@@ -105,8 +105,9 @@ namespace RixeKeyBindings
 		}
 	}
 
-	FString WriteChanges(const UEnhancedInputUserSettings& Settings)
+	FString WriteChanges(UEnhancedInputUserSettings& Settings)
 	{
+		RegisterContexts(Settings);
 		TArray<FString> Lines;
 		if (const UEnhancedPlayerMappableKeyProfile* Profile = Settings.GetActiveKeyProfile())
 		{

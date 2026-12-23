@@ -146,7 +146,7 @@ public:
 	/** Tests only: every location is taken under Root (a stand-in for the Saved folder) and live settings are left alone. */
 	void SetSavedRootForTests(const FString& Root) { SavedRootOverride = Root; }
 	/** Tests only: the keys an export reads and an import changes, in place of the player's. They are never saved. */
-	void SetKeySettingsForTests(UEnhancedInputUserSettings* Settings) { TestKeySettings = Settings; }
+	void SetKeySettingsForTests(UEnhancedInputUserSettings* Settings);
 	/** The Saved folder this profile works in (another one in tests). */
 	FString SavedRoot() const;
 

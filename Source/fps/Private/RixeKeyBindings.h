@@ -55,8 +55,9 @@ namespace RixeKeyBindings
 	/**
 	 * The keys the player has changed, as text for the encrypted export: a header, then "<action><TAB><box><TAB><key>" per
 	 * line ("None" for a box the player emptied). The save file of the engine is not exported: it names the classes to create.
+	 * Registers the contexts first: until then, an emptied box read from the disk looks like one that nobody changed.
 	 */
-	FString WriteChanges(const UEnhancedInputUserSettings& Settings);
+	FString WriteChanges(UEnhancedInputUserSettings& Settings);
 
 	/**
 	 * Replaces the player's keys with those of a text made by WriteChanges; an action it does not name gets its default keys.

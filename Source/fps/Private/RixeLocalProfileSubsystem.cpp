@@ -9,6 +9,7 @@
 #include "RixeRejoin.h"
 
 #include "Dom/JsonObject.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/Base64.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -839,7 +840,7 @@ FString URixeLocalProfileSubsystem::BuildExport(bool bWithSettings) const
 			Out += FString::Printf(TEXT(";@%s:%d=%s"), Key, Bytes.Num(), *FBase64::Encode(Bytes));
 		}
 	}
-	if (const UEnhancedInputUserSettings* Keys = bWithSettings ? KeySettings() : nullptr)
+	if (UEnhancedInputUserSettings* Keys = bWithSettings ? KeySettings() : nullptr)
 	{
 		const FTCHARToUTF8 Text(*RixeKeyBindings::WriteChanges(*Keys));
 		if (Text.Length() <= MaxSectionBytes)
@@ -848,6 +849,11 @@ FString URixeLocalProfileSubsystem::BuildExport(bool bWithSettings) const
 		}
 	}
 	return Out;
+}
+
+void URixeLocalProfileSubsystem::SetKeySettingsForTests(UEnhancedInputUserSettings* Settings)
+{
+	TestKeySettings = Settings;
 }
 
 UEnhancedInputUserSettings* URixeLocalProfileSubsystem::KeySettings() const
@@ -863,6 +869,14 @@ UEnhancedInputUserSettings* URixeLocalProfileSubsystem::KeySettings() const
 bool URixeLocalProfileSubsystem::RestoreKeys(const TArray<uint8>& Section, int32& OutIgnored)
 {
 	UEnhancedInputUserSettings* Keys = KeySettings();
+	const bool bSave = SavedRootOverride.IsEmpty();
+	const TCHAR* Slot = TEXT("EnhancedInputUserSettings");	// the one the engine loads at the start
+	const FString Path = FPaths::Combine(SavedRoot(), TEXT("SaveGames"), Slot) + TEXT(".sav");
+	// As for the other sections: nothing is replaced without a copy of what was there.
+	if (bSave && IFileManager::Get().FileExists(*Path) && !RixeSaveFile::Copy(Path + TEXT(".bak"), Path))
+	{
+		return false;
+	}
 	const FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR*>(Section.GetData()), Section.Num());
 	const int32 Ignored = Keys ? RixeKeyBindings::ReadChanges(*Keys, FString::ConstructFromPtrSize(Text.Get(), Text.Length())) : INDEX_NONE;
 	if (Ignored == INDEX_NONE)
@@ -870,16 +884,8 @@ bool URixeLocalProfileSubsystem::RestoreKeys(const TArray<uint8>& Section, int32
 		return false;
 	}
 	OutIgnored += Ignored;
-	if (SavedRootOverride.IsEmpty())
-	{
-		const FString Path = FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("EnhancedInputUserSettings.sav"));
-		if (IFileManager::Get().FileExists(*Path))
-		{
-			RixeSaveFile::Copy(Path + TEXT(".bak"), Path);
-		}
-		Keys->SaveSettings();
-	}
-	return true;
+	// Not SaveSettings(): it does not say whether the file was written.
+	return !bSave || UGameplayStatics::SaveGameToSlot(Keys, Slot, 0);
 }
 
 bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNote)
