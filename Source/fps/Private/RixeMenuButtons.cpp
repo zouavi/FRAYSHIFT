@@ -22,6 +22,7 @@
 #include "Components/WidgetSwitcher.h"
 #include "RixeCareerStats.h"
 #include "RixePresentation.h"
+#include "RixeRadar.h"
 #include "RixeTeamColours.h"
 #include "RixeCrosshair.h"
 #include "RixeFieldOfView.h"
@@ -417,6 +418,11 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			LOCTEXT("Colours", "Couleurs d'équipe"), *JoinButton, *JoinText);
 		Colours->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenColours);
 		RixeMenuButtons::Append(GraphicsPage, ColourRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+
+		UHorizontalBox* RadarRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowRadar"));
+		UButton* Radar = RixeMenuButtons::MakeButton(Tree, *RadarRow, TEXT("RixeBtnRadar"), LOCTEXT("Radar", "Radar et repères"), *JoinButton, *JoinText);
+		Radar->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenRadar);
+		RixeMenuButtons::Append(GraphicsPage, RadarRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
 	}
 	// The Blueprint's QuitGame action is only appropriate outside a network match.
 	const UWorld* MenuWorld = Menu->GetWorld();
@@ -958,6 +964,15 @@ void URixeMenuButtonsSubsystem::OpenLoadingScreen()
 	if (URixeLoadingScreenSubsystem* Loading = GetGameInstance()->GetSubsystem<URixeLoadingScreenSubsystem>())
 	{
 		Loading->OpenPanel();
+	}
+}
+
+void URixeMenuButtonsSubsystem::OpenRadar()
+{
+	const ULocalPlayer* Player = GetGameInstance()->GetFirstGamePlayer();
+	if (URixeRadarSubsystem* Radar = Player ? Player->GetSubsystem<URixeRadarSubsystem>() : nullptr)
+	{
+		Radar->OpenPanel();
 	}
 }
 

@@ -6,6 +6,9 @@
 //                             has of each character (network id, team, health, weapon, place; "o": the one of this player) and of each
 //                             door (open, how far). Tools/net_convergence_test.py compares the host with the players.
 //                             Compiled only with RIXE_TEST_AIM=1: a player could read where every enemy is.
+//   rixe.test.ping KIND [S] [N]  player: asks the server for a team ping of this kind (0 auto, 1 here, 2 enemy, 3 danger, 4 help,
+//                             5 regroup, 6 defend), N times (default 1), one every S s (default 1; 0 = all at once). It skips the
+//                             limit of the player's own machine, so the server's limit is what is tested.
 //   rixe.test.rename N NAME  player: once in a match, asks N times (one per second) to be renamed NAME1, NAME2...
 //                             (checks the server's name rules; NAME may contain ':', never ',').
 //   rixe.test.chat [delay] /cmd  runs a chat command after delay seconds and logs the note the player would see.
@@ -1580,6 +1583,50 @@ static void LobbyBug(const TArray<FString>& Args, UWorld* World)
 		return true;
 	}), 0.5f);
 }
+
+static void SendTestPing(const TArray<FString>& Args, UWorld* World)
+{
+	const UGameInstance* Game = World ? World->GetGameInstance() : nullptr;
+	if (!Game || Args.IsEmpty())
+	{
+		return;
+	}
+	const ERixePing Kind = static_cast<ERixePing>(FMath::Clamp(FCString::Atoi(*Args[0]), 0, static_cast<int32>(ERixePing::Count) - 1));
+	const float Every = Args.IsValidIndex(1) ? FMath::Max(FCString::Atof(*Args[1]), 0.f) : 1.f;
+	const int32 Times = Args.IsValidIndex(2) ? FMath::Clamp(FCString::Atoi(*Args[2]), 1, 1000) : 1;
+	const auto Ask = [Kind](const UGameInstance* From)
+	{
+		const APlayerController* PC = From ? From->GetFirstLocalPlayerController() : nullptr;
+		ARixePlayerState* State = PC ? PC->GetPlayerState<ARixePlayerState>() : nullptr;
+		if (State)
+		{
+			State->ServerRixePing(Kind);
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.ping: %d %s"), static_cast<int32>(Kind), State ? TEXT("asked") : TEXT("no player"));
+	};
+	if (Every <= 0.f)
+	{
+		for (int32 i = 0; i < Times; ++i)
+		{
+			Ask(Game);
+		}
+		return;
+	}
+	Ask(Game);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak = TWeakObjectPtr<const UGameInstance>(Game), Ask, Left = Times - 1](float) mutable
+	{
+		if (Left-- <= 0 || !Weak.IsValid())
+		{
+			return false;
+		}
+		Ask(Weak.Get());
+		return true;
+	}), Every);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs PingCmd(TEXT("rixe.test.ping"),
+	TEXT("Test only: ask the server for a team ping. Args: KIND [SECONDS] [TIMES]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SendTestPing));
 
 static FAutoConsoleCommandWithWorldAndArgs LobbyBugCmd(TEXT("rixe.test.lobbybug"),
 	TEXT("Test only: in the next lobby, open the bug report from the lobby button, log when it closes, optional screenshot. Args: [PATH]"),

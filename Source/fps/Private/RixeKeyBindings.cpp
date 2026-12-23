@@ -1,4 +1,5 @@
 #include "RixeKeyBindings.h"
+#include "RixeRadar.h"
 #include "RixePresentation.h"
 
 #include "Blueprint/UserWidget.h"
@@ -24,6 +25,7 @@ namespace RixeKeyBindings
 		if (Key == EKeys::M || Key == EKeys::Escape) return LOCTEXT("UseMenu", "Menu");
 		if (Key == EKeys::Tab) return LOCTEXT("UseScores", "Tableau des scores");
 		if (Key == EKeys::F11) return LOCTEXT("UseFullscreen", "Plein écran");
+		if (Key == RixeRadar::PingKey()) return LOCTEXT("UsePing", "Repère d'équipe");
 		// Backspace also closes the summary of a death, when no other action of the player does anything.
 		return FText::GetEmpty();
 	}

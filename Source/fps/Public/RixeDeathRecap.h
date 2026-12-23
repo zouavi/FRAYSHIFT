@@ -26,6 +26,10 @@ struct FPS_API FRixeRecapHit
 	UPROPERTY()
 	FString Attacker;
 
+	/** Team of another player at the hit, for the colour of the line only; -1 when there is none. */
+	UPROPERTY()
+	int8 Team = -1;
+
 	/** AR, SMG, ... None when unknown. */
 	UPROPERTY()
 	FName Weapon;
