@@ -194,13 +194,17 @@ def main() -> int:
         time.sleep(10)
         kill(b)
         relay_b.stop()
+        # The game gives back the nickname of the session after a restart (UNREAL.md, "Nicknames"): the name asked by this
+        # test is gone, so the two who stay (the host and the other address) are known by the names they have now.
+        step("one player left", lambda: len(last_names(log("host"))) == 2, host, a)
+        stayed = last_names(log("host"))
         banned, relay_banned = client(NAME_BANNED, ADDRESS_B)
         step("player banned by the host", lambda: f"whenplayer {NAME_BANNED}1: pawn " in text(log("host")), host, a)
         kill(banned)
         relay_banned.stop()
         client(NAME_REFUSED, ADDRESS_B)
         step("banned address refused at login", lambda: REFUSED in text(log("host")), host, a)
-        step("the player at the other address is still there", lambda: f"{NAME_A}1" in last_names(log("host"), after=REFUSED), host, a)
+        step("the player at the other address is still there", lambda: stayed <= last_names(log("host"), after=REFUSED), host, a)
     except RuntimeError as e:
         problems.append(str(e))
     finally:
