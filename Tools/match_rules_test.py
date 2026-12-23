@@ -96,6 +96,11 @@ PLACE = re.compile(r"Report: world=(\d+) .* at=(?:none|(-?\d+),(-?\d+),(-?\d+))\
 OVERRIDE = "-ini:Engine:[ConsoleVariables]:rixe.match.{}={}"
 
 
+# Network presets of the engine for --network, and the round trip in ms that proves the preset was in force.
+MIN_ROUND_TRIP = {"average": 60, "bad": 200}    # 30 to 60 ms and 100 to 200 ms each way, 1 % and 5 % lost
+ROUND_TRIP = re.compile(r"NetStats role=client conn=\d+ rtt_ms=([\d.]+)")
+
+
 def text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
@@ -386,6 +391,14 @@ def check_spawns(host: str, idle_clients: list[str], checks: dict[str, bool]) ->
             print(f"  client {number}: places {places}, not on a chosen start {lost}")
 
 
+def slow_network(client_text: str, preset: str) -> bool:
+    """The client really played with the delays of the preset."""
+    trips = sorted(float(t) for t in ROUND_TRIP.findall(client_text))
+    median = trips[len(trips) // 2] if trips else 0
+    print(f"  network {preset}: round trip {median:.0f} ms (median of {len(trips)})")
+    return median >= MIN_ROUND_TRIP[preset]
+
+
 def check_score(host_text: str, client_text: str, limit: int, checks: dict[str, bool]) -> None:
     # Only the first match: everything before the restart.
     match = host_text.split("ProcessServerTravel")[0]
@@ -422,11 +435,13 @@ def main() -> int:
     ap.add_argument("--windowed", action="store_true", help="Render the client in a window (for screenshots)")
     ap.add_argument("--rename", action="store_true", help="Gun Game: rename client 1 during play and check all boards")
     ap.add_argument("--require-win", action="store_true", help="Require a Gun Game victory with the last weapon")
+    ap.add_argument("--network", choices=sorted(MIN_ROUND_TRIP), help="Play the first client behind this network preset of the "
+                    "engine: delays and lost packets both ways")
     ap.add_argument("--ladder", help="Gun Game: keep only these weapons of the ladder, in its order, for example "
                     "AR,Sniper,Pistol, so that three players among bots can reach the last one (default: all 8)")
     args = ap.parse_args()
-    if args.require_win and args.time_limit < 60:
-        ap.error("--require-win needs a match long enough to climb the ladder: add for example --time-limit 600 --timeout 300")
+    if args.case == "gungame" and args.aim and args.time_limit < 60:
+        ap.error("--case gungame --aim needs a match long enough to climb the ladder: add for example --time-limit 600 --timeout 300")
     if args.require_win and (args.case != "gungame" or not args.aim):
         ap.error("--require-win requires --case gungame --aim")
     if args.rename and args.case != "gungame":
@@ -500,6 +515,9 @@ def main() -> int:
         commands.append("rixe.test.aim")
     if args.rename:
         commands.append("rixe.test.after 8 rixe.test.rename 1 Nova")
+    if args.network:
+        client_args.append(f"-PktEmulationProfile={args.network}")
+        commands.append("rixe.net.LogStats 2")
     if commands:
         client_args.append("-ExecCmds=" + ",".join(commands))
 
@@ -582,6 +600,8 @@ def main() -> int:
         checks["client_stayed_connected"] = c.count("Welcomed by server") == 1
     check_spawns(h, [] if args.aim else ([c, c2] if gun_game else [c]), checks)
     checks["client_welcomed"] = "Welcomed by server" in c
+    if args.network:
+        checks["client_network_was_slow"] = slow_network(c, args.network)
     bad = [ln for ln in (h + c + c2).splitlines() if BAD.search(ln)]
     checks["no_errors"] = not bad
     print(" ".join(f"{k}={v}" for k, v in checks.items()))

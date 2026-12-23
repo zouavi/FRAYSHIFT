@@ -25,6 +25,7 @@ INCONCLUSIVE = 3  # exit code of a test that could not judge
 # name: script and options
 SUITE = {
     "score": ["match_rules_test.py", "--case", "score", "--tag", "suite_score"],
+    "slowscore": ["match_rules_test.py", "--case", "score", "--network", "bad", "--tag", "suite_slowscore"],
     "time": ["match_rules_test.py", "--case", "time", "--tag", "suite_time"],
     "gungame": ["match_rules_test.py", "--case", "gungame", "--aim", "--require-win", "--ladder", "AR,Sniper,Pistol",
                 "--time-limit", "600", "--timeout", "300", "--tag", "suite_gungame"],
@@ -44,6 +45,8 @@ SUITE = {
     "latejoin": ["packaged_late_join_test.py"],
     "conditions": ["net_conditions_test.py"],
     "moderation": ["net_moderation_test.py"],
+    "addresses": ["net_address_privacy_test.py"],
+    "views": ["net_convergence_test.py"],
     "restart": ["packaged_listen_restart_test.py"],
     "xp": ["packaged_kill_xp_test.py"],
     "colours": ["colours_test.py"],

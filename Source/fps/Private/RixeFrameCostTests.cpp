@@ -13,6 +13,7 @@
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
 
 namespace RixeFrameCostTests
@@ -156,6 +157,100 @@ bool FRixeFrameCostPelletsTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("pellets that reach a character at close range"), CountStopped(Near, 300.f, StandInFront(NearMuzzle)), 9);
 		}
 	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFrameCostShooterTest, "RIXE.FrameCost.Shooter",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeFrameCostShooterTest::RunTest(const FString& Parameters)
+{
+	UClass* BulletClass = RixeFrameCostTests::Load(RixeFrameCostTests::Bullet);
+	if (!TestNotNull(TEXT("bullet class"), BulletClass))
+	{
+		return false;
+	}
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	// Without this no Blueprint event runs: a bullet that is touched would not be spent.
+	World->InitializeActorsForPlay(FURL());
+
+	// A body with a character's size and collision.
+	const auto Stand = [World](const FVector& Place)
+	{
+		APawn* Pawn = World->SpawnActor<APawn>();
+		UBoxComponent* Body = NewObject<UBoxComponent>(Pawn);
+		Pawn->SetRootComponent(Body);
+		Body->InitBoxExtent(FVector(40.f, 40.f, 90.f));
+		Body->SetCollisionProfileName(UCollisionProfile::Pawn_ProfileName);
+		Body->RegisterComponent();
+		Body->SetWorldLocation(Place);
+		return Pawn;
+	};
+	// Fires as BP_ShooterWeaponBase does: the shooter is the bullet's owner and instigator.
+	const auto Fire = [World, BulletClass](APawn* Shooter)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.Owner = Shooter;
+		Spawn.Instigator = Shooter;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		return World->SpawnActor<AActor>(BulletClass, FTransform(Shooter->GetActorLocation() + FVector(80.f, 0.f, 0.f)), Spawn);
+	};
+	// One step forward, longer than the way to the bullet. Returns what stopped it.
+	const auto Step = [](APawn* Walker, float Distance = 60.f)
+	{
+		FHitResult Hit;
+		Walker->GetRootComponent()->MoveComponent(FVector(Distance, 0.f, 0.f), Walker->GetActorRotation(), true, &Hit);
+		return Hit.bBlockingHit ? Hit.GetActor() : nullptr;
+	};
+	// A spent bullet goes on without collision: it hurts nobody any more.
+	const auto IsSpent = [](const AActor* Bullet)
+	{
+		return Cast<UPrimitiveComponent>(Bullet->GetRootComponent())->GetCollisionEnabled() == ECollisionEnabled::NoCollision;
+	};
+
+	// Without the watcher: this is the defect, and the proof that the checks below can fail.
+	APawn* Blocked = Stand(FVector::ZeroVector);
+	if (AActor* Own = Fire(Blocked); TestNotNull(TEXT("first bullet"), Own))
+	{
+		TestFalse(TEXT("a bullet that has just appeared is ready to hit"), IsSpent(Own));
+		TestTrue(TEXT("without the rule a shooter is stopped by his own bullet"), Step(Blocked) == Own);
+		TestTrue(TEXT("and that bullet is lost"), IsSpent(Own));
+	}
+
+	URixeFrameCostSubsystem* Watcher = World->GetSubsystem<URixeFrameCostSubsystem>();
+	if (TestNotNull(TEXT("the watcher runs in a game world"), Watcher))
+	{
+		Watcher->OnWorldBeginPlay(*World);
+		APawn* Shooter = Stand(FVector(0.f, 100000.f, 0.f));
+		APawn* Other = Stand(FVector(-100.f, 100000.f, 0.f));
+		if (AActor* Own = Fire(Shooter); TestNotNull(TEXT("second bullet"), Own))
+		{
+			TestNull(TEXT("what stops the shooter"), Step(Shooter));
+			TestFalse(TEXT("his bullet is still ready to hit"), IsSpent(Own));
+			// Only the shooter is let through: out of the way, the other character meets the bullet.
+			Shooter->SetActorLocation(FVector(0.f, 150000.f, 0.f));
+			TestTrue(TEXT("another character is stopped by the bullet"), Step(Other, 300.f) == Own);
+			TestTrue(TEXT("and the bullet is spent on him"), IsSpent(Own));
+		}
+
+		// A long burst: the bullets already gone must not stay in the list the shooter's body reads at every move.
+		for (int32 i = 0; i < 50; ++i)
+		{
+			if (AActor* Own = Fire(Shooter))
+			{
+				Own->Destroy();
+			}
+		}
+		const int32 Kept = Cast<UPrimitiveComponent>(Shooter->GetRootComponent())->GetMoveIgnoreActors().Num();
+		TestTrue(FString::Printf(TEXT("bullets kept in the list after the burst: %d"), Kept), Kept <= 2);
+	}
+	// A bullet nobody fired (fired by an actor that is not a character) changes nothing.
+	URixeFrameCostSubsystem::LetShooterThrough(nullptr);
+	URixeFrameCostSubsystem::LetShooterThrough(World->SpawnActor<AActor>(BulletClass, FTransform(FVector(0.f, 200000.f, 0.f))));
+
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
 	return true;

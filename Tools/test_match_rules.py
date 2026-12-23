@@ -2,9 +2,12 @@
 import contextlib
 import io
 import unittest
+from unittest import mock
 
+import match_rules_test
 from match_rules_test import (ENOUGH_KILLS, assists_match, check_careers, check_spawns, distinctions_agree, last_board,
-                              last_weapon_win, live_rename, same_team_verdict, settled_places, shorter, trap_faults)
+                              last_weapon_win, live_rename, same_team_verdict, settled_places, shorter, slow_network,
+                              trap_faults)
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -259,6 +262,38 @@ class TrappedStarts(unittest.TestCase):
         deaths = "".join(self.death(n, "North") for n in (1, 2, 3))
         self.assertEqual(trap_faults(self.log(deaths, self.avoided(4, "North", 2, "South", team=1))), [])
         self.assertTrue(trap_faults(self.log(deaths, self.avoided(4, "North", 4, "South", team=1))))
+
+
+class SlowNetworkTest(unittest.TestCase):
+    @staticmethod
+    def log(*trips) -> str:
+        return "\n".join(f"LogRixeNet: NetStats role=client conn=0 rtt_ms={t} jitter_ms=3.0 in_loss_pct=0.0" for t in trips)
+
+    def judge(self, *args) -> bool:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return slow_network(*args)
+
+    def test_round_trip_of_the_preset(self):
+        self.assertTrue(self.judge(self.log(12.0, 310.5, 324.0), "bad"))
+        self.assertTrue(self.judge(self.log(95.0), "average"))
+
+    def test_preset_that_was_not_in_force(self):
+        self.assertFalse(self.judge(self.log(12.0, 14.0, 310.5), "bad"))
+        self.assertFalse(self.judge("", "average"))
+
+
+class ArgumentsTest(unittest.TestCase):
+    def refused(self, *arguments):
+        said = io.StringIO()
+        with mock.patch("sys.argv", ["match_rules_test.py", "--build", "none", *arguments]), contextlib.redirect_stderr(said):
+            with self.assertRaises(SystemExit) as stop:
+                match_rules_test.main()
+        self.assertEqual(stop.exception.code, 2)
+        return said.getvalue()
+
+    def test_kills_need_more_than_the_default_two_seconds(self):
+        self.assertIn("--time-limit 600", self.refused("--case", "gungame", "--aim"))
+        self.assertIn("--time-limit 600", self.refused("--case", "gungame", "--aim", "--require-win"))
 
 
 if __name__ == "__main__":
