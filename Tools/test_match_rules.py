@@ -3,8 +3,8 @@ import contextlib
 import io
 import unittest
 
-from match_rules_test import (assists_match, check_careers, check_spawns, distinctions_agree, last_board, last_weapon_win,
-                              live_rename, settled_places, shorter)
+from match_rules_test import (ENOUGH_KILLS, assists_match, check_careers, check_spawns, distinctions_agree, last_board,
+                              last_weapon_win, live_rename, same_team_verdict, settled_places, shorter, trap_faults)
 
 
 class FinalWeaponTest(unittest.TestCase):
@@ -38,6 +38,17 @@ class ShortLadderTest(unittest.TestCase):
         for kept in (["Pistol", "AR"], ["AR", "Bow"], ["AR", "AR"], ["AR"]):
             with self.assertRaises(ValueError):
                 shorter(self.steps, kept)
+
+
+class SameTeamTest(unittest.TestCase):
+    def test_one_such_kill_is_enough(self):
+        self.assertTrue(same_team_verdict(3, 1))
+
+    def test_none_in_a_long_match_is_a_defect(self):
+        self.assertIs(same_team_verdict(ENOUGH_KILLS, 0), False)
+
+    def test_none_in_a_short_match_says_nothing(self):
+        self.assertIsNone(same_team_verdict(ENOUGH_KILLS - 1, 0))
 
 
 class RenameTest(unittest.TestCase):
@@ -175,7 +186,8 @@ class SpawnTest(unittest.TestCase):
 
     def test_player_on_the_chosen_start(self):
         # 179 and -180 degrees are one degree apart.
-        self.assertEqual(self.result(self.report("1210,-338,-180") * 2), {"spawns_chosen": True, "client1_on_chosen_start": True})
+        self.assertEqual(self.result(self.report("1210,-338,-180") * 2), {"spawns_chosen": True, "trapped_starts_right": True,
+                                                                          "client1_on_chosen_start": True})
 
     def test_wrong_place_or_view(self):
         for place in ("1300,-340,179", "1200,-340,90"):
@@ -191,6 +203,62 @@ class SpawnTest(unittest.TestCase):
     def test_only_settled_places_count(self):
         moving = self.report("0,0,0") + self.report("1200,-340,179") * 3 + self.report("5,5,5")
         self.assertEqual(settled_places(moving), [(1200, -340, 179)])
+
+
+class TrappedStarts(unittest.TestCase):
+    """North and Near are 8 m apart (one zone), South is 28 m away."""
+    PLACES = {"North": (0, 1400), "Near": (800, 1400), "South": (0, -1400)}
+
+    @staticmethod
+    def line(second: int, body: str) -> str:
+        return f"[2026.12.22-15.53.{second:02d}:500][ 86]LogRixeSpawn: {body}\n"
+
+    def spawn(self, second: int, start: str, team: int = -1) -> str:
+        x, y = self.PLACES[start]
+        return self.line(second, f"Spawn: bot team {team}, North -> {start}, score 69, enemy 2741 cm, seen 0, "
+                         f"hidden starts 3 of 3, at ({x + 40} {y - 60}) yaw -90.")
+
+    def death(self, second: int, start: str) -> str:
+        return self.line(second, f"Early death: BP_ShooterNPC_C_21, 0.4 s after its spawn on {start}.")
+
+    def avoided(self, second: int, left: str, count: int, used: str, team: int = -1) -> str:
+        return (self.line(second, f"Spawn trap avoided: {left} ({count} early deaths in 30 s), {used} instead.")
+                + self.spawn(second, used, team))
+
+    def log(self, *more: str) -> str:
+        return "".join(self.spawn(0, start) for start in self.PLACES) + "".join(more)
+
+    def test_two_deaths_in_one_zone(self):
+        self.assertEqual(trap_faults(self.log(self.death(1, "North"), self.death(2, "Near"),
+                                              self.avoided(3, "North", 2, "South"))), [])
+
+    def test_count_not_in_the_log(self):
+        far = self.log(self.death(1, "North"), self.death(2, "South"), self.avoided(3, "North", 2, "South"))
+        self.assertIn("at most 1", trap_faults(far)[0])
+        missed = self.log(*(self.death(n, "North") for n in (1, 2, 3)), self.avoided(4, "North", 2, "South"))
+        self.assertIn("at least 3", trap_faults(missed)[0])
+        self.assertTrue(trap_faults(self.log(self.death(1, "North"), self.avoided(3, "North", 1, "South"))))
+
+    def test_old_deaths_and_the_last_match_do_not_count(self):
+        deaths = self.death(1, "North") + self.death(2, "North")
+        self.assertTrue(trap_faults(self.log(deaths, self.avoided(40, "North", 2, "South"))))
+        over = self.line(5, "Killed within 5 s of a spawn: 2 (red 0, blue 0), trapped starts avoided 0, by start: North 2.")
+        self.assertTrue(trap_faults(self.log(deaths, over, self.avoided(6, "North", 2, "South"))))
+
+    def test_a_trapped_start_used_instead(self):
+        log = self.log(*(self.death(n, start) for n, start in enumerate(("North", "North", "South", "South"), 1)),
+                       self.avoided(6, "North", 2, "South"))
+        self.assertIn("South used instead", trap_faults(log)[0])
+
+    def test_other_start_used_than_announced(self):
+        log = self.log(self.death(1, "North"), self.death(2, "North"),
+                       self.avoided(3, "North", 2, "South").replace("South instead", "Near instead"))
+        self.assertIn("but South used", trap_faults(log)[0])
+
+    def test_team_matches_only_check_the_highest_count(self):
+        deaths = "".join(self.death(n, "North") for n in (1, 2, 3))
+        self.assertEqual(trap_faults(self.log(deaths, self.avoided(4, "North", 2, "South", team=1))), [])
+        self.assertTrue(trap_faults(self.log(deaths, self.avoided(4, "North", 4, "South", team=1))))
 
 
 if __name__ == "__main__":

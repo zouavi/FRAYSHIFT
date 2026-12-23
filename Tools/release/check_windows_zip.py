@@ -19,6 +19,7 @@ PRIVATE_NAMES = {"career.txt", "id_rsa", "id_ed25519", "credentials.json"}
 
 
 SHIPPING_GAME_PATH = ("fps", "binaries", "win64", "fps-win64-shipping.exe")
+DEVELOPMENT_GAME_PATH = ("fps", "binaries", "win64", "fps.exe")
 
 
 def audit_entries(entries, *, require_shipping_layout=False):
@@ -65,6 +66,9 @@ def audit_entries(entries, *, require_shipping_layout=False):
                 problems["missing Shipping executable beside the launcher staging tree"] += 1
             elif not files[shipping_game]:
                 problems["empty Shipping executable"] += 1
+            # A folder packaged twice keeps the first, Development, game beside the new one.
+            if launcher[:-1] + DEVELOPMENT_GAME_PATH in files:
+                problems["Development executable beside the Shipping one"] += 1
     return problems
 
 

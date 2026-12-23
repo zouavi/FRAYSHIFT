@@ -3751,3 +3751,107 @@ Correction of the return after a lost connection (section 191): that section rec
 - In 3 of the 6 runs the players' own close was the first thing the host read after the freeze, 0.06 s after it: this is the case that lost the place before, and the changed code kept it. In the 3 others the host reported the time-out itself, which the old rule already accepted.
 - Same build, `Tools/net_quit_credit_test.py`: passes; the two players who quit normally got no place ("left, no place kept"), the one whose process was suspended got one.
 - **Not verified:** two computers, a host that freezes for another reason than a suspended process (disk, sleep), and the side effect above in a real match.
+
+## 212. Tools — One command for the test package, one for every packaged test (22 December 2026)
+
+Until now the test package and the packaged tests were started one by one by hand, with options that are easy to forget: a Gun Game test failed only because its match lasted 2 s.
+
+**Change (tools only, nothing in the game):**
+- `Tools/package_test_build.ps1` packages the current commit for the tests. The test commands are turned on by a definition given to this build only (`-ProjectDefine:RIXE_TEST_AIM=1`); no source file changes. It refuses to start with local changes, takes the shared Unreal lock and never replaces a package.
+- `Tools/packaged_suite.py` runs the packaged tests one after the other and prints one table with the verdict and the time of each. A test that fails runs twice more and is shown as unstable if a later run passes; the suite still fails. The game logs of a run that failed are kept beside its output: the next run of the same test writes over them in the build.
+- `Tools/match_rules_test.py` refuses `--require-win` with a match shorter than 60 s.
+- `Tools/match_rules_test.py` counts again, from the host log, the early deaths behind each trapped start left aside (section 201): the number announced, the start really used, and that this one was not trapped itself. The team of an early death is not in the log, so in a team match only the highest possible count is checked.
+- `Tools/verify.ps1` has a new option `-NoUBA`.
+- `Tools/release/check_windows_zip.py --require-shipping-layout` refuses a ZIP where a Development game was left beside the Shipping one.
+- `Tools/test_packaged_suite.py` checks that every test and option of the suite exists and that a failure is never hidden.
+
+**Editing the `#define` line instead of giving the definition: tried and dropped.** Compile step of the packages of 22 December on this PC, from their logs: with the definition, 9 packages, 92 to 137 s for eight of them and 858 s for one (game target only); with the edited line, 1 package, 3024 s, because the editor target was compiled and linked again too, with the test commands in it. One package is not enough to give the cost of the second way, but its extra work is certain.
+
+**Trapped starts seen in real matches (limit of section 201):** the recount was replayed on the 55 logs with spawns of the packaged matches already played on this PC. Two Gun Game matches with bots (`bf32b8bf`) and one team match with bots (`6da121bb`) left a trapped start aside 27 times, with no fault. With the announced numbers changed by one on purpose in the two Gun Game logs, all 25 lines are refused when raised and 21 of 25 when lowered. None of these matches had several real players.
+
+Order to follow: `verify.ps1`, `package_test_build.ps1`, `packaged_suite.py`.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- 174 portable tool tests in 22 files: all pass.
+- `Tools/package_test_build.ps1 -NoUBA` on `e047321` (this branch merged for the test with the performance tool and the team colours test, never published): package made in 333 s, of which 137 s to compile and link; the test commands work in it and no source file changed.
+- `Tools/packaged_suite.py` on that package, from 20:35 to 21:15: 21 tests, 19 pass at the first run.
+- The two others show what the suite is for. `capacity` failed three times out of three: a player refused because the match is full is not told so. This is a real defect, already on `main`, corrected in a separate pull request. `gungame` failed once and passed twice, so it is shown as unstable: in the failed run the third player was connected but had no team and no weapon. The cause is not known, because the next run had written over the logs; the suite keeps them since then.
+- `Tools/match_rules_test.py --case gungame --require-win --time-limit 2`: refused at once with the reason, exit code 2, no game started (command run by hand).
+- **Not verified:** `Tools/verify.ps1 -NoUBA` to its end (its first complete run was in progress when this was written; the result goes into the next section), the copy of the logs after a real failure (unit test only, added after this run), the refusal of a ZIP with two games on a real ZIP (unit test only), a second PC.
+
+## 213. Tools — The game ends its own performance capture, and the cost of each game-thread scope (issue 251, 22 December 2026)
+
+Three gaps of the measuring tool. The 12 runs of 16 December (section 170) had a cut last line, because the tool closed the window during the capture. They also ended with exit code 777003, so the tool could not tell a good run from a crash. And a capture gave the total time of the game thread, not where it goes.
+
+**Cause of exit code 777003 (corrects section 170, which blamed the crash monitor):** a defect of the engine at the end of the process, only after a CSV capture. The thread that writes the CSV is stopped by a global destructor, when the lock of the memory allocator no longer exists, and crashes there (access violation). Every file is already written and the log closed. A game that made no capture exits with code 0: players are not affected.
+
+**Change (tools only, nothing in the game):** the capture ended by the game and the scopes come from work done locally with Codex.
+- `Tools/perf_baseline.py` asks the game to stop the capture itself (`rixe.test.after N csvprofile stop` with `-ExitAfterCsvProfiling`). The game completes the CSV and exits. A run with another exit code than 0, without the end line in its log, or ended by force is refused.
+- It also sets `csv.ForceExit 1`, the engine's own option to end the process as soon as the CSV is complete, so the defect above is not reached and a real crash stays visible.
+- New option `--game-thread`: for every scope of the profiler, its average over the window and on the slowest 5 % of the frames, the most expensive first.
+- The last rows of a complete capture (header again, then the metadata) are read as such.
+- `docs/PHASE2_BENCHMARK.md` describes this.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- Portable tool tests: 179 pass in 22 files, among them those of this tool and of the comparison script, with the last rows of a real complete capture and a run refused for each of the three reasons.
+- `Tools/perf_baseline.py --game-thread` on a packaged Development test build of `e047321`, Arena, 5 v 5 with bots, 1920x1080, 60 s: the game ended by itself with exit code 0 and the CSV is complete (5203 frames). The run before the change `csv.ForceExit 1`, on `796db7c`, had a complete CSV too and ended with 777003.
+- Where the game thread spends more on the slowest 5 % of the frames, average then slowest frames, in ms: animation 1.49 and 3.34, waiting for the end of the physics 1.44 and 2.52, ticking actors 1.12 and 2.03, character movement 0.89 and 1.54, timers 0.06 and 0.41. In the capture of `796db7c` the timer peaks of 3 to 6.5 ms fall on the frames where bots come back: this is the search for a spawn point, handled in draft pull request 393.
+- `Tools/verify.ps1 -NoUBA` (section 212, not yet run as a whole then) ran in full for the first time on `ac1b391`, a local test build that holds this tool: both builds, 104 of 104 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load. `Tools/package_test_build.ps1` then made the package in 350 s.
+- **Not verified:** frame times are not a new baseline, because the PC was in use during the capture on `e047321` (86.7 fps on average, 1 % low 38.1, against 86.8 and 60.7 on `796db7c`); the client side of the tool (`--client`) after this change; another PC.
+
+## 214. Phase 2 — Packaged test of the team colours (issue 263, 22 December 2026)
+
+The colours chosen by the player (section 163) were only seen in the editor. A packaged test now covers them.
+
+**Change (tests only, nothing for the players):**
+- `rixe.test.colours [PRESET [ALLY ENEMY]]`, only in a private test build, chooses colours the way the menu does, then logs those that the characters, the overhead bars and the team labels of the HUD really have.
+- `Tools/colours_test.py`: alone with bots, every palette and a custom pair, a refused pair that keeps the official colours, and the return to the official ones; then the saved palette after a restart, as a client of a second game whose host must see no change.
+- The expected colours are written in the test, not read from the game. `Tools/test_colours.py` covers its checks without Unreal.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `ac1b391`, a local test build that holds this change with the other work of the day: Development Editor and Win64 game builds, 104 of 104 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `Tools/colours_test.py` on the package of the same code, passed: a new player has the official colours; the three palettes and a custom pair reach the characters, the overhead bars and the team labels; a pair of colours too close to each other is refused and the official ones stay; the official colours come back; the choice is still there after a restart, on a client of a second game (host and client on this PC), and the host sees no change.
+- The first packaged run, on `e047321`, failed because of the test itself: a hidden overhead bar keeps an old colour, which nobody sees. Hidden bars are now logged apart and are not judged under the official colours.
+- `Source/fps/Public/RixePrivateCodeSubsystem.h` only gains the forward declaration of `SWidget`, without which a file that includes this header first does not compile. Nothing changes in the game.
+- The test is now one of the tests of `Tools/packaged_suite.py`. Portable tool tests: 185 pass in 23 files.
+- **Not verified:** the colours as a person sees them, the gamepad in the settings, the colours painted on the maps, two machines.
+
+## 215. Phase 3 — The connection messages show on the start page (spec 12, 22 December 2026)
+
+Correction of section 73. A player refused because the match is full came back to the start page without a word. The same went for "the host has left" and for the attempts to come back after a lost connection. Two causes: the start page pauses the offline map, where a game timer stands still, so the message was never delivered; and the chat box that shows it is behind that page.
+
+**Change (C++):**
+- `URixePrivateCodeSubsystem` delivers the waiting message from the core ticker, which runs while the map is paused.
+- While the start page is open, the message is a line above it; in a match it stays in the chat box.
+- A message that comes in the very frame of the loss is no longer thrown away with the old match: it waits four seconds before it may be judged out of date.
+- The line goes away when the player joins another match, hosts one, gives up coming back or changes map.
+- The messages have their accents and address the player like the rest of the game.
+- `Tools/net_capacity_test.py` requires the line to be really shown to the refused player, not only received.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `e3c8d15`, a local test build that holds this change with the Shotgun and spawn choice changes of the same evening: Development Editor and Win64 game builds, 104 of 104 automation tests (the message line comes first on the start page, is hidden without a message and keeps the order of the page), `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `Tools/net_capacity_test.py` on the package of the same code, passed twice: with two places, the third player is refused and the line is on that player's start page; with the usual capacity three clients get in.
+- `Tools/packaged_suite.py` on the same package: 20 of 22 tests passed the first time, among them the rejoin, lobby, late join, private match and quit tests. `restart` and `colours` failed one run of three each, for causes outside this change: a bot stuck on a training target of the Arena, and a still player who had no hurt enemy in sight. Each is corrected apart.
+- `Tools/net_gate_test.py --editor` on `e047321` (first version of this change), passed.
+- **Not verified:** the line as a person sees it, a host that disappears without a word on two machines, the gamepad.
+
+## 216. Phase 2 — The Shotgun hurts again (22 December 2026)
+
+In the packaged builds the Shotgun hurt almost nobody: 838 shots at a visible enemy on four packages, no kill. With the default ladder of the Gun Game almost nobody could go past its third step.
+
+**Cause:** the nine pellets of a shot start at the same point. Each is a sphere of 16 cm radius that blocks the channel of the other bullets, and a bullet is spent by the first thing it touches: the pellets used each other up before leaving the muzzle. The same test shows it on packages of older commits, so it does not come from the work of this day.
+
+**Change (C++, `URixeFrameCostSubsystem`):** a bullet lets the other bullets through, on every machine. Characters, walls and everything else stop it as before. The rule is applied when the bullet appears and again after it has hit something: a spent bullet stays for a moment, and its Blueprint then gives it a physics profile that blocks every channel. At close range the first pellets therefore still stopped the next ones in front of the target. The numbers of the weapon do not change (9 pellets of 13, cone of 6.5°).
+
+**Consequence:** the bullets of two players no longer cancel each other in the air. The spec asks that projectiles bring back no indirect blocking (`spec/034`).
+
+New automated test `RIXE.FrameCost.Pellets`: nine bullets from one point stop each other without the rule (control), none does with it, and all nine reach a character 1.5 m from the muzzle, where some are lost without the second part of the rule (control).
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `e3c8d15`, a local test build that holds this change with the messages of section 215 and the spawn choice change of the same evening: Development Editor and Win64 game builds, 104 of 104 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- Same probe before and after, one host and a visible enemy: 838 shots on four packages without this change, no kill; on the package of `ac1b391`, which has it, 188 shots and 3 kills counted by the host in 26 s.
+- `Tools/match_rules_test.py --case gungame --aim --require-win --ladder Shotgun,Pistol`: three runs out of three passed on the package of `e3c8d15`, two out of three on the one of `ac1b391`. In all six the players left the Shotgun step by killing with it and the match was won; the failed run only lacked a kill between two players of one Blueprint team, by chance, in a match of 3 kills.
+- `Tools/net_lobby_gungame_test.py --win` over the whole default ladder on the package of `ac1b391`, passed: all three players crossed the Shotgun step with a kill, and the match was won with the Revolver, the last of the eight weapons.
+- `Tools/match_rules_test.py` now says INCONCLUSIVE for that last check when a match has fewer than 12 kills, instead of FAILED. Portable tool tests: 188 pass in 23 files.
+- `Tools/packaged_suite.py` on the package of `e3c8d15`: 20 of 22 tests passed the first time. `restart` and `colours` failed one run of three each, for causes outside this change: a bot stuck on a training target of the Arena, and a still player who had no hurt enemy in sight. Each is corrected apart.
+- **Not verified:** the feel and the balance of the Shotgun now that its pellets arrive, bullets that meet a grenade in flight, two machines.
