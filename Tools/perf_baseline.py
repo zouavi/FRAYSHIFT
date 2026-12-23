@@ -53,7 +53,9 @@ POPULATION = {
 NET = ("Replication/OutRate", "Replication/InRate", "Replication/ServerReplicateActorTimeMS")
 SCOPES = "Exclusive/GameThread/"  # game-thread time spent in one scope, its child scopes excluded
 LOAD_ALLOWANCE = 40  # seconds of start-up before the capture begins
-CAPTURE_END = "CsvProfiler.ExitAfterCsvProfiling"  # Unreal logs this when it exits by itself, CSV complete
+# Unreal logs this once the CSV file is written and closed. The exit line that follows it
+# ("CsvProfiler.ExitAfterCsvProfiling") proves no more, and the forced exit can lose it.
+CAPTURE_END = "CSV finalize time"
 SPIKE_MS = 50.0  # spike threshold: a frame longer than this is visible as a hitch
 
 
