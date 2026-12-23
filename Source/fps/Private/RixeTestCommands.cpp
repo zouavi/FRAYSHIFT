@@ -5,6 +5,7 @@
 //   rixe.test.where [S]       every S s (default 0.1) logs, in one line, the clock of the PC, the world time and what this machine
 //                             has of each character (network id, team, health, weapon, place; "o": the one of this player) and of each
 //                             door (open, how far). Tools/net_convergence_test.py compares the host with the players.
+//                             Compiled only with RIXE_TEST_AIM=1: a player could read where every enemy is.
 //   rixe.test.rename N NAME  player: once in a match, asks N times (one per second) to be renamed NAME1, NAME2...
 //                             (checks the server's name rules; NAME may contain ':', never ',').
 //   rixe.test.chat [delay] /cmd  runs a chat command after delay seconds and logs the note the player would see.
@@ -385,46 +386,6 @@ static void ReportOnce(UWorld* W)
 	UE_LOG(LogRixeTest, Log, TEXT("Report: players=%d [%s]"), Players.Num(), *FString::Join(Players, TEXT(" ")));
 }
 
-static void WhereOnce(UWorld* W)
-{
-	const UNetDriver* Driver = W->GetNetDriver();
-	const FNetGUIDCache* Ids = Driver ? Driver->GetNetGuidCache().Get() : nullptr;
-	if (!Ids)
-	{
-		return;
-	}
-	TArray<FString> Parts;
-	for (const ACharacter* Pawn : TActorRange<ACharacter>(W))
-	{
-		const FNetworkGUID Id = Ids->GetNetGUID(Pawn);
-		if (!Id.IsValid())
-		{
-			continue;	// no other machine knows this character yet
-		}
-		double Hp = -1.0;
-		RixeScore::ReadPawnHealth(Pawn, Hp);
-		const UObject* Weapon = nullptr;
-		for (const FName Variable : { FName(TEXT("Current Weapon")), FName(TEXT("Weapon")) })	// a player's, then a bot's
-		{
-			const FObjectPropertyBase* Held = Weapon ? nullptr : RixeReflect::Find<FObjectPropertyBase>(Pawn, Variable);
-			Weapon = Held ? Held->GetObjectPropertyValue_InContainer(Pawn) : Weapon;
-		}
-		const FVector At = Pawn->GetActorLocation();
-		Parts.Add(FString::Printf(TEXT("c%s,%d,%.0f,%s,%.0f,%.0f,%.0f"), *Id.ToString(), TeamOf(Pawn), Hp,
-			Weapon ? *Weapon->GetClass()->GetName() : TEXT("none"), At.X, At.Y, At.Z));
-		if (Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled())
-		{
-			Parts.Add(FString::Printf(TEXT("o%s"), *Id.ToString()));
-		}
-	}
-	for (const ARixeDoor* Door : TActorRange<ARixeDoor>(W))
-	{
-		Parts.Add(FString::Printf(TEXT("d%s,%d,%.1f"), *Door->GetName(), int32(Door->RixeIsOpen()), Door->RixeGetOpenAlpha()));
-	}
-	UE_LOG(LogRixeTest, Log, TEXT("Where: clock=%.3f time=%.2f %s"), FDateTime::UtcNow().ToUnixTimestampDecimal(),
-		W->GetTimeSeconds(), *FString::Join(Parts, TEXT(" ")));
-}
-
 /** Runs Do(world) every Interval seconds, in each match until the game closes. */
 static void Every(UWorld* World, float Interval, void (*Do)(UWorld*))
 {
@@ -442,11 +403,6 @@ static void Every(UWorld* World, float Interval, void (*Do)(UWorld*))
 		}
 		return true;
 	}), Interval);
-}
-
-static void Where(const TArray<FString>& Args, UWorld* World)
-{
-	Every(World, Args.Num() > 0 ? FMath::Max(0.03f, FCString::Atof(*Args[0])) : 0.1f, &WhereOnce);
 }
 
 static void Report(const TArray<FString>& Args, UWorld* World)
@@ -692,10 +648,6 @@ static void LeaveHurt(const TArray<FString>& Args, UWorld* World)
 		return false;
 	}), 0.1f);
 }
-
-static FAutoConsoleCommandWithWorldAndArgs WhereCmd(TEXT("rixe.test.where"),
-	TEXT("Test only: log the place and state of every character and door on this machine every S s. Args: [S]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Where));
 
 static FAutoConsoleCommandWithWorldAndArgs LeaveHurtCmd(TEXT("rixe.test.leavehurt"),
 	TEXT("Test only: leave the match S s after the first loss of health. Args: S"),
@@ -1086,6 +1038,55 @@ static FString CareerLine(UGameInstance* GI)
 }
 
 #if RIXE_TEST_AIM
+static void WhereOnce(UWorld* W)
+{
+	const UNetDriver* Driver = W->GetNetDriver();
+	const FNetGUIDCache* Ids = Driver ? Driver->GetNetGuidCache().Get() : nullptr;
+	if (!Ids)
+	{
+		return;
+	}
+	TArray<FString> Parts;
+	for (const ACharacter* Pawn : TActorRange<ACharacter>(W))
+	{
+		const FNetworkGUID Id = Ids->GetNetGUID(Pawn);
+		if (!Id.IsValid())
+		{
+			continue;	// no other machine knows this character yet
+		}
+		double Hp = -1.0;
+		RixeScore::ReadPawnHealth(Pawn, Hp);
+		const UObject* Weapon = nullptr;
+		for (const FName Variable : { FName(TEXT("Current Weapon")), FName(TEXT("Weapon")) })	// a player's, then a bot's
+		{
+			const FObjectPropertyBase* Held = Weapon ? nullptr : RixeReflect::Find<FObjectPropertyBase>(Pawn, Variable);
+			Weapon = Held ? Held->GetObjectPropertyValue_InContainer(Pawn) : Weapon;
+		}
+		const FVector At = Pawn->GetActorLocation();
+		Parts.Add(FString::Printf(TEXT("c%s,%d,%.0f,%s,%.0f,%.0f,%.0f"), *Id.ToString(), TeamOf(Pawn), Hp,
+			Weapon ? *Weapon->GetClass()->GetName() : TEXT("none"), At.X, At.Y, At.Z));
+		if (Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled())
+		{
+			Parts.Add(FString::Printf(TEXT("o%s"), *Id.ToString()));
+		}
+	}
+	for (const ARixeDoor* Door : TActorRange<ARixeDoor>(W))
+	{
+		Parts.Add(FString::Printf(TEXT("d%s,%d,%.1f"), *Door->GetName(), int32(Door->RixeIsOpen()), Door->RixeGetOpenAlpha()));
+	}
+	UE_LOG(LogRixeTest, Log, TEXT("Where: clock=%.3f time=%.2f %s"), FDateTime::UtcNow().ToUnixTimestampDecimal(),
+		W->GetTimeSeconds(), *FString::Join(Parts, TEXT(" ")));
+}
+
+static void Where(const TArray<FString>& Args, UWorld* World)
+{
+	Every(World, Args.Num() > 0 ? FMath::Max(0.03f, FCString::Atof(*Args[0])) : 0.1f, &WhereOnce);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs WhereCmd(TEXT("rixe.test.where"),
+	TEXT("Test only: log the place and state of every character and door on this machine every S s. Args: [S]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Where));
+
 static bool PanelOpen(UGameInstance* GI)
 {
 	const URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
