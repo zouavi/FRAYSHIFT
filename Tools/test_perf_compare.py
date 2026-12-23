@@ -25,7 +25,7 @@ def host_log(map_name="arena", preset="balanced"):
         "LogRixeGraphics: Display:   ray tracing: r.RayTracing.Enable=0 r.Lumen.HardwareRayTracing=0 IsRayTracingEnabled=0\n"
         f"LogRixeTest: Report: world=7 mode=host map={Path(baseline.MAPS[map_name]).name} "
         "time=30 pawn=Player team=1 widgets[]\n"
-        f"LogCore: Engine exit requested (reason: {baseline.CAPTURE_END})\n"
+        f"LogCsvProfiler: Display:   {baseline.CAPTURE_END} : 0.019 seconds\n"
     )
 
 
@@ -153,6 +153,7 @@ class ComparisonTest(unittest.TestCase):
     def test_reject_failed_or_unconfirmed_end_even_with_a_full_csv(self):
         for code, log, message in ((777003, None, "exited with code 777003"),
                                    (0, "LogCore: Engine exit requested (reason: closed)\n", "end of the capture"),
+                                   (0, "LogCsvProfiler: Display: Capture Ended. Writing CSV to file\n", "end of the capture"),
                                    (0, "", "end of the capture")):
             with self.subTest(code=code, log=log):
                 self.out = self.root / f"output-{code}-{len(log or '')}"
