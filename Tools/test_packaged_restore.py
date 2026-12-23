@@ -111,6 +111,20 @@ class Files(unittest.TestCase):
         self.write("Friends.before-import-2.txt", "old Friends")
         self.assertFalse(restore.kept_aside(self.saved, before), "a refused restore wrote too")
 
+    def test_identifiers_of_the_profile_and_of_its_copies(self):
+        self.write("Profile.txt", "0" * 31 + "a\n")
+        self.write("Profile.before-import-1.txt", "0" * 31 + "b\n")
+        self.write("Friends.txt", "0" * 31 + "c\n")
+        self.assertEqual(restore.identifiers(self.saved), {"0" * 31 + "a", "0" * 31 + "b"})
+
+    def test_a_word_left_behind_is_found_in_a_text_a_save_and_a_name(self):
+        self.write("Pseudonym.txt", "ProfilNeuf")
+        self.assertEqual(restore.left_behind(self.saved, "ProfilUn"), [])
+        (self.local / "Pseudonym.txt.bak").write_bytes(b"\x00\xffProfilUn")
+        (self.saved / "a.sav").write_bytes("xProfilUn".encode("utf-16-le"))
+        (self.saved / "ProfilUn.log").write_bytes(b"")
+        self.assertEqual(restore.left_behind(self.saved, "Autre", "ProfilUn"), ["ProfilUn.log", "RixeLocal/Pseudonym.txt.bak", "a.sav"])
+
     def test_nothing_known_before_is_not_kept(self):
         self.assertFalse(restore.kept_aside(self.saved, {}))
 

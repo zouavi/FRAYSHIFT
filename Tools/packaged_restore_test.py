@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Encrypted backup restored in another profile, in a packaged Development build (issue #254, one-PC part, Windows).
 
-Two fresh user directories stand for two PCs. The commands are the ones a player types in the chat (`/profil ...`), given
-by `rixe.test.chat`; each start of the game is a new process, ended without warning like a crash.
+Two fresh user directories stand for two PCs. The commands are the ones a player types in the chat (`/profil ...`), but
+`rixe.test.chat` gives them straight to the code that handles them; each start of the game is a new process, without
+picture nor sound, ended without warning like a crash.
 
   1. first profile: a pseudonym, a friend, a graphics preset, team colours, a field of view and one finished match; a
      favourite server and a blocked name are written before the start, in the format of the game;
@@ -12,14 +13,18 @@ by `rixe.test.chat`; each start of the game is a new process, ended without warn
      wrong password, then cut short, then whole with the right password. The first two change no file at all; the third
      gives the pseudonym, the friend, the statistics and the keys of the first profile in the same game;
   4. the second profile starts again: it reads the same pseudonym, friend, statistics, keys, graphics and field of view as
-     the first one, its files hold the same data, and its own previous files were kept aside.
+     the first one, its files hold the same data, and its own previous files were kept aside;
+  5. it erases everything (`/profil effacer confirmer`): the shipped keys are back in the same game;
+  6. it starts again, as on the first day: no pseudonym, no friend, no statistics, the shipped settings, and no file of its
+     user directory where a name, an identifier or a server of the two profiles can still be read, the logs included.
 
 What it does not prove:
   - the game shows the reason of a refusal on the screen only: here a refusal is the files that did not change, and the
     same command that works a moment later;
   - the servers, the blocked name and the team colours are compared as files, not on the screen;
   - the crosshair and the sounds also travel in the backup, but no test command changes them: they are not looked at;
-  - it is not a second PC: same Windows account, same graphics card, same disk. Issue #254 needs a second physical PC.
+  - the graphics preset and the field of view are values read in the log: no picture is drawn;
+  - it is not a second PC: same Windows account, same disk. Issue #254 needs a second physical PC.
 
 Example:
   python Tools/packaged_restore_test.py --build D:/RIXE_Builds/dev-<sha>-aim/Windows
@@ -31,6 +36,7 @@ import base64
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,6 +48,7 @@ from keys_test import LINE as KEYS
 from match_rules_test import CAP_FPS, MAP, OVERRIDE, text, wait_for
 
 NAME, FRIEND, SERVER, BLOCKED = "ProfilUn", "AmiCommun", "203.0.113.5:7777\tServeur favori\n", "nombloque\n"
+ERASE = "/profil effacer confirmer"
 OTHER_NAME, OTHER_FRIEND = "ProfilDeux", "AncienAmi"
 FRIEND_ID, OTHER_FRIEND_ID = "a1" * 16, "b2" * 16
 # Test values: they only protect the throwaway profiles of this test, and the test log shows them.
@@ -112,6 +119,19 @@ def kept_aside(saved: Path, before: dict[str, str]) -> bool:
                for name in ("Profile", "Friends")) and digest(local / "Pseudonym.txt.bak") == before.get("RixeLocal/Pseudonym.txt", "-")
 
 
+def identifiers(saved: Path) -> set[str]:
+    """The random identifiers of the profile and of the copies kept beside it."""
+    return {found for p in (saved / "RixeLocal").glob("Profile*") for found in re.findall(r"\b[0-9a-f]{32}\b", text(p))}
+
+
+def left_behind(user: Path, *words: str) -> list[str]:
+    """The files of a user directory where one of the words can be read, in the name or in the content."""
+    wanted = [word.encode(code) for word in words for code in ("utf-8", "utf-16-le")]
+    files = [p for p in user.rglob("*") if p.is_file()]
+    return sorted(p.relative_to(user).as_posix() for p in files
+                  if any(w in data for w in wanted for data in (p.name.encode(), p.read_bytes())))
+
+
 def cut_short(whole: str) -> str:
     """About 60 % of a backup, cut on a whole base64 group: the text stays well formed, only the content is incomplete."""
     return whole[:len(SEALED) + (len(whole) * 6 // 10 - len(SEALED)) // 4 * 4]
@@ -148,8 +168,10 @@ class Game:
 
     def __init__(self, exe: Path, user: Path, log: Path, commands: list[str], *before: str):
         self.log = log
+        # Inside the user directory it is the log that the game keeps by itself: that one must go too when all is erased.
+        file = "" if user in log.parents else f'-abslog="{log.as_posix()}" '
         self.proc = subprocess.Popen(f'"{exe}" fps {" ".join(before)} -nullrhi {CAP_FPS} -nosound -unattended '
-                                     f'-UserDir="{user.as_posix()}" -abslog="{log.as_posix()}" -ExecCmds="{", ".join(commands)}"')
+                                     f'-UserDir="{user.as_posix()}" {file}-ExecCmds="{", ".join(commands)}"')
 
     def __enter__(self) -> "Game":
         return self
@@ -223,7 +245,7 @@ def scenario(exe: Path, root: Path, timeout: int, checks: dict[str, bool]) -> No
     steps = [*chat((3, f"/profil pseudo {OTHER_NAME}"), (4, f"/profil ajouter {OTHER_FRIEND}~{OTHER_FRIEND_ID}"), (30, "/profil dossier"),
                    (40, wrong), (60, "/profil pseudo"), (70, right), (90, "/profil liste"), (100, right),
                    (120, "/profil pseudo"), (121, "/profil liste"), (122, "/profil stats")),
-             "rixe.test.after 5 rixe.test.keys", "rixe.test.after 125 rixe.test.keys"]
+             "rixe.test.fov", "rixe.test.after 5 rixe.test.keys", "rixe.test.after 125 rixe.test.keys"]
     with Game(exe, two, root / "3_restore.log", steps) as game:
         game.answered("/profil dossier")
         own_keys = game.tab(1)
@@ -240,7 +262,8 @@ def scenario(exe: Path, root: Path, timeout: int, checks: dict[str, bool]) -> No
         live = {"pseudonym": game.answered("/profil pseudo", 2), "friends": game.answered("/profil liste", 2),
                 "statistics": game.answered("/profil stats"), "keys": game.tab(2)}
     log = text(root / "3_restore.log")
-    say(f"second profile before the restore: {name} / {friend} / {own_keys} / {readings(log)['graphics']}")
+    shipped = readings(log)
+    say(f"second profile before the restore: {name} / {friend} / {own_keys} / {shipped['graphics']} / {shipped['view']}")
     say(f"second profile in the same game: {live}")
     for what, now in (("wrong password", after_wrong), ("cut file", after_cut)):
         if now != before:
@@ -249,7 +272,7 @@ def scenario(exe: Path, root: Path, timeout: int, checks: dict[str, bool]) -> No
         # Said when the background work starts. "Already running" here would mean that the previous try had not ended.
         "three_restores_accepted_to_start": [s.startswith("Chiffrement en cours") for s in answers(log, wrong) + answers(log, right)] == [True] * 3,
         "second_had_its_own": bool(before) and OTHER_NAME in name and OTHER_FRIEND in friend and own_keys == ("", "", "")
-        and readings(log)["graphics"] not in (None, first["graphics"]),
+        and shipped["graphics"] not in (None, first["graphics"]) and shipped["view"] not in (None, first["view"]),
         "wrong_password_changed_nothing": bool(before) and after_wrong == before,
         "cut_file_changed_nothing": bool(before) and after_cut == before,
     }
@@ -269,6 +292,34 @@ def scenario(exe: Path, root: Path, timeout: int, checks: dict[str, bool]) -> No
         "same_friends_file": bool(friends(a)) and friends(a) == friends(b),
         "same_graphics_file": bool(graphics(a)) and graphics(a) == graphics(b),
         "previous_files_kept": kept_aside(b, before),
+    }
+
+    words = (NAME, OTHER_NAME, FRIEND, OTHER_FRIEND, FRIEND_ID, OTHER_FRIEND_ID, SERVER.split(":")[0], BLOCKED.strip(), *identifiers(b))
+    own_log = b / "Logs" / "fps.log"
+    checks["two_identifiers_to_erase"] = len(identifiers(b)) == 2
+    with Game(exe, two, own_log, [*chat((5, "/profil pseudo"), (6, "/profil liste"), (12, ERASE)), "rixe.test.after 15 rixe.test.keys"]) as game:
+        said = game.answered(ERASE)
+        erased_keys = game.tab(1)
+    shutil.copyfile(own_log, root / "5_erase.log")
+    with_names = left_behind(two, *words)
+    # The statistics are asked first: the log of the start before this one, which is there until the game replaces it, has none.
+    with Game(exe, two, own_log, [*READ, "rixe.test.after 4 rixe.test.keys"]) as game:
+        game.answered("/profil stats")
+        game.tab(1)
+    shutil.copyfile(own_log, root / "6_erased.log")
+    last, left = readings(text(root / "6_erased.log")), left_behind(two, *words)
+    say(f"erased: {said[:60]} / {erased_keys} / names still in {with_names}, after the next start in {left}")
+    say(f"after the erasure and a restart: {last}")
+    checks |= {
+        "erase_said_all": said.startswith("Toutes vos donnees"),
+        "erase_live_keys": erased_keys == ("", "", ""),
+        "erase_left_the_running_log_only": with_names == ["Saved/Logs/fps.log"],
+        "erased_profile": all((last[what] or "").startswith("Aucun") for what in ("pseudonym", "friends", "statistics")) and not career(b),
+        # The erasure writes the shipped preset in a new file: the next start calls it a saved choice.
+        "erased_settings": bool(shipped["view"]) and last["view"] == shipped["view"]
+        and last["graphics"] == shipped["graphics"].replace("first start, default preset", "saved choice"),
+        "erased_keys": last["keys"] == ("", "", ""),
+        "erased_every_file": len(identifiers(b)) == 1 and not left,
     }
 
 
