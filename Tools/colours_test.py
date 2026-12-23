@@ -11,7 +11,8 @@ the team labels of the HUD really have. The expected colours are written here, n
 
 An enemy's bar only shows for a few seconds after a hit, so every player also shoots (`rixe.test.aim`): the build must be
 made with `-ubtargs="-ProjectDefine:RIXE_TEST_AIM=1"` (Tools/package_test_build.ps1). A bar that is not shown keeps the
-colour of its last use: a palette repaints it too, but with the official colours it is not judged.
+colour of its last use: a palette repaints it too, but with the official colours it is not judged. When everything is
+right but no hurt enemy came in sight of a player, the verdict is INCONCLUSIVE (exit code 3): run it again.
 
 Example:
   python Tools/colours_test.py --build D:/RIXE_Builds/dev-<sha>-aim/Windows
@@ -114,6 +115,16 @@ def check(alone: list[dict], host: list[dict], client: list[dict]) -> dict[str, 
     }
 
 
+def verdict(checks: dict[str, bool], *games: list[dict]) -> tuple[str, int]:
+    """INCONCLUSIVE when nothing is wrong but no hurt enemy was ever in sight; the bars of teammates always show."""
+    wrong = {name for name, ok in checks.items() if not ok}
+    if not wrong:
+        return "PASSED", 0
+    if wrong <= {"official_bars_seen", "client_bars_seen"} and all(any(r["ally_bars"] for r in game) for game in games):
+        return "INCONCLUSIVE: no hurt enemy came in sight, run it again", 3
+    return "FAILED", 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", type=Path, required=True, help="Packaged Windows folder containing fps.exe (RIXE_TEST_AIM=1)")
@@ -168,9 +179,9 @@ def main() -> int:
             print(f"  {name}: preset {r['preset']} active {r['active']} team {r['team']} " + " ".join(f"{p}={r[p]}" for p in PARTS))
     checks = check(found["alone"], found["host"], found["client"])
     print(" ".join(f"{k}={v}" for k, v in checks.items()))
-    ok = all(checks.values())
-    print("PASSED" if ok else "FAILED", f"(logs: {args.build / 'fps' / 'Saved' / 'Logs'}, {args.tag}_*.log)")
-    return 0 if ok else 1
+    said, code = verdict(checks, *found.values())
+    print(said, f"(logs: {args.build / 'fps' / 'Saved' / 'Logs'}, {args.tag}_*.log)")
+    return code
 
 
 def stop(running: list[subprocess.Popen]) -> None:

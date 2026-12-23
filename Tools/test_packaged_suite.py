@@ -28,6 +28,10 @@ class PackagedSuiteTest(unittest.TestCase):
         self.assertEqual(suite.verdict([0]), "PASSED")
         self.assertEqual(suite.verdict([1, 1, 1]), "FAILED")
         self.assertEqual(suite.verdict([1, 0, 0]), "UNSTABLE (1 of 3 runs failed)")
+        self.assertEqual(suite.verdict([3, 0, 0]), "PASSED (1 inconclusive)")
+        self.assertEqual(suite.verdict([3, 3, 3]), "INCONCLUSIVE")
+        self.assertEqual(suite.verdict([3, 1, 0]), "UNSTABLE (1 of 2 runs failed) (1 inconclusive)")
+        self.assertEqual(suite.verdict([1, 3, 1]), "FAILED (1 inconclusive)")
 
     def test_the_logs_of_a_failed_run_are_kept(self):
         with tempfile.TemporaryDirectory() as folder:

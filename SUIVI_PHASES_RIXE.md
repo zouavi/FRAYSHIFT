@@ -3855,3 +3855,23 @@ New automated test `RIXE.FrameCost.Pellets`: nine bullets from one point stop ea
 - `Tools/match_rules_test.py` now says INCONCLUSIVE for that last check when a match has fewer than 12 kills, instead of FAILED. Portable tool tests: 188 pass in 23 files.
 - `Tools/packaged_suite.py` on the package of `e3c8d15`: 20 of 22 tests passed the first time. `restart` and `colours` failed one run of three each, for causes outside this change: a bot stuck on a training target of the Arena, and a still player who had no hurt enemy in sight. Each is corrected apart.
 - **Not verified:** the feel and the balance of the Shotgun now that its pellets arrive, bullets that meet a grenade in flight, two machines.
+
+## 217. Phase 3 — Packaged tests that failed one run out of three (22 December 2026)
+
+Three causes were found. Two are in the tests, the game was right; the third is a real defect of a map object.
+
+**Change (tests only, nothing for the players):**
+- Restart of the host's match: Unreal passes through an empty map without a name between two maps. A report made at that very moment counted as a player who had left the Arena. `Tools/packaged_listen_restart_test.py` and `Tools/net_moderation_test.py` no longer count that map as a place, and still require the player back in the Arena.
+- Team colours: the test player stands still, and in one run no hurt enemy came in its sight at any of its looks, so no enemy bar could be judged. `Tools/colours_test.py` now says INCONCLUSIVE (exit code 3) when that is the only thing missing. A missing bar of a teammate, a wrong colour or a missing report is still a failure.
+- `Tools/packaged_suite.py` runs an inconclusive test again and counts it apart: it neither passes nor fails a test, and a test that never could judge has not passed.
+
+**A bot stuck on a training target of the Arena (issue 292, defect of the game):** in one restart run a bot walked into a target and stayed there; Unreal reported it as stuck three times or more in a row, which the test refuses. The correction of 15 December (PR 308) let characters through the target, but its answer was saved beside a named collision profile, which Unreal applies again at each load: once the map was loaded again, the target blocked as before. The new correction keeps the saved answers. It is in PR 399, which stays open for the owner because it changes an asset and the provenance manifest.
+
+The restart and moderation tests now also print what a stuck character pushed against.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 22 December 2026):**
+- `Tools/colours_test.py` read again on the kept logs of the failed run (package of `e3c8d15`): 26 bars of teammates and 23 of enemies on the host, 24 and none on the client. The only missing thing is the enemy bar on the client: INCONCLUSIVE, exit code 3. The two other runs of that suite had passed.
+- The report made during the travel that failed one restart run on the package of `ac1b391` is a new case of `Tools/validate_project.py`: it is accepted next to a report from the right map, and a restart with no other report, a wrong map or another role is still refused.
+- Portable tool tests: 189 pass in 23 files, with new cases for the inconclusive verdict of the colours and of the suite.
+- The package of `e271edd` (the source of `main`, the lighter spawn choice of PR 393 and the correction of the target, PR 399) with these tools: the restart test and the moderation test passed three times each. No warning names a target; the 36 warnings left are characters against characters. Of the seven restart runs of the evening before the correction, only three had a warning against a target, so these six runs alone do not prove the correction; PR 399 gives the reading of the collision profile.
+- **Not verified:** two machines; an inconclusive colours run in a new packaged match (it depends on chance).

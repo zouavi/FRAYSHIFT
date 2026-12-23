@@ -2,7 +2,8 @@
 import copy
 import unittest
 
-from colours_test import (ASKED, BAR_ALLY, BAR_ENEMY, BLUE, CUSTOM, PALETTES, RED, SAVED, check, custom, readings)
+from colours_test import (ASKED, BAR_ALLY, BAR_ENEMY, BLUE, CUSTOM, PALETTES, RED, SAVED, check, custom, readings,
+                          verdict)
 
 WHITE = (1.0, 1.0, 1.0)
 DESIGN = (1.0, 0.2, 0.12)  # a bar that was never shown
@@ -75,6 +76,24 @@ class ColourRulesTest(unittest.TestCase):
         for reading in runs["client"]:
             reading["ally_bars"], reading["ally_hidden"] = [], reading["ally_bars"]
         self.assertEqual(self.failed(runs), {"client_bars_seen"})
+
+    def test_no_hurt_enemy_in_sight_is_inconclusive(self):
+        def said(runs: dict) -> int:
+            return verdict(check(**runs), *runs.values())[1]
+        self.assertEqual(said(good()), 0)
+        runs = good()
+        for reading in runs["client"]:
+            reading["enemy_bars"] = []
+        self.assertEqual(self.failed(runs), {"client_bars_seen"})
+        self.assertEqual(said(runs), 3)
+        runs["client"][0]["ally"] = [WHITE]  # something else is wrong too
+        self.assertEqual(said(runs), 1)
+        runs = good()
+        for reading in runs["client"]:
+            reading["ally_bars"] = []  # a teammate's bar always shows: this one is a defect
+        self.assertEqual(said(runs), 1)
+        runs["client"] = []
+        self.assertEqual(said(runs), 1)
 
     def test_a_missing_reading_fails(self):
         for run in ("alone", "host", "client"):
