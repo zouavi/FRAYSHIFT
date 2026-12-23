@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "RixeConnectCode.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/TimerHandle.h"
@@ -104,6 +105,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|PrivateCode")
 	FString GetLastMessage() const { return LastMessage; }
 
+	/** Player side: joins, hosts or gives up. Drops the explanation of the last connection problem, shown or still to show. */
+	void ForgetNote();
+
 	UPROPERTY(BlueprintAssignable, Category = "RIXE|PrivateCode")
 	FRixeCodeResult OnJoinResult;
 
@@ -130,13 +134,14 @@ private:
 	FString LastMessage;
 	/**
 	 * Player side: when a connection to a host fails or drops, a short French explanation (match full, host not
-	 * answering, host left, different game version) is shown in the chat box once the player is back on the
-	 * offline map. Nothing is shown if the player reconnects first (match restart).
+	 * answering, host left, different game version) is shown on the start page, or in the chat box when that page
+	 * is closed, once the player is back on the offline map. Nothing is shown if the player reconnects first
+	 * (match restart).
 	 */
 	void HandleNetworkFailure(UWorld* World, class UNetDriver* NetDriver, ENetworkFailure::Type Type, const FString& Error);
 	void DeliverPendingNote();
 	FDelegateHandle NetFailureHandle;
-	FTimerHandle NoteHandle;
+	FTSTicker::FDelegateHandle NoteHandle;
 	FString PendingNote;
 	double PendingNoteSince = 0.0;
 	FTimerHandle WatchdogHandle;
