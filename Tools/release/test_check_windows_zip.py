@@ -46,6 +46,9 @@ class PathsTest(unittest.TestCase):
         self.assertEqual(audit_entries([ZipInfo("fps.exe"), entry])["symbolic link"], 1)
 
 
+INSTALLER = "Engine/Extras/Redist/en-us/vc_redist.x64.exe"
+
+
 class CliTest(unittest.TestCase):
     def run_zip(self, entries, digest_matches=True, shipping=False):
         with TemporaryDirectory() as tmp:
@@ -80,7 +83,8 @@ class CliTest(unittest.TestCase):
         for wrapper in ("", "Windows/"):
             with self.subTest(wrapper=wrapper):
                 result = self.run_zip([wrapper + "fps.exe",
-                                       wrapper + "fps/Binaries/Win64/fps-Win64-Shipping.exe"],
+                                       wrapper + "fps/Binaries/Win64/fps-Win64-Shipping.exe",
+                                       wrapper + INSTALLER],
                                       shipping=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("build configuration, payload contents and startup not checked",
@@ -100,6 +104,15 @@ class CliTest(unittest.TestCase):
         result = self.run_zip(names, shipping=True)
         self.assertEqual(result.returncode, 1)
         self.assertIn("Development executable beside the Shipping one", result.stderr)
+
+    def test_shipping_layout_needs_the_runtime_installer(self):
+        names = ["fps.exe", "fps/Binaries/Win64/fps-Win64-Shipping.exe"]
+        self.assertEqual(self.run_zip(names).returncode, 0)
+        for extra in ([], [(INSTALLER, b"")], ["Other/" + INSTALLER]):
+            with self.subTest(extra=extra):
+                result = self.run_zip(names + extra, shipping=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("missing or empty Visual C++ runtime installer", result.stderr)
 
     def test_shipping_executable_must_share_launcher_wrapper(self):
         result = self.run_zip(["Windows/fps.exe",

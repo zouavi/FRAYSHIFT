@@ -4062,3 +4062,42 @@ Adding the installer changes what is distributed and its notices, so it was not 
 - The program contains 16 source paths of the build folder (`D:\...\Source\fps\Private\*.cpp`), without user
   name, address or key.
 - Publication (notes, SHA-256, upload) needs the owner's explicit yes: **not done**.
+
+## 221. Phase 6 — The Shipping package holds the Visual C++ runtime installer (issue 257, 23 December 2026)
+
+Section 220 found that the package needs the Visual C++ runtime and does not hold its installer. The owner approved adding
+it on 23 December 2026. The package is private: nothing was uploaded or published.
+
+**Change**
+
+- `Tools/release/make_release.ps1 -Config Shipping` packages with Unreal's option `-prereqs` and stops if
+  `Engine/Extras/Redist/en-us/vc_redist.x64.exe` is not in the package. The Development command is unchanged.
+- `check_windows_zip.py --require-shipping-layout` refuses a package without that file, or with an empty one.
+- `PLAYER_NOTICE.txt` and `THIRD_PARTY_NOTICES.md` describe the runtime, its origin and Microsoft's terms.
+
+**Evidence** — game code `a82fb4c51a7eb0e2d17b428cbcfc17e33249148d` (no game file changed since `b42195e`), packaged with the
+script of this change, Unreal 5.8, Windows 10, one PC (4 cores), 23 December 2026
+
+| Check | Result |
+|---|---|
+| Win64 Shipping build and package | **Passed**: `BUILD SUCCESSFUL`, exit code 0 |
+| Private ZIP | 430,142,102 bytes, 32 files, SHA-256 `00eaff26db4d3bc4fe7bd29f5b07bac8756e209f4d645bda4ca5400598fb2d13` |
+| Compared with the ZIP of section 220 | The 30 earlier files have the same size and CRC-32; the only two new files are `vc_redist.x64.exe` and `vc_redist.arm64.exe` |
+| The two installers | Same SHA-256 as the files of the Unreal 5.8 installation, valid Microsoft signature, version 14.50.35719 |
+| `check_windows_zip.py --require-shipping-layout` | **Passed**; the ZIP of section 220 is refused, as intended |
+| `audit_pak_provenance.py` | 266 project packages, 0 blocked, 0 unlisted, 0 missing notice; exit code 2 (inconclusive), its normal answer for IoStore |
+| Private files, secrets, test cheats | **None found**: 1,737 pak entries, 2,524 IoStore entries, 32 ZIP files |
+| Start of the extracted ZIP, new profile, development PC | **Passed** twice: the game itself (75 s), then through the launcher `fps.exe` (50 s, the game wrote its new profile) |
+| Host and client match, restart | **Not run again**: passed in section 220 with the same game files |
+| Installer offered and run on a PC without the runtime | **Not run**: Windows Sandbox and Hyper-V are off on this PC |
+| Portable tests | **Passed**: `Tools` 162, `Tools/release` 28, `split_spec.py check` |
+
+**Limits and not verified**
+
+- That `fps.exe` offers the installer when the runtime is missing is read from the program, not seen.
+- Unreal adds the ARM64 installer beside the x64 one; it was kept. The ZIP is about 30 MB larger.
+- This ZIP takes its player notice and licences from `a82fb4c`, so it does not hold the new notices. A package meant for
+  publication must be built again after this change is merged.
+- Microsoft limits the distribution of these files to licensed Visual Studio users. The PC has Visual Studio
+  Community 2022; no qualified legal review was obtained.
+- The Development test packages already published do not hold the installer either; they were not changed.

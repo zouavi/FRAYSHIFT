@@ -18,6 +18,6 @@ Portable regression suite: `python -m unittest discover -s Tools/release -p test
 py -3.11 Tools/release/check_windows_zip.py FRAYSHIFT-candidate.zip --sha256 EXPECTED_64_HEX_DIGITS --require-shipping-layout
 ```
 
-This option checks for a non-empty `fps.exe` launcher and `fps/Binaries/Win64/fps-Win64-Shipping.exe` in the same staged root (optionally under one wrapper directory). It refuses a Development game (`fps/Binaries/Win64/fps.exe`) left in the same folder. Do not use it for a Development ZIP. Matching filenames do not certify the build configuration; save the actual Shipping packaging log.
+This option checks for a non-empty `fps.exe` launcher and `fps/Binaries/Win64/fps-Win64-Shipping.exe` in the same staged root (optionally under one wrapper directory). It refuses a Development game (`fps/Binaries/Win64/fps.exe`) left in the same folder, and a package without the Visual C++ runtime installer (`Engine/Extras/Redist/en-us/vc_redist.x64.exe`), which the launcher offers when the PC lacks the runtime. Do not use it for a Development ZIP. Matching filenames do not certify the build configuration; save the actual Shipping packaging log.
 
 `Tools/release/make_release.ps1 -Config Shipping` builds such a candidate, zips it and starts the extracted copy with a new profile. It publishes nothing. A Shipping game writes no log and ignores a map given on the command line: play the host and client match and its restart by hand through the menus, each game with its own `-UserDir`, so that the profile of the PC is not used.

@@ -15,6 +15,8 @@ $repo = if ($Repo) { (Resolve-Path $Repo).Path } else { Split-Path (Split-Path $
 $shipping = $Config -eq "Shipping"
 $kind = if ($shipping) { "shipping" } else { "test" }
 $exe = if ($shipping) { "fps\Binaries\Win64\fps-Win64-Shipping.exe" } else { "fps\Binaries\Win64\fps.exe" }
+# Microsoft's Visual C++ runtime installers: the launcher fps.exe offers them when the runtime is missing.
+$extra = @(if ($shipping) { "-prereqs" })
 $project = Join-Path $repo "fps.uproject"
 . (Join-Path $repo "Tools\ue_lock.ps1")
 
@@ -39,7 +41,7 @@ if (-not (Enter-UeLock $lock (Get-Date).AddMinutes($LockTimeoutMin))) { Fail "Un
 try {
     # 1. Package
     $ErrorActionPreference = "Continue"
-    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 "-clientconfig=$Config" -build -cook -stage -pak -archive "-archivedirectory=$work" -unattended -nop4 *> $buildLog
+    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 "-clientconfig=$Config" -build -cook -stage -pak -archive "-archivedirectory=$work" $extra -unattended -nop4 *> $buildLog
     $exit = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     if ($exit -ne 0 -or -not (Select-String -Path $buildLog -Pattern "BUILD SUCCESSFUL" -Quiet)) { Fail "packaging failed (exit $exit), see $buildLog" }
@@ -76,6 +78,7 @@ $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 Set-Content "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
 
 if (-not (Test-Path (Join-Path $pack $exe))) { Fail "$exe is not in the package" }
+if ($shipping -and -not (Test-Path (Join-Path $pack "Engine\Extras\Redist\en-us\vc_redist.x64.exe"))) { Fail "the Visual C++ runtime installer is not in the package" }
 
 # 4. The extracted game starts and stays up, on the default map and on the second one
 $clean = Join-Path $work "clean-start"

@@ -134,6 +134,10 @@ The shared default in `Config/DefaultEditorPerProjectUserSettings.ini` sets `bAu
 
 `Tools/requirements.txt` currently lists `numpy`, `scipy`, and `Pillow`. They are installed by the user and are not intentionally vendored by this repository. Record exact versions and licences before bundling any of them into a distributed tool.
 
+### Microsoft Visual C++ Redistributable (Shipping package)
+
+The Shipping package holds Microsoft's Visual C++ runtime installers in `Engine/Extras/Redist/en-us/`: `vc_redist.x64.exe` and `vc_redist.arm64.exe`, version 14.50.35719, signed by Microsoft Corporation. They are the files of the Unreal Engine 5.8 installation, unmodified, added by Unreal's packaging option `-prereqs`; they are not in this repository. The launcher `fps.exe` offers them when the runtime is missing. They are governed only by Microsoft's licence terms, which the installer shows; no RIXE licence applies to them. Microsoft limits their distribution to licensed Visual Studio users ([Redistributing Visual C++ files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)); the packages are built on a PC with Visual Studio Community 2022. No qualified legal review was obtained.
+
 ## 8. Shared official game and cosmetic content policy
 
 The official RIXE release must provide the same base-game content and the same official cosmetic catalogue to all players. No paid-exclusive skin, paid cosmetic advantage, platform-exclusive catalogue, or region-exclusive official skin is permitted. Official cosmetics use the same availability and unlock rules for everyone. Local graphics presets may scale rendering for hardware performance, but must not withhold game content or create a competitive gameplay advantage. This is a product rule and does not change third-party asset licences or guarantee identical pixels across different hardware.
