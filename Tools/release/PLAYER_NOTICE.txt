@@ -92,9 +92,17 @@ by Epic Games' terms (https://www.unrealengine.com/eula/unreal). They are not
 licensed under the FRAYSHIFT/RIXE licences below, and Epic Games is not
 responsible for this game.
 
+Conditions for players, accepted by using the game: you may use the Unreal
+Engine technology only as it is built into this game and only as needed to play
+it. You may not extract it or use it in another product. To the extent permitted
+by law, no representation, warranty or condition of any kind is given about it,
+and neither the author of this game nor Epic Games accepts any liability
+related to it.
+
 If the folder Engine\Extras\Redist is present, it holds Microsoft's Visual C++
 Redistributable installers, unmodified, under Microsoft's own licence terms
-(shown by the installer). They are not licensed under the licences below.
+(shown by the installer). They are not licensed under the licences below. Use
+them only to install what this game needs.
 
 The game also contains software and fonts of other companies and projects. Each
 one stays under its own licence: the list is in
