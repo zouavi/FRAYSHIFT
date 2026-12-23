@@ -104,6 +104,9 @@ class CollectTest(unittest.TestCase):
         self.assertIn("modified by Epic Games", websockets)  # LGPL 2.1: say it, and say where the changes are
         self.assertIn("https://github.com/EpicGames/ThirdParty/tree/master/libwebsockets-3.0", websockets)
         self.assertIn("https://gitlab.com/libeigen/eigen", components["Eigen"]["statement"])  # MPL 2.0: where the source is
+        for name in ("Memory.h", "Macros.h", "SparseMatrix.h", "WaitingQueue.h"):  # and the changed files themselves
+            with self.subTest(name=name):
+                self.assertTrue(any(str(t).endswith("/" + name) for t in components["Eigen"]["texts"]))
         for name in ("Intel Open Image Denoise 2.3 model weights", "ufbx", "webgl-noise",
                      "Geometric Tools functions and FAAArrayQueue"):
             with self.subTest(name=name):
