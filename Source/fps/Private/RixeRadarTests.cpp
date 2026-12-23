@@ -91,6 +91,12 @@ bool FRixeRadarPrefsTest::RunTest(const FString&)
 	TestEqual(TEXT("never invisible"), Prefs->Opacity, URixeRadarPrefs::MinOpacity);
 	TestEqual(TEXT("largest marker"), Prefs->MarkerSize, URixeRadarPrefs::MaxMarker);
 	TestTrue(TEXT("a key that is not offered"), Prefs->PingKey == EKeys::MiddleMouseButton.GetFName());
+	// An action of the player on the ping key is told in the keys tab, as with the other fixed keys.
+	RixeKeyBindings::FAction Jump;
+	Jump.Label = FText::FromString(TEXT("Jump"));
+	Jump.Keys = { RixeRadar::PingKey() };
+	const TArray<RixeKeyBindings::FConflict> Shared = RixeKeyBindings::FindConflicts({ Jump });
+	TestTrue(TEXT("the ping key is shown as used"), Shared.Num() == 1 && !Shared[0].FixedUse.IsEmpty());
 	TestFalse(TEXT("P stays free for the voice"), RixeRadar::PingKeys().Contains(EKeys::P));
 
 	// Two cells the radar can show together never share a place in the table, on both sides of zero.
