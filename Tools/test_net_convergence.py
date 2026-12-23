@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import io
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import net_convergence_test as conv
 
@@ -119,6 +122,37 @@ class JudgeTest(unittest.TestCase):
     def test_missing_character(self):
         self.assert_problem("character 2 of the host is missing", lambda m, t, c, d: c.pop("2") if t > 15 else None)
 
+    def test_one_character_away_among_many(self):
+        """One wrong character of 21 for two seconds is less than 1 % of the places."""
+        def crowd(wrong: bool):
+            def change(match, t, characters, door):
+                for n in range(3, 23):
+                    characters[str(n)] = (1, 100.0, "Pistol", (100.0 * n, 3000.0, 90.0 + 400 * (wrong and n == 7 and 15 <= t < 17)))
+            return change
+        problems, _ = judge(game(0.2, change=crowd(True)), game(change=crowd(False)))
+        self.assertEqual({"character 7 more than 84 cm away"}, {p.split(": ")[1].split(" from")[0] for p in problems}, problems)
+
+    def test_two_characters_away_one_after_the_other(self):
+        def away(match, t, characters, door):
+            for name, first in (("1", 14), ("2", 15)):
+                if first <= t < first + 1:
+                    team, hp, weapon, (x, y, z) = characters[name]
+                    characters[name] = (team, hp, weapon, (x, y, z + 50000))
+        self.assertNotIn("more than 84 cm", " ".join(judge(game(change=away), round_trip=0.37)[0]))
+
+    def test_match_lost_before_its_end(self):
+        def lost(first: float, last: float, where: int):
+            return lambda m, t, c, d: c.clear() if m == where and first <= t < last else None
+        for match in (0, 1):
+            self.assert_problem("no character during", lost(24, 99, match), match=match)
+        self.assertIn("no character during", " ".join(judge(game(0.2, change=lost(12, 16, 1)))[0]))
+        self.assertEqual([], judge(game(0.2, change=lost(28.5, 99, 1)))[0])
+
+    def test_game_that_stops_writing(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            problems, _ = conv.judge({"host": game(), "Axolotl": "\n".join(game(0.2).split("\n")[:-60]), "Quetzal": game(own="2")})
+        self.assertEqual(["Axolotl, match 2: no character during 5.9 s while the match went on"], problems)
+
     def test_character_the_host_does_not_have(self):
         self.assert_problem("character 9 is not on the host", lambda m, t, c, d: c.update({"9": c["2"]}))
 
@@ -162,6 +196,14 @@ class JudgeTest(unittest.TestCase):
         self.assertTrue(judge(game(), "")[1])
         self.assertIn("1 matches could be compared", " ".join(judge(game(matches=1))[1]))
 
+    def test_what_happens_before_the_player_comes_does_not_count(self):
+        log = game(0.2, start=22)       # the door closes at 20 s and the player is hurt at 10 s
+        with contextlib.redirect_stdout(io.StringIO()) as shown:
+            conv.judge({"host": game(), "Axolotl": log})
+        first, second = (ln for ln in shown.getvalue().split("\n") if ln.startswith("Axolotl, match"))
+        self.assertIn(" 0 losses of health by players, 0 door uses", first)
+        self.assertIn(" 1 losses of health by players, 2 door uses", second)
+
     def test_no_door_used_and_nobody_hurt(self):
         def calm(match, t, characters, door):
             door[:] = [False, 0.0]
@@ -169,6 +211,51 @@ class JudgeTest(unittest.TestCase):
         problems, unsure = judge(game(0.2, change=calm), game(change=calm))
         self.assertEqual([], problems)
         self.assertEqual({"no door was used", "no player lost health"}, set(unsure))
+
+
+class ReadAgainTest(unittest.TestCase):
+    NETWORK = "LogRixeNet: NetStats role=client conn=1 rtt_ms={} jitter_ms=1 in_loss_pct=0 out_loss_pct=0 in_lost=0 out_lost=0 in_pkts=99 out_pkts=99\n"
+
+    def read(self, change=lambda folder: None) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            for player, log in (("host", game()), ("Axolotl", game(0.2)), ("Quetzal", game(0.02))):
+                network = self.NETWORK.format(300 if player == "Axolotl" else 20) * 5
+                (folder / f"{player}.log").write_text(network + log + "\n", encoding="utf-8")
+            change(folder)
+            shown = io.StringIO()
+            with patch("sys.argv", ["x", "--read", name]), contextlib.redirect_stdout(shown), contextlib.redirect_stderr(shown):
+                return conv.main(), shown.getvalue()
+
+    @staticmethod
+    def append(name: str, content: str):
+        def change(folder: Path) -> None:
+            with (folder / name).open("a", encoding="utf-8") as log:
+                log.write(content)
+        return change
+
+    def test_good_run(self):
+        code, shown = self.read()
+        self.assertEqual(0, code, shown)
+
+    def test_line_cut_when_the_game_was_closed(self):
+        code, shown = self.read(self.append("Quetzal.log", "LogRixeTest: Where: clock=1064.900 time=29.90 c1,0,60,Ri"))
+        self.assertEqual(0, code, shown)
+
+    def test_run_that_failed_stays_failed(self):
+        code, shown = self.read(self.append(conv.FAILURE, "not reached: both players followed a restart"))
+        self.assertEqual(1, code, shown)
+        self.assertIn("not reached: both players followed a restart", shown)
+
+    def test_lost_connection(self):
+        code, shown = self.read(self.append("Quetzal.log", "LogNet: Warning: UNetConnection::Tick: Connection TIMED OUT.\n"))
+        self.assertEqual(1, code, shown)
+        self.assertIn("Quetzal lost the connection", shown)
+
+    def test_corrected_places_are_counted_only_when_the_game_wrote_them(self):
+        put_back = "LogNetPlayerMovement: Warning: *** Client: Error for BP_ShooterCharacter_C_1 at 1.0 is 90.0\n"
+        self.assertIn("not recorded", conv.corrections(put_back))
+        self.assertIn("2 times", conv.corrections(f"Command Line: -ExecCmds={conv.SHOW_CORRECTIONS}\n" + 2 * put_back))
 
 
 if __name__ == "__main__":

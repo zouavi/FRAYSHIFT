@@ -40,15 +40,22 @@ class SearchTest(unittest.TestCase):
         certain, doubtful = privacy.leaks([*noise, address, address], PATTERNS)
         self.assertEqual((len(certain), len(doubtful)), (1, 0))
 
+    def test_several_matches_that_chance_explains_are_doubtful(self):
+        noise, short = [b"\x00" * 1000] * 1000, {"short": b"\x81\x42\x99"}     # 0.5 expected by chance
+        certain, doubtful = privacy.leaks([*noise, *short.values(), *short.values()], short)
+        self.assertEqual((len(certain), len(doubtful)), (0, 1))
+        certain, doubtful = privacy.leaks([*noise, *(8 * [*short.values()])], short)
+        self.assertEqual((len(certain), len(doubtful)), (1, 0))
+
     def test_one_text_match_is_certain(self):
         certain, doubtful = privacy.leaks([b"\x00" * 1000] * 3000 + [OTHER.encode()], PATTERNS)
         self.assertEqual((len(certain), len(doubtful)), (1, 0))
 
 
 class JudgeTest(unittest.TestCase):
-    def judge(self, relay):
+    def judge(self, relay, other_name="Quetzal"):
         with redirect_stdout(io.StringIO()), patch.object(privacy, "this_pc", lambda: privacy.as_text("PC name", "TESTPC-01")):
-            return privacy.judge("A", relay, "Quetzal", OTHER)
+            return privacy.judge("A", relay, OTHER, other_name)
 
     def test_clean_traffic_passes(self):
         self.assertEqual(self.judge(traffic(packed(b"Quetzal1", 5), sent=[b"Axolotl"])), ([], []))
@@ -56,6 +63,11 @@ class JudgeTest(unittest.TestCase):
     def test_without_the_other_name_nothing_is_proved(self):
         problems, unsure = self.judge(traffic(b"nothing here"))
         self.assertEqual((len(problems), len(unsure)), (0, 1))
+
+    def test_a_player_who_was_refused_needs_no_name(self):
+        self.assertEqual(self.judge(traffic(b"nothing here"), other_name=""), ([], []))
+        problems, _ = self.judge(traffic(packed(OTHER.encode(), 2)), other_name="")
+        self.assertEqual(len(problems), 1)
 
     def test_an_address_is_a_failure(self):
         problems, _ = self.judge(traffic(b"Quetzal1", packed(OTHER.encode(), 6)))

@@ -11,7 +11,8 @@ datagram. The traffic is not encrypted or compressed, so whatever is sent can be
   * the address is refused at the next login, and Axolotl, who has another address, stays.
 Then the datagrams of each player are searched, at each of the 8 bit positions, for the address of the other one (as
 text and as 4 bytes) and for the name of this PC and of its Windows user. The name of the other player must be found
-the same way: without it the search proves nothing and the test says so (exit code 3).
+the same way: without it the search proves nothing and the test says so (exit code 3). What the banned and the refused
+players received is searched too, for the address of Axolotl.
 
 Not covered: a text cut in two by the end of a datagram, and what a modified host would send.
 
@@ -23,6 +24,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import ipaddress
+import math
 import select
 import socket
 import subprocess
@@ -33,7 +35,7 @@ import time
 from pathlib import Path
 
 from net_conditions_test import SCRIPT_ERRORS, SHORT_MATCH, count, kill, lines, text
-from net_moderation_test import MAPS, last_names, wait_for
+from net_moderation_test import MAPS, all_names, last_names, wait_for
 from match_rules_test import CAP_FPS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -110,27 +112,31 @@ def this_pc() -> dict[str, bytes]:
 
 
 def leaks(datagrams: list[bytes], patterns: dict[str, bytes]) -> tuple[list[str], list[str]]:
-    """(certain, doubtful). A short pattern can be in the traffic by chance: one single match of it proves nothing."""
+    """(certain, doubtful). A short pattern can be in the traffic by chance: a number of matches that chance explains
+    proves nothing."""
     positions = 8 * sum(map(len, datagrams))
     certain, doubtful = [], []
     for label, n in occurrences(datagrams, patterns).items():
         if n:
             by_chance = positions / 256 ** len(patterns[label])
-            (doubtful if n == 1 and by_chance > 1e-6 else certain).append(f"{label}: {n} times ({by_chance:.1g} expected by chance)")
+            k = min(n, 20)
+            chance = by_chance > 1e-6 if n == 1 else by_chance ** k / math.factorial(k) > 1e-4     # that many or more
+            (doubtful if chance else certain).append(f"{label}: {n} times ({by_chance:.1g} expected by chance)")
     return certain, doubtful
 
 
-def judge(player: str, relay: Relay, other_name: str, other_address: str) -> tuple[list[str], list[str]]:
-    """(problems, reasons to say nothing) for the traffic of one player."""
-    received = f"{player} received {len(relay.to_client)} datagrams, {sum(map(len, relay.to_client)) / 1e6:.1f} MB"
-    control = sum(occurrences(relay.to_client, as_text(other_name, other_name)).values())
-    print(f"{received}; the name {other_name} is in them {control} times", flush=True)
+def judge(player: str, relay: Relay, other_address: str, other_name: str = "") -> tuple[list[str], list[str]]:
+    """(problems, reasons to say nothing) for the traffic of one player. "other_name" must be in it, when given."""
+    print(f"{player} received {len(relay.to_client)} datagrams, {sum(map(len, relay.to_client)) / 1e6:.1f} MB", flush=True)
     certain, doubtful = leaks(relay.to_client, {**as_address(other_address), **this_pc()})
     sent, sent_doubtful = leaks(relay.to_host, this_pc())
     problems = [f"{player} received {x}" for x in certain] + [f"{player} sent {x}" for x in sent]
     unsure = [f"{player} received {x}" for x in doubtful] + [f"{player} sent {x}" for x in sent_doubtful]
-    if not control:
-        unsure.append(f"the name {other_name} was not found in what {player} received: the search proves nothing")
+    if other_name:
+        control = sum(occurrences(relay.to_client, as_text(other_name, other_name)).values())
+        print(f"  the name {other_name} is in them {control} times", flush=True)
+        if not control:
+            unsure.append(f"the name {other_name} was not found in what {player} received: the search proves nothing")
     return problems, unsure
 
 
@@ -184,7 +190,8 @@ def main() -> int:
         step("host listening", lambda: f"listening on port {PORT}" in text(log("host")), host)
         a, relay_a = client(NAME_A, ADDRESS_A)
         b, relay_b = client(NAME_B, ADDRESS_B)
-        step("both players in the match", lambda: {f"{NAME_A}1", f"{NAME_B}1"} <= last_names(log("host")), host, a, b)
+        step("both players in the match",
+             lambda: {f"{NAME_A}1", f"{NAME_B}1"} <= all_names(log("host")) and len(last_names(log("host"))) == 3, host, a, b)
         for address in (ADDRESS_A, ADDRESS_B):
             if address not in text(log("host")):
                 raise RuntimeError(f"the host never saw the address {address}")
@@ -202,7 +209,7 @@ def main() -> int:
         step("player banned by the host", lambda: f"whenplayer {NAME_BANNED}1: pawn " in text(log("host")), host, a)
         kill(banned)
         relay_banned.stop()
-        client(NAME_REFUSED, ADDRESS_B)
+        _, relay_refused = client(NAME_REFUSED, ADDRESS_B)
         step("banned address refused at login", lambda: REFUSED in text(log("host")), host, a)
         step("the player at the other address is still there", lambda: stayed <= last_names(log("host"), after=REFUSED), host, a)
     except RuntimeError as e:
@@ -214,8 +221,10 @@ def main() -> int:
             relay.stop()
 
     if not problems:
-        for player, relay, other_name, other_address in ((NAME_A, relay_a, NAME_B, ADDRESS_B), (NAME_B, relay_b, NAME_A, ADDRESS_A)):
-            bad, doubt = judge(player, relay, other_name, other_address)
+        for player, relay, other_address, other_name in ((NAME_A, relay_a, ADDRESS_B, NAME_B), (NAME_B, relay_b, ADDRESS_A, NAME_A),
+                                                         (NAME_BANNED, relay_banned, ADDRESS_A, ""),
+                                                         (NAME_REFUSED, relay_refused, ADDRESS_A, "")):
+            bad, doubt = judge(player, relay, other_address, other_name)
             problems += bad
             unsure += doubt
             if other_address in text(log(player)):
