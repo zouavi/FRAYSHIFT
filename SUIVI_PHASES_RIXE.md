@@ -3904,3 +3904,84 @@ Part of the game-thread budget (issue 251). In a capture of this day (Arena, 5 v
 - `Tools/match_rules_test.py` on `e3c8d15`, all on this PC, passed in `standard` (one host, one client; 21 spawns, 2 of them of players) and in `gungame` (one host, two clients; 30 spawns, 6 of them of players): the clients' own characters appeared on the starts the server had chosen.
 - `Tools/packaged_suite.py` on the same package: 20 of 22 tests passed the first time; `restart` and `colours` failed one run of three each, for the causes given in section 217.
 - **Not verified:** the time of the Blueprint respawn itself, ten players against ten, Depot, two machines.
+
+## 219. Phase 2 — Bots come back one at a time (issue 251, 23 December 2026)
+
+Section 218 made the choice of a start cheaper and left peaks on the frames where bots come back.
+Their first cause was found in the same captures: the bot director fills the missing places of both teams
+in one loop, once per second, so several bots could be created in the same frame. In the four earlier
+5 v 5 captures, 16 of the 24 expensive respawn frames held two bots.
+
+**Change** (commits `c79b289` and `7b39d63`)
+
+- `FRixeSpawnRules::BotDelay(Team, Index)`: 0.1 s between two bots of the same count, the two teams
+  alternating (team 0 at 0, 0.2, 0.4 s; team 1 at 0.1, 0.3, 0.5 s), never more than 0.9 s, so that every bot is
+  there before the next count.
+- `URixeSpawnSelector::SpawnBotInTurn` calls the director's own `SpawnBot` at once or after that delay, and
+  does nothing once a team has won.
+- `BP_RixeBotDirector`, `DirectorTick`: the direct call to `SpawnBot` is replaced by `SpawnBotInTurn`. Nothing
+  else changed in the asset; the count, the limits and the choice of the start stay where they were.
+- New automation test `RIXE.Spawn.BotTurn` (no delay for the first bot, distinct delays, all under one second, `DirectorTick`
+  uses `SpawnBotInTurn`).
+
+**Evidence** — commit `7b39d63d`, Unreal 5.8, Windows 10, one PC (4 cores), 23 December 2026
+
+- `verify.ps1 -NoUBA`: editor and game built, automation 105 of 105, `CompileAllBlueprints` 0 errors and
+  0 warnings.
+- The saved asset was read again in a second editor process: the call, its `Team` and `Index` pins and its
+  execution link are there, and no direct call to `SpawnBot` is left.
+- Packaged test build: `match_rules_test.py` passed for the standard match (21 spawns seen, 2 of them of
+  players) and for Gun Game (24 spawns, 6 of players); `packaged_listen_restart_test.py` passed.
+- Captures with `perf_baseline.py`, 1920x1080, 60 s after a warm-up of 20 s, test builds. "Before" is
+  `e3c8d152`, whose `Source/`, `Content/` and `Config/` are those of `main` at `6abaa67`. Arena: two captures of
+  each build, alternating. Depot: one capture of each.
+
+Frames in which at least one bot comes back, last 60 s of each capture, game thread in ms:
+
+| Map, teams | Build | Bots | Frames with 2 or 3 bots | Mean | 95th percentile | Worst | Frames over 20 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arena 10 v 10 | before | 100 | 23 of 75 | 21.38 | 27.68 | 31.04 | 40 |
+| Arena 10 v 10 | after | 104 | 0 of 104 | 18.32 | 21.57 | 24.80 | 16 |
+| Arena 5 v 5 | before | 53 | 7 of 45 | 15.48 | 23.80 | 26.42 | 4 |
+| Arena 5 v 5 | after | 48 | 0 of 48 | 14.10 | 17.69 | 20.59 | 1 |
+| Depot 10 v 10 | before | 41 | 10 of 31 | 19.43 | 23.84 | 26.61 | 9 |
+| Depot 10 v 10 | after | 45 | 0 of 45 | 17.41 | 21.24 | 22.78 | 4 |
+| Depot 5 v 5 | before | 22 | 4 of 18 | 14.34 | 17.84 | 18.41 | 0 |
+| Depot 5 v 5 | after | 20 | 0 of 20 | 13.08 | 16.80 | 17.51 | 0 |
+
+All frames of the captures, frame time in ms:
+
+| Map, teams | Build | Mean | 95th percentile | 99th percentile | Frames over 20 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Arena 10 v 10 | before | 13.08 | 16.94 | 19.75 | 78 |
+| Arena 10 v 10 | after | 12.65 | 16.29 | 18.66 | 29 |
+| Arena 5 v 5 | before | 11.38 | 12.26 | 13.20 | 10 |
+| Arena 5 v 5 | after | 11.35 | 12.17 | 13.07 | 6 |
+| Depot 10 v 10 | before | 11.76 | 14.75 | 17.65 | 25 |
+| Depot 10 v 10 | after | 11.16 | 14.08 | 16.66 | 6 |
+| Depot 5 v 5 | before | 8.78 | 11.23 | 13.10 | 1 |
+| Depot 5 v 5 | after | 8.70 | 11.35 | 12.93 | 1 |
+
+At the start of a match the difference is the same: before, a few frames created four bots each; after, no
+frame created more than one.
+
+**Limits and not verified**
+
+- The director creates at most two bots per team and per count, so a bot comes back 0 to 0.3 s later than before.
+  0.9 s is only the upper bound in the code, for a higher limit.
+- One bot still costs about 7 ms on its frame. The game thread targets (8 ms mean, 10 ms at the 95th percentile)
+  are met on Arena at 5 v 5 (9.5 and 8.7 ms at the 95th percentile). They are not met at 10 v 10, nor on Depot at
+  5 v 5 for the 95th percentile (10.5 ms before, 11.1 ms after).
+- After the change, 15 of the 217 frames with a single bot spend about 2.6 ms more than the others in the scope
+  `TimerManager`; which Blueprint timer does it is not known.
+- Rare long frames that do not come from the bots are still there, over the 16 captures of 23 December:
+  - three frames of 307 to 325 ms with 300 to 304 ms in `GarbageCollection`. The processor was mostly
+    idle: the game thread was waiting, not collecting. What it waits for is **not known**.
+  - two frames of 168 and 188 ms, in `UI` and `ProjectileMovement`, in the two captures with the slowest start
+    (first frame 36 and 44 s, against about 3 s for most of the others): files not yet in the disk cache are the likely cause.
+  - one frame of 394 ms during which the game had almost no processor time: another program on the PC, not known.
+  None fell in the six "after" captures, which is too few to conclude anything.
+- Below about 10 frames per second two delays can still fall in the same frame.
+- One PC only: two machines, another processor and a Shipping build are **not verified**.
+- One Arena capture (5 v 5, first "before") was refused by the tool although its CSV was complete; its data is
+  used above. The tool is corrected in PR 401.
