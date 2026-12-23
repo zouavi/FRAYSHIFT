@@ -133,7 +133,7 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 2 — Fondations FPS et réseau | Boucle stable sur Arena, autorité serveur, bots, mesures et essais réseau progressifs | **En cours, non vérifiée** | Détail par critère ci-dessous. |
 | 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106, 150, 190, 191, 211, 215 et 223. Sur un PC, aucun client ne reçoit l’adresse d’un autre client (§223). Vérifier la connexion entre deux PC, avec les alias. |
 | 4 — Hébergement par les joueurs et les communautés | Hôte joueur stable, installation du serveur dédié et connexions depuis plusieurs réseaux | **Non vérifiée** | Cible `fpsServer` et [guide](docs/DEDICATED_SERVER.md) (§96), modération (§§107, 133, 182). Aucun exécutable dédié testé (#253). |
-| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189 et 202. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
+| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189, 202 et 224. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
 | 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160, 170, 219, 222). Paquet Shipping de `b42195e` construit, contrôlé et joué par un hôte et un client sur le PC de développement (§220). Reste à le lancer sur un Windows propre (#257) et à mesurer sur un autre matériel. |
 | 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes a été gagné en paquet sur l’échelle complète (§216), puis l’hôte est revenu à l’accueil et a lancé une partie par équipes sans relancer le jeu (§§187, 216 et 223). Restent ouverts l’élimination au corps à corps et l’essai sur deux machines (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293). |
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
@@ -4170,3 +4170,20 @@ New automated test `RIXE.FrameCost.Shooter`, with the real bullet class: without
 - **Not verified:** two machines or two networks; the picture itself and where the characters look; doors on Depot, which has none; the health of the bots, which clients do not receive; bullets fired while sprinting backwards or falling were not measured apart.
 
 **Ranked play (point 7 of the table):** no ranked mode exists. A search for its usual names (rank, classé, competitive, matchmaking, leaderboard, season) in `Source/` and `Config/`, then in the names of the 586 assets of the game and in the text of its 82 Blueprints, screens, tables and input assets at `2ab7523`, finds no mode: only the order in which the starts are chosen, two comments saying that local statistics prove no competitive result, and the engine's own word "classe".
+
+## 224. Phase 5 — The export of the player's data, clicked in the packaged game (issue 255, 23 December 2026)
+
+Section 202 left one point open: nobody had started the export with a click in a packaged game, only through a command that called the same function.
+
+**Change (test builds only):** `rixe.test.datapage` can now choose the export folder and click on "Exporter (CSV et JSON)" with the mouse: it finds the button on the page, moves the pointer to its centre, checks which window is there, presses and releases. What the page then says to the player is written in the log. A button that is hidden, covered or outside the window is not clicked, and the test fails.
+
+`Tools/packaged_kill_xp_test.py` (suite entry `xp`) does it on the host and on the client once the requested matches are in the career, and reads the files: the click must be the one that made them, the CSV file and the JSON file must hold the same values, those values must be the ones of the career shown on the page, and the XP must follow the approved formula (10 per elimination, 100 per match, 50 more for a win).
+
+**Evidence** (23 December 2026, the development PC, Windows 10, UE 5.8.4):
+
+- Code: `2ab7523`, a local test build made of this branch at `8be961b` joined with the network checks of section 223.
+- Development Editor and Win64 game builds, 106 of 106 automation tests, `CompileAllBlueprints` with 0 errors and 0 warnings: see section 223, same build.
+- Packaged test `xp` on that package, one host and one client: passed in 48 s on the map Arena. The host's files hold 1 match, 1 win, 15 eliminations, 300 XP, level 1; the client's hold 1 match, 1 defeat, 2 eliminations, 120 XP, level 1. On both, the page says the names of the two files, and the JSON file states its version, the game version, the time and that no central service checked these figures. The first full run of the packaged suite holds this test (25 of 25 passed, section 223).
+- Portable tests: 212 of 212 on this branch after `main` was merged into it.
+
+**Not verified:** the choice of the folder in the Windows folder window (the test gives the folder to the page directly), a click by a person, a Shipping package, a second PC. In the small window of this test (640 × 360) the announcement of the winning team is drawn over the first lines of the page; the page was not looked at in a normal window here.
