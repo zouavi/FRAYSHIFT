@@ -133,7 +133,7 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 2 — Fondations FPS et réseau | Boucle stable sur Arena, autorité serveur, bots, mesures et essais réseau progressifs | **En cours, non vérifiée** | Détail par critère ci-dessous. |
 | 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106, 150, 190, 191, 211, 215 et 223. Sur un PC, aucun client ne reçoit l’adresse d’un autre client (§223). Vérifier la connexion entre deux PC, avec les alias. |
 | 4 — Hébergement par les joueurs et les communautés | Hôte joueur stable, installation du serveur dédié et connexions depuis plusieurs réseaux | **Non vérifiée** | Cible `fpsServer` et [guide](docs/DEDICATED_SERVER.md) (§96), modération (§§107, 133, 182). Aucun exécutable dédié testé (#253). |
-| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189, 202 et 224. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
+| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189, 202, 224 et 225. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
 | 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160, 170, 219, 222). Paquet Shipping de `b42195e` construit, contrôlé et joué par un hôte et un client sur le PC de développement (§220). Reste à le lancer sur un Windows propre (#257) et à mesurer sur un autre matériel. |
 | 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes a été gagné en paquet sur l’échelle complète (§216), puis l’hôte est revenu à l’accueil et a lancé une partie par équipes sans relancer le jeu (§§187, 216 et 223). Restent ouverts l’élimination au corps à corps et l’essai sur deux machines (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293). |
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
@@ -4187,3 +4187,21 @@ Section 202 left one point open: nobody had started the export with a click in a
 - Portable tests: 212 of 212 on this branch after `main` was merged into it.
 
 **Not verified:** the choice of the folder in the Windows folder window (the test gives the folder to the page directly), a click by a person, a Shipping package, a second PC. In the small window of this test (640 × 360) the announcement of the winning team is drawn over the first lines of the page; the page was not looked at in a normal window here.
+
+## 225. Phase 5 — The encrypted backup restored in another profile, with the player's keys (issue 254, 23 December 2026)
+
+The specification puts the keys among the settings that the encrypted backup carries (spec sections 12 and 18). They were missing: a player who restored a backup on another PC found the default keys. "Erase everything" left the changed keys in place too.
+
+**Change:**
+
+- The encrypted backup has a new section, `touches`, that holds only the keys that the player changed. A restore puts them in use at once, in the same game, and saves them; an action whose key was not changed gets the default key again. A backup made before this change has no such section and leaves the keys alone. The readable friend code never holds this section.
+- "Erase everything" (menu and `/profil effacer confirmer`) gives the default keys back.
+- `Tools/packaged_restore_test.py` (suite entry `restore`) uses two fresh user directories of the packaged game in place of two PCs. The first profile gets a pseudonym, a friend, a favourite server, a blocked name, a graphics preset, team colours, a field of view, a finished match and a changed key, then writes an encrypted backup. The second one, which has its own pseudonym and friend, is asked to restore it with a wrong password, then from a file cut short, then from the whole file with the right password.
+
+**Evidence** (23 December 2026, the development PC, Windows 10, UE 5.8.4):
+
+- Code: `79870a5`. Development Editor and Win64 game builds, 107 of 107 automation tests, `CompileAllBlueprints` with 0 errors, 0 warnings and 0 assets that failed to load.
+- Packaged test `restore` on a local test build of that commit: passed three times out of three (195 to 200 s, 30 checks each). The wrong password and the cut file changed no file of the second profile. The whole file gave it the pseudonym, the friend, the statistics and the changed key of the first profile in the same game; after a restart the graphics preset and the field of view were the same too, the favourite server, the blocked name and the colours were the same files byte for byte, and the replaced profile, friends and pseudonym had been kept aside.
+- The same test on the package made before this change (`2ab7523`): failed three times out of three, on the two checks of the keys only. The test can therefore see the defect.
+
+**Not verified:** "erase everything" in a packaged game (automation tests only); a second physical PC (issue 254 stays open for it: here the Windows account, the graphics card and the disk are the same); a click on the buttons of the "Mes données" page or the Windows file window (the commands `/profil ...` were given to the chat); the reason of a refusal, which is only shown on the screen; the crosshair and the sound settings, which travel in the backup but which the test does not look at; a Shipping package. If only the last write of the key file fails, the restore reports that section as ignored although the keys are in use until the game closes.
