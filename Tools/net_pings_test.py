@@ -47,19 +47,32 @@ def pings(log: str, kind: int, since: float = 0.0) -> list[float]:
     return [when(t) for t, k in SHOWN.findall(log) if int(k) == kind and when(t) >= since]
 
 
-def teams(report: str) -> dict[str, int]:
-    """The team of each player with a pawn, by the name asked by the test."""
+def host_name(host: str) -> str:
+    """The name of the host, alone in its first report: rixe.test.rename only works for a player who joined."""
+    alone = re.search(r"Report: players=1 \[([^\s\[]+?):", host)
+    return alone.group(1) if alone else ""
+
+
+def teams(report: str, host: str) -> dict[str, int]:
+    """The team of each player with a pawn, by the name used by the test."""
     found = {}
     for name, team in re.findall(r"([^\s\[]+?):pawn:team(-?\d+)", report):
-        for wanted in KINDS:
-            if name.startswith(wanted) and int(team) >= 0:
-                found[wanted] = int(team)
+        wanted = "Host" if name == host else next((k for k in ("Ann", "Flood") if name.startswith(k)), "")
+        if wanted and int(team) >= 0:
+            found[wanted] = int(team)
     return found
+
+
+def last_teams(host: str) -> dict[str, int]:
+    """The teams in the latest report of the host."""
+    reports = STAMP.findall(host)
+    return teams(reports[-1][1], host_name(host)) if reports else {}
 
 
 def together(host: str) -> list[tuple[float, dict[str, int]]]:
     """Every report of the host that has the three players and their teams."""
-    seen = [(when(t), teams(r)) for t, r in STAMP.findall(host) if REPORT.search(r)]
+    name = host_name(host)
+    seen = [(when(t), teams(r, name)) for t, r in STAMP.findall(host) if REPORT.search(r)]
     return [(t, sides) for t, sides in seen if len(sides) == len(KINDS)]
 
 
@@ -120,19 +133,20 @@ def main() -> int:
 
     def start(name: str, place: str, *more: str) -> None:
         (root / name).mkdir()
-        commands = f"rixe.test.rename 1 {name},rixe.test.report 2,rixe.test.ping {KINDS[name]} {ASKS[name]}"
+        rename = "" if name == "Host" else f"rixe.test.rename 1 {name},"
+        commands = f"{rename}rixe.test.report 2,rixe.test.ping {KINDS[name]} {ASKS[name]}"
         running.append(subprocess.Popen([str(exe), "fps", place, *more, CAP_FPS, "-nullrhi", "-nosound", "-unattended",
                                          "-nosteam", f"-abslog={paths[name]}", f"-UserDir={root / name}",
                                          f"-ExecCmds={commands}"]))
 
     try:
         start("Host", f"{MAP}?listen", f"-port={args.port}")
-        if not wait_for(lambda: "Host" in str(teams(text(paths["Host"]))), args.timeout, *running):
+        if not wait_for(lambda: "Host" in last_teams(text(paths["Host"])), args.timeout, *running):
             steps.append("the host never had a team")
         else:
             for name in ("Ann", "Flood"):
                 start(name, f"127.0.0.1:{args.port}")
-                if not wait_for(lambda: name in str(teams(text(paths["Host"]))), args.timeout, *running):
+                if not wait_for(lambda: name in last_teams(text(paths["Host"])), args.timeout, *running):
                     steps.append(f"{name} never joined")
                     break
             else:

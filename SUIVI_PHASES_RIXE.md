@@ -4279,3 +4279,33 @@ corrected in the packaging script; the rights questions below stay open. Nothing
 - The parts embedded in Unreal's modules and paks are listed by hand from Epic's descriptors: the list may be incomplete.
 - `fps.exe` still shows Unreal's placeholder copyright text in its properties.
 - No qualified legal review; no run on a clean Windows; the final package must be built again from `main`.
+
+## 227. Phase 5 — Radar, team pings and a clearer death summary in the HUD (spec 26, 45, 46.1 and 88, 23 December 2026)
+
+**Goal.** Finish the HUD: radar, pings, team colours (issue 263), death summary, readable menus. Everything is C++; no
+asset changed. The sizes, places, times and limits are starting values chosen by the agent, not owner decisions.
+
+**Change**
+
+- Radar: walls round the player, living allies and pings; never an enemy.
+- Pings: a short press for "enemy seen" or "here", a wheel for the others. The server chooses the place, limits the
+  rate and sends the ping to the sender's team only.
+- Death summary: coloured edge and clearer lines. New page "Radar et repères", and the ping key in the keys page.
+
+**Evidence**, game code `4087e6b6`, Unreal 5.8.4, Windows, one PC
+
+| Check | Result |
+|---|---|
+| Editor and game builds, `CompileAllBlueprints` | **Succeeded**, 0 errors, 0 warnings |
+| `RIXE.*` automation | **Passed**: 109 of 109 |
+| `net_pings_test.py`, packaged, host and two clients | **First run failed** on a defect of the test (it waited for a renamed host, and the command only renames clients). **Passed** once the test was corrected, same package: teams 0, 1, 0; mates saw the pings, the enemy none; the flood was limited |
+| `colours_test.py`, packaged, host and client | **Passed** |
+| `death_recap_test.py`, packaged | **Passed** |
+| Screens looked at, packaged, 1280 x 800, Arena | Radar, marker, wheel, death summary, pause, graphics and radar pages readable. The radar first covered the health bar; moved below it and looked at again |
+
+**Limits and not verified**
+
+- Two machines, Internet, gamepad navigation, the radar on the right side, choosing a sector of the wheel by hand,
+  other screen sizes and the Shipping package: **not run**.
+- The keys page shows the English engine name "Middle Mouse Button" in the French menu.
+- Issue 263 stays open: gamepad navigation, map colours and two machines are not checked.
