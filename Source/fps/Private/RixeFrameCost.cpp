@@ -1,8 +1,9 @@
-// Per-frame engine work switched off without any effect on the game (see the header).
+// Per-frame engine work switched off without any effect on the game, and the bullets' collision rule (see the header).
 #include "RixeFrameCost.h"
 
 #include "RixeAudio.h"
 
+#include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -43,6 +44,10 @@ void URixeFrameCostSubsystem::Watch(AActor* Actor)
 	if (URixeAudioSubsystem::IsBulletClass(Actor->GetClass()))
 	{
 		TrimBullet(Actor);
+		// This event comes before the bullet's first move: no pellet has touched another one yet.
+		LetBulletsCross(Actor);
+		// Sent after the Blueprint's own hit event, so after its change of collision profile.
+		Actor->OnActorHit.AddUniqueDynamic(this, &URixeFrameCostSubsystem::HandleBulletHit);
 	}
 	else if (IsWeaponClass(Actor->GetClass()))
 	{
@@ -52,6 +57,11 @@ void URixeFrameCostSubsystem::Watch(AActor* Actor)
 			TrimWeapon(Actor);
 		}));
 	}
+}
+
+void URixeFrameCostSubsystem::HandleBulletHit(AActor* SelfActor, AActor* /*OtherActor*/, FVector /*NormalImpulse*/, const FHitResult& /*Hit*/)
+{
+	LetBulletsCross(SelfActor);
 }
 
 bool URixeFrameCostSubsystem::IsWeaponClass(const UClass* Class)
@@ -76,6 +86,20 @@ void URixeFrameCostSubsystem::TrimBullet(AActor* Bullet)
 	for (UActorComponent* Component : Components)
 	{
 		Component->SetCanEverAffectNavigation(false);
+	}
+}
+
+void URixeFrameCostSubsystem::LetBulletsCross(AActor* Bullet)
+{
+	if (!Bullet)
+	{
+		return;
+	}
+	TInlineComponentArray<UPrimitiveComponent*> Parts(Bullet);
+	for (UPrimitiveComponent* Part : Parts)
+	{
+		// The bullets' object channel, "Projectile" in Config/DefaultEngine.ini.
+		Part->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Ignore);
 	}
 }
 
