@@ -1,4 +1,4 @@
-// Per-frame engine work switched off without any effect on the game, and the bullets' collision rule (see the header).
+// Per-frame engine work switched off without any effect on the game, and the bullets' collision rules (see the header).
 #include "RixeFrameCost.h"
 
 #include "RixeAudio.h"
@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Pawn.h"
 #include "TimerManager.h"
 
 bool URixeFrameCostSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -46,6 +47,7 @@ void URixeFrameCostSubsystem::Watch(AActor* Actor)
 		TrimBullet(Actor);
 		// This event comes before the bullet's first move: no pellet has touched another one yet.
 		LetBulletsCross(Actor);
+		LetShooterThrough(Actor);
 		// Sent after the Blueprint's own hit event, so after its change of collision profile.
 		Actor->OnActorHit.AddUniqueDynamic(this, &URixeFrameCostSubsystem::HandleBulletHit);
 	}
@@ -100,6 +102,17 @@ void URixeFrameCostSubsystem::LetBulletsCross(AActor* Bullet)
 	{
 		// The bullets' object channel, "Projectile" in Config/DefaultEngine.ini.
 		Part->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Ignore);
+	}
+}
+
+void URixeFrameCostSubsystem::LetShooterThrough(AActor* Bullet)
+{
+	const APawn* Shooter = Bullet ? Bullet->GetInstigator() : nullptr;
+	if (UPrimitiveComponent* Body = Shooter ? Cast<UPrimitiveComponent>(Shooter->GetRootComponent()) : nullptr)
+	{
+		// The copy is not needed, but making it drops the bullets already destroyed: the list is read at every move.
+		Body->CopyArrayOfMoveIgnoreActors();
+		Body->IgnoreActorWhenMoving(Bullet, true);
 	}
 }
 

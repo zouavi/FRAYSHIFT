@@ -131,11 +131,11 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 0 — Sécurisation et état des lieux | Sauvegardes vérifiées, audit de l'environnement, état reproductible et blocages identifiés | **Validée** (owner acceptance, 24 Nov 2026) | Evidence recorded in section 8 (verified backup, environment audit, secret scan) |
 | 1 — Première boucle FPS Windows jouable | Build Windows empaquetée et partie complète reproductible sur une carte pilote | **Validée** (owner acceptance, 24 Nov 2026) | Packaged Development build `aeaf808` tested locally with bots (section 8); not distributed, no network test (network tests belong to Phase 2) |
 | 2 — Fondations FPS et réseau | Boucle stable sur Arena, autorité serveur, bots, mesures et essais réseau progressifs | **En cours, non vérifiée** | Détail par critère ci-dessous. |
-| 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106, 150, 190, 191, 211 et 215. Vérifier la connexion entre deux PC, les alias et l’absence de diffusion des adresses entre clients. |
+| 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106, 150, 190, 191, 211, 215 et 223. Sur un PC, aucun client ne reçoit l’adresse d’un autre client (§223). Vérifier la connexion entre deux PC, avec les alias. |
 | 4 — Hébergement par les joueurs et les communautés | Hôte joueur stable, installation du serveur dédié et connexions depuis plusieurs réseaux | **Non vérifiée** | Cible `fpsServer` et [guide](docs/DEDICATED_SERVER.md) (§96), modération (§§107, 133, 182). Aucun exécutable dédié testé (#253). |
 | 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189 et 202. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
 | 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160, 170, 219, 222). Paquet Shipping de `b42195e` construit, contrôlé et joué par un hôte et un client sur le PC de développement (§220). Reste à le lancer sur un Windows propre (#257) et à mesurer sur un autre matériel. |
-| 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes complet en paquet et le retour à l’accueil (#262, §194), la lisibilité des couleurs (#263) et la finition des cartes (#293) restent ouverts. |
+| 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes a été gagné en paquet sur l’échelle complète (§216), puis l’hôte est revenu à l’accueil et a lancé une partie par équipes sans relancer le jeu (§§187, 216 et 223). Restent ouverts l’élimination au corps à corps et l’essai sur deux machines (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293). |
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
 | 9 — Consoles | Accès, certification, licences, budget et tests réels | **Différée** | Phases 7 et 8 et accord du propriétaire requis. |
 
@@ -184,13 +184,13 @@ Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conse
 
 | Point du §12.2 | Preuve disponible | Vérification restante |
 |---|---|---|
-| 1. Boucle pilote | §§8, 26, 37, 48, 75–76. Partie locale, fin de manche et redémarrage. | Rejouer le parcours sur le paquet candidat, y compris les commandes et le HUD en mouvement. |
-| 2. Autorité serveur | §§9–24, 30–31, 36–40, 130–131. Correctifs ciblés du score, des actions et de la réplication. | Recontrôler le résultat côté hôte et client avec latence et déconnexion. |
-| 3. Déplacements et interactions | §§44, 55–57. Prédiction du déplacement, glissade, franchissement et portes. | Vérifier les collisions et la convergence des vues sur build, au-delà des essais en éditeur. |
-| 4. Équipes et bots | §§20, 54, 99 et 157. Chevauchements observés sans blocage prolongé reproduit. | Observer les deux points de vue avant et après redémarrage. Les personnages traversent réellement les cibles d’Arena depuis la [PR 399](https://github.com/zouavi/FRAYSHIFT/pull/399) (§217, #292). |
+| 1. Boucle pilote | §§8, 26, 37, 48, 75–76. Partie locale, fin de manche et redémarrage. Les 25 essais automatiques en paquet, dont ceux des commandes, sont passés (§223). | Rejouer le parcours à la main sur le paquet candidat, HUD en mouvement compris. |
+| 2. Autorité serveur | §§9–24, 30–31, 36–40, 130–131. Correctifs ciblés du score, des actions et de la réplication. Même résultat chez l’hôte et le client avec latence et pertes (§223) et après une coupure (§§191 et 211). | Deux machines (#250). |
+| 3. Déplacements et interactions | §§44, 55–57. Prédiction du déplacement, glissade, franchissement et portes. | Deux machines (#250). Les vues de l’hôte et de deux clients ont été comparées sur un paquet, et les balles n’arrêtent plus leur propre tireur (§223). |
+| 4. Équipes et bots | §§20, 54, 99 et 157. Chevauchements observés sans blocage prolongé reproduit. | Deux machines (#250). Les places et les équipes concordent chez l’hôte et les clients avant et après une relance (§223). Les personnages traversent réellement les cibles d’Arena depuis la [PR 399](https://github.com/zouavi/FRAYSHIFT/pull/399) (§217, #292). |
 | 5. Réseau progressif | §§59, 61–63, 76, 89 et 152. Boucle locale et VM sur une machine. | [Deux PC et réseaux distincts](docs/TWO_PC_TEST.md) (#250). Isoler également la fermeture intermittente sur Depot (#296), à suivre avant l’alpha. |
 | 6. Budgets provisoires | §§53, 64 et 158–160. À 20 personnages, Arena atteint 16,93 ms au 95e centile pour une cible de 16,7 ms. Le thread de jeu dépasse les cibles sur les deux cartes. Mesures suivantes aux §§170, 218, 219 et 222. | [Comparer les captures](docs/PHASE2_BENCHMARK.md) avec le même préréglage et la même population (#251). |
-| 7. Classé | Exigence maintenue au §12.2. | Conserver le classé désactivé et vérifier son indisponibilité sur la build candidate. |
+| 7. Classé | Exigence maintenue au §12.2. Aucun mode classé dans le code, la configuration, les Blueprints et les écrans (§223). | Conserver le classé désactivé et refaire ce contrôle sur la build candidate. |
 
 La carte pilote suffit pour le critère de phase 2. Depot et les modes retenus restent à vérifier avant l’alpha. Les [anciens résumés](https://github.com/zouavi/FRAYSHIFT/blob/34ca7cf/SUIVI_PHASES_RIXE.md#3-état-des-phases) sont conservés dans l’historique.
 
@@ -227,7 +227,7 @@ Mettre à jour ce registre dans le même lot de travail lorsqu'un test réel, un
 - Indiquer explicitement les contrôles non exécutés et leur raison.
 - Ne pas laisser entendre qu'une surveillance automatique continue entre les sessions est en place.
 
-**Prochaine action au 23 décembre 2026** — Choix du propriétaire sur le coût du processeur à 20 personnages (§222, [#251](https://github.com/zouavi/FRAYSHIFT/issues/251)), puis essais sur deux PC et deux réseaux ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). Un seul PC permet encore de vérifier, sur un paquet : le résultat vu par l'hôte et par le client avec latence et coupure, la convergence des déplacements, des portes et des bots avant et après une relance, et l'absence d'adresse d'un joueur chez un autre.
+**Prochaine action au 23 décembre 2026** — Choix du propriétaire sur le coût du processeur à 20 personnages (§222, [#251](https://github.com/zouavi/FRAYSHIFT/issues/251)), puis essais sur deux PC et deux réseaux ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). Les trois derniers contrôles de la phase 2 qu'un seul PC permettait sur un paquet sont faits (§223).
 
 ## 7. Correctif technique ciblé — 24 novembre 2026
 
@@ -4129,3 +4129,44 @@ that changes the rules of combat. What remains is a choice for the owner:
 - The two tests were not combined. Their gains concern the same bodies and would not simply add up.
 - The effect of either change on hits was not tested: no such change is proposed for merging here.
 - Depot 5 v 5 still exceeds the 95th-percentile target of the game thread (section 219).
+
+## 223. Phase 2 — What each machine sees, on a slow network, and bullets that stopped their own shooter (23 December 2026)
+
+Three points of the table of section 3 could still be checked on one PC with a package: the result seen by the host and by the clients with delay and a cut, the places of the characters, doors and bots seen by every machine before and after a restart, and the absence of a player's address in what another player receives.
+
+**New packaged tests, all in `Tools/packaged_suite.py`:**
+- `views`, `Tools/net_convergence_test.py`: one host and two clients, one of them behind the engine's bad network (100 to 200 ms and 5 % of loss each way). Every machine writes the place, the team, the weapon and the health of every character (`rixe.test.where`, test builds only). The script lines the clocks up and compares each client with the host, in a match, and in the next one after a restart.
+- `addresses`, `Tools/net_address_privacy_test.py`: two players join the host from two different addresses of this PC, through a small relay that keeps all the traffic. They play and follow a restart; one leaves, another player comes from the same address and is banned, and the next one from that address is refused. The script then searches what each player received, at every bit position, for the address of the other one (as text and as 4 bytes) and for the name of the PC and of its Windows user. The name of the other player must be found the same way: without it the search proves nothing, and the test says so.
+- `slowscore`, `Tools/match_rules_test.py --network bad`: a match won by score with a client behind the bad network. Every elimination, the deciding one included, must be on the scoreboard, and the last scoreboard of the client must be the one of the host.
+
+**Defect found by the first one: a player who walks forward was stopped by the bullets just fired.** With a perfect network (25 ms of round trip, nothing lost), the host put the walking and shooting client back at another place 229 times in an Arena run and 264 times in a Depot run, the restart included.
+
+**Cause:** a bullet ignores its shooter when the bullet moves, but nothing did the same when the shooter moves. The bullet appears in front of the muzzle; the shooter, who walks into it, is blocked, and the bullet is spent there. On a client the bump does not happen on the host, so the host corrects the place of the player at each shot, even with a perfect network.
+
+**Change (C++, `URixeFrameCostSubsystem`):** the body of the shooter ignores the bullets just fired, on every machine. Everybody else is still hit, whoever of the two moves. Grenades are left as they were.
+
+**Consequence:** the same runs now give 21 and 27 corrections, by 11 cm at most, and the bullets of a player who walks forward reach their target instead of being lost in front of the muzzle. The spec asks that projectiles bring back no indirect blocking (`spec/034`). The `views` test now fails above 100 corrections for the player with the perfect network; the two runs made before the change fail it.
+
+New automated test `RIXE.FrameCost.Shooter`, with the real bullet class: without the rule a walking shooter is stopped by the bullet and the bullet is lost (control); with it neither happens, and another character is still stopped by it.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 23 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `2ab7523`, a local test build that holds this change with the one of section 224: Development Editor and Win64 game builds, 106 of 106 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `views` on the package of `0b36ddf`, one host and two clients, one restart, passed on both maps. The runs before the change are on the package of `f2f19a8`, with the same script:
+
+| Map | Client | Round trip | Loss out / in | Put back by the host, before → after the change |
+|---|---|---:|---:|---:|
+| Arena | bad network | 369 ms | 4.4 / 5.6 % | 258 → 279 |
+| Arena | perfect network | 26 ms | 0 | 229 → **21** |
+| Depot | bad network | 367 ms | 4.6 / 5.4 % | 331 → 208 |
+| Depot | perfect network | 25 ms | 0 | 264 → **27** |
+
+- What these runs say about the views: 99 % of the places of the other characters are within 10 cm of the host's, in both matches; a player's own character is at most 81 cm away on Arena; the only longer gap is one character on Depot, for 0.6 s at most, up to 4.1 m. The doors used on Arena, the teams, the weapons and the health of the players end the same on every machine.
+- `addresses` on the same package, Arena, passed: 5,700 datagrams (1.1 MB) searched for one player and 4,355 (0.8 MB) for the other. The name of the other player is found in both; no address of another client and no name of the PC or its Windows user (the clients do know the address of the host they join). The banned address was refused.
+- `slowscore` on the same package, passed: median round trip 354 ms, victory 10 to 6, 16 deaths for 16 points, same final scoreboard on the host and on the slow client.
+- `Tools/match_rules_test.py --case gungame --aim --require-win --ladder Shotgun,Pistol`, passed: the Shotgun of section 216 still kills after this change.
+- The same command with `--ladder AR,Sniper,Pistol --network bad` on the package of `2ab7523`, passed: median round trip 369 ms, won by the client with the good network with the last weapon, one winner counted, careers right on the three machines, restart followed.
+- `Tools/packaged_suite.py` on the package of `2ab7523`: 25 of 25 tests passed. `views` needed a second run: in the first one a player had walked only 10 m in the second match, too little to judge, and the test said so (inconclusive, not failed). In the second run the player with the perfect network was put back 42 times, over two matches and the start of a third.
+- Its `lobby` entry covers the way back Home left open in issue 262: from the home screen, two Gun Game matches on Depot with two guests and one invitation, ended by their 40 s limit, then the host goes back Home and starts a team match, alone, without restarting the game. Section 187 recorded it first; the winning run of section 216 over the whole ladder passed the same checks. The test proves that the team match starts, not that it is played to its end.
+- **Not verified:** two machines or two networks; the picture itself and where the characters look; doors on Depot, which has none; the health of the bots, which clients do not receive; bullets fired while sprinting backwards or falling were not measured apart.
+
+**Ranked play (point 7 of the table):** no ranked mode exists. A search for its usual names (rank, classé, competitive, matchmaking, leaderboard, season) in `Source/` and `Config/`, then in the names of the 586 assets of the game and in the text of its 82 Blueprints, screens, tables and input assets at `2ab7523`, finds no mode: only the order in which the starts are chosen, two comments saying that local statistics prove no competitive result, and the engine's own word "classe".

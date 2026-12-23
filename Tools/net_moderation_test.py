@@ -58,6 +58,12 @@ def last_names(log: Path, *, after: str = "") -> set[str]:
     return {entry.split(":")[0] for entry in reports[-1][1].split()} if reports else set()
 
 
+def all_names(log: Path) -> set[str]:
+    """Every name that was in a report of the host. A match restart gives back the nickname of the session, so a name
+    asked by a test may be in the reports only for a moment."""
+    return {entry.split(":")[0] for _, names in REPORT.findall(text(log)) for entry in names.split()}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     source = ap.add_mutually_exclusive_group(required=True)
