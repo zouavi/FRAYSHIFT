@@ -2,6 +2,7 @@
 #include "RixeSpawnSelector.h"
 
 #include "RixeGunGameDirector.h"
+#include "RixeMatchClock.h"
 #include "RixeReflect.h"
 #include "RixeScoreboard.h"
 #include "Engine/World.h"
@@ -131,6 +132,43 @@ namespace RixeSpawn
 		const FBoolProperty* Dead = RixeReflect::Find<FBoolProperty>(Pawn, TEXT("bDeadRep"));
 		return !(Dead && Dead->GetPropertyValue_InContainer(Pawn)) && !(RixeScore::ReadPawnHealth(Pawn, Hp) && Hp <= 0.0);
 	}
+}
+
+double FRixeSpawnRules::BotDelay(int32 Team, int32 Index)
+{
+	const double Turn = 2.0 * FMath::Max(Index, 0) + FMath::Clamp(Team, 0, 1);
+	return FMath::Min(Turn * BotSpacing, MaxBotDelay);
+}
+
+void URixeSpawnSelector::SpawnBotInTurn(AActor* Director, uint8 Team, int32 Index)
+{
+	UWorld* World = Director ? Director->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+	const auto Spawn = [Director, Team]()
+	{
+		const ARixeGameState* Match = Director->GetWorld()->GetGameState<ARixeGameState>();
+		UFunction* SpawnBot = Director->FindFunction(TEXT("SpawnBot"));
+		if (!SpawnBot || SpawnBot->ParmsSize != sizeof(uint8))
+		{
+			UE_LOG(LogRixeSpawn, Error, TEXT("%s has no SpawnBot(Team): no bot."), *Director->GetClass()->GetName());
+		}
+		else if (!Match || Match->GetWinningTeam() == 0)
+		{
+			uint8 Params = Team;
+			Director->ProcessEvent(SpawnBot, &Params);
+		}
+	};
+	const double Delay = FRixeSpawnRules::BotDelay(Team, Index);
+	if (Delay <= 0.0)
+	{
+		Spawn();
+		return;
+	}
+	FTimerHandle Unused;
+	World->GetTimerManager().SetTimer(Unused, FTimerDelegate::CreateWeakLambda(Director, Spawn), Delay, false);
 }
 
 bool URixeSpawnSelector::DoesSupportWorldType(const EWorldType::Type WorldType) const

@@ -71,6 +71,14 @@ struct FPS_API FRixeSpawnRules
 
 	/** Free-for-all: everybody. Teams: another known team (-1 = not a match character). */
 	static bool IsEnemy(bool bFreeForAll, int32 OwnTeam, int32 OtherTeam);
+
+	/** Time between two bots created by the same refill. */
+	static constexpr double BotSpacing = 0.1;
+	/** The last bot of a refill must exist before the next one counts them: BP_RixeBotDirector refills once per second. */
+	static constexpr double MaxBotDelay = 0.9;
+
+	/** How long the bot number Index (from 0) of a team waits, so that a refill of both teams never needs two bots at once. */
+	static double BotDelay(int32 Team, int32 Index);
 };
 
 /** Server only. Chooses the start of every new match character, human or bot. */
@@ -89,6 +97,14 @@ public:
 	 * the Blueprint used; in free-for-all, all of them. If nothing better is free, the pawn stays where it is.
 	 */
 	void PlaceNewPawn(APawn* Pawn, AController* NewController);
+
+	/**
+	 * Called by DirectorTick of BP_RixeBotDirector instead of its own SpawnBot(Team): calls it at the bot's turn, unless
+	 * the match has ended meanwhile. Creating a bot is the largest cost of a respawn frame, and up to MaxSpawnPerTick bots
+	 * of each team used to be created in the same one (issue 251).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Spawn", meta = (DefaultToSelf = "Director"))
+	static void SpawnBotInTurn(AActor* Director, uint8 Team, int32 Index);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

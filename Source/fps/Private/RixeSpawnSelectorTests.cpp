@@ -239,4 +239,44 @@ bool FRixeSpawnChooseTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Issue 251: the bots of one refill are created one at a time, and all of them before the next refill counts them.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSpawnBotTurnTest, "RIXE.Spawn.BotTurn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRixeSpawnBotTurnTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("the first bot does not wait"), FRixeSpawnRules::BotDelay(0, 0), 0.0);
+	TestTrue(TEXT("a long refill ends before the next one"), FRixeSpawnRules::BotDelay(1, 50) < 1.0);
+
+	const UClass* Director = LoadClass<UObject>(nullptr, TEXT("/Game/Rixe/Blueprints/BP_RixeBotDirector.BP_RixeBotDirector_C"));
+	if (!TestNotNull(TEXT("BP_RixeBotDirector"), Director))
+	{
+		return false;
+	}
+	const FIntProperty* MaxPerTick = CastField<FIntProperty>(Director->FindPropertyByName(TEXT("MaxSpawnPerTick")));
+	if (TestNotNull(TEXT("MaxSpawnPerTick"), MaxPerTick))
+	{
+		TSet<int32> Turns;
+		const int32 Bots = MaxPerTick->GetPropertyValue_InContainer(Director->GetDefaultObject());
+		for (int32 Index = 0; Index < Bots; ++Index)
+		{
+			Turns.Add(FMath::RoundToInt32(FRixeSpawnRules::BotDelay(0, Index) / FRixeSpawnRules::BotSpacing));
+			Turns.Add(FMath::RoundToInt32(FRixeSpawnRules::BotDelay(1, Index) / FRixeSpawnRules::BotSpacing));
+		}
+		TestEqual(TEXT("two full teams of a refill: one turn for each bot"), Turns.Num(), 2 * Bots);
+	}
+	const UFunction* SpawnBot = Director->FindFunctionByName(TEXT("SpawnBot"));
+	if (TestNotNull(TEXT("SpawnBot"), SpawnBot))
+	{
+		TestEqual(TEXT("SpawnBot takes the team only"), static_cast<int32>(SpawnBot->ParmsSize), 1);
+	}
+	const UFunction* Tick = Director->FindFunctionByName(TEXT("DirectorTick"));
+	UFunction* InTurn = URixeSpawnSelector::StaticClass()->FindFunctionByName(TEXT("SpawnBotInTurn"));
+	if (TestNotNull(TEXT("DirectorTick"), Tick) && TestNotNull(TEXT("SpawnBotInTurn"), InTurn))
+	{
+		TestTrue(TEXT("DirectorTick creates its bots in turn"), Tick->ScriptAndPropertyObjectReferences.Contains(InTurn));
+	}
+	return true;
+}
+
 #endif
