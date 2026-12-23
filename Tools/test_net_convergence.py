@@ -115,6 +115,9 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual([], judge(game(0.2, change=shifted(30)), round_trip=0.37)[0])
         self.assertIn("99 % within 150 cm, wanted 84", " ".join(judge(game(0.2, change=shifted(30)), round_trip=0.03)[0]))
         self.assertIn("more than 84 cm away", " ".join(judge(game(0.2, change=shifted(1)), round_trip=0.37)[0]))
+        # 0.16 s of round trip and 0.1 s between two lines: 156 cm. A perfect network does not get more than the body.
+        self.assertEqual([], judge(game(0.2, change=shifted(30)), round_trip=0.16)[0])
+        self.assertIn("wanted 144", " ".join(judge(game(0.2, change=shifted(30)), round_trip=0.14)[0]))
 
     def test_wrong_place_of_another_player(self):
         def shifted(match, t, characters, door):

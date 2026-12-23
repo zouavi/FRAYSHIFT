@@ -5,11 +5,13 @@ The host decides everything; each player only sees a copy of it, later. This tes
 host with its bots and two players, one of them behind the engine's "bad" network (100 to 200 ms and 5 % of the packets
 lost each way), run and shoot, and the host puts them on the weapons that lie on the map (rixe.test.fetch). After a
 restart a third player joins the match that is going on. Ten times per second each game writes what it has of every
-character, door, movable prop and weapon of the map (rixe.test.where). All the games run on the same PC, so their lines can be put side by side by the clock. For each
+character, door, movable prop and weapon of the map (rixe.test.where). All the games run on the same PC, so their lines
+can be put side by side by the clock. For each
 line of a player, in each match:
   * place: a character must be where the host had it at some moment close in time (a delay is normal, a place where the
     host never had it is not). A character the host sees at rest must be at the same place. The player's own character
-    walks ahead of the host: it may be off its path by what it walks during one round trip, but not for long;
+    walks ahead of the host: when the host puts it elsewhere (on a weapon of the map), it may be off its path by what it
+    walks during one round trip and the time between two lines, but not for long;
   * presence: a living character of the host must be there, and no character that the host does not have;
   * team and weapon must be the ones of the host, and the health of the characters of the players too. The health of the
     bots stays on the host: the players' games always show it full, and it is not judged;
@@ -68,6 +70,7 @@ AT_REST = 5.0           # cm: a character that moved less than this on the host 
 REST_TOLERANCE = 20.0   # cm
 SILENCE = GRACE + 0.5   # seconds without any character in the game of a player: more is not a slow line
 WALK = 600.0            # cm/s, speed of the players of this test
+LINES = 0.1             # seconds between two lines of a game: what was walked since the last one is not known
 WALKED = 2000.0         # cm the player must walk in each match, for the check of their own character to mean something
 
 
@@ -160,7 +163,7 @@ class View:
                  end: float = math.inf) -> None:
         """"end": moment when the games were closed."""
         self.people = people                # the characters of the players
-        self.own_limit = max(BODY, WALK * round_trip)   # round_trip in seconds
+        self.own_limit = max(BODY, WALK * (round_trip + LINES))     # round_trip in seconds
         self.characters: dict[str, Track] = defaultdict(Track)
         self.doors: dict[str, Track] = defaultdict(Track)
         self.props: dict[str, Track] = defaultdict(Track)
