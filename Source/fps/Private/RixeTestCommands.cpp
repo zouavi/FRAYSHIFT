@@ -1284,10 +1284,16 @@ static bool ClickSlateButton(const TSharedRef<SWidget>& Root, const FString& Lab
 	{
 		return FPointerEvent(FSlateApplication::CursorPointerIndex, Centre, Centre, Held, Key, 0.f, FModifierKeysState());
 	};
+	// Several games run on one desktop in a test. In the ones that are not the active program, Slate refuses the capture of the
+	// mouse, and a button does nothing without it.
+	const bool bBefore = Slate.GetHandleDeviceInputWhenApplicationNotActive();
+	Slate.SetHandleDeviceInputWhenApplicationNotActive(true);
 	Slate.ProcessMouseMoveEvent(Event({}, FKey()));
 	Slate.ProcessMouseButtonDownEvent(nullptr, Event({ EKeys::LeftMouseButton }, EKeys::LeftMouseButton));
+	const bool bPressed = Button->HasMouseCapture();
 	Slate.ProcessMouseButtonUpEvent(Event({}, EKeys::LeftMouseButton));
-	return true;
+	Slate.SetHandleDeviceInputWhenApplicationNotActive(bBefore);
+	return bPressed;
 }
 
 static void DataPage(const TArray<FString>& Args, UWorld* World)
