@@ -97,6 +97,19 @@ class CollectTest(unittest.TestCase):
                 self.assertTrue(component.get("texts") or component.get("terms"))
                 self.assertTrue(component.get("libs") or component.get("files") or component.get("embedded"))
 
+    def test_shipped_list_keeps_the_audited_facts(self):
+        components = {c["name"]: c for c in
+                      json.loads(collect.COMPONENTS.read_text(encoding="utf-8"))["components"]}
+        websockets = components["libwebsockets 3.0.0"]["statement"]
+        self.assertIn("modified by Epic Games", websockets)  # LGPL 2.1: say it, and say where the changes are
+        self.assertIn("https://github.com/EpicGames/ThirdParty/tree/master/libwebsockets-3.0", websockets)
+        self.assertIn("https://gitlab.com/libeigen/eigen", components["Eigen"]["statement"])  # MPL 2.0: where the source is
+        for name in ("Intel Open Image Denoise 2.3 model weights", "ufbx", "webgl-noise",
+                     "Geometric Tools functions and FAAArrayQueue"):
+            with self.subTest(name=name):
+                self.assertTrue(components[name]["embedded"])
+                self.assertTrue(components[name]["texts"])
+
 
 if __name__ == "__main__":
     unittest.main()
