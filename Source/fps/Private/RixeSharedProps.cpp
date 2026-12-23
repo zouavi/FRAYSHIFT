@@ -72,10 +72,19 @@ int32 URixeSharedProps::HoldLooseProps(UWorld& World)
 	{
 		const FVector Place = Part->GetComponentLocation();
 		TArray<FHitResult> Hits;
-		const FComponentQueryParams Params(SCENE_QUERY_STAT(RixeLetDown), Part->GetOwner());
-		World.ComponentSweepMulti(Hits, Part, Place, Place - FVector(0., 0., MaxFall), Part->GetComponentQuat(), Params);
-		// Not a swept move: the engine would stop it 1 to 2 cm above the floor.
-		const FHitResult* Under = FHitResult::GetFirstBlockingHit(Hits);
+		FComponentQueryParams Params(SCENE_QUERY_STAT(RixeLetDown), Part->GetOwner());
+		const FHitResult* Under = nullptr;
+		do
+		{
+			// What touches the prop from above or from the side does not hold it up, but it ends the sweep where it starts.
+			if (Under)
+			{
+				Params.AddIgnoredComponent(Under->GetComponent());
+			}
+			// Not a swept move: the engine would stop it 1 to 2 cm above the floor.
+			World.ComponentSweepMulti(Hits, Part, Place, Place - FVector(0., 0., MaxFall), Part->GetComponentQuat(), Params);
+			Under = FHitResult::GetFirstBlockingHit(Hits);
+		} while (Under && Under->bStartPenetrating && Under->Normal.Z < 0.1 && Under->GetComponent());
 		if (Under && !Under->bStartPenetrating && Under->Distance > Gap)
 		{
 			Part->SetWorldLocation(Place - FVector(0., 0., Under->Distance - Gap), false, nullptr, ETeleportType::TeleportPhysics);
