@@ -4382,3 +4382,37 @@ Visual C++, XAudio and Aftermath.
 - The changed list was **not run** by `make_release.ps1` on a real package. The package `a82fb4c` is older than PRs
   404, 407, 408 and 410: the final package must be made from `main` and audited again.
 - `fps.exe` still shows the placeholder copyright of Unreal. No legal review.
+
+## 230. Phase 6 — The licence questions of section 229 answered (issue 257, 23 December 2026)
+
+**Goal.** The owner asked for the unread licences to be read for them, and for the project to follow them. **Result**:
+the Unreal EULA (editions 22 and 23) and the Visual Studio 2022 Community terms were **read** in a browser. The answers,
+the conditions and the facts only the owner can confirm are in section 5 of `docs/THIRD_PARTY_FILE_RIGHTS.md`.
+
+| Question | Answer |
+|---|---|
+| Free, noncommercial distribution with Epic's code and examples | Allowed under conditions; no royalty while there is no income |
+| PolyForm Noncommercial, CC BY-NC, libwebsockets | Compatible |
+| Visual C++ installers | Allowed for an individual or a small organisation |
+| MPL files changed by Epic | The package now carries the four source files, in `licences/third-party/eigen.txt` |
+
+**Change**: `PLAYER_NOTICE.txt` and `TERMS_OF_USE.md` state the user terms that the EULA requires (use only inside the
+game, no warranty and no liability about Epic's technology); `third_party_components.json` adds the four MPL files.
+
+**Evidence**
+
+| Check | Result |
+|---|---|
+| `collect_third_party_licences.py`, names of the Shipping package `a82fb4c` and its linker file | **Passed**: 54 components, 54 libraries, 17 files; the four files are in the text |
+| Same, Development names and linker file | **Passed**: 58 components, 61 libraries, 23 files |
+| Linker file of the Shipping program, engine modules | No module of `Engine/Source/Developer` or `Engine/Source/Editor` |
+| Portable tests, `Tools/release` and `Tools` | **Passed**: 37 and 222 |
+
+**Still open and not verified**
+
+- **Six plugin modules** from `Plugins/Developer` and `Plugins/Editor` are linked in the Shipping program. The EULA
+  forbids distributing code of Developer and Editor folders and does not exclude plugins. Before any publication: turn
+  them off if nothing needs them, build, and check the linker file again.
+- The EULA edition accepted for 5.8 on this PC was not checked. The terms inside the x64 Visual C++ installer were not
+  read. No legal review.
+- `make_release.ps1` was **not run** with these changes: the final package must be made from `main` and audited again.
