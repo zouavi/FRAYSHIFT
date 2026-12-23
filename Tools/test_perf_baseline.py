@@ -39,7 +39,7 @@ class MapSelectionTest(unittest.TestCase):
             output = io.StringIO()
             with (patch.object(sys, "argv", argv),
                   patch.object(perf_baseline.subprocess, "Popen", side_effect=launch) as popen,
-                  patch.object(perf_baseline.subprocess, "run", return_value=Mock(stdout="", returncode=0)),
+                  patch.object(perf_baseline.subprocess, "run", return_value=Mock(stdout=b"", returncode=0)),
                   patch.object(perf_baseline.time, "sleep"),
                   contextlib.redirect_stdout(output)):
                 self.assertEqual(perf_baseline.main(), 0)

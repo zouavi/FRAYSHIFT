@@ -45,7 +45,7 @@ class ComparisonTest(unittest.TestCase):
                 "--candidate", str(self.root / "candidate"), "--out", str(self.out),
                 "--map", map_name, "--preset", preset]
         with (patch.object(sys, "argv", argv), patch.object(baseline.subprocess, "Popen", side_effect=launch),
-              patch.object(baseline.subprocess, "run", return_value=Mock(stdout="", returncode=0)),
+              patch.object(baseline.subprocess, "run", return_value=Mock(stdout=b"", returncode=0)),
               patch.object(baseline.time, "sleep"), contextlib.redirect_stdout(io.StringIO())):
             compare.main()
 
