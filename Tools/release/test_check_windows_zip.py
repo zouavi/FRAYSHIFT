@@ -47,6 +47,7 @@ class PathsTest(unittest.TestCase):
 
 
 INSTALLER = "Engine/Extras/Redist/en-us/vc_redist.x64.exe"
+LICENCES = "licences/third-party/INDEX.txt"
 
 
 class CliTest(unittest.TestCase):
@@ -84,7 +85,7 @@ class CliTest(unittest.TestCase):
             with self.subTest(wrapper=wrapper):
                 result = self.run_zip([wrapper + "fps.exe",
                                        wrapper + "fps/Binaries/Win64/fps-Win64-Shipping.exe",
-                                       wrapper + INSTALLER],
+                                       wrapper + INSTALLER, wrapper + LICENCES],
                                       shipping=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("build configuration, payload contents and startup not checked",
@@ -113,6 +114,21 @@ class CliTest(unittest.TestCase):
                 result = self.run_zip(names + extra, shipping=True)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("missing or empty Visual C++ runtime installer", result.stderr)
+
+    def test_shipping_layout_needs_the_licence_index(self):
+        names = ["fps.exe", "fps/Binaries/Win64/fps-Win64-Shipping.exe", INSTALLER]
+        for extra in ([], [(LICENCES, b"")], ["Other/" + LICENCES]):
+            with self.subTest(extra=extra):
+                result = self.run_zip(names + extra, shipping=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("missing or empty third-party licence index", result.stderr)
+
+    def test_shipping_layout_refuses_the_direct3d_debug_layer(self):
+        names = ["fps.exe", "fps/Binaries/Win64/fps-Win64-Shipping.exe", INSTALLER, LICENCES,
+                 "fps/Binaries/Win64/D3D12/x64/d3d12SDKLayers.dll"]
+        result = self.run_zip(names, shipping=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Direct3D debug layer", result.stderr)
 
     def test_shipping_executable_must_share_launcher_wrapper(self):
         result = self.run_zip(["Windows/fps.exe",

@@ -63,15 +63,24 @@ try {
 }
 finally { Exit-UeLock $lock }
 
-# 3. Zip: the game, the player notice, the licences; no symbols, manifests or logs
+# 3. Zip: the game, the player notice, the licences; no symbols, manifests or logs. Microsoft asks
+# not to ship the Direct3D debug layer (d3d12SDKLayers.dll); the game does not need it.
 $pack = Join-Path $work "zip-content"
-robocopy $stage $pack /E /NFL /NDL /NJH /NJS /NP /XF *.pdb Manifest_*.txt /XD Saved | Out-Null
+robocopy $stage $pack /E /NFL /NDL /NJH /NJS /NP /XF *.pdb Manifest_*.txt d3d12SDKLayers.dll /XD Saved | Out-Null
 if ($LASTEXITCODE -ge 8) { Fail "copy failed" }
 $notice = Get-Content (Join-Path $repo "Tools\release\PLAYER_NOTICE.txt") -Raw
 if ($notice -notmatch "Development configuration") { Fail "the player notice no longer names its configuration" }
 Set-Content (Join-Path $pack "README_FIRST.txt") $notice.Replace("Development configuration", "$Config configuration") -NoNewline -Encoding ascii
 New-Item -ItemType Directory -Force (Join-Path $pack "licences") | Out-Null
 foreach ($file in "LICENSE", "LICENSE-ARTWORK.md", "THIRD_PARTY_NOTICES.md") { Copy-Item (Join-Path $repo $file) (Join-Path $pack "licences") }
+# The licence text of every third-party part that is linked or shipped; an unknown part stops the release.
+$python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+$linker = Join-Path $repo ("Intermediate\Build\Win64\x64\fps\$Config\" + (Split-Path $exe -Leaf) + ".rsp")
+$ErrorActionPreference = "Continue"
+& $python (Join-Path $repo "Tools\release\collect_third_party_licences.py") --engine "$Engine\Engine" --package $pack --linker-file $linker --out (Join-Path $pack "licences\third-party")
+$licenceExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($licenceExit -ne 0) { Fail "third-party licence texts are not complete" }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($pack, $zip, "Optimal", $false)
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
@@ -108,7 +117,6 @@ if ($shipping) {
     exit 0
 }
 $ErrorActionPreference = "Continue"
-$python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
 foreach ($map in "arena", "depot") {
     $netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $stage --map $map --travels 2 --tag "pub${sha}_$map"
     $netExit = $LASTEXITCODE

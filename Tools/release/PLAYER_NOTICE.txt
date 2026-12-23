@@ -96,6 +96,15 @@ If the folder Engine\Extras\Redist is present, it holds Microsoft's Visual C++
 Redistributable installers, unmodified, under Microsoft's own licence terms
 (shown by the installer). They are not licensed under the licences below.
 
+The game also contains software and fonts of other companies and projects. Each
+one stays under its own licence: the list is in
+licences\third-party\INDEX.txt, with the licence texts beside it.
+FRAYSHIFT is based in part on the work of the libwebsockets project
+(https://libwebsockets.org).
+The Microsoft and NVIDIA files may be used only with this game: do not extract
+them, distribute them separately or reverse engineer them, except where the law
+or their own licence allows it.
+
 Original FRAYSHIFT/RIXE software (C++ and Blueprint game logic): PolyForm
 Noncommercial License 1.0.0. Original FRAYSHIFT/RIXE artwork (meshes,
 materials, textures, map): CC BY-NC 4.0 - "FRAYSHIFT (formerly RIXE) - original work by zouavi;

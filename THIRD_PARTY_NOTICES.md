@@ -138,6 +138,15 @@ The shared default in `Config/DefaultEditorPerProjectUserSettings.ini` sets `bAu
 
 The Shipping package holds Microsoft's Visual C++ runtime installers in `Engine/Extras/Redist/en-us/`: `vc_redist.x64.exe` and `vc_redist.arm64.exe`, version 14.50.35719, signed by Microsoft Corporation. They are the files of the Unreal Engine 5.8 installation, unmodified, added by Unreal's packaging option `-prereqs`; they are not in this repository. The launcher `fps.exe` offers them when the runtime is missing. They are governed only by Microsoft's licence terms, which the installer shows; no RIXE licence applies to them. Microsoft limits their distribution to licensed Visual Studio users ([Redistributing Visual C++ files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)); the packages are built on a PC with Visual Studio Community 2022. No qualified legal review was obtained.
 
+### Third-party parts of the packaged Windows game
+
+The packaged game links libraries and carries DLLs, fonts and shaders of third parties, supplied with Unreal Engine 5.8. None of them is in this repository and no RIXE licence applies to them. `Tools/release/third_party_components.json` lists them; at each package `collect_third_party_licences.py` copies their licence texts from the Unreal installation into `licences/third-party/` of the ZIP and stops on a linked library, DLL, program or font that is not in the list. Source embedded in Unreal's modules and pak content are listed by hand.
+
+- FRAYSHIFT is based in part on the work of the libwebsockets project (https://libwebsockets.org), version 3.0.0, LGPL 2.1 with its static linking exception.
+- `d3d12SDKLayers.dll`, the Direct3D debug layer, is removed from the ZIP: [Microsoft asks not to ship it](https://devblogs.microsoft.com/directx/gettingstarted-dx12agility/).
+- `dbghelp.dll` is on Microsoft's [list of redistributable Windows SDK files](https://learn.microsoft.com/en-us/legal/windows-sdk/redist).
+- Not verified: the current NVIDIA Aftermath terms (Unreal's own licence file is only a link), the exact file named by the XAudio 2.9 package licence, and the list of distributable files of the DirectX 12 Agility SDK. No qualified legal review was obtained.
+
 ## 8. Shared official game and cosmetic content policy
 
 The official RIXE release must provide the same base-game content and the same official cosmetic catalogue to all players. No paid-exclusive skin, paid cosmetic advantage, platform-exclusive catalogue, or region-exclusive official skin is permitted. Official cosmetics use the same availability and unlock rules for everyone. Local graphics presets may scale rendering for hardware performance, but must not withhold game content or create a competitive gameplay advantage. This is a product rule and does not change third-party asset licences or guarantee identical pixels across different hardware.
