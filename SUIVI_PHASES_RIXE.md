@@ -131,11 +131,11 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 0 — Sécurisation et état des lieux | Sauvegardes vérifiées, audit de l'environnement, état reproductible et blocages identifiés | **Validée** (owner acceptance, 24 Nov 2026) | Evidence recorded in section 8 (verified backup, environment audit, secret scan) |
 | 1 — Première boucle FPS Windows jouable | Build Windows empaquetée et partie complète reproductible sur une carte pilote | **Validée** (owner acceptance, 24 Nov 2026) | Packaged Development build `aeaf808` tested locally with bots (section 8); not distributed, no network test (network tests belong to Phase 2) |
 | 2 — Fondations FPS et réseau | Boucle stable sur Arena, autorité serveur, bots, mesures et essais réseau progressifs | **En cours, non vérifiée** | Détail par critère ci-dessous. |
-| 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106 et 150. Vérifier la connexion entre deux PC, les alias et l’absence de diffusion des adresses entre clients. |
-| 4 — Hébergement par les joueurs et les communautés | Hôte joueur stable, installation du serveur dédié et connexions depuis plusieurs réseaux | **Non vérifiée** | Cible `fpsServer` et [guide](docs/DEDICATED_SERVER.md) (§96), modération (§§107, 133). Aucun exécutable dédié testé (#253). |
-| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122 et 124. Vérifier les XP en partie (#255) et la restauration sur un second PC (#254). |
-| 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160). Validation Shipping à effectuer (#257). |
-| 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293) restent ouverts. |
+| 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106, 150, 190, 191, 211, 215 et 223. Sur un PC, aucun client ne reçoit l’adresse d’un autre client (§223). Vérifier la connexion entre deux PC, avec les alias. |
+| 4 — Hébergement par les joueurs et les communautés | Hôte joueur stable, installation du serveur dédié et connexions depuis plusieurs réseaux | **Non vérifiée** | Cible `fpsServer` et [guide](docs/DEDICATED_SERVER.md) (§96), modération (§§107, 133, 182). Aucun exécutable dédié testé (#253). |
+| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189, 202 et 224. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
+| 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160, 170, 219, 222). Paquet Shipping de `b42195e` construit, contrôlé et joué par un hôte et un client sur le PC de développement (§220). Reste à le lancer sur un Windows propre (#257) et à mesurer sur un autre matériel. |
+| 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes a été gagné en paquet sur l’échelle complète (§216), puis l’hôte est revenu à l’accueil et a lancé une partie par équipes sans relancer le jeu (§§187, 216 et 223). Restent ouverts l’élimination au corps à corps et l’essai sur deux machines (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293). |
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
 | 9 — Consoles | Accès, certification, licences, budget et tests réels | **Différée** | Phases 7 et 8 et accord du propriétaire requis. |
 
@@ -184,13 +184,13 @@ Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conse
 
 | Point du §12.2 | Preuve disponible | Vérification restante |
 |---|---|---|
-| 1. Boucle pilote | §§8, 26, 37, 48, 75–76. Partie locale, fin de manche et redémarrage. | Rejouer le parcours sur le paquet candidat, y compris les commandes et le HUD en mouvement. |
-| 2. Autorité serveur | §§9–24, 30–31, 36–40, 130–131. Correctifs ciblés du score, des actions et de la réplication. | Recontrôler le résultat côté hôte et client avec latence et déconnexion. |
-| 3. Déplacements et interactions | §§44, 55–57. Prédiction du déplacement, glissade, franchissement et portes. | Vérifier les collisions et la convergence des vues sur build, au-delà des essais en éditeur. |
-| 4. Équipes et bots | §§20, 54, 99 et 157. Chevauchements observés sans blocage prolongé reproduit. | Observer les deux points de vue avant et après redémarrage ([#292](https://github.com/zouavi/FRAYSHIFT/issues/292)). |
+| 1. Boucle pilote | §§8, 26, 37, 48, 75–76. Partie locale, fin de manche et redémarrage. Les 25 essais automatiques en paquet, dont ceux des commandes, sont passés (§223). | Rejouer le parcours à la main sur le paquet candidat, HUD en mouvement compris. |
+| 2. Autorité serveur | §§9–24, 30–31, 36–40, 130–131. Correctifs ciblés du score, des actions et de la réplication. Même résultat chez l’hôte et le client avec latence et pertes (§223) et après une coupure (§§191 et 211). | Deux machines (#250). |
+| 3. Déplacements et interactions | §§44, 55–57. Prédiction du déplacement, glissade, franchissement et portes. | Deux machines (#250). Les vues de l’hôte et de deux clients ont été comparées sur un paquet, et les balles n’arrêtent plus leur propre tireur (§223). |
+| 4. Équipes et bots | §§20, 54, 99 et 157. Chevauchements observés sans blocage prolongé reproduit. | Deux machines (#250). Les places et les équipes concordent chez l’hôte et les clients avant et après une relance (§223). Les personnages traversent réellement les cibles d’Arena depuis la [PR 399](https://github.com/zouavi/FRAYSHIFT/pull/399) (§217, #292). |
 | 5. Réseau progressif | §§59, 61–63, 76, 89 et 152. Boucle locale et VM sur une machine. | [Deux PC et réseaux distincts](docs/TWO_PC_TEST.md) (#250). Isoler également la fermeture intermittente sur Depot (#296), à suivre avant l’alpha. |
-| 6. Budgets provisoires | §§53, 64 et 158–160. À 20 personnages, Arena atteint 16,93 ms au 95e centile pour une cible de 16,7 ms. Le thread de jeu dépasse les cibles sur les deux cartes. | [Comparer les captures](docs/PHASE2_BENCHMARK.md) avec le même préréglage et la même population (#251). |
-| 7. Classé | Exigence maintenue au §12.2. | Conserver le classé désactivé et vérifier son indisponibilité sur la build candidate. |
+| 6. Budgets provisoires | §§53, 64 et 158–160. À 20 personnages, Arena atteint 16,93 ms au 95e centile pour une cible de 16,7 ms. Le thread de jeu dépasse les cibles sur les deux cartes. Mesures suivantes aux §§170, 218, 219 et 222. | [Comparer les captures](docs/PHASE2_BENCHMARK.md) avec le même préréglage et la même population (#251). |
+| 7. Classé | Exigence maintenue au §12.2. Aucun mode classé dans le code, la configuration, les Blueprints et les écrans (§223). | Conserver le classé désactivé et refaire ce contrôle sur la build candidate. |
 
 La carte pilote suffit pour le critère de phase 2. Depot et les modes retenus restent à vérifier avant l’alpha. Les [anciens résumés](https://github.com/zouavi/FRAYSHIFT/blob/34ca7cf/SUIVI_PHASES_RIXE.md#3-état-des-phases) sont conservés dans l’historique.
 
@@ -227,7 +227,7 @@ Mettre à jour ce registre dans le même lot de travail lorsqu'un test réel, un
 - Indiquer explicitement les contrôles non exécutés et leur raison.
 - Ne pas laisser entendre qu'une surveillance automatique continue entre les sessions est en place.
 
-**Prochaine action au 14 décembre 2026** — Mesurer le coût CPU du préréglage Équilibré sur Arena ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)), comparer à population constante et vérifier les régressions sur Depot. Les essais sur un seul PC ne valident pas [#250](https://github.com/zouavi/FRAYSHIFT/issues/250).
+**Prochaine action au 23 décembre 2026** — Choix du propriétaire sur le coût du processeur à 20 personnages (§222, [#251](https://github.com/zouavi/FRAYSHIFT/issues/251)), puis essais sur deux PC et deux réseaux ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). Les trois derniers contrôles de la phase 2 qu'un seul PC permettait sur un paquet sont faits (§223).
 
 ## 7. Correctif technique ciblé — 24 novembre 2026
 
@@ -4101,3 +4101,181 @@ script of this change, Unreal 5.8, Windows 10, one PC (4 cores), 23 December 202
 - Microsoft limits the distribution of these files to licensed Visual Studio users. The PC has Visual Studio
   Community 2022; no qualified legal review was obtained.
 - The Development test packages already published do not hold the installer either; they were not changed.
+
+## 222. Phase 2 — Where the game thread spends its time at 10 v 10 (issue 251, 23 December 2026)
+
+Section 219 met the targets with 5 v 5 on Arena, not with 10 v 10. This section measures what is left and which saving
+is still possible. **No game code or asset changed.** Phase 2 stays **Non vérifiée**.
+
+**Measurement** — Unreal 5.8, Windows 10, one PC (Core i5-4670K, GTX 1070, 16 GB), packaged Development test builds,
+Balanced preset, 1920x1080, 10 v 10 bots, 60 s after a warm-up of 20 s, `perf_baseline.py --game-thread`. The code is
+`7b39d63d` (section 219).
+
+Where the time goes, Arena 10 v 10, one Unreal Insights trace of 1,223 frames, average per frame:
+
+| Game-thread work | ms | Note |
+|---|---:|---|
+| Moving the bullet-collision bodies to follow the animation (`UpdateKinematicBonesToAnim`) | 2.46 | 64.8 calls per frame, own time only |
+| Waiting for the worker threads (`WaitForTasks`) | 2.65 | mostly for animation and physics |
+| End of the physics step, waits included | 3.61 | overlaps the line above |
+| Character body meshes | 2.94 | contains part of the first line |
+| First-person arm meshes | 2.08 | contains part of the first line |
+| Character movement | 2.07 | |
+| Blueprint code | 1.25 | |
+| Bot controllers | about 1.0 | |
+| Interface (Slate) | 0.79 | |
+
+The lines overlap and do not add up. On the worker threads the physics step takes 3.97 ms, again mainly to move the
+collision bodies that follow the animation. These bodies are the largest single piece of work (section 170): every character carries one set
+on its body, and another one, of 22 bodies, on its first-person arms, which nobody else sees.
+
+**Test of the arms' bodies.** A measurement-only command (commit `9dc6d88`, never merged) switches the collision of
+the first-person arms off. Frame, game-thread and GPU times in ms:
+
+| Capture | Frame avg / p95 | 1 % low | Frames > 50 ms | Game thread avg / p95 | GPU avg |
+|---|---|---:|---:|---|---:|
+| Target | — / 16.7 | 45 | 1 per minute | 8 / 10 | 14 |
+| Arena, as it is | 13.97 / 19.68 | 34.5 | 0 | 12.71 / 18.21 | 11.72 |
+| Arena, arms off, run 1 | 12.80 / 16.65 | 33.4 | 1 (233 ms) | 9.96 / 15.12 | 11.68 |
+| Arena, arms off, run 2 | 13.88 / 19.80 | 33.0 | 0 | 10.90 / 17.03 | 11.88 |
+| Depot, as it is | 12.28 / 15.32 | 50.3 | 0 | 12.17 / 15.42 | 5.88 |
+| Depot, arms off | 11.18 / 14.75 | 53.9 | 0 | 9.95 / 14.73 | 6.04 |
+
+- The average of the game thread falls by about 2 ms (1.8 to 2.8 ms). The 95th percentile falls by 0.7 to 3.1 ms and stays
+  far above 10 ms.
+- A second Arena capture "as it is" is **invalid**: the game stopped right after the capture, the tool refused the file
+  and it is not counted.
+
+**Test of one update per frame instead of two** (`bDeferKinematicBoneUpdate`, one Arena capture each): game thread
+13.07 / 17.15 ms without it and 12.10 / 16.92 ms with it. The limbs that stop bullets can then be one frame late compared
+with the picture. Draft [#333](https://github.com/zouavi/FRAYSHIFT/pull/333) holds the same idea with 18 captures: it
+gains more there and does not reach the target either.
+
+**Not a cause:** dead bots. The CSV actor counts include destroyed actors until the next garbage collection (section 54);
+the number of characters that really tick stays at 20 or less, and the number of ticking bot controllers at 19 or less.
+
+**Conclusion.** None of the savings measured here reaches 8 ms on average with 20 characters on this PC, even the one
+that changes the rules of combat. What remains is a choice for the owner:
+
+1. keep the 10 v 10 target and accept a change that touches combat: arms without bullet collision (section 170 left this
+   to the owner: a bullet that crosses only the invisible arms would no longer hit), or limb bodies one frame late (#333);
+2. keep combat as it is and give 10 v 10 its own target, 5 v 5 keeping the present one.
+
+**Limits and not verified**
+
+- One PC, bots only, one or two captures per case. The differences between two runs of the same case reach 1 ms on the
+  average and 2 ms on the 95th percentile: small gains cannot be told apart.
+- The two tests were not combined. Their gains concern the same bodies and would not simply add up.
+- The effect of either change on hits was not tested: no such change is proposed for merging here.
+- Depot 5 v 5 still exceeds the 95th-percentile target of the game thread (section 219).
+
+## 223. Phase 2 — What each machine sees, on a slow network, and bullets that stopped their own shooter (23 December 2026)
+
+Three points of the table of section 3 could still be checked on one PC with a package: the result seen by the host and by the clients with delay and a cut, the places of the characters, doors and bots seen by every machine before and after a restart, and the absence of a player's address in what another player receives.
+
+**New packaged tests, all in `Tools/packaged_suite.py`:**
+- `views`, `Tools/net_convergence_test.py`: one host and two clients, one of them behind the engine's bad network (100 to 200 ms and 5 % of loss each way). Every machine writes the place, the team, the weapon and the health of every character (`rixe.test.where`, test builds only). The script lines the clocks up and compares each client with the host, in a match, and in the next one after a restart.
+- `addresses`, `Tools/net_address_privacy_test.py`: two players join the host from two different addresses of this PC, through a small relay that keeps all the traffic. They play and follow a restart; one leaves, another player comes from the same address and is banned, and the next one from that address is refused. The script then searches what each player received, at every bit position, for the address of the other one (as text and as 4 bytes) and for the name of the PC and of its Windows user. The name of the other player must be found the same way: without it the search proves nothing, and the test says so.
+- `slowscore`, `Tools/match_rules_test.py --network bad`: a match won by score with a client behind the bad network. Every elimination, the deciding one included, must be on the scoreboard, and the last scoreboard of the client must be the one of the host.
+
+**Defect found by the first one: a player who walks forward was stopped by the bullets just fired.** With a perfect network (25 ms of round trip, nothing lost), the host put the walking and shooting client back at another place 229 times in an Arena run and 264 times in a Depot run, the restart included.
+
+**Cause:** a bullet ignores its shooter when the bullet moves, but nothing did the same when the shooter moves. The bullet appears in front of the muzzle; the shooter, who walks into it, is blocked, and the bullet is spent there. On a client the bump does not happen on the host, so the host corrects the place of the player at each shot, even with a perfect network.
+
+**Change (C++, `URixeFrameCostSubsystem`):** the body of the shooter ignores the bullets just fired, on every machine. Everybody else is still hit, whoever of the two moves. Grenades are left as they were.
+
+**Consequence:** the same runs now give 21 and 27 corrections, by 11 cm at most, and the bullets of a player who walks forward reach their target instead of being lost in front of the muzzle. The spec asks that projectiles bring back no indirect blocking (`spec/034`). The `views` test now fails above 100 corrections for the player with the perfect network; the two runs made before the change fail it.
+
+New automated test `RIXE.FrameCost.Shooter`, with the real bullet class: without the rule a walking shooter is stopped by the bullet and the bullet is lost (control); with it neither happens, and another character is still stopped by it.
+
+**Evidence (Unreal 5.8.4, one Windows PC, 23 December 2026):**
+- `Tools/verify.ps1 -NoUBA` on `2ab7523`, a local test build that holds this change with the one of section 224: Development Editor and Win64 game builds, 106 of 106 automation tests, `CompileAllBlueprints` 0 errors, 0 warnings, 0 failed to load.
+- `views` on the package of `0b36ddf`, one host and two clients, one restart, passed on both maps. The runs before the change are on the package of `f2f19a8`, with the same script:
+
+| Map | Client | Round trip | Loss out / in | Put back by the host, before → after the change |
+|---|---|---:|---:|---:|
+| Arena | bad network | 369 ms | 4.4 / 5.6 % | 258 → 279 |
+| Arena | perfect network | 26 ms | 0 | 229 → **21** |
+| Depot | bad network | 367 ms | 4.6 / 5.4 % | 331 → 208 |
+| Depot | perfect network | 25 ms | 0 | 264 → **27** |
+
+- What these runs say about the views: 99 % of the places of the other characters are within 10 cm of the host's, in both matches; a player's own character is at most 81 cm away on Arena; the only longer gap is one character on Depot, for 0.6 s at most, up to 4.1 m. The doors used on Arena, the teams, the weapons and the health of the players end the same on every machine.
+- `addresses` on the same package, Arena, passed: 5,700 datagrams (1.1 MB) searched for one player and 4,355 (0.8 MB) for the other. The name of the other player is found in both; no address of another client and no name of the PC or its Windows user (the clients do know the address of the host they join). The banned address was refused.
+- `slowscore` on the same package, passed: median round trip 354 ms, victory 10 to 6, 16 deaths for 16 points, same final scoreboard on the host and on the slow client.
+- `Tools/match_rules_test.py --case gungame --aim --require-win --ladder Shotgun,Pistol`, passed: the Shotgun of section 216 still kills after this change.
+- The same command with `--ladder AR,Sniper,Pistol --network bad` on the package of `2ab7523`, passed: median round trip 369 ms, won by the client with the good network with the last weapon, one winner counted, careers right on the three machines, restart followed.
+- `Tools/packaged_suite.py` on the package of `2ab7523`: 25 of 25 tests passed. `views` needed a second run: in the first one a player had walked only 10 m in the second match, too little to judge, and the test said so (inconclusive, not failed). In the second run the player with the perfect network was put back 42 times, over two matches and the start of a third.
+- Its `lobby` entry covers the way back Home left open in issue 262: from the home screen, two Gun Game matches on Depot with two guests and one invitation, ended by their 40 s limit, then the host goes back Home and starts a team match, alone, without restarting the game. Section 187 recorded it first; the winning run of section 216 over the whole ladder passed the same checks. The test proves that the team match starts, not that it is played to its end.
+- **Not verified:** two machines or two networks; the picture itself and where the characters look; doors on Depot, which has none; the health of the bots, which clients do not receive; bullets fired while sprinting backwards or falling were not measured apart.
+
+**Ranked play (point 7 of the table):** no ranked mode exists. A search for its usual names (rank, classé, competitive, matchmaking, leaderboard, season) in `Source/` and `Config/`, then in the names of the 586 assets of the game and in the text of its 82 Blueprints, screens, tables and input assets at `2ab7523`, finds no mode: only the order in which the starts are chosen, two comments saying that local statistics prove no competitive result, and the engine's own word "classe".
+
+## 224. Phase 5 — The export of the player's data, clicked in the packaged game (issue 255, 23 December 2026)
+
+Section 202 left one point open: nobody had started the export with a click in a packaged game, only through a command that called the same function.
+
+**Change (test builds only):** `rixe.test.datapage` can now choose the export folder and click on "Exporter (CSV et JSON)" with the mouse: it finds the button on the page, moves the pointer to its centre, checks which window is there, presses and releases. What the page then says to the player is written in the log. A button that is hidden, covered or outside the window is not clicked, and the test fails.
+
+`Tools/packaged_kill_xp_test.py` (suite entry `xp`) does it on the host and on the client once the requested matches are in the career, and reads the files: the click must be the one that made them, the CSV file and the JSON file must hold the same values, those values must be the ones of the career shown on the page, and the XP must follow the approved formula (10 per elimination, 100 per match, 50 more for a win).
+
+**Evidence** (23 December 2026, the development PC, Windows 10, UE 5.8.4):
+
+- Code: `2ab7523`, a local test build made of this branch at `8be961b` joined with the network checks of section 223.
+- Development Editor and Win64 game builds, 106 of 106 automation tests, `CompileAllBlueprints` with 0 errors and 0 warnings: see section 223, same build.
+- Packaged test `xp` on that package, one host and one client: passed in 48 s on the map Arena. The host's files hold 1 match, 1 win, 15 eliminations, 300 XP, level 1; the client's hold 1 match, 1 defeat, 2 eliminations, 120 XP, level 1. On both, the page says the names of the two files, and the JSON file states its version, the game version, the time and that no central service checked these figures. The first full run of the packaged suite holds this test (25 of 25 passed, section 223).
+- Portable tests: 212 of 212 on this branch after `main` was merged into it.
+
+**Not verified:** the choice of the folder in the Windows folder window (the test gives the folder to the page directly), a click by a person, a Shipping package, a second PC. In the small window of this test (640 × 360) the announcement of the winning team is drawn over the first lines of the page; the page was not looked at in a normal window here.
+
+## 226. Phase 6 — Rights and notices of every file of the Shipping ZIP (issue 257, 23 December 2026)
+
+Each file of the private ZIP of section 221 was checked before any publication. **Result: not cleared.** The ZIP lacked
+licence texts that must go with the binaries, and held a Microsoft debugging file that should not ship. Both are
+corrected in the packaging script; the rights questions below stay open. Nothing was built again, uploaded or published.
+
+**Inspected** — `FRAYSHIFT-shipping-a82fb4c-win64.zip`, SHA-256
+`00eaff26db4d3bc4fe7bd29f5b07bac8756e209f4d645bda4ca5400598fb2d13`, 32 files, and the linker file of its game executable
+(same SHA-256 as the executable in the ZIP).
+
+| Files | Origin | Rights |
+|---|---|---|
+| `vc_redist.x64.exe`, `vc_redist.arm64.exe` | Same SHA-256 as Unreal 5.8, Microsoft signature | Allowed by Microsoft to licensed Visual Studio users; right to 14.50 with Visual Studio 2022 **not verified** |
+| `dbghelp.dll` | Same as Unreal 5.8 | On Microsoft's Windows SDK redistributable list |
+| `D3D12Core.dll`, `DirectML.dll` | Same as Unreal 5.8 | Meant to ship with a game, with terms for the player; the file list of the Agility SDK was **not found** |
+| `d3d12SDKLayers.dll` | Same as Unreal 5.8 | Debug layer: Microsoft asks not to ship it. **Removed from the next packages** |
+| `xaudio2_9redist.dll` | Same as Unreal 5.8 | Licence of Microsoft's package allows it; it does not name the file |
+| `GFSDK_Aftermath_Lib.x64.dll` | Same as Unreal 5.8 | Older text allows it in an application; current NVIDIA terms **not read** |
+| `onnxruntime.dll`, `msquic.dll`, oneTBB, ogg and vorbis DLLs | Same as Unreal 5.8 | Open source; texts **were missing** |
+| `LastResort.ttf` and its `.tps` | Same as Unreal 5.8 | Allowed with its whole licence; text **was missing** |
+| `fps.exe`, `fps-Win64-Shipping.exe` | Project build, not signed | Unreal EULA and RIXE licence; 54 linked third-party libraries, texts **were missing** |
+| Five pak, ucas and utoc files | Project build | 266 project packages, 0 blocked, 0 unlisted (section 221, not run again) |
+| `StagedBuild_fps.ini`, `TessellationTable.bin`, `invisible.cur` | Unreal and packaging tool | Unreal EULA |
+| Notices and licences | This repository | Corrected by this change |
+
+**Change**
+
+- `collect_third_party_licences.py` puts the licence texts in `licences/third-party/` and stops the package on a linked
+  library, DLL, program or font that `third_party_components.json` does not know.
+- `make_release.ps1` runs it for both configurations and leaves out `d3d12SDKLayers.dll`; the ZIP preflight refuses a
+  Shipping package without the texts, or with that file.
+- The player notice names the third-party parts, the libwebsockets project and the limits on Microsoft and NVIDIA files.
+
+**Evidence**
+
+| Check | Result |
+|---|---|
+| Licence tool on the exact ZIP content and linker file, without the debug layer | **Passed**: 50 parts, 54 linked libraries, 17 programs, DLLs and fonts |
+| Same tool, Development linker file and the file names of the package `c01a10d` | **Passed**: 54 parts, 61 libraries, 23 files |
+| New preflight | Refuses the ZIP of section 221 for both reasons; accepts a local copy with the correction |
+| Shipping game started without `d3d12SDKLayers.dll`, new profile, development PC | **Passed**: running after 60 s with `D3D12Core.dll` of the package loaded |
+| Portable tests | **Passed**: `Tools` 212, `Tools/release` 36, `split_spec.py check` |
+| Changed `make_release.ps1` on a real package | **Not run**: only its syntax and the tools it calls were checked |
+
+**Limits and not verified, to settle before publication**
+
+- The current Unreal EULA could not be read (HTTP 403). It must be read again for the exact candidate.
+- The questions marked in the table: 14.50 with Visual Studio 2022, Agility SDK file list, XAudio, Aftermath.
+- Whether Epic changed the libwebsockets sources (LGPL) is not verified.
+- The parts embedded in Unreal's modules and paks are listed by hand from Epic's descriptors: the list may be incomplete.
+- `fps.exe` still shows Unreal's placeholder copyright text in its properties.
+- No qualified legal review; no run on a clean Windows; the final package must be built again from `main`.

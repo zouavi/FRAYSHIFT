@@ -1,6 +1,6 @@
 // Switches off per-frame engine work whose result nothing in RIXE uses (game thread budget, docs/PHASE2_BENCHMARK.md).
-// No gameplay, hit, replication or visual effect: see each function for why. The one exception is LetBulletsCross, a
-// collision rule: it is here because this class already sees every bullet on every machine.
+// No gameplay, hit, replication or visual effect: see each function for why. The two exceptions are LetBulletsCross and
+// LetShooterThrough, collision rules: they are here because this class already sees every bullet on every machine.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -31,6 +31,14 @@ public:
 	 * walls and everything else stop a bullet as before. Called when a bullet appears and again when it has hit.
 	 */
 	static void LetBulletsCross(AActor* Bullet);
+
+	/**
+	 * A bullet does not stop the character who fired it. The Blueprint makes the bullet ignore its shooter when the bullet
+	 * moves, but nothing did the same when the shooter moves: walking forward, he bumped into the bullet that had just
+	 * appeared in front of him. That bullet was spent at the muzzle and, for a client, the bump did not happen on the host:
+	 * his position was corrected at each shot. Everybody else is still hit by the bullet, whoever of the two moves.
+	 */
+	static void LetShooterThrough(AActor* Bullet);
 
 	/**
 	 * Stops the tick of the weapon's hidden skeletal meshes: they have no animation, so each tick wrote the same

@@ -224,10 +224,10 @@ def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise:
 
 
 def check_idle() -> None:
-    tasks = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True)
+    tasks = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True)
     if tasks.returncode:
         raise SystemExit("FAILED: could not check for a running fps.exe")
-    if "fps.exe" in tasks.stdout.lower():
+    if b"fps.exe" in tasks.stdout.lower():
         raise SystemExit("FAILED: another fps.exe is already running; close it first")
 
 

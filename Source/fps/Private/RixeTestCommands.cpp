@@ -2,6 +2,10 @@
 // the command line (-ExecCmds) so a headless host (VM, -nullrhi) and a client can be tested without typing.
 //   rixe.test.report [S]      every S s (default 5) logs the map, the local pawn, its place and view and the widgets on screen; a host
 //                             also logs every player's pawn and team (checks what survives a match restart).
+//   rixe.test.where [S]       every S s (default 0.1) logs, in one line, the clock of the PC, the world time and what this machine
+//                             has of each character (network id, team, health, weapon, place; "o": the one of this player) and of each
+//                             door (open, how far). Tools/net_convergence_test.py compares the host with the players.
+//                             Compiled only with RIXE_TEST_AIM=1: a player could read where every enemy is.
 //   rixe.test.rename N NAME  player: once in a match, asks N times (one per second) to be renamed NAME1, NAME2...
 //                             (checks the server's name rules; NAME may contain ':', never ',').
 //   rixe.test.chat [delay] /cmd  runs a chat command after delay seconds and logs the note the player would see.
@@ -43,8 +47,9 @@
 //   rixe.test.hurt NAME S [D] [T]  host: S s after the remote player NAME has a pawn, a living enemy of that player takes
 //                             D health (default 10) from it, in T lives (default 1). Compiled only with RIXE_TEST_AIM=1.
 //   rixe.test.leavehurt S     player: leaves the match S s after its first loss of health in it.
-//   rixe.test.datapage M [PATH]  once M more matches are in the career, opens "Mes donnees", logs its level text,
-//                             saves a screenshot to PATH if given, and closes it.
+//   rixe.test.datapage M [PATH [FOLDER]]  once M more matches are in the career, opens "Mes donnees", logs its level text,
+//                             saves a screenshot to PATH if given, and closes it. With FOLDER, chooses that folder and
+//                             presses the button of the readable export with the mouse, then logs the answer of the page.
 #include "CoreMinimal.h"
 
 // Off unless the build asks for it (UnrealBuildTool -ProjectDefine:RIXE_TEST_AIM=1). Never publish such a build:
@@ -56,6 +61,7 @@
 #if !UE_BUILD_SHIPPING
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeCareerStats.h"
+#include "RixeDoor.h"
 #include "RixeFieldOfView.h"
 #include "RixeFriendsPanel.h"
 #include "RixeGraphicsPresets.h"
@@ -90,6 +96,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/NetDriver.h"
+#include "Engine/PackageMapClient.h"
 #include "Engine/PendingNetGame.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -101,12 +108,15 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Layout/WidgetPath.h"
 #include "SceneView.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UObject/Package.h"
 #include "UObject/UObjectIterator.h"
 #include "UObject/UnrealType.h"
+#include "Widgets/Text/STextBlock.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeTest, Log, All);
 
@@ -380,11 +390,11 @@ static void ReportOnce(UWorld* W)
 	UE_LOG(LogRixeTest, Log, TEXT("Report: players=%d [%s]"), Players.Num(), *FString::Join(Players, TEXT(" ")));
 }
 
-static void Report(const TArray<FString>& Args, UWorld* World)
+/** Runs Do(world) every Interval seconds, in each match until the game closes. */
+static void Every(UWorld* World, float Interval, void (*Do)(UWorld*))
 {
-	const float Interval = Args.Num() > 0 ? FMath::Max(1.f, FCString::Atof(*Args[0])) : 5.f;
 	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI](float)
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Do](float)
 	{
 		UGameInstance* GI = WeakGI.Get();
 		if (!GI)
@@ -393,10 +403,15 @@ static void Report(const TArray<FString>& Args, UWorld* World)
 		}
 		if (UWorld* W = GI->GetWorld())
 		{
-			ReportOnce(W);
+			Do(W);
 		}
 		return true;
 	}), Interval);
+}
+
+static void Report(const TArray<FString>& Args, UWorld* World)
+{
+	Every(World, Args.Num() > 0 ? FMath::Max(1.f, FCString::Atof(*Args[0])) : 5.f, &ReportOnce);
 }
 
 static void ConnectHost(const TArray<FString>& Args, UWorld* World)
@@ -1027,6 +1042,55 @@ static FString CareerLine(UGameInstance* GI)
 }
 
 #if RIXE_TEST_AIM
+static void WhereOnce(UWorld* W)
+{
+	const UNetDriver* Driver = W->GetNetDriver();
+	const FNetGUIDCache* Ids = Driver ? Driver->GetNetGuidCache().Get() : nullptr;
+	if (!Ids)
+	{
+		return;
+	}
+	TArray<FString> Parts;
+	for (const ACharacter* Pawn : TActorRange<ACharacter>(W))
+	{
+		const FNetworkGUID Id = Ids->GetNetGUID(Pawn);
+		if (!Id.IsValid())
+		{
+			continue;	// no other machine knows this character yet
+		}
+		double Hp = -1.0;
+		RixeScore::ReadPawnHealth(Pawn, Hp);
+		const UObject* Weapon = nullptr;
+		for (const FName Variable : { FName(TEXT("Current Weapon")), FName(TEXT("Weapon")) })	// a player's, then a bot's
+		{
+			const FObjectPropertyBase* Held = Weapon ? nullptr : RixeReflect::Find<FObjectPropertyBase>(Pawn, Variable);
+			Weapon = Held ? Held->GetObjectPropertyValue_InContainer(Pawn) : Weapon;
+		}
+		const FVector At = Pawn->GetActorLocation();
+		Parts.Add(FString::Printf(TEXT("c%s,%d,%.0f,%s,%.0f,%.0f,%.0f"), *Id.ToString(), TeamOf(Pawn), Hp,
+			Weapon ? *Weapon->GetClass()->GetName() : TEXT("none"), At.X, At.Y, At.Z));
+		if (Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled())
+		{
+			Parts.Add(FString::Printf(TEXT("o%s"), *Id.ToString()));
+		}
+	}
+	for (const ARixeDoor* Door : TActorRange<ARixeDoor>(W))
+	{
+		Parts.Add(FString::Printf(TEXT("d%s,%d,%.1f"), *Door->GetName(), int32(Door->RixeIsOpen()), Door->RixeGetOpenAlpha()));
+	}
+	UE_LOG(LogRixeTest, Log, TEXT("Where: clock=%.3f time=%.2f %s"), FDateTime::UtcNow().ToUnixTimestampDecimal(),
+		W->GetTimeSeconds(), *FString::Join(Parts, TEXT(" ")));
+}
+
+static void Where(const TArray<FString>& Args, UWorld* World)
+{
+	Every(World, Args.Num() > 0 ? FMath::Max(0.03f, FCString::Atof(*Args[0])) : 0.1f, &WhereOnce);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs WhereCmd(TEXT("rixe.test.where"),
+	TEXT("Test only: log the place and state of every character and door on this machine every S s. Args: [S]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Where));
+
 static bool PanelOpen(UGameInstance* GI)
 {
 	const URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
@@ -1237,16 +1301,73 @@ static FAutoConsoleCommandWithWorldAndArgs HurtCmd(TEXT("rixe.test.hurt"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Hurt));
 #endif // RIXE_TEST_AIM
 
+/** The button under Root that shows Label, or null. */
+static TSharedPtr<SWidget> SlateButton(const TSharedRef<SWidget>& Root, const FString& Label, TSharedPtr<SWidget> Around = nullptr)
+{
+	if (Root->GetType() == TEXT("SButton"))
+	{
+		Around = Root;
+	}
+	else if (Root->GetType() == TEXT("STextBlock") && StaticCastSharedRef<STextBlock>(Root)->GetText().ToString() == Label)
+	{
+		return Around;
+	}
+	FChildren* Children = Root->GetChildren();
+	for (int32 i = 0; i < Children->Num(); ++i)
+	{
+		if (const TSharedPtr<SWidget> Found = SlateButton(Children->GetChildAt(i), Label, Around))
+		{
+			return Found;
+		}
+	}
+	return nullptr;
+}
+
+/** Moves the mouse on the button that shows Label and clicks it, through the input path of the engine. False when a player could not do it. */
+static bool ClickSlateButton(const TSharedRef<SWidget>& Root, const FString& Label)
+{
+	const TSharedPtr<SWidget> Button = SlateButton(Root, Label);
+	if (!Button.IsValid())
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("click: no button \"%s\""), *Label);
+		return false;
+	}
+	FSlateApplication& Slate = FSlateApplication::Get();
+	const FVector2D Centre(Button->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5)));
+	const FWidgetPath Under = Slate.LocateWindowUnderMouse(Centre, Slate.GetInteractiveTopLevelWindows());
+	if (!Under.IsValid() || !Under.ContainsWidget(Button.Get()))
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("click: \"%s\" is outside the window or covered"), *Label);
+		return false;
+	}
+	const auto Event = [&Centre](const TSet<FKey>& Held, const FKey& Key)
+	{
+		return FPointerEvent(FSlateApplication::CursorPointerIndex, Centre, Centre, Held, Key, 0.f, FModifierKeysState());
+	};
+	// Several games run on one desktop in a test. In the ones that are not the active program, Slate refuses the capture of the
+	// mouse, and a button does nothing without it.
+	const bool bBefore = Slate.GetHandleDeviceInputWhenApplicationNotActive();
+	Slate.SetHandleDeviceInputWhenApplicationNotActive(true);
+	Slate.ProcessMouseMoveEvent(Event({}, FKey()));
+	Slate.ProcessMouseButtonDownEvent(nullptr, Event({ EKeys::LeftMouseButton }, EKeys::LeftMouseButton));
+	const bool bPressed = Button->HasMouseCapture();
+	Slate.ProcessMouseButtonUpEvent(Event({}, EKeys::LeftMouseButton));
+	Slate.SetHandleDeviceInputWhenApplicationNotActive(bBefore);
+	return bPressed;
+}
+
 static void DataPage(const TArray<FString>& Args, UWorld* World)
 {
 	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
 	const int64 More = Args.Num() > 0 ? FMath::Max<int64>(0, FCString::Atoi64(*Args[0])) : 0;
 	const FString ShotPath = Args.Num() > 1 ? Args[1] : FString();
+	const FString ExportFolder = Args.Num() > 2 ? Args[2] : FString();
 	const URixeLocalProfileSubsystem* P0 = WeakGI.IsValid() ? WeakGI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
 	const int64 Goal = (P0 ? P0->GetCounter(RixeCareerCounters::MatchesPlayed) : 0) + More;
 	const double Start = FPlatformTime::Seconds();
 	double OpenedAt = -1.0;
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Goal, ShotPath, Start, OpenedAt](float) mutable
+	bool bExported = false;
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Goal, ShotPath, ExportFolder, Start, OpenedAt, bExported](float) mutable
 	{
 		UGameInstance* GI = WeakGI.Get();
 		URixeLocalProfileSubsystem* P = GI ? GI->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
@@ -1257,9 +1378,22 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 		}
 		if (OpenedAt >= 0.0)
 		{
+			const TSharedPtr<SRixeFriendsPanel> Open = P->GetFriendsPanel();
+			const TSharedPtr<SRixeSavePanel> Shown = Open.IsValid() ? Open->GetDataPage() : nullptr;
+			// The page has been laid out by now, so its buttons have a place on the screen.
+			if (!ExportFolder.IsEmpty() && Shown.IsValid() && !bExported && FPlatformTime::Seconds() - OpenedAt >= 1.5)
+			{
+				bExported = true;
+				const bool bFolder = Shown->ChooseFolder(ExportFolder);
+				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: export folder=%d clicked=%d"), bFolder, bFolder && ClickSlateButton(Shown.ToSharedRef(), TEXT("Exporter (CSV et JSON)")));
+			}
 			if (FPlatformTime::Seconds() - OpenedAt < 4.0)
 			{
 				return true;
+			}
+			if (bExported && Shown.IsValid())
+			{
+				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: export says: %s"), *Shown->GetStatus());
 			}
 			P->CloseFriendsPanel();
 			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: closed"));
@@ -1403,7 +1537,7 @@ static FAutoConsoleCommandWithWorldAndArgs KeysCmd(TEXT("rixe.test.keys"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Keys));
 
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
-	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot. Args: M [PATH]"),
+	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot and readable export by a click. Args: M [PATH [FOLDER]]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DataPage));
 
 static void LobbyBug(const TArray<FString>& Args, UWorld* World)

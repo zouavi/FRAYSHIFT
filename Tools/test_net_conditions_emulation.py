@@ -44,7 +44,7 @@ class EmulationVerificationTests(unittest.TestCase):
                                                    ["test", "--build", "fake", "--profile", profile, "--map", map_name]))
             stack.enter_context(mock.patch.object(runner.Path, "is_file", return_value=True))
             stack.enter_context(mock.patch.object(runner.subprocess, "run",
-                                                   return_value=types.SimpleNamespace(stdout="")))
+                                                   return_value=types.SimpleNamespace(stdout=b"")))
             stack.enter_context(mock.patch.object(runner.subprocess, "Popen", return_value=process))
             stack.enter_context(mock.patch.object(runner.time, "sleep"))
             output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
