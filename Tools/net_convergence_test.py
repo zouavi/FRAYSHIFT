@@ -61,6 +61,8 @@ MAX_CORRECTIONS = 100   # in a run, for a player with a perfect network: 21 and 
                         # bullets of a player stood in their own way
 GRACE = 1.5             # seconds: a difference that lasts longer is not a delay
 BODY = 84.0             # cm: width of a character
+BLINK = 0.7             # seconds: a weapon of the map that comes back under a character is taken again at once. A player sees that
+                        # for a moment (0.3 measured on a bad network), the line of the host every 0.1 s may not show it
 AT_REST = 5.0           # cm: a character that moved less than this on the host during GRACE is at rest
 REST_TOLERANCE = 20.0   # cm
 SILENCE = GRACE + 0.5   # seconds without any character in the game of a player: more is not a slow line
@@ -172,6 +174,7 @@ class View:
         self.own_away = 0.0                 # same for the character of the player
         self.walked = 0.0                   # cm, by the character of the player
         self.wrong: dict[str, int] = defaultdict(int)
+        self.gun_since: dict[str, float] = {}       # clock since which a weapon of the map is not as on the host
         self.prop_away = 0.0                # cm, the farthest that a prop was from its path on the host
         # The first and last moments of a match have nothing to be compared with.
         start = max(host[0].clock, player[0].clock) + GRACE
@@ -200,7 +203,9 @@ class View:
         off: dict[str, float] = {}
         for name, track in self.characters.items():
             before = track.between(s.clock - GRACE, s.clock)
-            expected = len(before) >= 2 and all(c.hp > 0 for c in before) and track.clocks[0] <= s.clock - GRACE
+            # One that the host removed (a bot gives its place to a player who joins) is not expected any more.
+            expected = (len(before) >= 2 and all(c.hp > 0 for c in before)
+                        and track.clocks[0] <= s.clock - GRACE and s.clock <= track.clocks[-1])
             if expected and name not in s.characters:
                 self.wrong[f"character {name} of the host is missing"] += 1
         for name, c in s.characters.items():
@@ -250,7 +255,9 @@ class View:
             near = track.between(s.clock - GRACE, s.clock + GRACE)
             if name not in s.pickups:
                 self.wrong[f"weapon of the map {name} is missing"] += 1
-            elif near and s.pickups[name] not in near:
+            elif not near or s.pickups[name] in near:
+                self.gun_since.pop(name, None)
+            elif s.clock - self.gun_since.setdefault(name, s.clock) > BLINK:
                 self.wrong[f"weapon of the map {name} {'shown' if s.pickups[name] else 'taken'}, not as on the host"] += 1
 
     def problems(self) -> list[str]:

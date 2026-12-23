@@ -128,6 +128,12 @@ class JudgeTest(unittest.TestCase):
     def test_missing_character(self):
         self.assert_problem("character 2 of the host is missing", lambda m, t, c, d: c.pop("2") if t > 15 else None)
 
+    def test_character_removed_by_the_host(self):
+        def gone(at: float):
+            return game(change=lambda m, t, c, d: c.pop("2") if t > at else None)
+        self.assertEqual([], judge(gone(15.2), gone(15.0))[0])
+        self.assertIn("character 2 of the host is missing", " ".join(judge(gone(10.0), gone(15.0))[0]))
+
     def test_one_character_away_among_many(self):
         """One wrong character of 21 for two seconds is less than 1 % of the places."""
         def crowd(wrong: bool):
@@ -219,6 +225,13 @@ class JudgeTest(unittest.TestCase):
         self.assertIn("weapon of the map Gun is missing", " ".join(judge(game(), game(gun=taken))[0]))
         always = lambda m, t: True
         self.assertIn("no weapon of the map was taken", " ".join(judge(game(gun=always), game(gun=always))[1]))
+
+    def test_weapon_taken_again_as_soon_as_it_is_back(self):
+        def seen(length: float):
+            return game(gun=lambda m, t: not 10 < t < 18 or 14 <= t < 14 + length)
+        host = seen(0.0)
+        self.assertEqual([], judge(seen(0.5), host)[0])
+        self.assertIn("weapon of the map Gun shown", " ".join(judge(seen(1.5), host)[0]))
 
     def test_player_who_joins_later(self):
         def look(player: str, host: str):
