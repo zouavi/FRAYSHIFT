@@ -4843,3 +4843,31 @@ contains test commands). In that package, host and client in 1280x720 windows on
 **Other owner answers of the same day:** an on-screen keyboard for text fields with a gamepad is wanted **after 1.0**; the gamepad buttons
 for chat, voice, interaction and direct weapon choice wait for the approval of a proposed layout, nothing is coded.
 **Changed:** `RixeMatchClock`, `RixePresentation`, `RixeGunGameDirector`, `RixeMenuButtonsTests`. No gameplay value, asset or setting.
+
+## 241. Phase 5 — Team colours, ammunition in digits, own health bar and detailed mini-map (issue 263, 24 December 2026)
+
+**Owner decisions (24 December 2026):** in the team match, allies are green and enemies red on the map and on the overhead health bars;
+the ammunition is written in white digits at the bottom right (left in the magazine / size of the magazine) instead of bars; the player's
+own health bar is at the bottom centre, green, orange at half health and red when little is left; the mini-map must be detailed, in the
+style of Call of Duty. The gamepad layout for chat, voice, interaction and direct weapon choice was approved, then **set aside for much
+later**: nothing is coded and it must not be started without a new request.
+
+**Done:** official markers green and red (the player's own choice of colours still wins); new HUD layer `RixeVitals` (health bar and digits;
+red from 25 %, a value chosen here); mini-map drawn from a grid of 128 x 128 cells of 50 cm read from the level collision, 64 cells per
+frame: walls, cover, floors, view cone, north, direction of each ally. Body colours, team names and scores keep red team and blue team.
+**Unchanged rule:** an enemy is on the map only through a ping. C++ only: no asset, gameplay value or network change.
+
+**Checked on code `d57a407`, UE 5.8.4, one PC:** `Tools/verify.ps1`: `fpsEditor` and `fps` built, automation 117/117,
+`CompileAllBlueprints` 0 errors and 0 warnings; 256 portable tests; test package made (never published: it contains test commands). In it:
+
+- `Tools/colours_test.py`: passed (official colours, three palettes, own pair, restart, host and client each with their own choice).
+- Host and client, 1280x720 windows, loopback, pictures of the team match on Arena and Depot and of Gun Game on Depot: green allies, red
+  enemy bar over a blue enemy, own bar green at 80 to 100, orange at 45 and 30, red at 22; digits 30, 26, 13 and 0 of 30; walls and cover on
+  both maps; enemy on the map only as a ping. Health, digits and map are hidden during death and come back after the respawn.
+- Cost of the whole mini-map, switched off and on four times inside one 5 v 5 match on Arena: 0.10 ms of UI time on the game thread; no
+  measurable change of the frame time (0.07 ms, spread 0.06) nor of the GPU time.
+
+**Limits:** loopback on one PC; only the assault rifle and one window size were looked at in the pictures; the player stood still during the
+cost measurement; the map reads the level around the player's height, so another floor appears only by the triangles of its players.
+**Changed:** `RixeTeamColours`, `RixeTeamColourPanel`, `RixeVitals` (new), `RixeRadar`, `RixePresentation`, their tests, `Tools/colours_test.py`,
+`spec/` sections 045 and 088, `UNREAL.md`.
