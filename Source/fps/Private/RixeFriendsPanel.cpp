@@ -18,6 +18,7 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
@@ -41,6 +42,8 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
 		[
+			SNew(SDPIScaler).DPIScale(RixePresentation::PanelScale)
+			[
 			SNew(SBox)
 			.WidthOverride(620.f)
 			[
@@ -179,6 +182,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 						.OnBack(FSimpleDelegate::CreateLambda([this]() { ShowDataPage(false); }))
 					]
 				]
+			]
 			]
 		]
 	];

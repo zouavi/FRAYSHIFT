@@ -3,11 +3,25 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Containers/Ticker.h"
+#include "GameFramework/SaveGame.h"
 #include "RixeMenuButtons.generated.h"
 
 class ULocalPlayer;
 class UUserWidget;
 class UWidget;
+
+/** The map and the mode this player hosts, and the weapon models of the classes page: kept on this computer only. */
+UCLASS()
+class FPS_API URixeMenuChoices : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY() bool bDepot = false;
+	UPROPERTY() bool bGunGame = false;
+	/** Rifle, submachine gun, pistol. */
+	UPROPERTY() TArray<FString> Models;
+};
 
 /**
  * Map choice (Arena or Depot) and mode choice (team deathmatch or Gun Game) for the hosted match, and
@@ -26,11 +40,17 @@ public:
 	/** True if the row was added. False for any other widget, or when the menu already has it. */
 	bool AddToMenu(UUserWidget* Menu);
 
-	/** Package name of the map the player chose to host. Kept until the game is closed. */
+	/** Package name of the map the player chose to host. Kept for the next start of the game. */
 	const FString& GetHostMap() const;
 
-	/** True if the player chose to host a Gun Game (spec 52). Kept until the game is closed. */
+	/** True if the player chose to host a Gun Game (spec 52). Kept for the next start of the game. */
 	bool IsGunGameChosen() const { return HostModeIndex == 1; }
+
+	/** Takes the choices saved in this slot, if any, and saves the next ones there. */
+	void KeepChoices(const FString& SlotName);
+
+	/** Back to the choices of a first start, when the player erases their data. Saves nothing: their file is gone. */
+	void ForgetChoices();
 
 	/** The chosen map, with "?GunGame" when a Gun Game is chosen. */
 	FString GetHostUrl() const;
@@ -146,6 +166,9 @@ private:
 
 	int32 HostMapIndex = 0;
 	int32 HostModeIndex = 0;
+	void SaveChoices() const;
+	/** Empty: the choices are not saved. */
+	FString ChoiceSlot;
 	TWeakObjectPtr<class UButton> MapButtons[2];
 	TWeakObjectPtr<class UButton> ModeButtons[2];
 

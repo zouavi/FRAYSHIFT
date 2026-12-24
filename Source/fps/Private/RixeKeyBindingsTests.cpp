@@ -16,6 +16,23 @@
 #include "GameplayTagContainer.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeKeyNamesTest, "RIXE.Keys.FrenchNames",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeKeyNamesTest::RunTest(const FString& Parameters)
+{
+	RixeKeyBindings::UseFrenchNames();
+	const TPair<FKey, const TCHAR*> Names[] = {
+		{ EKeys::MiddleMouseButton, TEXT("Clic molette") }, { EKeys::LeftMouseButton, TEXT("Clic gauche") },
+		{ EKeys::SpaceBar, TEXT("Espace") }, { EKeys::LeftShift, TEXT("Maj gauche") },
+		{ EKeys::LeftControl, TEXT("Ctrl gauche") }, { EKeys::Escape, TEXT("Échap") }, { EKeys::A, TEXT("A") } };
+	for (const auto& Name : Names)
+	{
+		TestEqual(Name.Key.ToString(), Name.Key.GetDisplayName().ToString(), FString(Name.Value));
+	}
+	return true;
+}
+
 namespace RixeKeyBindingsTests
 {
 	/** Settings of a player who has changed nothing, with the keys the game really ships. Null if a context is missing. */

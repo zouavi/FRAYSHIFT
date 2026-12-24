@@ -7,6 +7,7 @@
 #include "RixeCharacter.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeGraphicsPanel.h"
+#include "Engine/UserInterfaceSettings.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"

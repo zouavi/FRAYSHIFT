@@ -449,7 +449,7 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 	// Chat command keeps the spaces of the path and accepts quotes.
 	TestTrue(TEXT("/profil dossier handled"), P->HandleChatCommand(FString::Printf(TEXT("/profil dossier \"%s\""), *Ext), Note));
 	TestEqual(TEXT("folder set from chat"), P->GetBackupFolder(), Ext);
-	TestTrue(TEXT("the note warns about sync services"), Note.Contains(TEXT("synchronise")));
+	TestTrue(TEXT("the note warns about sync services"), Note.Contains(TEXT("synchronisé")));
 	P->ReloadFromDisk();
 	TestEqual(TEXT("folder remembered after reload"), P->GetBackupFolder(), Ext);
 
@@ -512,7 +512,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		URixeLocalProfileSubsystem* Live = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
 		const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
 		const TArray<FString> L = Live->GetManagedDataLocations();
-		TestEqual(TEXT("twenty-five managed locations besides RixeLocal"), L.Num(), 25);
+		TestEqual(TEXT("twenty-nine managed locations besides RixeLocal"), L.Num(), 29);
 		bool bAllUnder = true;
 		for (const FString& Path : L)
 		{
@@ -544,6 +544,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		FPaths::Combine(Root, TEXT("RixeSafety"), TEXT("Blocked.txt")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeChoixMenu.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav.bak")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav.bak")),
 		FPaths::Combine(Root, TEXT("RixeEpic.txt")),
@@ -566,7 +567,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("confirmed chat reset handled"), P->HandleChatCommand(TEXT("/profil effacer confirmer"), Note));
-	TestTrue(TEXT("note says everything was erased"), Note.Contains(TEXT("Toutes vos donnees")));
+	TestTrue(TEXT("note says everything was erased"), Note.Contains(TEXT("Toutes vos données")));
 	TestTrue(TEXT("note names what is not erased"), Note.Contains(TEXT("dossier externe")));
 	for (const FString& Path : Planted)
 	{

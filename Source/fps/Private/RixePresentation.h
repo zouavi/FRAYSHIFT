@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Styling/SlateTypes.h"
 
+class UGameInstance;
 class UUserWidget;
 class SWidget;
 class UTexture2D;
@@ -19,9 +20,18 @@ namespace RixePresentation
 	/** A Gun Game shows neither the score box nor the team: the clock takes their place. */
 	inline constexpr float GunGameClockTop = 16.f;
 
+	/** The friends and private match panels use the small default text: about 9 pixels high at 720p without this. */
+	inline constexpr float PanelScale = 1.4f;
+
+	/** Opacity of the damage frame with the reduced setting: less of a flash, but the player still sees every hit. */
+	inline constexpr float SoftHitFrame = 0.35f;
+
 	const FButtonStyle& Button();
 	const FSlateBrush* Panel();
 	TSharedRef<SWidget> Title(const FText& Label);
 	UTexture2D* MenuArt();
 	void Apply(UUserWidget& Screen);
+	/** Damage frame of one in-match widget, then of every one already open in this game (setting changed in a match). */
+	void SoftenHitFrame(UUserWidget& Screen, bool bSoft);
+	void SoftenHitFrames(const UGameInstance& Game, bool bSoft);
 }
