@@ -1,6 +1,6 @@
 # Rights of the files in the Windows package
 
-Audit of 23 December 2026 (issue 257, `SUIVI_PHASES_RIXE.md` sections 226, 229 and 230). It describes the Shipping package
+Audit of 23 December 2026 (issue 257, `SUIVI_PHASES_RIXE.md` sections 226, 229, 230 and 232). It describes the Shipping package
 `FRAYSHIFT-shipping-a82fb4c-win64.zip` (32 files, SHA-256
 `00eaff26db4d3bc4fe7bd29f5b07bac8756e209f4d645bda4ca5400598fb2d13`) and Unreal Engine 5.8, CL 58902052.
 This is an engineering record of what was read, not legal advice. The final package must be checked again.
@@ -17,7 +17,7 @@ This is an engineering record of what was read, not legal advice. The final pack
 | File | Version | Origin | Conditions | Evidence read | State |
 |---|---|---|---|---|---|
 | `fps.exe` (launcher) | 5.8 | Epic Games; not signed | Unreal Engine EULA | EULA, section 5 | **Settled** (E) |
-| `fps/Binaries/Win64/fps-Win64-Shipping.exe` | 5.8, code `a82fb4c` | RIXE code, Epic engine, linked libraries (section 2); not signed | PolyForm Noncommercial for original RIXE code; Unreal EULA; section 2 | `LICENSE`; linker file; EULA, section 5 | **Open**: six plugin modules, section 5 |
+| `fps/Binaries/Win64/fps-Win64-Shipping.exe` | 5.8, code `a82fb4c` | RIXE code, Epic engine, linked libraries (section 2); not signed | PolyForm Noncommercial for original RIXE code; Unreal EULA; section 2 | `LICENSE`; linker file; EULA, section 5 | **Not distributable**: this older program links six plugin modules. **Settled** (E) from code `fe2c13c`, section 5 |
 | `fps-Windows.pak`, `.ucas`, `.utoc` | code `a82fb4c` | Project and engine content (section 4) | Unreal EULA; CC BY-NC 4.0; PolyForm Noncommercial | Package audit, section 4; EULA, section 5 | **Settled** (E) |
 | `global.ucas`, `global.utoc` | 5.8 | Written by the Unreal cook | Unreal EULA | EULA, section 5 | **Settled** (E) |
 | `StagedBuild_fps.ini` | none | Written by the Unreal packaging | Unreal EULA | EULA, section 5 | **Settled** (E) |
@@ -152,12 +152,15 @@ with the files of Microsoft's redistribution list. An organisation must be small
 **MPL files.** Players must be able to get the changed sources easily. The Unreal source needs an Epic account, so the
 package now carries the changed files themselves: `Memory.h`, `Macros.h`, `SparseMatrix.h` and `WaitingQueue.h`.
 
-**Still open: six plugin modules.** The linker file of the Shipping program names no module of `Engine/Source/Developer`
-or `Engine/Source/Editor`. It names six modules from the plugin folders `Plugins/Developer` and `Plugins/Editor`:
-`AnimationSharing`, `NamingTokens`, `NamingTokensUI`, `UObjectPlugin`, `FacialAnimation` and
-`ConsoleVariablesEditorRuntime`. Epic declares them as runtime modules, but the EULA speaks of Developer and Editor
-folders without excluding plugins. Safest answer: turn these plugins off for the game, if nothing needs them, then
-build and check the linker file again before any publication.
+**Six plugin modules: settled on 24 December 2026.** The Shipping program of `a82fb4c` links six modules of
+`Plugins/Developer` and `Plugins/Editor`: `AnimationSharing`, `NamingTokens`, `NamingTokensUI`, `UObjectPlugin`,
+`FacialAnimation` and `ConsoleVariablesEditorRuntime`. Epic declares them as runtime modules, but the EULA speaks of
+Developer and Editor folders without excluding plugins. `fps.uproject` now keeps these plugins, and those that bring
+them back, in the editor only. The linker file of the Shipping program of `fe2c13c` names no module of a Developer or
+Editor folder, and Draco is no longer linked. `collect_third_party_licences.py` stops a Shipping package that links one.
+
+**Never publish a Development program.** It also links 19 Developer and Editor modules of the engine and four debugging
+plugins. The public pre-releases v0.1.0-test.1 to test.9 are such builds: the owner must decide what to do with them.
 
 **Facts only the owner can confirm**
 
