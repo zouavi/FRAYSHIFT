@@ -20,7 +20,9 @@ PRESETS = {"balanced": "Équilibré", "performance": "Performance"}
 WARMUP, SECONDS, TEAM = 25, 60, 10
 RESOLUTION = "1920x1080"
 # Provisional Balanced targets, SUIVI section 53. One measured minute per run.
-LIMITS = {"frame_ms_p95": 16.7, "low1_fps": 45, "GameThreadTime_avg": 8,
+# The average of the game thread at 10 v 10 depends on the map: owner decision, SUIVI section 237.
+GAME_THREAD_AVG = {"arena": 13, "depot": 12}
+LIMITS = {"frame_ms_p95": 16.7, "low1_fps": 45, "GameThreadTime_avg": GAME_THREAD_AVG,
           "GameThreadTime_p95": 10, "GPUTime_avg": 14, "spikes_over_50ms": 1}
 
 
@@ -71,7 +73,7 @@ def capture(exe: Path, folder: Path, map_name: str, preset: str) -> dict:
     return {"run": folder.name, "engine": settings["engine"], "runtime_graphics": settings, **result}
 
 
-def compare(runs: dict[str, list[dict]], preset: str) -> dict:
+def compare(runs: dict[str, list[dict]], preset: str, map_name: str) -> dict:
     """Compare equal-weight run medians. Never average away an absent metric."""
     metrics = {}
     for key in ("avg_fps", *LIMITS):
@@ -82,7 +84,7 @@ def compare(runs: dict[str, list[dict]], preset: str) -> dict:
         if None not in row.values():
             row["delta"] = round(row["candidate"] - row["reference"], 6)
         if preset == "balanced" and key in LIMITS and row["candidate"] is not None:
-            limit = LIMITS[key]
+            limit = GAME_THREAD_AVG[map_name] if key == "GameThreadTime_avg" else LIMITS[key]
             row["target"] = limit
             row["median_within_target"] = (row["candidate"] >= limit if key == "low1_fps"
                                            else row["candidate"] <= limit)
@@ -131,7 +133,7 @@ def main() -> None:
 
     report = {"map": args.map, "preset": args.preset, "requested_resolution": RESOLUTION,
               "warmup": WARMUP, "seconds": SECONDS, "team_size": TEAM,
-              "exe_sha256": exe_hashes, "runs": runs, "medians": compare(runs, args.preset)}
+              "exe_sha256": exe_hashes, "runs": runs, "medians": compare(runs, args.preset, args.map)}
     (out / "comparison.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report["medians"], indent=2))
 

@@ -4734,3 +4734,23 @@ the budget, the table above shows the gains.
 the package, not with a package that contains the new preset. Still pictures do not show stability in motion. One Arena
 Ultra run after the change was refused by the measuring tool (a frame over 50 ms at the edge of the window, usual at Ultra) and
 run again. No Shipping package, no other hardware.
+
+## 237. Phase 5 — Owner decision on the game-thread target at 10 v 10 (issue 251, 24 December 2026)
+
+**Decision.** Asked to choose between a change that touches bullet hits and a higher target, the owner chose on 24 December 2026
+to keep the hits exactly as they are and to raise the target: game thread average with 20 characters at most **13 ms on Arena**
+and **12 ms on Depot**, Balanced, instead of 8 ms. The target with 10 characters (8 ms) does not change.
+
+**Against the measurements of section 236** (worse of the two runs after the change; nothing was measured again):
+
+| 10 v 10, Balanced | Average | Target | p95 | Limit |
+|---|---|---|---|---|
+| Arena | 11.99 ms | 13 ms, reached | 16.65 ms | 10 ms, **not reached** |
+| Depot | 11.05 ms | 12 ms, reached | 14.18 ms | 10 ms, **not reached** |
+
+**Still open:** the p95 limit of 10 ms was not part of the question, so it is unchanged and missed on both maps. Issue 251 stays
+open until the owner sets it or it is reached.
+
+**Changed:** `docs/PHASE2_BENCHMARK.md`, `docs/PC_COMPLETION_PLAN.md`, and the targets of `Tools/perf_compare.py` with their tests.
+No game code, asset or setting. Draft PR 333, which changes how the bodies used for hits are updated, is not needed for the
+average target; it was not modified.
