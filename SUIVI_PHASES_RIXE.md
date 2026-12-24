@@ -4505,3 +4505,37 @@ Sixteen runs are too few to exclude a small slowdown from the change. The test i
 - A Development program still links 19 Developer and Editor modules of the engine and four debugging plugins. The public
   pre-releases v0.1.0-test.1 to test.9 are Development builds; their own linker files were not read. **Owner decision.**
 - **Not run**: two PCs, a real Internet connection.
+
+## 233. Phase 6 — Shipping pre-release test.10 replaces the nine Development ones (issue 257, 24 December 2026)
+
+**Goal:** apply the owner's decision of 24 December 2026 ("replace by Shipping"): the public pre-releases v0.1.0-test.1 to
+test.9 were Development builds, a configuration that links engine code which the Unreal EULA forbids distributing.
+
+**Published:** [v0.1.0-test.10](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.10), Shipping, commit `b21a603`,
+422,405,991 bytes, SHA-256 `4bf4c798672b33c43d9c3ab927c1602bedc91bda688ce49de429167e2d065765`. The nine older
+pre-releases are now drafts: hidden from the public, not deleted, tags kept.
+
+**Evidence** (code `b21a603`, UE 5.8.4, one Windows 10 PC):
+
+| Check | Result |
+|---|---|
+| `make_release.ps1 -Config Shipping` | **Passed**: build, licence tool (53 components, 53 libraries, 17 files; no linked Developer or Editor module), private-file check, start of the extracted copy with a new profile |
+| `check_windows_zip.py --require-shipping-layout` on the ZIP | **Passed** |
+| `audit_pak_provenance.py` | 266 project packages, 0 blocked, 0 unlisted. Overall result **inconclusive** (exit code 2), as expected with IoStore |
+| Two copies of the extracted ZIP, separate profiles | Both processes still running after 35 s; their screens were not looked at |
+| Public download without an account | ZIP downloaded in full, **same SHA-256** |
+| Withdrawal | The public list shows only test.10; the old test.9 ZIP link answers 404 |
+
+`Source`, `Content`, `Config`, `Plugins` and `fps.uproject` are identical to `fe2c13c`: the tests of section 232
+(112/112 `RIXE.*`, packaged Development suite 25 of 26, `xp` unstable) cover the same game code.
+
+**Limits and not verified**
+
+- **Not run**: a match played by hand in this Shipping package. Screen control of the game was requested and got no answer.
+  The last Shipping match played by hand is the one of `b42195e` (section 220), on older code.
+- **Not run**: two PCs, a real Internet connection, a clean Windows.
+- The package data holds no Developer or Editor code, but it does hold descriptor files of such plugins, one `.ini`, and
+  12 cooked content packages of `Plugins/Editor/SpeedTreeImporter` (materials and textures). The EULA rule speaks of code
+  and modules, so they were not treated as blocking. **Open**: find what brings the 12 packages in and leave them out.
+- Known defect [#296](https://github.com/zouavi/FRAYSHIFT/issues/296) is still open.
+- Copies downloaded before the withdrawal cannot be recalled.
