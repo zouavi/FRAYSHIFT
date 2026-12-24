@@ -24,8 +24,9 @@
 //   rixe.test.ui STEP ; STEP ; ...  uses the menus like a player: every step goes through the mouse and keyboard input of Slate, and only
 //                             on what is on screen and not covered. A step is tried again for 30 s, then "FAILED" is logged and the rest is left out.
 //                             Steps: menu (opens it) | click TARGET | type N TEXT (replaces the text of the Nth text box on screen) | press KEY |
-//                             until TEXT (waits up to 90 s for a text that contains TEXT) | prefs (logs the crosshair and the sound choices).
-//                             TARGET: the text of a button, #NAME (widget of the menu) or @ACTION (first key box of that action).
+//                             until TEXT (waits up to 90 s for a text that contains TEXT) | prefs (logs the crosshair and the sound choices) |
+//                             file PATH (waits up to 90 s for the file, so that a script can look at the game first) | run COMMAND (console).
+//                             TARGET: the text of a button (or its beginning and a *), #NAME (widget of the menu) or @ACTION (first key box of that action).
 //   rixe.test.lobby host GUNGAME MEMBERS ROUNDS  from the home screen: picks the mode and Depot, creates the private
 //                             lobby, writes its code (127.0.0.1) to rixe_code.txt, gets ready and launches once MEMBERS
 //                             players are ready. After ROUNDS matches it goes home, then plays the other mode alone.
@@ -1761,11 +1762,17 @@ static bool UiClick(const UWorld* World, const FString& Target)
 	}
 	else
 	{
-		VisitWindows([&Found, &Target](const TSharedRef<SWidget>& Widget, const TSharedPtr<SWidget>& Button)
+		FString Start = Target;
+		const bool bStart = Start.RemoveFromEnd(TEXT("*"));
+		VisitWindows([&Found, &Start, bStart](const TSharedRef<SWidget>& Widget, const TSharedPtr<SWidget>& Button)
 		{
-			if (Button.IsValid() && Widget->GetType() == TEXT("STextBlock") && StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString() == Target)
+			if (Button.IsValid() && Widget->GetType() == TEXT("STextBlock"))
 			{
-				Found.Add(Button);
+				const FString Label = StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString();
+				if (Label == Start || (bStart && Label.StartsWith(Start)))
+				{
+					Found.Add(Button);
+				}
 			}
 			return false;
 		});
@@ -1921,6 +1928,14 @@ static bool UiStep(UWorld* World, const FString& Step)
 		UiPrefs(World);
 		return true;
 	}
+	if (Verb == TEXT("file"))
+	{
+		return FPaths::FileExists(Rest);
+	}
+	if (Verb == TEXT("run"))
+	{
+		return GEngine && GEngine->Exec(World, *Rest);
+	}
 	return false;
 }
 
@@ -1944,7 +1959,7 @@ static void Ui(const TArray<FString>& Args, UWorld* World)
 		Since = Since < 0.0 ? Clock : Since;
 		const FString& Step = Steps[At];
 		const bool bDone = Now && UiStep(Now, Step);
-		const double Limit = At == 0 || Step.StartsWith(TEXT("until ")) ? 90.0 : 30.0;
+		const double Limit = At == 0 || Step.StartsWith(TEXT("until ")) || Step.StartsWith(TEXT("file ")) ? 90.0 : 30.0;
 		if (!bDone && Clock - Since < Limit)
 		{
 			return true;
@@ -1957,7 +1972,7 @@ static void Ui(const TArray<FString>& Args, UWorld* World)
 }
 
 static FAutoConsoleCommandWithWorldAndArgs UiCmd(TEXT("rixe.test.ui"),
-	TEXT("Test only: uses the menus with the mouse and the keyboard, one step after the other. Args: STEP ; STEP ; ... (menu | click TARGET | type N TEXT | press KEY | until TEXT | prefs)"),
+	TEXT("Test only: uses the menus with the mouse and the keyboard, one step after the other. Args: STEP ; STEP ; ... (menu | click TARGET | type N TEXT | press KEY | until TEXT | file PATH | run COMMAND | prefs)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Ui));
 
 static void LobbyBug(const TArray<FString>& Args, UWorld* World)

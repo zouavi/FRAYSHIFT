@@ -5,7 +5,9 @@ Launches a packaged Development build as a command-line listen host and a
 loopback client, each with a fresh user directory (so the career starts empty).
 Both players run "rixe.test.aim": they turn to the nearest visible enemy and
 press the real fire button, so eliminations come from real shots fired through
-the normal input and server path. After --matches finished matches (default 1)
+the normal input and server path. They do not walk: on the host, "rixe.test.meet"
+puts a living player who sees no enemy in front of one every 5 s, so that no player
+waits a whole match for an enemy to come. After --matches finished matches (default 1)
 each player's "rixe.test.datapage" opens the "Mes donnees" screen, logs its
 level text and saves a screenshot. It then chooses an empty folder and clicks the
 "Exporter (CSV et JSON)" button of the page with the mouse. Checks, for host and client:
@@ -139,7 +141,7 @@ def role_options(root: Path, role: str, matches: int) -> tuple[Path, Path, str]:
     export_folder(user).mkdir()
     log = user / "game.log"
     shot = user / "datapage.png"
-    cmds = (f'-ExecCmds="rixe.test.report 5, rixe.test.aim 1500, rixe.test.datapage {matches} {shot.as_posix()} '
+    cmds = (f'-ExecCmds="rixe.test.report 5, rixe.test.aim 1500, rixe.test.meet 5, rixe.test.datapage {matches} {shot.as_posix()} '
             f'{export_folder(user).as_posix()}"')
     return user, log, f'-UserDir="{user.as_posix()}" -abslog="{log.as_posix()}" {cmds}'
 

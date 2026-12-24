@@ -51,6 +51,7 @@ SUITE = {
     "xp": ["packaged_kill_xp_test.py"],
     "colours": ["colours_test.py"],
     "restore": ["packaged_restore_test.py"],
+    "menubackup": ["packaged_menu_backup_test.py"],
     "pings": ["net_pings_test.py"],
 }
 RERUNS = 2

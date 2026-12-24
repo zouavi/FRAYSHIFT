@@ -22,7 +22,7 @@ What it does not prove:
   - the game shows the reason of a refusal on the screen only: here a refusal is the files that did not change, and the
     same command that works a moment later;
   - the servers, the blocked name and the team colours are compared as files, not on the screen;
-  - the crosshair and the sounds also travel in the backup, but no test command changes them: they are not looked at;
+  - the crosshair and the sounds also travel in the backup: packaged_menu_backup_test.py looks at them, through the menus;
   - the graphics preset and the field of view are values read in the log: no picture is drawn;
   - it is not a second PC: same Windows account, same disk. Issue #254 needs a second physical PC.
 
@@ -166,11 +166,11 @@ def chat(*steps: tuple[int, str]) -> list[str]:
 class Game:
     """One start of the game with a user directory, ended by force when the block is left."""
 
-    def __init__(self, exe: Path, user: Path, log: Path, commands: list[str], *before: str):
+    def __init__(self, exe: Path, user: Path, log: Path, commands: list[str], *before: str, windowed: bool = False):
         self.log = log
         # Inside the user directory it is the log that the game keeps by itself: that one must go too when all is erased.
         file = "" if user in log.parents else f'-abslog="{log.as_posix()}" '
-        self.proc = subprocess.Popen(f'"{exe}" fps {" ".join(before)} -nullrhi {CAP_FPS} -nosound -unattended '
+        self.proc = subprocess.Popen(f'"{exe}" fps {" ".join(before)}{"" if windowed else f" -nullrhi {CAP_FPS}"} -nosound -unattended '
                                      f'-UserDir="{user.as_posix()}" {file}-ExecCmds="{", ".join(commands)}"')
 
     def __enter__(self) -> "Game":
