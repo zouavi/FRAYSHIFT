@@ -261,7 +261,7 @@ namespace RixePresentation
 		{
 			if (const auto* State = World->GetGameState<ARixeGameState>())
 			{
-				State->ApplyEndBanner(Screen);
+				State->ApplyToHud(Screen);
 			}
 		}
 		Screen.WidgetTree->ForEachWidget([bMenu](UWidget* Widget)
