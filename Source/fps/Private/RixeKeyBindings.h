@@ -6,6 +6,7 @@
 #include "RixeKeyBindings.generated.h"
 
 class UEnhancedInputUserSettings;
+class ULocalPlayer;
 class UUserWidget;
 
 /**
@@ -41,8 +42,29 @@ namespace RixeKeyBindings
 	/** One line per key, three at most. Empty without a conflict. */
 	FText Describe(const TArray<FConflict>& Conflicts, const TArray<FAction>& Actions);
 
-	/** Settings of the first local player, or null. */
+	/** Key settings of that player, or of the player who owns the widget. Null without one. */
+	UEnhancedInputUserSettings* SettingsOf(const ULocalPlayer* Player);
 	UEnhancedInputUserSettings* SettingsOf(const UUserWidget& Widget);
+
+	/** Makes every action of the game known to the settings: in the main menu, no pawn has done it yet. False if an asset is missing. */
+	bool RegisterContexts(UEnhancedInputUserSettings& Settings);
+
+	/** Gives every action its default keys back. Does not save. */
+	void ResetAll(UEnhancedInputUserSettings& Settings);
+
+	/**
+	 * The keys the player has changed, as text for the encrypted export: a header, then "<action><TAB><box><TAB><key>" per
+	 * line ("None" for a box the player emptied). The save file of the engine is not exported: it names the classes to create.
+	 * Registers the contexts first: until then, an emptied box read from the disk looks like one that nobody changed.
+	 */
+	FString WriteChanges(UEnhancedInputUserSettings& Settings);
+
+	/**
+	 * Replaces the player's keys with those of a text made by WriteChanges; an action it does not name gets its default keys.
+	 * Does not save. Returns how many lines were ignored (action or key this game does not know), or INDEX_NONE, with nothing
+	 * changed, if the text is not a list of keys.
+	 */
+	int32 ReadChanges(UEnhancedInputUserSettings& Settings, const FString& Text);
 
 	/** Gives one action its default keys back. False for an unknown action. Does not save. */
 	bool ResetAction(UEnhancedInputUserSettings& Settings, FName Mapping);

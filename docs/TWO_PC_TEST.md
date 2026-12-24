@@ -65,9 +65,9 @@ Use only the disposable profiles confirmed in section 2. Type the `/profil` comm
 
 | # | Step | Expected result |
 |---|---|---|
-| C1 | PC A: Amis screen, set a pseudonym and add PC B's friend code; Partie privée screen, add a favourite server; choose a graphics preset other than the current one | All are still there after restarting the game |
+| C1 | PC A: Amis screen, set a pseudonym and add PC B's friend code; Partie privée screen, add a favourite server; choose a graphics preset other than the current one; change one key in the Touches tab | All are still there after restarting the game |
 | C2 | PC A: `/profil dossier <folder>` then `/profil sauvegarder <password>` | A backup file appears in the folder |
-| C3 | PC B: copy the file, then `/profil restaurer <password> <file>` and restart the game | Pseudonym, friend, favourite server, graphics preset and career statistics match PC A |
+| C3 | PC B: copy the file, then `/profil restaurer <password> <file>` and restart the game | Pseudonym, friend, favourite server, graphics preset, changed key and career statistics match PC A |
 | C4 | PC B: repeat C3 with a wrong password, then with a copy of the file cut short | Refused with a message; nothing on PC B changes |
 | C5 | PC B: join PC A from the restored favourite server | PC B is in the match |
 | C6 | PC B: recheck the disposable path, then `/profil effacer confirmer` and restart with the same `-UserDir` | Pseudonym, friends, favourites and statistics are gone |

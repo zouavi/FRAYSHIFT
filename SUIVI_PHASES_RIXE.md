@@ -133,7 +133,7 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 2 — Fondations FPS et réseau | Boucle stable sur Arena, autorité serveur, bots, mesures et essais réseau progressifs | **En cours, non vérifiée** | Détail par critère ci-dessous. |
 | 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106, 150, 190, 191, 211, 215 et 223. Sur un PC, aucun client ne reçoit l’adresse d’un autre client (§223). Vérifier la connexion entre deux PC, avec les alias. |
 | 4 — Hébergement par les joueurs et les communautés | Hôte joueur stable, installation du serveur dédié et connexions depuis plusieurs réseaux | **Non vérifiée** | Cible `fpsServer` et [guide](docs/DEDICATED_SERVER.md) (§96), modération (§§107, 133, 182). Aucun exécutable dédié testé (#253). |
-| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189, 202 et 224. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
+| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189, 202, 224 et 225. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
 | 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160, 170, 219, 222). Paquet Shipping de `b42195e` construit, contrôlé et joué par un hôte et un client sur le PC de développement (§220). Reste à le lancer sur un Windows propre (#257) et à mesurer sur un autre matériel. |
 | 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes a été gagné en paquet sur l’échelle complète (§216), puis l’hôte est revenu à l’accueil et a lancé une partie par équipes sans relancer le jeu (§§187, 216 et 223). Restent ouverts l’élimination au corps à corps et l’essai sur deux machines (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293). |
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
@@ -4227,6 +4227,33 @@ Section 202 left one point open: nobody had started the export with a click in a
 
 **Not verified:** the choice of the folder in the Windows folder window (the test gives the folder to the page directly), a click by a person, a Shipping package, a second PC. In the small window of this test (640 × 360) the announcement of the winning team is drawn over the first lines of the page; the page was not looked at in a normal window here.
 
+## 225. Phase 5 — The encrypted backup restored in another profile, with the player's keys (issue 254, 23 December 2026)
+
+The specification asks for the settings in the encrypted backup (spec sections 12 and 18). The player's keys are settings too, and they were missing: a player who restored a backup on another PC found the default keys. "Erase everything" deleted the key file, but the running game kept the changed keys until it was closed and could save them again (read in the code, not measured on the old build).
+
+**Change:**
+
+- The encrypted backup has a new section, `touches`, that holds only the keys that the player changed. A restore puts them in use at once, in the same game, and saves them; an action whose key was not changed gets the default key again. A backup made before this change has no such section and leaves the keys alone. The readable friend code never holds this section.
+- "Erase everything" (menu and `/profil effacer confirmer`) gives the default keys back.
+- `Tools/packaged_restore_test.py` (suite entry `restore`) uses two fresh user directories of the packaged game in place of two PCs. The first profile gets a pseudonym, a friend, a favourite server, a blocked name, a graphics preset, team colours, a field of view, a finished match and a changed key, then writes an encrypted backup. The second one, which has its own pseudonym and friend, is asked to restore it with a wrong password, then from a file cut short, then from the whole file with the right password. At the end it asks the second profile to erase everything, closes the game and starts it again.
+
+**Evidence** (23 December 2026, the development PC, Windows 10, UE 5.8.4):
+
+- Code: `79870a5`. Development Editor and Win64 game builds, 107 of 107 automation tests, `CompileAllBlueprints` with 0 errors, 0 warnings and 0 assets that failed to load.
+- Packaged test `restore` on a local test build of that commit: passed three times out of three (195 to 200 s, 30 checks each). The wrong password and the cut file changed no file of the second profile. The whole file gave it the pseudonym, the friend, the statistics and the changed key of the first profile in the same game; after a restart the graphics preset and the field of view were the same too, the favourite server, the blocked name and the colours were the same files byte for byte, and the replaced profile, friends and pseudonym had been kept aside.
+- "Erase everything" was then added to this packaged test (six starts, 38 checks): passed three times out of three (220 to 230 s). The second profile, erased from its running game, had the default keys at once; after a restart it had no pseudonym, friend, statistics or changed key, and the default graphics preset and field of view. No file of its user directory still held the names of either profile, except the log of the game that was still running; after the next start, none.
+- The four-start version on the package made before this change (`2ab7523`): failed three times out of three, on the two checks of the keys only. The test can therefore see the defect.
+- Whole packaged suite on the same test build: 25 of its 26 tests passed. The other one, `views` (the same match for the host and two players), is unstable: it failed, then was inconclusive, then passed; seven more runs failed three times and passed four times. On the package made before this change it fails too, two times out of three, for the same weapon reason: this branch did not bring it. The logs showed two defects of the Arena map, since corrected by PR 414 (section 231). (1) A player who walks on one of the five rifles left by the template got it on the host, but every other machine, and that player's own screen, kept showing the previous weapon. (2) Thirteen crates were moved by physics on each machine separately: their place was not shared, and characters stood on them.
+
+**The same thing through the real menus** (24 December 2026, `201a583`: this branch with `main` at `b21a603` merged, so with the corrections of PRs 414 and 415):
+
+- New packaged test `Tools/packaged_menu_backup_test.py` (suite entry `menubackup`). It gives no `/profil` command: in a real window, `rixe.test.ui` (test builds only) clicks the buttons of the menus with the mouse and types in their text boxes. A button that is hidden, covered or outside the window fails the test.
+- The first profile finishes a match, then changes a key, the crosshair, a sound, the pseudonym and the friends, and saves the encrypted backup from the page "Mes données". The second one, with its own pseudonym and friend, first types a wrong passphrase: the page says "Mot de passe incorrect ou code modifie." and no file changes. With the right one, crosshair, sounds and key change in the same game. After a restart they are still those of the first profile, with the statistics, the friends and the pseudonym; the crosshair, sound, profile and pseudonym files are the same byte for byte.
+- It then erases everything with the two clicks of the page. After a restart the profile is as on the first day, and no file of its user directory holds one of the names or identifiers.
+- Result: passed four times out of four (25 checks each, about 90 s). `restore` passed three times out of three on the same package (38 checks each).
+
+**Not verified:** a second physical PC (issue 254 stays open for it: here the Windows account and the disk are the same); the picture and the sound, which nobody looked at or listened to (the crosshair, sounds, graphics preset and field of view are values read in the log and in the files); the window that Windows opens to choose a folder (the page was given a typed path); typing in the chat box; a Shipping package. If only the last write of the key file fails, the restore reports that section as ignored although the keys are in use until the game closes.
+
 ## 226. Phase 6 — Rights and notices of every file of the Shipping ZIP (issue 257, 23 December 2026)
 
 Each file of the private ZIP of section 221 was checked before any publication. **Result: not cleared.** The ZIP lacked
@@ -4539,3 +4566,50 @@ pre-releases are now drafts: hidden from the public, not deleted, tags kept.
   and modules, so they were not treated as blocking. **Open**: find what brings the 12 packages in and leave them out.
 - Known defect [#296](https://github.com/zouavi/FRAYSHIFT/issues/296) is still open.
 - Copies downloaded before the withdrawal cannot be recalled.
+
+## 234. Phase 5 — The packaged test suite made more stable (24 December 2026)
+
+**Goal:** remove the causes of the two unstable tests of the packaged suite, `xp` (section 232) and `views` (section 225),
+without loosening a limit.
+
+**Causes and corrections** (test code only, except the two Arena defects):
+
+- `xp`, export message not read: the page writes the files in the background, and the test read its message after a fixed
+  delay. `rixe.test.datapage` now waits, 60 s at most, until the page no longer says "Export en cours...". What the test
+  then demands of the message and of the files is unchanged.
+- `xp`, too few eliminations: the test players do not walk, so one of them could wait a whole match for an enemy to come.
+  New host command `rixe.test.meet S` (only in builds with `RIXE_TEST_AIM=1`): every S seconds, a living player who sees no
+  enemy is put in front of one. The shots, damage, eliminations and XP still come from the normal path.
+- `views`: the failures came from two real defects of Arena, corrected by PR 414 (section 231).
+
+**Evidence** (code `201a583`: PR 409 with `main` at `b21a603` merged; UE 5.8.4, one Windows 10 PC; the later merge of
+`main`, `a791f73`, brings documents only):
+
+| Check | Result |
+|---|---|
+| `Tools/verify.ps1` | **Passed**: both builds, 113/113 `RIXE.*`, `CompileAllBlueprints` 0 error and 0 warning |
+| `xp` | 5 runs of 5 passed (43 to 62 s). The second player had 4 to 12 eliminations |
+| `views` | 5 runs of 5 passed (110 to 143 s) |
+| `menubackup`, `restore` | 3 runs of 3 passed each |
+| Whole packaged suite, 28 tests, once | **27 passed at the first run, `conditions` UNSTABLE**: 1 of its 3 runs failed (tools of `a791f73`, package of `201a583`) |
+
+**`conditions`, the failed run** (cause of the messages found, defect **not corrected**): every network check of that run
+was normal. It failed on six `Accessed None` lines in the log of player A2.
+
+1. 04.12.10:013 the host accepts A2's login; 04.12.10:117, 0.1 s later, it starts its match restart (seamless travel).
+2. 04.12.10:747 A2 joins, and the host answers "Client joined but was sent to another level": A2 travels a second time.
+3. 04.12.11:835 `BP_ShooterPlayerController`, still in A2's game, builds its HUD while it "has no Player attached":
+   `CreateWidget` fails and the Blueprint reads empty values. `BP_FirstPersonPlayerController` does the same 11 ms later.
+
+So a player who joins at the very moment of a match restart can meet this. The run does not show whether A2 had a
+character and a complete HUD afterwards; its connection went on. The two other runs did not fail. The changes of PR 409 do
+not touch the network, the travel or a Blueprint. The test was not made to accept these lines. Left for the network work of issue #296.
+
+**Limits and not verified**
+
+- The suite is **not fully stable**: `conditions` can fail as described above.
+- Five runs without a failure do not prove that `xp` or `views` can never fail.
+- A small slowdown of the export from PR 415 is neither proven nor excluded: the test now waits, it does not measure.
+- Two events of section 231 were not seen again in these runs, and their causes are still unknown: one game that wrote
+  nothing for 3.2 s just after another one started, and one player without a character for a whole match.
+- **Not run**: a Shipping package (it has no test commands), two PCs, a real Internet connection.

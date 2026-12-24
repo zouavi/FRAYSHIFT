@@ -8,6 +8,8 @@
 //                             Compiled only with RIXE_TEST_AIM=1: a player could read where every enemy is.
 //   rixe.test.fetch [S]       host: every S s (default 3), puts the next living player on the next weapon that lies on the map
 //                             and is not taken. The rest is the game's own way of taking it. Only with RIXE_TEST_AIM=1.
+//   rixe.test.meet [S]        host: every S s (default 5), puts each living player who sees no enemy in front of a living enemy, so that
+//                             rixe.test.aim, which does not walk, has somebody to shoot at. The shots are the player's own. Only with RIXE_TEST_AIM=1.
 //   rixe.test.ping KIND [S] [N]  player: asks the server for a team ping of this kind (0 auto, 1 here, 2 enemy, 3 danger, 4 help,
 //                             5 regroup, 6 defend), N times (default 1), one every S s (default 1; 0 = all at once). It skips the
 //                             limit of the player's own machine, so the server's limit is what is tested.
@@ -19,6 +21,12 @@
 //                             with R > 0, revokes it R s later.
 //   rixe.test.connectjoin [S] player: S s after the command, joins with the code of rixe_code.txt and logs the
 //                             message the player would see.
+//   rixe.test.ui STEP ; STEP ; ...  uses the menus like a player: every step goes through the mouse and keyboard input of Slate, and only
+//                             on what is on screen and not covered. A step is tried again for 30 s, then "FAILED" is logged and the rest is left out.
+//                             Steps: menu (opens it) | click TARGET | type N TEXT (replaces the text of the Nth text box on screen) | press KEY |
+//                             until TEXT (waits up to 90 s for a text that contains TEXT) | prefs (logs the crosshair and the sound choices) |
+//                             file PATH (waits up to 90 s for the file, so that a script can look at the game first) | run COMMAND (console).
+//                             TARGET: the text of a button (or its beginning and a *), #NAME (widget of the menu) or @ACTION (first key box of that action).
 //   rixe.test.lobby host GUNGAME MEMBERS ROUNDS  from the home screen: picks the mode and Depot, creates the private
 //                             lobby, writes its code (127.0.0.1) to rixe_code.txt, gets ready and launches once MEMBERS
 //                             players are ready. After ROUNDS matches it goes home, then plays the other mode alone.
@@ -65,7 +73,9 @@
 
 #if !UE_BUILD_SHIPPING
 #include "RixePrivateCodeSubsystem.h"
+#include "RixeAudio.h"
 #include "RixeCareerStats.h"
+#include "RixeCrosshair.h"
 #include "RixeDoor.h"
 #include "RixeSharedPickups.h"
 #include "RixeFieldOfView.h"
@@ -80,6 +90,7 @@
 #include "RixeReflect.h"
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
+#include "RixeSoundPrefs.h"
 #include "RixeSprintToggle.h"
 #include "RixeTeamColours.h"
 #include "Animation/AnimInstance.h"
@@ -124,6 +135,9 @@
 #include "UObject/Package.h"
 #include "UObject/UObjectIterator.h"
 #include "UObject/UnrealType.h"
+#include "Widgets/Input/SEditableText.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/Text/STextBlock.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeTest, Log, All);
@@ -1171,15 +1185,9 @@ static bool PanelOpen(UGameInstance* GI)
 	return P && P->GetFriendsPanel().IsValid();
 }
 
-/** The living enemy pawn to shoot, seen by the local camera: the nearest player, else the nearest bot (which gives no Gun Game step), or null. */
-static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
+/** The nearest living enemy player of Own, else the nearest bot (which gives no Gun Game step), or null. bSeen: only one that can be seen from Eye. */
+static APawn* NearestEnemy(UWorld* W, const APawn* Own, const FVector& Eye, bool bSeen)
 {
-	APawn* Own = PC->GetPawn();
-	if (!Own || !PC->PlayerCameraManager)
-	{
-		return nullptr;
-	}
-	OutEye = PC->PlayerCameraManager->GetCameraLocation();
 	const int32 OwnTeam = TeamOf(Own);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeTestAim), false, Own);
 	APawn* Best = nullptr;
@@ -1202,14 +1210,14 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 			continue;
 		}
 		const FVector Target = P->GetActorLocation();
-		const double Dist = FVector::DistSquared(OutEye, Target);
+		const double Dist = FVector::DistSquared(Eye, Target);
 		const bool bPlayer = P->GetPlayerState() && !P->GetPlayerState()->IsABot();
 		if (bPlayer != bBestIsPlayer ? bBestIsPlayer : Dist >= BestDist)
 		{
 			continue;
 		}
 		FHitResult Hit;
-		if (W->LineTraceSingleByChannel(Hit, OutEye, Target, ECC_Visibility, Params) && Hit.GetActor() != P)
+		if (bSeen && W->LineTraceSingleByChannel(Hit, Eye, Target, ECC_Visibility, Params) && Hit.GetActor() != P)
 		{
 			continue;
 		}
@@ -1219,6 +1227,68 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 	}
 	return Best;
 }
+
+/** The living enemy to shoot, seen by the local camera, or null. */
+static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
+{
+	const APawn* Own = PC->GetPawn();
+	if (!Own || !PC->PlayerCameraManager)
+	{
+		return nullptr;
+	}
+	OutEye = PC->PlayerCameraManager->GetCameraLocation();
+	return NearestEnemy(W, Own, OutEye, true);
+}
+
+static void MeetOnce(UWorld* W)
+{
+	if (W->GetNetMode() == NM_Client)
+	{
+		return;
+	}
+	for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+	{
+		APawn* Pawn = It->Get() ? It->Get()->GetPawn() : nullptr;
+		double Hp = 0.0;
+		if (!Pawn || !RixeScore::ReadPawnHealth(Pawn, Hp) || Hp <= 0.0 || NearestEnemy(W, Pawn, Pawn->GetPawnViewLocation(), true))
+		{
+			continue;
+		}
+		const APawn* Enemy = NearestEnemy(W, Pawn, Pawn->GetActorLocation(), false);
+		if (!Enemy)
+		{
+			continue;
+		}
+		const FVector Goal = Enemy->GetActorLocation();
+		const float HalfHeight = Pawn->GetDefaultHalfHeight();
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeTestMeet), false, Pawn);
+		Params.AddIgnoredActor(Enemy);
+		bool bMoved = false;
+		for (int32 Turn = 0; Turn < 12 && !bMoved; ++Turn)
+		{
+			const FVector Spot = Goal + FRotator(0.0, Turn * 30.0, 0.0).RotateVector(FVector(500.0, 0.0, 0.0));
+			FHitResult Floor;
+			// A place with a floor on about the same level and nothing between the two characters.
+			if (W->LineTraceTestByChannel(Goal, Spot, ECC_Visibility, Params) ||
+				!W->LineTraceSingleByChannel(Floor, Spot, Spot - FVector(0.0, 0.0, 300.0), ECC_Visibility, Params))
+			{
+				continue;
+			}
+			const FVector Feet = Floor.ImpactPoint + FVector(0.0, 0.0, HalfHeight + 5.0);
+			bMoved = Pawn->TeleportTo(Feet, (Goal - Feet).Rotation());
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.meet: %s to %s, %s"), *Pawn->GetName(), *Enemy->GetName(), bMoved ? TEXT("there") : TEXT("no room"));
+	}
+}
+
+static void Meet(const TArray<FString>& Args, UWorld* World)
+{
+	Every(World, Args.Num() > 0 ? FMath::Max(1.f, FCString::Atof(*Args[0])) : 5.f, &MeetOnce);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs MeetCmd(TEXT("rixe.test.meet"),
+	TEXT("Test only: host, puts the players who see no enemy in front of one, every S s. Args: [S]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Meet));
 
 static void Aim(const TArray<FString>& Args, UWorld* World)
 {
@@ -1397,7 +1467,35 @@ static TSharedPtr<SWidget> SlateButton(const TSharedRef<SWidget>& Root, const FS
 	return nullptr;
 }
 
-/** Moves the mouse on the button that shows Label and clicks it, through the input path of the engine. False when a player could not do it. */
+/** True when the middle of the widget is on screen and not covered by something else: what the mouse of a player would touch. */
+static bool IsReachable(const TSharedRef<SWidget>& Widget, FVector2D& OutCentre)
+{
+	FSlateApplication& Slate = FSlateApplication::Get();
+	OutCentre = FVector2D(Widget->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5)));
+	const FWidgetPath Under = Slate.LocateWindowUnderMouse(OutCentre, Slate.GetInteractiveTopLevelWindows());
+	return Under.IsValid() && Under.ContainsWidget(&Widget.Get());
+}
+
+/** Moves the mouse on the point and clicks. Pressed is called between the press and the release. */
+static void ClickAt(const FVector2D& Point, TFunctionRef<void()> Pressed)
+{
+	FSlateApplication& Slate = FSlateApplication::Get();
+	const auto Event = [&Point](const TSet<FKey>& Held, const FKey& Key)
+	{
+		return FPointerEvent(FSlateApplication::CursorPointerIndex, Point, Point, Held, Key, 0.f, FModifierKeysState());
+	};
+	// Several games run on one desktop in a test. In the ones that are not the active program, Slate refuses the capture of the
+	// mouse, and a button does nothing without it.
+	const bool bBefore = Slate.GetHandleDeviceInputWhenApplicationNotActive();
+	Slate.SetHandleDeviceInputWhenApplicationNotActive(true);
+	Slate.ProcessMouseMoveEvent(Event({}, FKey()));
+	Slate.ProcessMouseButtonDownEvent(nullptr, Event({ EKeys::LeftMouseButton }, EKeys::LeftMouseButton));
+	Pressed();
+	Slate.ProcessMouseButtonUpEvent(Event({}, EKeys::LeftMouseButton));
+	Slate.SetHandleDeviceInputWhenApplicationNotActive(bBefore);
+}
+
+/** Clicks the button that shows Label, through the input path of the engine. False when a player could not do it. */
 static bool ClickSlateButton(const TSharedRef<SWidget>& Root, const FString& Label)
 {
 	const TSharedPtr<SWidget> Button = SlateButton(Root, Label);
@@ -1406,27 +1504,14 @@ static bool ClickSlateButton(const TSharedRef<SWidget>& Root, const FString& Lab
 		UE_LOG(LogRixeTest, Warning, TEXT("click: no button \"%s\""), *Label);
 		return false;
 	}
-	FSlateApplication& Slate = FSlateApplication::Get();
-	const FVector2D Centre(Button->GetTickSpaceGeometry().GetAbsolutePositionAtCoordinates(FVector2D(0.5, 0.5)));
-	const FWidgetPath Under = Slate.LocateWindowUnderMouse(Centre, Slate.GetInteractiveTopLevelWindows());
-	if (!Under.IsValid() || !Under.ContainsWidget(Button.Get()))
+	FVector2D Centre;
+	if (!IsReachable(Button.ToSharedRef(), Centre))
 	{
 		UE_LOG(LogRixeTest, Warning, TEXT("click: \"%s\" is outside the window or covered"), *Label);
 		return false;
 	}
-	const auto Event = [&Centre](const TSet<FKey>& Held, const FKey& Key)
-	{
-		return FPointerEvent(FSlateApplication::CursorPointerIndex, Centre, Centre, Held, Key, 0.f, FModifierKeysState());
-	};
-	// Several games run on one desktop in a test. In the ones that are not the active program, Slate refuses the capture of the
-	// mouse, and a button does nothing without it.
-	const bool bBefore = Slate.GetHandleDeviceInputWhenApplicationNotActive();
-	Slate.SetHandleDeviceInputWhenApplicationNotActive(true);
-	Slate.ProcessMouseMoveEvent(Event({}, FKey()));
-	Slate.ProcessMouseButtonDownEvent(nullptr, Event({ EKeys::LeftMouseButton }, EKeys::LeftMouseButton));
-	const bool bPressed = Button->HasMouseCapture();
-	Slate.ProcessMouseButtonUpEvent(Event({}, EKeys::LeftMouseButton));
-	Slate.SetHandleDeviceInputWhenApplicationNotActive(bBefore);
+	bool bPressed = false;
+	ClickAt(Centre, [&bPressed, &Button]() { bPressed = Button->HasMouseCapture(); });
 	return bPressed;
 }
 
@@ -1461,7 +1546,9 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 				const bool bFolder = Shown->ChooseFolder(ExportFolder);
 				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: export folder=%d clicked=%d"), bFolder, bFolder && ClickSlateButton(Shown.ToSharedRef(), TEXT("Exporter (CSV et JSON)")));
 			}
-			if (FPlatformTime::Seconds() - OpenedAt < 4.0)
+			// The files are written in the background: the answer is there when the page no longer says that it works.
+			const double Elapsed = FPlatformTime::Seconds() - OpenedAt;
+			if (Elapsed < 4.0 || (bExported && Shown.IsValid() && Elapsed < 60.0 && Shown->GetStatus() == TEXT("Export en cours...")))
 			{
 				return true;
 			}
@@ -1613,6 +1700,280 @@ static FAutoConsoleCommandWithWorldAndArgs KeysCmd(TEXT("rixe.test.keys"),
 static FAutoConsoleCommandWithWorldAndArgs DataPageCmd(TEXT("rixe.test.datapage"),
 	TEXT("Test only: once M more matches are in the career, open Mes donnees, log its level text, optional screenshot and readable export by a click. Args: M [PATH [FOLDER]]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&DataPage));
+
+/** Calls Visit for each widget that is shown, from the front window to the back; Button is the nearest button around it. Stops when Visit says true. */
+static bool VisitShown(const TSharedRef<SWidget>& Widget, const TSharedPtr<SWidget>& Around, TFunctionRef<bool(const TSharedRef<SWidget>&, const TSharedPtr<SWidget>&)> Visit)
+{
+	if (!Widget->GetVisibility().IsVisible())
+	{
+		return false;
+	}
+	const TSharedPtr<SWidget> Button = Widget->GetType() == TEXT("SButton") ? TSharedPtr<SWidget>(Widget) : Around;
+	if (Visit(Widget, Button))
+	{
+		return true;
+	}
+	if (Widget->GetType() == TEXT("SWidgetSwitcher"))
+	{
+		const TSharedPtr<SWidget> Page = StaticCastSharedRef<SWidgetSwitcher>(Widget)->GetActiveWidget();
+		return Page.IsValid() && VisitShown(Page.ToSharedRef(), Button, Visit);
+	}
+	FChildren* Children = Widget->GetChildren();
+	for (int32 i = 0; i < Children->Num(); ++i)
+	{
+		if (VisitShown(Children->GetChildAt(i), Button, Visit))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool VisitWindows(TFunctionRef<bool(const TSharedRef<SWidget>&, const TSharedPtr<SWidget>&)> Visit)
+{
+	const TArray<TSharedRef<SWindow>> Windows = FSlateApplication::Get().GetInteractiveTopLevelWindows();
+	for (int32 i = Windows.Num() - 1; i >= 0; --i)
+	{
+		if (VisitShown(Windows[i], nullptr, Visit))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Clicks what the step names. When it is out of sight in a scrolled list, scrolls to it: the next try clicks it. */
+static bool UiClick(const UWorld* World, const FString& Target)
+{
+	TArray<TSharedPtr<SWidget>> Found;
+	const UUserWidget* Menu = ShownMenu(World);
+	if (Target.StartsWith(TEXT("#")))
+	{
+		const UWidget* Named = Menu ? Menu->WidgetTree->FindWidget(FName(*Target.Mid(1))) : nullptr;
+		Found.Add(Named ? Named->GetCachedWidget() : nullptr);
+	}
+	else if (Target.StartsWith(TEXT("@")))
+	{
+		for (const auto& [Action, Row] : Menu ? KeyRows(*Menu) : TArray<TPair<FString, UUserWidget*>>())
+		{
+			const UWidget* Box = Action == Target.Mid(1) ? Row->GetWidgetFromName(TEXT("Key1")) : nullptr;
+			Found.Add(Box ? Box->GetCachedWidget() : nullptr);
+		}
+	}
+	else
+	{
+		FString Start = Target;
+		const bool bStart = Start.RemoveFromEnd(TEXT("*"));
+		VisitWindows([&Found, &Start, bStart](const TSharedRef<SWidget>& Widget, const TSharedPtr<SWidget>& Button)
+		{
+			if (Button.IsValid() && Widget->GetType() == TEXT("STextBlock"))
+			{
+				const FString Label = StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString();
+				if (Label == Start || (bStart && Label.StartsWith(Start)))
+				{
+					Found.Add(Button);
+				}
+			}
+			return false;
+		});
+	}
+	Found.RemoveAll([](const TSharedPtr<SWidget>& Widget) { return !Widget.IsValid(); });
+	for (const TSharedPtr<SWidget>& Widget : Found)
+	{
+		FVector2D Centre;
+		if (IsReachable(Widget.ToSharedRef(), Centre))
+		{
+			bool bPressed = false;
+			ClickAt(Centre, [&bPressed, &Widget]() { bPressed = Widget->HasMouseCapture() || Widget->HasAnyUserFocusOrFocusedDescendants() || FSlateApplication::Get().HasAnyMouseCaptor(); });
+			return bPressed;
+		}
+	}
+	for (const TSharedPtr<SWidget>& Widget : Found)
+	{
+		for (TSharedPtr<SWidget> Up = Widget->GetParentWidget(); Up.IsValid(); Up = Up->GetParentWidget())
+		{
+			if (Up->GetType() == TEXT("SScrollBox"))
+			{
+				StaticCastSharedPtr<SScrollBox>(Up)->ScrollDescendantIntoView(Widget, false);
+				break;
+			}
+		}
+	}
+	return false;
+}
+
+static void UiKey(const FKey& Key)
+{
+	const uint32* KeyCode = nullptr;
+	const uint32* CharCode = nullptr;
+	FInputKeyManager::Get().GetCodesFromKey(Key, KeyCode, CharCode);
+	const FKeyEvent Event(Key, FModifierKeysState(), 0, false, CharCode ? *CharCode : 0, KeyCode ? *KeyCode : 0);
+	FSlateApplication::Get().ProcessKeyDownEvent(Event);
+	FSlateApplication::Get().ProcessKeyUpEvent(Event);
+}
+
+/** Clicks the text box, erases what it has and types the text, one character after the other. */
+static bool UiType(int32 Nth, const FString& Text)
+{
+	TSharedPtr<SEditableText> Box;
+	FVector2D Point = FVector2D::ZeroVector;
+	VisitWindows([&Box, &Point, &Nth](const TSharedRef<SWidget>& Widget, const TSharedPtr<SWidget>&)
+	{
+		FVector2D Centre;
+		if (Widget->GetType() == TEXT("SEditableText") && IsReachable(Widget, Centre) && --Nth == 0)
+		{
+			Box = StaticCastSharedRef<SEditableText>(Widget);
+			Point = Centre;
+		}
+		return Box.IsValid();
+	});
+	if (!Box.IsValid())
+	{
+		return false;
+	}
+	ClickAt(Point, []() {});
+	if (!Box->HasAnyUserFocus().IsSet())
+	{
+		return false;
+	}
+	FSlateApplication& Slate = FSlateApplication::Get();
+	const auto Char = [&Slate](TCHAR C) { Slate.ProcessKeyCharEvent(FCharacterEvent(C, FModifierKeysState(), 0, false)); };
+	UiKey(EKeys::End);
+	for (int32 i = Box->GetText().ToString().Len(); i > 0; --i)
+	{
+		Char(TCHAR(8));
+	}
+	for (const TCHAR C : Text)
+	{
+		Char(C);
+	}
+	return Box->GetText().ToString() == Text;
+}
+
+static void UiPrefs(UWorld* World)
+{
+	const APlayerController* PC = World->GetFirstPlayerController();
+	const ULocalPlayer* Player = PC ? PC->GetLocalPlayer() : nullptr;
+	const URixeCrosshairSubsystem* Crosshair = Player ? Player->GetSubsystem<URixeCrosshairSubsystem>() : nullptr;
+	URixeAudioSubsystem* Audio = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<URixeAudioSubsystem>() : nullptr;
+	FString Style, Sounds;
+	if (Crosshair)
+	{
+		FRixeCrosshairStyle::StaticStruct()->ExportText(Style, &Crosshair->GetStyle(), nullptr, nullptr, PPF_None, nullptr);
+	}
+	if (const URixeSoundPrefs* Prefs = Audio ? Audio->GetPrefs() : nullptr)
+	{
+		for (TFieldIterator<FProperty> It(URixeSoundPrefs::StaticClass(), EFieldIteratorFlags::ExcludeSuper); It; ++It)
+		{
+			Sounds += It->GetName() + TEXT("=");
+			It->ExportText_InContainer(0, Sounds, Prefs, nullptr, nullptr, PPF_None);
+			Sounds += TEXT(" ");
+		}
+	}
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.ui: crosshair %s"), *Style);
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.ui: sounds %s"), *Sounds.TrimEnd());
+}
+
+/** One try of a step. */
+static bool UiStep(UWorld* World, const FString& Step)
+{
+	FString Verb, Rest;
+	if (!Step.Split(TEXT(" "), &Verb, &Rest))
+	{
+		Verb = Step;
+	}
+	if (Verb == TEXT("menu"))
+	{
+		APlayerController* PC = World->GetFirstPlayerController();
+		UFunction* Open = PC && !ShownMenu(World) ? PC->FindFunction(TEXT("OpenRixeMenu")) : nullptr;
+		if (Open && Open->NumParms == 0)
+		{
+			PC->ProcessEvent(Open, nullptr);
+		}
+		return ShownMenu(World) != nullptr;
+	}
+	if (Verb == TEXT("click"))
+	{
+		return UiClick(World, Rest);
+	}
+	if (Verb == TEXT("type"))
+	{
+		FString Nth, Text;
+		return Rest.Split(TEXT(" "), &Nth, &Text) && UiType(FCString::Atoi(*Nth), Text);
+	}
+	if (Verb == TEXT("press"))
+	{
+		const FKey Key(*Rest);
+		if (Key.IsValid())
+		{
+			UiKey(Key);
+		}
+		return Key.IsValid();
+	}
+	if (Verb == TEXT("until"))
+	{
+		return VisitWindows([&Rest](const TSharedRef<SWidget>& Widget, const TSharedPtr<SWidget>&)
+		{
+			const FString Text = Widget->GetType() == TEXT("STextBlock") ? StaticCastSharedRef<STextBlock>(Widget)->GetText().ToString() : FString();
+			const bool bFound = Text.Contains(Rest, ESearchCase::CaseSensitive);
+			if (bFound)
+			{
+				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.ui: reads: %s"), *Text.Replace(TEXT("\n"), TEXT(" | ")));
+			}
+			return bFound;
+		});
+	}
+	if (Verb == TEXT("prefs"))
+	{
+		UiPrefs(World);
+		return true;
+	}
+	if (Verb == TEXT("file"))
+	{
+		return FPaths::FileExists(Rest);
+	}
+	if (Verb == TEXT("run"))
+	{
+		return GEngine && GEngine->Exec(World, *Rest);
+	}
+	return false;
+}
+
+static void Ui(const TArray<FString>& Args, UWorld* World)
+{
+	TArray<FString> Steps;
+	FString::Join(Args, TEXT(" ")).ParseIntoArray(Steps, TEXT(" ; "));
+	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
+	double Since = -1.0;
+	int32 At = 0;
+	// Two steps are at least 0.3 s apart: the page that a click opens needs a frame to have a place on the screen.
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, Steps, Since, At](float) mutable
+	{
+		UWorld* Now = WeakGI.IsValid() ? WeakGI->GetWorld() : nullptr;
+		if (!WeakGI.IsValid() || At >= Steps.Num())
+		{
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.ui: finished"));
+			return false;
+		}
+		const double Clock = FPlatformTime::Seconds();
+		Since = Since < 0.0 ? Clock : Since;
+		const FString& Step = Steps[At];
+		const bool bDone = Now && UiStep(Now, Step);
+		const double Limit = At == 0 || Step.StartsWith(TEXT("until ")) || Step.StartsWith(TEXT("file ")) ? 90.0 : 30.0;
+		if (!bDone && Clock - Since < Limit)
+		{
+			return true;
+		}
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.ui: %s -> %s"), *Step, bDone ? TEXT("done") : TEXT("FAILED"));
+		++At;
+		Since = -1.0;
+		return bDone;
+	}), 0.3f);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs UiCmd(TEXT("rixe.test.ui"),
+	TEXT("Test only: uses the menus with the mouse and the keyboard, one step after the other. Args: STEP ; STEP ; ... (menu | click TARGET | type N TEXT | press KEY | until TEXT | file PATH | run COMMAND | prefs)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Ui));
 
 static void LobbyBug(const TArray<FString>& Args, UWorld* World)
 {

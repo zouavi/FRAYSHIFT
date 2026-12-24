@@ -4,10 +4,12 @@
 #include "RixeSoundPrefs.h"
 #include "RixeSecureExport.h"
 #include "RixeConnectCode.h"
+#include "RixeKeyBindings.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeRejoin.h"
 
 #include "Dom/JsonObject.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/Base64.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -33,6 +35,7 @@
 #include "RixeGraphicsPresets.h"
 #include "RixeLoadingScreenSubsystem.h"
 #include "RixeTeamColours.h"
+#include "UserSettings/EnhancedInputUserSettings.h"
 
 namespace
 {
@@ -40,7 +43,7 @@ namespace
 	constexpr int32 MaxFriends = 200;
 	constexpr int32 MaxServers = 50;
 	constexpr int32 MaxSectionBytes = 64 * 1024;
-	// Largest legitimate code: eight sections of 64 KB in base64 plus friends and servers is under 1 MB of text.
+	// Largest legitimate code: nine sections of 64 KB in base64 plus friends and servers is under 1 MB of text.
 	constexpr int32 MaxCodeChars = 2 * 1024 * 1024;
 	// Largest legitimate backup file: that code, encrypted and encoded again.
 	constexpr int64 MaxBackupFileBytes = 4 * 1024 * 1024;
@@ -49,7 +52,9 @@ namespace
 
 	// File sections of an export code, "@<key>:<bytes>=<base64>". Settings ones travel in encrypted codes only.
 	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages"), TEXT("sons"), TEXT("couleurs") };
-	bool IsSettingsSection(const FString& Key) { return Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs"); }
+	// The keys the player has changed: a text made from the live settings (RixeKeyBindings::WriteChanges), not a file.
+	const TCHAR* const KeysSection = TEXT("touches");
+	bool IsSettingsSection(const FString& Key) { return Key == KeysSection || Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs"); }
 
 	// A save game must be a well-formed save of the class the game loads for that file (the engine creates an object of the class
 	// the header names). graphics.json is one JSON object. Text files are cleaned by their own loaders.
@@ -835,7 +840,52 @@ FString URixeLocalProfileSubsystem::BuildExport(bool bWithSettings) const
 			Out += FString::Printf(TEXT(";@%s:%d=%s"), Key, Bytes.Num(), *FBase64::Encode(Bytes));
 		}
 	}
+	if (UEnhancedInputUserSettings* Keys = bWithSettings ? KeySettings() : nullptr)
+	{
+		const FTCHARToUTF8 Text(*RixeKeyBindings::WriteChanges(*Keys));
+		if (Text.Length() <= MaxSectionBytes)
+		{
+			Out += FString::Printf(TEXT(";@%s:%d=%s"), KeysSection, Text.Length(), *FBase64::Encode(reinterpret_cast<const uint8*>(Text.Get()), Text.Length()));
+		}
+	}
 	return Out;
+}
+
+void URixeLocalProfileSubsystem::SetKeySettingsForTests(UEnhancedInputUserSettings* Settings)
+{
+	TestKeySettings = Settings;
+}
+
+UEnhancedInputUserSettings* URixeLocalProfileSubsystem::KeySettings() const
+{
+	if (!SavedRootOverride.IsEmpty())
+	{
+		return TestKeySettings.Get();
+	}
+	const UGameInstance* GI = GetGameInstance();
+	return RixeKeyBindings::SettingsOf(GI ? GI->GetFirstGamePlayer() : nullptr);
+}
+
+bool URixeLocalProfileSubsystem::RestoreKeys(const TArray<uint8>& Section, int32& OutIgnored)
+{
+	UEnhancedInputUserSettings* Keys = KeySettings();
+	const bool bSave = SavedRootOverride.IsEmpty();
+	const TCHAR* Slot = TEXT("EnhancedInputUserSettings");	// the one the engine loads at the start
+	const FString Path = FPaths::Combine(SavedRoot(), TEXT("SaveGames"), Slot) + TEXT(".sav");
+	// As for the other sections: nothing is replaced without a copy of what was there.
+	if (bSave && IFileManager::Get().FileExists(*Path) && !RixeSaveFile::Copy(Path + TEXT(".bak"), Path))
+	{
+		return false;
+	}
+	const FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR*>(Section.GetData()), Section.Num());
+	const int32 Ignored = Keys ? RixeKeyBindings::ReadChanges(*Keys, FString::ConstructFromPtrSize(Text.Get(), Text.Length())) : INDEX_NONE;
+	if (Ignored == INDEX_NONE)
+	{
+		return false;
+	}
+	OutIgnored += Ignored;
+	// Not SaveSettings(): it does not say whether the file was written.
+	return !bSave || UGameplayStatics::SaveGameToSlot(Keys, Slot, 0);
 }
 
 bool URixeLocalProfileSubsystem::ImportCode(const FString& Code, FString& OutNote)
@@ -877,7 +927,7 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 		{
 			FString Key, Rest, Size, Data;
 			TArray<uint8> Bytes;
-			if (!Parts[i].Mid(1).Split(TEXT(":"), &Key, &Rest) || !Rest.Split(TEXT("="), &Size, &Data) || ExportFilePath(Key).IsEmpty())
+			if (!Parts[i].Mid(1).Split(TEXT(":"), &Key, &Rest) || !Rest.Split(TEXT("="), &Size, &Data) || (Key != KeysSection && ExportFilePath(Key).IsEmpty()))
 			{
 				++Skipped;
 			}
@@ -989,6 +1039,19 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 	bool bSettingsRestored = false;
 	for (const TPair<FString, TArray<uint8>>& File : Files)
 	{
+		if (File.Key == KeysSection)
+		{
+			// Live at once: no restart is needed for them.
+			if (RestoreKeys(File.Value, Skipped))
+			{
+				++Restored;
+			}
+			else
+			{
+				++Skipped;
+			}
+			continue;
+		}
 		const FString Path = ExportFilePath(File.Key);
 		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
 		// The file being replaced is kept next to it, never overwritten silently.
@@ -1744,6 +1807,10 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 	}
 
 	// Live state back to defaults, so nothing re-saves the old values.
+	if (UEnhancedInputUserSettings* Keys = KeySettings())
+	{
+		RixeKeyBindings::ResetAll(*Keys);	// not saved: their file was deleted
+	}
 	if (SavedRootOverride.IsEmpty())
 	{
 		if (GEngine)
