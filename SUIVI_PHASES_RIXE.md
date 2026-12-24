@@ -4919,6 +4919,8 @@ stands on the exact middle of the closed leaves, within about 0.2 cm, which was 
   names the languages of the interface (spec 31.1): French is the only one, English is a question for the owner.
 - **Accents (gap corrected):** about 40 messages about the data, the blocked players, the backup and the crosshair had no accents ("donnees effacees"). Corrected; the message after
   erasing the data was seen in the package of `8fd705e` and fits its page. The other messages were corrected in the code and not looked at one by one.
+  Both packaged backup tests passed again on this package (`packaged_restore_test.py`; `packaged_menu_backup_test.py` on its second run: the first one still waited for the old text
+  "Restaure depuis", corrected in the test).
 - **Panels (gap corrected):** the private match, friends, data and bug pages were drawn small at 1280x720; they are now 1.4 times larger and stay inside the window at
   1280x720 with the interface at 100 % and at 120 %.
 - **Accessibility, spec 22.3 (gap corrected):** the approved text asks for flashes to be reduced or turned off. The choice of weapon movement "reduced" now also

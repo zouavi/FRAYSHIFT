@@ -110,7 +110,7 @@ def scenario(exe: Path, root: Path, timeout: int, checks: dict[str, bool]) -> No
     last = "click Restaurer la dernière"
     steps = ui("menu", *page(OTHER_NAME, f"{OTHER_FRIEND}~{OTHER_FRIEND_ID}"), f"type 1 {folder.as_posix()}", "click Choisir",
                "until Dossier de sauvegarde : ", "prefs", f"file {go.as_posix()}", f"type 2 {WRONG}", last,
-               "until Mot de passe incorrect", f"file {again.as_posix()}", f"type 2 {PASSWORD}", last, "until Restaure depuis",
+               "until Mot de passe incorrect", f"file {again.as_posix()}", f"type 2 {PASSWORD}", last, "until Restauré depuis",
                "prefs", "click Retour", "click Fermer*", READ_KEYS)
     with Game(exe, two, root / "3_restore.log", steps, WINDOW, windowed=True) as game:
         game.done("prefs")
