@@ -4906,3 +4906,35 @@ key does not reach text boxes), the sounds of a won and of a drawn match, the re
 stands on the exact middle of the closed leaves, within about 0.2 cm, which was reached only by a test teleport: left as it is.
 **Open question for the owner:** jump does nothing during a slide or while crouched (engine default); no approved text says otherwise.
 **Prone:** no approved document mentions it (spec 43.3 lists sprint, slide, jump and mantle): not added.
+
+## 243. Phase 5 — Interface: choices kept, French names, larger panels, softer damage frame (issue 263, 24 December 2026)
+
+**Result: each screen was compared with the approved texts, and the gaps found were corrected in the existing screens and seen in a package.** Code `8fd705e`; the pictures were taken in the packages of `bc5a0c7`, `9b51b16`, `96fc6aa` and `8fd705e`, as said below.
+
+- **Choices kept after a restart (gap corrected):** the map, the mode and the weapon models of the menu were lost when the game closed; they now have their own local
+  save (`RixeChoixMenu`). Seen after a restart of the packaged game: Depot, Gun Game, AR DUET and PM VAPEUR selected again. Already kept, checked too: main weapon,
+  second weapon, accessories (red dot, laser) and skin.
+- "Erase my data" also deletes this save and puts the choices back at once, and they stay so after a restart (seen in the packages of `96fc6aa` and `8fd705e`). `PRIVACY_RULES.md` lists it.
+- **French only (gap corrected):** the names of the keys in Settings and in the hints were the English names of the engine; the class table had English weapon names. No approved text
+  names the languages of the interface (spec 31.1): French is the only one, English is a question for the owner.
+- **Accents (gap corrected):** about 40 messages about the data, the blocked players, the backup and the crosshair had no accents ("donnees effacees"). Corrected; the message after
+  erasing the data was seen in the package of `8fd705e` and fits its page. The other messages were corrected in the code and not looked at one by one.
+- **Panels (gap corrected):** the private match, friends, data and bug pages were drawn small at 1280x720; they are now 1.4 times larger and stay inside the window at
+  1280x720 with the interface at 100 % and at 120 %.
+- **Accessibility, spec 22.3 (gap corrected):** the approved text asks for flashes to be reduced or turned off. The choice of weapon movement "reduced" now also
+  softens the red damage frame, live and without another setting. Packaged client, 48 hits from a host: strongest frame at the edge of the pictures +194 (red against
+  the two other colours, 0 to 255) normally, +68 reduced, so 35 % as set. The frame stays visible: the player still knows that he is hit.
+- **Classes page:** the weapon table touched the bottom buttons at 1280x720. A first correction made it worse (3 pixels over the buttons, package of `bc5a0c7`); the rows of the page are now
+  closer together. Package of `9b51b16`: about 32 pixels free between the table and the
+  buttons at 1280x720, in the home menu and in the lobby; also free at 1280x720 and 1680x1050 with the interface at 120 %.
+- **Private match panel after its enlargement:** with a simulated gamepad every control row, `Ajouter` and `Fermer` are reached and pressed, and B closes it; with the keyboard Tab
+  moves and Escape closes. From the field `Nom`, down does nothing (nothing is under it): go right first.
+- **Already correct, seen again:** Gun Game at 1680x1050, "ENSUITE" does not touch the scoreboard title (section 240). Home, lobby, profile, statistics, graphics, controls and sound pages at
+  1280x720 or 1680x1050: French, nothing cut.
+- **Not run again, proven before:** simulated gamepad in all menus and in the lobby at five window sizes (section 239 and pull request 423), HUD (240, 241), statistics export (202, 224), colours (214, 239), menu and HUD
+  size (204), display confirmation (203), bug report (205), encrypted backup (225), keys kept (207, 242).
+- `verify.ps1` on `8fd705e`: builds of `fpsEditor` and `fps` succeeded, 119/119 RIXE tests, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+
+**Limits:** the menu choices are not part of the encrypted backup. One PC, simulated input, pictures looked at by the assistant; nobody used a physical gamepad. The accessory buttons are greyed after a second weapon is chosen,
+because accessories belong to the main weapon: choose the main weapon again to change them. Nothing on the page says so. The three-dimensional weapon preview in the lobby stays
+planned (spec 45). Chat translation and the stream mode come after 1.0 (PC scope of 12 December).
