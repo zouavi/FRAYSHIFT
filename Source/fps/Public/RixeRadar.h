@@ -1,17 +1,19 @@
 // Radar, team markers and contextual pings of the player's own HUD (sections 26, 45, 46.1 and 88).
-// The radar shows the walls around the player, their living team and the team's pings. It never shows an enemy.
+// The radar shows a map of the place around the player, their living team and the team's pings. It never shows an enemy.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/SaveGame.h"
 #include "InputCoreTypes.h"
+#include "Styling/SlateBrush.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "RixePing.h"
 #include "RixeRadar.generated.h"
 
 class SRixeRadarPanel;
 class URixeRadarSubsystem;
+class UTexture2D;
 
 /** This player's choices, kept on this computer only. */
 UCLASS()
@@ -58,6 +60,9 @@ namespace RixeRadar
 	/** Place on the radar (X right, Y down, 1 = the edge) of something Offset centimetres away from a player facing Yaw. */
 	FPS_API FVector2D ToRadar(const FVector2D& Offset, double Yaw, double Range);
 
+	/** The opposite of ToRadar: how far, in centimetres, the place under this point of the radar is. */
+	FPS_API FVector2D FromRadar(const FVector2D& Point, double Yaw, double Range);
+
 	/** Keeps a point inside the edge; true when it had to be moved. */
 	FPS_API bool ClampToEdge(FVector2D& Point, double Edge);
 
@@ -69,33 +74,69 @@ namespace RixeRadar
 	FPS_API bool ToScreen(const FVector& View, const FVector2D& Cot, const FVector2D& Screen, double Margin, FVector2D& OutPoint, double& OutAngle);
 }
 
-/** The walls around the player at chest height, one square metre at a time, found a few at a time. */
-struct FPS_API FRixeWallGrid
+enum class ERixeMapCell : uint8
 {
-	static constexpr int32 Side = 64;
-	static constexpr double Cell = 100.0;
+	Unknown,
+	/** No ground within reach. */
+	Void,
+	Floor,
+	/** Something at chest height. */
+	Wall
+};
+
+/**
+ * The map around the player, found from the collision a few cells at a time: walls at chest height, floors with their height.
+ * The picture goes round like the table, so walking replaces only the cells left behind.
+ */
+struct FPS_API FRixeMapGrid
+{
+	static constexpr int32 Side = 128;
+	static constexpr double Cell = 50.0;
 	static constexpr int32 PerFrame = 64;
+	/** Cells whose age is checked in one frame. */
+	static constexpr int32 StepsPerFrame = 2048;
 
 	struct FCell
 	{
 		int32 X = MAX_int32;
 		int32 Y = MAX_int32;
 		int32 Level = 0;
-		bool bWall = false;
+		/** Of the floor, in centimetres. */
+		int32 Height = 0;
+		ERixeMapCell Kind = ERixeMapCell::Unknown;
 	};
 
-	/** The cell's own place in the table; it goes round, so walking replaces only the cells left behind. */
+	/** The cell's own place in the table and in the picture. */
 	static int32 Index(int32 X, int32 Y) { return (X & (Side - 1)) + (Y & (Side - 1)) * Side; }
 
-	/** Finds the state of the missing cells within Range of Feet. Returns how many were looked at. */
-	int32 Update(const UWorld& World, const FVector& Feet, bool bGrounded, double Range);
-	bool IsWall(int32 X, int32 Y) const;
+	/** Colour of a cell. Above: the floor's height over the player's own floor. bEdge: the outline of a wall or the top of a ledge. */
+	static FColor Colour(ERixeMapCell Kind, int32 Above, bool bEdge, bool bContrast);
+
+	/** Finds the missing cells within Range of Feet. Returns how many were looked at. */
+	int32 Update(const UWorld& World, const FVector& Feet, bool bGrounded, double Range, bool bInContrast);
+
+	/** Writes one cell and draws it again with its four neighbours. */
+	void Set(int32 X, int32 Y, ERixeMapCell Kind, int32 Height);
+	void Reset();
+
+	/** Side x Side colours, in the order of Index. */
+	const TArray<FColor>& Picture() const { return Pixels; }
+
+	/** The picture is not the one last sent to the graphics card. */
+	bool bChanged = false;
 
 private:
+	const FCell* Find(int32 X, int32 Y) const;
+	void Draw(int32 X, int32 Y);
+
 	TArray<FCell> Cells;
+	TArray<FColor> Pixels;
+	FIntPoint Last = FIntPoint::ZeroValue;
+	int32 LastReach = 0;
 	int32 Cursor = 0;
 	int32 Level = 0;
 	double LevelZ = 0.0;
+	bool bContrast = false;
 };
 
 /** One widget paints everything; it never takes the mouse or the keyboard. */
@@ -132,6 +173,8 @@ private:
 	struct FAlly
 	{
 		FVector2D Point = FVector2D::ZeroVector;
+		/** Where they look on the radar, 0 = up, clockwise, in radians. */
+		double Facing = 0.0;
 		bool bFar = false;
 		/** -1 a floor below, 1 a floor above. */
 		int32 Floor = 0;
@@ -146,7 +189,17 @@ private:
 	void PaintMarkers(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const;
 	void PaintWheel(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const;
 
-	FRixeWallGrid Grid;
+	/** Sends the changed map to its texture, at most ten times a second. */
+	void SendMap(double Now);
+
+	FRixeMapGrid Grid;
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Map;
+	UPROPERTY(Transient)
+	FSlateBrush MapBrush;
+	double MapTime = -10.0;
+	/** Half of the horizontal field of view, in radians. */
+	double HalfView = 0.8;
 	TArray<FShown> Pings;
 	TArray<FAlly> Allies;
 	FVector Centre = FVector::ZeroVector;

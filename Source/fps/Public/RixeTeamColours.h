@@ -9,7 +9,9 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeTeamColours.generated.h"
 
+class ACharacter;
 class UMaterialInstanceDynamic;
+class UProgressBar;
 class UTextBlock;
 class SRixeTeamColourPanel;
 
@@ -71,6 +73,12 @@ namespace RixeColours
 
 	/** For C++ interface elements: the player's colour for a team, or Default while the official colours are on. */
 	FPS_API FLinearColor InterfaceColour(const UObject* WorldContext, int32 Team, const FLinearColor& Default);
+
+	/** Green for an ally and red for an enemy, on the health bars and the radar, while the official colours are on. */
+	FPS_API FPair MarkerPair();
+
+	/** The colour of a team on the radar: the player's own palette first, then the marker pair. */
+	FPS_API FLinearColor MarkerColour(const UObject* WorldContext, int32 Team, int32 ViewerTeam);
 }
 
 /** Loads the choice and applies it, on this PC only, to the characters, health bars and HUD team labels this player sees. */
@@ -102,6 +110,7 @@ private:
 	void HandlePostActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds);
 	void Apply(UWorld* World, const RixeColours::FPair& Pair);
 	void Restore(UWorld* World);
+	void TintBars(UWorld* World, const RixeColours::FPair& Pair);
 	void TintHud(UWorld* World, const RixeColours::FPair& Pair, int32 Viewer);
 
 	UPROPERTY()
@@ -115,6 +124,14 @@ private:
 	};
 	TMap<TWeakObjectPtr<UMaterialInstanceDynamic>, FTint> Tints;
 	TMap<TWeakObjectPtr<UTextBlock>, FTint> Labels;
+	struct FBars
+	{
+		TArray<TWeakObjectPtr<UProgressBar>> Found;
+		double NextSearch = 0.0;
+	};
+	/** Overhead health bars, found once for each character. */
+	TMap<TWeakObjectPtr<ACharacter>, FBars> Bars;
+	double NextBarPrune = 0.0;
 	/** Team labels of the open HUD, so that the search does not run every frame. */
 	TArray<TWeakObjectPtr<UTextBlock>> HudLabels;
 	TWeakObjectPtr<UWorld> HudWorld;

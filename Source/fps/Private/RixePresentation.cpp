@@ -6,7 +6,6 @@
 #include "Components/VerticalBox.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
-#include "UObject/StructOnScope.h"
 #include "UObject/UnrealType.h"
 #include "GameFramework/Pawn.h"
 #include "Blueprint/UserWidget.h"
@@ -15,7 +14,6 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanelSlot.h"
-#include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -201,36 +199,6 @@ namespace RixePresentation
 		}
 	}
 
-	/**
-	 * The player controller creates the counter one frame after the pawn activated its first weapon, so that update is
-	 * lost and the counter stays hidden until the first shot. Give it the held weapon's ammunition when it appears.
-	 */
-	static void SyncBulletCounter(UUserWidget& Counter)
-	{
-		const UObject* Pawn = Counter.GetOwningPlayerPawn();
-		const FObjectPropertyBase* Held = Pawn ? FindFProperty<FObjectPropertyBase>(Pawn->GetClass(), TEXT("Current Weapon")) : nullptr;
-		const UObject* Weapon = Held ? Held->GetObjectPropertyValue_InContainer(Pawn) : nullptr;
-		UFunction* Update = Counter.FindFunction(TEXT("Update Bullet Counter"));
-		if (!Weapon || !Update)
-		{
-			return;	// no weapon yet: its activation updates the counter
-		}
-		const FIntProperty* From[] = { FindFProperty<FIntProperty>(Weapon->GetClass(), TEXT("Mag Size")),
-			FindFProperty<FIntProperty>(Weapon->GetClass(), TEXT("Current Bullets")) };
-		const FIntProperty* To[] = { FindFProperty<FIntProperty>(Update, TEXT("Mag Size")),
-			FindFProperty<FIntProperty>(Update, TEXT("Bullet Count")) };
-		if (!From[0] || !From[1] || !To[0] || !To[1])
-		{
-			return;
-		}
-		FStructOnScope Params(Update);
-		for (int32 Index = 0; Index < 2; ++Index)
-		{
-			To[Index]->SetPropertyValue_InContainer(Params.GetStructMemory(), From[Index]->GetPropertyValue_InContainer(Weapon));
-		}
-		Counter.ProcessEvent(Update, Params.GetStructMemory());
-	}
-
 	void Apply(UUserWidget& Screen)
 	{
 		const FString ClassName = Screen.GetClass()->GetName();
@@ -241,15 +209,14 @@ namespace RixePresentation
 		}
 		if (ClassName == TEXT("UI_ShooterBulletCounter_C"))
 		{
-			if (auto* Health = Cast<UProgressBar>(Screen.WidgetTree->FindWidget(TEXT("LifeBar"))))
+			// URixeVitalsWidget draws the ammunition and the health; the hit frame and the scope stay in this widget.
+			for (const TCHAR* Name : { TEXT("SizeBox_1"), TEXT("SizeBox_46") })
 			{
-				FProgressBarStyle Style = Health->GetWidgetStyle();
-				Style.SetBackgroundImage(FSlateRoundedBoxBrush(Ink, 2.f, Edge, 1.f));
-				Style.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::White, 2.f));
-				Health->SetWidgetStyle(Style);
-				Health->SetFillColorAndOpacity(Signal);
+				if (UWidget* Old = Screen.WidgetTree->FindWidget(Name))
+				{
+					Old->SetVisibility(ESlateVisibility::Collapsed);
+				}
 			}
-			SyncBulletCounter(Screen);
 			return;
 		}
 		if (!bMenu && ClassName != TEXT("WBP_RixeHUD_C"))
