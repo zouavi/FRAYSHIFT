@@ -4777,3 +4777,47 @@ closed. This comes from higher limits, not from a faster game. The margin is sma
 
 **Limits:** two runs per map on one PC (i5-4670K, GTX 1070), Development package; nothing was measured again. Not a sign-off of
 Phase 2. **Changed:** the same two documents, `Tools/perf_compare.py` and its tests; no game code, asset or setting.
+
+## 239. Phase 5 — HUD with a gamepad, at several sizes and with the chosen colours (issue 263, 24 December 2026)
+
+**Goal:** the open points of issue 263 after section 214: gamepad, map colours, resolutions, menus. The radar, the
+pings and the death summary (PR #410) are not redone.
+
+**Found in a package of `main` (`15eceb2`) and corrected:**
+
+| Defect | Correction |
+|---|---|
+| The pause menu and the lobby could not be used with a gamepad | `FRixePadMenu` (new): Start opens and closes the menu, B closes it, the D-pad, the left stick or A takes the focus |
+| The focus was almost invisible | A frame is drawn around the button that has the focus |
+| The D-pad could leave a panel for the menu behind it | The focus enters the panel that opens and stays in it |
+| B did not close the Graphics, Connect and Friends panels | It closes them |
+| The left column of the lobby (ready, start, leave) was out of reach of the D-pad | CLASSES (down) and the preview button (left, down) lead to "ready" |
+| No gamepad button for the live scoreboard | View button |
+| The team name was drawn over the match clock | One line each, checked by the automation test |
+| The red frame shown when hit was drawn over the radar, the death summary and the sound indicator | They are drawn above it |
+| The notes under the scoreboard had no background | Dark box |
+
+**Looked at in packages, one PC** (GTX 1070, 1920x1080 desktop), pictures read one by one:
+
+- **Colours:** the official colours and the three colour-blind presets on Arena and Depot, in bright and dark places, also through
+  a simulation of each colour blindness (Machado 2009): allies and enemies stay apart. Weakest case: orange or yellow enemies
+  next to the orange crates of Arena. No enemy bar is seen through a wall.
+- **Sizes:** 1280x720, 1680x1050 (16:10), 1920x1080, 2560x1080 (ultrawide) and 2560x1440, one map and one preset each: HUD,
+  scoreboard, menu and end summary, and the ping wheel in most of them; nothing cut, nothing hidden. Left as it is: at 1680x1050 in
+  Gun Game the title of the scoreboard touches the line "ENSUITE".
+- **Gamepad, simulated input only:** ping wheel (D-pad up, right stick), scoreboard, pause menu, all its panels, sliders, end
+  summary. Lobby: top bar, CLASSES page, friends drawer, code buttons, ready on and off, and the match started
+  with A, without the test driver of the lobby.
+- **`Tools/colours_test.py`** on `0a5b139`: passed; the choice is kept after a restart and is the player's own (host and client).
+- **High preset in motion** (anti-aliasing 2 since section 236), both maps, 1920x1080: no saw-tooth edge, no added shimmer; short
+  streaks where a surface has just been uncovered, the same at level 3. Successive pictures about 0.1 s apart, not a video.
+
+**Build:** code `c57872a`, UE 5.8.4: `fpsEditor` and `fps` built, automation 114/114, `CompileAllBlueprints` 0 errors and 0 warnings,
+256 portable tests, test package made (never published: it contains test commands). The panels and the sizes were looked at on the
+earlier commits of this branch (`0a5b139`, `88d0b3d`); the lobby, the red frame, the scoreboard and the home page on `c57872a`.
+
+**Limits:** no real gamepad was connected; two physical PCs set aside by the owner. The bigger sizes are windows larger than the
+desktop, not real screens. No gamepad button exists for the chat, voice, interaction or a direct weapon choice, and text
+fields need a keyboard (spec/073 asks for all of it). In Gun Game the HUD still shows the red and blue scores.
+**Changed:** `RixePadMenu`, `RixeMenuButtons`, the lobby, Connect, Friends and Graphics panels, the scoreboard, the layers of the HUD,
+`rixe.test.tap` (axes), automation test `RIXE.Menu.Gamepad`. No gameplay value, asset or setting.

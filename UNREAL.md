@@ -181,6 +181,8 @@ Red | Blue score at the top, the time left and the score to reach under it (C++ 
 
 **Gun Game step in the score table (22 Dec 2026):** the Tab table has a "PALIER" column in Gun Game, filled from the standings the server already sends, and sorts by it first.
 
+**Menus with a gamepad (`RixePadMenu`, C++, 24 Dec 2026):** `FRixePadMenu` is a Slate input preprocessor. Start opens and closes the menu, B closes the open panel or the menu, the D-pad, the left stick or A puts the focus on the panel in front and keeps it there; a frame shows the button that has the focus. In the lobby, explicit navigation links lead to the column with ready, start and leave, because Slate only finds a neighbour that overlaps on the other axis. The View button shows the scoreboard. HUD layers, from the back: hit frame, radar (2), death summary, sound indicator and clock (3), scoreboard (4). Checked with simulated input only.
+
 ## Customisable crosshair (C++, spec section 21)
 
 `URixeCrosshairSubsystem` (LocalPlayer subsystem, `Source/fps/.../RixeCrosshair.*`) adds a full-screen, hit-test-invisible `URixeCrosshairWidget` (Z order -10, under the HUD, menus and scope) whenever the local player controller changes, so it also returns after a `servertravel`. It paints a **cross** or **round** shape with size, thickness, gap, arm length, circle diameter, colour, opacity, centre dot, black outline and contrast halo. **Dynamic** mode opens it with the local pawn's own speed and while falling; it fades out while aiming down sights (reads `BP_ShooterCharacter.RixeAdsAlpha`). Purely visual: it reads nothing about other players.
