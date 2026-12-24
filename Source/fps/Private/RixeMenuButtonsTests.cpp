@@ -7,6 +7,7 @@
 #include <limits>
 
 #include "RixeFieldOfView.h"
+#include "RixeGraphicsPanel.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeMenuButtons.h"
 #include "RixeLobby.h"
@@ -16,6 +17,7 @@
 #include "RixePadMenu.h"
 #include "RixePresentation.h"
 #include "InputCoreTypes.h"
+#include "Types/NavigationMetaData.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/SBoxPanel.h"
 #include "Components/TextBlock.h"
@@ -93,6 +95,19 @@ bool FRixePadMenuTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the first usable button"), FRixePadMenu::FirstButton(Screen) == Wanted);
 	Screen->SetVisibility(EVisibility::Hidden);
 	TestFalse(TEXT("nothing on a hidden screen"), FRixePadMenu::FirstButton(Screen).IsValid());
+
+	// A panel opened over the menu: found from one of its buttons, and the D-pad cannot leave it in any direction.
+	const TSharedRef<SRixeGraphicsPanel> Panel = SNew(SRixeGraphicsPanel);
+	const TSharedPtr<SWidget> First = FRixePadMenu::FirstButton(Panel);
+	TestTrue(TEXT("a panel starts from one of its buttons"), First.IsValid());
+	TestTrue(TEXT("the panel of its button"), FRixePadMenu::PanelOf(First) == Panel);
+	TestTrue(TEXT("the panel itself"), FRixePadMenu::PanelOf(Panel) == Panel);
+	TestFalse(TEXT("a button of the menu is in no panel"), FRixePadMenu::PanelOf(Wanted).IsValid());
+	FRixePadMenu::KeepFocusIn(*Panel);
+	for (const EUINavigation Way : { EUINavigation::Left, EUINavigation::Right, EUINavigation::Up, EUINavigation::Down })
+	{
+		TestTrue(TEXT("the focus stays in the panel"), Panel->OnNavigation(FGeometry(), Way).GetBoundaryRule() == EUINavigationRule::Stop);
+	}
 
 	// The names the gamepad starts from are those of the real menu.
 	UClass* MenuClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeMenu.WBP_RixeMenu_C"));

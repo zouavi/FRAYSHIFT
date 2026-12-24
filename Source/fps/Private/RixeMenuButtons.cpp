@@ -269,6 +269,7 @@ void URixeMenuButtonsSubsystem::Deinitialize()
 	FTSTicker::GetCoreTicker().RemoveTicker(ModelTicker);
 	if (PadMenu && FSlateApplication::IsInitialized())
 	{
+		PadMenu->RemoveFrame();
 		FSlateApplication::Get().UnregisterInputPreProcessor(PadMenu);
 	}
 	PadMenu.Reset();

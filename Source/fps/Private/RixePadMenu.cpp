@@ -1,5 +1,6 @@
 #include "RixePadMenu.h"
 #include "RixeMenuButtons.h"
+#include "RixePresentation.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -7,8 +8,49 @@
 #include "Input/Events.h"
 #include "InputCoreTypes.h"
 #include "Layout/Children.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+#include "Types/NavigationMetaData.h"
+#include "Widgets/SLeafWidget.h"
 #include "Widgets/SViewport.h"
 #include "Widgets/SWindow.h"
+
+/** The frame around the widget in use: the thin blue line of Slate cannot be seen on our buttons. */
+class SRixePadFrame : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SRixePadFrame) {}
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs)
+	{
+		SetVisibility(EVisibility::HitTestInvisible);
+		ForceVolatile(true);
+	}
+
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
+		FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override
+	{
+		if (const TSharedPtr<SWidget> Widget = Target.Pin())
+		{
+			const FGeometry& Around = Widget->GetPaintSpaceGeometry();
+			constexpr float Out = 4.f;
+			const FVector2f Min = FVector2f(AllottedGeometry.AbsoluteToLocal(Around.GetAbsolutePositionAtCoordinates(FVector2f(0.f, 0.f)))) - Out;
+			const FVector2f Max = FVector2f(AllottedGeometry.AbsoluteToLocal(Around.GetAbsolutePositionAtCoordinates(FVector2f(1.f, 1.f)))) + Out;
+			const TArray<FVector2f> Points = { Min, FVector2f(Max.X, Min.Y), Max, FVector2f(Min.X, Max.Y), Min };
+			// Dark under white: seen on the dark panels, on the bright buttons and over the scenery.
+			FSlateDrawElement::MakeLines(OutDrawElements, LayerId, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None,
+				RixePresentation::Ink, true, 6.f);
+			FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), Points, ESlateDrawEffect::None,
+				FLinearColor::White, true, 3.f);
+		}
+		return LayerId + 1;
+	}
+
+	TWeakPtr<SWidget> Target;
+};
 
 bool FRixePadMenu::MovesFocus(const FKey& Key)
 {
@@ -37,6 +79,71 @@ TSharedPtr<SWidget> FRixePadMenu::FirstButton(const TSharedRef<SWidget>& Root)
 		}
 	}
 	return nullptr;
+}
+
+TSharedPtr<SWidget> FRixePadMenu::PanelOf(TSharedPtr<SWidget> Widget)
+{
+	while (Widget && !(Widget->SupportsKeyboardFocus() && Widget->GetType().ToString().StartsWith(TEXT("SRixe"))))
+	{
+		Widget = Widget->GetParentWidget();
+	}
+	return Widget;
+}
+
+void FRixePadMenu::KeepFocusIn(SWidget& Panel)
+{
+	if (!Panel.GetMetaData<FNavigationMetaData>())
+	{
+		const TSharedRef<FNavigationMetaData> Inside = MakeShared<FNavigationMetaData>();
+		for (const EUINavigation Way : { EUINavigation::Left, EUINavigation::Right, EUINavigation::Up, EUINavigation::Down })
+		{
+			Inside->SetNavigationStop(Way);
+		}
+		Panel.AddMetadata(Inside);
+	}
+}
+
+bool FRixePadMenu::EnterPanel(FSlateApplication& SlateApp)
+{
+	const TSharedPtr<SWidget> Focus = SlateApp.GetUserFocusedWidget(0);
+	const TSharedPtr<SWidget> Panel = PanelOf(Focus);
+	if (!Panel)
+	{
+		return false;
+	}
+	KeepFocusIn(*Panel);
+	const TSharedPtr<SWidget> First = Focus == Panel ? FirstButton(Panel.ToSharedRef()) : nullptr;
+	return First && SlateApp.SetUserFocus(0, First, EFocusCause::Navigation);
+}
+
+void FRixePadMenu::ShowFrame(const FSlateApplication& SlateApp)
+{
+	const TSharedPtr<SWidget> Focus = SlateApp.GetUserFocusedWidget(0);
+	const bool bShown = bPad && !IsFocusFree(SlateApp) && Focus != PanelOf(Focus) && Focus->GetType() != TEXT("SObjectWidget");
+	if (Frame)
+	{
+		Frame->Target = bShown ? Focus : nullptr;
+	}
+	if (!bShown || (Frame && Frame->IsParentValid()))
+	{
+		return;
+	}
+	// A new map empties the screen: the frame then comes back with the next menu, above every panel.
+	RemoveFrame();
+	SAssignNew(Frame, SRixePadFrame);
+	Frame->Target = Focus;
+	Menu->GetGameInstance()->GetGameViewportClient()->AddViewportWidgetContent(Frame.ToSharedRef(), 1000);
+}
+
+void FRixePadMenu::RemoveFrame()
+{
+	const UGameInstance* Game = Menu.IsValid() ? Menu->GetGameInstance() : nullptr;
+	UGameViewportClient* Viewport = Game ? Game->GetGameViewportClient() : nullptr;
+	if (Frame && Viewport)
+	{
+		Viewport->RemoveViewportWidgetContent(Frame.ToSharedRef());
+	}
+	Frame.Reset();
 }
 
 bool FRixePadMenu::IsOtherWindow(const FSlateApplication& SlateApp) const
@@ -98,6 +205,11 @@ void FRixePadMenu::Tick(const float DeltaTime, FSlateApplication& SlateApp, TSha
 	{
 		return;
 	}
+	if (bPad)
+	{
+		EnterPanel(SlateApp);
+	}
+	ShowFrame(SlateApp);
 	if (!Menu->GetPadRoot())
 	{
 		LastFocus.Reset();	// the next menu starts from its first button, not from "Quit"
@@ -144,7 +256,7 @@ bool FRixePadMenu::HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEve
 		}
 		return true;	// never crouches behind the menu
 	}
-	return MovesFocus(Key) && TakeFocus(SlateApp);
+	return MovesFocus(Key) && (EnterPanel(SlateApp) || TakeFocus(SlateApp));
 }
 
 bool FRixePadMenu::HandleAnalogInputEvent(FSlateApplication& SlateApp, const FAnalogInputEvent& InAnalogInputEvent)

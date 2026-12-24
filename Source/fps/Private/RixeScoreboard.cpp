@@ -737,10 +737,11 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 			EAlign::Centre, Dim);
 	}
 	float NoteY = Top + PanelH + LegendH + FRixeDistinctionRule::Padding;
-	if (bMatchOver && !Notes.IsEmpty())
+	if (FooterH > 0.f)
 	{
-		Box(OutDrawElements, L, AllottedGeometry, Left0, Top + PanelH + LegendH, NumPanels * PanelW + (NumPanels - 1) * Gap,
-			FooterH - LegendH, RixePresentation::Ink);
+		// The rules are wider than the single panel of a free-for-all.
+		const float NotesW = FMath::Min(FMath::Max(NumPanels * PanelW + (NumPanels - 1) * Gap, 720.f), Screen.X);
+		Box(OutDrawElements, L, AllottedGeometry, (Screen.X - NotesW) * 0.5f, Top + PanelH, NotesW, FooterH, RixePresentation::Ink);
 	}
 	for (int32 I = 0; I < Notes.Num(); ++I)
 	{
