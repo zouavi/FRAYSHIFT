@@ -53,8 +53,11 @@ public:
 	static constexpr int32 FreeForAllWin = 4;
 
 	/** True on a Gun Game server (?GunGame): free-for-all, no team score limit (spec 52). */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
+	UPROPERTY(ReplicatedUsing=OnRep_HudRules, BlueprintReadOnly, Category = "RIXE|Gun Game")
 	bool bGunGame = false;
+
+	/** Server: this match is a Gun Game. The HUD of the host follows at once, the others with the replication. */
+	void SetGunGame();
 
 	/** Gun Game standings, best first; the server updates them after every counted death and when players come or go. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RIXE|Gun Game")
@@ -79,10 +82,11 @@ public:
 	bool EndMatch(int32 Result);
 
 	/** The server decides the destination. Clients may receive it before or after HUD creation. */
-	UPROPERTY(ReplicatedUsing=OnRep_ReturnToLobby)
+	UPROPERTY(ReplicatedUsing=OnRep_HudRules)
 	bool bReturnToLobby = false;
 
-	void ApplyEndBanner(UUserWidget& Hud) const;
+	/** What the match changes in WBP_RixeHUD: the end banner of a lobby match, and no team scores or team name in a Gun Game. */
+	void ApplyToHud(UUserWidget& Hud) const;
 
 	/** Chat note on every PC: Player dropped out and has Seconds to come back, or is back (0). See URixeRejoinSubsystem. */
 	UFUNCTION(NetMulticast, Reliable)
@@ -94,7 +98,7 @@ public:
 
 private:
 	UFUNCTION()
-	void OnRep_ReturnToLobby();
+	void OnRep_HudRules();
 
 	void ServerTick();
 	bool ApplyRules();

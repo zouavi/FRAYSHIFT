@@ -131,9 +131,23 @@ static bool IsLobbyMatch(const UWorld* World)
 	return World->GetNetMode() == NM_ListenServer && World->URL.HasOption(TEXT("RixeLobbyMatch"));
 }
 
-void ARixeGameState::ApplyEndBanner(UUserWidget& Hud) const
+void ARixeGameState::ApplyToHud(UUserWidget& Hud) const
 {
-	if (bReturnToLobby && Hud.WidgetTree)
+	if (!Hud.WidgetTree)
+	{
+		return;
+	}
+	if (bGunGame)	// everyone for themselves: the teams only exist inside the game
+	{
+		for (const TCHAR* Name : { TEXT("ScoreBox"), TEXT("TxtTeam") })
+		{
+			if (UWidget* Widget = Hud.WidgetTree->FindWidget(Name))
+			{
+				Widget->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}
+	}
+	if (bReturnToLobby)
 	{
 		if (auto* Subtitle = Cast<UTextBlock>(Hud.WidgetTree->FindWidget(TEXT("TxtBannerSub"))))
 		{
@@ -142,7 +156,14 @@ void ARixeGameState::ApplyEndBanner(UUserWidget& Hud) const
 	}
 }
 
-void ARixeGameState::OnRep_ReturnToLobby()
+void ARixeGameState::SetGunGame()
+{
+	bGunGame = true;
+	ForceNetUpdate();
+	OnRep_HudRules();
+}
+
+void ARixeGameState::OnRep_HudRules()
 {
 	TArray<UUserWidget*> Widgets;
 	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, Widgets, UUserWidget::StaticClass(), true);
@@ -150,7 +171,7 @@ void ARixeGameState::OnRep_ReturnToLobby()
 	{
 		if (Widget->GetClass()->GetName() == TEXT("WBP_RixeHUD_C"))
 		{
-			ApplyEndBanner(*Widget);
+			ApplyToHud(*Widget);
 		}
 	}
 }
@@ -161,7 +182,7 @@ void ARixeGameState::BeginPlay()
 	if (HasAuthority())
 	{
 		bReturnToLobby = IsLobbyMatch(GetWorld());
-		if (bReturnToLobby) OnRep_ReturnToLobby();
+		if (bReturnToLobby) OnRep_HudRules();
 
 		// First tick after 1 s: the map's rules actor has begun play and -ExecCmds test overrides have run.
 		GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::ServerTick, 0.25f, true, 1.f);
@@ -543,8 +564,8 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		return LayerId + 2;
 	}
 	const int32 Left = GS->GetRemainingSeconds();
-	// Under the HUD's score box and team label (WBP_RixeHUD, top centre, same DPI-scaled units).
-	float Top = RixePresentation::ClockTop;
+	// Under the HUD's score box and team label (WBP_RixeHUD, top centre, same DPI-scaled units), or in their place.
+	float Top = GS->bGunGame ? RixePresentation::GunGameClockTop : RixePresentation::ClockTop;
 	if (Left >= 0 || GS->MatchScoreLimit > 0)
 	{
 		static const FSlateColorBrush White(FLinearColor::White);

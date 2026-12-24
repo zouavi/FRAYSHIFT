@@ -11,6 +11,7 @@
 #include "RixeGraphicsPresets.h"
 #include "RixeMenuButtons.h"
 #include "RixeLobby.h"
+#include "RixeMatchClock.h"
 #include "RixeGameSession.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
@@ -123,6 +124,32 @@ bool FRixePadMenuTest::RunTest(const FString& Parameters)
 	}
 	// The clock stays below the team of the player, in letters of 15 (about 24 high).
 	TestTrue(TEXT("team and clock apart"), RixePresentation::ClockTop - RixePresentation::TeamLabelTop >= 24.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameHudTest, "RIXE.GunGameHud",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeGunGameHudTest::RunTest(const FString& Parameters)
+{
+	UClass* HudClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Rixe/UI/WBP_RixeHUD.WBP_RixeHUD_C"));
+	UUserWidget* Hud = HudClass ? CreateWidget<UUserWidget>(NewObject<UGameInstance>(GEngine), HudClass) : nullptr;
+	if (!TestNotNull(TEXT("the HUD is created"), Hud))
+	{
+		return false;
+	}
+	ARixeGameState* State = NewObject<ARixeGameState>();
+	for (const bool bGunGame : { false, true })
+	{
+		State->bGunGame = bGunGame;
+		State->ApplyToHud(*Hud);
+		for (const TCHAR* Name : { TEXT("ScoreBox"), TEXT("TxtTeam") })
+		{
+			const UWidget* Widget = Hud->WidgetTree->FindWidget(Name);
+			TestTrue(*FString::Printf(TEXT("%s is %s"), Name, bGunGame ? TEXT("hidden in a Gun Game") : TEXT("shown in a team match")),
+				Widget && (Widget->GetVisibility() == ESlateVisibility::Collapsed) == bGunGame);
+		}
+	}
 	return true;
 }
 

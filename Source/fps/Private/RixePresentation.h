@@ -16,6 +16,8 @@ namespace RixePresentation
 	/** Top middle of the HUD, from top to bottom: the score box (it ends at 76), the team of the player, the clock. */
 	inline constexpr float TeamLabelTop = 79.f;
 	inline constexpr float ClockTop = 106.f;
+	/** A Gun Game shows neither the score box nor the team: the clock takes their place. */
+	inline constexpr float GunGameClockTop = 16.f;
 
 	const FButtonStyle& Button();
 	const FSlateBrush* Panel();

@@ -181,7 +181,7 @@ void URixeGunGameDirector::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	if (ARixeGameState* RGS = InWorld.GetGameState<ARixeGameState>())
 	{
-		RGS->bGunGame = true;	// before the match rules are applied: no team score limit in free-for-all
+		RGS->SetGunGame();	// before the match rules are applied: no team score limit in free-for-all
 	}
 	if (URixeScoreTracker* Tracker = InWorld.GetSubsystem<URixeScoreTracker>())
 	{
@@ -245,8 +245,7 @@ void URixeGunGameDirector::SyncPlayers()
 	ARixeGameState* RGS = Cast<ARixeGameState>(GS);
 	if (RGS && !RGS->bGunGame)
 	{
-		RGS->bGunGame = true;
-		RGS->ForceNetUpdate();
+		RGS->SetGunGame();
 	}
 	if (bChanged)
 	{
