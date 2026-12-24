@@ -248,7 +248,9 @@ FRixeGraphicsValues FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset Preset)
 	// their floors (1) so enemy silhouettes and gameplay effects are unchanged in meaning.
 	case ERixeGraphicsPreset::UltraPerformance: return MakeGfx(1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 75.f);
 	case ERixeGraphicsPreset::Performance:      return MakeGfx(1, 1, 1, 0, 1, 1, 2, 1, 1, 1, 1, 75.f);
-	case ERixeGraphicsPreset::High:             return MakeGfx(3, 3, 3, 2, 2, 3, 3, 3, 3, 3, 3, 100.f);
+	// Anti-aliasing 2, not 3: the same still picture on both maps for 2 ms less GPU time on a GTX 1070 (issue 251).
+	// Shadows stay at 3: level 2 draws saw-tooth edges.
+	case ERixeGraphicsPreset::High:             return MakeGfx(3, 2, 3, 2, 2, 3, 3, 3, 3, 3, 3, 100.f);
 	case ERixeGraphicsPreset::VeryHigh:         return MakeGfx(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 100.f);
 	// Ultra is the best the game can render, not tuned to one PC: every group at Cinematic, native resolution and
 	// Lumen with hardware ray tracing; Resolve replaces only what this PC cannot run, and says so.

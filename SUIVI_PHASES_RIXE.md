@@ -4664,3 +4664,73 @@ Verification of `fc7385f` (`verify.ps1`): editor and game builds succeeded, 113 
 
 **Limits and not verified:** issue 296 stays open. One PC and loopback only; two PCs, a real Internet connection and a
 Shipping package were **not run**. `conditions` passing 3 times does not alone prove the correction, the forced race does.
+
+---
+
+## 236. Phase 5 — Frame cost of both maps at every quality level (issue 251, 24 December 2026)
+
+**Goal:** measure Arena and Depot with bots at the six quality levels, find where the time goes, and keep only the
+corrections whose gain is larger than the noise. No gameplay change; Ultra stays at the highest level everywhere.
+
+**Method:** packaged Development build, 1920x1080, listen host with 20 pawns (10 v 10), 60 s per run, 2 runs per case.
+GTX 1070, i5-4670K, 16 GB, Windows 10. A correction is judged on **one package**, switched on and off several times inside
+the same match, because two matches differ by more than the gains looked for. Mean difference ± standard error.
+
+**Corrections**
+
+| Change | Arena | Depot |
+|---|---|---|
+| Shown weapon meshes that have no animation tick every 0.2 s instead of every frame (`rixe.perf.WeaponMeshInterval`, 0 = as before), Balanced | frame -0.22 ± 0.04 ms, game thread -0.20 ± 0.04, GPU -0.19 ± 0.06 | game thread -0.24 ± 0.03, GPU -0.24 ± 0.04, frame -0.09 ± 0.08 (within noise), render thread **+0.54 ± 0.28** |
+| High preset: anti-aliasing group 3 to 2 | frame -2.01 ± 0.19 ms, GPU -2.00 ± 0.17 | frame -1.70 ± 0.07 ms, GPU -1.69 ± 0.07 |
+
+High changes the picture settings, so before/after pictures of both maps were compared from a fixed view, also magnified:
+no visible difference. Lower shadows (3 to 2) also saved 0.55 to 0.84 ms but drew saw-tooth shadow edges: **rejected**. The
+other five presets are unchanged.
+
+**Result, mean of 2 runs, before / after** (before: package of `32dc9dc`, same game content as `main` `0641072`; after:
+package of `711f19d`, High run with anti-aliasing group 2). The two columns are different matches: they show the state against
+the budget, the table above shows the gains.
+
+| Map, quality | FPS | 1% low | Frame p95 ms | Game thread avg ms | Game thread p95 ms | GPU avg ms |
+|---|---|---|---|---|---|---|
+| Arena, Ultra Performance | 87.5 / 93.1 | 50.5 / 59.2 | 14.3 / 13.1 | 11.3 / 10.7 | 14.2 / 13.2 | 6.4 / 6.1 |
+| Arena, Performance | 76.2 / 79.6 | 43.2 / 42.3 | 17.6 / 16.6 | 12.5 / 12.0 | 17.3 / 16.7 | 11.0 / 10.7 |
+| Arena, **Balanced** | 78.4 / 80.2 | 47.4 / 49.8 | 16.8 / 16.2 | 12.0 / 11.9 | 16.8 / 16.5 | 11.8 / 11.4 |
+| Arena, High | 36.6 / 39.6 | 34.5 / 36.9 | 28.1 / 26.2 | 11.1 / 11.0 | 13.5 / 13.2 | 26.5 / 24.5 |
+| Arena, Very High | 30.0 / 30.2 | 28.1 / 28.7 | 34.3 / 34.0 | 11.5 / 12.2 | 14.2 / 14.7 | 32.6 / 32.3 |
+| Arena, Ultra | 15.2 / 15.2 | 14.6 / 14.4 | 67.2 / 67.6 | 12.8 / 13.0 | 16.4 / 16.9 | 64.9 / 65.1 |
+| Depot, Ultra Performance | 95.5 / 98.3 | 55.5 / 61.4 | 12.7 / 12.1 | 10.4 / 10.2 | 12.7 / 12.3 | 3.5 / 3.3 |
+| Depot, Performance | 87.6 / 89.5 | 53.3 / 55.5 | 14.4 / 14.1 | 11.2 / 11.0 | 14.5 / 14.2 | 5.6 / 5.3 |
+| Depot, **Balanced** | 87.4 / 90.2 | 50.8 / 56.5 | 14.6 / 13.9 | 11.3 / 11.0 | 14.7 / 14.1 | 6.0 / 5.7 |
+| Depot, High | 54.5 / 62.1 | 46.2 / 45.4 | 19.6 / 17.5 | 10.6 / 10.9 | 13.1 / 13.6 | 17.7 / 15.4 |
+| Depot, Very High | 42.6 / 42.6 | 38.3 / 38.5 | 24.5 / 24.6 | 10.8 / 10.2 | 13.0 / 12.3 | 22.8 / 22.8 |
+| Depot, Ultra | 17.4 / 17.4 | 16.4 / 16.5 | 58.8 / 59.1 | 11.9 / 11.4 | 15.0 / 14.4 | 56.6 / 56.7 |
+
+**Against the budget** (`docs/PHASE2_BENCHMARK.md`, written for Balanced only: frame p95 16.7 ms, 1% low 45 FPS, game thread
+8 ms avg and 10 ms p95, GPU 14 ms avg, one frame over 50 ms per minute), both runs after the change:
+
+- **Reached on both maps:** frame p95, 1% low, GPU, long frames.
+- **Not reached on either map: game thread**, about 11.9 / 16.5 ms on Arena and 11.0 / 14.1 ms on Depot.
+- The other levels have no approved budget. On this GTX 1070, High, Very High and Ultra are limited by the GPU; Ultra gives
+  about 15 to 17 FPS.
+
+**Causes**
+
+- **Proven, game thread:** the bodies that follow each character's limbs for bullet hits. Without them (measurement only, it
+  breaks combat) the game thread falls by 3.83 ± 0.18 ms, to about 8.2 ms, but the frame by only 0.25 ± 0.07 ms, because the
+  render thread and the GPU then limit it. Reducing their cost touches combat: owner decision, see issue 251 and draft PR 333.
+- **Measured, GPU:** global light and its rays take 33 ms of the Arena frame at Ultra; anti-aliasing 6 ms at High and Ultra.
+- **Partly known:** Arena, Performance, run 1 after the change had 3 frames over 50 ms (106, 73 and 57 ms); run 2 had none. The
+  first shows its time in projectile movement, the second in the wait for physics. Six more
+  runs on the same package: no such frame in 3 runs with the change, one in 3 runs without it. Why is **not known**.
+- Thirteen other engine settings (physics, clouds, interface, animation) gave nothing beyond the noise or were worse: not kept.
+
+**Verification** of `ce0d920` (`verify.ps1`): editor and game builds succeeded, 113 of 113 RIXE automation tests passed,
+`CompileAllBlueprints` 0 error, 0 warning, 0 Blueprint that failed to load. Packaged suite on the package of
+`711f19d`, host and clients on one PC: 9 of 9 passed (`gungame`, `respawn`, `recap`, `sprint`, `motion`, `display`, `latejoin`,
+`views`, `restart`).
+
+**Limits and not verified:** issue 251 stays open. One PC. The High preset was measured by setting the same engine group on
+the package, not with a package that contains the new preset. Still pictures do not show stability in motion. One Arena
+Ultra run after the change was refused by the measuring tool (a frame over 50 ms at the edge of the window, usual at Ultra) and
+run again. No Shipping package, no other hardware.

@@ -10,7 +10,28 @@
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
+#include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
+#include "UObject/UObjectIterator.h"
+
+static TAutoConsoleVariable<float> CVarRixeWeaponMeshInterval(TEXT("rixe.perf.WeaponMeshInterval"), 0.2f,
+	TEXT("Seconds between two ticks of a shown weapon mesh that has no animation. 0: every frame. For measurements."),
+	FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
+	{
+		for (TObjectIterator<URixeFrameCostSubsystem> It; It; ++It)
+		{
+			if (UWorld* World = It->GetWorld())
+			{
+				for (TActorIterator<AActor> Actor(World); Actor; ++Actor)
+				{
+					if (URixeFrameCostSubsystem::IsWeaponClass(Actor->GetClass()))
+					{
+						URixeFrameCostSubsystem::TrimWeapon(*Actor);
+					}
+				}
+			}
+		}
+	}));
 
 bool URixeFrameCostSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
@@ -116,15 +137,19 @@ void URixeFrameCostSubsystem::LetShooterThrough(AActor* Bullet)
 	}
 }
 
-bool URixeFrameCostSubsystem::IsIdleMesh(const USkeletalMeshComponent* Mesh)
+bool URixeFrameCostSubsystem::IsStillMesh(const USkeletalMeshComponent* Mesh)
 {
 	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
 	return Asset
-		&& (!Mesh->GetVisibleFlag() || Mesh->bHiddenInGame)
 		&& !Mesh->HasValidAnimationInstance()
 		&& !Mesh->LeaderPoseComponent.IsValid()
 		&& !Asset->HasActiveClothingAssets()
 		&& !Mesh->IsAnySimulatingPhysics();
+}
+
+bool URixeFrameCostSubsystem::IsIdleMesh(const USkeletalMeshComponent* Mesh)
+{
+	return IsStillMesh(Mesh) && (!Mesh->GetVisibleFlag() || Mesh->bHiddenInGame);
 }
 
 void URixeFrameCostSubsystem::TrimWeapon(AActor* Weapon)
@@ -133,6 +158,7 @@ void URixeFrameCostSubsystem::TrimWeapon(AActor* Weapon)
 	{
 		return;
 	}
+	const float Interval = FMath::Max(0.f, CVarRixeWeaponMeshInterval.GetValueOnGameThread());
 	TInlineComponentArray<USkeletalMeshComponent*> Meshes(Weapon);
 	for (USkeletalMeshComponent* Mesh : Meshes)
 	{
@@ -141,6 +167,10 @@ void URixeFrameCostSubsystem::TrimWeapon(AActor* Weapon)
 			Mesh->SetComponentTickEnabled(false);
 			// Registering again (a level change, a new owner) would otherwise switch it back on.
 			Mesh->PrimaryComponentTick.bStartWithTickEnabled = false;
+		}
+		else if (IsStillMesh(Mesh))
+		{
+			Mesh->SetComponentTickIntervalAndCooldown(Interval);
 		}
 	}
 }
