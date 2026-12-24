@@ -53,7 +53,8 @@ LAUNCH
    The game needs the Microsoft Visual C++ runtime (x64). If it is missing,
    fps.exe offers to install it and Windows asks for permission. If that fails,
    install "Visual C++ Redistributable (x64)" from microsoft.com and try again.
-3. You start in the arena with bots. Press M for the menu.
+3. The game opens on its home page. "Jouer en local" starts the arena with bots.
+   During a game, press M for the menu.
 
 PLAY WITH FRIENDS (one player hosts)
 ------------------------------------
