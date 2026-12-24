@@ -315,6 +315,18 @@ bool FRixeAudioVolumesTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeAudioVoicesTest, "RIXE.Audio.OwnVoicesKeptFree",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRixeAudioVoicesTest::RunTest(const FString&)
+{
+	TestTrue(TEXT("a sound of the world below the limit"), URixeAudioSubsystem::HasFreeVoice(31, 32, true));
+	TestFalse(TEXT("a sound of the world at the limit"), URixeAudioSubsystem::HasFreeVoice(32, 32, true));
+	TestTrue(TEXT("the player's own damage when the others fill the limit"), URixeAudioSubsystem::HasFreeVoice(32, 32, false));
+	TestFalse(TEXT("own sounds are limited too"), URixeAudioSubsystem::HasFreeVoice(40, 32, false));
+	return true;
+}
+
 // The observer reads Blueprint variables by name: a rename would silence a sound without any compile error.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeAudioNamesTest, "RIXE.Audio.BlueprintNames",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -4871,3 +4871,38 @@ frame: walls, cover, floors, view cone, north, direction of each ally. Body colo
 cost measurement; the map reads the level around the player's height, so another floor appears only by the triangles of its players.
 **Changed:** `RixeTeamColours`, `RixeTeamColourPanel`, `RixeVitals` (new), `RixeRadar`, `RixePresentation`, their tests, `Tools/colours_test.py`,
 `spec/` sections 045 and 088, `UNREAL.md`.
+
+## 242. Phase 5 — Movement, keys, respawn, doors and sounds checked in a package (issue 258, 24 December 2026)
+
+**One defect confirmed and corrected: a sound of the player could be dropped when the sounds of the others filled the 32 voices.** Checks on the test
+package of code `d57a407` (same `Source/`, `Content/` and `Config/` as `main` `55f6015`; never
+published: it contains test commands), UE 5.8.4, one PC. Keys were pressed by the test commands, not by a hand. Already proven and not run
+again: sections 188, 201 (safer spawns), 193 (field of view), 206 to 209 (sprint choice, key conflicts, weapon movement, weapon in hand),
+223 (corrections on a slow network), 231 and 235.
+
+- **Movement (Arena, Depot):** walk 570 cm/s in 0.3 s, sprint 855, aim 399, crouched 300 (each 5 % under its set value, as already known). Ramp of
+  Depot climbed at a constant 570. Slide on the flat and on a slope, its early end and its cooldown; mantle of a 110 cm crate, walking and sprinting.
+- **Keys:** the default keys react, W/Z and A/Q included, and the wheel. Forward, interact, jump, sprint, aim and reload moved to T, F, G, H, J, K: after
+  a restart of the game the new keys work and the old ones do nothing (interact: the new key was saved, not pressed on a door).
+- **Pause menu:** Escape and M open and close it; the player does not walk while it is open.
+- **Respawn after a real death by bots:** 3.01 s, at another start, view exactly along the start, rifle in hand with a full magazine of 30
+  (16 shots had been fired before the death).
+- **Doors of Arena, no bots:** both leaves open away from the player from both sides, close with E, and open under an oblique aim (8 of 8).
+- **Sounds, host and client on loopback (about 50 ms):** slide, jump, landing, weapon change, shots and the end of a reload play as "own" for the one who acts
+  and "in the world" for the other 20 to 100 ms later; a door is heard by both; damage only by the victim; an empty magazine clicks. 
+  The end of a lost match starts its sound (`MatchLose`).
+- **Defect, voices:** in a match with bots, 2853 sounds started a voice and one did not: the player's own `DamageTaken`, in a burst of shots and footsteps
+  (limit of 32 voices, the same for all sounds). Rare: none lost in two matches of 10 v 10 (about 40 s each, Arena and Depot). **Correction (`ca1b090`,
+  `RixeAudio.cpp`):** the 32 voices limit the sounds of the world only, 8 more are kept for the player's own sounds, which also get a higher priority
+  in the engine's own limit. Test aid: `rixe.audio.WorldVoices` (32). **Evidence, package of `ca1b090`, Arena, 10 v 10, about 40 s:** with 1 world voice, 2228 sounds of
+  the world were refused and all 100 own sounds started (9 `DamageTaken`); with 32, nothing was refused (2496 and 101 started). Unit test
+  `RIXE.Audio.OwnVoicesKeptFree`; `verify.ps1`: both builds, 118/118 RIXE tests, CompileAllBlueprints 0 errors, 0 warnings. The priority was not measured apart.
+- **Volumes by kind of sound:** set with the keyboard in the menu; Explosions at 0 % silences explosions only, the other kinds still play.
+- **Position corrections, client on loopback, no loss:** six sprints with a slide 5 corrections, six without 5: slides add none. Largest 16 cm on the
+  client, 19 cm in the host's lines.
+
+**Limits:** loopback on one PC. Nobody listened to the sounds or held the mouse: issue 258 stays open for that. Not checked: typing in the chat (the test
+key does not reach text boxes), the sounds of a won and of a drawn match, the reload start of another player (heard only at its end). A door refuses to open only when the player
+stands on the exact middle of the closed leaves, within about 0.2 cm, which was reached only by a test teleport: left as it is.
+**Open question for the owner:** jump does nothing during a slide or while crouched (engine default); no approved text says otherwise.
+**Prone:** no approved document mentions it (spec 43.3 lists sprint, slide, jump and mantle): not added.

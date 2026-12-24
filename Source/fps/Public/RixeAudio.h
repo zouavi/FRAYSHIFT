@@ -60,6 +60,9 @@ public:
 	/** The shot sound of a weapon class (None without a weapon). */
 	static ERixeSound ShotFor(const UClass* WeaponClass);
 
+	/** The sounds of the others never take the last voices: the player always hears their own hits and damage. */
+	static bool HasFreeVoice(int32 Playing, int32 WorldVoices, bool bSpatial);
+
 	/** True for a projectile class that ends on a surface instead of exploding. */
 	static bool IsBulletClass(const UClass* Class);
 
