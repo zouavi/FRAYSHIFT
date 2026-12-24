@@ -42,6 +42,15 @@ public:
 	void OpenLobbyTab(FName Tab);
 	bool IsMenuVisible() const;
 
+	/** What Start and B do with a gamepad: the same Blueprint functions as Escape. False when it is not possible now. */
+	bool ShowPauseMenu(bool bShow);
+	/** True on the start page: there is no match behind the menu. */
+	bool IsHomePage() const;
+	/** The screen a gamepad moves in: the menu, or the lobby. Null during a match. */
+	TSharedPtr<class SWidget> GetPadRoot() const;
+	/** The button of the menu where a gamepad starts: Resume, or Play on the start page. */
+	TSharedPtr<class SWidget> GetPadStart() const;
+
 	/** Shows a line above the start page, which covers the chat box; empty: hides it. False when the menu is not that page. */
 	bool ShowHomeNotice(const FString& Text);
 
@@ -162,4 +171,5 @@ private:
 	TObjectPtr<class UStaticMesh> Chosen[3];
 	FTSTicker::FDelegateHandle ModelTicker;
 	FDelegateHandle WidgetAddedHandle;
+	TSharedPtr<class FRixePadMenu> PadMenu;
 };

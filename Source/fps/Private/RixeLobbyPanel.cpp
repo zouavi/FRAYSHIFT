@@ -14,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "Styling/CoreStyle.h"
+#include "Types/NavigationMetaData.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -66,12 +67,14 @@ namespace RixeLobby
 			Nav->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(15,0)[Label(TEXT("JOUER"), 14, Signal)];
 			auto AddTab = [&](const TCHAR* Title, FName Name)
 			{
-				Nav->AddSlot().AutoWidth().Padding(5,0)[Action(Title, [this, Name]()
+				const TSharedRef<SButton> Tab = Action(Title, [this, Name]()
 				{
 					if (Menu.IsValid()) Menu->OpenLobbyTab(Name);
-				})];
+				});
+				Nav->AddSlot().AutoWidth().Padding(5,0)[Tab];
+				return Tab;
 			};
-			AddTab(TEXT("CLASSES"), TEXT("TabArsenal"));
+			const TSharedRef<SButton> FirstTab = AddTab(TEXT("CLASSES"), TEXT("TabArsenal"));
 			AddTab(TEXT("PARAMÈTRES"), TEXT("TabSettings"));
 			AddTab(TEXT("PROFIL"), TEXT("TabProfile"));
 			AddTab(TEXT("STATISTIQUES"), TEXT("TabStats"));
@@ -181,6 +184,15 @@ namespace RixeLobby
 					]
 				]
 			];
+			// The D-pad goes straight down or across, and misses the column on the left. These ways lead to "ready".
+			// Two of them: the preview button is off when the picture does not move.
+			const TSharedRef<FNavigationMetaData> FromTab = MakeShared<FNavigationMetaData>();
+			FromTab->SetNavigationExplicit(EUINavigation::Down, Ready);
+			FirstTab->AddMetadata(FromTab);
+			const TSharedRef<FNavigationMetaData> FromPause = MakeShared<FNavigationMetaData>();
+			FromPause->SetNavigationExplicit(EUINavigation::Left, Ready);
+			FromPause->SetNavigationExplicit(EUINavigation::Down, Ready);
+			Pause->AddMetadata(FromPause);
 			Refresh();
 		}
 
@@ -401,6 +413,11 @@ void ARixeLobbyView::RefreshPanel()
 		PC->bShowMouseCursor = true;
 	}
 	StaticCastSharedPtr<RixeLobby::SPanelView>(Overlay)->Refresh();
+}
+
+TSharedPtr<SWidget> ARixeLobbyView::GetVisiblePanel() const
+{
+	return Overlay && Overlay->GetVisibility().IsVisible() ? Overlay : nullptr;
 }
 
 void ARixeLobbyView::OpenBugReport()

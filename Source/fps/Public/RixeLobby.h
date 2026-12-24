@@ -79,6 +79,8 @@ public:
 	bool GetBadgePoint(int32 Slot, FVector& Point) const;
 	/** "Signaler un bug" from the lobby (spec 69.1): players come back here after each match. */
 	void OpenBugReport();
+	/** The lobby screen while it is shown, for the focus of a gamepad. */
+	TSharedPtr<class SWidget> GetVisiblePanel() const;
 	RixeLobby::FMotion Motion;
 	bool bFixed = false;
 

@@ -14,6 +14,7 @@
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Styling/CoreStyle.h"
@@ -315,6 +316,11 @@ namespace RixePresentation
 				}
 				else if (!bMenu)
 				{
+					// The score box ends just above 76 and the clock starts at ClockTop: the label stays between them.
+					if (auto* Slot = Name == TEXT("TxtTeam") ? Cast<UCanvasPanelSlot>(Text->Slot) : nullptr)
+					{
+						Slot->SetPosition(FVector2D(Slot->GetPosition().X, TeamLabelTop));
+					}
 					Text->SetShadowOffset(FVector2D(0.f, 1.f));
 					Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 				}
