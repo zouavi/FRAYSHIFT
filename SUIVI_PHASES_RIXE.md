@@ -4613,3 +4613,54 @@ not touch the network, the travel or a Blueprint. The test was not made to accep
 - Two events of section 231 were not seen again in these runs, and their causes are still unknown: one game that wrote
   nothing for 3.2 s just after another one started, and one player without a character for a whole match.
 - **Not run**: a Shipping package (it has no test commands), two PCs, a real Internet connection.
+
+---
+
+## 235. Phase 5 — A player who joins just before a match restart (issue 296, 24 December 2026)
+
+**Goal:** the `conditions` failure of section 234, and the other rare events left open under issue 296.
+
+**Cause** (engine source and logs, then measured). The host accepts a login and restarts the match before the client has
+received the game state of that match. The client's controller therefore never began play. In the next match the host
+gives the player a new controller, and the client keeps the old one, without a player, for about a round trip. When the
+new game state arrives meanwhile, the engine begins play on both, and the old one's Blueprint builds a HUD for nobody:
+the six `Accessed None` lines.
+
+**Change** (`Source/fps/Private/RixeLocalPlayer.cpp`): when a client receives a new controller, it removes the replaced one
+if that one never began play. The host destroys it anyway. `rixe.net.DropUnplayedController 0` gives the engine's behaviour
+back, for comparisons on one package. No asset and no game rule changed.
+
+**New test** `Tools/packaged_join_restart_test.py` (suite entry `joinrestart`): the host restarts the match 0.1 to 0.9 s
+after a login (`rixe.test.restartonjoin`, test builds only) while one client joins ten times. It is inconclusive when the
+race did not happen. The first and the last join, without a restart, are the controls for the HUD.
+
+**Evidence** (development PC, Windows 10, UE 5.8.4, test package of `32dc9dc`, host and clients on one PC):
+
+| Check | Correction off | Correction on |
+|---|---|---|
+| Bad network, 3 series of 10 joins each | **Failed 3 of 3**: 24 races, script errors in 21 joins | **Passed 3 of 3**: 24 races, 0 error |
+| Good network, 1 series of 10 joins each | **Failed**: 2 races, errors in 2 joins | **Passed**: 2 races, 0 error |
+| `conditions` | failed 1 of 3 (section 234, older package) | 3 of 3 passed |
+
+In all 80 joins, both ways, the player ended with one controller, a character and the same HUD as the control joins. So the
+visible effect of this defect was the errors in the log; no broken HUD or missing character was measured.
+
+Verification of `fc7385f` (`verify.ps1`): editor and game builds succeeded, 113 of 113 RIXE automation tests passed,
+`CompileAllBlueprints` 0 error, 0 warning, 0 Blueprint that failed to load. Portable tests of the suite and of the new test: 11 of 11.
+
+**The other events of issue 296**
+
+- **Player without a character for a whole match** (once, `f82eee5`): **not reproduced** in 80 joins, 52 of them in the race
+  above. That race does not explain it. Cause unknown.
+- **Game frozen for 3.2 s after another one started** (once): **not reproduced** in 24 starts of another game beside 2,
+  then 3 running games, without rendering. Longest silence 0.32 s; it hit all the games at the same moment while they used
+  little processor time, which points to the PC rather than to one game. The cause of the 3.2 s is **not proven**.
+- **Client that closes by itself** (15 and 16 December): **not reproduced** in 6 runs (3 Arena, 3 Depot, 2 restarts each,
+  runner of PR 351 merged with `main`). Section 181 and the earlier 24 joins found none either. Cause **not proven**, nothing
+  corrected.
+- **Hitches:** the issue describes none that can be reproduced. Frame times belong to issue 251.
+- PR 351 was reviewed: it stops waiting when a game exits and records its first exit code. Its 5 portable tests pass and it
+  merges with `main` without a conflict. It changes a workflow, so the owner merges it.
+
+**Limits and not verified:** issue 296 stays open. One PC and loopback only; two PCs, a real Internet connection and a
+Shipping package were **not run**. `conditions` passing 3 times does not alone prove the correction, the forced race does.
