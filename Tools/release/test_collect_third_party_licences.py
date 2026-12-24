@@ -84,6 +84,25 @@ class CollectTest(unittest.TestCase):
                 self.write(name, data)
                 self.assertEqual(self.run_tool()[0], 1)
 
+    def test_developer_and_editor_modules_stop_a_shipping_program(self):
+        self.write("engine/Source/Developer/Tool/Tool.Build.cs", b"x")
+        self.write("engine/Source/Editor/Group/Panel/Panel.Build.cs", b"x")
+        lines = {"Tool": "../Intermediate/Build/Win64/x64/UnrealGame/Shipping/Tool/Module.Tool.cpp.obj",
+                 "Panel": "D:/UE_5.8/Engine/Intermediate/Build/Win64/x64/UnrealGame/Shipping/Panel/Panel.cpp.obj",
+                 "Sharing": "../Plugins/Developer/Pack/Intermediate/Build/Win64/x64/UnrealGame/Shipping/Sharing/a.obj",
+                 "Face": "../Plugins/Editor/Face/Intermediate/Build/Win64/x64/UnrealGame/Shipping/Face/a.obj"}
+        for module, line in lines.items():
+            with self.subTest(module=module):
+                self.write("game.rsp", (LINKER + f'"{line}"\n').encode())
+                code, errors = self.run_tool()
+                self.assertEqual(code, 1)
+                self.assertIn("Shipping program: " + module, errors)
+                self.assertFalse((self.root / "out").exists())
+        allowed = [line.replace("/Shipping/", "/Development/") for line in lines.values()]
+        allowed.append("D:/repo/Intermediate/Build/Win64/x64/fps/Shipping/Tool/a.obj")  # the game's own module
+        self.write("game.rsp", (LINKER + "".join(f'"{line}"\n' for line in allowed)).encode())
+        self.assertEqual(self.run_tool(), (0, ""))
+
     def test_wrong_linker_file_stops(self):
         self.write("game.rsp", b"")
         self.assertEqual(self.run_tool()[0], 1)

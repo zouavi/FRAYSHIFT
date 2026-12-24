@@ -4,6 +4,8 @@ Run: python Tools/release/collect_third_party_licences.py --engine D:/UE_5.8/Eng
          --package PACKAGE_FOLDER --linker-file fps-Win64-Shipping.exe.rsp --out PACKAGE_FOLDER/licences/third-party
 The linker file names every library linked in the game. A library, DLL, program or font that
 third_party_components.json does not know stops the script: look up its licence, then add it.
+A Shipping program that links a module of Unreal's Developer or Editor folders stops it too: the
+Unreal EULA forbids distributing them. Turn the plugin off for the game in fps.uproject.
 It copies notices; it does not decide whether a part may be distributed. Source embedded in
 Unreal's modules and the content of the paks are listed by hand ("embedded") and not detected.
 """
@@ -35,6 +37,22 @@ def linked_libraries(linker_text):
             path = "Source/" + path
         found.add(path)
     return found
+
+
+def developer_modules(linker_text, engine):
+    """Modules of Unreal's Developer and Editor folders linked in a Shipping program."""
+    folders = [engine / "Source" / name for name in ("Developer", "Editor")]
+    restricted = {p.name[:-len(".Build.cs")].lower() for f in folders for p in f.rglob("*.Build.cs")}
+    found = set()
+    for line in linker_text.splitlines():
+        match = re.search(r"([^\"]*)/Intermediate/Build/.*/Shipping/([^/\"]+)/[^/]+$", line.replace("\\", "/"))
+        if not match:
+            continue
+        owner, module = match.groups()
+        if re.search(r"(^|/)Plugins/(Developer|Editor)/", owner) or (
+                module.lower() in restricted and (owner == ".." or owner.endswith("/Engine"))):
+            found.add(module)
+    return sorted(found)
 
 
 def package_files(package):
@@ -104,10 +122,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         components = json.loads(COMPONENTS.read_text(encoding="utf-8"))["components"]
-        libraries = linked_libraries(read_text(args.linker_file))
+        linker_text = read_text(args.linker_file)
+        libraries = linked_libraries(linker_text)
         files = package_files(args.package)
         if not libraries or not files:
             raise ValueError("no linked library or no program found: wrong linker file or package folder")
+        developer = developer_modules(linker_text, args.engine)
+        if developer:
+            raise ValueError("Developer or Editor code of Unreal in a Shipping program: " + ", ".join(developer))
         present, unknown = select(components, libraries, files)
         if unknown:
             raise ValueError("no licence recorded for: " + ", ".join(unknown))

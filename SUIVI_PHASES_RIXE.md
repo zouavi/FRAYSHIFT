@@ -4463,3 +4463,45 @@ from their logs with the new limit; the first 6 were not.
   it was not seen again.
 - Crates are held in every map that has loose ones; only Arena was compared.
 - **Not run**: two PCs, a real Internet connection, a Shipping package, 20 players. No cost was measured.
+
+---
+
+## 232. Phase 6 — Developer and Editor plugins kept out of the game program (issue 257, 24 December 2026)
+
+**Goal:** settle the last licence point of section 230. The Unreal EULA forbids distributing Developer or Editor code,
+and the Shipping program linked six modules of `Plugins/Developer` and `Plugins/Editor`.
+
+**Changes.** `fps.uproject` keeps 13 plugins in the editor only: the ones that hold the six modules, and the ones that
+bring them back. `DefaultGame.ini` no longer cooks `/Interchange/Pipelines`, import presets of the editor: without this
+the cook stopped with 12 errors. `collect_third_party_licences.py` now stops a Shipping package that links a module of a
+Developer or Editor folder.
+
+**Evidence** (code `fe2c13c`, UE 5.8.4, one Windows 10 PC, not published):
+
+| Check | Result |
+|---|---|
+| Shipping package | **Passed**: cook 0 error and 0 warning; 750 MB instead of 780 MB for `a82fb4c` |
+| Linker file of the Shipping program | **No module** of a Developer or Editor folder; the six are gone |
+| Licence tool on that package, without `d3d12SDKLayers.dll` as `make_release.ps1` does | **Passed**: 53 components, 53 libraries, 17 files. Draco is the one that went away |
+| Shipping game started with a new profile | Main menu shown, still answering after 75 s, closed with code 0 |
+| `Tools/verify.ps1` | **Passed**: both builds, 112/112 `RIXE.*`, `CompileAllBlueprints` 0 error and 0 warning |
+| Packaged suite | 25 of 26 passed. `xp` failed 1 run of 3 |
+
+**The `xp` test.** It was run 8 more times on this build and 8 times on the build before the change (`5cc0baa`), in turn:
+5 failures with the change, 2 without. The XP and the exported files were right in the runs that failed on the export
+message. Two causes, both seen without the change too:
+
+- Export message not read (4 runs with, 1 without): the test reads it about 2 s after the click, and the host of the match
+  sometimes needs longer to write the files (up to 3.7 s with the change, 3.8 s without).
+- Too few eliminations by the second player (1 of the 3 suite runs, 1 run with, 1 without): their character does not walk,
+  and the match can end before they hit an enemy, or before one counts on the page.
+
+Sixteen runs are too few to exclude a small slowdown from the change. The test itself was not corrected here.
+
+**Limits and not verified**
+
+- The final package must be checked again with the same tool.
+- In Shipping, only the main menu was looked at; matches were played on the Development test package.
+- A Development program still links 19 Developer and Editor modules of the engine and four debugging plugins. The public
+  pre-releases v0.1.0-test.1 to test.9 are Development builds; their own linker files were not read. **Owner decision.**
+- **Not run**: two PCs, a real Internet connection.
