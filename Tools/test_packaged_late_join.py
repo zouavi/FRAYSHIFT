@@ -30,7 +30,7 @@ class LateJoinTests(unittest.TestCase):
                         self.assertEqual(runner.main(), 2)
                         launch.assert_not_called()
 
-    def scenario(self, early=None, timeout=False, wrong_map=False):
+    def scenario(self, early=None, timeout=False, wrong_map=False, cut=None):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             exe = root / "fps/Binaries/Win64/fps.exe"
@@ -70,8 +70,10 @@ class LateJoinTests(unittest.TestCase):
                 if role == "clientB":
                     def travel(seconds):
                         if seconds == 90:
-                            after = report.replace(name, "Wrong") if wrong_map else report
+                            after = report.replace(name, "Wrong") if wrong_map else "" if cut else report
                             log.write_text(log.read_text() + late.FINISHED + after)
+                        elif cut and seconds == 2 and (late.FINISHED in log.read_text()):
+                            cut(log, late.FINISHED, report)
                     sleep.side_effect = travel
                 return proc
 
@@ -79,6 +81,7 @@ class LateJoinTests(unittest.TestCase):
             with patch.object(sys, "argv", ["test", "--build", tmp, "--map", "depot"]), \
                     patch.object(late.subprocess, "run", return_value=Mock(returncode=0, stdout=b"INFO\xff")), \
                     patch.object(late.subprocess, "Popen", side_effect=launch), \
+                    patch.object(late, "SETTLE", 0.2), \
                     patch.object(late.time, "sleep") as sleep, redirect_stdout(output):
                 result = late.main()
             self.assertEqual(len(profiles), len(roles))
@@ -102,6 +105,25 @@ class LateJoinTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertEqual(roles, ["host", "clientA"])
         self.assertIn("forced stop failed", output)
+
+    def test_restart_just_before_the_end_is_waited_for(self):
+        def report_comes(log, finished, report):
+            if not log.read_text().endswith(finished + report):
+                log.write_text(log.read_text() + report)
+        result, _, output = self.scenario(cut=report_comes)
+        self.assertEqual(result, 0, output)
+
+    def test_restart_while_stopping_does_not_count(self):
+        def report_then_restart(log, finished, report):
+            # First poll: the report comes. Later (games being stopped): one more restart, without a report.
+            log.write_text(log.read_text() + (finished if log.read_text().endswith(report) else report))
+        result, _, output = self.scenario(cut=report_then_restart)
+        self.assertEqual(result, 0, output)
+
+    def test_round_that_never_reports_still_fails(self):
+        result, _, output = self.scenario(cut=lambda *_: None)
+        self.assertEqual(result, 1)
+        self.assertIn("client missing playable depot", output)
 
     def test_wrong_map_after_restart(self):
         result, _, output = self.scenario(wrong_map=True)

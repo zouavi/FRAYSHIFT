@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerState.h"
 #include "RixeDeathRecap.h"
+#include "RixePing.h"
 #include "RixePlayerState.generated.h"
 
 /**
@@ -54,6 +55,14 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientRixeDeathRecap(const FRixeDeathRecap& Recap);
 
+	/** A contextual ping: the kind only. The server finds the place itself, and limits how many are sent (RixePings). */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void ServerRixePing(ERixePing Kind);
+
+	/** To this player: a ping of their own team. */
+	UFUNCTION(Client, Reliable)
+	void ClientRixePing(const FRixePing& Ping);
+
 	/** This machine's own player: the recap to show now, or null once respawned, closed or out of time. */
 	const FRixeDeathRecap* GetDeathRecap() const;
 	void CloseDeathRecap() { DeathRecap.Hits.Reset(); }
@@ -83,6 +92,8 @@ private:
 	int32 RefusedRenames = 0;
 	/** Server: at most one /kick request a second from this player. */
 	double LastModeratorKickTime = -1.0;
+	/** Server: the pings of this player. */
+	FRixePingRate PingRate;
 
 	/** Owning player's machine. */
 	FRixeDeathRecap DeathRecap;

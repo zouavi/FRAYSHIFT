@@ -3,9 +3,11 @@
 #include "RixeGunGameDirector.h"
 #include "RixeMatchClock.h"
 #include "RixeModeration.h"
+#include "RixeRadar.h"
 #include "RixeRejoin.h"
 #include "Net/UnrealNetwork.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
@@ -45,6 +47,33 @@ void ARixePlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ARixePlayerState, RixeTeamKills);
 	DOREPLIFETIME(ARixePlayerState, RixeTeam);
 	DOREPLIFETIME_CONDITION(ARixePlayerState, bRixeModerator, COND_OwnerOnly);
+}
+
+bool ARixePlayerState::ServerRixePing_Validate(ERixePing Kind)
+{
+	return Kind < ERixePing::Count;
+}
+
+void ARixePlayerState::ServerRixePing_Implementation(ERixePing Kind)
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* PC = Cast<APlayerController>(GetOwner());
+	FRixePing Ping;
+	// The limit comes first, so that refused requests cost nothing either.
+	if (World && PC && PingRate.Allow(World->GetRealTimeSeconds()) && RixePings::Make(*PC, Kind, Ping))
+	{
+		RixePings::Send(*PC, Ping);
+	}
+}
+
+void ARixePlayerState::ClientRixePing_Implementation(const FRixePing& Ping)
+{
+	const APlayerController* PC = GetPlayerController();
+	const ULocalPlayer* Player = PC ? PC->GetLocalPlayer() : nullptr;
+	if (URixeRadarSubsystem* Radar = Player ? Player->GetSubsystem<URixeRadarSubsystem>() : nullptr)
+	{
+		Radar->ReceivePing(Ping);
+	}
 }
 
 bool ARixePlayerState::ServerRixeModeratorKick_Validate(const FString& TargetName)

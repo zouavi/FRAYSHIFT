@@ -1,0 +1,115 @@
+// Radar and team pings: the rules that need no match (sections 26, 45 and 46.1).
+#include "Misc/AutomationTest.h"
+#include "RixeKeyBindings.h"
+#include "RixePing.h"
+#include "RixeRadar.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixePingRulesTest, "RIXE.Ping.Rules", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FRixePingRulesTest::RunTest(const FString&)
+{
+	FRixePingRate Rate;
+	TestTrue(TEXT("the first ping goes"), Rate.Allow(100.0));
+	TestFalse(TEXT("not a second one at once"), Rate.Allow(100.2));
+	TestTrue(TEXT("after the gap"), Rate.Allow(100.6));
+	TestTrue(TEXT("third"), Rate.Allow(101.2));
+	TestTrue(TEXT("fourth"), Rate.Allow(101.8));
+	TestFalse(TEXT("the fifth waits"), Rate.Allow(105.0));
+	TestTrue(TEXT("the window goes on"), Rate.Allow(110.1));
+	TestFalse(TEXT("one place only was free"), Rate.Allow(110.61 - 0.05));
+
+	TestTrue(TEXT("auto on an enemy in sight"), RixePings::Resolve(ERixePing::Auto, true) == ERixePing::Enemy);
+	TestTrue(TEXT("auto on the map"), RixePings::Resolve(ERixePing::Auto, false) == ERixePing::Here);
+	TestTrue(TEXT("an enemy nobody sees is a supposition"), RixePings::Resolve(ERixePing::Enemy, false) == ERixePing::Danger);
+	TestTrue(TEXT("a seen enemy is one"), RixePings::Resolve(ERixePing::Enemy, true) == ERixePing::Enemy);
+	TestTrue(TEXT("a possible danger never confirms an enemy"), RixePings::Resolve(ERixePing::Danger, true) == ERixePing::Danger);
+
+	const int32 Kinds = RixePings::Wheel().Num();
+	TestEqual(TEXT("every kind but auto is on the wheel"), Kinds, static_cast<int32>(ERixePing::Count) - 1);
+	TestEqual(TEXT("up"), RixePings::Sector(FVector2D(0, -5), Kinds, 2), 0);
+	TestEqual(TEXT("down"), RixePings::Sector(FVector2D(0, 5), Kinds, 2), 3);
+	TestEqual(TEXT("right and up"), RixePings::Sector(FVector2D(5, -3), Kinds, 2), 1);
+	TestEqual(TEXT("left and up"), RixePings::Sector(FVector2D(-5, -3), Kinds, 2), 5);
+	TestEqual(TEXT("the centre cancels"), RixePings::Sector(FVector2D(1, 1), Kinds, 2), -1);
+
+	TSet<FString> Labels;
+	for (const ERixePing Kind : RixePings::Wheel())
+	{
+		Labels.Add(RixePings::Label(Kind).ToString());
+		TestEqual(TEXT("clear at first"), RixePings::Opacity(Kind, 0.0), 1.f);
+		TestEqual(TEXT("gone at the end"), RixePings::Opacity(Kind, RixePings::Life(Kind)), 0.f);
+	}
+	TestEqual(TEXT("each kind has its own words"), Labels.Num(), Kinds);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeRadarPlacesTest, "RIXE.Radar.Places", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FRixeRadarPlacesTest::RunTest(const FString&)
+{
+	const auto Near = [this](const TCHAR* What, const FVector2D& Got, const FVector2D& Want)
+	{
+		TestTrue(FString::Printf(TEXT("%s: %s"), What, *Got.ToString()), Got.Equals(Want, 0.001));
+	};
+	Near(TEXT("ahead is up"), RixeRadar::ToRadar(FVector2D(1000, 0), 0, 2000), FVector2D(0, -0.5));
+	Near(TEXT("on the right"), RixeRadar::ToRadar(FVector2D(0, 1000), 0, 2000), FVector2D(0.5, 0));
+	Near(TEXT("ahead once turned"), RixeRadar::ToRadar(FVector2D(0, 1000), 90, 2000), FVector2D(0, -0.5));
+
+	FVector2D Point(3, 4);
+	TestTrue(TEXT("too far"), RixeRadar::ClampToEdge(Point, 1.0));
+	Near(TEXT("same direction"), Point, FVector2D(0.6, 0.8));
+	TestFalse(TEXT("inside"), RixeRadar::ClampToEdge(Point, 1.1));
+
+	const FVector2D Cot(1.0, 16.0 / 9.0);
+	const FVector2D Screen(1600, 900);
+	FVector2D Place;
+	double Angle = 0.0;
+	TestFalse(TEXT("ahead is in view"), RixeRadar::ToScreen(FVector(1000, 0, 0), Cot, Screen, 70, Place, Angle));
+	Near(TEXT("the middle"), Place, FVector2D(800, 450));
+	TestFalse(TEXT("a little right and up"), RixeRadar::ToScreen(FVector(1000, 500, 250), Cot, Screen, 70, Place, Angle));
+	Near(TEXT("its place"), Place, FVector2D(1200, 250));
+	TestTrue(TEXT("on the right, out of view"), RixeRadar::ToScreen(FVector(0, 1000, 0), Cot, Screen, 70, Place, Angle));
+	Near(TEXT("right edge"), Place, FVector2D(1530, 450));
+	TestTrue(TEXT("arrow to the right"), FMath::IsNearlyEqual(Angle, UE_DOUBLE_HALF_PI, 0.001));
+	TestTrue(TEXT("behind on the left"), RixeRadar::ToScreen(FVector(-1000, -500, 0), Cot, Screen, 70, Place, Angle));
+	TestTrue(TEXT("left edge"), Place.X < 71.0);
+	TestTrue(TEXT("exactly behind"), RixeRadar::ToScreen(FVector(-1000, 0, 0), Cot, Screen, 70, Place, Angle));
+	Near(TEXT("bottom edge"), Place, FVector2D(800, 830));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeRadarPrefsTest, "RIXE.Radar.Prefs", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FRixeRadarPrefsTest::RunTest(const FString&)
+{
+	URixeRadarPrefs* Prefs = NewObject<URixeRadarPrefs>();
+	Prefs->Size = NAN;
+	Prefs->Opacity = -3.f;
+	Prefs->MarkerSize = 90.f;
+	Prefs->PingKey = TEXT("Escape");
+	Prefs->Sanitize();
+	TestEqual(TEXT("no number: default"), Prefs->Size, 190.f);
+	TestEqual(TEXT("never invisible"), Prefs->Opacity, URixeRadarPrefs::MinOpacity);
+	TestEqual(TEXT("largest marker"), Prefs->MarkerSize, URixeRadarPrefs::MaxMarker);
+	TestTrue(TEXT("a key that is not offered"), Prefs->PingKey == EKeys::MiddleMouseButton.GetFName());
+	// An action of the player on the ping key is told in the keys tab, as with the other fixed keys.
+	RixeKeyBindings::FAction Jump;
+	Jump.Label = FText::FromString(TEXT("Jump"));
+	Jump.Keys = { RixeRadar::PingKey() };
+	const TArray<RixeKeyBindings::FConflict> Shared = RixeKeyBindings::FindConflicts({ Jump });
+	TestTrue(TEXT("the ping key is shown as used"), Shared.Num() == 1 && !Shared[0].FixedUse.IsEmpty());
+	TestFalse(TEXT("P stays free for the voice"), RixeRadar::PingKeys().Contains(EKeys::P));
+
+	// Two cells the radar can show together never share a place in the table, on both sides of zero.
+	TSet<int32> Places;
+	for (int32 X = -40; X < -40 + FRixeWallGrid::Side; ++X)
+	{
+		for (int32 Y = -10; Y < -10 + FRixeWallGrid::Side; ++Y)
+		{
+			Places.Add(FRixeWallGrid::Index(X, Y));
+		}
+	}
+	TestEqual(TEXT("one place for each cell"), Places.Num(), FRixeWallGrid::Side * FRixeWallGrid::Side);
+	return true;
+}
+
+#endif

@@ -4063,6 +4063,45 @@ Adding the installer changes what is distributed and its notices, so it was not 
   name, address or key.
 - Publication (notes, SHA-256, upload) needs the owner's explicit yes: **not done**.
 
+## 221. Phase 6 — The Shipping package holds the Visual C++ runtime installer (issue 257, 23 December 2026)
+
+Section 220 found that the package needs the Visual C++ runtime and does not hold its installer. The owner approved adding
+it on 23 December 2026. The package is private: nothing was uploaded or published.
+
+**Change**
+
+- `Tools/release/make_release.ps1 -Config Shipping` packages with Unreal's option `-prereqs` and stops if
+  `Engine/Extras/Redist/en-us/vc_redist.x64.exe` is not in the package. The Development command is unchanged.
+- `check_windows_zip.py --require-shipping-layout` refuses a package without that file, or with an empty one.
+- `PLAYER_NOTICE.txt` and `THIRD_PARTY_NOTICES.md` describe the runtime, its origin and Microsoft's terms.
+
+**Evidence** — game code `a82fb4c51a7eb0e2d17b428cbcfc17e33249148d` (no game file changed since `b42195e`), packaged with the
+script of this change, Unreal 5.8, Windows 10, one PC (4 cores), 23 December 2026
+
+| Check | Result |
+|---|---|
+| Win64 Shipping build and package | **Passed**: `BUILD SUCCESSFUL`, exit code 0 |
+| Private ZIP | 430,142,102 bytes, 32 files, SHA-256 `00eaff26db4d3bc4fe7bd29f5b07bac8756e209f4d645bda4ca5400598fb2d13` |
+| Compared with the ZIP of section 220 | The 30 earlier files have the same size and CRC-32; the only two new files are `vc_redist.x64.exe` and `vc_redist.arm64.exe` |
+| The two installers | Same SHA-256 as the files of the Unreal 5.8 installation, valid Microsoft signature, version 14.50.35719 |
+| `check_windows_zip.py --require-shipping-layout` | **Passed**; the ZIP of section 220 is refused, as intended |
+| `audit_pak_provenance.py` | 266 project packages, 0 blocked, 0 unlisted, 0 missing notice; exit code 2 (inconclusive), its normal answer for IoStore |
+| Private files, secrets, test cheats | **None found**: 1,737 pak entries, 2,524 IoStore entries, 32 ZIP files |
+| Start of the extracted ZIP, new profile, development PC | **Passed** twice: the game itself (75 s), then through the launcher `fps.exe` (50 s, the game wrote its new profile) |
+| Host and client match, restart | **Not run again**: passed in section 220 with the same game files |
+| Installer offered and run on a PC without the runtime | **Not run**: Windows Sandbox and Hyper-V are off on this PC |
+| Portable tests | **Passed**: `Tools` 162, `Tools/release` 28, `split_spec.py check` |
+
+**Limits and not verified**
+
+- That `fps.exe` offers the installer when the runtime is missing is read from the program, not seen.
+- Unreal adds the ARM64 installer beside the x64 one; it was kept. The ZIP is about 30 MB larger.
+- This ZIP takes its player notice and licences from `a82fb4c`, so it does not hold the new notices. A package meant for
+  publication must be built again after this change is merged.
+- Microsoft limits the distribution of these files to licensed Visual Studio users. The PC has Visual Studio
+  Community 2022; no qualified legal review was obtained.
+- The Development test packages already published do not hold the installer either; they were not changed.
+
 ## 222. Phase 2 — Where the game thread spends its time at 10 v 10 (issue 251, 23 December 2026)
 
 Section 219 met the targets with 5 v 5 on Arena, not with 10 v 10. This section measures what is left and which saving
@@ -4207,3 +4246,282 @@ The specification asks for the settings in the encrypted backup (spec sections 1
 - Whole packaged suite on the same test build: 25 of its 26 tests passed. The other one, `views` (the same match for the host and two players), is unstable: it failed, then was inconclusive, then passed; seven more runs failed three times and passed four times. On the package made before this change it fails too, two times out of three, for the same weapon reason: this branch did not bring it. The logs show two defects of the Arena map, to be corrected in their own change. (1) A player who walks on one of the five rifles left by the template gets it on the host, but every other machine, and his own screen, keep showing his previous weapon. (2) Thirteen crates are moved by physics on each machine separately: their place is not shared, and characters stand on them.
 
 **Not verified:** a second physical PC (issue 254 stays open for it: here the Windows account and the disk are the same); the picture and the sound (every start ran with `-nullrhi -nosound`: the graphics preset and the field of view are values read in the log, not seen on a screen); a click on the buttons of the "Mes données" page, the Windows file window, or typing in the chat box (a test command gave the `/profil ...` lines straight to the code that handles them); the reason of a refusal, which is only shown on the screen; the crosshair and the sound settings, which travel in the backup but which the test does not look at; a Shipping package. If only the last write of the key file fails, the restore reports that section as ignored although the keys are in use until the game closes.
+
+## 226. Phase 6 — Rights and notices of every file of the Shipping ZIP (issue 257, 23 December 2026)
+
+Each file of the private ZIP of section 221 was checked before any publication. **Result: not cleared.** The ZIP lacked
+licence texts that must go with the binaries, and held a Microsoft debugging file that should not ship. Both are
+corrected in the packaging script; the rights questions below stay open. Nothing was built again, uploaded or published.
+
+**Inspected** — `FRAYSHIFT-shipping-a82fb4c-win64.zip`, SHA-256
+`00eaff26db4d3bc4fe7bd29f5b07bac8756e209f4d645bda4ca5400598fb2d13`, 32 files, and the linker file of its game executable
+(same SHA-256 as the executable in the ZIP).
+
+| Files | Origin | Rights |
+|---|---|---|
+| `vc_redist.x64.exe`, `vc_redist.arm64.exe` | Same SHA-256 as Unreal 5.8, Microsoft signature | Allowed by Microsoft to licensed Visual Studio users; right to 14.50 with Visual Studio 2022 **not verified** |
+| `dbghelp.dll` | Same as Unreal 5.8 | On Microsoft's Windows SDK redistributable list |
+| `D3D12Core.dll`, `DirectML.dll` | Same as Unreal 5.8 | Meant to ship with a game, with terms for the player; the file list of the Agility SDK was **not found** |
+| `d3d12SDKLayers.dll` | Same as Unreal 5.8 | Debug layer: Microsoft asks not to ship it. **Removed from the next packages** |
+| `xaudio2_9redist.dll` | Same as Unreal 5.8 | Licence of Microsoft's package allows it; it does not name the file |
+| `GFSDK_Aftermath_Lib.x64.dll` | Same as Unreal 5.8 | Older text allows it in an application; current NVIDIA terms **not read** |
+| `onnxruntime.dll`, `msquic.dll`, oneTBB, ogg and vorbis DLLs | Same as Unreal 5.8 | Open source; texts **were missing** |
+| `LastResort.ttf` and its `.tps` | Same as Unreal 5.8 | Allowed with its whole licence; text **was missing** |
+| `fps.exe`, `fps-Win64-Shipping.exe` | Project build, not signed | Unreal EULA and RIXE licence; 54 linked third-party libraries, texts **were missing** |
+| Five pak, ucas and utoc files | Project build | 266 project packages, 0 blocked, 0 unlisted (section 221, not run again) |
+| `StagedBuild_fps.ini`, `TessellationTable.bin`, `invisible.cur` | Unreal and packaging tool | Unreal EULA |
+| Notices and licences | This repository | Corrected by this change |
+
+**Change**
+
+- `collect_third_party_licences.py` puts the licence texts in `licences/third-party/` and stops the package on a linked
+  library, DLL, program or font that `third_party_components.json` does not know.
+- `make_release.ps1` runs it for both configurations and leaves out `d3d12SDKLayers.dll`; the ZIP preflight refuses a
+  Shipping package without the texts, or with that file.
+- The player notice names the third-party parts, the libwebsockets project and the limits on Microsoft and NVIDIA files.
+
+**Evidence**
+
+| Check | Result |
+|---|---|
+| Licence tool on the exact ZIP content and linker file, without the debug layer | **Passed**: 50 parts, 54 linked libraries, 17 programs, DLLs and fonts |
+| Same tool, Development linker file and the file names of the package `c01a10d` | **Passed**: 54 parts, 61 libraries, 23 files |
+| New preflight | Refuses the ZIP of section 221 for both reasons; accepts a local copy with the correction |
+| Shipping game started without `d3d12SDKLayers.dll`, new profile, development PC | **Passed**: running after 60 s with `D3D12Core.dll` of the package loaded |
+| Portable tests | **Passed**: `Tools` 212, `Tools/release` 36, `split_spec.py check` |
+| Changed `make_release.ps1` on a real package | **Not run**: only its syntax and the tools it calls were checked |
+
+**Limits and not verified, to settle before publication**
+
+- The current Unreal EULA could not be read (HTTP 403). It must be read again for the exact candidate.
+- The questions marked in the table: 14.50 with Visual Studio 2022, Agility SDK file list, XAudio, Aftermath.
+- Whether Epic changed the libwebsockets sources (LGPL) is not verified.
+- The parts embedded in Unreal's modules and paks are listed by hand from Epic's descriptors: the list may be incomplete.
+- `fps.exe` still shows Unreal's placeholder copyright text in its properties.
+- No qualified legal review; no run on a clean Windows; the final package must be built again from `main`.
+
+## 227. Phase 5 — Radar, team pings and a clearer death summary in the HUD (spec 26, 45, 46.1 and 88, 23 December 2026)
+
+**Goal.** Finish the HUD: radar, pings, team colours (issue 263), death summary, readable menus. Everything is C++; no
+asset changed. The sizes, places, times and limits are starting values chosen by the agent, not owner decisions.
+
+**Change**
+
+- Radar: walls round the player, living allies and pings; never an enemy.
+- Pings: a short press for "enemy seen" or "here", a wheel for the others. The server chooses the place, limits the
+  rate and sends the ping to the sender's team only.
+- Death summary: coloured edge and clearer lines. New page "Radar et repères", and the ping key in the keys page.
+
+**Evidence**, game code `4087e6b6`, Unreal 5.8.4, Windows, one PC
+
+| Check | Result |
+|---|---|
+| Editor and game builds, `CompileAllBlueprints` | **Succeeded**, 0 errors, 0 warnings |
+| `RIXE.*` automation | **Passed**: 109 of 109 |
+| `net_pings_test.py`, packaged, host and two clients | **First run failed** on a defect of the test (it waited for a renamed host, and the command only renames clients). **Passed** once the test was corrected, same package: teams 0, 1, 0; mates saw the pings, the enemy none; the flood was limited |
+| `colours_test.py`, packaged, host and client | **Passed** |
+| `death_recap_test.py`, packaged | **Passed** |
+| Screens looked at, packaged, 1280 x 800, Arena | Radar, marker, wheel, death summary, pause, graphics and radar pages readable. The radar first covered the health bar; moved below it and looked at again |
+
+**Limits and not verified**
+
+- Two machines, Internet, gamepad navigation, the radar on the right side, choosing a sector of the wheel by hand,
+  other screen sizes and the Shipping package: **not run**.
+- The keys page shows the English engine name "Middle Mouse Button" in the French menu.
+- Issue 263 stays open: gamepad navigation, map colours and two machines are not checked.
+
+## 228. Phase 2 — Private games on one PC: the 17 packaged network tests, and a race in the late-join test (issues 250, 254 and 255, 23 December 2026)
+
+**Goal.** Check again, on the current game, invitations, reconnection, score, moderation and lobby. No game file changed.
+
+**Evidence**, Windows Development test package of `4087e6b6` (same `Source/`, `Content/` and `Config/` as `main`
+`e57b6f0`), Unreal 5.8.4, one PC, loopback, `Tools/packaged_suite.py`
+
+| Subject | Tests | Result |
+|---|---|---|
+| Invitations | `private`, `capacity`, `names`, `addresses` | **Passed**: the address alone and a revoked code are refused, a valid code is accepted, a full game refuses; names are cleaned and made unique; no player receives the address of another |
+| Reconnection | `rejoin`, `quit` | **Passed**: back after a cut; gives up when the host is gone or the player was removed; stops if the player opens another map; leaving after a hit gives the kill |
+| Score and time | `score`, `slowscore`, `time` | **Passed**: same board on both sides (red 10, blue 9) |
+| Moderation | `moderation` | **Passed**: kick by a moderator, kick and ban by the host, ban kept after the host starts again |
+| Lobby | `lobby` | **Passed**: host and two guests, two matches, home, then a new lobby and a third launch |
+| Match and network | `restart`, `views`, `conditions`, `pings` | **Passed**: 2 restarts with no widget lost or doubled; same match seen by all, one player at 368 ms median and 5.13 % loss in |
+| XP | `xp` | **Passed**: host 15 kills and a win = 300 XP; client 5 kills and a defeat = 150 XP; export right |
+| Late join | `latejoin` | **Unstable: first run failed**, next two passed |
+
+**The late-join failure** was in the test, not in the game. The host began one more restart just as the test stopped
+the games: the logs end 0.12 s after the new map came up, too early for its first report, which the test then called
+missing. The test now waits up to 45 s for a report in every round, and checks the logs as they were at that moment. A
+round that never reports still fails.
+
+| Check | Result |
+|---|---|
+| `test_packaged_late_join.py`, three new cases (restart just before the end, restart while stopping, no report at all) | **Passed**: 8 of 8 |
+| `latejoin`, corrected, packaged, three runs | **Passed**: 3 of 3. None met the race again (2 restarts each), so only the portable cases prove that part |
+| `validate_project.py` | **Passed**; the generator smoke tests were skipped here (no numpy) and run in CI |
+
+**Limits and not verified**
+
+- Two PCs, two networks, the restore on a second PC and XP on two machines: **not run**. The owner set them aside on
+  23 December 2026 until further notice. Issues 250, 254 and 255 stay open.
+- Shipping package: **not run** (it has no test commands).
+
+## 229. Phase 6 — Rights of every file in the Windows package: the audit of section 226 completed (issue 257, 23 December 2026)
+
+**Goal.** Answer the open points of section 226. **Result**: one table, `docs/THIRD_PARTY_FILE_RIGHTS.md`, gives file,
+version, origin, conditions, evidence and state (settled or open) for the 32 files of the package, the 54 linked
+libraries, the code inside engine modules and the content. The Unreal EULA is still **not read** (HTTP 403).
+
+| Open point of section 226 | Answer |
+|---|---|
+| Visual C++ 14.50 with Visual Studio 2022 | Allowed for a licensed Visual Studio user: the v14 runtime is common to 2017 to 2026. The owner must confirm that the Community licence covers them |
+| Agility SDK, DirectML | DirectML: distribution in games is written in its licence. Agility: the NuGet page calls it a "redistributable runtime"; the separate file list was not found |
+| XAudio | Redistribution allowed; the Microsoft guide names the file |
+| NVIDIA Aftermath | Allowed for the `.dll` by the Aftermath supplement, under conditions |
+| libwebsockets | Epic **did** change the sources and publishes them. The library is very probably not in the Shipping program; notice and link kept |
+| Embedded code list | Parts were missing: see the change below |
+| Content | 588 files, 586 in the manifest, no missing file, no different SHA; the two others are Epic text files. Package: 0 blocked, 0 unlisted |
+
+**Change**, `Tools/release/third_party_components.json` only (and its test): texts added for SMAA, ShaderFastLibs, the
+Open Image Denoise weights, ufbx, Geometric Tools functions, FAAArrayQueue and webgl-noise; the notice of libwebsockets
+says that Epic modified it and where; the notice of Eigen says where its source is (MPL 2.0); exact sources for
+Visual C++, XAudio and Aftermath.
+
+**Evidence**
+
+| Check | Result |
+|---|---|
+| `collect_third_party_licences.py`, file names of the Shipping package `a82fb4c` and its linker file | **Passed**: 54 components, 54 libraries, 17 files |
+| Same, names of a Development package and a Development linker file | **Passed**: 58 components, 61 libraries, 23 files |
+| Portable tests, `Tools/release` and `Tools` | **Passed**: 37 and 222 |
+
+**Limits and not verified**
+
+- Unreal EULA, terms inside the x64 Visual C++ installer, licence file inside the Aftermath download: **not read**.
+  The questions for the owner are in section 5 of the document.
+- The list of code inside engine modules cannot be proven complete.
+- The changed list was **not run** by `make_release.ps1` on a real package. The package `a82fb4c` is older than PRs
+  404, 407, 408 and 410: the final package must be made from `main` and audited again.
+- `fps.exe` still shows the placeholder copyright of Unreal. No legal review.
+
+## 230. Phase 6 — The licence questions of section 229 answered (issue 257, 23 December 2026)
+
+**Goal.** The owner asked for the unread licences to be read for them, and for the project to follow them. **Result**:
+the Unreal EULA (editions 22 and 23) and the Visual Studio 2022 Community terms were **read** in a browser. The answers,
+the conditions and the facts only the owner can confirm are in section 5 of `docs/THIRD_PARTY_FILE_RIGHTS.md`.
+
+| Question | Answer |
+|---|---|
+| Free, noncommercial distribution with Epic's code and examples | Allowed under conditions; no royalty while there is no income |
+| PolyForm Noncommercial, CC BY-NC, libwebsockets | Compatible |
+| Visual C++ installers | Allowed for an individual or a small organisation |
+| MPL files changed by Epic | The package now carries the four source files, in `licences/third-party/eigen.txt` |
+
+**Change**: `PLAYER_NOTICE.txt` and `TERMS_OF_USE.md` state the user terms that the EULA requires (use only inside the
+game, no warranty and no liability about Epic's technology); `third_party_components.json` adds the four MPL files.
+
+**Evidence**
+
+| Check | Result |
+|---|---|
+| `collect_third_party_licences.py`, names of the Shipping package `a82fb4c` and its linker file | **Passed**: 54 components, 54 libraries, 17 files; the four files are in the text |
+| Same, Development names and linker file | **Passed**: 58 components, 61 libraries, 23 files |
+| Linker file of the Shipping program, engine modules | No module of `Engine/Source/Developer` or `Engine/Source/Editor` |
+| Portable tests, `Tools/release` and `Tools` | **Passed**: 37 and 222 |
+
+**Still open and not verified**
+
+- **Six plugin modules** from `Plugins/Developer` and `Plugins/Editor` are linked in the Shipping program. The EULA
+  forbids distributing code of Developer and Editor folders and does not exclude plugins. Before any publication: turn
+  them off if nothing needs them, build, and check the linker file again.
+- The EULA edition accepted for 5.8 on this PC was not checked. The terms inside the x64 Visual C++ installer were not
+  read. No legal review.
+- `make_release.ps1` was **not run** with these changes: the final package must be made from `main` and audited again.
+
+## 231. Phase 2 — Weapons and crates of Arena are the same for the host and every player (issue 250, 23 December 2026)
+
+**Goal.** In Arena, the host and the players did not agree on three things: the weapon in the hands of a character that
+took one from the map, the place of the 13 crates, and which weapons of the map were still there.
+
+| Cause | Correction (C++ only, no asset changed, no new RPC) |
+|---|---|
+| Taking a weapon left the replicated weapon index on the old one | `ARixeCharacter::RixeShareTakenWeapon`: the server sends the index of the weapon it just gave |
+| Each machine moved the crates with its own physics | `URixeSharedProps`: every machine lets the crates down and holds them still |
+| Each machine decided alone which weapons of the map were taken | `URixeSharedPickups`: the host decides and replicates it (at most 10 updates a second); the players' games only show it |
+
+**Visible change for the owner to judge: the crates of Arena do not move any more when they are pushed or shot.**
+
+**Test.** `Tools/net_convergence_test.py` now plays Arena too: a host, a player with a bad network, one with a perfect
+network, one with an average network who joins during a match, bots, and restarts. The host puts the players on the
+weapons of the map, one every 3 s.
+
+**Evidence** (Unreal 5.8.4, one Windows 10 PC; game code `5cc0baa`; later commits change only the test and documents)
+
+| Check | Result |
+|---|---|
+| `Tools/verify.ps1` | **Passed**: both builds, 112/112 `RIXE.*`, `CompileAllBlueprints` 0 error and 0 warning |
+| Packaged suite: gungame, latejoin, views, restart | **Passed**: 4 of 4 |
+| Arena, 10 normal packaged runs: weapons in hand, crates, weapons of the map | **The host and the players agreed in all 10**, with 33 to 41 weapons taken in each; late joiner and restarts included |
+| Same 10 runs, result of the whole test | First 6: 4 passed, 2 failed on the place of the player's own character (98 and 120 cm, 84 wanted). Last 4: 3 passed and 1 failed with the limit below, 2 passed with the old one |
+| Correction of the crates off (`-RixeLooseProps`) | **Fails** as wanted: crates elsewhere |
+| Correction of the weapons of the map off (`-RixeLoosePickups`) | **Fails** as wanted: weapons shown that the host had taken away |
+| Correction of the weapon index off (`-RixeOldTakenIndex`), 5 runs | **Fails** as wanted, 5 of 5: wrong weapon in hand; the player with the perfect network is put back 283 to 484 times instead of 57 to 78 in the 4 normal runs played beside them |
+
+**The limit that changed.** The host moves a player who is still walking. What they walk during one round trip, plus up to
+0.1 s between two lines of the host, is never in the host's trace. The test forgot the 0.1 s. Its limit is now 84 cm or
+600 cm/s x (round trip + 0.1 s); it stays 84 cm on a perfect network. It is not an effect of the correction: in 4 pairs of
+runs, the largest gap of the average player was 121 cm with it and 136 cm without it. The last 4 runs were judged again
+from their logs with the new limit; the first 6 were not.
+
+**Limits and not verified**
+
+- One of the 10 runs still fails: the game of the player with the perfect network wrote nothing for 3.2 s, just after the
+  third player's game started on the same PC (4 games, 4 cores). The host and the other games went on. The start of that
+  game is the likely cause, **not proven**.
+- With an older version of this change, one player had no character of their own during a whole match, once. It did not
+  come back in the later packaged runs. The cause is **unknown**.
+- With an older version, a lost packet left a taken weapon visible for 1.1 s. The update rate went from 2 to 10 a second;
+  it was not seen again.
+- Crates are held in every map that has loose ones; only Arena was compared.
+- **Not run**: two PCs, a real Internet connection, a Shipping package, 20 players. No cost was measured.
+
+---
+
+## 232. Phase 6 — Developer and Editor plugins kept out of the game program (issue 257, 24 December 2026)
+
+**Goal:** settle the last licence point of section 230. The Unreal EULA forbids distributing Developer or Editor code,
+and the Shipping program linked six modules of `Plugins/Developer` and `Plugins/Editor`.
+
+**Changes.** `fps.uproject` keeps 13 plugins in the editor only: the ones that hold the six modules, and the ones that
+bring them back. `DefaultGame.ini` no longer cooks `/Interchange/Pipelines`, import presets of the editor: without this
+the cook stopped with 12 errors. `collect_third_party_licences.py` now stops a Shipping package that links a module of a
+Developer or Editor folder.
+
+**Evidence** (code `fe2c13c`, UE 5.8.4, one Windows 10 PC, not published):
+
+| Check | Result |
+|---|---|
+| Shipping package | **Passed**: cook 0 error and 0 warning; 750 MB instead of 780 MB for `a82fb4c` |
+| Linker file of the Shipping program | **No module** of a Developer or Editor folder; the six are gone |
+| Licence tool on that package, without `d3d12SDKLayers.dll` as `make_release.ps1` does | **Passed**: 53 components, 53 libraries, 17 files. Draco is the one that went away |
+| Shipping game started with a new profile | Main menu shown, still answering after 75 s, closed with code 0 |
+| `Tools/verify.ps1` | **Passed**: both builds, 112/112 `RIXE.*`, `CompileAllBlueprints` 0 error and 0 warning |
+| Packaged suite | 25 of 26 passed. `xp` failed 1 run of 3 |
+
+**The `xp` test.** It was run 8 more times on this build and 8 times on the build before the change (`5cc0baa`), in turn:
+5 failures with the change, 2 without. The XP and the exported files were right in the runs that failed on the export
+message. Two causes, both seen without the change too:
+
+- Export message not read (4 runs with, 1 without): the test reads it about 2 s after the click, and the host of the match
+  sometimes needs longer to write the files (up to 3.7 s with the change, 3.8 s without).
+- Too few eliminations by the second player (1 of the 3 suite runs, 1 run with, 1 without): their character does not walk,
+  and the match can end before they hit an enemy, or before one counts on the page.
+
+Sixteen runs are too few to exclude a small slowdown from the change. The test itself was not corrected here.
+
+**Limits and not verified**
+
+- The final package must be checked again with the same tool.
+- In Shipping, only the main menu was looked at; matches were played on the Development test package.
+- A Development program still links 19 Developer and Editor modules of the engine and four debugging plugins. The public
+  pre-releases v0.1.0-test.1 to test.9 are Development builds; their own linker files were not read. **Owner decision.**
+- **Not run**: two PCs, a real Internet connection.
