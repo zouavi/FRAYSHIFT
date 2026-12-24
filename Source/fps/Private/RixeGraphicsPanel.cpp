@@ -1075,7 +1075,7 @@ TSharedPtr<SWidget> SRixeGraphicsPanel::GetInitialFocus() const
 
 FReply SRixeGraphicsPanel::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape)
+	if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::Gamepad_FaceButton_Right)
 	{
 		if (Graphics.IsValid() && Graphics->IsDisplayWaiting())
 		{

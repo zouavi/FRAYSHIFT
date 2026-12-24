@@ -21,6 +21,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/WidgetSwitcher.h"
 #include "RixeCareerStats.h"
+#include "RixePadMenu.h"
 #include "RixePresentation.h"
 #include "RixeRadar.h"
 #include "RixeTeamColours.h"
@@ -34,6 +35,7 @@
 #include "Blueprint/GameViewportSubsystem.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
@@ -246,6 +248,11 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			}
 			return true;
 		}),0.1f);
+		if (FSlateApplication::IsInitialized())
+		{
+			PadMenu = MakeShared<FRixePadMenu>(*this);
+			FSlateApplication::Get().RegisterInputPreProcessor(PadMenu);
+		}
 	}
 	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
 	{
@@ -260,6 +267,11 @@ void URixeMenuButtonsSubsystem::Deinitialize()
 		Viewport->OnWidgetAdded.Remove(WidgetAddedHandle);
 	}
 	FTSTicker::GetCoreTicker().RemoveTicker(ModelTicker);
+	if (PadMenu && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(PadMenu);
+	}
+	PadMenu.Reset();
 	Super::Deinitialize();
 }
 
@@ -878,6 +890,52 @@ bool URixeMenuButtonsSubsystem::IsMenuVisible() const
 {
 	return LobbyMenu.IsValid() && LobbyMenu->GetWorld() == GetGameInstance()->GetWorld() &&
 		LobbyMenu->IsInViewport() && LobbyMenu->IsVisible();
+}
+
+bool URixeMenuButtonsSubsystem::IsHomePage() const
+{
+	const UWorld* World = GetGameInstance()->GetWorld();
+	return World && URixeRejoinSubsystem::ModeOf(World) == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"));
+}
+
+bool URixeMenuButtonsSubsystem::ShowPauseMenu(bool bShow)
+{
+	APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	// The lobby is a screen of its own, and nothing is behind the start page.
+	if (!PC || bShow == IsMenuVisible() || (bShow ? GetPadRoot().IsValid() : IsHomePage()))
+	{
+		return false;
+	}
+	UFunction* Action = PC->FindFunction(bShow ? TEXT("OpenRixeMenu") : TEXT("CloseRixeMenu"));
+	if (!Action || Action->NumParms != 0)
+	{
+		return false;
+	}
+	PC->ProcessEvent(Action, nullptr);
+	return true;
+}
+
+TSharedPtr<SWidget> URixeMenuButtonsSubsystem::GetPadRoot() const
+{
+	if (IsMenuVisible())
+	{
+		return LobbyMenu->GetCachedWidget();
+	}
+	const ARixeLobbyView* View = LobbyView.Get();
+	return View && View->GetWorld() == GetGameInstance()->GetWorld() ? View->GetVisiblePanel() : nullptr;
+}
+
+TSharedPtr<SWidget> URixeMenuButtonsSubsystem::GetPadStart() const
+{
+	for (const TCHAR* Name : { TEXT("BtnResume"), TEXT("TabPlay") })
+	{
+		const UWidget* Button = IsMenuVisible() ? LobbyMenu->WidgetTree->FindWidget(Name) : nullptr;
+		if (Button && Button->IsVisible() && Button->GetIsEnabled())
+		{
+			return Button->GetCachedWidget();
+		}
+	}
+	return nullptr;
 }
 
 void URixeMenuButtonsSubsystem::OpenLobbyTab(FName Tab)

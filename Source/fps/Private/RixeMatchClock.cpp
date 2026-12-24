@@ -544,7 +544,7 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	}
 	const int32 Left = GS->GetRemainingSeconds();
 	// Under the HUD's score box and team label (WBP_RixeHUD, top centre, same DPI-scaled units).
-	float Top = 100.f;
+	float Top = RixePresentation::ClockTop;
 	if (Left >= 0 || GS->MatchScoreLimit > 0)
 	{
 		static const FSlateColorBrush White(FLinearColor::White);
@@ -611,6 +611,6 @@ void URixeMatchClockSubsystem::PlayerControllerChanged(APlayerController* NewPla
 	if (Widget)
 	{
 		// Above the crosshair (-10), under the HUD and the menus.
-		Widget->AddToPlayerScreen(-5);
+		Widget->AddToPlayerScreen(3);
 	}
 }

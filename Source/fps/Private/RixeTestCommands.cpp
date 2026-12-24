@@ -53,6 +53,7 @@
 //                             colour the characters, the overhead bars (shown, then hidden) and the team labels of the HUD
 //                             really have.
 //   rixe.test.tap KEY [S]    presses KEY once and lets it go S s later (default 0.1). Input.+key presses it again every frame.
+//   rixe.test.tap AXIS S V   holds a stick of the gamepad at V (-1 to 1) for S seconds, for example Gamepad_RightX 1 0.9.
 //   rixe.test.keys [ACTION KEY|default]  opens the menu on its keys tab; with ACTION, chooses KEY in the first box of that
 //                             action, or clicks its "Defaut" button; half a second later logs which actions share a key,
 //                             which ones have the button, and the warning.
@@ -1024,7 +1025,23 @@ static void Tap(const TArray<FString>& Args, UWorld* World)
 	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
 	if (!GI || !Key.IsValid())
 	{
-		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.tap KEY [SECONDS]"));
+		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.tap KEY [SECONDS], or for a stick rixe.test.tap AXIS SECONDS VALUE"));
+		return;
+	}
+	if (Key.IsAxis1D() && Args.Num() > 2)
+	{
+		// A stick sends its position every frame, and the centre when it is released.
+		const float Value = FMath::Clamp(FCString::Atof(*Args[2]), -1.f, 1.f);
+		const double End = FPlatformTime::Seconds() + FMath::Max(0.05f, FCString::Atof(*Args[1]));
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(GI, [GI, Key, Value, End](float)
+		{
+			const bool bHeld = FPlatformTime::Seconds() < End;
+			if (APlayerController* PC = GI->GetFirstLocalPlayerController())
+			{
+				PC->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Axis, bHeld ? Value : 0.f, 1));
+			}
+			return bHeld;
+		}));
 		return;
 	}
 	SendKey(GI->GetFirstLocalPlayerController(), Key, IE_Pressed);

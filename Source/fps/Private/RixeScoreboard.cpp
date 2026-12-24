@@ -690,7 +690,7 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	{
 		return LayerId;	// the final Gun Game table (URixeMatchClockWidget) takes this place
 	}
-	if (!bMatchOver && !IsForcedVisible() && !PC->IsInputKeyDown(EKeys::Tab))
+	if (!bMatchOver && !IsForcedVisible() && !PC->IsInputKeyDown(EKeys::Tab) && !PC->IsInputKeyDown(EKeys::Gamepad_Special_Left))
 	{
 		return LayerId;
 	}
@@ -952,6 +952,6 @@ void URixeScoreboardSubsystem::PlayerControllerChanged(APlayerController* NewPla
 	if (Widget)
 	{
 		// Above the match clock (-5), under the HUD and the menus.
-		Widget->AddToPlayerScreen(-4);
+		Widget->AddToPlayerScreen(4);
 	}
 }

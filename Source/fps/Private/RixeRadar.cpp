@@ -726,7 +726,7 @@ void URixeRadarSubsystem::PlayerControllerChanged(APlayerController* NewPlayerCo
 	Widget = CreateWidget<URixeRadarWidget>(NewPlayerController, URixeRadarWidget::StaticClass(), TEXT("RixeRadar"));
 	if (Widget)
 	{
-		Widget->AddToPlayerScreen(-6);	// under the sound indicator and the summary of a death
+		Widget->AddToPlayerScreen(2);	// above the ammunition widget (0), whose hit frame would hide it; under the sound indicator and the summary of a death
 	}
 }
 

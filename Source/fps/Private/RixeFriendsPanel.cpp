@@ -308,7 +308,7 @@ TSharedPtr<SWidget> SRixeFriendsPanel::GetInitialFocus() const
 
 FReply SRixeFriendsPanel::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape)
+	if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::Gamepad_FaceButton_Right)
 	{
 		OnClose.ExecuteIfBound();
 		return FReply::Handled();

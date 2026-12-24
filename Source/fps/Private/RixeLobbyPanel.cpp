@@ -403,6 +403,11 @@ void ARixeLobbyView::RefreshPanel()
 	StaticCastSharedPtr<RixeLobby::SPanelView>(Overlay)->Refresh();
 }
 
+TSharedPtr<SWidget> ARixeLobbyView::GetVisiblePanel() const
+{
+	return Overlay && Overlay->GetVisibility().IsVisible() ? Overlay : nullptr;
+}
+
 void ARixeLobbyView::OpenBugReport()
 {
 	auto* PC = Cast<APlayerController>(GetOwner());
