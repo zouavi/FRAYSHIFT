@@ -43,6 +43,7 @@ SUITE = {
     "rejoin": ["net_rejoin_test.py"],
     "lobby": ["net_lobby_gungame_test.py"],
     "latejoin": ["packaged_late_join_test.py"],
+    "joinrestart": ["packaged_join_restart_test.py"],
     "conditions": ["net_conditions_test.py"],
     "moderation": ["net_moderation_test.py"],
     "addresses": ["net_address_privacy_test.py"],

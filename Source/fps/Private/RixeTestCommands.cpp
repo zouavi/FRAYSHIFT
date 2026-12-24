@@ -2,6 +2,9 @@
 // the command line (-ExecCmds) so a headless host (VM, -nullrhi) and a client can be tested without typing.
 //   rixe.test.report [S]      every S s (default 5) logs the map, the local pawn, its place and view and the widgets on screen; a host
 //                             also logs every player's pawn and team (checks what survives a match restart).
+//   rixe.test.restartonjoin S [S ...]  host: restarts the match S s after each accepted login, the next S for each next login
+//                             (negative: no restart). A player then joins just before or during a restart, on purpose
+//                             (Tools/packaged_join_restart_test.py).
 //   rixe.test.where [S]       every S s (default 0.1) logs, in one line, the clock of the PC, the world time and what this machine
 //                             has of each character (network id, team, health, weapon, place; "o": the one of this player) and of each
 //                             door (open, how far), movable prop (place) and weapon on the map (shown or taken). Tools/net_convergence_test.py compares the host with the players.
@@ -128,6 +131,7 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/GameModeBase.h"
 #include "Layout/WidgetPath.h"
 #include "SceneView.h"
 #include "Misc/FileHelper.h"
@@ -232,6 +236,57 @@ static void After(const TArray<FString>& Args, UWorld* World)
 		return false;
 	}), 0.1f);
 }
+
+/** Restarts the match like the end of a match does: through RestartMatch of the match rules of the map. */
+static void RestartNow(UWorld* World)
+{
+	for (AActor* Actor : TActorRange<AActor>(World))
+	{
+		UFunction* Restart = Actor->FindFunction(TEXT("RestartMatch"));
+		if (Restart && Restart->ParmsSize == 0)
+		{
+			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.restartonjoin: restart"));
+			Actor->ProcessEvent(Restart, nullptr);
+			return;
+		}
+	}
+	UE_LOG(LogRixeTest, Error, TEXT("rixe.test.restartonjoin: no match rules"));
+}
+
+static void RestartOnJoin(const TArray<FString>& Args, UWorld* World)
+{
+	TArray<float> Delays;
+	for (const FString& Arg : Args)
+	{
+		Delays.Add(FCString::Atof(*Arg));
+	}
+	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
+	int32 Logins = 0;
+	FGameModeEvents::OnGameModePreLoginEvent().AddLambda([Delays, WeakGI, Logins](AGameModeBase*, const FUniqueNetIdRepl&, FString& Error) mutable
+	{
+		if (!Error.IsEmpty() || Logins >= Delays.Num())
+		{
+			return;
+		}
+		const float Delay = Delays[Logins++];
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.restartonjoin: login %d, restart after %.2f s"), Logins, Delay);
+		if (Delay >= 0.f)
+		{
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI](float)
+			{
+				if (UGameInstance* GI = WeakGI.Get(); GI && GI->GetWorld())
+				{
+					RestartNow(GI->GetWorld());
+				}
+				return false;
+			}), Delay);
+		}
+	});
+}
+
+static FAutoConsoleCommandWithWorldAndArgs RestartOnJoinCmd(TEXT("rixe.test.restartonjoin"),
+	TEXT("Test only: host: restart the match S s after each accepted login (negative: no restart). Args: S [S ...]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RestartOnJoin));
 
 static void WhenRetry(const TArray<FString>& Args, UWorld* World)
 {
@@ -390,6 +445,20 @@ static void ReportOnce(UWorld* W)
 			FRotator::NormalizeAxis(Local->GetControlRotation().Yaw))
 		: FString(TEXT("none"));
 	ReportHands(W);
+	if (W->GetNetMode() == NM_Client)
+	{
+		// A client has one controller, its own: another one is a leftover of a match restart.
+		for (const APlayerController* PC : TActorRange<APlayerController>(W))
+		{
+			int32 Shown = 0;
+			for (const UUserWidget* Widget : Widgets)
+			{
+				Shown += Widget->GetOwningPlayer() == PC ? 1 : 0;
+			}
+			UE_LOG(LogRixeTest, Log, TEXT("Controller: %s player=%d play=%d pawn=%d widgets=%d"), *PC->GetName(),
+				PC->Player != nullptr, PC->HasActorBegunPlay(), PC->GetPawn() != nullptr, Shown);
+		}
+	}
 	const TCHAR* Mode = W->GetNetMode() == NM_Client ? TEXT("client") : (W->GetNetMode() == NM_ListenServer ? TEXT("host") : TEXT("alone"));
 	UE_LOG(LogRixeTest, Log, TEXT("Report: world=%u mode=%s map=%s time=%.0f pawn=%s team=%d widgets[%s] at=%s"),
 		W->GetUniqueID(), Mode, *W->GetMapName(), W->GetTimeSeconds(),
