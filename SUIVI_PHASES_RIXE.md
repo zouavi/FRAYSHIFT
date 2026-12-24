@@ -4821,3 +4821,25 @@ desktop, not real screens. No gamepad button exists for the chat, voice, interac
 fields need a keyboard (spec/073 asks for all of it). In Gun Game the HUD still shows the red and blue scores.
 **Changed:** `RixePadMenu`, `RixeMenuButtons`, the lobby, Connect, Friends and Graphics panels, the scoreboard, the layers of the HUD,
 `rixe.test.tap` (axes), automation test `RIXE.Menu.Gamepad`. No gameplay value, asset or setting.
+
+## 240. Phase 5 — Gun Game HUD without team scores (issue 263, 24 December 2026)
+
+**Owner decision (24 December 2026):** in Gun Game the HUD must not show the red and blue scores nor the name of a team, because
+everyone plays alone. Section 239 had left this open.
+
+**Done:** in Gun Game the score box and the team name are hidden and the match clock takes their place at the top, above the step
+panel. The rule follows the replicated `bGunGame` of `ARixeGameState`, so host and clients apply it, also when the HUD is created
+before the value arrives. C++ only: `WBP_RixeHUD` is not changed.
+
+**Checked on code `0c1fefb`, UE 5.8.4, one PC:** `fpsEditor` and `fps` built; automation 115/115 with the new `RIXE.GunGameHud` (real
+`WBP_RixeHUD`, both modes); `CompileAllBlueprints` 0 errors and 0 warnings; 256 portable tests; test package made (never published: it
+contains test commands). In that package, host and client in 1280x720 windows on loopback:
+
+- Gun Game on Arena, six pictures (first match on both, and after a restart on both): no team score, no team name, clock at the top.
+- Team deathmatch on Depot, one picture of the host and one of the client read: scores, team name and clock as before.
+- `Tools/match_rules_test.py --case gungame`: passed (host and clients, victory, draw, boards, careers).
+
+**Limits:** loopback on one PC; the other window sizes were not looked at again in Gun Game after this change.
+**Other owner answers of the same day:** an on-screen keyboard for text fields with a gamepad is wanted **after 1.0**; the gamepad buttons
+for chat, voice, interaction and direct weapon choice wait for the approval of a proposed layout, nothing is coded.
+**Changed:** `RixeMatchClock`, `RixePresentation`, `RixeGunGameDirector`, `RixeMenuButtonsTests`. No gameplay value, asset or setting.
