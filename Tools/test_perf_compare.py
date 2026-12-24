@@ -84,7 +84,7 @@ class ComparisonTest(unittest.TestCase):
         report = json.loads((self.out / "comparison.json").read_text())
         self.assertEqual(len(list(self.out.glob("*/summary.json"))), 6)
         self.assertEqual(report["medians"]["GameThreadTime_avg"],
-                         {"reference": 12, "candidate": 8, "delta": -4, "target": 8, "median_within_target": True})
+                         {"reference": 12, "candidate": 8, "delta": -4, "target": 13, "median_within_target": True})
         self.assertEqual(report["runs"]["candidate"][1]["GameThreadTime_avg"], 18)
         self.assertEqual(report["runs"]["reference"][0]["frames"], 3750)
         self.assertEqual(report["medians"]["frame_ms_p95"]["candidate"], 16)
@@ -196,13 +196,24 @@ class ComparisonTest(unittest.TestCase):
             self.run_comparison(lambda _: self.fail("unexpected launch"))
 
     def test_use_unrounded_values_at_thresholds(self):
-        self.run_comparison(lambda args: self.write_capture(args, 8.004))
+        self.run_comparison(lambda args: self.write_capture(args, 13.004))
         report = json.loads((self.out / "comparison.json").read_text())
         self.assertFalse(report["medians"]["GameThreadTime_avg"]["median_within_target"])
 
+    def test_game_thread_targets_depend_on_the_map(self):
+        runs = {role: [{"GameThreadTime_avg": 12.5, "GameThreadTime_p95": 16}] * 3
+                for role in ("reference", "candidate")}
+        for map_name, average, p95, reached in (("arena", 13, 17, True), ("depot", 12, 15, False)):
+            with self.subTest(map_name=map_name):
+                result = compare.compare(runs, "balanced", map_name)
+                self.assertEqual(result["GameThreadTime_avg"]["target"], average)
+                self.assertEqual(result["GameThreadTime_avg"]["median_within_target"], reached)
+                self.assertEqual(result["GameThreadTime_p95"]["target"], p95)
+                self.assertEqual(result["GameThreadTime_p95"]["median_within_target"], reached)
+
     def test_one_missing_gpu_sample_prevents_a_gpu_verdict(self):
         result = compare.compare({"reference": [{"GPUTime_avg": 9}] * 3,
-                                  "candidate": [{"GPUTime_avg": 10}, {}, {"GPUTime_avg": 12}]}, "balanced")
+                                  "candidate": [{"GPUTime_avg": 10}, {}, {"GPUTime_avg": 12}]}, "balanced", "arena")
         self.assertEqual(result["GPUTime_avg"], {"reference": 9, "candidate": None})
 
 

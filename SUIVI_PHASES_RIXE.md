@@ -4734,3 +4734,46 @@ the budget, the table above shows the gains.
 the package, not with a package that contains the new preset. Still pictures do not show stability in motion. One Arena
 Ultra run after the change was refused by the measuring tool (a frame over 50 ms at the edge of the window, usual at Ultra) and
 run again. No Shipping package, no other hardware.
+
+## 237. Phase 5 — Owner decision on the game-thread target at 10 v 10 (issue 251, 24 December 2026)
+
+**Decision.** Asked to choose between a change that touches bullet hits and a higher target, the owner chose on 24 December 2026
+to keep the hits exactly as they are and to raise the target: game thread average with 20 characters at most **13 ms on Arena**
+and **12 ms on Depot**, Balanced, instead of 8 ms. The target with 10 characters (8 ms) does not change.
+
+**Against the measurements of section 236** (worse of the two runs after the change; nothing was measured again):
+
+| 10 v 10, Balanced | Average | Target | p95 | Limit |
+|---|---|---|---|---|
+| Arena | 11.99 ms | 13 ms, reached | 16.65 ms | 10 ms, **not reached** |
+| Depot | 11.05 ms | 12 ms, reached | 14.18 ms | 10 ms, **not reached** |
+
+**Still open:** the p95 limit of 10 ms was not part of the question, so it is unchanged and missed on both maps. Issue 251 stays
+open until the owner sets it or it is reached.
+
+**Changed:** `docs/PHASE2_BENCHMARK.md`, `docs/PC_COMPLETION_PLAN.md`, and the targets of `Tools/perf_compare.py` with their tests.
+No game code, asset or setting. Draft PR 333, which changes how the bodies used for hits are updated, is not needed for the
+average target; it was not modified.
+
+## 238. Phase 5 — Owner decision on the game-thread p95 at 10 v 10 (issue 251, 24 December 2026)
+
+**Decision.** The owner set the p95 limit of the game thread with 20 characters, Balanced: **17 ms on Arena** and **15 ms on
+Depot**, instead of 10 ms. It completes the averages of section 237. The targets with 10 characters (8 / 10 ms) do not change.
+
+**Against the measurements of section 236** (Balanced, 1920x1080, 10 v 10, worse of the two runs after the change):
+
+| | Arena | Depot |
+|---|---|---|
+| Game thread average | 11.99 ms, limit 13 | 11.05 ms, limit 12 |
+| Game thread p95 | 16.65 ms, limit 17 | 14.18 ms, limit 15 |
+| Frame p95 | 16.43 ms, limit 16.7 | 13.99 ms, limit 16.7 |
+| 1% low | 48.7 FPS, at least 45 | 56.3 FPS, at least 45 |
+| GPU average | 11.42 ms, limit 14 | 5.73 ms, limit 14 |
+| Frames over 50 ms | 0, limit 1 per minute | 0, limit 1 per minute |
+
+**Result:** every target is reached on both maps and the causes are recorded (sections 218, 219, 222 and 236): issue 251 can be
+closed. This comes from higher limits, not from a faster game. The margin is small on Arena (0.35 ms on the game-thread p95,
+0.27 ms on the frame p95).
+
+**Limits:** two runs per map on one PC (i5-4670K, GTX 1070), Development package; nothing was measured again. Not a sign-off of
+Phase 2. **Changed:** the same two documents, `Tools/perf_compare.py` and its tests; no game code, asset or setting.
