@@ -101,14 +101,51 @@ bool FRixeRadarPrefsTest::RunTest(const FString&)
 
 	// Two cells the radar can show together never share a place in the table, on both sides of zero.
 	TSet<int32> Places;
-	for (int32 X = -40; X < -40 + FRixeWallGrid::Side; ++X)
+	for (int32 X = -40; X < -40 + FRixeMapGrid::Side; ++X)
 	{
-		for (int32 Y = -10; Y < -10 + FRixeWallGrid::Side; ++Y)
+		for (int32 Y = -10; Y < -10 + FRixeMapGrid::Side; ++Y)
 		{
-			Places.Add(FRixeWallGrid::Index(X, Y));
+			Places.Add(FRixeMapGrid::Index(X, Y));
 		}
 	}
-	TestEqual(TEXT("one place for each cell"), Places.Num(), FRixeWallGrid::Side * FRixeWallGrid::Side);
+	TestEqual(TEXT("one place for each cell"), Places.Num(), FRixeMapGrid::Side * FRixeMapGrid::Side);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeRadarMapTest, "RIXE.Radar.Map", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FRixeRadarMapTest::RunTest(const FString&)
+{
+	const FVector2D Offset(700.0, -300.0);
+	const FVector2D Back = RixeRadar::FromRadar(RixeRadar::ToRadar(Offset, 37.0, 2000.0), 37.0, 2000.0);
+	TestTrue(TEXT("the picture and the markers turn together"), Back.Equals(Offset, 0.01));
+	TestTrue(TEXT("the picture holds the widest range and its margin"), FRixeMapGrid::Side * FRixeMapGrid::Cell >= 2.0 * (3000.0 + 100.0));
+
+	const auto Plain = [](ERixeMapCell Kind, int32 Above, bool bEdge) { return FRixeMapGrid::Colour(Kind, Above, bEdge, false); };
+	TestEqual(TEXT("nothing where there is no ground"), static_cast<int32>(Plain(ERixeMapCell::Void, 0, true).A), 0);
+	TestTrue(TEXT("the outline of a wall is lighter than its inside"), Plain(ERixeMapCell::Wall, 0, true).G > Plain(ERixeMapCell::Wall, 0, false).G);
+	TestTrue(TEXT("a wall is lighter than the ground"), Plain(ERixeMapCell::Wall, 0, false).G > Plain(ERixeMapCell::Floor, 0, false).G);
+	TestTrue(TEXT("a platform is lighter than a pit"), Plain(ERixeMapCell::Floor, 100, false).G > Plain(ERixeMapCell::Floor, -200, false).G);
+
+	FRixeMapGrid Grid;
+	const auto Pixel = [&Grid](int32 X, int32 Y) { return Grid.Picture()[FRixeMapGrid::Index(X, Y)]; };
+	for (int32 X = -2; X <= 2; ++X)
+	{
+		for (int32 Y = -2; Y <= 2; ++Y)
+		{
+			Grid.Set(X, Y, FMath::Max(FMath::Abs(X), FMath::Abs(Y)) <= 1 ? ERixeMapCell::Wall : ERixeMapCell::Floor, 0);
+		}
+	}
+	TestTrue(TEXT("a changed picture has to be sent"), Grid.bChanged);
+	TestEqual(TEXT("inside of the block"), Pixel(0, 0), Plain(ERixeMapCell::Wall, 0, false));
+	TestEqual(TEXT("outline of the block"), Pixel(-1, 0), Plain(ERixeMapCell::Wall, 0, true));
+	TestEqual(TEXT("the ground around"), Pixel(2, 0), Plain(ERixeMapCell::Floor, 0, false));
+	Grid.Set(2, 0, ERixeMapCell::Floor, 100);
+	TestEqual(TEXT("a crate shows its edge"), Pixel(2, 0), Plain(ERixeMapCell::Floor, 100, true));
+	// The same place in the table, one turn further: the old neighbours do not count.
+	Grid.Set(FRixeMapGrid::Side, 0, ERixeMapCell::Wall, 0);
+	TestEqual(TEXT("a cell far away has no outline from here"), Pixel(0, 0), Plain(ERixeMapCell::Wall, 0, false));
+	Grid.Reset();
+	TestEqual(TEXT("an empty picture"), static_cast<int32>(Pixel(0, 0).A), 0);
 	return true;
 }
 

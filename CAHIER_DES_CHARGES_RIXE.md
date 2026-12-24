@@ -1968,6 +1968,12 @@ Ces quatre fonctionnalités complètent les réglages d'interface et d'accessibi
 
 ### 45.1 Éditeur libre de disposition du HUD
 
+Disposition par défaut décidée par le propriétaire le 24 décembre 2026 (l'éditeur ci-dessous reste à faire) :
+
+- munitions en chiffres blancs en bas à droite : balles restantes dans le chargeur / capacité du chargeur, sans barres ;
+- barre de vie du joueur en bas au milieu : verte, orange à partir de la moitié des points de vie, rouge quand il en reste peu (25 % ou moins) ;
+- mini-carte détaillée (murs, sols, champ de vision, nord, coéquipiers orientés), sans révéler les ennemis.
+
 - Permettre au joueur de déplacer librement les éléments d'interface autorisés : mini-carte, informations de santé et d'armure, munitions, indicateurs d'équipe, flux d'éliminations, objectifs et autres éléments non réservés.
 - Proposer une interface d'édition visuelle avec aperçu en temps réel, déplacement, alignement, magnétisme facultatif, redimensionnement et réglage de l'espacement lorsque cela est pertinent.
 - Prévoir des dispositions prédéfinies, une disposition personnalisée, plusieurs emplacements de profils, une restauration élément par élément et une remise à zéro complète.
@@ -3203,6 +3209,7 @@ Permettre à chaque joueur de choisir les couleurs qui représentent ses alliés
 ### 88.1 Réglages
 - Choix d'une couleur pour les alliés et d'une couleur pour les ennemis, avec des palettes prédéfinies adaptées aux principaux types de daltonisme et un sélecteur personnalisé avec aperçu en situation.
 - S'applique aux contours, marqueurs, noms, indicateurs de dégâts, radar ou carte, traînées de tir et éléments de repérage. Les couleurs officielles rouge et bleu restent la valeur par défaut et reviennent par une commande de réinitialisation.
+- Décision du propriétaire du 24 décembre 2026 : avec les couleurs officielles, les barres de vie au-dessus des joueurs et les repères de la mini-carte sont verts pour les alliés et rouges pour les ennemis. Les tenues, le nom de l'équipe et le tableau des scores restent rouges et bleus. Les ennemis ne deviennent pas visibles sur la mini-carte pour autant : seul un repère envoyé par un coéquipier y paraît.
 - Les choix sont locaux : ils changent ce que voit le joueur, jamais ce que voient les autres. Ils sont synchronisés avec les autres préférences (section 18).
 
 ### 88.2 Équité et lisibilité

@@ -4,6 +4,12 @@ Ces quatre fonctionnalités complètent les réglages d'interface et d'accessibi
 
 ### 45.1 Éditeur libre de disposition du HUD
 
+Disposition par défaut décidée par le propriétaire le 24 décembre 2026 (l'éditeur ci-dessous reste à faire) :
+
+- munitions en chiffres blancs en bas à droite : balles restantes dans le chargeur / capacité du chargeur, sans barres ;
+- barre de vie du joueur en bas au milieu : verte, orange à partir de la moitié des points de vie, rouge quand il en reste peu (25 % ou moins) ;
+- mini-carte détaillée (murs, sols, champ de vision, nord, coéquipiers orientés), sans révéler les ennemis.
+
 - Permettre au joueur de déplacer librement les éléments d'interface autorisés : mini-carte, informations de santé et d'armure, munitions, indicateurs d'équipe, flux d'éliminations, objectifs et autres éléments non réservés.
 - Proposer une interface d'édition visuelle avec aperçu en temps réel, déplacement, alignement, magnétisme facultatif, redimensionnement et réglage de l'espacement lorsque cela est pertinent.
 - Prévoir des dispositions prédéfinies, une disposition personnalisée, plusieurs emplacements de profils, une restauration élément par élément et une remise à zéro complète.

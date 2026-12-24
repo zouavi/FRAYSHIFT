@@ -12,7 +12,9 @@
 #include "CollisionShape.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "EnhancedInputSubsystems.h"
@@ -23,6 +25,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/App.h"
 #include "Rendering/DrawElements.h"
 #include "SceneView.h"
 #include "Styling/CoreStyle.h"
@@ -70,6 +73,15 @@ namespace RixeRadar
 		const double Forward = Offset.X * Cos + Offset.Y * Sin;
 		const double Right = Offset.Y * Cos - Offset.X * Sin;
 		return FVector2D(Right, -Forward) / FMath::Max(Range, 1.0);
+	}
+
+	FVector2D FromRadar(const FVector2D& Point, double Yaw, double Range)
+	{
+		double Sin, Cos;
+		FMath::SinCos(&Sin, &Cos, FMath::DegreesToRadians(Yaw));
+		const double Forward = -Point.Y * Range;
+		const double Right = Point.X * Range;
+		return FVector2D(Forward * Cos - Right * Sin, Forward * Sin + Right * Cos);
 	}
 
 	bool ClampToEdge(FVector2D& Point, double Edge)
@@ -130,33 +142,137 @@ void URixeRadarPrefs::Sanitize()
 	}
 }
 
-int32 FRixeWallGrid::Update(const UWorld& World, const FVector& Feet, bool bGrounded, double Range)
+FColor FRixeMapGrid::Colour(ERixeMapCell Kind, int32 Above, bool bEdge, bool bContrast)
+{
+	switch (Kind)
+	{
+	case ERixeMapCell::Wall:
+		if (bContrast)
+		{
+			return bEdge ? FColor::White : FColor(120, 120, 120);
+		}
+		return bEdge ? FColor(208, 226, 234) : FColor(104, 120, 132);
+	case ERixeMapCell::Floor:
+	{
+		if (bContrast)
+		{
+			return bEdge ? FColor(150, 150, 150) : FColor(26, 26, 26);
+		}
+		if (bEdge)
+		{
+			return FColor(134, 152, 164);
+		}
+		// Darker below the player, lighter above: a pit and a platform are told apart from the ground.
+		const float Shade = FMath::Clamp(1.f + Above / 400.f, 0.5f, 1.5f);
+		return FColor(FMath::RoundToInt32(48 * Shade), FMath::RoundToInt32(60 * Shade), FMath::RoundToInt32(70 * Shade));
+	}
+	default:
+		return FColor(0, 0, 0, 0);
+	}
+}
+
+void FRixeMapGrid::Reset()
+{
+	Cells.Init(FCell(), Side * Side);
+	Pixels.Init(FColor(0, 0, 0, 0), Side * Side);
+	bChanged = true;
+}
+
+const FRixeMapGrid::FCell* FRixeMapGrid::Find(int32 X, int32 Y) const
+{
+	const FCell& Found = Cells[Index(X, Y)];
+	return Found.X == X && Found.Y == Y ? &Found : nullptr;
+}
+
+void FRixeMapGrid::Draw(int32 X, int32 Y)
+{
+	const FCell* Mine = Find(X, Y);
+	if (!Mine)
+	{
+		return;
+	}
+	bool bEdge = false;
+	for (const FIntPoint& Way : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
+	{
+		const FCell* Next = Find(X + Way.X, Y + Way.Y);
+		if (!Next || Next->Kind == ERixeMapCell::Unknown)
+		{
+			continue;	// not known yet: drawn again when it is
+		}
+		if (Mine->Kind == ERixeMapCell::Wall)
+		{
+			bEdge |= Next->Kind != ERixeMapCell::Wall;
+		}
+		else if (Mine->Kind == ERixeMapCell::Floor)
+		{
+			bEdge |= Next->Kind == ERixeMapCell::Void || (Next->Kind == ERixeMapCell::Floor && Mine->Height - Next->Height > 40);
+		}
+	}
+	const FColor New = Colour(Mine->Kind, Mine->Height - FMath::RoundToInt32(LevelZ), bEdge, bContrast);
+	FColor& Pixel = Pixels[Index(X, Y)];
+	if (Pixel != New)
+	{
+		Pixel = New;
+		bChanged = true;
+	}
+}
+
+void FRixeMapGrid::Set(int32 X, int32 Y, ERixeMapCell Kind, int32 Height)
 {
 	if (Cells.IsEmpty())
 	{
-		Cells.SetNum(Side * Side);
-		LevelZ = Feet.Z;
+		Reset();
 	}
+	Cells[Index(X, Y)] = { X, Y, Level, Height, Kind };
+	Draw(X, Y);
+	Draw(X + 1, Y);
+	Draw(X - 1, Y);
+	Draw(X, Y + 1);
+	Draw(X, Y - 1);
+}
+
+int32 FRixeMapGrid::Update(const UWorld& World, const FVector& Feet, bool bGrounded, double Range, bool bInContrast)
+{
+	const int32 MeX = FMath::FloorToInt32(Feet.X / Cell);
+	const int32 MeY = FMath::FloorToInt32(Feet.Y / Cell);
+	// Three cells more than what is shown, so that the edge is ready before the player comes near it.
+	const int32 Reach = FMath::Min(FMath::CeilToInt32(Range / Cell) + 3, Side / 2 - 1);
+	// A new life somewhere else, or another range: the places kept in the table are not those around the player any more.
+	if (Cells.IsEmpty() || Reach != LastReach || FMath::Abs(MeX - Last.X) > Side / 4 || FMath::Abs(MeY - Last.Y) > Side / 4)
+	{
+		Reset();
+		LevelZ = Feet.Z;
+		LastReach = Reach;
+	}
+	Last = FIntPoint(MeX, MeY);
 	// A new floor: the old picture stays until each cell is looked at again. Not during a jump.
 	if (bGrounded && FMath::Abs(Feet.Z - LevelZ) > 100.0)
 	{
 		LevelZ = Feet.Z;
 		++Level;
 	}
+	if (bContrast != bInContrast)
+	{
+		bContrast = bInContrast;
+		for (int32 i = 0; i < Side * Side; ++i)
+		{
+			if (Cells[i].Kind != ERixeMapCell::Unknown)
+			{
+				Draw(Cells[i].X, Cells[i].Y);
+			}
+		}
+	}
 
-	const int32 MeX = FMath::FloorToInt32(Feet.X / Cell);
-	const int32 MeY = FMath::FloorToInt32(Feet.Y / Cell);
-	const int32 Reach = FMath::Min(FMath::CeilToInt32(Range / Cell), Side / 2 - 1);
 	FCollisionResponseContainer Only(ECR_Ignore);
 	Only.SetResponse(ECC_WorldStatic, ECR_Block);
 	const FCollisionResponseParams Response(Only);
-	const FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeRadarWalls), false);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeRadarMap), false);
 	// Chest height: low obstacles and the ground stay out, walls and high cover are in.
 	const FCollisionShape Box = FCollisionShape::MakeBox(FVector(Cell * 0.45, Cell * 0.45, 30.0));
 
 	int32 Looked = 0;
 	const int32 Width = 2 * Reach + 1;
-	for (int32 Step = 0; Step < Width * Width && Looked < PerFrame; ++Step)
+	for (int32 Step = 0; Step < FMath::Min(Width * Width, StepsPerFrame) && Looked < PerFrame; ++Step)
 	{
 		Cursor = (Cursor + 1) % (Width * Width);
 		const int32 DX = Cursor % Width - Reach;
@@ -167,29 +283,24 @@ int32 FRixeWallGrid::Update(const UWorld& World, const FVector& Feet, bool bGrou
 		}
 		const int32 X = MeX + DX;
 		const int32 Y = MeY + DY;
-		FCell& Found = Cells[Index(X, Y)];
+		const FCell& Found = Cells[Index(X, Y)];
 		if (Found.X == X && Found.Y == Y && Found.Level == Level)
 		{
 			continue;
 		}
-		Found.X = X;
-		Found.Y = Y;
-		Found.Level = Level;
-		Found.bWall = World.OverlapBlockingTestByChannel(FVector((X + 0.5) * Cell, (Y + 0.5) * Cell, LevelZ + 140.0),
-			FQuat::Identity, ECC_WorldStatic, Box, Params, Response);
 		++Looked;
+		const FVector Middle((X + 0.5) * Cell, (Y + 0.5) * Cell, LevelZ);
+		if (World.OverlapBlockingTestByChannel(Middle + FVector(0.0, 0.0, 140.0), FQuat::Identity, ECC_WorldStatic, Box, Params, Response))
+		{
+			Set(X, Y, ERixeMapCell::Wall, 0);
+			continue;
+		}
+		FHitResult Ground;
+		const bool bGround = World.LineTraceSingleByChannel(Ground, Middle + FVector(0.0, 0.0, 110.0), Middle - FVector(0.0, 0.0, 400.0),
+			ECC_WorldStatic, Params, Response);
+		Set(X, Y, bGround ? ERixeMapCell::Floor : ERixeMapCell::Void, bGround ? FMath::RoundToInt32(Ground.ImpactPoint.Z) : 0);
 	}
 	return Looked;
-}
-
-bool FRixeWallGrid::IsWall(int32 X, int32 Y) const
-{
-	if (Cells.IsEmpty())
-	{
-		return false;
-	}
-	const FCell& Found = Cells[Index(X, Y)];
-	return Found.X == X && Found.Y == Y && Found.bWall;
 }
 
 namespace
@@ -232,6 +343,35 @@ namespace
 				Points.Add(Centre + FVector2f(Cos, Sin) * Radius);
 			}
 			Add(Points, Colour);
+		}
+
+		/** The mark of a player: an arrow with a notch, turned by Angle (0 = up, clockwise). */
+		void AddArrow(const FVector2f& At, float Size, double Angle, const FLinearColor& Colour)
+		{
+			float Sin, Cos;
+			FMath::SinCos(&Sin, &Cos, static_cast<float>(Angle));
+			const auto P = [&](float X, float Y) { return At + FVector2f(X * Cos - Y * Sin, X * Sin + Y * Cos) * Size; };
+			Add({ P(0.f, -1.1f), P(0.8f, 0.9f), P(0.f, 0.45f) }, Colour);
+			Add({ P(0.f, -1.1f), P(0.f, 0.45f), P(-0.8f, 0.9f) }, Colour);
+		}
+
+		/** What the player sees: a light that goes out towards the edge. */
+		void AddCone(const FVector2f& At, float Radius, double HalfAngle, const FLinearColor& Colour)
+		{
+			constexpr int32 Parts = 12;
+			const int32 First = Vertices.Num();
+			Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Transform, At, FVector2f(0.5f, 0.5f), Colour.ToFColor(false)));
+			const FColor Rim = FLinearColor(Colour.R, Colour.G, Colour.B, 0.f).ToFColor(false);
+			for (int32 i = 0; i <= Parts; ++i)
+			{
+				float Sin, Cos;
+				FMath::SinCos(&Sin, &Cos, static_cast<float>(HalfAngle * (2.0 * i / Parts - 1.0)));
+				Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Transform, At + FVector2f(Sin, -Cos) * Radius, FVector2f(0.5f, 0.5f), Rim));
+				if (i > 0)
+				{
+					Indices.Append({ static_cast<SlateIndex>(First), static_cast<SlateIndex>(First + i), static_cast<SlateIndex>(First + i + 1) });
+				}
+			}
 		}
 
 		void Draw(FSlateWindowElementList& Out, int32 Layer) const
@@ -309,7 +449,7 @@ namespace
 		if (bContrast) return FLinearColor::White;
 		if (Kind == ERixePing::Danger) return FLinearColor(1.f, 0.62f, 0.05f);
 		const int32 Of = Kind == ERixePing::Enemy ? 1 - Team : Team;
-		return RixeColours::InterfaceColour(World, Of, Of == 0 ? FLinearColor(1.f, 0.16f, 0.1f) : FLinearColor(0.16f, 0.5f, 1.f));
+		return RixeColours::MarkerColour(World, Of, Team);
 	}
 }
 
@@ -393,7 +533,9 @@ void URixeRadarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	Yaw = PC->GetControlRotation().Yaw;
 	const UPawnMovementComponent* Movement = Pawn->GetMovementComponent();
 	const FVector Feet = Centre - FVector(0.0, 0.0, Pawn->GetSimpleCollisionHalfHeight());
-	Grid.Update(*World, Feet, !Movement || !Movement->IsFalling(), Range);
+	Grid.Update(*World, Feet, !Movement || !Movement->IsFalling(), Range, Prefs()->bContrast);
+	SendMap(Now);
+	HalfView = PC->PlayerCameraManager ? FMath::DegreesToRadians(FMath::Clamp(PC->PlayerCameraManager->GetFOVAngle(), 20.f, 140.f) * 0.5) : 0.8;
 
 	for (TActorIterator<APawn> It(World); bTeams && It; ++It)
 	{
@@ -405,8 +547,46 @@ void URixeRadarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		FAlly& Ally = Allies.AddDefaulted_GetRef();
 		Ally.Point = RixeRadar::ToRadar(FVector2D(Offset), Yaw, Range);
 		Ally.bFar = RixeRadar::ClampToEdge(Ally.Point, 0.93);
+		Ally.Facing = FMath::DegreesToRadians(It->GetActorRotation().Yaw - Yaw);
 		Ally.Floor = Offset.Z > 200.0 ? 1 : (Offset.Z < -200.0 ? -1 : 0);
 	}
+}
+
+void URixeRadarWidget::SendMap(double Now)
+{
+	if (!Grid.bChanged || Now - MapTime < 0.1 || !FApp::CanEverRender())
+	{
+		return;
+	}
+	constexpr int32 Side = FRixeMapGrid::Side;
+	if (!Map)
+	{
+		Map = UTexture2D::CreateTransient(Side, Side, PF_B8G8R8A8, TEXT("RixeRadarMap"));
+		if (!Map)
+		{
+			return;
+		}
+		Map->SRGB = true;
+		Map->Filter = TF_Bilinear;
+		Map->AddressX = TA_Wrap;
+		Map->AddressY = TA_Wrap;
+		Map->NeverStream = true;
+		Map->UpdateResource();
+		MapBrush.SetResourceObject(Map);
+		MapBrush.ImageSize = FVector2f(Side, Side);
+	}
+	MapTime = Now;
+	Grid.bChanged = false;
+	// The render thread reads this copy later and gives it back.
+	const TArray<FColor>& Picture = Grid.Picture();
+	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Side, Side);
+	uint8* Copy = static_cast<uint8*>(FMemory::Malloc(Picture.NumBytes()));
+	FMemory::Memcpy(Copy, Picture.GetData(), Picture.NumBytes());
+	Map->UpdateTextureRegions(0, 1, Region, Side * sizeof(FColor), sizeof(FColor), Copy, [](uint8* Data, const FUpdateTextureRegion2D* Regions)
+	{
+		FMemory::Free(Data);
+		delete Regions;
+	});
 }
 
 void URixeRadarWidget::SetWheel(APlayerController* PC, bool bOpen)
@@ -517,9 +697,9 @@ int32 URixeRadarWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 	}
 	if (bWheel || GetWorld()->GetRealTimeSeconds() - RefusedTime < RixeRadar::RefusedSeconds)
 	{
-		PaintWheel(AllottedGeometry, OutDrawElements, LayerId + 12);
+		PaintWheel(AllottedGeometry, OutDrawElements, LayerId + 14);
 	}
-	return LayerId + 16;
+	return LayerId + 18;
 }
 
 void URixeRadarWidget::PaintRadar(const FGeometry& Geometry, FSlateWindowElementList& Out, int32 Layer) const
@@ -527,50 +707,45 @@ void URixeRadarWidget::PaintRadar(const FGeometry& Geometry, FSlateWindowElement
 	const URixeRadarPrefs& P = *Prefs();
 	const double Range = P.bWide ? RixeRadar::WideRange : RixeRadar::NearRange;
 	const float R = P.Size * 0.5f;
-	// On the left the health bar comes first: the radar starts under it.
-	const FVector2f Middle(P.bRight ? Geometry.GetLocalSize().X - 24.f - R : 24.f + R, (P.bRight ? 24.f : 84.f) + R);
+	const FVector2f Middle(P.bRight ? Geometry.GetLocalSize().X - 24.f - R : 24.f + R, 24.f + R);
 	const auto At = [&Middle, R](const FVector2D& Point) { return Middle + FVector2f(Point) * R; };
 
 	FRadarMesh Mesh(Geometry.GetAccumulatedRenderTransform());
 	Mesh.AddDisc(Middle, R, Faded(RadarInk, P.bContrast ? 0.95f : 0.8f * P.Opacity), 64);
 
-	// Walls: each row of touching cells is one strip, cut where the circle ends.
-	const FLinearColor Wall = P.bContrast ? FLinearColor(0.75f, 0.75f, 0.75f) : FLinearColor(0.3f, 0.42f, 0.5f, P.Opacity);
-	const double Cell = FRixeWallGrid::Cell;
-	const int32 Reach = FMath::CeilToInt32(Range / Cell);
-	const int32 MeX = FMath::FloorToInt32(Centre.X / Cell);
-	const int32 MeY = FMath::FloorToInt32(Centre.Y / Cell);
-	for (int32 X = MeX - Reach; X <= MeX + Reach; ++X)
-	{
-		const double Low = X * Cell - Centre.X;
-		const double High = Low + Cell;
-		const double Side = FMath::Max(FMath::Abs(Low), FMath::Abs(High));
-		if (Side >= Range)
-		{
-			continue;
-		}
-		const double Chord = FMath::Sqrt(Range * Range - Side * Side);
-		for (int32 Y = MeY - Reach; Y <= MeY + Reach; ++Y)
-		{
-			if (!Grid.IsWall(X, Y))
-			{
-				continue;
-			}
-			const int32 First = Y;
-			while (Y < MeY + Reach && Grid.IsWall(X, Y + 1))
-			{
-				++Y;
-			}
-			const double From = FMath::Max(First * Cell - Centre.Y, -Chord);
-			const double To = FMath::Min((Y + 1) * Cell - Centre.Y, Chord);
-			if (From < To)
-			{
-				const auto Corner = [&](double A, double B) { return At(RixeRadar::ToRadar(FVector2D(A, B), Yaw, Range)); };
-				Mesh.Add({ Corner(Low, From), Corner(High, From), Corner(High, To), Corner(Low, To) }, Wall);
-			}
-		}
-	}
 	Mesh.Draw(Out, Layer);
+
+	// The map: one disc cut out of the picture, which goes round and turns with the player.
+	if (Map)
+	{
+		constexpr double Whole = FRixeMapGrid::Side * FRixeMapGrid::Cell;
+		const FVector2D Start(FMath::Frac(Centre.X / Whole), FMath::Frac(Centre.Y / Whole));
+		const FColor Tint = FLinearColor(1.f, 1.f, 1.f, P.bContrast ? 1.f : P.Opacity).ToFColor(false);
+		const FSlateRenderTransform& Transform = Geometry.GetAccumulatedRenderTransform();
+		TArray<FSlateVertex> Vertices;
+		TArray<SlateIndex> Indices;
+		const auto Add = [&](const FVector2D& Point)
+		{
+			const FVector2D Place = Start + RixeRadar::FromRadar(Point, Yaw, Range) / Whole;
+			Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Transform, At(Point), FVector2f(Place), Tint));
+		};
+		Add(FVector2D::ZeroVector);
+		for (int32 i = 0; i <= 64; ++i)
+		{
+			double Sin, Cos;
+			FMath::SinCos(&Sin, &Cos, UE_DOUBLE_TWO_PI * i / 64);
+			Add(FVector2D(Cos, Sin));
+			if (i > 0)
+			{
+				Indices.Append({ SlateIndex(0), static_cast<SlateIndex>(i), static_cast<SlateIndex>(i + 1) });
+			}
+		}
+		FSlateDrawElement::MakeCustomVerts(Out, Layer + 1, FSlateApplication::Get().GetRenderer()->GetResourceHandle(MapBrush), Vertices, Indices,
+			nullptr, 0, 0, ESlateDrawEffect::None, ESlateBatchDrawFlag::TileU | ESlateBatchDrawFlag::TileV);
+	}
+	FRadarMesh View(Geometry.GetAccumulatedRenderTransform());
+	View.AddCone(Middle, R, FMath::Min(HalfView, 1.2), FLinearColor(1.f, 1.f, 1.f, 0.3f));
+	View.Draw(Out, Layer + 2);
 
 	FStroke Ring;
 	for (int32 i = 0; i <= 64; ++i)
@@ -579,30 +754,37 @@ void URixeRadarWidget::PaintRadar(const FGeometry& Geometry, FSlateWindowElement
 		FMath::SinCos(&Sin, &Cos, UE_TWO_PI * i / 64);
 		Ring.Add(Middle + FVector2f(Cos, Sin) * R);
 	}
-	DrawStroke(Geometry, Out, Layer + 1, Ring, P.bContrast ? FLinearColor::White : Faded(RixePresentation::Signal, P.Opacity), 1.5f);
+	DrawStroke(Geometry, Out, Layer + 2, Ring, P.bContrast ? FLinearColor::White : Faded(RixePresentation::Signal, P.Opacity), 1.5f);
+
+	// North, so that players can tell each other a direction.
+	const FVector2D North = RixeRadar::ToRadar(FVector2D(1.0, 0.0), Yaw, 1.0);
+	DrawLabel(Geometry, Out, Layer + 4, TEXT("N"), At(North * 0.9) - FVector2f(0.f, 8.f), 9, FLinearColor::White, FLinearColor::Transparent);
 
 	FRadarMesh Marks(Geometry.GetAccumulatedRenderTransform());
 	const FLinearColor Mine = PingColour(this, ERixePing::Here, Team, P.bContrast);
 	for (const FAlly& Ally : Allies)
 	{
 		const FVector2f Point = At(Ally.Point);
-		const float Size = Ally.bFar ? 3.f : 5.f;
-		Marks.AddDisc(Point, Size + 1.5f, FLinearColor::Black, 12);
-		Marks.AddDisc(Point, Size, Mine, 12);
+		if (Ally.bFar)
+		{
+			Marks.AddDisc(Point, 4.5f, FLinearColor::Black, 12);
+			Marks.AddDisc(Point, 3.f, Mine, 12);
+		}
+		else
+		{
+			Marks.AddArrow(Point, 9.f, Ally.Facing, FLinearColor::Black);
+			Marks.AddArrow(Point, 6.5f, Ally.Facing, Mine);
+		}
 		if (Ally.Floor != 0)
 		{
-			// A small arrow over or under the dot: a floor up or down.
+			// A small triangle over or under the mark: a floor up or down.
 			const float Way = Ally.Floor > 0 ? -1.f : 1.f;
 			Marks.Add({ Point + FVector2f(0.f, Way * 14.f), Point + FVector2f(4.f, Way * 8.f), Point + FVector2f(-4.f, Way * 8.f) }, FLinearColor::White);
 		}
 	}
-	const auto Self = [&Marks, &Middle](float Size, const FLinearColor& Colour)
-	{
-		Marks.Add({ Middle + FVector2f(0.f, -Size), Middle + FVector2f(Size * 0.75f, Size * 0.8f), Middle + FVector2f(-Size * 0.75f, Size * 0.8f) }, Colour);
-	};
-	Self(10.f, FLinearColor::Black);
-	Self(7.f, FLinearColor::White);
-	Marks.Draw(Out, Layer + 3);
+	Marks.AddArrow(Middle, 11.f, 0.0, FLinearColor::Black);
+	Marks.AddArrow(Middle, 8.f, 0.0, FLinearColor::White);
+	Marks.Draw(Out, Layer + 5);
 
 	const double Now = GetWorld()->GetRealTimeSeconds();
 	for (const FShown& Shown : Pings)
@@ -613,7 +795,7 @@ void URixeRadarWidget::PaintRadar(const FGeometry& Geometry, FSlateWindowElement
 		}
 		FVector2D Point = RixeRadar::ToRadar(FVector2D(Shown.Ping.Location - Centre), Yaw, Range);
 		RixeRadar::ClampToEdge(Point, 0.9);
-		DrawPing(Geometry, Out, Layer + 4, Shown.Ping.Kind, At(Point), 6.f,
+		DrawPing(Geometry, Out, Layer + 6, Shown.Ping.Kind, At(Point), 6.f,
 			Faded(PingColour(this, Shown.Ping.Kind, Team, P.bContrast), RixePings::Opacity(Shown.Ping.Kind, Now - Shown.Start)));
 	}
 }

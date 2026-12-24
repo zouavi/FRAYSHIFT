@@ -37,7 +37,7 @@ LINE = re.compile(r"rixe\.test\.colours: (alone|host|client), preset (\d+), acti
 PARTS = ("ally", "ally_bars", "ally_hidden", "enemy", "enemy_bars", "enemy_hidden", "TxtTeam", "LblRed", "LblBlue")
 Colour = tuple[float, float, float]
 RED, BLUE = (0.85, 0.07, 0.05), (0.05, 0.22, 0.95)
-BAR_ALLY, BAR_ENEMY = (0.2, 0.62, 1.0), (1.0, 0.22, 0.1)
+BAR_ALLY, BAR_ENEMY = (0.08, 0.8, 0.16), (1.0, 0.1, 0.06)
 PALETTES = {1: (BLUE, (0.95, 0.45, 0.0)), 2: (BLUE, (0.9, 0.72, 0.0)), 3: ((0.0, 0.6, 0.65), (0.9, 0.05, 0.25))}
 CUSTOM = (120, 330)   # two hues that are easy to tell apart
 TOO_CLOSE = (30, 35)  # refused
@@ -80,7 +80,7 @@ def shows(reading: dict, pair: tuple[Colour, Colour]) -> bool:
 
 
 def official(reading: dict) -> bool:
-    """Red and blue belong to the teams, and the bars that are shown have their usual two colours."""
+    """Red and blue belong to the teams, and the bars that are shown are green for an ally, red for an enemy."""
     own, other = (RED, BLUE) if reading["team"] == 0 else (BLUE, RED)
     return (not reading["active"] and only(reading["ally"], own) and only(reading["enemy"], other)
             and near(reading["ally_bars"], BAR_ALLY) and near(reading["enemy_bars"], BAR_ENEMY))
