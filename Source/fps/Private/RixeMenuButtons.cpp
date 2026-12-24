@@ -549,6 +549,12 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		for (const auto& ArsenalRow : Rows)
 		{
 			RixeMenuButtons::Append(Arsenal, ArsenalRow.Key, ArsenalRow.Value);
+			// Rows closer together: the model row and the weapon table must fit above the buttons at the bottom.
+			auto* Place = CastChecked<UVerticalBoxSlot>(ArsenalRow.Key->Slot);
+			FMargin Space = Place->GetPadding();
+			Space.Top *= 0.5f;
+			Space.Bottom *= 0.5f;
+			Place->SetPadding(Space);
 		}
 		RefreshModels();
 	}

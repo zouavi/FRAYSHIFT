@@ -166,7 +166,7 @@ namespace RixePresentation
 		Backing->SetPadding(FMargin(10.f,4.f));
 		Backing->SetVisibility(ESlateVisibility::HitTestInvisible);
 		Backing->SetContent(Grid);
-		Page->AddChildToVerticalBox(Backing)->SetPadding(FMargin(0.f, 8.f));
+		Page->AddChildToVerticalBox(Backing)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
 		const TCHAR* Ids[] = { TEXT("AR"), TEXT("DMR"), TEXT("LMG"), TEXT("SMG"),
 			TEXT("Pistol"), TEXT("Revolver"), TEXT("Shotgun"), TEXT("Sniper") };
 		// The words of the choice buttons above the table.
