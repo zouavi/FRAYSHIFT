@@ -200,15 +200,16 @@ class ComparisonTest(unittest.TestCase):
         report = json.loads((self.out / "comparison.json").read_text())
         self.assertFalse(report["medians"]["GameThreadTime_avg"]["median_within_target"])
 
-    def test_game_thread_average_target_depends_on_the_map(self):
-        runs = {role: [{"GameThreadTime_avg": 12.5, "GameThreadTime_p95": 12.5}] * 3
+    def test_game_thread_targets_depend_on_the_map(self):
+        runs = {role: [{"GameThreadTime_avg": 12.5, "GameThreadTime_p95": 16}] * 3
                 for role in ("reference", "candidate")}
-        for map_name, target, reached in (("arena", 13, True), ("depot", 12, False)):
+        for map_name, average, p95, reached in (("arena", 13, 17, True), ("depot", 12, 15, False)):
             with self.subTest(map_name=map_name):
                 result = compare.compare(runs, "balanced", map_name)
-                self.assertEqual(result["GameThreadTime_avg"]["target"], target)
+                self.assertEqual(result["GameThreadTime_avg"]["target"], average)
                 self.assertEqual(result["GameThreadTime_avg"]["median_within_target"], reached)
-                self.assertEqual(result["GameThreadTime_p95"]["target"], 10)
+                self.assertEqual(result["GameThreadTime_p95"]["target"], p95)
+                self.assertEqual(result["GameThreadTime_p95"]["median_within_target"], reached)
 
     def test_one_missing_gpu_sample_prevents_a_gpu_verdict(self):
         result = compare.compare({"reference": [{"GPUTime_avg": 9}] * 3,

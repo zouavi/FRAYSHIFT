@@ -20,10 +20,10 @@ PRESETS = {"balanced": "Équilibré", "performance": "Performance"}
 WARMUP, SECONDS, TEAM = 25, 60, 10
 RESOLUTION = "1920x1080"
 # Provisional Balanced targets, SUIVI section 53. One measured minute per run.
-# The average of the game thread at 10 v 10 depends on the map: owner decision, SUIVI section 237.
-GAME_THREAD_AVG = {"arena": 13, "depot": 12}
-LIMITS = {"frame_ms_p95": 16.7, "low1_fps": 45, "GameThreadTime_avg": GAME_THREAD_AVG,
-          "GameThreadTime_p95": 10, "GPUTime_avg": 14, "spikes_over_50ms": 1}
+# The game thread at 10 v 10 depends on the map: owner decisions, SUIVI sections 237 and 238.
+MAP_LIMITS = {"arena": {"GameThreadTime_avg": 13, "GameThreadTime_p95": 17},
+              "depot": {"GameThreadTime_avg": 12, "GameThreadTime_p95": 15}}
+LIMITS = {"frame_ms_p95": 16.7, "low1_fps": 45, "GPUTime_avg": 14, "spikes_over_50ms": 1}
 
 
 def check_log(path: Path, map_name: str, preset: str) -> dict[str, str]:
@@ -75,16 +75,17 @@ def capture(exe: Path, folder: Path, map_name: str, preset: str) -> dict:
 
 def compare(runs: dict[str, list[dict]], preset: str, map_name: str) -> dict:
     """Compare equal-weight run medians. Never average away an absent metric."""
+    limits = LIMITS | MAP_LIMITS[map_name]
     metrics = {}
-    for key in ("avg_fps", *LIMITS):
+    for key in ("avg_fps", *limits):
         row = {}
         for role, samples in runs.items():
             values = [sample.get(key) for sample in samples]
             row[role] = statistics.median(values) if None not in values else None
         if None not in row.values():
             row["delta"] = round(row["candidate"] - row["reference"], 6)
-        if preset == "balanced" and key in LIMITS and row["candidate"] is not None:
-            limit = GAME_THREAD_AVG[map_name] if key == "GameThreadTime_avg" else LIMITS[key]
+        if preset == "balanced" and key in limits and row["candidate"] is not None:
+            limit = limits[key]
             row["target"] = limit
             row["median_within_target"] = (row["candidate"] >= limit if key == "low1_fps"
                                            else row["candidate"] <= limit)
