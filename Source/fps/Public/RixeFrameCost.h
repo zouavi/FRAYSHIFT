@@ -43,8 +43,13 @@ public:
 	/**
 	 * Stops the tick of the weapon's hidden skeletal meshes: they have no animation, so each tick wrote the same
 	 * reference pose again. Sockets (muzzle) and attached parts keep following the hand.
+	 * Shown ones without animation tick a few times a second (rixe.perf.WeaponMeshInterval) instead of every frame: the
+	 * tick also picks their level of detail, so it cannot stop.
 	 */
 	static void TrimWeapon(AActor* Weapon);
+
+	/** True when nothing moves this mesh's bones: no animation, no clothing, no physics. */
+	static bool IsStillMesh(const USkeletalMeshComponent* Mesh);
 
 	/** True when ticking this mesh cannot change anything: hidden, no animation, no clothing, no physics. */
 	static bool IsIdleMesh(const USkeletalMeshComponent* Mesh);

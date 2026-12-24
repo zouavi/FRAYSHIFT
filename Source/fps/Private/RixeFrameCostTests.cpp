@@ -279,7 +279,8 @@ bool FRixeFrameCostWeaponTest::RunTest(const FString& Parameters)
 		TInlineComponentArray<USkeletalMeshComponent*> Meshes(Weapon);
 		TestTrue(TEXT("the weapon has skeletal meshes"), Meshes.Num() > 0);
 
-		// Shown meshes keep their tick: it also picks their level of detail.
+		// Shown meshes keep their tick, a few times a second: it also picks their level of detail.
+		int32 Slowed = 0;
 		for (USkeletalMeshComponent* Mesh : Meshes)
 		{
 			Mesh->SetVisibility(true);
@@ -290,7 +291,11 @@ bool FRixeFrameCostWeaponTest::RunTest(const FString& Parameters)
 		for (const USkeletalMeshComponent* Mesh : Meshes)
 		{
 			TestTrue(Mesh->GetName() + TEXT(" shown: still ticks"), Mesh->IsComponentTickEnabled());
+			TestEqual(Mesh->GetName() + TEXT(" shown: ticks less often only if nothing animates it"),
+				Mesh->GetComponentTickInterval() > 0.f, URixeFrameCostSubsystem::IsStillMesh(Mesh));
+			Slowed += Mesh->GetComponentTickInterval() > 0.f ? 1 : 0;
 		}
+		TestTrue(TEXT("shown weapon meshes tick less often"), Slowed > 0);
 
 		int32 Stopped = 0;
 		for (USkeletalMeshComponent* Mesh : Meshes)
