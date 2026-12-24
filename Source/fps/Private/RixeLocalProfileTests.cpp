@@ -449,7 +449,7 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 	// Chat command keeps the spaces of the path and accepts quotes.
 	TestTrue(TEXT("/profil dossier handled"), P->HandleChatCommand(FString::Printf(TEXT("/profil dossier \"%s\""), *Ext), Note));
 	TestEqual(TEXT("folder set from chat"), P->GetBackupFolder(), Ext);
-	TestTrue(TEXT("the note warns about sync services"), Note.Contains(TEXT("synchronise")));
+	TestTrue(TEXT("the note warns about sync services"), Note.Contains(TEXT("synchronisé")));
 	P->ReloadFromDisk();
 	TestEqual(TEXT("folder remembered after reload"), P->GetBackupFolder(), Ext);
 
@@ -567,7 +567,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("confirmed chat reset handled"), P->HandleChatCommand(TEXT("/profil effacer confirmer"), Note));
-	TestTrue(TEXT("note says everything was erased"), Note.Contains(TEXT("Toutes vos donnees")));
+	TestTrue(TEXT("note says everything was erased"), Note.Contains(TEXT("Toutes vos données")));
 	TestTrue(TEXT("note names what is not erased"), Note.Contains(TEXT("dossier externe")));
 	for (const FString& Path : Planted)
 	{

@@ -1074,7 +1074,7 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 	{
 		if (Career.bReadOnly)
 		{
-			CareerNote = TEXT(" Progression non importee : la sauvegarde locale vient d'un jeu plus recent.");
+			CareerNote = TEXT(" Progression non importée : la sauvegarde locale vient d'un jeu plus récent.");
 		}
 		else
 		{
@@ -1196,7 +1196,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		const APlayerController* PC = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
 		const FString Code = MakeFriendCode(PC && PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString());
 		FPlatformApplicationMisc::ClipboardCopy(*Code);
-		OutNote = FString::Printf(TEXT("Code ami copie dans le presse-papiers : %s"), *Code);
+		OutNote = FString::Printf(TEXT("Code ami copié dans le presse-papiers : %s"), *Code);
 	}
 	else if (Sub == TEXT("menu"))
 	{
@@ -1205,7 +1205,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		{
 			GI->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateUObject(this, &URixeLocalProfileSubsystem::OpenFriendsPanel));
 		}
-		OutNote = TEXT("Ecran Amis ouvert (Echap pour fermer).");
+		OutNote = TEXT("Écran Amis ouvert (Échap pour fermer).");
 	}
 	else if (Sub == TEXT("ajouter"))
 	{
@@ -1223,7 +1223,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		FString Why;
 		if (!Rest.IsEmpty() && TryRemoveFriend(Rest, Why))
 		{
-			OutNote = TEXT("Ami retire.");
+			OutNote = TEXT("Ami retiré.");
 		}
 		else
 		{
@@ -1233,14 +1233,14 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	else if (Sub == TEXT("liste"))
 	{
 		const TArray<FString> Names = GetFriendNames();
-		OutNote = Names.Num() == 0 ? FString(TEXT("Aucun ami enregistre.")) : FString::Printf(TEXT("Amis (%d) : %s"), Names.Num(), *FString::Join(Names, TEXT(", ")));
+		OutNote = Names.Num() == 0 ? FString(TEXT("Aucun ami enregistré.")) : FString::Printf(TEXT("Amis (%d) : %s"), Names.Num(), *FString::Join(Names, TEXT(", ")));
 	}
 	else if (Sub == TEXT("exporter"))
 	{
 		// Plain text for now (not encrypted, no progression): the player pastes it on another PC.
 		const FString Code = ExportCode();
 		FPlatformApplicationMisc::ClipboardCopy(*Code);
-		OutNote = TEXT("Code d'export copie dans le presse-papiers (profil, amis, progression, blocages et serveurs ; non chiffre, sans les reglages : utilisez exporter-chiffre). Ne le partagez pas.");
+		OutNote = TEXT("Code d'export copié dans le presse-papiers (profil, amis, progression, blocages et serveurs ; non chiffré, sans les réglages : utilisez exporter-chiffre). Ne le partagez pas.");
 	}
 	else if (Sub == TEXT("importer"))
 	{
@@ -1260,7 +1260,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		{
 			List += FString::Printf(TEXT("%s%s=%lld"), List.IsEmpty() ? TEXT("") : TEXT(", "), *N, Career.Get(N));
 		}
-		OutNote = List.IsEmpty() ? FString(TEXT("Aucune progression enregistree pour l'instant.")) : TEXT("Progression : ") + List;
+		OutNote = List.IsEmpty() ? FString(TEXT("Aucune progression enregistrée pour l'instant.")) : TEXT("Progression : ") + List;
 	}
 	else if (Sub == TEXT("exporter-chiffre"))
 	{
@@ -1268,7 +1268,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		const FString Pass = Parts.Num() > 2 ? Parts[2] : FString();
 		if (Pass.Len() < RixeSecureExport::MinPassphraseLength)
 		{
-			OutNote = FString::Printf(TEXT("Usage : /profil exporter-chiffre MOTDEPASSE (au moins %d caracteres, sans espace)."), RixeSecureExport::MinPassphraseLength);
+			OutNote = FString::Printf(TEXT("Usage : /profil exporter-chiffre MOTDEPASSE (au moins %d caractères, sans espace)."), RixeSecureExport::MinPassphraseLength);
 		}
 		else
 		{
@@ -1282,7 +1282,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 			[](FSecureResult& Result)
 			{
 				FPlatformApplicationMisc::ClipboardCopy(*Result.Text);
-				Result.Note = TEXT("Code d'export chiffre copie dans le presse-papiers. Sans le mot de passe, il est illisible : ne le perdez pas, il n'existe aucune recuperation.");
+				Result.Note = TEXT("Code d'export chiffré copié dans le presse-papiers. Sans le mot de passe, il est illisible : ne le perdez pas, il n'existe aucune récupération.");
 			}, ChatNote());
 		}
 	}
@@ -1330,7 +1330,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	{
 		if (Parts.Num() < 3)
 		{
-			OutNote = TEXT("Usage : /profil restaurer MOTDEPASSE [FICHIER] (sans fichier : la plus recente du dossier ; remplace identifiant, amis et progression).");
+			OutNote = TEXT("Usage : /profil restaurer MOTDEPASSE [FICHIER] (sans fichier : la plus récente du dossier ; remplace identifiant, amis et progression).");
 		}
 		else
 		{
@@ -1347,7 +1347,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		}
 		else
 		{
-			OutNote = TEXT("Efface sur ce PC toutes vos donnees de jeu : identifiant, amis, progression, joueurs bloques, reglages, viseur, journaux et rapports de plantage (pas les sauvegardes de votre dossier externe ni les codes copies ailleurs). Tapez /profil effacer confirmer pour valider.");
+			OutNote = TEXT("Efface sur ce PC toutes vos données de jeu : identifiant, amis, progression, joueurs bloqués, réglages, viseur, journaux et rapports de plantage (pas les sauvegardes de votre dossier externe ni les codes copiés ailleurs). Tapez /profil effacer confirmer pour valider.");
 		}
 	}
 	else
@@ -1467,7 +1467,7 @@ bool URixeLocalProfileSubsystem::SetBackupFolder(const FString& Folder, FString&
 	{
 		BackupFolder.Empty();
 		IFileManager::Get().Delete(*SettingPath, false, true, true);
-		OutNote = TEXT("Dossier de sauvegarde oublie. Les fichiers deja ecrits dans ce dossier ne sont pas supprimes.");
+		OutNote = TEXT("Dossier de sauvegarde oublié. Les fichiers déjà écrits dans ce dossier ne sont pas supprimés.");
 		return true;
 	}
 	const FString Clean = CleanFolderPath(Folder);
@@ -1478,14 +1478,14 @@ bool URixeLocalProfileSubsystem::SetBackupFolder(const FString& Folder, FString&
 	}
 	if (!IFileManager::Get().DirectoryExists(*Clean))
 	{
-		OutNote = TEXT("Ce dossier n'existe pas. Creez-le d'abord.");
+		OutNote = TEXT("Ce dossier n'existe pas. Créez-le d'abord.");
 		return false;
 	}
 	FString OwnDir = FPaths::ConvertRelativePathToFull(ProfileDir());
 	FPaths::NormalizeDirectoryName(OwnDir);
 	if (FPaths::IsUnderDirectory(Clean, OwnDir))
 	{
-		OutNote = TEXT("Choisissez un dossier hors des donnees du jeu (elles sont effacees par /profil effacer).");
+		OutNote = TEXT("Choisissez un dossier hors des données du jeu (elles sont effacées par /profil effacer).");
 		return false;
 	}
 	if (!RixeSaveFile::WriteText(SettingPath, Clean))
@@ -1494,7 +1494,7 @@ bool URixeLocalProfileSubsystem::SetBackupFolder(const FString& Folder, FString&
 		return false;
 	}
 	BackupFolder = Clean;
-	OutNote = FString::Printf(TEXT("Dossier de sauvegarde : %s. Les sauvegardes y sont toujours chiffrees. Si ce dossier est synchronise par un service, ce service voit le nom, la taille et la date des fichiers et peut garder d'anciennes versions."), *Clean);
+	OutNote = FString::Printf(TEXT("Dossier de sauvegarde : %s. Les sauvegardes y sont toujours chiffrées. Si ce dossier est synchronisé par un service, ce service voit le nom, la taille et la date des fichiers et peut garder d'anciennes versions."), *Clean);
 	return true;
 }
 
@@ -1507,7 +1507,7 @@ bool URixeLocalProfileSubsystem::CanBackup(const FString& Passphrase, FString& O
 	}
 	if (Passphrase.Len() < RixeSecureExport::MinPassphraseLength)
 	{
-		OutNote = FString::Printf(TEXT("Mot de passe trop court (au moins %d caracteres, sans espace)."), RixeSecureExport::MinPassphraseLength);
+		OutNote = FString::Printf(TEXT("Mot de passe trop court (au moins %d caractères, sans espace)."), RixeSecureExport::MinPassphraseLength);
 		return false;
 	}
 	return true;
@@ -1526,12 +1526,12 @@ URixeLocalProfileSubsystem::FSecureResult URixeLocalProfileSubsystem::WriteBacku
 	FString Check;
 	if (Code.IsEmpty() || !RixeSaveFile::WriteText(Path, Code) || !FFileHelper::LoadFileToString(Check, *Path) || !Check.Equals(Code, ESearchCase::CaseSensitive))
 	{
-		Result.Note = TEXT("Echec de l'ecriture de la sauvegarde (dossier en lecture seule ou plein ?).");
+		Result.Note = TEXT("Échec de l'écriture de la sauvegarde (dossier en lecture seule ou plein ?).");
 		return Result;
 	}
 	Result.bOk = true;
 	Result.File = Path;
-	Result.Note = FString::Printf(TEXT("Sauvegarde chiffree ecrite : %s. Sans le mot de passe elle est illisible et aucune recuperation n'existe."), *FPaths::GetCleanFilename(Path));
+	Result.Note = FString::Printf(TEXT("Sauvegarde chiffrée écrite : %s. Sans le mot de passe elle est illisible et aucune récupération n'existe."), *FPaths::GetCleanFilename(Path));
 	return Result;
 }
 
@@ -1620,7 +1620,7 @@ void URixeLocalProfileSubsystem::ApplyBackup(FSecureResult& Result)
 	Result.bOk = ApplyImport(Result.Text, true, Result.Note);
 	if (Result.bOk)
 	{
-		Result.Note = FString::Printf(TEXT("Restaure depuis %s. "), *FPaths::GetCleanFilename(Result.File)) + Result.Note;
+		Result.Note = FString::Printf(TEXT("Restauré depuis %s. "), *FPaths::GetCleanFilename(Result.File)) + Result.Note;
 	}
 }
 
@@ -1861,9 +1861,9 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 	if (Failed.Num() > 0)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: reset could not delete: %s"), *FString::Join(Failed, TEXT(", ")));
-		return FString::Printf(TEXT("Effacement incomplet : %d emplacement(s) n'ont pas pu etre supprimes (fichier ouvert ?). Fermez le jeu puis recommencez."), Failed.Num());
+		return FString::Printf(TEXT("Effacement incomplet : %d emplacement(s) n'ont pas pu être supprimés (fichier ouvert ?). Fermez le jeu puis recommencez."), Failed.Num());
 	}
-	return TEXT("Toutes vos donnees de jeu sur ce PC ont ete effacees (identifiant, pseudonyme, amis, serveurs favoris, progression, blocages, reglages, viseur, journaux, rapports de plantage). Redemarrez le jeu pour revenir aux reglages par defaut. Ne sont pas supprimes : les sauvegardes de votre dossier externe, les codes copies ailleurs et les copies de Windows ou d'un service de stockage.");
+	return TEXT("Toutes vos données de jeu sur ce PC ont été effacées (identifiant, pseudonyme, amis, serveurs favoris, progression, blocages, réglages, viseur, journaux, rapports de plantage). Redémarrez le jeu pour revenir aux réglages par défaut. Ne sont pas supprimés : les sauvegardes de votre dossier externe, les codes copiés ailleurs et les copies de Windows ou d'un service de stockage.");
 }
 
 void URixeLocalProfileSubsystem::FinishPendingLogCleanup()

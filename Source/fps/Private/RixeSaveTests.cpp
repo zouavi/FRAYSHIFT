@@ -331,7 +331,7 @@ bool FRixeSaveResetTest::RunTest(const FString& Parameters)
 		FFileHelper::SaveStringToFile(TEXT("donnee-joueur"), *FPaths::Combine(Saved, Relative));
 	}
 
-	TestTrue(TEXT("complete"), P->ResetAllGameData().Contains(TEXT("Toutes vos donnees")));
+	TestTrue(TEXT("complete"), P->ResetAllGameData().Contains(TEXT("Toutes vos données")));
 
 	// Nothing is left but the files of the new, empty profile, and none holds anything from before.
 	TArray<FString> Left;

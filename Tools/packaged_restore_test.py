@@ -311,7 +311,7 @@ def scenario(exe: Path, root: Path, timeout: int, checks: dict[str, bool]) -> No
     say(f"erased: {said[:60]} / {erased_keys} / names still in {with_names}, after the next start in {left}")
     say(f"after the erasure and a restart: {last}")
     checks |= {
-        "erase_said_all": said.startswith("Toutes vos donnees"),
+        "erase_said_all": said.startswith("Toutes vos données"),
         "erase_live_keys": erased_keys == ("", "", ""),
         "erase_left_the_running_log_only": with_names == ["Saved/Logs/fps.log"],
         "erased_profile": all((last[what] or "").startswith("Aucun") for what in ("pseudonym", "friends", "statistics")) and not career(b),

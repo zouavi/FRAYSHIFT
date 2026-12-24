@@ -90,7 +90,7 @@ def scenario(exe: Path, root: Path, timeout: int, checks: dict[str, bool]) -> No
                "click #RixeBtnCrosshair", "click Rouge", "click Retour", "click #TabAudio", "click #RixeBtnSounds", "click Son 1",
                "click Retour", "prefs", "click #TabPlay", *page(NAME, f"{FRIEND}~{FRIEND_ID}"),
                f"type 1 {folder.as_posix()}", "click Choisir", "until Dossier de sauvegarde : ", f"type 2 {PASSWORD}",
-               "click Sauvegarder", "until Sauvegarde chiffree ecrite", "click Retour", "click Fermer*", READ_KEYS)
+               "click Sauvegarder", "until Sauvegarde chiffrée écrite", "click Retour", "click Fermer*", READ_KEYS)
     with Game(exe, one, root / "2_backup.log", steps, WINDOW, windowed=True) as game:
         game.done(READ_KEYS)
         first_keys = game.tab(1)
@@ -150,7 +150,7 @@ def scenario(exe: Path, root: Path, timeout: int, checks: dict[str, bool]) -> No
     # The log that the game keeps by itself, in the user directory: it must go too.
     own_log = b / "Logs" / "fps.log"
     steps = ui("menu", "click #RixeBtnFriends", "click Mes données*", "click Effacer toutes mes données", "until Cliquez une deuxième fois",
-               "click Confirmer : effacer définitivement", "until Toutes vos donnees", "prefs", "click Retour", "click Fermer*", READ_KEYS)
+               "click Confirmer : effacer définitivement", "until Toutes vos données", "prefs", "click Retour", "click Fermer*", READ_KEYS)
     with Game(exe, two, own_log, steps, WINDOW, windowed=True) as game:
         game.done(READ_KEYS)
         erased_keys = game.tab(1)
