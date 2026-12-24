@@ -4566,3 +4566,50 @@ pre-releases are now drafts: hidden from the public, not deleted, tags kept.
   and modules, so they were not treated as blocking. **Open**: find what brings the 12 packages in and leave them out.
 - Known defect [#296](https://github.com/zouavi/FRAYSHIFT/issues/296) is still open.
 - Copies downloaded before the withdrawal cannot be recalled.
+
+## 234. Phase 5 — The packaged test suite made more stable (24 December 2026)
+
+**Goal:** remove the causes of the two unstable tests of the packaged suite, `xp` (section 232) and `views` (section 225),
+without loosening a limit.
+
+**Causes and corrections** (test code only, except the two Arena defects):
+
+- `xp`, export message not read: the page writes the files in the background, and the test read its message after a fixed
+  delay. `rixe.test.datapage` now waits, 60 s at most, until the page no longer says "Export en cours...". What the test
+  then demands of the message and of the files is unchanged.
+- `xp`, too few eliminations: the test players do not walk, so one of them could wait a whole match for an enemy to come.
+  New host command `rixe.test.meet S` (only in builds with `RIXE_TEST_AIM=1`): every S seconds, a living player who sees no
+  enemy is put in front of one. The shots, damage, eliminations and XP still come from the normal path.
+- `views`: the failures came from two real defects of Arena, corrected by PR 414 (section 231).
+
+**Evidence** (code `201a583`: PR 409 with `main` at `b21a603` merged; UE 5.8.4, one Windows 10 PC; the later merge of
+`main`, `a791f73`, brings documents only):
+
+| Check | Result |
+|---|---|
+| `Tools/verify.ps1` | **Passed**: both builds, 113/113 `RIXE.*`, `CompileAllBlueprints` 0 error and 0 warning |
+| `xp` | 5 runs of 5 passed (43 to 62 s). The second player had 4 to 12 eliminations |
+| `views` | 5 runs of 5 passed (110 to 143 s) |
+| `menubackup`, `restore` | 3 runs of 3 passed each |
+| Whole packaged suite, 28 tests, once | **27 passed at the first run, `conditions` UNSTABLE**: 1 of its 3 runs failed (tools of `a791f73`, package of `201a583`) |
+
+**`conditions`, the failed run** (cause of the messages found, defect **not corrected**): every network check of that run
+was normal. It failed on six `Accessed None` lines in the log of player A2.
+
+1. 04.12.10:013 the host accepts A2's login; 04.12.10:117, 0.1 s later, it starts its match restart (seamless travel).
+2. 04.12.10:747 A2 joins, and the host answers "Client joined but was sent to another level": A2 travels a second time.
+3. 04.12.11:835 `BP_ShooterPlayerController`, still in A2's game, builds its HUD while it "has no Player attached":
+   `CreateWidget` fails and the Blueprint reads empty values. `BP_FirstPersonPlayerController` does the same 11 ms later.
+
+So a player who joins at the very moment of a match restart can meet this. The run does not show whether A2 had a
+character and a complete HUD afterwards; its connection went on. The two other runs did not fail. The changes of PR 409 do
+not touch the network, the travel or a Blueprint. The test was not made to accept these lines. Left for the network work of issue #296.
+
+**Limits and not verified**
+
+- The suite is **not fully stable**: `conditions` can fail as described above.
+- Five runs without a failure do not prove that `xp` or `views` can never fail.
+- A small slowdown of the export from PR 415 is neither proven nor excluded: the test now waits, it does not measure.
+- Two events of section 231 were not seen again in these runs, and their causes are still unknown: one game that wrote
+  nothing for 3.2 s just after another one started, and one player without a character for a whole match.
+- **Not run**: a Shipping package (it has no test commands), two PCs, a real Internet connection.
