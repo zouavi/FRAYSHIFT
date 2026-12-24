@@ -160,7 +160,8 @@ them back, in the editor only. The linker file of the Shipping program of `fe2c1
 Editor folder, and Draco is no longer linked. `collect_third_party_licences.py` stops a Shipping package that links one.
 
 **Never publish a Development program.** It also links 19 Developer and Editor modules of the engine and four debugging
-plugins. The public pre-releases v0.1.0-test.1 to test.9 are such builds: the owner must decide what to do with them.
+plugins. The public pre-releases v0.1.0-test.1 to test.9 were such builds. On 24 December 2026 the owner decided to replace
+them: the Shipping pre-release v0.1.0-test.10 is public and the nine others were withdrawn from download.
 
 **Facts only the owner can confirm**
 

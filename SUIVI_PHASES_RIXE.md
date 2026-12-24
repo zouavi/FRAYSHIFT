@@ -4245,7 +4245,14 @@ The specification asks for the settings in the encrypted backup (spec sections 1
 - The four-start version on the package made before this change (`2ab7523`): failed three times out of three, on the two checks of the keys only. The test can therefore see the defect.
 - Whole packaged suite on the same test build: 25 of its 26 tests passed. The other one, `views` (the same match for the host and two players), is unstable: it failed, then was inconclusive, then passed; seven more runs failed three times and passed four times. On the package made before this change it fails too, two times out of three, for the same weapon reason: this branch did not bring it. The logs showed two defects of the Arena map, since corrected by PR 414 (section 231). (1) A player who walks on one of the five rifles left by the template got it on the host, but every other machine, and that player's own screen, kept showing the previous weapon. (2) Thirteen crates were moved by physics on each machine separately: their place was not shared, and characters stood on them.
 
-**Not verified:** a second physical PC (issue 254 stays open for it: here the Windows account and the disk are the same); the picture and the sound (every start ran with `-nullrhi -nosound`: the graphics preset and the field of view are values read in the log, not seen on a screen); a click on the buttons of the "Mes données" page, the Windows file window, or typing in the chat box (a test command gave the `/profil ...` lines straight to the code that handles them); the reason of a refusal, which is only shown on the screen; the crosshair and the sound settings, which travel in the backup but which the test does not look at; a Shipping package. If only the last write of the key file fails, the restore reports that section as ignored although the keys are in use until the game closes.
+**The same thing through the real menus** (24 December 2026, `201a583`: this branch with `main` at `b21a603` merged, so with the corrections of PRs 414 and 415):
+
+- New packaged test `Tools/packaged_menu_backup_test.py` (suite entry `menubackup`). It gives no `/profil` command: in a real window, `rixe.test.ui` (test builds only) clicks the buttons of the menus with the mouse and types in their text boxes. A button that is hidden, covered or outside the window fails the test.
+- The first profile finishes a match, then changes a key, the crosshair, a sound, the pseudonym and the friends, and saves the encrypted backup from the page "Mes données". The second one, with its own pseudonym and friend, first types a wrong passphrase: the page says "Mot de passe incorrect ou code modifie." and no file changes. With the right one, crosshair, sounds and key change in the same game. After a restart they are still those of the first profile, with the statistics, the friends and the pseudonym; the crosshair, sound, profile and pseudonym files are the same byte for byte.
+- It then erases everything with the two clicks of the page. After a restart the profile is as on the first day, and no file of its user directory holds one of the names or identifiers.
+- Result: passed four times out of four (25 checks each, about 90 s). `restore` passed three times out of three on the same package (38 checks each).
+
+**Not verified:** a second physical PC (issue 254 stays open for it: here the Windows account and the disk are the same); the picture and the sound, which nobody looked at or listened to (the crosshair, sounds, graphics preset and field of view are values read in the log and in the files); the window that Windows opens to choose a folder (the page was given a typed path); typing in the chat box; a Shipping package. If only the last write of the key file fails, the restore reports that section as ignored although the keys are in use until the game closes.
 
 ## 226. Phase 6 — Rights and notices of every file of the Shipping ZIP (issue 257, 23 December 2026)
 
@@ -4525,3 +4532,37 @@ Sixteen runs are too few to exclude a small slowdown from the change. The test i
 - A Development program still links 19 Developer and Editor modules of the engine and four debugging plugins. The public
   pre-releases v0.1.0-test.1 to test.9 are Development builds; their own linker files were not read. **Owner decision.**
 - **Not run**: two PCs, a real Internet connection.
+
+## 233. Phase 6 — Shipping pre-release test.10 replaces the nine Development ones (issue 257, 24 December 2026)
+
+**Goal:** apply the owner's decision of 24 December 2026 ("replace by Shipping"): the public pre-releases v0.1.0-test.1 to
+test.9 were Development builds, a configuration that links engine code which the Unreal EULA forbids distributing.
+
+**Published:** [v0.1.0-test.10](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.10), Shipping, commit `b21a603`,
+422,405,991 bytes, SHA-256 `4bf4c798672b33c43d9c3ab927c1602bedc91bda688ce49de429167e2d065765`. The nine older
+pre-releases are now drafts: hidden from the public, not deleted, tags kept.
+
+**Evidence** (code `b21a603`, UE 5.8.4, one Windows 10 PC):
+
+| Check | Result |
+|---|---|
+| `make_release.ps1 -Config Shipping` | **Passed**: build, licence tool (53 components, 53 libraries, 17 files; no linked Developer or Editor module), private-file check, start of the extracted copy with a new profile |
+| `check_windows_zip.py --require-shipping-layout` on the ZIP | **Passed** |
+| `audit_pak_provenance.py` | 266 project packages, 0 blocked, 0 unlisted. Overall result **inconclusive** (exit code 2), as expected with IoStore |
+| Two copies of the extracted ZIP, separate profiles | Both processes still running after 35 s; their screens were not looked at |
+| Public download without an account | ZIP downloaded in full, **same SHA-256** |
+| Withdrawal | The public list shows only test.10; the old test.9 ZIP link answers 404 |
+
+`Source`, `Content`, `Config`, `Plugins` and `fps.uproject` are identical to `fe2c13c`: the tests of section 232
+(112/112 `RIXE.*`, packaged Development suite 25 of 26, `xp` unstable) cover the same game code.
+
+**Limits and not verified**
+
+- **Not run**: a match played by hand in this Shipping package. Screen control of the game was requested and got no answer.
+  The last Shipping match played by hand is the one of `b42195e` (section 220), on older code.
+- **Not run**: two PCs, a real Internet connection, a clean Windows.
+- The package data holds no Developer or Editor code, but it does hold descriptor files of such plugins, one `.ini`, and
+  12 cooked content packages of `Plugins/Editor/SpeedTreeImporter` (materials and textures). The EULA rule speaks of code
+  and modules, so they were not treated as blocking. **Open**: find what brings the 12 packages in and leave them out.
+- Known defect [#296](https://github.com/zouavi/FRAYSHIFT/issues/296) is still open.
+- Copies downloaded before the withdrawal cannot be recalled.
