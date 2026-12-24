@@ -15,6 +15,9 @@ class UUserWidget;
  */
 namespace RixeKeyBindings
 {
+	/** The engine names the keys in English ("Left Mouse Button"): gives them French names, for this run of the game. */
+	void UseFrenchNames();
+
 	/** Colour of a name whose key also does something else. */
 	inline const FLinearColor Warning(1.f, 0.75f, 0.2f);
 

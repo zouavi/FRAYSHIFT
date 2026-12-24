@@ -1,5 +1,6 @@
 #include "RixeGraphicsPresets.h"
 #include "RixeGraphicsPanel.h"
+#include "RixePresentation.h"
 #include "RixeCareerSave.h"
 #include "RixeSaveFile.h"
 
@@ -1436,7 +1437,11 @@ void URixeGraphicsSubsystem::SetMotionReduced(bool bReduced)
 {
 	State.bReducedMotion = bReduced;
 	SaveState();
-	UE_LOG(LogRixeGraphics, Log, TEXT("Movement of the weapon: %s"), bReduced ? TEXT("reduced") : TEXT("normal"));
+	if (const UGameInstance* Game = GetGameInstance())
+	{
+		RixePresentation::SoftenHitFrames(*Game, bReduced);
+	}
+	UE_LOG(LogRixeGraphics, Log, TEXT("Movement of the weapon and damage frame: %s"), bReduced ? TEXT("reduced") : TEXT("normal"));
 }
 
 void URixeGraphicsSubsystem::ResetToFirstInstall()

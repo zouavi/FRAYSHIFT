@@ -1,12 +1,16 @@
 #include "RixePresentation.h"
+#include "RixeGraphicsPresets.h"
 #include "RixeMatchClock.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 
 #include "Engine/Texture2D.h"
 #include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "UObject/UnrealType.h"
+#include "UObject/UObjectIterator.h"
 #include "GameFramework/Pawn.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
@@ -14,6 +18,7 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -161,9 +166,12 @@ namespace RixePresentation
 		Backing->SetPadding(FMargin(10.f,4.f));
 		Backing->SetVisibility(ESlateVisibility::HitTestInvisible);
 		Backing->SetContent(Grid);
-		Page->AddChildToVerticalBox(Backing);
+		Page->AddChildToVerticalBox(Backing)->SetPadding(FMargin(0.f, 8.f));
 		const TCHAR* Ids[] = { TEXT("AR"), TEXT("DMR"), TEXT("LMG"), TEXT("SMG"),
 			TEXT("Pistol"), TEXT("Revolver"), TEXT("Shotgun"), TEXT("Sniper") };
+		// The words of the choice buttons above the table.
+		const TCHAR* Names[] = { TEXT("Fusil d'assaut"), TEXT("Fusil tactique"), TEXT("Mitrailleuse"), TEXT("Mitraillette"),
+			TEXT("Pistolet"), TEXT("Revolver"), TEXT("Pompe"), TEXT("Précision") };
 		for (int Column=0; Column<4; ++Column)
 		{
 			auto* List = Tree.ConstructWidget<UVerticalBox>();
@@ -194,7 +202,30 @@ namespace RixePresentation
 				if (Interval <= 0 || Damage <= 0 || Count < 1) continue;
 				const FString Prefix = Count > 1 ? FString::Printf(TEXT("%d × "),Count) : FString();
 				Line(FString::Printf(TEXT("%s   %.0f/min   %s%.0f pts"),
-					Ids[Index],60./Interval,*Prefix,Damage));
+					Names[Index],60./Interval,*Prefix,Damage));
+			}
+		}
+	}
+
+	void SoftenHitFrame(UUserWidget& Screen, bool bSoft)
+	{
+		// The animation of the Blueprint drives the opacity of the whole overlay: only its four edges are free.
+		if (const UPanelWidget* Frame = Screen.WidgetTree ? Cast<UPanelWidget>(Screen.WidgetTree->FindWidget(TEXT("DamageOverlay"))) : nullptr)
+		{
+			for (UWidget* Side : Frame->GetAllChildren())
+			{
+				Side->SetRenderOpacity(bSoft ? SoftHitFrame : 1.f);
+			}
+		}
+	}
+
+	void SoftenHitFrames(const UGameInstance& Game, bool bSoft)
+	{
+		for (TObjectIterator<UUserWidget> It; It; ++It)
+		{
+			if (!It->IsTemplate() && It->GetClass()->GetName() == TEXT("UI_ShooterBulletCounter_C") && It->GetGameInstance() == &Game)
+			{
+				SoftenHitFrame(**It, bSoft);
 			}
 		}
 	}
@@ -217,6 +248,9 @@ namespace RixePresentation
 					Old->SetVisibility(ESlateVisibility::Collapsed);
 				}
 			}
+			const UGameInstance* Game = Screen.GetGameInstance();
+			const URixeGraphicsSubsystem* Options = Game ? Game->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+			SoftenHitFrame(Screen, Options && Options->IsMotionReduced());
 			return;
 		}
 		if (!bMenu && ClassName != TEXT("WBP_RixeHUD_C"))

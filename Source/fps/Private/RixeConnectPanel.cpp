@@ -17,6 +17,7 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -54,6 +55,8 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
 		[
+			SNew(SDPIScaler).DPIScale(RixePresentation::PanelScale)
+			[
 			SNew(SBox)
 			.WidthOverride(640.f)
 			[
@@ -199,6 +202,7 @@ void SRixeConnectPanel::Construct(const FArguments& InArgs)
 						.OnClicked_Lambda([this]() { OnClose.ExecuteIfBound(); return FReply::Handled(); })
 					]
 				]
+			]
 			]
 		]
 	];

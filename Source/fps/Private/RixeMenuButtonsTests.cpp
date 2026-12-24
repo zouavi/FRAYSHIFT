@@ -1,5 +1,6 @@
 // Automation test of the buttons added to the pause menu: the real WBP_RixeMenu, built without a viewport.
 #include "CoreMinimal.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -252,12 +253,31 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 
 	RixePresentation::Apply(*Menu);
 	RixePresentation::Apply(*Menu);
+
+	// Damage frame: the four edges are softer with the reduced setting, never hidden, and the animated overlay is left alone.
+	UClass* FrameClass = LoadClass<UUserWidget>(nullptr, TEXT("/Game/Variant_Shooter/UI/UI_ShooterBulletCounter.UI_ShooterBulletCounter_C"));
+	UUserWidget* Shooter = FrameClass ? CreateWidget<UUserWidget>(Game, FrameClass) : nullptr;
+	const UPanelWidget* Frame = Shooter ? Cast<UPanelWidget>(Shooter->WidgetTree->FindWidget(TEXT("DamageOverlay"))) : nullptr;
+	if (TestNotNull(TEXT("the damage frame"), Frame))
+	{
+		TestEqual(TEXT("four edges"), Frame->GetChildrenCount(), 4);
+		const float Animated = Frame->GetRenderOpacity();
+		for (const bool bSoft : { true, false })
+		{
+			RixePresentation::SoftenHitFrame(*Shooter, bSoft);
+			for (const UWidget* Side : Frame->GetAllChildren())
+			{
+				TestEqual(TEXT("opacity of an edge"), Side->GetRenderOpacity(), bSoft ? RixePresentation::SoftHitFrame : 1.f);
+			}
+		}
+		TestEqual(TEXT("the animated opacity is untouched"), Frame->GetRenderOpacity(), Animated);
+	}
 	// Lock the displayed defaults to the live roster, including per-pellet damage.
 	const TArray<FString> Expected = {
-		TEXT("AR   720/min   22 pts"), TEXT("SMG   900/min   17 pts"),
-		TEXT("DMR   300/min   40 pts"), TEXT("LMG   600/min   24 pts"),
-		TEXT("Pistol   400/min   20 pts"), TEXT("Revolver   143/min   45 pts"),
-		TEXT("Shotgun   71/min   9 × 13 pts"), TEXT("Sniper   50/min   90 pts")
+		TEXT("Fusil d'assaut   720/min   22 pts"), TEXT("Mitraillette   900/min   17 pts"),
+		TEXT("Fusil tactique   300/min   40 pts"), TEXT("Mitrailleuse   600/min   24 pts"),
+		TEXT("Pistolet   400/min   20 pts"), TEXT("Revolver   143/min   45 pts"),
+		TEXT("Pompe   71/min   9 × 13 pts"), TEXT("Précision   50/min   90 pts")
 	};
 	int32 Profiles = 0, Tables = 0;
 	TSet<FString> Matched;
@@ -364,6 +384,33 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	TeamMatch->OnClicked.Broadcast();
 	TestEqual(TEXT("no option for team deathmatch"), Buttons->GetHostUrl(), Buttons->GetHostMap());
 	TestTrue(TEXT("back to team deathmatch"), !Buttons->IsGunGameChosen() && IsMarked(TeamMatch));
+	// The next start of the game: another subsystem, with the same save (a slot of this test only).
+	const FString Slot = TEXT("RixeTestChoixMenu");
+	UGameplayStatics::DeleteGameInSlot(Slot, 0);
+	Buttons->KeepChoices(Slot);
+	TestEqual(TEXT("nothing saved: Arena and team deathmatch"), Buttons->GetHostUrl(), Buttons->GetHostMap());
+	Depot->OnClicked.Broadcast();
+	GunGame->OnClicked.Broadcast();
+	URixeMenuButtonsSubsystem* NextStart = NewObject<URixeMenuButtonsSubsystem>(Game);
+	UButton* Rifle = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("Model0")));
+	const UTextBlock* RifleLabel = Rifle ? Cast<UTextBlock>(Rifle->GetContent()) : nullptr;
+	if (!TestNotNull(TEXT("the rifle model button"), RifleLabel)) return false;
+	Rifle->OnClicked.Broadcast();
+	const FString RifleText = RifleLabel->GetText().ToString();
+	TestFalse(TEXT("another rifle model"), RifleText.Contains(TEXT("STANDARD")));
+	NextStart->KeepChoices(Slot);
+	TestTrue(TEXT("the map is kept"), NextStart->GetHostMap().EndsWith(TEXT("Lvl_RixeDepot")));
+	TestTrue(TEXT("the mode is kept"), NextStart->IsGunGameChosen());
+	UUserWidget* NextMenu = CreateWidget<UUserWidget>(Game, MenuClass);
+	NextStart->AddToMenu(NextMenu);
+	const UButton* NextRifle = Cast<UButton>(NextMenu->WidgetTree->FindWidget(TEXT("Model0")));
+	const UTextBlock* NextLabel = NextRifle ? Cast<UTextBlock>(NextRifle->GetContent()) : nullptr;
+	TestTrue(TEXT("the weapon model is kept"), NextLabel && NextLabel->GetText().ToString() == RifleText);
+	while (!RifleLabel->GetText().ToString().Contains(TEXT("STANDARD"))) Rifle->OnClicked.Broadcast();
+	Arena->OnClicked.Broadcast();
+	TeamMatch->OnClicked.Broadcast();
+	UGameplayStatics::DeleteGameInSlot(Slot, 0);
+	Buttons->KeepChoices(FString());
 	TestNull(TEXT("pause keeps its normal tabs"), Menu->WidgetTree->FindWidget(TEXT("TabSettings")));
 	TestFalse(TEXT("no message line outside the start page"), Buttons->ShowHomeNotice(TEXT("Partie complète")));
 	const TArray<UWidget*> PlayPage = Page->GetAllChildren();

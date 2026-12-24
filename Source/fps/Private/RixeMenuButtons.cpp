@@ -197,6 +197,7 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		// The Blueprint game instance has read its settings by now: its Init event runs before the subsystems start.
 		RixeFieldOfView::ApplyAtStart(*GetGameInstance(), UGameplayStatics::DoesSaveGameExist(TEXT("RixeReglages"), 0));
+		KeepChoices(TEXT("RixeChoixMenu"));
 		ModelTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,[this, bPausedHome = false](float) mutable
 		{
 			// Open once per home world, including a return from a hosted match.
@@ -390,6 +391,13 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 		}
 		RixeMenuButtons::Append(Page, MapRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
 		RixeMenuButtons::Append(Page, ModeRow, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+		for (UWidget* ChoiceRow : { static_cast<UWidget*>(MapRow), static_cast<UWidget*>(ModeRow) })
+		{
+			UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(ChoiceRow->Slot);
+			FMargin Space = RowSlot->GetPadding();
+			Space.Bottom = FMath::Max(Space.Bottom, 6.f);
+			RowSlot->SetPadding(Space);
+		}
 		for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : Below)
 		{
 			RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
@@ -971,6 +979,7 @@ void URixeMenuButtonsSubsystem::LeaveMatch()
 void URixeMenuButtonsSubsystem::ChooseMap(int32 Index)
 {
 	HostMapIndex = Index;
+	SaveChoices();
 	ShowChoices();
 	UpdateLobby();
 }
@@ -988,6 +997,7 @@ void URixeMenuButtonsSubsystem::ChooseGunGame()
 void URixeMenuButtonsSubsystem::ChooseMode(int32 Index)
 {
 	HostModeIndex = Index;
+	SaveChoices();
 	ShowChoices();
 	UpdateLobby();
 }
@@ -1098,11 +1108,48 @@ void URixeMenuButtonsSubsystem::NextRifle() { CycleModel(0); }
 void URixeMenuButtonsSubsystem::NextCompact() { CycleModel(1); }
 void URixeMenuButtonsSubsystem::NextSidearm() { CycleModel(2); }
 
+void URixeMenuButtonsSubsystem::KeepChoices(const FString& SlotName)
+{
+	ChoiceSlot = SlotName;
+	const URixeMenuChoices* Saved = UGameplayStatics::DoesSaveGameExist(SlotName, 0)
+		? Cast<URixeMenuChoices>(UGameplayStatics::LoadGameFromSlot(SlotName, 0)) : nullptr;
+	if (!Saved) return;
+	HostMapIndex = Saved->bDepot ? 1 : 0;
+	HostModeIndex = Saved->bGunGame ? 1 : 0;
+	for (int32 Group = 0; Group < 3; ++Group)
+	{
+		Selection[Group] = 0;
+		Chosen[Group] = nullptr;
+		// By name: a model that is no longer in the list gives the standard one back.
+		for (int32 i = 1; Saved->Models.IsValidIndex(Group) && i < SeriesModelCounts[Group]; ++i)
+		{
+			if (Saved->Models[Group] == SeriesModelLooks[Group][i].Id) Selection[Group] = i;
+		}
+	}
+}
+
+void URixeMenuButtonsSubsystem::SaveChoices() const
+{
+	if (ChoiceSlot.IsEmpty()) return;
+	URixeMenuChoices* Choices = NewObject<URixeMenuChoices>();
+	Choices->bDepot = HostMapIndex == 1;
+	Choices->bGunGame = HostModeIndex == 1;
+	for (int32 Group = 0; Group < 3; ++Group)
+	{
+		Choices->Models.Add(SeriesModelLooks[Group][Selection[Group]].Id);
+	}
+	if (!UGameplayStatics::SaveGameToSlot(Choices, ChoiceSlot, 0))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("RIXE: the choices of the menu could not be saved"));
+	}
+}
+
 void URixeMenuButtonsSubsystem::CycleModel(int32 Group)
 {
 	Selection[Group] = (Selection[Group]+1)%SeriesModelCounts[Group];
 	Chosen[Group] = nullptr;
 	RefreshModels();
+	SaveChoices();
 	ApplyModels();
 }
 
@@ -1138,6 +1185,15 @@ void URixeMenuButtonsSubsystem::ApplyModels()
 	APlayerController* PC = GI && GI->GetWorld() ? GI->GetFirstLocalPlayerController() : nullptr;
 	APawn* Pawn = PC ? PC->GetPawn().Get() : nullptr;
 	if (!Pawn) return;
+	for (int32 Group = 0; Group < 3; ++Group)
+	{
+		// A saved choice, before the menu has been shown.
+		if (Selection[Group] && !Chosen[Group])
+		{
+			RefreshModels();
+			break;
+		}
+	}
 	TArray<AActor*> Weapons;
 	Pawn->GetAttachedActors(Weapons);
 	for (AActor* Weapon : Weapons)

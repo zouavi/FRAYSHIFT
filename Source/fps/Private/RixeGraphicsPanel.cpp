@@ -537,7 +537,7 @@ void SRixeGraphicsPanel::SetMotionReduced(bool bReduced)
 void SRixeGraphicsPanel::BuildMotion(const TSharedRef<SVerticalBox>& Box)
 {
 	using namespace RixeGfxUI;
-	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("MotionTitle", "Mouvement de l'arme à l'écran"))];
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("MotionTitle", "Mouvement de l'arme et cadre des dégâts"))];
 	Box->AddSlot().AutoHeight()
 	[
 		SNew(SHorizontalBox)
