@@ -49,6 +49,9 @@ public:
 	/** Takes the choices saved in this slot, if any, and saves the next ones there. */
 	void KeepChoices(const FString& SlotName);
 
+	/** Back to the choices of a first start, when the player erases their data. Saves nothing: their file is gone. */
+	void ForgetChoices();
+
 	/** The chosen map, with "?GunGame" when a Gun Game is chosen. */
 	FString GetHostUrl() const;
 

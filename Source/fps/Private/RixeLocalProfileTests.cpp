@@ -512,7 +512,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		URixeLocalProfileSubsystem* Live = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
 		const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
 		const TArray<FString> L = Live->GetManagedDataLocations();
-		TestEqual(TEXT("twenty-five managed locations besides RixeLocal"), L.Num(), 25);
+		TestEqual(TEXT("twenty-nine managed locations besides RixeLocal"), L.Num(), 29);
 		bool bAllUnder = true;
 		for (const FString& Path : L)
 		{
@@ -544,6 +544,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		FPaths::Combine(Root, TEXT("RixeSafety"), TEXT("Blocked.txt")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeChoixMenu.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav.bak")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav.bak")),
 		FPaths::Combine(Root, TEXT("RixeEpic.txt")),

@@ -34,6 +34,7 @@
 #include "RixeSafetySubsystem.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeLoadingScreenSubsystem.h"
+#include "RixeMenuButtons.h"
 #include "RixeTeamColours.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 
@@ -1750,7 +1751,7 @@ TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
 	L.Add(FPaths::Combine(Root, TEXT("RixeSafety")));								// local block list
 	// Settings (BP_RixeGameInstance), crosshair and Enhanced Input key settings saves, with what an import keeps (.bak)
 	// and what an interrupted write can leave behind (.tmp).
-	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("RixeSounds.sav"), TEXT("RixeColours.sav"), TEXT("EnhancedInputUserSettings.sav") })
+	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("RixeSounds.sav"), TEXT("RixeColours.sav"), TEXT("RixeChoixMenu.sav"), TEXT("EnhancedInputUserSettings.sav") })
 	{
 		for (const TCHAR* Suffix : { TEXT(""), TEXT(".bak"), TEXT(".tmp"), TEXT(".bak.tmp") })
 		{
@@ -1838,6 +1839,10 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 			if (URixeTeamColoursSubsystem* Colours = GI->GetSubsystem<URixeTeamColoursSubsystem>())
 			{
 				Colours->ReloadPrefs();
+			}
+			if (URixeMenuButtonsSubsystem* Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>())
+			{
+				Menu->ForgetChoices();	// map, mode and weapon models
 			}
 			if (URixeLoadingScreenSubsystem* Loading = GI->GetSubsystem<URixeLoadingScreenSubsystem>())
 			{

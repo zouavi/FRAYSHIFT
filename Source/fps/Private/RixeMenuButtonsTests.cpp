@@ -406,10 +406,12 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	const UButton* NextRifle = Cast<UButton>(NextMenu->WidgetTree->FindWidget(TEXT("Model0")));
 	const UTextBlock* NextLabel = NextRifle ? Cast<UTextBlock>(NextRifle->GetContent()) : nullptr;
 	TestTrue(TEXT("the weapon model is kept"), NextLabel && NextLabel->GetText().ToString() == RifleText);
-	while (!RifleLabel->GetText().ToString().Contains(TEXT("STANDARD"))) Rifle->OnClicked.Broadcast();
-	Arena->OnClicked.Broadcast();
-	TeamMatch->OnClicked.Broadcast();
+	// The player erases their data: the first choices come back, and nothing is written again.
 	UGameplayStatics::DeleteGameInSlot(Slot, 0);
+	Buttons->ForgetChoices();
+	TestTrue(TEXT("Arena and team deathmatch after the data is erased"), IsMarked(Arena) && IsMarked(TeamMatch) && Buttons->GetHostUrl() == Buttons->GetHostMap());
+	TestTrue(TEXT("the standard rifle too"), RifleLabel->GetText().ToString().Contains(TEXT("STANDARD")));
+	TestFalse(TEXT("no choice is written again"), UGameplayStatics::DoesSaveGameExist(Slot, 0));
 	Buttons->KeepChoices(FString());
 	TestNull(TEXT("pause keeps its normal tabs"), Menu->WidgetTree->FindWidget(TEXT("TabSettings")));
 	TestFalse(TEXT("no message line outside the start page"), Buttons->ShowHomeNotice(TEXT("Partie complète")));

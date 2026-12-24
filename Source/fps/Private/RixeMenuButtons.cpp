@@ -1134,6 +1134,21 @@ void URixeMenuButtonsSubsystem::KeepChoices(const FString& SlotName)
 	}
 }
 
+void URixeMenuButtonsSubsystem::ForgetChoices()
+{
+	HostMapIndex = 0;
+	HostModeIndex = 0;
+	for (int32 Group = 0; Group < 3; ++Group)
+	{
+		Selection[Group] = 0;
+		Chosen[Group] = nullptr;
+	}
+	ShowChoices();
+	UpdateLobby();
+	RefreshModels();
+	ApplyModels();
+}
+
 void URixeMenuButtonsSubsystem::SaveChoices() const
 {
 	if (ChoiceSlot.IsEmpty()) return;
