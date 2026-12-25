@@ -28,7 +28,7 @@ def write_export(folder, in_csv, in_json):
 
 
 class PackagedXPTest(unittest.TestCase):
-    def scenario(self, client_marker, clicked=1, in_csv=VALUES, in_json=VALUES):
+    def scenario(self, client_marker, clicked=1, in_csv=VALUES, in_json=VALUES, parties=0, named=True):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             exe = root / "fps/Binaries/Win64/fps.exe"
@@ -45,11 +45,16 @@ class PackagedXPTest(unittest.TestCase):
                 host = "127.0.0.1" not in command
                 page = "rixe.test.datapage: Niveau 1 : 110 XP, encore 890 pour le suivant. career kills=1 xp=110 matches=1 wins=0\n"
                 done = f" Statistiques export\u00e9es : {NAME}.csv et {NAME}.json. Ces fichiers ne sont pas chiffr\u00e9s."
+                done += f" Parties de l'historique : {NAME}-parties.csv (1)." if parties and named else ""
                 closed = (f"rixe.test.datapage: export folder=1 clicked={clicked}\n"
                           f"rixe.test.datapage: export says:{done if clicked else ''}\n"
                           "rixe.test.datapage: closed\n")
                 if clicked:
                     write_export(runner.export_folder(path.parent), in_csv, in_json)
+                    if parties:
+                        # The columns of the history are others: they must not be read as statistics.
+                        (runner.export_folder(path.parent) / f"{NAME}-parties.csv").write_text(
+                            "ended_at_utc,game_version,mode,kills\n20261225,0.1,team_deathmatch,9\n", encoding="utf-8")
                 if host or client_marker == "after":
                     page += closed
                 elif client_marker == "before":
@@ -76,6 +81,10 @@ class PackagedXPTest(unittest.TestCase):
         code, output = self.scenario("after")
         self.assertEqual(code, 0)
         self.assertIn("PASSED", output)
+
+    def test_match_history_file_is_accepted_only_when_named(self):
+        self.assertEqual(self.scenario("after", parties=1)[0], 0)
+        self.assertEqual(self.failed_checks(parties=1, named=False), {"export_said"})
 
     def test_timeout_without_client_close_cannot_pass(self):
         code, output = self.scenario("missing")

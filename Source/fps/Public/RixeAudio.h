@@ -16,6 +16,7 @@ class APlayerController;
 class UAudioComponent;
 class UInputAction;
 class USoundAttenuation;
+class URixeAudioOutput;
 class URixeSoundPrefs;
 class SRixeSoundPanel;
 class ARixeDoor;
@@ -51,6 +52,9 @@ public:
 	/** Markers of the visual indicator (only filled while it is on). */
 	const TArray<FRixeSoundMarker>& GetMarkers() const { return Markers; }
 
+	/** Output device and test signal of the settings screen, created on first use. */
+	URixeAudioOutput* GetOutput();
+
 	void OpenSoundPanel();
 	void CloseSoundPanel();
 
@@ -73,6 +77,9 @@ private:
 	void Play(UWorld* World, const FRixeAudioEvent& Event);
 	void Mark(UWorld* World, const FRixeAudioEvent& Event);
 	void StopFinished(bool bAll);
+
+	UPROPERTY(Transient)
+	TObjectPtr<URixeAudioOutput> Output;
 	void CheckTrigger(UWorld* World, APlayerController* PC, const FRixePawnSnapshot& Local);
 	void CheckDoors(UWorld* World, TArray<FRixeAudioEvent>& Out);
 	void WatchActor(AActor* Actor);

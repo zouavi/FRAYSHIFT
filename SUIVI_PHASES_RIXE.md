@@ -4940,3 +4940,23 @@ stands on the exact middle of the closed leaves, within about 0.2 cm, which was 
 **Limits:** the menu choices are not part of the encrypted backup. One PC, simulated input, pictures looked at by the assistant; nobody used a physical gamepad. The accessory buttons are greyed after a second weapon is chosen,
 because accessories belong to the main weapon: choose the main weapon again to change them. Nothing on the page says so. The three-dimensional weapon preview in the lobby stays
 planned (spec 45). Chat translation and the stream mode come after 1.0 (PC scope of 12 December).
+
+## 244. Phase 5 — Career: match history, contribution, sound output check (issue 255, 25 December 2026)
+
+**Result: the approved parts of the statistics that were missing are in the existing screens, and their numbers were compared with the scoreboard in packaged matches.** Code `c6f4968`,
+package `dev-c6f49689-aim`, one PC, a host and a client.
+
+- **Match history (spec 36.4, 46.3; was missing):** "Historique des parties" in "Mes données": totals per map, mode and side, then the newest matches. The number of matches is always written; no
+  percentage under 10 matches. Period filter, switch on or off, delete. At most 500 matches, on the PC only (`Saved/RixeLocal/Matches.txt`, listed in `PRIVACY_RULES.md`): no name and no address of anybody.
+- **Career (spec 3, 55.5; was on the scoreboard only):** assists and contribution are now summed. Old saves load. XP values unchanged (10, 100, +50, 1000 per level).
+- **Export (spec 65):** the period now applies to the matches; a third file lists them. The encrypted backup holds the history; the short `RIXE1;` code does not; the full erase deletes it.
+- **Sound output check (spec 67.2; was missing):** choice of the device, test on the left, on the right and on both, in the sound panel. The device choice lasts for the session.
+- **Defect found by the packaged matches and corrected:** the death that ends a match was on the scoreboard but not in the career of the player who died (Gun Game: 5 against 4). The bots of a
+  match were always written as 0, and the dates of the history followed the language of the engine.
+- **Packaged matches (`packaged_match_history_test.py`):** two complete runs, each with 2 Arena, 1 Depot and 1 Gun Game match, then a match left early and a restart of both games. In every match the stored line equals the scoreboard on the host and on the client (kills, deaths, assists, contribution, result), 18 bots on both; XP = 10 x kills + 100 x matches + 50 x wins; the career survives the restarts; the match left early is not in the history; Gun Game stays apart without XP; three export files; the page lists every match. First run 67 of 68: the test expected the sound tests in another order than its own clicks (test corrected, same package). Second run 68 of 68: host 107 kills, 14 deaths, XP 1520; client 40 kills, 9 deaths, XP 700.
+- **Other packaged tests on the same package:** `score`, `gungame`, `xp`, `restore`, `menubackup`: 5 of 5 passed.
+- `verify.ps1` on `c6f4968`: fpsEditor and fps built, 125/125 `RIXE.*` tests, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load. The later commits change only the Python test and the documents.
+
+**Limits:** one PC, bots and aim made by test commands. A match left before its end is not in the history; its kills and XP stay in the career. The number of bots is the highest one seen in the last ten seconds.
+The sound tests prove that the game played them on the chosen side, not what a person hears. Not done, no approved values or later than 1.0: types of matches (official, private, community, training),
+comparison with one's own recent matches, the extra graphics options of spec 30.3 to 30.7, microphone check (67.1). Issue 255 stays open: real matches between several PCs were not played.

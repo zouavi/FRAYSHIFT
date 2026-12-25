@@ -11,6 +11,7 @@ public class fps : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"CoreOnline",
+			"AudioMixer", // output devices of the "Sons" screen
 			"NetCore",	// UNetConnection::Close (ENetCloseResult)
 			"Sockets", // this PC's local address for connection codes
 			"EngineSettings",

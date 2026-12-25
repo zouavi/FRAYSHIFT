@@ -5,6 +5,8 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "RixeCareerSave.h"
+#include "RixeMatchHistory.h"
+#include <atomic>
 #include "Tasks/Pipe.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeLocalProfileSubsystem.generated.h"
@@ -167,6 +169,17 @@ public:
 	 */
 	void AddToCountersInBackground(TMap<FString, int64> Deltas);
 
+	/** Finished matches of this player, saved in Saved/RixeLocal/Matches.txt, see RixeMatchHistory.h. Nothing is added while the history is off. */
+	void AddMatchInBackground(FRixeMatchRecord Match);
+	/** Oldest first. */
+	TArray<FRixeMatchRecord> GetMatches() const;
+	bool IsMatchHistoryOn() const;
+	bool SetMatchHistoryOn(bool bOn, FString& OutNote);
+	/** Deletes every row and every copy of the file; the career totals stay. */
+	bool EraseMatchHistory(FString& OutNote);
+	/** Changes each time the history does, so that a screen knows when to read it again. */
+	uint32 GetMatchesRevision() const { return MatchesRevision; }
+
 	/** Counter names, sorted. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
 	TArray<FString> GetCounterNames() const;
@@ -297,9 +310,12 @@ private:
 	bool bCursorBeforeFriendsPanel = false;
 	TWeakPtr<SWidget> FocusBeforeFriendsPanel;
 	FRixeCareerSave Career;
+	/** Written by the same pipe as the career. */
+	FRixeMatchHistory Matches;
+	std::atomic<uint32> MatchesRevision{ 0 };
 	/** Background career saves, in order. */
 	mutable UE::Tasks::FPipe CareerPipe{ TEXT("RixeCareer") };
-	/** Waits for them. Call before touching Career or its files. */
+	/** Waits for them. Call before touching Career, Matches or their files. */
 	void FinishCareerWrite() const { CareerPipe.WaitUntilEmpty(); }
 	FString SavedRootOverride;
 	TWeakObjectPtr<UEnhancedInputUserSettings> TestKeySettings;

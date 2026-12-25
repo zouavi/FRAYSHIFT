@@ -9,6 +9,8 @@
 
 class URixeLocalProfileSubsystem;
 class SEditableTextBox;
+class SRixeMatchHistoryPanel;
+class SWidgetSwitcher;
 
 class FPS_API SRixeSavePanel : public SCompoundWidget
 {
@@ -30,6 +32,12 @@ public:
 	bool RestoreLatest(const FString& Passphrase);
 	/** The next choice of what the export holds. */
 	void NextExportModes();
+	/** The next period of the matches in the export. */
+	void NextExportDays();
+	/** The match history in place of this page, or this page again. */
+	void ShowHistory(bool bShow);
+	bool IsHistoryShown() const;
+	TSharedPtr<SRixeMatchHistoryPanel> GetHistoryPage() const { return HistoryPage; }
 	/** Starts the readable export of the statistics in the folder, off the game thread. False when nothing started. */
 	bool ExportStats();
 	/** Waits for the export in progress and shows its result. False when there is none or when it failed. */
@@ -52,6 +60,9 @@ private:
 	FString Status;
 	bool bEraseArmed = false;
 	RixeStatsExport::EModes ExportModes = RixeStatsExport::EModes::All;
+	int32 ExportDays = 0;
+	TSharedPtr<SWidgetSwitcher> Pages;
+	TSharedPtr<SRixeMatchHistoryPanel> HistoryPage;
 	/** Written or not, and the note for the player. Valid only while an export runs. */
 	TFuture<TPair<bool, FString>> ExportResult;
 	FSimpleDelegate OnBack;
