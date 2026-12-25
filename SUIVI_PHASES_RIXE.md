@@ -4960,3 +4960,25 @@ package `dev-c6f49689-aim`, one PC, a host and a client.
 **Limits:** one PC, bots and aim made by test commands. A match left before its end is not in the history; its kills and XP stay in the career. The number of bots is the highest one seen in the last ten seconds.
 The sound tests prove that the game played them on the chosen side, not what a person hears. Not done, no approved values or later than 1.0: types of matches (official, private, community, training),
 comparison with one's own recent matches, the extra graphics options of spec 30.3 to 30.7, microphone check (67.1). Issue 255 stays open: real matches between several PCs were not played.
+
+## 245. Phase 5 — Arena and firing range at player eye level (issue 293, 25 December 2026)
+
+**Result: Arena has recognizable landmarks, varied near surfaces and finished dummies; the firing range has target stands and readable distance boards. No measurable frame-time cost.** Code `e1928f3`,
+package `dev-e1928f3e-aim`, UE 5.8.4, one PC (GTX 1070, i5-4670K, 1920x1080). Depot is not part of this change.
+
+- **Arena:** one landmark per side (south: hangar gate and brick-red fuel tower; north: pressure door and spherical tank; east: travelling crane and turbine intakes; west: dark control tower), a ring of
+  light over the centre, sector numbers; edge trims, ribs and pipes on the walls; the white dummies have an orange band and a belt; dark pads with an orange edge.
+- **Firing range:** ribs, pipes and plinth on the walls, dark back wall, title board, distance boards on both sides (10, 20, 35, 50, 70 m), rings on the targets, low posts beside them. The first posts were 3 m high and
+  cut the 35 m boards from the firing line (seen in the package of `267a7ba`): lowered to 1.2 m, boards free in the package of `e1928f3`.
+- **Nothing changes in play:** the pieces are created at map load, without collision, overlap, navigation or shadow; the map files, cover, starts and paths are untouched. Test `RIXE.SceneDetail.Passive`.
+  `rixe.art.Detail 0` hides them for a comparison.
+- **Pictures:** same fixed cameras before and after, Balanced and High, in the editor (`Tools/rixe_map_shots.py`: 7 cameras on Arena, 6 on the range); in the package, from the start points with the detail on and off.
+- **Cost, detail switched on and off inside one match (3 cycles):** Arena 10 v 10 Balanced frame -0.06 ms (spread 0.68), GPU +0.10 (0.15); Arena 10 v 10 High frame -0.01 ms (0.35): inside the noise (package of
+  `267a7ba`, same Arena code). Range Balanced 7.91 ms with the detail and 0.43 more without it; High 19.67 and 0.70 more without it: the boards and walls hide a part of the clouds. The switch does not cover the
+  finishes chosen at map load (same material).
+- **Arena 10 v 10 compared with the work of issue 251 (sections 236 to 238), another match, 90 s:** Balanced 79.0 FPS (80.2 before), 1% low 49.9 (49.8), frame p95 16.2 ms (16.2), game thread 12.0 / p95 16.5 (11.9 / 16.5),
+  GPU 11.8 (11.4), no frame over 50 ms: inside every agreed limit. High 38.6 FPS (39.6), GPU 25.1 ms (24.5). Two matches can differ by 1 ms.
+- `verify.ps1` on `e1928f3`: fpsEditor and fps built, 126/126 `RIXE.*` tests, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load. Packaged tests `score`, `gungame`, `respawn`, `latejoin`, `views`: 5 of 5 passed.
+
+**Limits:** pictures looked at by the assistant, not by players. The player mannequins stay white. The passive test uses empty worlds: the trims, boards and stands of the real maps were only seen in pictures. Only one PC and one graphics
+card. Depot (entrances, eye-level materials, players between sun and shadow) is a separate change: issue 293 stays open.

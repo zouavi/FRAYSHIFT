@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "RixeSceneDetail.h"
 
 namespace
 {
@@ -198,6 +199,35 @@ namespace
 		}
 	}
 
+	/**
+	 * Each arena zone gets its own metal: a khaki core, pale upper decks, warm south and cool north
+	 * blocks. Saturated red and blue stay on small parts, so that players keep standing out.
+	 */
+	FName ZoneFinish(FName Source, const FBoxSphereBounds& Bounds, bool bArena, bool bRange)
+	{
+		if (bRange)
+		{
+			return Source == TEXT("MI_Rixe_Floor") ? FName(TEXT("Range_Floor")) : Source;
+		}
+		if (!bArena)
+		{
+			return Source;
+		}
+		const double Top = Bounds.Origin.Z + Bounds.BoxExtent.Z;
+		if (Source == TEXT("MI_Rixe_Gold") && Top > 280.)
+		{
+			return TEXT("Arena_Core");
+		}
+		if (Source == TEXT("MI_Rixe_Floor") && Top > 50.)
+		{
+			if (Top > 350.)
+			{
+				return TEXT("Arena_Deck");
+			}
+			return Bounds.Origin.Y < 0. ? TEXT("Arena_South") : TEXT("Arena_North");
+		}
+		return Source;
+	}
 
 	void DressArchitecture(UWorld& World)
 	{
@@ -231,7 +261,15 @@ namespace
 			{ TEXT("MI_Depot_SteelDark"), {0.06f, 0.092f, 0.13f}, Ice },
 			{ TEXT("MI_Depot_Teal"), {0.02f, 0.21f, 0.25f}, Ice },
 			{ TEXT("MI_Depot_Olive"), {0.17f, 0.19f, 0.084f}, Amber },
+			// Zone finishes of the arena, chosen by position below.
+			{ TEXT("Arena_Core"), {0.175f, 0.165f, 0.140f}, Amber },
+			{ TEXT("Arena_Deck"), {0.40f, 0.42f, 0.42f}, {0.12f, 0.14f, 0.16f} },
+			{ TEXT("Arena_South"), {0.27f, 0.245f, 0.225f}, Amber },
+			{ TEXT("Arena_North"), {0.15f, 0.215f, 0.275f}, Ice },
+			{ TEXT("Range_Floor"), {0.030f, 0.036f, 0.043f}, {0.16f, 0.19f, 0.21f} },
 		};
+		const bool bDetail = RixeSceneDetail::IsEnabled();
+		const bool bArena = World.GetMapName().EndsWith(TEXT("Lvl_ArenaShooter"));
 
 		// Share a single material instance per finish, including repeated depot parts.
 		TMap<FName, UMaterialInstanceDynamic*> Library;
@@ -243,7 +281,7 @@ namespace
 			Library.Add(FName(Finish.Name), Instance);
 		}
 		// The training props use a single white material in the original arena.
-		if (World.GetMapName().EndsWith(TEXT("Lvl_ArenaShooter")))
+		if (bArena)
 		{
 			for (TActorIterator<AActor> It(&World); It; ++It)
 			{
@@ -266,7 +304,12 @@ namespace
 			{
 				if (const UMaterialInterface* Source = Mesh->GetMaterial(Slot))
 				{
-					if (auto* Finish = Library.FindRef(Source->GetFName()))
+					FName Name = Source->GetFName();
+					if (bDetail)
+					{
+						Name = ZoneFinish(Name, Mesh->Bounds, bArena, bRange);
+					}
+					if (auto* Finish = Library.FindRef(Name))
 					{
 						Mesh->SetMaterial(Slot, Finish);
 					}
@@ -291,6 +334,7 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 	}
 
 	DressArchitecture(World);
+	RixeSceneDetail::Build(World);
 	if (bArena)
 	{
 		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
