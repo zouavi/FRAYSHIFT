@@ -866,7 +866,7 @@ static void Motion(const TArray<FString>& Args, UWorld* World)
 	const double End = FPlatformTime::Seconds() + (Args.Num() > 1 ? FMath::Clamp(FCString::Atod(*Args[1]), 0.1, 60.0) : 2.0);
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakPawn = TWeakObjectPtr<const APawn>(Pawn),
 		WeakArms = TWeakObjectPtr<const USkeletalMeshComponent>(Arms), WeakCamera = TWeakObjectPtr<const UCameraComponent>(Camera),
-		WeakOptions = TWeakObjectPtr<const URixeGraphicsSubsystem>(Options), End, Speed = 0.0, ArmsAt = FBox(ForceInit),
+		WeakOptions = TWeakObjectPtr<const URixeGraphicsSubsystem>(Options), End, Old = Args.Num() > 0 ? 2 : 0, Speed = 0.0, ArmsAt = FBox(ForceInit),
 		ArmsTurn = FBox(ForceInit), CameraAt = FBox(ForceInit), HandAt = FBox(ForceInit)](float) mutable
 	{
 		const APawn* Player = WeakPawn.Get();
@@ -876,6 +876,12 @@ static void Motion(const TArray<FString>& Args, UWorld* World)
 		{
 			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.motion: the player left"));
 			return false;
+		}
+		// The arms still hold the pose of the previous choice until the pawn has ticked once with the new one.
+		if (Old > 0)
+		{
+			--Old;
+			return true;
 		}
 		Speed = FMath::Max(Speed, Player->GetVelocity().Size2D());
 		const FTransform Actor = Player->GetActorTransform();
