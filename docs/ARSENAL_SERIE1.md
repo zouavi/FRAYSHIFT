@@ -10,7 +10,7 @@ see "Status" below.
 
 The Arsenal header cycles local session models for three existing gameplay profiles. AR offers DUET, KESTREL, ORMEAU, CARREAU and FLAMBERGE. SMG offers MOUCHE and VAPEUR. Pistol offers VEX3, KORA and BASTION. Each selector includes STANDARD to restore the previous mesh. The visual choice does not replicate to peers or change the loadout, ammo, fire intervals, damage or hit detection. These are cosmetic options, not independent weapons with reference-specific gameplay.
 
-BodyMat and AccentMat are resolved by slot name because the FBX and stock meshes order their slots differently. Since 16 Dec 2026 every weapon uses `M_RixeWeapon`, with a grain texture baked by `Tools/art/bake_weapon_grain.py`. Dedicated animation sets, a full attachment fit check and DUET-specific gameplay remain outstanding.
+BodyMat and AccentMat are resolved by slot name because the FBX and stock meshes order their slots differently. Since 16 Dec 2026 every weapon uses `M_RixeWeapon`, with a grain texture baked by `Tools/art/bake_weapon_grain.py`. Since 25 Dec 2026 the coloured strips of the weapon bodies are framed enamel inlays, the standard skin has a field finish, and each of the six other finishes has its own wear and grain (work started in PR 319). Dedicated animation sets, a full attachment fit check and DUET-specific gameplay remain outstanding.
 
 ## Rule applied (spec 71.1)
 
@@ -23,18 +23,18 @@ reproduced. The reference names do not appear in any asset name or in the game.
 
 | RIXE name | Class | Gameplay reference (71.3) | Original design | Tris | Separate parts in the .blend |
 |---|---|---|---|---|---|
-| VEX-3 | Pistol (burst) | B23R (BO2) | long frame, slide with four side cuts, under-rail | 18,214 | Slide, Frame, Grip, Mag, Trigger, Selector |
-| KORA | Pistol (burst) | RK5 (BO3) | compact, bevelled metal slide, top compensator window | 14,472 | Slide, Frame, Grip, Mag, Trigger |
-| BASTION | Heavy pistol | D50 (XDefiant) | massive slide with top rib, six side cuts, exposed hammer | 19,656 | Slide, Frame, Grip, Mag, Hammer, Trigger |
-| DUET | Assault rifle (2-round burst) | AN-94 (BO2) | compact body, vented handguard, skeleton stock, curved magazine | 33,342 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
-| KESTREL | Assault rifle | KN-44 (BO3) | flat top, octagonal ringed handguard, solid stock with lightening cuts | 29,328 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
-| ORMEAU | Modular assault rifle | ACR 6.8 (XDefiant) | tall receiver, box handguard with side rails, stock on a tube, full-length top rail, no iron sights (optic expected) | 33,944 | Receiver, Handguard, Rail, Barrel, Muzzle, Stock, Mag, Bolt |
-| CARREAU | Carbine | R-301 Carbine (Apex) | angular body with side window, straight magazine, cut-out stock with accent butt plate | 31,712 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt |
-| FLAMBERGE | Heavy assault rifle | VK-47 Flatline (Apex) | thick body, two-row vented shroud, wide strongly curved magazine, large brake | 31,234 | Receiver, Shroud, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
-| MOUCHE | Compact SMG | MSMC (BO2) | magazine in the grip, wire folding stock, slotted barrel sleeve | 15,028 | Receiver, Shroud, Grip, Mag, Stock, Bolt |
-| VAPEUR | SMG | VMP (BO3) | tubular body with top slots, front-mounted magazine, integrated fore-grip, folding stock | 26,556 | Receiver, Barrel, Muzzle, Mag, ForeGrip, Stock, Bolt |
+| VEX-3 | Pistol (burst) | B23R (BO2) | long frame, slide with four side cuts, under-rail | 24,038 | Slide, Frame, Grip, Mag, Trigger, Selector |
+| KORA | Pistol (burst) | RK5 (BO3) | compact, bevelled metal slide, top compensator window | 20,328 | Slide, Frame, Grip, Mag, Trigger |
+| BASTION | Heavy pistol | D50 (XDefiant) | massive slide with top rib, six side cuts, exposed hammer | 25,888 | Slide, Frame, Grip, Mag, Hammer, Trigger |
+| DUET | Assault rifle (2-round burst) | AN-94 (BO2) | compact body, vented handguard, skeleton stock, curved magazine | 39,198 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
+| KESTREL | Assault rifle | KN-44 (BO3) | flat top, octagonal ringed handguard, solid stock with lightening cuts | 41,040 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
+| ORMEAU | Modular assault rifle | ACR 6.8 (XDefiant) | tall receiver, box handguard with side rails, stock on a tube, full-length top rail, no iron sights (optic expected) | 40,176 | Receiver, Handguard, Rail, Barrel, Muzzle, Stock, Mag, Bolt |
+| CARREAU | Carbine | R-301 Carbine (Apex) | angular body with side window, straight magazine, cut-out stock with accent butt plate | 37,568 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt |
+| FLAMBERGE | Heavy assault rifle | VK-47 Flatline (Apex) | thick body, two-row vented shroud, wide strongly curved magazine, large brake | 37,090 | Receiver, Shroud, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
+| MOUCHE | Compact SMG | MSMC (BO2) | magazine in the grip, wire folding stock, slotted barrel sleeve | 20,884 | Receiver, Shroud, Grip, Mag, Stock, Bolt |
+| VAPEUR | SMG | VMP (BO3) | tubular body with top slots, front-mounted magazine, integrated fore-grip, folding stock | 32,788 | Receiver, Barrel, Muzzle, Mag, ForeGrip, Stock, Bolt |
 
-Triangle counts are the Unreal LOD0 (Ultra) counts after the import of 16 Dec 2026; the other levels are below.
+Triangle counts are the Unreal LOD0 (Ultra) counts after the import of 25 Dec 2026; the other levels are below.
 
 ## Model per graphics preset (16 December 2026)
 
@@ -50,27 +50,27 @@ after import in Unreal:
 | `SM_Att_Scope2x` | 5,188 | 2,868 | 1,764 | 724 | 538 |
 | `SM_Att_Supp` | 12,748 | 6,148 | 3,288 | 948 | 474 |
 | `SM_Att_VGrip` | 7,352 | 3,720 | 1,316 | 440 | 250 |
-| `SM_Wpn_AR` | 59,282 | 33,512 | 15,960 | 7,244 | 3,576 |
+| `SM_Wpn_AR` | 70,994 | 37,944 | 17,192 | 7,420 | 3,656 |
 | `SM_Wpn_AR_Irons` | 3,080 | 1,792 | 824 | 344 | 270 |
-| `SM_Wpn_BASTION` | 19,656 | 11,382 | 4,864 | 1,868 | 872 |
-| `SM_Wpn_CARREAU` | 31,712 | 18,186 | 7,900 | 3,360 | 1,642 |
-| `SM_Wpn_DMR` | 59,114 | 33,364 | 16,596 | 7,276 | 3,448 |
-| `SM_Wpn_DUET` | 33,342 | 19,202 | 8,570 | 3,854 | 1,858 |
-| `SM_Wpn_FLAMBERGE` | 31,234 | 17,908 | 7,910 | 3,858 | 1,858 |
-| `SM_Wpn_KESTREL` | 29,328 | 16,882 | 7,444 | 3,672 | 1,776 |
-| `SM_Wpn_KORA` | 14,472 | 8,368 | 3,580 | 1,296 | 666 |
-| `SM_Wpn_LMG` | 47,352 | 27,504 | 13,062 | 6,618 | 3,176 |
+| `SM_Wpn_BASTION` | 25,888 | 13,814 | 5,568 | 1,980 | 922 |
+| `SM_Wpn_CARREAU` | 37,568 | 20,402 | 8,516 | 3,448 | 1,684 |
+| `SM_Wpn_DMR` | 70,826 | 37,796 | 17,828 | 7,452 | 3,526 |
+| `SM_Wpn_DUET` | 39,198 | 21,418 | 9,186 | 3,942 | 1,902 |
+| `SM_Wpn_FLAMBERGE` | 37,090 | 20,124 | 8,526 | 3,946 | 1,900 |
+| `SM_Wpn_KESTREL` | 41,040 | 21,314 | 8,676 | 3,848 | 1,862 |
+| `SM_Wpn_KORA` | 20,328 | 10,584 | 4,196 | 1,384 | 710 |
+| `SM_Wpn_LMG` | 59,080 | 31,952 | 14,310 | 6,794 | 3,254 |
 | `SM_Wpn_LMG_Irons` | 3,544 | 2,076 | 960 | 480 | 332 |
-| `SM_Wpn_MOUCHE` | 15,028 | 8,776 | 3,616 | 1,752 | 1,012 |
-| `SM_Wpn_ORMEAU` | 33,944 | 19,224 | 8,324 | 3,660 | 2,290 |
-| `SM_Wpn_Pistol` | 20,476 | 12,162 | 5,536 | 2,892 | 1,376 |
-| `SM_Wpn_Revolver` | 25,320 | 14,994 | 7,140 | 3,056 | 1,498 |
-| `SM_Wpn_SMG` | 67,474 | 37,348 | 17,360 | 6,460 | 3,146 |
+| `SM_Wpn_MOUCHE` | 20,884 | 10,992 | 4,232 | 1,840 | 1,056 |
+| `SM_Wpn_ORMEAU` | 40,176 | 21,656 | 9,028 | 3,772 | 2,340 |
+| `SM_Wpn_Pistol` | 26,332 | 14,378 | 6,152 | 2,980 | 1,414 |
+| `SM_Wpn_Revolver` | 31,176 | 17,210 | 7,756 | 3,144 | 1,538 |
+| `SM_Wpn_SMG` | 73,330 | 39,564 | 17,976 | 6,548 | 3,186 |
 | `SM_Wpn_SMG_Irons` | 3,080 | 1,792 | 824 | 344 | 318 |
-| `SM_Wpn_Shotgun` | 31,830 | 19,092 | 9,364 | 3,892 | 1,854 |
-| `SM_Wpn_Sniper` | 46,164 | 26,490 | 12,754 | 5,998 | 2,874 |
-| `SM_Wpn_VAPEUR` | 26,556 | 15,218 | 6,772 | 2,932 | 1,640 |
-| `SM_Wpn_VEX3` | 18,214 | 10,558 | 4,518 | 1,674 | 814 |
+| `SM_Wpn_Shotgun` | 37,686 | 21,308 | 9,980 | 3,980 | 1,894 |
+| `SM_Wpn_Sniper` | 52,020 | 28,706 | 13,370 | 6,086 | 2,914 |
+| `SM_Wpn_VAPEUR` | 32,788 | 17,650 | 7,476 | 3,044 | 1,690 |
+| `SM_Wpn_VEX3` | 24,038 | 12,742 | 5,102 | 1,762 | 858 |
 
 ## Pipeline (spec 71.2)
 
@@ -90,8 +90,10 @@ steps 1 and 2 for the shipped assets:
 1. `blender --background --factory-startup --python Tools/rixe_base_weapons.py -- <out> [--preview] [ids]`
    (shared parts in `Tools/rixe_gunkit.py`) writes five models per weapon.
 2. `blender --background --factory-startup --python Tools/art/bake_weapon_grain.py -- <out>/T_RixeWeaponGrain.png`
-3. `UnrealEditor-Cmd fps.uproject -ExecutePythonScript=Tools/rixe_import_base_weapons.py RIXEWPN=<out>` fills the
-   existing assets. Paths, slots and sockets do not change.
+3. `UnrealEditor-Cmd fps.uproject -ExecutePythonScript=<absolute path>/rixe_import_base_weapons.py RIXEWPN=<out>`
+   fills the existing assets. Paths, slots and sockets do not change. The script path must be absolute and without
+   spaces: a relative path is looked for in the engine folder, nothing is imported and the editor still exits 0.
+   Require one `RIXE_BASE OK` line per mesh (28).
 
 Conventions are those of `Tools/rixe_weapons.py`: centimetres, X lateral, Y forward, Z up, right-hand grip at the
 origin; long guns have the bore axis at z = 9.9, pistols around z = 9.5. The FBX is mirrored on Y at export
