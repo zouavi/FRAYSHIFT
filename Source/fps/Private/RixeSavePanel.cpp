@@ -2,11 +2,14 @@
 #include "RixeSavePanel.h"
 #include "RixeCareerStats.h"
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeMatchHistoryPanel.h"
 
+#include "Async/Async.h"
 #include "Styling/CoreStyle.h"
 #include "RixePresentation.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -37,6 +40,9 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
+		SAssignNew(Pages, SWidgetSwitcher)
+		+ SWidgetSwitcher::Slot()
+		[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -45,6 +51,10 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f)
 		[
 			SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor::White).Text_Lambda([this]() { return FText::FromString(StatsText()); })
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+		[
+			RixeSaveButton(LOCTEXT("History", "Historique des parties"), [this]() { ShowHistory(true); })
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
 		[
@@ -82,9 +92,37 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 				RixeSaveButton(LOCTEXT("Restore", "Restaurer la dernière"), [this]() { RestoreLatest(PassphraseBox->GetText().ToString()); })
 			]
 		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 4.f)
+		[
+			RixeSaveNote(LOCTEXT("ExportNote", "Exporter mes statistiques dans ce dossier, pour un tableur ou un script : fichiers CSV et JSON lisibles par tous, sans vos amis ni votre identifiant."))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f)
+			[
+				SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+				.OnClicked_Lambda([this]() { NextExportModes(); return FReply::Handled(); })
+				[
+					SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(RixeStatsExport::ModesLabel(ExportModes)); })
+				]
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)
+			[
+				SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+				.OnClicked_Lambda([this]() { NextExportDays(); return FReply::Handled(); })
+				[
+					SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(RixeStatsExport::DaysLabel(ExportDays)); })
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
+			[
+				RixeSaveButton(LOCTEXT("Export", "Exporter (CSV et JSON)"), [this]() { ExportStats(); })
+			]
+		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 4.f)
 		[
-			RixeSaveNote(LOCTEXT("EraseNote", "Effacer : identifiant, pseudonyme, amis, serveurs, progression, blocages, réglages et journaux de ce PC. Vos sauvegardes externes ne sont pas supprimées."))
+			RixeSaveNote(LOCTEXT("EraseNote", "Effacer : identifiant, pseudonyme, amis, serveurs, progression, historique des parties, blocages, réglages et journaux de ce PC. Vos sauvegardes externes ne sont pas supprimées."))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -104,7 +142,14 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)
 		[
-			RixeSaveButton(LOCTEXT("Back", "Retour aux amis"), [this]() { bEraseArmed = false; OnBack.ExecuteIfBound(); })
+			RixeSaveButton(LOCTEXT("Back", "Retour"), [this]() { bEraseArmed = false; OnBack.ExecuteIfBound(); })
+		]
+		]
+		+ SWidgetSwitcher::Slot()
+		[
+			SAssignNew(HistoryPage, SRixeMatchHistoryPanel)
+			.Profile(Profile.Get())
+			.OnBack(FSimpleDelegate::CreateLambda([this]() { ShowHistory(false); }))
 		]
 	];
 	Refresh();
@@ -114,6 +159,7 @@ void SRixeSavePanel::Refresh()
 {
 	bEraseArmed = false;
 	Status.Empty();
+	Pages->SetActiveWidgetIndex(0);
 	if (const URixeLocalProfileSubsystem* P = Profile.Get())
 	{
 		FolderBox->SetText(FText::FromString(P->GetBackupFolder()));
@@ -172,6 +218,82 @@ bool SRixeSavePanel::RestoreLatest(const FString& Passphrase)
 	});
 }
 
+void SRixeSavePanel::NextExportModes()
+{
+	bEraseArmed = false;
+	ExportModes = static_cast<RixeStatsExport::EModes>((static_cast<int32>(ExportModes) + 1) % static_cast<int32>(RixeStatsExport::EModes::Count));
+}
+
+void SRixeSavePanel::NextExportDays()
+{
+	bEraseArmed = false;
+	ExportDays = RixeStatsExport::NextDays(ExportDays);
+}
+
+void SRixeSavePanel::ShowHistory(bool bShow)
+{
+	bEraseArmed = false;
+	if (bShow)
+	{
+		HistoryPage->Refresh();
+	}
+	Pages->SetActiveWidgetIndex(bShow ? 1 : 0);
+}
+
+bool SRixeSavePanel::IsHistoryShown() const
+{
+	return Pages.IsValid() && Pages->GetActiveWidgetIndex() == 1;
+}
+
+bool SRixeSavePanel::ExportStats()
+{
+	bEraseArmed = false;
+	const URixeLocalProfileSubsystem* P = Profile.Get();
+	if (!P)
+	{
+		return false;
+	}
+	if (P->GetBackupFolder().IsEmpty())
+	{
+		Status = RixeSaveNoFolder;
+		return false;
+	}
+	if (ExportResult.IsValid())
+	{
+		Status = TEXT("Un export est déjà en cours.");
+		return false;
+	}
+	Status = TEXT("Export en cours...");
+	// The folder can be a slow or absent drive: the menu must not wait for it.
+	ExportResult = Async(EAsyncExecution::ThreadPool, [Folder = P->GetBackupFolder(), Snapshot = RixeStatsExport::Take(*P, ExportModes, ExportDays)]()
+	{
+		FString Note;
+		const bool bOk = RixeStatsExport::Write(Folder, Snapshot, Note);
+		return TPair<bool, FString>(bOk, Note);
+	}, [Page = TWeakPtr<SRixeSavePanel>(SharedThis(this))]()
+	{
+		AsyncTask(ENamedThreads::GameThread, [Page]()
+		{
+			if (const TSharedPtr<SRixeSavePanel> Self = Page.Pin())
+			{
+				Self->FinishExport();
+			}
+		});
+	});
+	return true;
+}
+
+bool SRixeSavePanel::FinishExport()
+{
+	if (!ExportResult.IsValid())
+	{
+		return false;
+	}
+	const TPair<bool, FString> Result = ExportResult.Consume();
+	Status = Result.Value;
+	return Result.Key;
+}
+
 void SRixeSavePanel::ShowResult(bool bOk, const FString& Note)
 {
 	Status = Note;
@@ -210,11 +332,22 @@ FString SRixeSavePanel::StatsText() const
 		return FString();
 	}
 	const int64 Xp = P->GetCounter(RixeCareerCounters::Xp);
-	return FString::Printf(TEXT("Niveau %lld : %lld XP, encore %lld pour le suivant.\n")
-		TEXT("Statistiques de ce PC (non vérifiées) : parties %lld, victoires %lld, défaites %lld, nuls %lld, éliminations %lld, morts %lld."),
+	FString Text = FString::Printf(TEXT("Niveau %lld : %lld XP, encore %lld pour le suivant.\n")
+		TEXT("Statistiques de ce PC (non vérifiées) : parties %lld, victoires %lld, défaites %lld, nuls %lld, éliminations %lld, morts %lld.\n")
+		TEXT("Jeu d'armes (sans XP) : parties %lld, victoires %lld, éliminations %lld, morts %lld."),
 		RixeCareerCounters::Level(Xp), Xp, RixeCareerCounters::XpPerLevel - Xp % RixeCareerCounters::XpPerLevel,
 		P->GetCounter(RixeCareerCounters::MatchesPlayed), P->GetCounter(RixeCareerCounters::Wins), P->GetCounter(RixeCareerCounters::Losses),
-		P->GetCounter(RixeCareerCounters::Draws), P->GetCounter(RixeCareerCounters::Kills), P->GetCounter(RixeCareerCounters::Deaths));
+		P->GetCounter(RixeCareerCounters::Draws), P->GetCounter(RixeCareerCounters::Kills), P->GetCounter(RixeCareerCounters::Deaths),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::MatchesPlayed)), P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Wins)),
+		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Kills)), P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Deaths)));
+	// Counted since a later version than the rest: a career without them says nothing instead of a false zero.
+	const TArray<FString> Known = P->GetCounterNames();
+	if (Known.Contains(RixeCareerCounters::Assists) || Known.Contains(RixeCareerCounters::Contribution))
+	{
+		Text += FString::Printf(TEXT("\nDepuis que ces nombres sont comptés : assistances %lld, contribution %lld."),
+			P->GetCounter(RixeCareerCounters::Assists), P->GetCounter(RixeCareerCounters::Contribution));
+	}
+	return Text;
 }
 
 #undef LOCTEXT_NAMESPACE

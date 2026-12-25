@@ -8,7 +8,7 @@
       (bind have (CallFunction|CountBots :Team team :AliveOnly false))
       (if (< have desired)
         (for i (range (Math|Integer|Min(Integer) (- desired have) (Variables|Default|GetMaxSpawnPerTick)))
-          (CallFunction|SpawnBot :Team team))
+          (RIXE|Spawn|SpawnBotInTurn :Team team :Index i))
         (else
           (bind alive (CallFunction|CountBots :Team team :AliveOnly true))
           (if (> alive desired)

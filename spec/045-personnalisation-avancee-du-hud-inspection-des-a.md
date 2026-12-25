@@ -4,6 +4,12 @@ Ces quatre fonctionnalités complètent les réglages d'interface et d'accessibi
 
 ### 45.1 Éditeur libre de disposition du HUD
 
+Disposition par défaut décidée par le propriétaire le 24 décembre 2026 (l'éditeur ci-dessous reste à faire) :
+
+- munitions en chiffres blancs en bas à droite : balles restantes dans le chargeur / capacité du chargeur, sans barres ;
+- barre de vie du joueur en bas au milieu : verte, orange à partir de la moitié des points de vie, rouge quand il en reste peu (25 % ou moins) ;
+- mini-carte détaillée (murs, sols, champ de vision, nord, coéquipiers orientés), sans révéler les ennemis.
+
 - Permettre au joueur de déplacer librement les éléments d'interface autorisés : mini-carte, informations de santé et d'armure, munitions, indicateurs d'équipe, flux d'éliminations, objectifs et autres éléments non réservés.
 - Proposer une interface d'édition visuelle avec aperçu en temps réel, déplacement, alignement, magnétisme facultatif, redimensionnement et réglage de l'espacement lorsque cela est pertinent.
 - Prévoir des dispositions prédéfinies, une disposition personnalisée, plusieurs emplacements de profils, une restauration élément par élément et une remise à zéro complète.
@@ -17,6 +23,11 @@ Ces quatre fonctionnalités complètent les réglages d'interface et d'accessibi
 ### 45.2 Inspection interactive des armes
 
 - Ajouter dans l'armurerie ou un espace de présentation une inspection visuelle des armes permettant de les observer sous plusieurs angles, avec rotation libre à 360° et zoom contrôlé.
+- **Précision approuvée le 24 décembre 2026 :** intégrer l'aperçu interactif 3D au menu Classes/Armes du lobby (hors partie). Sélectionner une arme dans ce menu présente son modèle 3D détaillé et permet de le faire pivoter et de zoomer, avec les matériaux et apparences réellement équipés.
+- Dans le menu de changement de classe en cours de partie, afficher par défaut uniquement une carte ou miniature 2D statique de chaque arme ; une simple sélection d'arme ou de classe ne charge pas automatiquement la scène d'inspection 3D. Le choix de classe reste rapide et immédiatement accessible.
+- En partie, réserver l'ouverture volontaire de l'inspection 3D à une commande distincte et explicite « Regarder l'arme » ; quitter cette vue rend immédiatement le menu léger de sélection 2D. Ne jamais suspendre la simulation multijoueur ni affecter les règles de sélection de classe ou de combat.
+- Partager les données et modèles de l'armurerie existante ; ne charger le modèle d'aperçu et ses ressources supplémentaires qu'au besoin et les libérer en quittant l'inspection. Vérifier le comportement et la fluidité sur une configuration modeste, avec clavier/souris et manette.
+- Critères d'acceptation : sélectionner une arme dans le lobby donne une prévisualisation 3D manipulable ; sélectionner une classe en partie montre une image 2D sans ouvrir d'inspection ; seule l'action « Regarder l'arme » ouvre celle-ci, puis le retour restaure la vue 2D. Aucun changement de gameplay, d'équilibrage ou de priorité actuelle n'est demandé ; l'implémentation reste planifiée.
 - Présenter les détails visuels pertinents : matériaux, finitions, accessoires équipés, animations d'inspection et éléments cosmétiques effectivement possédés ou disponibles.
 - Permettre de lancer les animations d'inspection depuis cet espace sans interrompre une partie ni modifier l'état de l'arme en combat.
 - Si des variantes cosmétiques sont prévues, permettre de les comparer dans cet aperçu sans confondre aperçu et déblocage réel.

@@ -354,19 +354,19 @@ Cette matrice sert à vérifier qu'aucune exigence approuvée ne disparaît entr
 |---|---|---|---|---|
 | 1–2 | 0, puis toutes | Vision, contraintes et état réel ; base de l'audit et de la traçabilité. | État initial établi | Suivi §8, acceptation des phases 0 et 1 le 24 novembre |
 | 3 | 1–2, puis 4 | Boucle de gameplay et carte pilote ; extension aux cartes/modes de lancement après stabilisation. | Boucle pilote testée avec bots | Suivi §§8, 99, 152 et 157. Déplacements à confirmer (#292) |
-| 4 | 3–4 | Profil local, codes amis, codes de connexion et hébergement par les joueurs/communautés ; aucun service central. | Profil et connexion testés sur un PC | Suivi §§86–90, 106 et 150. Réseaux distincts à tester (#250) |
+| 4 | 3–4 | Profil local, codes amis, codes de connexion et hébergement par les joueurs/communautés ; aucun service central. | Profil et connexion testés sur un PC | Suivi §§86–90, 106, 150, 183 et 186. Réseaux distincts à tester (#250) |
 | 5 | 2–4 | Autorité serveur et intégrité du combat avant toute fonction compétitive ou publique. | Correctifs ciblés testés | Suivi §§9–24 et 130–131. Validation réseau incomplète |
-| 6 | 1–2, puis 5 | Score de match de base dès la boucle jouable ; statistiques persistantes et détaillées ensuite. | Score et carrière partiels | Suivi §§75, 92–95 et 124. XP à vérifier en partie (#255) |
+| 6 | 1–2, puis 5 | Score de match de base dès la boucle jouable ; statistiques persistantes et détaillées ensuite. | Score et carrière partiels | Suivi §§75, 92–95, 124, 177, 183, 185 et 186. XP sur deux PC à vérifier (#255) |
 | 7 | 7 | Learning Agents expérimental, isolé et jamais bloquant.  | Non vérifié | Aucun enregistré |
 | 8–9 | Toutes, validation finale en 6 | Mesures dès les fondations ; non-régression, qualité du dépôt et validation finale avant alpha. | Mesures Development sur un PC | Suivi §§53, 64 et 158–160. Budgets CPU dépassés (#251) |
 | 10–12 | 0, puis pilotage continu | Note historique non implémentable sans clarification ; règles agent et chronologie applicables à chaque tâche.  | Non vérifié | Aucun enregistré |
-| 13–15 | 0 et 6 | Budget et licence audités dès le départ ; distribution et conditions d'alpha contrôlées avant publication.  | Non vérifié | Aucun enregistré |
+| 13–15 | 0 et 6 | Budget et licence audités dès le départ ; distribution et conditions d'alpha contrôlées avant publication. | Provenance partiellement vérifiée | Suivi §§184 et 186. Droits et candidat exact à vérifier (#257) |
 | 16 | 7, 8 et 9 | Parité du jeu, compatibilité et portages après validation PC. | Portages différés | Décision du 12 décembre et §12.2 |
-| 17 | 2, 3 et 4 | Réseau direct, protection locale et modération par l’hôte. Mesures compatibles avec la décision du 6 décembre. | Essais locaux et réseau émulé | Suivi §§62–63, 107 et 133. Deux PC à tester (#250) |
-| 18 | 3 et 5 | Profil et progression locaux, sauvegardes et export chiffré sous contrôle du joueur. | Essais sur un PC | Suivi §§81–89, 106, 120–122 et 124. Restauration et XP à vérifier (#254, #255) |
+| 17 | 2, 3 et 4 | Réseau direct, protection locale et modération par l’hôte. Mesures compatibles avec la décision du 6 décembre. | Essais locaux et réseau émulé | Suivi §§62–63, 107, 133, 181–183 et 186. Deux PC à tester (#250) |
+| 18 | 3 et 5 | Profil et progression locaux, sauvegardes et export chiffré sous contrôle du joueur. | Essais sur un PC | Suivi §§81–89, 106, 120–122, 124, 177, 183 et 186. Restauration et XP sur deux PC à vérifier (#254, #255) |
 | 19–23 | 2 à 7 selon dépendances | Stabilisation réseau, anti-camping, statistiques, replays, accessibilité et confort ; chaque fonction suit son système propriétaire. | Réticule (§21) intégré | Suivi §§60 et 153. Navigation et rendu en build à vérifier |
 | 24–25 | 0–1 et 6 | Première build Windows ; audit de licence initial puis contrôle final avant toute distribution. | Première boucle Windows validée | Suivi §§8 et 35. Revoir les droits de chaque distribution |
-| 26–29 | 3–5 | Ne conserver que les fonctions de groupe et de communauté réalisables sur un hôte/serveur communautaire et par codes manuels ; présence, lobby public et matchmaking central sont supersédés. | Décision approuvée ; réalisation non vérifiée | Décision du 6 décembre 2026 ; prototypes EOS historiques non cibles |
+| 26–29 | 3–5 | Ne conserver que les fonctions de groupe et de communauté réalisables sur un hôte/serveur communautaire et par codes manuels ; présence, lobby public et matchmaking central sont supersédés. | Salon privé testé sur un PC | Suivi §§183 et 186. Dépôt par code manuel, deux matchs en éditeur et trois en paquet Windows Development. Hébergement communautaire à confirmer (#253) |
 | 30–33 | 2, 6 et 7 | Référence graphique et combat sur carte pilote ; profils finaux, internationalisation et extensions après mesures. | Préréglages et benchmark intégrés | Suivi §§98, 100–104, 151 et 158–160. Autres matériels à tester |
 | 34–38 | 2, 4, 5 et 7 | Équité des cartes/mouvements, informations de match, progression et systèmes communautaires selon leurs prérequis.  | Non vérifié | Aucun enregistré |
 | 39–43 | 2, 3, 5 et 7 | Conserver les préférences et la progression localement ; fonctions dépendant d'un matchmaking central ou d'une identité distante supersédées par la décision du 6 décembre. | Déplacements (§43.3) testés dans l’éditeur | Suivi §§55–57. Réseaux distincts à tester |
@@ -1968,6 +1968,12 @@ Ces quatre fonctionnalités complètent les réglages d'interface et d'accessibi
 
 ### 45.1 Éditeur libre de disposition du HUD
 
+Disposition par défaut décidée par le propriétaire le 24 décembre 2026 (l'éditeur ci-dessous reste à faire) :
+
+- munitions en chiffres blancs en bas à droite : balles restantes dans le chargeur / capacité du chargeur, sans barres ;
+- barre de vie du joueur en bas au milieu : verte, orange à partir de la moitié des points de vie, rouge quand il en reste peu (25 % ou moins) ;
+- mini-carte détaillée (murs, sols, champ de vision, nord, coéquipiers orientés), sans révéler les ennemis.
+
 - Permettre au joueur de déplacer librement les éléments d'interface autorisés : mini-carte, informations de santé et d'armure, munitions, indicateurs d'équipe, flux d'éliminations, objectifs et autres éléments non réservés.
 - Proposer une interface d'édition visuelle avec aperçu en temps réel, déplacement, alignement, magnétisme facultatif, redimensionnement et réglage de l'espacement lorsque cela est pertinent.
 - Prévoir des dispositions prédéfinies, une disposition personnalisée, plusieurs emplacements de profils, une restauration élément par élément et une remise à zéro complète.
@@ -1981,6 +1987,11 @@ Ces quatre fonctionnalités complètent les réglages d'interface et d'accessibi
 ### 45.2 Inspection interactive des armes
 
 - Ajouter dans l'armurerie ou un espace de présentation une inspection visuelle des armes permettant de les observer sous plusieurs angles, avec rotation libre à 360° et zoom contrôlé.
+- **Précision approuvée le 24 décembre 2026 :** intégrer l'aperçu interactif 3D au menu Classes/Armes du lobby (hors partie). Sélectionner une arme dans ce menu présente son modèle 3D détaillé et permet de le faire pivoter et de zoomer, avec les matériaux et apparences réellement équipés.
+- Dans le menu de changement de classe en cours de partie, afficher par défaut uniquement une carte ou miniature 2D statique de chaque arme ; une simple sélection d'arme ou de classe ne charge pas automatiquement la scène d'inspection 3D. Le choix de classe reste rapide et immédiatement accessible.
+- En partie, réserver l'ouverture volontaire de l'inspection 3D à une commande distincte et explicite « Regarder l'arme » ; quitter cette vue rend immédiatement le menu léger de sélection 2D. Ne jamais suspendre la simulation multijoueur ni affecter les règles de sélection de classe ou de combat.
+- Partager les données et modèles de l'armurerie existante ; ne charger le modèle d'aperçu et ses ressources supplémentaires qu'au besoin et les libérer en quittant l'inspection. Vérifier le comportement et la fluidité sur une configuration modeste, avec clavier/souris et manette.
+- Critères d'acceptation : sélectionner une arme dans le lobby donne une prévisualisation 3D manipulable ; sélectionner une classe en partie montre une image 2D sans ouvrir d'inspection ; seule l'action « Regarder l'arme » ouvre celle-ci, puis le retour restaure la vue 2D. Aucun changement de gameplay, d'équilibrage ou de priorité actuelle n'est demandé ; l'implémentation reste planifiée.
 - Présenter les détails visuels pertinents : matériaux, finitions, accessoires équipés, animations d'inspection et éléments cosmétiques effectivement possédés ou disponibles.
 - Permettre de lancer les animations d'inspection depuis cet espace sans interrompre une partie ni modifier l'état de l'arme en combat.
 - Si des variantes cosmétiques sont prévues, permettre de les comparer dans cet aperçu sans confondre aperçu et déblocage réel.
@@ -3198,6 +3209,7 @@ Permettre à chaque joueur de choisir les couleurs qui représentent ses alliés
 ### 88.1 Réglages
 - Choix d'une couleur pour les alliés et d'une couleur pour les ennemis, avec des palettes prédéfinies adaptées aux principaux types de daltonisme et un sélecteur personnalisé avec aperçu en situation.
 - S'applique aux contours, marqueurs, noms, indicateurs de dégâts, radar ou carte, traînées de tir et éléments de repérage. Les couleurs officielles rouge et bleu restent la valeur par défaut et reviennent par une commande de réinitialisation.
+- Décision du propriétaire du 24 décembre 2026 : avec les couleurs officielles, les barres de vie au-dessus des joueurs et les repères de la mini-carte sont verts pour les alliés et rouges pour les ennemis. Les tenues, le nom de l'équipe et le tableau des scores restent rouges et bleus. Les ennemis ne deviennent pas visibles sur la mini-carte pour autant : seul un repère envoyé par un coéquipier y paraît.
 - Les choix sont locaux : ils changent ce que voit le joueur, jamais ce que voient les autres. Ils sont synchronisés avec les autres préférences (section 18).
 
 ### 88.2 Équité et lisibilité

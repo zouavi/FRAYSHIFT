@@ -27,6 +27,8 @@ import sys
 import time
 from pathlib import Path
 
+from match_rules_test import CAP_FPS
+
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
 FORBIDDEN = (":", "\u00a6", "\u3164")
 # The test command appends a counter, which falls after the 20th character and is clipped away.
@@ -61,14 +63,14 @@ def main() -> int:
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    if "fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout:
+    if b"fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True).stdout:
         print("FAILED: another fps.exe is already running; close it first", file=sys.stderr)
         return 2
     logs = args.build / "fps" / "Saved" / "Logs"
     host_log, a_log, b_log, c_log = (logs / f"{args.tag}_{n}.log" for n in ("host", "clientA", "clientB", "clientC"))
     for old in (host_log, a_log, b_log, c_log):
         old.unlink(missing_ok=True)
-    quiet = "-nullrhi -nosound -unattended"
+    quiet = f"-nullrhi {CAP_FPS} -nosound -unattended"
 
     def client(log: Path, rename: str) -> subprocess.Popen:
         return subprocess.Popen(f'"{exe}" 127.0.0.1 {quiet} -ExecCmds="rixe.test.rename {rename}" -log={log.name}')

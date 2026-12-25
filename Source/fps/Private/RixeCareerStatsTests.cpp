@@ -6,6 +6,7 @@
 
 #include "RixeCareerStats.h"
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeMatchClock.h"
 #include "Engine/GameInstance.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
@@ -84,6 +85,25 @@ bool FRixeCareerStatsRulesTest::RunTest(const FString& Parameters)
 		T.Observe(3, 41, 1, false, 0.0, Out);
 		TestEqual(TEXT("draw counted without health"), Out, TArray<FString>({ FString(MatchesPlayed), FString(Draws) }));
 	}
+
+	// Gun Game: everyone is "team 0" of their own free-for-all.
+	{
+		const FString Me = TEXT("Ana");
+		struct FCase { TArray<FString> Winners; FString Expected; };
+		const FCase Cases[] = {
+			{ TArray<FString>({ Me }), FString(Wins) },
+			{ TArray<FString>({ FString(TEXT("Bo")) }), FString(Losses) },
+			{ TArray<FString>({ Me, FString(TEXT("Bo")) }), FString(Draws) },
+			{ TArray<FString>(), FString(Draws) } };
+		for (const FCase& Case : Cases)
+		{
+			FRixeCareerStatsTracker T;
+			TArray<FString> Out;
+			T.Observe(0, 51, 0, true, 100.0, Out);
+			T.Observe(URixeMatchLibrary::FreeForAllResultFor(Case.Winners, Me), 51, 0, true, 100.0, Out);
+			TestEqual(TEXT("Gun Game result: ") + Case.Expected, Out, TArray<FString>({ FString(MatchesPlayed), Case.Expected }));
+		}
+	}
 	// Kills.
 	{
 		FRixeCareerStatsTracker T;
@@ -109,6 +129,35 @@ bool FRixeCareerStatsRulesTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("new player state: new baseline"), Out.Num(), 0);
 		T.ObserveKills(8, 7, Out);
 		TestEqual(TEXT("kill after restart"), Out.Num(), 1);
+	}
+	// The death that decides the match.
+	{
+		const TArray<FString> One({ FString(Deaths) });
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.Observe(0, 61, 0, true, 100.0, Out);
+		T.ObserveDeaths(9, 2, true, Out);		// two deaths before this tracker started
+		T.Observe(0, 61, 0, true, 0.0, Out);
+		TestEqual(TEXT("death seen while the match runs"), Out, One);
+		Out.Reset();
+		T.ObserveDeaths(9, 3, true, Out);
+		T.ObserveDeaths(9, 3, false, Out);
+		TestEqual(TEXT("a death seen is not counted again at the end"), Out.Num(), 0);
+		T.ObserveDeaths(9, 4, true, Out);
+		TestEqual(TEXT("nothing from the scoreboard while the match runs"), Out.Num(), 0);
+		T.ObserveDeaths(9, 4, false, Out);
+		TestEqual(TEXT("the deciding death is counted"), Out, One);
+		Out.Reset();
+		T.ObserveDeaths(9, 4, false, Out);
+		T.ObserveDeaths(9, 8, false, Out);
+		TestEqual(TEXT("once"), Out.Num(), 0);
+	}
+	{
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.ObserveDeaths(9, 0, false, Out);
+		T.ObserveDeaths(9, 1, false, Out);
+		TestEqual(TEXT("not for who arrived after the end"), Out.Num(), 0);
 	}
 	return true;
 }
@@ -150,7 +199,17 @@ bool FRixeCareerStatsXpTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("lost and drawn matches"), Profile->GetCounter(Xp), (int64)380);
 	TestEqual(TEXT("statistics still counted"), Profile->GetCounter(Kills), (int64)3);
 
+	// A won Gun Game counts under its own names: no XP, and the career numbers do not move.
+	Record(*Profile, { ForGunGame(Kills), ForGunGame(Kills), ForGunGame(Deaths), ForGunGame(MatchesPlayed), ForGunGame(Wins) });
+	TestEqual(TEXT("Gun Game gives no XP"), Profile->GetCounter(Xp), (int64)380);
+	TestEqual(TEXT("Gun Game kills are not career kills"), Profile->GetCounter(Kills), (int64)3);
+	TestEqual(TEXT("Gun Game matches are not career matches"), Profile->GetCounter(MatchesPlayed), (int64)3);
+	TestEqual(TEXT("Gun Game wins are not career wins"), Profile->GetCounter(Wins), (int64)1);
+	TestEqual(TEXT("Gun Game kills"), Profile->GetCounter(ForGunGame(Kills)), (int64)2);
+	TestEqual(TEXT("Gun Game wins"), Profile->GetCounter(ForGunGame(Wins)), (int64)1);
+
 	URixeLocalProfileSubsystem* Again = Open();
+	TestEqual(TEXT("Gun Game kept after a restart"), Again->GetCounter(ForGunGame(MatchesPlayed)), (int64)1);
 	TestEqual(TEXT("kept after a restart"), Again->GetCounter(Xp), (int64)380);
 
 	// Saves run on a worker thread: back-to-back reports all land, and a reset is not undone by one still pending.

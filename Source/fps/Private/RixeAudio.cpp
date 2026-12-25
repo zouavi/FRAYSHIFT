@@ -6,6 +6,7 @@
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
 #include "RixeReflect.h"
+#include "RixeAudioOutput.h"
 #include "RixeSoundPanel.h"
 #include "RixeSoundPrefs.h"
 
@@ -36,10 +37,12 @@ static TAutoConsoleVariable<int32> CVarRixeAudioEnabled(TEXT("rixe.audio.Enabled
 	TEXT("1 = play the RIXE sound effects."), ECVF_Default);
 static TAutoConsoleVariable<int32> CVarRixeAudioLog(TEXT("rixe.audio.Log"), 0,
 	TEXT("1 = log every sound effect played (test aid)."), ECVF_Default);
+static TAutoConsoleVariable<int32> CVarRixeAudioWorldVoices(TEXT("rixe.audio.WorldVoices"), 32,
+	TEXT("Sounds of the world played at the same time (lower it to test a full mix)."), ECVF_Default);
 
 namespace RixeAudio
 {
-	constexpr int32 MaxVoices = 32;
+	constexpr int32 OwnVoices = 8;		// kept free for the player's own sounds
 
 	static void LogPlay(const FRixeAudioEvent& Event, const TCHAR* Outcome)
 	{
@@ -556,6 +559,15 @@ void URixeAudioSubsystem::Preview(ERixeSound Sound, float Volume)
 	Play(TrackedWorld.Get(), E);
 }
 
+URixeAudioOutput* URixeAudioSubsystem::GetOutput()
+{
+	if (!Output)
+	{
+		Output = NewObject<URixeAudioOutput>(this);
+	}
+	return Output;
+}
+
 void URixeAudioSubsystem::OpenSoundPanel()
 {
 	UGameViewportClient* Viewport = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr;
@@ -563,6 +575,7 @@ void URixeAudioSubsystem::OpenSoundPanel()
 	{
 		return;
 	}
+	GetOutput()->Refresh();
 	SoundPanel = SNew(SRixeSoundPanel).Audio(this);
 	Viewport->AddViewportWidgetContent(SoundPanel.ToSharedRef(), 100);
 	FSlateApplication::Get().SetKeyboardFocus(SoundPanel);
@@ -579,6 +592,7 @@ void URixeAudioSubsystem::CloseSoundPanel()
 		Viewport->RemoveViewportWidgetContent(SoundPanel.ToSharedRef());
 	}
 	SoundPanel.Reset();
+	GetOutput()->Stop();
 }
 
 void URixeAudioSubsystem::Mark(UWorld* World, const FRixeAudioEvent& Event)
@@ -605,15 +619,27 @@ void URixeAudioSubsystem::Mark(UWorld* World, const FRixeAudioEvent& Event)
 		RixeSoundMarkers::Audibility(Distance, Level, bOccluded), FPlatformTime::Seconds());
 }
 
+bool URixeAudioSubsystem::HasFreeVoice(int32 Playing, int32 WorldVoices, bool bSpatial)
+{
+	return Playing < WorldVoices + (bSpatial ? 0 : RixeAudio::OwnVoices);
+}
+
 void URixeAudioSubsystem::Play(UWorld* World, const FRixeAudioEvent& Event)
 {
 	if (!World || Event.Sound == ERixeSound::None || CVarRixeAudioEnabled.GetValueOnGameThread() == 0)
 	{
 		return;
 	}
-	if (!GEngine || !GEngine->UseSound() || Voices.Num() >= RixeAudio::MaxVoices)
+	if (!GEngine || !GEngine->UseSound() || !HasFreeVoice(Voices.Num(), CVarRixeAudioWorldVoices.GetValueOnGameThread(), Event.bSpatial))
 	{
 		RixeAudio::LogPlay(Event, TEXT("no audio"));
+		return;
+	}
+	// The group volume only changes what is heard: the visual indicator still shows what the character can hear.
+	const float GroupVolume = GetPrefs()->VolumeOf(Event.Sound);
+	if (GroupVolume <= 0.f)
+	{
+		RixeAudio::LogPlay(Event, TEXT("group volume at zero"));
 		return;
 	}
 	const TArray<int16>& Samples = RixeAudioSynth::Samples(Event.Sound);
@@ -625,9 +651,10 @@ void URixeAudioSubsystem::Play(UWorld* World, const FRixeAudioEvent& Event)
 	Wave->Duration = Seconds;
 	Wave->bLooping = false;
 	Wave->SoundGroup = SOUNDGROUP_Effects;
+	Wave->Priority = Event.bSpatial ? 1.f : 2.f;	// the engine has its own limit of voices
 	Wave->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()), Samples.Num() * sizeof(int16));
 
-	const float Volume = RixeAudio::Level(Event.Sound) * Event.Volume;
+	const float Volume = RixeAudio::Level(Event.Sound) * Event.Volume * GroupVolume;
 	UAudioComponent* Voice = Event.bSpatial
 		? UGameplayStatics::SpawnSoundAtLocation(World, Wave, Event.Location, FRotator::ZeroRotator, Volume, Event.Pitch, 0.f, Attenuation)
 		: UGameplayStatics::SpawnSound2D(World, Wave, Volume, Event.Pitch);

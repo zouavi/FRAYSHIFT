@@ -59,15 +59,13 @@ bool RixeSaveFile::Write(const FString& Path, const TArray<uint8>& Bytes)
 {
 	const FString Temp = Path + TEXT(".tmp");
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+	bool bWritten = false;
 	{
 		TUniquePtr<IFileHandle> Handle(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*Temp));
-		if (!Handle || (Bytes.Num() > 0 && !Handle->Write(Bytes.GetData(), Bytes.Num())) || !Handle->Flush(true))
-		{
-			return false;
-		}
+		bWritten = Handle && (Bytes.Num() == 0 || Handle->Write(Bytes.GetData(), Bytes.Num())) && Handle->Flush(true);
 	}
 	TArray<uint8> Check;
-	if (!FFileHelper::LoadFileToArray(Check, *Temp) || Check != Bytes || !ReplaceAtomic(Path, Temp))
+	if (!bWritten || !FFileHelper::LoadFileToArray(Check, *Temp) || Check != Bytes || !ReplaceAtomic(Path, Temp))
 	{
 		IFileManager::Get().Delete(*Temp, false, true, true);
 		return false;

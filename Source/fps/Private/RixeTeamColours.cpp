@@ -29,9 +29,9 @@ namespace
 {
 	const FLinearColor RixeRed(0.85f, 0.07f, 0.05f);
 	const FLinearColor RixeBlue(0.05f, 0.22f, 0.95f);
-	// Fill colours of the overhead health bar (WBP_RixeHealthBar.SetAlly).
-	const FLinearColor RixeBarAlly(0.2f, 0.62f, 1.f);
-	const FLinearColor RixeBarEnemy(1.f, 0.22f, 0.1f);
+	// Allies green, enemies red on the health bars and the radar (owner decision, 24 Dec 2026).
+	const FLinearColor RixeMarkAlly(0.08f, 0.8f, 0.16f);
+	const FLinearColor RixeMarkEnemy(1.f, 0.1f, 0.06f);
 
 	// Provisional tolerances of the contrast check (CIELAB distances).
 	constexpr float MinPairDistance = 40.f;		// below, ally and enemy look alike: refused
@@ -100,8 +100,8 @@ namespace
 		return PS && PS->RixeTeam >= 0 ? PS->RixeTeam : RixeColourPawnTeam(PC->GetPawn());
 	}
 
-	/** Fill colour of every overhead health bar of a character. */
-	void TintHealthBar(AActor* Character, const FLinearColor& Colour)
+	/** The overhead health bars of a character. */
+	void FindHealthBars(const AActor* Character, TArray<TWeakObjectPtr<UProgressBar>>& Out)
 	{
 		static const FName HealthBarClass(TEXT("WBP_RixeHealthBar_C"));
 		TInlineComponentArray<UWidgetComponent*> Widgets(Character);
@@ -114,7 +114,7 @@ namespace
 			}
 			if (UProgressBar* Bar = Cast<UProgressBar>(Widget->WidgetTree->FindWidget(TEXT("Bar"))))
 			{
-				Bar->SetFillColorAndOpacity(Colour);
+				Out.Add(Bar);
 			}
 		}
 	}
@@ -212,6 +212,16 @@ FLinearColor RixeColours::InterfaceColour(const UObject* WorldContext, int32 Tea
 	return Sub && Viewer >= 0 && Sub->GetActivePair(Pair) ? ForTeam(Pair, Team, Viewer) : Default;
 }
 
+RixeColours::FPair RixeColours::MarkerPair()
+{
+	return { RixeMarkAlly, RixeMarkEnemy };
+}
+
+FLinearColor RixeColours::MarkerColour(const UObject* WorldContext, int32 Team, int32 Viewer)
+{
+	return InterfaceColour(WorldContext, Team, ForTeam(MarkerPair(), Team, Viewer));
+}
+
 bool URixeTeamColoursSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
 	return !IsRunningDedicatedServer() && !IsRunningCommandlet();
@@ -289,9 +299,59 @@ void URixeTeamColoursSubsystem::HandlePostActorTick(UWorld* World, ELevelTick Ti
 	{
 		Apply(World, Pair);
 	}
-	else if (bApplied)
+	else
 	{
-		Restore(World);
+		if (bApplied)
+		{
+			Restore(World);
+		}
+		TintBars(World, RixeColours::MarkerPair());
+	}
+}
+
+void URixeTeamColoursSubsystem::TintBars(UWorld* World, const RixeColours::FPair& Pair)
+{
+	const int32 Viewer = ViewerTeam(World);
+	if (Viewer < 0)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (Now >= NextBarPrune)
+	{
+		NextBarPrune = Now + 5.0;
+		for (auto It = Bars.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
+	}
+	for (TActorIterator<ACharacter> It(World); It; ++It)
+	{
+		const int32 Team = RixeColourPawnTeam(*It);
+		if (Team < 0)
+		{
+			continue;
+		}
+		FBars& Known = Bars.FindOrAdd(*It);
+		// The widget appears a moment after its character, and may be made again.
+		if ((Known.Found.IsEmpty() || !Known.Found[0].IsValid()) && Now >= Known.NextSearch)
+		{
+			Known.NextSearch = Now + 0.25;
+			Known.Found.Reset();
+			FindHealthBars(*It, Known.Found);
+		}
+		const FLinearColor Colour = RixeColours::ForTeam(Pair, Team, Viewer);
+		for (const TWeakObjectPtr<UProgressBar>& Weak : Known.Found)
+		{
+			UProgressBar* Bar = Weak.Get();
+			if (Bar && !Bar->GetFillColorAndOpacity().Equals(Colour))
+			{
+				Bar->SetFillColorAndOpacity(Colour);
+			}
+		}
 	}
 }
 
@@ -358,8 +418,8 @@ void URixeTeamColoursSubsystem::Apply(UWorld* World, const RixeColours::FPair& P
 				}
 			}
 		}
-		TintHealthBar(*It, Colour);
 	}
+	TintBars(World, Pair);
 	TintHud(World, Pair, Viewer);
 }
 
@@ -437,11 +497,6 @@ void URixeTeamColoursSubsystem::Restore(UWorld* World)
 		}
 	}
 	Labels.Reset();
-	const int32 Viewer = ViewerTeam(World);
-	for (TActorIterator<ACharacter> It(World); It; ++It)
-	{
-		TintHealthBar(*It, RixeColourPawnTeam(*It) == Viewer ? RixeBarAlly : RixeBarEnemy);
-	}
 }
 
 void URixeTeamColoursSubsystem::OpenPanel()

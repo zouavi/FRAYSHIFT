@@ -1,6 +1,8 @@
 # Two-PC network test procedure
 
-Status: **procedure only, never run.** It covers the open network criteria of phase 2 (direct connection) and phase 3 (temporary connection code), and the second-PC restore of phase 5, in the service-free architecture. It replaces the EOS-based steps of `SUIVI_PHASES_RIXE.md` sections 58 and 75 for these two criteria. A completed run is evidence; this page is not.
+Status: **partially tested.** The owner reported a direct-IP join and reconnection after match restart on two physical PCs using Arena in test.9 on the same LAN. This does not cover the full combat sequence, private codes, two networks or profile restore. [#364](https://github.com/zouavi/FRAYSHIFT/pull/364) covered simulated drop and recovery on one PC, not two physical PCs. This guide supersedes the older EOS steps for these checks.
+
+**Reprendre sans refaire le LAN direct :** sur le même matériel et réseau, reprenez par **Dépôt avec code privé** (option **1** du kit PowerShell, ou étape **A4** ci-dessous). L’hôte lance Dépôt avant de créer le code. L’option **2** est l’essai sur deux réseaux (box + 4G/5G) ; l’option **3** est le contrôle séparé d’une vraie build Shipping sur Windows propre. Le ZIP public test.9 est une build Development.
 
 ## 1. What you need
 
@@ -39,8 +41,8 @@ On PC A, find its IPv4 address with `ipconfig`, then host from the game menu (M,
 | A1 | PC B: menu, enter the address of PC A, "Rejoindre" | PC B is in the match; the PC A log shows `Join succeeded` |
 | A2 | Play 5 minutes: move, shoot each other, die, respawn, open the scoreboard (Tab) | Same positions, damage, deaths and score on both screens |
 | A3 | PC B: close the game, restart it, join again | Join works; note what happens to the score (a restarted game is a new player) |
-| A4 | PC B leaves. PC A: pause menu, "Partie privée", "Créer et copier le code". Send the code to PC B, which pastes it and selects "Rejoindre" | PC B joins; the PC A log shows `Connection code created` |
-| A5 | PC A: "Révoquer", then PC B leaves and tries the same code again | Refused with a French message; the PC A log shows `RIXE_CODE_REVOKED` |
+| A4 | PC A: host Dépôt before opening “Partie privée”. Create a code using the host PC’s local IPv4 (not localhost or the public address). PC B pastes the code and selects “Rejoindre”. | Confirm both PCs are on Dépôt. In this private match, play, verify combat, observe the restart and check reconnection; record each result separately. |
+| A5 | PC B leaves. PC A revokes the code and stays hosting. PC B fully quits and relaunches with the same test profile, then tries the revoked code before its original expiry. | A fresh admission is refused with a French message; PC A records `RIXE_CODE_REVOKED`. A client with a retained slot is not a valid test of revocation. |
 | A5b | PC B: enter the address of PC A without a code, "Rejoindre" | Refused: "Partie privée…"; the PC A log shows `RIXE_CODE_REQUIRED` |
 | A6 | PC B: disable its network for 10 seconds, then enable it | Note: reconnection or message shown, and how long it takes |
 | A7 | PC A: quit the game while PC B is connected | PC B returns to the menu with a message, no crash |
@@ -63,9 +65,9 @@ Use only the disposable profiles confirmed in section 2. Type the `/profil` comm
 
 | # | Step | Expected result |
 |---|---|---|
-| C1 | PC A: Amis screen, set a pseudonym and add PC B's friend code; Partie privée screen, add a favourite server; choose a graphics preset other than the current one | All are still there after restarting the game |
+| C1 | PC A: Amis screen, set a pseudonym and add PC B's friend code; Partie privée screen, add a favourite server; choose a graphics preset other than the current one; change one key in the Touches tab | All are still there after restarting the game |
 | C2 | PC A: `/profil dossier <folder>` then `/profil sauvegarder <password>` | A backup file appears in the folder |
-| C3 | PC B: copy the file, then `/profil restaurer <password> <file>` and restart the game | Pseudonym, friend, favourite server, graphics preset and career statistics match PC A |
+| C3 | PC B: copy the file, then `/profil restaurer <password> <file>` and restart the game | Pseudonym, friend, favourite server, graphics preset, changed key and career statistics match PC A |
 | C4 | PC B: repeat C3 with a wrong password, then with a copy of the file cut short | Refused with a message; nothing on PC B changes |
 | C5 | PC B: join PC A from the restored favourite server | PC B is in the match |
 | C6 | PC B: recheck the disposable path, then `/profil effacer confirmer` and restart with the same `-UserDir` | Pseudonym, friends, favourites and statistics are gone |

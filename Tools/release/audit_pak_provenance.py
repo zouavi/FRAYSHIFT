@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -111,6 +112,29 @@ def listed_iostore_packages(text: str) -> set[str]:
     return entries
 
 
+def unreal_iostore_packages(path: Path) -> set[str]:
+    """Read the Filename column of a UE 5.8 UnrealPak -ListContainer CSV."""
+    packages = set()
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = csv.reader(stream, skipinitialspace=True, strict=True)
+        header = next(rows, [])
+        if any(header.count(name) != 1 for name in ("Filename", "ChunkId", "ChunkType")):
+            raise ValueError(f"{path.name}: invalid IoStore CSV header")
+        filename, chunk_id, chunk_type = map(header.index, ("Filename", "ChunkId", "ChunkType"))
+        seen = False
+        for row in rows:
+            if (len(row) != len(header) or not re.fullmatch(r"[a-fA-F0-9]{24}", row[chunk_id])
+                    or not row[chunk_type].strip()):
+                raise ValueError(f"{path.name}: invalid IoStore record at line {rows.line_num}")
+            seen = True
+            key = content_key(row[filename].strip())
+            if key is not None:
+                packages.add(key)
+        if not seen:
+            raise ValueError(f"{path.name}: empty IoStore CSV")
+    return packages
+
+
 def archive_inventory(path: Path) -> dict:
     with zipfile.ZipFile(path) as archive:
         paths = {i.filename.replace("\\", "/") for i in archive.infolist()
@@ -157,11 +181,14 @@ def main() -> int:
                         help="Associate one .pak in --archive with its UnrealPak -List output")
     parser.add_argument("--iostore-list", type=Path, action="append", default=[],
                         help="Output of retoc list --path; detects matches but cannot clear an IoStore package")
+    parser.add_argument("--iostore-csv", type=Path, action="append", default=[],
+                        help="UE 5.8 UnrealPak -ListContainer CSV, once per .utoc (positive findings only)")
     args = parser.parse_args()
     if args.archive_pak_list and not args.archive:
         parser.error("--archive-pak-list requires --archive")
-    if not args.archive and not args.pak_list and not args.iostore_list:
-        parser.error("provide --archive, --pak-list, or --iostore-list")
+    has_iostore = bool(args.iostore_list or args.iostore_csv)
+    if not args.archive and not args.pak_list and not has_iostore:
+        parser.error("provide --archive, --pak-list, --iostore-list, or --iostore-csv")
     try:
         archive = archive_inventory(args.archive) if args.archive else None
         entries = manifest_entries(json.loads(args.manifest.read_text(encoding="utf-8-sig")))
@@ -177,9 +204,11 @@ def main() -> int:
             packages.update(listed_packages(text))
         for path in args.iostore_list:
             packages.update(listed_iostore_packages(path.read_text(encoding="utf-8-sig")))
-        if (supplied_lists or args.iostore_list) and not packages and not (archive and archive["iostore_files"]):
+        for path in args.iostore_csv:
+            packages.update(unreal_iostore_packages(path))
+        if (supplied_lists or has_iostore) and not packages and not (archive and archive["iostore_files"]):
             raise ValueError("no recognizable FRAYSHIFT project packages in the supplied lists")
-    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+    except (OSError, ValueError, csv.Error, zipfile.BadZipFile) as exc:
         print(f"INCONCLUSIVE: {exc}", file=sys.stderr)
         return 2
     report = audit(entries, packages)
@@ -193,7 +222,7 @@ def main() -> int:
     incomplete_zip = archive is not None and (
         not archive["pak_files"] or coverage["missing_pak_lists"] or archive["iostore_files"]
     )
-    if not packages or report["unlisted"] or args.iostore_list or incomplete_zip:
+    if not packages or report["unlisted"] or has_iostore or incomplete_zip:
         return 2
     return 0
 

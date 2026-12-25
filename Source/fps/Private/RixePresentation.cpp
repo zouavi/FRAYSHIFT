@@ -1,18 +1,24 @@
 #include "RixePresentation.h"
+#include "RixeGraphicsPresets.h"
+#include "RixeMatchClock.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 
 #include "Engine/Texture2D.h"
 #include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
-#include "UObject/StructOnScope.h"
 #include "UObject/UnrealType.h"
+#include "UObject/UObjectIterator.h"
 #include "GameFramework/Pawn.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
-#include "Components/ProgressBar.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -160,9 +166,12 @@ namespace RixePresentation
 		Backing->SetPadding(FMargin(10.f,4.f));
 		Backing->SetVisibility(ESlateVisibility::HitTestInvisible);
 		Backing->SetContent(Grid);
-		Page->AddChildToVerticalBox(Backing);
+		Page->AddChildToVerticalBox(Backing)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
 		const TCHAR* Ids[] = { TEXT("AR"), TEXT("DMR"), TEXT("LMG"), TEXT("SMG"),
 			TEXT("Pistol"), TEXT("Revolver"), TEXT("Shotgun"), TEXT("Sniper") };
+		// The words of the choice buttons above the table.
+		const TCHAR* Names[] = { TEXT("Fusil d'assaut"), TEXT("Fusil tactique"), TEXT("Mitrailleuse"), TEXT("Mitraillette"),
+			TEXT("Pistolet"), TEXT("Revolver"), TEXT("Pompe"), TEXT("Précision") };
 		for (int Column=0; Column<4; ++Column)
 		{
 			auto* List = Tree.ConstructWidget<UVerticalBox>();
@@ -193,39 +202,32 @@ namespace RixePresentation
 				if (Interval <= 0 || Damage <= 0 || Count < 1) continue;
 				const FString Prefix = Count > 1 ? FString::Printf(TEXT("%d × "),Count) : FString();
 				Line(FString::Printf(TEXT("%s   %.0f/min   %s%.0f pts"),
-					Ids[Index],60./Interval,*Prefix,Damage));
+					Names[Index],60./Interval,*Prefix,Damage));
 			}
 		}
 	}
 
-	/**
-	 * The player controller creates the counter one frame after the pawn activated its first weapon, so that update is
-	 * lost and the counter stays hidden until the first shot. Give it the held weapon's ammunition when it appears.
-	 */
-	static void SyncBulletCounter(UUserWidget& Counter)
+	void SoftenHitFrame(UUserWidget& Screen, bool bSoft)
 	{
-		const UObject* Pawn = Counter.GetOwningPlayerPawn();
-		const FObjectPropertyBase* Held = Pawn ? FindFProperty<FObjectPropertyBase>(Pawn->GetClass(), TEXT("Current Weapon")) : nullptr;
-		const UObject* Weapon = Held ? Held->GetObjectPropertyValue_InContainer(Pawn) : nullptr;
-		UFunction* Update = Counter.FindFunction(TEXT("Update Bullet Counter"));
-		if (!Weapon || !Update)
+		// The animation of the Blueprint drives the opacity of the whole overlay: only its four edges are free.
+		if (const UPanelWidget* Frame = Screen.WidgetTree ? Cast<UPanelWidget>(Screen.WidgetTree->FindWidget(TEXT("DamageOverlay"))) : nullptr)
 		{
-			return;	// no weapon yet: its activation updates the counter
+			for (UWidget* Side : Frame->GetAllChildren())
+			{
+				Side->SetRenderOpacity(bSoft ? SoftHitFrame : 1.f);
+			}
 		}
-		const FIntProperty* From[] = { FindFProperty<FIntProperty>(Weapon->GetClass(), TEXT("Mag Size")),
-			FindFProperty<FIntProperty>(Weapon->GetClass(), TEXT("Current Bullets")) };
-		const FIntProperty* To[] = { FindFProperty<FIntProperty>(Update, TEXT("Mag Size")),
-			FindFProperty<FIntProperty>(Update, TEXT("Bullet Count")) };
-		if (!From[0] || !From[1] || !To[0] || !To[1])
+	}
+
+	void SoftenHitFrames(const UGameInstance& Game, bool bSoft)
+	{
+		for (TObjectIterator<UUserWidget> It; It; ++It)
 		{
-			return;
+			if (!It->IsTemplate() && It->GetClass()->GetName() == TEXT("UI_ShooterBulletCounter_C") && It->GetGameInstance() == &Game)
+			{
+				SoftenHitFrame(**It, bSoft);
+			}
 		}
-		FStructOnScope Params(Update);
-		for (int32 Index = 0; Index < 2; ++Index)
-		{
-			To[Index]->SetPropertyValue_InContainer(Params.GetStructMemory(), From[Index]->GetPropertyValue_InContainer(Weapon));
-		}
-		Counter.ProcessEvent(Update, Params.GetStructMemory());
 	}
 
 	void Apply(UUserWidget& Screen)
@@ -238,15 +240,17 @@ namespace RixePresentation
 		}
 		if (ClassName == TEXT("UI_ShooterBulletCounter_C"))
 		{
-			if (auto* Health = Cast<UProgressBar>(Screen.WidgetTree->FindWidget(TEXT("LifeBar"))))
+			// URixeVitalsWidget draws the ammunition and the health; the hit frame and the scope stay in this widget.
+			for (const TCHAR* Name : { TEXT("SizeBox_1"), TEXT("SizeBox_46") })
 			{
-				FProgressBarStyle Style = Health->GetWidgetStyle();
-				Style.SetBackgroundImage(FSlateRoundedBoxBrush(Ink, 2.f, Edge, 1.f));
-				Style.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::White, 2.f));
-				Health->SetWidgetStyle(Style);
-				Health->SetFillColorAndOpacity(Signal);
+				if (UWidget* Old = Screen.WidgetTree->FindWidget(Name))
+				{
+					Old->SetVisibility(ESlateVisibility::Collapsed);
+				}
 			}
-			SyncBulletCounter(Screen);
+			const UGameInstance* Game = Screen.GetGameInstance();
+			const URixeGraphicsSubsystem* Options = Game ? Game->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+			SoftenHitFrame(Screen, Options && Options->IsMotionReduced());
 			return;
 		}
 		if (!bMenu && ClassName != TEXT("WBP_RixeHUD_C"))
@@ -254,6 +258,13 @@ namespace RixePresentation
 			return;
 		}
 		if (bMenu) AddComparison(*Screen.WidgetTree);
+		else if (const UWorld* World = Screen.GetWorld())
+		{
+			if (const auto* State = World->GetGameState<ARixeGameState>())
+			{
+				State->ApplyToHud(Screen);
+			}
+		}
 		Screen.WidgetTree->ForEachWidget([bMenu](UWidget* Widget)
 		{
 			const FString Name = Widget->GetName();
@@ -306,6 +317,11 @@ namespace RixePresentation
 				}
 				else if (!bMenu)
 				{
+					// The score box ends just above 76 and the clock starts at ClockTop: the label stays between them.
+					if (auto* Slot = Name == TEXT("TxtTeam") ? Cast<UCanvasPanelSlot>(Text->Slot) : nullptr)
+					{
+						Slot->SetPosition(FVector2D(Slot->GetPosition().X, TeamLabelTop));
+					}
 					Text->SetShadowOffset(FVector2D(0.f, 1.f));
 					Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 				}

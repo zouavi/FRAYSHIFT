@@ -20,11 +20,13 @@ PRESETS = {"balanced": "Équilibré", "performance": "Performance"}
 WARMUP, SECONDS, TEAM = 25, 60, 10
 RESOLUTION = "1920x1080"
 # Provisional Balanced targets, SUIVI section 53. One measured minute per run.
-LIMITS = {"frame_ms_p95": 16.7, "low1_fps": 45, "GameThreadTime_avg": 8,
-          "GameThreadTime_p95": 10, "GPUTime_avg": 14, "spikes_over_50ms": 1}
+# The game thread at 10 v 10 depends on the map: owner decisions, SUIVI sections 237 and 238.
+MAP_LIMITS = {"arena": {"GameThreadTime_avg": 13, "GameThreadTime_p95": 17},
+              "depot": {"GameThreadTime_avg": 12, "GameThreadTime_p95": 15}}
+LIMITS = {"frame_ms_p95": 16.7, "low1_fps": 45, "GPUTime_avg": 14, "spikes_over_50ms": 1}
 
 
-def check_log(path: Path, map_name: str, preset: str) -> str:
+def check_log(path: Path, map_name: str, preset: str) -> dict[str, str]:
     if not path.is_file():
         raise SystemExit(f"{path}: missing host log")
     log = path.read_text(encoding="utf-8-sig", errors="replace")
@@ -37,10 +39,21 @@ def check_log(path: Path, map_name: str, preset: str) -> str:
     if set(maps) != {Path(baseline.MAPS[map_name]).name}:
         raise SystemExit(f"{path}: missing or incorrect listen-host map report")
     active = re.findall(r"LogRixeGraphics: Display: Active: (.+)", log)
-    engine = re.findall(r"LogRixeGraphics: Display:\s+engine:\s+(ViewDistance=.+)", log)
-    if ("(first start, default preset)" not in log or active != [PRESETS[preset]] or len(engine) != 1):
-        raise SystemExit(f"{path}: could not confirm {preset} and engine settings")
-    return engine[0]
+    diagnostics = {
+        "engine": r"ViewDistance=.+",
+        "cvars": r"r\.Lumen\.DiffuseIndirect\.Allow=-?\d+ r\.Lumen\.Reflections\.Allow=-?\d+",
+        "weapon models": r"level -?\d+ of \d+",
+        "ray tracing": r"r\.RayTracing\.Enable=-?\d+ r\.Lumen\.HardwareRayTracing=-?\d+ IsRayTracingEnabled=[01]",
+    }
+    settings = {}
+    if "(first start, default preset)" not in log or active != [PRESETS[preset]]:
+        raise SystemExit(f"{path}: could not confirm {preset}")
+    for label, pattern in diagnostics.items():
+        lines = re.findall(rf"LogRixeGraphics: Display:[ \t]+{re.escape(label)}:[ \t]+(.+)", log)
+        if len(lines) != 1 or re.fullmatch(pattern, lines[0]) is None:
+            raise SystemExit(f"{path}: missing, ambiguous or invalid {label} diagnostics")
+        settings[label] = lines[0]
+    return settings
 
 
 def capture(exe: Path, folder: Path, map_name: str, preset: str) -> dict:
@@ -57,21 +70,22 @@ def capture(exe: Path, folder: Path, map_name: str, preset: str) -> dict:
     result = baseline.summarise(path, WARMUP, SECONDS, precise=True)
     if result.get("pawns_moving_median") != TEAM * 2:
         raise SystemExit(f"{path}: expected a median of {TEAM * 2} moving pawns")
-    return {"run": folder.name, "engine": settings, **result}
+    return {"run": folder.name, "engine": settings["engine"], "runtime_graphics": settings, **result}
 
 
-def compare(runs: dict[str, list[dict]], preset: str) -> dict:
+def compare(runs: dict[str, list[dict]], preset: str, map_name: str) -> dict:
     """Compare equal-weight run medians. Never average away an absent metric."""
+    limits = LIMITS | MAP_LIMITS[map_name]
     metrics = {}
-    for key in ("avg_fps", *LIMITS):
+    for key in ("avg_fps", *limits):
         row = {}
         for role, samples in runs.items():
             values = [sample.get(key) for sample in samples]
             row[role] = statistics.median(values) if None not in values else None
         if None not in row.values():
             row["delta"] = round(row["candidate"] - row["reference"], 6)
-        if preset == "balanced" and key in LIMITS and row["candidate"] is not None:
-            limit = LIMITS[key]
+        if preset == "balanced" and key in limits and row["candidate"] is not None:
+            limit = limits[key]
             row["target"] = limit
             row["median_within_target"] = (row["candidate"] >= limit if key == "low1_fps"
                                            else row["candidate"] <= limit)
@@ -112,15 +126,15 @@ def main() -> None:
             print(f"Capturing {folder}", flush=True)
             sample = capture(exes[role], folder, args.map, args.preset)
             (folder / "summary.json").write_text(json.dumps(sample, indent=2) + "\n", encoding="utf-8")
-            if settings is not None and sample["engine"] != settings:
+            if settings is not None and sample["runtime_graphics"] != settings:
                 raise SystemExit(f"{folder}: engine settings differ between runs")
-            settings = sample["engine"]
+            settings = sample["runtime_graphics"]
             runs[role].append(sample)
             time.sleep(5)
 
     report = {"map": args.map, "preset": args.preset, "requested_resolution": RESOLUTION,
               "warmup": WARMUP, "seconds": SECONDS, "team_size": TEAM,
-              "exe_sha256": exe_hashes, "runs": runs, "medians": compare(runs, args.preset)}
+              "exe_sha256": exe_hashes, "runs": runs, "medians": compare(runs, args.preset, args.map)}
     (out / "comparison.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report["medians"], indent=2))
 
