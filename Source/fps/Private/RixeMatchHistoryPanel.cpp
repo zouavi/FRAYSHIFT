@@ -3,6 +3,8 @@
 #include "RixeLocalProfileSubsystem.h"
 #include "RixePresentation.h"
 
+#include "Internationalization/Culture.h"
+#include "Internationalization/Internationalization.h"
 #include "Internationalization/Text.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBox.h"
@@ -248,8 +250,12 @@ FString SRixeMatchHistoryPanel::DescribeTotals(const TArray<FRixeMatchRecord>& M
 
 FString SRixeMatchHistoryPanel::DateLabel(const FDateTime& Utc, const FString& TimeZone)
 {
-	// The short style follows the language of the engine, which is English: 12/25/26, 2:23 AM.
-	return FText::AsDateTime(Utc, TEXT("%d/%m/%Y %H:%M"), TimeZone).ToString();
+	// The engine puts the fields of a pattern in the order of the language and adds its own words between them
+	// ("à" in French, the month first in English): each field is asked for alone, in the invariant culture.
+	const FCulturePtr Culture = FInternationalization::Get().GetInvariantCulture();
+	auto Field = [&](const TCHAR* Pattern) { return FText::AsDateTime(Utc, Pattern, TimeZone, Culture).ToString(); };
+	return FString::Printf(TEXT("%02d/%02d/%04d %s"), FCString::Atoi(*Field(TEXT("%d"))), FCString::Atoi(*Field(TEXT("%m"))),
+		FCString::Atoi(*Field(TEXT("%Y"))), *Field(TEXT("%H:%M")));
 }
 
 FString SRixeMatchHistoryPanel::DescribeMatches(const TArray<FRixeMatchRecord>& Matches)
