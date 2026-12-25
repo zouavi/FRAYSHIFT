@@ -4,6 +4,9 @@
 
 Not -run=pythonscript: the static mesh subsystem that imports the further models does not exist there.
 
+To update only the six alternate finishes without FBX files or a mesh import:
+    UnrealEditor-Cmd fps.uproject -run=pythonscript -script="<this file>" -unattended -nullrhi -RixeFinishesOnly
+
 The folder holds SM_<id>_LOD0..4.fbx and T_RixeWeaponGrain.png (Tools/art/bake_weapon_grain.py). Asset paths, slot
 names and slot order do not change, so Blueprints, skins and attachments keep working. Each mesh gets five models, one
 per graphics level: LOD0 Ultra, LOD1 High and Very high, LOD2 Balanced, LOD3 Performance, LOD4 Ultra performance
@@ -21,12 +24,47 @@ SERIES = {"BASTION", "CARREAU", "DUET", "FLAMBERGE", "KESTREL", "KORA", "MOUCHE"
 SCREEN = [1.0, 0.42, 0.24, 0.12, 0.05]
 L = unreal.EditorAssetLibrary
 M = unreal.MaterialEditingLibrary
-SM = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 
 
 def log(msg):
     unreal.log_warning("RIXE_BASE " + msg)
+
+
+# Body only. Keep the standard finish and the shared luminous accents unchanged.
+# Wear exposes the underlying metal on bevels. Grain controls normal and roughness variation.
+FINISHES = {
+    "MI_Skin1_Body": (0.12, 0.38),  # satin black
+    "MI_Skin2_Body": (0.24, 0.55),  # violet
+    "MI_Skin3_Body": (0.18, 0.68),  # pale ceramic
+    "MI_Skin4_Body": (0.58, 1.00),  # weathered green
+    "MI_Skin5_Body": (0.08, 0.22),  # polished gold
+    "MI_Skin6_Body": (0.10, 0.30),  # purple metal
+}
+
+
+def apply_finish(mi):
+    name = mi.get_name()
+    parameters = dict(zip(("Wear", "Grain"), FINISHES[name]))
+    for key, value in parameters.items():
+        # UE 5.8 returns false even on success. Verify the values below.
+        M.set_material_instance_scalar_parameter_value(mi, key, value)
+    M.update_material_instance(mi)
+    for key, value in parameters.items():
+        if abs(M.get_material_instance_scalar_parameter_value(mi, key) - value) > 1e-5:
+            raise RuntimeError("Unexpected %s on %s" % (key, name))
+
+
+def update_finishes():
+    parent = L.load_asset(MATS + "/M_RixeWeapon")
+    instances = [L.load_asset(MATS + "/" + name) for name in FINISHES]
+    if not parent or any(not mi or mi.get_editor_property("parent") != parent for mi in instances):
+        raise RuntimeError("Expected six existing M_RixeWeapon skins")
+    for mi in instances:
+        apply_finish(mi)
+        if not L.save_loaded_asset(mi, False):
+            raise RuntimeError("Cannot save " + mi.get_name())
+        log("FINISH " + mi.get_name())
 
 
 def import_file(path, folder, name, options=None):
@@ -165,13 +203,17 @@ def build_material(folder):
         elif name == "MI_Wpn_Detail":
             M.set_material_instance_scalar_parameter_value(mi, "Wear", 0.7)
             M.set_material_instance_scalar_parameter_value(mi, "Grain", 0.55)
-        M.update_material_instance(mi)
+        if name in FINISHES:
+            apply_finish(mi)
+        else:
+            M.update_material_instance(mi)
         after = [M.get_material_instance_scalar_parameter_value(mi, p) for p in ("Metallic", "Roughness", "EmissiveStrength")]
         L.save_loaded_asset(mi, False)
         log("MATERIAL %s %s %s" % (name, "kept" if before == after else "CHANGED", after))
 
 
 def import_mesh(gid, folder):
+    SM = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     name = "SM_" + gid
     where = MESHES + ("/Series1" if gid.replace("Wpn_", "") in SERIES else "")
     old = L.load_asset("%s/%s" % (where, name))
@@ -202,6 +244,9 @@ def import_mesh(gid, folder):
 
 def main():
     cmd = unreal.SystemLibrary.get_command_line()
+    if "-RixeFinishesOnly" in cmd.split():
+        update_finishes()
+        return
     folder = cmd.split("RIXEWPN=")[1].split()[0].strip('"')
     only = cmd.split("RIXEONLY=")[1].split()[0].split(",") if "RIXEONLY=" in cmd else None
     build_material(folder)
