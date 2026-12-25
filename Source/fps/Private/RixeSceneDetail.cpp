@@ -557,7 +557,8 @@ namespace
 		UMaterialInterface* Ring = Kit.Surface({0.72f, 0.73f, 0.70f}, 0.6f, 0.f);
 		UMaterialInterface* Mark = Kit.Surface({0.78f, 0.20f, 0.02f}, 0.5f, 0.f);
 
-		// Target stands: floor rail and a frame behind and beside each target, clear of its fall.
+		// Target stands: floor rail and two low posts beside each target, clear of its fall. The posts stay
+		// below the eyes of a standing player: they never cover a distance board.
 		for (TActorIterator<AActor> It(&World); It; ++It)
 		{
 			if (It->GetClass()->GetFName() != TEXT("BP_RixeTarget_C"))
@@ -578,12 +579,11 @@ namespace
 			Kit.Box(EFinish::Orange, Foot + FVector(-93, 0, 3), FVector(8, 210, 6));
 			for (const double Side : {-1., 1.})
 			{
-				Kit.Box(EFinish::Steel, Foot + FVector(40, Side * 98., 150), FVector(12, 12, 300));
-				Kit.Box(EFinish::Orange, Foot + FVector(40, Side * 98., 268), FVector(14, 14, 26));
-				Kit.Link(EFinish::Steel, Foot + FVector(90, Side * 98., 4), Foot + FVector(42, Side * 98., 120), 4);
+				Kit.Box(EFinish::Steel, Foot + FVector(40, Side * 98., 60), FVector(12, 12, 120));
+				Kit.Box(EFinish::Orange, Foot + FVector(40, Side * 98., 110), FVector(14, 14, 20));
+				Kit.Link(EFinish::Steel, Foot + FVector(90, Side * 98., 4), Foot + FVector(42, Side * 98., 90), 4);
 				Kit.Box(EFinish::Dark, Foot + FVector(40, Side * 98., 12), FVector(34, 30, 24));
 			}
-			Kit.Box(EFinish::Steel, Foot + FVector(40, 0, 303), FVector(14, 214, 12));
 		}
 	}
 }
