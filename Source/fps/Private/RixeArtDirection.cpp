@@ -4,8 +4,12 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -257,6 +261,95 @@ namespace
 			}
 		}
 	}
+
+	// Estuaire keeps its salt concrete, iron, teal and brass. The plain colours become formwork and
+	// riveted plates; the camp walls get deeper colours, so that players stand out in front of them.
+	void DressEstuaire(UWorld& World)
+	{
+		UMaterialInterface* Panels = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Materials/M_FrayPanels.M_FrayPanels"));
+		UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Materials/M_RixeSurface.M_RixeSurface"));
+		if (!Panels || !Plain)
+		{
+			return;
+		}
+		const FPanelFinish Finishes[] = {
+			{ TEXT("MI_Estuaire_Salt"), {0.39f, 0.365f, 0.295f}, {0.25f, 0.225f, 0.17f} },
+			{ TEXT("MI_Estuaire_Iron"), {0.100f, 0.130f, 0.148f}, {0.060f, 0.080f, 0.092f} },
+			{ TEXT("MI_Estuaire_Teal"), {0.022f, 0.285f, 0.250f}, {0.016f, 0.17f, 0.15f} },
+			{ TEXT("MI_Estuaire_Red"), {0.330f, 0.040f, 0.028f}, {0.62f, 0.10f, 0.06f} },
+			{ TEXT("MI_Estuaire_Blue"), {0.024f, 0.095f, 0.330f}, {0.06f, 0.24f, 0.66f} },
+			// Chosen by position below.
+			{ TEXT("Hall_Floor"), {0.215f, 0.215f, 0.190f}, {0.13f, 0.13f, 0.115f} },
+		};
+		TMap<FName, UMaterialInstanceDynamic*> Library;
+		for (const FPanelFinish& Finish : Finishes)
+		{
+			auto* Instance = UMaterialInstanceDynamic::Create(Panels, &World);
+			Instance->SetVectorParameterValue(TEXT("Alloy"), Finish.Alloy);
+			Instance->SetVectorParameterValue(TEXT("Inlay"), Finish.Inlay);
+			Library.Add(FName(Finish.Name), Instance);
+		}
+		auto* Sea = UMaterialInstanceDynamic::Create(Plain, &World);
+		Sea->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(0.014f, 0.062f, 0.070f));
+		Sea->SetScalarParameterValue(TEXT("Roughness"), 0.34f);
+		Sea->SetScalarParameterValue(TEXT("Metallic"), 0.f);
+		Sea->SetScalarParameterValue(TEXT("EmissiveStrength"), 0.f);
+
+		for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
+		{
+			UStaticMeshComponent* Mesh = It->GetStaticMeshComponent();
+			const UMaterialInterface* Source = Mesh ? Mesh->GetMaterial(0) : nullptr;
+			if (!Source)
+			{
+				continue;
+			}
+			const double Top = Mesh->Bounds.Origin.Z + Mesh->Bounds.BoxExtent.Z;
+			FName Name = Source->GetFName();
+			if (Name == TEXT("MI_Estuaire_Salt") && Top < 10.)
+			{
+				Name = TEXT("Hall_Floor");
+			}
+			if (Top < -100.)
+			{
+				Mesh->SetMaterial(0, Sea);
+			}
+			else if (auto* Finish = Library.FindRef(Name))
+			{
+				Mesh->SetMaterial(0, Finish);
+			}
+		}
+	}
+
+	// Late afternoon over the sea: the same sun, with its shadow detail kept inside the 64 m map.
+	void LightEstuaire(UWorld& World)
+	{
+		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
+		{
+			if (auto* Sun = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+			{
+				Sun->SetDynamicShadowDistanceMovableLight(9000.f);
+				Sun->SetCascadeDistributionExponent(2.2f);
+				Sun->SetLightColor(FLinearColor(1.f, 0.80f, 0.58f));
+			}
+		}
+		for (TActorIterator<ASkyLight> It(&World); It; ++It)
+		{
+			It->GetLightComponent()->SetIntensity(1.7f);
+			It->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.95f, 0.88f));
+		}
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		if (AExponentialHeightFog* Haze = World.SpawnActor<AExponentialHeightFog>(FVector(0, 0, -200), FRotator::ZeroRotator, Params))
+		{
+			// Haze on the horizon only: it starts beyond the longest sight line of the map.
+			UExponentialHeightFogComponent* Fog = Haze->GetComponent();
+			Fog->SetStartDistance(9000.f);
+			Fog->SetFogDensity(0.012f);
+			Fog->SetFogHeightFalloff(0.12f);
+			Fog->SetFogMaxOpacity(0.85f);
+			Fog->SetFogInscatteringColor(FLinearColor(0.50f, 0.56f, 0.60f));
+		}
+	}
 }
 
 void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
@@ -268,14 +361,25 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 	}
 	const FString Map = World.GetMapName();
 	const bool bArena = Map.EndsWith(TEXT("Lvl_ArenaShooter"));
-	if (!bArena && !Map.EndsWith(TEXT("Lvl_RixeDepot")) && !Map.EndsWith(TEXT("Lvl_RixeRange")))
+	const bool bEstuaire = Map.EndsWith(TEXT("Lvl_RixeEstuaire"));
+	if (!bArena && !Map.EndsWith(TEXT("Lvl_RixeDepot")) && !Map.EndsWith(TEXT("Lvl_RixeRange")) && !bEstuaire)
+	{
+		return;
+	}
+	// Without the detail, Estuaire stays exactly as its map file describes it: that is the reference of its measurements.
+	if (bEstuaire && !RixeSceneDetail::IsEnabled())
 	{
 		return;
 	}
 
 	// The depot is a finished railway hall with its own materials (Tools/rixe_hall_models.py).
 	const bool bDepot = Map.EndsWith(TEXT("Lvl_RixeDepot"));
-	if (!bDepot)
+	if (bEstuaire)
+	{
+		DressEstuaire(World);
+		LightEstuaire(World);
+	}
+	else if (!bDepot)
 	{
 		DressArchitecture(World);
 	}
@@ -301,19 +405,32 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 			S.bOverride_AutoExposureBias = true;
 			S.AutoExposureBias = -0.58f;
 		}
+		if (bEstuaire)
+		{
+			// Hold back the glare of the glazing and give the covered hall some depth.
+			S.bOverride_AutoExposureBias = true;
+			S.AutoExposureBias = -0.35f;
+			S.bOverride_AmbientOcclusionIntensity = true;
+			S.AmbientOcclusionIntensity = 0.8f;
+			S.bOverride_AmbientOcclusionRadius = true;
+			S.AmbientOcclusionRadius = 150.f;
+			// The finished surfaces are darker than bare concrete: keep the shade as readable as before, nobody hides in it.
+			S.bOverride_ColorGammaShadows = true;
+			S.ColorGammaShadows = FVector4(1, 1, 1, 1.4);
+		}
 		S.bOverride_ColorContrast = true;
 		S.ColorContrast = FVector4(1,1,1,1.045);
 		S.bOverride_ColorGainHighlights = true;
-		S.ColorGainHighlights = bDepot ? FVector4(1.055, 1.005, 0.94, 1.0)
+		S.ColorGainHighlights = bDepot || bEstuaire ? FVector4(1.055, 1.005, 0.94, 1.0)
 			: bArena ? FVector4(0.94,1.0,1.045,1.0) : FVector4(0.96,0.975,1.0,0.94);
 		S.bOverride_MotionBlurAmount = true;
 		S.MotionBlurAmount = 0.f;
 		S.bOverride_ColorGainShadows = true;
-		S.ColorGainShadows = bDepot ? FVector4(0.98, 1.015, 1.045, 1.0) : FVector4(0.98, 1.035, 1.085, 1.0);
+		S.ColorGainShadows = bDepot || bEstuaire ? FVector4(0.98, 1.015, 1.045, 1.0) : FVector4(0.98, 1.035, 1.085, 1.0);
 		S.bOverride_ColorOffsetShadows = true;
 		S.ColorOffsetShadows = FVector4(0.003, 0.007, 0.013, 0.0);
 		S.bOverride_ColorSaturation = true;
-		S.ColorSaturation = FVector4(1, 1, 1, bDepot ? 1.01 : 0.92);
+		S.ColorSaturation = FVector4(1, 1, 1, bDepot || bEstuaire ? 1.01 : 0.92);
 		S.bOverride_BloomIntensity = true;
 		S.BloomIntensity = 0.26f;
 		S.bOverride_VignetteIntensity = true;

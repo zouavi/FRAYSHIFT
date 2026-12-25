@@ -6,6 +6,24 @@ Estuaire map. Wait for "Estuaire saved". The full editor must remain open for th
 Use the existing game mode via `UnrealEditor fps.uproject /Game/Rixe/Maps/Lvl_RixeEstuaire?listen -game`
 with a fresh private -UserDir, never a player's real profile. PIE retains editor scalability.
 
+## Finished look (25 December 2026, code 1370368)
+
+The level file is unchanged. The game dresses and lights Estuaire when the map starts, on a host and
+on a client that joins (`RixeSceneDetail.cpp`, `RixeArtDirection.cpp`): panelled concrete and plates,
+a sea and a horizon without the gap line, lamps, pipes, gate and machinery detail, a low warm sun with
+finer shadows, more sky light in the shade. The parts have no collision, no effect on navigation and
+cast no shadow, so walls, cover, routes and starts are those of the approved level.
+
+- `rixe.art.Detail 0` hides the added parts. Started with `-dpcvars=rixe.art.Detail=0` the map stays
+  exactly as its file: use that as the reference for pictures and frame times.
+- `Tools/rixe_map_shots.py` has eight fixed Estuaire cameras; the before and after pictures come from it.
+- `RIXE.SceneDetail.Passive` checks that no added part enters the nine play spaces of the map.
+- Estuaire is still outside the menu and the rotation: version 1.0 is approved with Arena and Depot only
+  (`DECISIONS_PC_SCOPE_2026-12-12.md`).
+
+Current frame times: [ESTUAIRE_PERFORMANCE.md](ESTUAIRE_PERFORMANCE.md). Matches and balance:
+`Estuaire-Bilan-Equilibre.md`. The sections below describe earlier states.
+
 ## Hall revision (01ba5eb)
 
 The original solid guard is now an open rail with the same 95 cm height. Physical
