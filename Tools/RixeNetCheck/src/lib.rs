@@ -50,6 +50,15 @@ pub const STABLE_MAX_JITTER_MS: f64 = 15.0;
 pub const STABLE_MAX_SPREAD_MS: f64 = 100.0;
 pub const DEGRADED_MIN_LOSS_PCT: f64 = 5.0;
 pub const DEGRADED_MIN_JITTER_MS: f64 = 40.0;
+/// Like the two above, the limit of the connection warning shown during a match
+/// (`RixeNetStatsSubsystem`), so that both tools say the same thing.
+pub const DEGRADED_MIN_RTT_MS: f64 = 200.0;
+
+/// Larger than any UDP datagram: on Windows, a datagram that does not fit in the
+/// buffer is an error, which a stranger could use to stop the responder.
+const BUFFER_LEN: usize = 65_536;
+/// The responder gives up after this many receive errors in a row (about 5 s).
+const MAX_ERRORS_IN_A_ROW: u32 = 100;
 
 // ---------------------------------------------------------------- wire format
 
@@ -175,6 +184,7 @@ pub fn classify(s: &Stats) -> Verdict {
     }
     if s.loss_percent > DEGRADED_MIN_LOSS_PCT
         || s.jitter_ms.is_some_and(|j| j > DEGRADED_MIN_JITTER_MS)
+        || s.rtt_avg_ms.is_some_and(|d| d > DEGRADED_MIN_RTT_MS)
     {
         return Verdict::Degraded;
     }
@@ -197,6 +207,13 @@ pub fn reasons(s: &Stats) -> Vec<String> {
         out.push(format!(
             "{:.1}% of the probes got no answer (packet loss).",
             s.loss_percent
+        ));
+    }
+    if let Some(d) = s.rtt_avg_ms
+        && d > DEGRADED_MIN_RTT_MS
+    {
+        out.push(format!(
+            "Answers take long to come back ({d:.0} ms on average)."
         ));
     }
     match s.jitter_ms {
@@ -260,29 +277,53 @@ impl Default for ProbeConfig {
 
 #[derive(Debug, Clone)]
 pub struct ProbeResult {
-    pub target: SocketAddr,
+    pub target: String,
     pub samples: Vec<Option<Duration>>,
     pub stats: Stats,
     pub verdict: Verdict,
     /// The network answered with "port unreachable" at least once.
     pub port_unreachable_seen: bool,
+    /// Why probes could not leave or answers could not be read (no network, no route,
+    /// unknown name), if that happened.
+    pub network_error: Option<String>,
     pub elapsed: Duration,
+}
+
+impl ProbeResult {
+    /// The check could not start: nothing was sent, so nothing is measured.
+    pub fn not_run(target: String, why: String) -> Self {
+        Self {
+            target,
+            samples: Vec::new(),
+            stats: summarize(&[]),
+            verdict: Verdict::Unavailable,
+            port_unreachable_seen: false,
+            network_error: Some(why),
+            elapsed: Duration::ZERO,
+        }
+    }
 }
 
 /// `HOST[:PORT]`, an IPv4 or IPv6 literal, or a name. Without a port, `DEFAULT_PORT`.
 /// A name is resolved with the system resolver (a DNS query for that name only).
+/// IPv4 comes first when a name has both: the game and the responder listen on IPv4.
 pub fn resolve(input: &str) -> Result<SocketAddr, String> {
     let input = input.trim();
     if input.is_empty() {
         return Err("empty address".to_string());
     }
-    if let Some(addr) = input.to_socket_addrs().ok().and_then(|mut a| a.next()) {
-        return Ok(addr);
-    }
-    (input, DEFAULT_PORT)
-        .to_socket_addrs()
-        .map_err(|e| format!("cannot resolve {input:?}: {e}"))?
-        .next()
+    let found: Vec<SocketAddr> = match input.to_socket_addrs() {
+        Ok(addrs) => addrs.collect(),
+        Err(_) => (input, DEFAULT_PORT)
+            .to_socket_addrs()
+            .map_err(|e| format!("cannot resolve {input:?}: {e}"))?
+            .collect(),
+    };
+    found
+        .iter()
+        .find(|a| a.is_ipv4())
+        .or(found.first())
+        .copied()
         .ok_or_else(|| format!("{input:?} has no address"))
 }
 
@@ -295,8 +336,14 @@ fn new_session() -> u32 {
 
 /// Send `cfg.count` probes and collect the answers. A connected UDP socket means
 /// only datagrams from `target` are accepted. Probes without an answer inside
-/// `cfg.timeout` count as lost; late answers are ignored.
-pub fn probe(target: SocketAddr, cfg: &ProbeConfig) -> io::Result<ProbeResult> {
+/// `cfg.timeout` count as lost; late answers are ignored. A network that cannot be
+/// used is a result ("unavailable"), not a failure of the tool.
+pub fn probe(target: SocketAddr, cfg: &ProbeConfig) -> ProbeResult {
+    run_probe(target, cfg)
+        .unwrap_or_else(|e| ProbeResult::not_run(target.to_string(), e.to_string()))
+}
+
+fn run_probe(target: SocketAddr, cfg: &ProbeConfig) -> io::Result<ProbeResult> {
     let local: SocketAddr = if target.is_ipv4() {
         (std::net::Ipv4Addr::UNSPECIFIED, 0).into()
     } else {
@@ -311,9 +358,10 @@ pub fn probe(target: SocketAddr, cfg: &ProbeConfig) -> io::Result<ProbeResult> {
     let mut rtts: Vec<Option<Duration>> = vec![None; count];
     let mut received = 0usize;
     let mut unreachable = false;
+    let mut network_error = None;
     let mut end: Option<Instant> = None;
     let mut next = 0usize;
-    let mut buf = [0u8; 2048];
+    let mut buf = vec![0u8; BUFFER_LEN];
     let start = Instant::now();
 
     loop {
@@ -322,7 +370,7 @@ pub fn probe(target: SocketAddr, cfg: &ProbeConfig) -> io::Result<ProbeResult> {
             match socket.send(&encode(KIND_PROBE, session, next as u32)) {
                 Ok(_) => {}
                 Err(e) if is_icmp_error(&e) => unreachable = true,
-                Err(e) => return Err(e),
+                Err(e) => network_error = Some(e.to_string()),
             }
             sent_at[next] = Some(Instant::now());
             next += 1;
@@ -366,18 +414,22 @@ pub fn probe(target: SocketAddr, cfg: &ProbeConfig) -> io::Result<ProbeResult> {
             }
             Err(e) if is_timeout(&e) => {}
             Err(e) if is_icmp_error(&e) => unreachable = true,
-            Err(e) => return Err(e),
+            Err(e) => {
+                network_error = Some(e.to_string());
+                std::thread::sleep(Duration::from_millis(1));
+            }
         }
     }
 
     let stats = summarize(&rtts);
     let verdict = classify(&stats);
     Ok(ProbeResult {
-        target,
+        target: target.to_string(),
         samples: rtts,
         stats,
         verdict,
         port_unreachable_seen: unreachable,
+        network_error,
         elapsed: start.elapsed(),
     })
 }
@@ -397,15 +449,24 @@ pub struct EchoStats {
 pub fn serve(socket: &UdpSocket, stop: &AtomicBool, max_per_sec: u32) -> io::Result<EchoStats> {
     socket.set_read_timeout(Some(Duration::from_millis(100)))?;
     let mut stats = EchoStats::default();
-    let mut buf = [0u8; 2048];
+    let mut buf = vec![0u8; BUFFER_LEN];
+    let mut errors_in_a_row = 0;
     let mut window = Instant::now();
     let mut in_window = 0u32;
     while !stop.load(Ordering::Relaxed) {
         let (n, from) = match socket.recv_from(&mut buf) {
             Ok(v) => v,
             Err(e) if is_timeout(&e) || is_icmp_error(&e) => continue,
-            Err(e) => return Err(e),
+            Err(e) => {
+                errors_in_a_row += 1;
+                if errors_in_a_row >= MAX_ERRORS_IN_A_ROW {
+                    return Err(e);
+                }
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
+            }
         };
+        errors_in_a_row = 0;
         let header = match decode(&buf[..n]) {
             Some(h) if h.kind == KIND_PROBE => h,
             _ => {
@@ -439,24 +500,39 @@ fn opt(v: Option<f64>) -> String {
     v.map_or("null".to_string(), |x| format!("{x:.1}"))
 }
 
+fn json_string(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if c.is_control() => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 pub fn to_json(r: &ProbeResult) -> String {
-    let reasons: Vec<String> = reasons(&r.stats)
-        .iter()
-        .map(|s| format!("\"{}\"", s.replace('"', "'")))
-        .collect();
+    let reasons: Vec<String> = reasons(&r.stats).iter().map(|s| json_string(s)).collect();
+    // Nothing sent: no loss was measured, so none is reported.
+    let loss = (r.stats.sent > 0).then_some(r.stats.loss_percent);
     format!(
-        "{{\n  \"target\": \"{}\",\n  \"verdict\": \"{}\",\n  \"sent\": {},\n  \"received\": {},\n  \"loss_percent\": {:.1},\n  \"rtt_min_ms\": {},\n  \"rtt_avg_ms\": {},\n  \"rtt_max_ms\": {},\n  \"jitter_ms\": {},\n  \"duration_ms\": {},\n  \"port_unreachable_seen\": {},\n  \"reasons\": [{}]\n}}\n",
-        r.target,
+        "{{\n  \"target\": {},\n  \"verdict\": \"{}\",\n  \"sent\": {},\n  \"received\": {},\n  \"loss_percent\": {},\n  \"rtt_min_ms\": {},\n  \"rtt_avg_ms\": {},\n  \"rtt_max_ms\": {},\n  \"jitter_ms\": {},\n  \"duration_ms\": {},\n  \"port_unreachable_seen\": {},\n  \"network_error\": {},\n  \"reasons\": [{}]\n}}\n",
+        json_string(&r.target),
         r.verdict.as_str(),
         r.stats.sent,
         r.stats.received,
-        r.stats.loss_percent,
+        opt(loss),
         opt(r.stats.rtt_min_ms),
         opt(r.stats.rtt_avg_ms),
         opt(r.stats.rtt_max_ms),
         opt(r.stats.jitter_ms),
         r.elapsed.as_millis(),
         r.port_unreachable_seen,
+        r.network_error
+            .as_deref()
+            .map_or("null".to_string(), json_string),
         reasons.join(", ")
     )
 }
@@ -466,12 +542,15 @@ pub fn format_report(r: &ProbeResult) -> String {
     let mut out = format!("Connection check to {} (diagnostic responder)\n", r.target);
     let ms = |v: Option<f64>| v.map_or("n/a".to_string(), |x| format!("{x:.1} ms"));
     if r.verdict == Verdict::Unavailable {
-        out.push_str("Result: test unavailable (no answer to any probe)\n");
+        out.push_str("Result: test unavailable (no answer)\n");
+        if let Some(e) = &r.network_error {
+            out.push_str(&format!("  The network could not be used: {e}\n"));
+        }
         if r.port_unreachable_seen {
             out.push_str("  The network reported that nothing is listening on that UDP port.\n");
         }
         out.push_str(
-            "  Possible causes: the responder is not running, a firewall or NAT blocks UDP,\n  the address or port is wrong, or the host is offline.\n  This does not prove that the game host is unreachable, and it never blocks you from joining.\n",
+            "  Possible causes: the responder is not running, a firewall or NAT blocks UDP,\n  the address or port is wrong, or this PC or the host is offline.\n  This does not prove that the game host is unreachable, and it never blocks you from joining.\n",
         );
     } else {
         out.push_str(&format!("Result: {}\n", r.verdict.as_str()));
@@ -609,7 +688,7 @@ mod tests {
     fn loopback_probe_gets_every_answer() {
         let (addr, stop, handle) = spawn_echo(MAX_REPLIES_PER_SEC);
         let cfg = ProbeConfig::new(10, 50, 500).unwrap();
-        let r = probe(addr, &cfg).unwrap();
+        let r = probe(addr, &cfg);
         let echo = finish(stop, handle);
         assert_eq!((r.stats.sent, r.stats.received), (10, 10));
         assert_eq!(r.stats.loss_percent, 0.0);
@@ -625,7 +704,7 @@ mod tests {
             s.local_addr().unwrap().port()
         };
         let cfg = ProbeConfig::new(5, 50, 200).unwrap();
-        let r = probe(([127, 0, 0, 1], port).into(), &cfg).unwrap();
+        let r = probe(([127, 0, 0, 1], port).into(), &cfg);
         assert_eq!(r.stats.received, 0);
         assert_eq!(r.verdict, Verdict::Unavailable);
         assert!(format_report(&r).contains("test unavailable"));
@@ -654,7 +733,7 @@ mod tests {
                 }
             }
         });
-        let r = probe(addr, &ProbeConfig::new(12, 50, 300).unwrap()).unwrap();
+        let r = probe(addr, &ProbeConfig::new(12, 50, 300).unwrap());
         stop.store(true, Ordering::Relaxed);
         handle.join().unwrap();
         assert_eq!((r.stats.sent, r.stats.received), (12, 9));
@@ -725,7 +804,7 @@ mod tests {
     #[test]
     fn report_states_what_it_does_not_measure() {
         let (addr, stop, handle) = spawn_echo(MAX_REPLIES_PER_SEC);
-        let r = probe(addr, &ProbeConfig::new(5, 50, 300).unwrap()).unwrap();
+        let r = probe(addr, &ProbeConfig::new(5, 50, 300).unwrap());
         finish(stop, handle);
         let text = format_report(&r);
         assert!(text.contains("not the game"));
@@ -733,5 +812,57 @@ mod tests {
         let json = to_json(&r);
         assert!(json.contains("\"verdict\""));
         assert!(json.contains("\"sent\": 5"));
+    }
+
+    #[test]
+    fn an_oversized_datagram_does_not_stop_the_responder() {
+        let (addr, stop, handle) = spawn_echo(MAX_REPLIES_PER_SEC);
+        let client = UdpSocket::bind("127.0.0.1:0").unwrap();
+        // Kept under the system receive buffer (64 KiB): a full buffer drops probes too.
+        for len in [2049, 9000, 20_000] {
+            client.send_to(&vec![0u8; len], addr).unwrap();
+        }
+        let r = probe(addr, &ProbeConfig::new(5, 50, 300).unwrap());
+        let echo = finish(stop, handle);
+        assert_eq!(r.stats.received, 5);
+        assert_eq!(echo.ignored_invalid, 3);
+    }
+
+    #[test]
+    fn a_target_that_cannot_be_reached_is_unavailable_not_an_error() {
+        // Windows refuses this address at once, as it does without a network: nothing is sent.
+        let r = probe(
+            ([0, 0, 0, 0], 9).into(),
+            &ProbeConfig::new(5, 50, 100).unwrap(),
+        );
+        assert_eq!(r.verdict, Verdict::Unavailable);
+        assert!(cfg!(not(windows)) || r.network_error.is_some(), "{r:?}");
+        assert!(format_report(&r).contains("test unavailable"));
+    }
+
+    #[test]
+    fn a_check_that_did_not_start_reports_no_loss() {
+        let r = ProbeResult::not_run("a\"b\\c".into(), "no \"route\"\n".into());
+        let json = to_json(&r);
+        assert!(json.contains(r#""target": "a\"b\\c""#), "{json}");
+        assert!(
+            json.contains(r#""network_error": "no \"route\"\u000a""#),
+            "{json}"
+        );
+        assert!(json.contains(r#""loss_percent": null"#), "{json}");
+    }
+
+    #[test]
+    fn a_slow_but_steady_path_is_degraded_like_in_a_match() {
+        assert_eq!(classify(&stats_of(&[190; 10])), Verdict::Stable);
+        let slow = stats_of(&[250; 10]);
+        assert_eq!(classify(&slow), Verdict::Degraded);
+        assert!(reasons(&slow)[0].contains("250 ms"));
+    }
+
+    #[test]
+    fn a_name_with_both_families_gives_ipv4() {
+        assert!(resolve("localhost").unwrap().is_ipv4());
+        assert!(resolve("[::1]:9000").unwrap().is_ipv6());
     }
 }

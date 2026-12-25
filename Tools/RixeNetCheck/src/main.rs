@@ -3,7 +3,8 @@
 use rixe_netcheck::{
     DEFAULT_COUNT, DEFAULT_INTERVAL_MS, DEFAULT_PORT, DEFAULT_TIMEOUT_MS, MAX_COUNT,
     MAX_INTERVAL_MS, MAX_REPLIES_PER_SEC, MAX_TIMEOUT_MS, MIN_COUNT, MIN_INTERVAL_MS,
-    MIN_TIMEOUT_MS, ProbeConfig, Verdict, format_report, probe, resolve, serve, to_json,
+    MIN_TIMEOUT_MS, ProbeConfig, ProbeResult, Verdict, format_report, probe, resolve, serve,
+    to_json,
 };
 use std::net::{SocketAddr, UdpSocket};
 use std::process::ExitCode;
@@ -23,9 +24,11 @@ USAGE
       Kept light on purpose: {MIN_COUNT}-{MAX_COUNT} probes of 32 bytes, interval {MIN_INTERVAL_MS}-{MAX_INTERVAL_MS} ms,
       timeout {MIN_TIMEOUT_MS}-{MAX_TIMEOUT_MS} ms.
   rixe-netcheck echo [--bind ADDR] [--max-runtime SECS]
-      Run the diagnostic responder (default bind 0.0.0.0:{DEFAULT_PORT}, UDP). Answers valid probes
-      with a packet of the same size, at most {MAX_REPLIES_PER_SEC} per second in total. Stores and prints no
-      address. Runs until stopped, or for --max-runtime seconds.
+      Run the diagnostic responder (UDP). By default it listens on this PC only
+      (127.0.0.1:{DEFAULT_PORT}); other players can reach it only with --bind 0.0.0.0:{DEFAULT_PORT}
+      and that port open in the firewall and the router. Answers
+      valid probes with a packet of the same size, at most {MAX_REPLIES_PER_SEC} per second in total.
+      Stores and prints no address. Runs until stopped, or for --max-runtime seconds.
 
 The result is about the path to the responder, not the game itself. It never blocks you
 from joining a game.
@@ -94,13 +97,13 @@ fn cmd_probe(args: &[String]) -> ExitCode {
         Ok(c) => c,
         Err(e) => return fail(&e),
     };
-    let addr = match resolve(&target) {
-        Ok(a) => a,
-        Err(e) => return fail(&e),
-    };
-    let result = match probe(addr, &cfg) {
-        Ok(r) => r,
-        Err(e) => return fail(&format!("cannot run the check: {e}")),
+    if target.trim().is_empty() {
+        return fail("the TARGET is empty");
+    }
+    let result = match resolve(&target) {
+        Ok(addr) => probe(addr, &cfg),
+        // No network, or an unknown name: the test is unavailable, the tool did not fail.
+        Err(e) => ProbeResult::not_run(target, e),
     };
     if json {
         print!("{}", to_json(&result));
@@ -115,7 +118,7 @@ fn cmd_probe(args: &[String]) -> ExitCode {
 }
 
 fn cmd_echo(args: &[String]) -> ExitCode {
-    let mut bind: SocketAddr = ([0, 0, 0, 0], DEFAULT_PORT).into();
+    let mut bind: SocketAddr = ([127, 0, 0, 1], DEFAULT_PORT).into();
     let mut max_runtime: Option<u64> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -143,8 +146,13 @@ fn cmd_echo(args: &[String]) -> ExitCode {
             flag.store(true, Ordering::Relaxed);
         });
     }
+    let reach = if bind.ip().is_loopback() {
+        "Only this PC can reach it; use --bind 0.0.0.0:7778 for other players."
+    } else {
+        "Other PCs can reach it if the firewall and the router let this UDP port through."
+    };
     println!(
-        "Diagnostic responder listening on {bind} (UDP). Players need this UDP port open to reach it.\nNo address is stored or printed. Stop with Ctrl+C."
+        "Diagnostic responder listening on {bind} (UDP). {reach}\nNo address is stored or printed. Stop with Ctrl+C."
     );
     match serve(&socket, &stop, MAX_REPLIES_PER_SEC) {
         Ok(s) => {
