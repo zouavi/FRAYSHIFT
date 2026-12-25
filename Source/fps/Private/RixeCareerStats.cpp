@@ -4,6 +4,7 @@
 #include "RixePlayerState.h"
 #include "RixeScoreboard.h"
 #include "Misc/ConfigCacheIni.h"
+#include "EngineUtils.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -111,6 +112,7 @@ void FRixeCareerStatsTracker::Observe(int32 WinningTeam, uint32 PawnKey, int32 T
 		else if (bAliveSeen && !bDeathCounted && bRunning)
 		{
 			bDeathCounted = true;
+			++DeathsCounted;
 			OutCounters.Add(RixeCareerCounters::Deaths);
 		}
 	}
@@ -163,6 +165,26 @@ void FRixeCareerStatsTracker::ObserveAssists(uint32 PlayerStateKey, int32 Assist
 	LastAssists = Assists;
 }
 
+void FRixeCareerStatsTracker::ObserveDeaths(uint32 PlayerStateKey, int32 BoardDeaths, bool bRunning, TArray<FString>& OutCounters)
+{
+	if (PlayerStateKey == 0)
+	{
+		return;
+	}
+	if (PlayerStateKey != DeathsStateKey)
+	{
+		DeathsStateKey = PlayerStateKey;
+		DeathsBaseline = BoardDeaths;
+		DeathsCounted = 0;
+		return;
+	}
+	if (!bRunning && bParticipated && !bDecidingDeathCounted && BoardDeaths > DeathsBaseline + DeathsCounted)
+	{
+		bDecidingDeathCounted = true;
+		OutCounters.Add(RixeCareerCounters::Deaths);
+	}
+}
+
 void URixeCareerStatsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -204,6 +226,27 @@ namespace
 	}
 }
 
+void URixeCareerStatsSubsystem::SampleBots(const UWorld& World, double Now)
+{
+	const APawn* Mine = LastPawn.Get();
+	if (Now < NextBotSample || !Mine)
+	{
+		return;
+	}
+	NextBotSample = Now + 1.0;
+	// Every player has the same pawn class and every bot another one. A dead bot is replaced only once its body is gone.
+	int32 Bots = 0;
+	for (TActorIterator<APawn> It(&World); It; ++It)
+	{
+		Bots += ReadPawnTeam(*It) >= 0 && !It->IsA(Mine->GetClass()) && !It->GetPlayerState();
+	}
+	if (RecentBots.Num() == BotSamples)
+	{
+		RecentBots.RemoveAt(0);
+	}
+	RecentBots.Add(Bots);
+}
+
 void URixeCareerStatsSubsystem::CommitMatch()
 {
 	URixeLocalProfileSubsystem* Profile = PendingMatch.IsSet() ? GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
@@ -239,6 +282,7 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 		TrackedGameState = GS;
 		Tracker.Reset();
 		MatchSeenFrom = 0.0;
+		RecentBots.Reset();
 	}
 	const APlayerController* PC = LP->GetPlayerController(World);
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
@@ -276,8 +320,13 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 	{
 		Tracker.ObserveKills(PS->GetUniqueID(), PS->RixeKills, ToAdd);
 		Tracker.ObserveAssists(PS->GetUniqueID(), PS->RixeAssists, ToAdd);
+		Tracker.ObserveDeaths(PS->GetUniqueID(), PS->RixeDeaths, Result == 0, ToAdd);
 	}
 	const double Now = FPlatformTime::Seconds();
+	if (Result == 0)
+	{
+		SampleBots(*World, Now);
+	}
 	if (MatchSeenFrom == 0.0 && Tracker.HasParticipated())
 	{
 		MatchSeenFrom = Now;
@@ -295,10 +344,11 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 		Match.Humans = 0;
 		for (const APlayerState* Other : GS->PlayerArray)
 		{
-			if (Other)
-			{
-				++(Other->IsABot() ? Match.Bots : Match.Humans);
-			}
+			Match.Humans += Other && !Other->IsABot();
+		}
+		for (const int32 Bots : RecentBots)
+		{
+			Match.Bots = FMath::Max(Match.Bots, Bots);
 		}
 		Match.bHosted = World->GetNetMode() != NM_Client;
 		PendingMatch = Match;

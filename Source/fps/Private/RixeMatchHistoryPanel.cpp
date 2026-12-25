@@ -246,6 +246,12 @@ FString SRixeMatchHistoryPanel::DescribeTotals(const TArray<FRixeMatchRecord>& M
 	return FString::Join(Lines, TEXT("\n"));
 }
 
+FString SRixeMatchHistoryPanel::DateLabel(const FDateTime& Utc, const FString& TimeZone)
+{
+	// The short style follows the language of the engine, which is English: 12/25/26, 2:23 AM.
+	return FText::AsDateTime(Utc, TEXT("%d/%m/%Y %H:%M"), TimeZone).ToString();
+}
+
 FString SRixeMatchHistoryPanel::DescribeMatches(const TArray<FRixeMatchRecord>& Matches)
 {
 	using namespace RixeMatchHistoryText;
@@ -253,7 +259,7 @@ FString SRixeMatchHistoryPanel::DescribeMatches(const TArray<FRixeMatchRecord>& 
 	for (int32 i = Matches.Num() - 1; i >= 0 && Lines.Num() < MaxShown; --i)
 	{
 		const FRixeMatchRecord& Match = Matches[i];
-		FString Line = FString::Printf(TEXT("%s · %s · %s"), *FText::AsDateTime(Match.EndedUtc, EDateTimeStyle::Short, EDateTimeStyle::Short).ToString(),
+		FString Line = FString::Printf(TEXT("%s · %s · %s"), *DateLabel(Match.EndedUtc),
 			*FRixeMatchHistory::MapLabel(Match.Map), Match.bGunGame ? TEXT("jeu d'armes") : Match.Side >= 0 ? Side(Match.Side) : TEXT("équipe"));
 		Line += Match.Result == TEXT('w') ? TEXT(" · victoire") : Match.Result == TEXT('l') ? TEXT(" · défaite") : TEXT(" · nul");
 		Line += FString::Printf(TEXT(" · %s, %s"), *Plural(Match.Kills, TEXT("élimination"), TEXT("éliminations")), *Plural(Match.Deaths, TEXT("mort"), TEXT("morts")));

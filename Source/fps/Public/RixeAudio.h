@@ -57,7 +57,6 @@ public:
 
 	void OpenSoundPanel();
 	void CloseSoundPanel();
-	TSharedPtr<SRixeSoundPanel> GetSoundPanel() const { return SoundPanel; }
 
 	/** Fills the snapshot of a character from its movement and Blueprint variables. */
 	static FRixePawnSnapshot Snapshot(const APawn* Pawn, bool bLocal);

@@ -65,6 +65,14 @@ class MatchHistoryTest(unittest.TestCase):
                                     ("gungame_xp", 10, "host_no_gun_game_xp")):
             self.assertFalse(quiet(runner.career_checks, "host", good | {name: value}, rows)[failed], name)
 
+    def test_career_grew(self):
+        grew = lambda *args, exact: quiet(lambda: runner.career_grew(*args, exact=exact))  # noqa: E731
+        self.assertTrue(grew({"kills": 2}, {"kills": 9, "deaths": 3}, [self.team], exact=True))
+        self.assertFalse(grew({}, {"kills": 7, "deaths": 2}, [self.team], exact=True))  # the deciding death was missed
+        self.assertFalse(grew({}, {"kills": 8, "deaths": 3}, [self.team], exact=True))
+        self.assertTrue(grew({}, {"kills": 8, "deaths": 3}, [self.team], exact=False))
+        self.assertTrue(grew({"deaths": 9}, {"deaths": 9, "gungame_kills": 4, "gungame_deaths": 5}, [self.gun], exact=True))
+
     def test_export(self):
         rows = [self.team, self.gun]
         columns = ("mode", "map", "side", "result", "kills", "deaths", "assists", "contribution")
@@ -84,9 +92,10 @@ class MatchHistoryTest(unittest.TestCase):
 
     def test_pages(self):
         tests = "\n".join(f"output test side={s} voice=1 channels=2 level=0.80 muted=0" for s in range(3))
-        log = f"rixe.test.matches: clicked=1 shown=1\nrixe.test.matches: totals: a | b\nrixe.test.matches: list: one | two\n{tests}"
+        log = f"rixe.test.matches: clicked=1 shown=1\nrixe.test.matches: totals: a | b\nrixe.test.matches: list: 25/12/2026 02:23 one | 24/12/2026 23:05 two\n{tests}"
         self.assertTrue(all(quiet(runner.page_checks, log, [self.team, self.gun]).values()))
         self.assertFalse(quiet(runner.page_checks, log, [self.team])["history_page_lists_every_match"])
+        self.assertFalse(quiet(runner.page_checks, log.replace("24/12/2026 23:05", "12/24/26, 11:05 PM"), [])["history_page_french_dates"])
         self.assertFalse(quiet(runner.page_checks, log.replace("voice=1", "voice=0"), [])["sound_tests_really_played"])
 
 

@@ -37,6 +37,8 @@ public:
 	static FString DescribeTotals(const TArray<FRixeMatchRecord>& Matches);
 	/** The newest matches first, at most MaxShown. */
 	static FString DescribeMatches(const TArray<FRixeMatchRecord>& Matches);
+	/** Day/month/year and time, in the player's time zone unless another one is given. */
+	static FString DateLabel(const FDateTime& Utc, const FString& TimeZone = FString());
 	static constexpr int32 MaxShown = 50;
 
 private:

@@ -130,6 +130,35 @@ bool FRixeCareerStatsRulesTest::RunTest(const FString& Parameters)
 		T.ObserveKills(8, 7, Out);
 		TestEqual(TEXT("kill after restart"), Out.Num(), 1);
 	}
+	// The death that decides the match.
+	{
+		const TArray<FString> One({ FString(Deaths) });
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.Observe(0, 61, 0, true, 100.0, Out);
+		T.ObserveDeaths(9, 2, true, Out);		// two deaths before this tracker started
+		T.Observe(0, 61, 0, true, 0.0, Out);
+		TestEqual(TEXT("death seen while the match runs"), Out, One);
+		Out.Reset();
+		T.ObserveDeaths(9, 3, true, Out);
+		T.ObserveDeaths(9, 3, false, Out);
+		TestEqual(TEXT("a death seen is not counted again at the end"), Out.Num(), 0);
+		T.ObserveDeaths(9, 4, true, Out);
+		TestEqual(TEXT("nothing from the scoreboard while the match runs"), Out.Num(), 0);
+		T.ObserveDeaths(9, 4, false, Out);
+		TestEqual(TEXT("the deciding death is counted"), Out, One);
+		Out.Reset();
+		T.ObserveDeaths(9, 4, false, Out);
+		T.ObserveDeaths(9, 8, false, Out);
+		TestEqual(TEXT("once"), Out.Num(), 0);
+	}
+	{
+		FRixeCareerStatsTracker T;
+		TArray<FString> Out;
+		T.ObserveDeaths(9, 0, false, Out);
+		T.ObserveDeaths(9, 1, false, Out);
+		TestEqual(TEXT("not for who arrived after the end"), Out.Num(), 0);
+	}
 	return true;
 }
 

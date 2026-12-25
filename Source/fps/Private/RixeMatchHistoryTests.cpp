@@ -216,6 +216,7 @@ bool FRixeMatchTotalsTest::RunTest(const FString& Parameters)
 	Text = SRixeMatchHistoryPanel::DescribeMatches(Ten);
 	TestTrue(TEXT("newest match first"), Text.Find(TEXT("9 \u00E9liminations")) != INDEX_NONE && Text.Find(TEXT("9 \u00E9liminations")) < Text.Find(TEXT("2 \u00E9liminations")));
 	TestTrue(TEXT("bots shown"), Text.Contains(TEXT("9 bots")));
+	TestEqual(TEXT("French date"), SRixeMatchHistoryPanel::DateLabel(FDateTime(2026, 12, 5, 14, 7, 0), FText::GetInvariantTimeZone()), FString(TEXT("05/12/2026 14:07")));
 	return true;
 }
 

@@ -73,6 +73,12 @@ struct FRixeCareerStatsTracker
 	void ObserveKills(uint32 PlayerStateKey, int32 Kills, TArray<FString>& OutCounters);
 	/** The same for the assists. */
 	void ObserveAssists(uint32 PlayerStateKey, int32 Assists, TArray<FString>& OutCounters);
+	/**
+	 * The scoreboard also counts the death that decides the match, and the result can be known before the player is seen
+	 * dead: Observe misses it. Once the match is over, a scoreboard above the deaths counted here adds that one death, at
+	 * most one per match. PlayerStateKey as in ObserveKills. Call it after Observe.
+	 */
+	void ObserveDeaths(uint32 PlayerStateKey, int32 BoardDeaths, bool bRunning, TArray<FString>& OutCounters);
 
 	bool HasParticipated() const { return bParticipated; }
 	int32 GetLastTeam() const { return LastTeam; }
@@ -88,6 +94,10 @@ private:
 	int32 LastKills = 0;
 	uint32 AssistsStateKey = 0;
 	int32 LastAssists = 0;
+	uint32 DeathsStateKey = 0;
+	int32 DeathsBaseline = 0;		// scoreboard deaths this tracker did not see
+	int32 DeathsCounted = 0;		// deaths counted for that player state
+	bool bDecidingDeathCounted = false;
 };
 
 /**
@@ -118,4 +128,10 @@ private:
 	TOptional<FRixeMatchRecord> PendingMatch;
 	double CommitMatchAt = 0.0;
 	double MatchSeenFrom = 0.0;
+
+	/** Bots have no player state: they are counted by their pawns, once per second, and a match keeps the highest recent count. */
+	void SampleBots(const UWorld& World, double Now);
+	static constexpr int32 BotSamples = 10;
+	TArray<int32, TInlineAllocator<BotSamples>> RecentBots;
+	double NextBotSample = 0.0;
 };

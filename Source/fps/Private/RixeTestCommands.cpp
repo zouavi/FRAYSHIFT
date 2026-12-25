@@ -78,7 +78,6 @@
 #if !UE_BUILD_SHIPPING
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeAudio.h"
-#include "RixeAudioOutput.h"
 #include "RixeCareerStats.h"
 #include "RixeCrosshair.h"
 #include "RixeDoor.h"
@@ -96,7 +95,6 @@
 #include "RixeReflect.h"
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
-#include "RixeSoundPanel.h"
 #include "RixeSoundPrefs.h"
 #include "RixeSprintToggle.h"
 #include "RixeTeamColours.h"
@@ -1744,49 +1742,6 @@ static void MatchesPage(const TArray<FString>& Args, UWorld* World)
 static FAutoConsoleCommandWithWorldAndArgs MatchesPageCmd(TEXT("rixe.test.matches"),
 	TEXT("Test only: once M more matches are in the history, open it by a click and log its texts, optional screenshot. Args: M [PATH]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&MatchesPage));
-
-/** Opens the sound panel, clicks the three output tests one after the other and logs what the panel says. */
-static void SoundCheck(const TArray<FString>& Args, UWorld* World)
-{
-	TWeakObjectPtr<UGameInstance> WeakGI = World ? World->GetGameInstance() : nullptr;
-	URixeAudioSubsystem* Audio0 = WeakGI.IsValid() ? WeakGI->GetSubsystem<URixeAudioSubsystem>() : nullptr;
-	if (!Audio0)
-	{
-		return;
-	}
-	Audio0->OpenSoundPanel();
-	const FString ShotPath = Args.Num() > 0 ? Args[0] : FString();
-	int32 Step = 0;
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakGI, ShotPath, Step](float) mutable
-	{
-		URixeAudioSubsystem* Audio = WeakGI.IsValid() ? WeakGI->GetSubsystem<URixeAudioSubsystem>() : nullptr;
-		const TSharedPtr<SRixeSoundPanel> Panel = Audio ? Audio->GetSoundPanel() : nullptr;
-		if (!Panel.IsValid())
-		{
-			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.soundcheck: no sound panel"));
-			return false;
-		}
-		const TCHAR* const Buttons[] = { TEXT("Tester à gauche"), TEXT("Tester à droite"), TEXT("Tester les deux") };
-		if (Step < UE_ARRAY_COUNT(Buttons))
-		{
-			const bool bClicked = ClickSlateButton(Panel.ToSharedRef(), Buttons[Step]);
-			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.soundcheck: %s clicked=%d device=%s status=%s"), Buttons[Step], bClicked, *Audio->GetOutput()->GetDeviceLabel(), *Audio->GetOutput()->GetStatus());
-			if (Step == 0 && !ShotPath.IsEmpty() && GEngine)
-			{
-				GEngine->Exec(WeakGI->GetWorld(), *FString::Printf(TEXT("rixe.gfx.Shot %s 1"), *ShotPath));
-			}
-			++Step;
-			return true;
-		}
-		Audio->CloseSoundPanel();
-		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.soundcheck: closed"));
-		return false;
-	}), 3.f);
-}
-
-static FAutoConsoleCommandWithWorldAndArgs SoundCheckCmd(TEXT("rixe.test.soundcheck"),
-	TEXT("Test only: open the sound panel, click the three output tests and log the answers. Args: [PATH]"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SoundCheck));
 
 /** The menu on screen, or null. */
 static UUserWidget* ShownMenu(const UWorld* World)

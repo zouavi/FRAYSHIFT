@@ -119,6 +119,17 @@ def sums(rows: list[Match]) -> dict[str, int]:
             "draws": sum(r.result == "d" for r in rows), "contribution": sum(r.contribution or 0 for r in rows)}
 
 
+def career_grew(before: dict[str, int], after: dict[str, int], new: list[Match], exact: bool) -> bool:
+    """Kills and deaths added to the career by a stage against its rows. Not exact when an unfinished match follows them."""
+    for name in ("kills", "deaths"):
+        key = f"gungame_{name}" if new and new[0].gun_game else name
+        grown, rows = after.get(key, 0) - before.get(key, 0), sum(getattr(r, name) for r in new)
+        if grown != rows if exact else grown < rows:
+            print(f"career {key} grew by {grown}, rows hold {rows}")
+            return False
+    return True
+
+
 def career_checks(role: str, counters: dict[str, int], rows: list[Match]) -> dict[str, bool]:
     team, gun = [r for r in rows if not r.gun_game], [r for r in rows if r.gun_game]
     get = lambda name: counters.get(name, 0)  # noqa: E731 - a counter never written is absent
@@ -174,6 +185,7 @@ def page_checks(log_text: str, rows: list[Match]) -> dict[str, bool]:
     return {
         "history_page_opened_by_click": "rixe.test.matches: clicked=1 shown=1" in log_text,
         "history_page_lists_every_match": shown is not None and len([p for p in shown[1].split(" | ") if p.strip()]) == len(rows),
+        "history_page_french_dates": shown is not None and all(re.search(r"\d\d/\d\d/20\d\d \d\d:\d\d", p) for p in shown[1].split(" | ") if p.strip()),
         "history_page_no_rate_on_few_matches": said is not None and "%" not in said[1],
         "sound_tests_really_played": [t[0] for t in tests] == ["0", "1", "2"] and all(t[1] == "1" for t in tests),
     }
@@ -245,6 +257,12 @@ def left_early(exe: Path, root: Path) -> dict[str, bool]:
                 g.stop()
 
 
+def sound_steps(shot: Path) -> str:
+    """The output tests of the sound panel, clicked through the menu like a player."""
+    return "rixe.test.ui " + " ; ".join(["menu", "click #TabAudio", "click #RixeBtnSounds", "click Tester à gauche", "click Tester à droite",
+                                         "click Tester les deux", f"run rixe.gfx.Shot {shot.as_posix()} 1"])
+
+
 def pages(exe: Path, root: Path, rows: list[Match]) -> dict[str, bool]:
     folder = root / "export"
     folder.mkdir()
@@ -252,11 +270,12 @@ def pages(exe: Path, root: Path, rows: list[Match]) -> dict[str, bool]:
     host = Game(exe, root / "host", "pages", f"{MAPS['arena']}?listen", [], [
         f"rixe.test.datapage 0 {shots[0].as_posix()} {folder.as_posix()}",
         f"rixe.test.after 40 rixe.test.matches 0 {shots[1].as_posix()}",
-        f"rixe.test.after 60 rixe.test.soundcheck {shots[2].as_posix()}"], sound=True)
+        f"rixe.test.after 60 {sound_steps(shots[2])}"], sound=True)
     try:
-        closed = host.wait(lambda t: "rixe.test.soundcheck: closed" in t, 240)
+        closed = host.wait(lambda t: "rixe.test.ui: finished" in t, 240)
+        time.sleep(4)  # the screenshot
         log_text = text(host.log)
-        return {"pages_closed": closed, "pages_screenshots": all(s.is_file() for s in shots),
+        return {"pages_closed": closed, "pages_every_click_done": not re.search(r"rixe\.test\.ui: .*FAILED", log_text), "pages_screenshots": all(s.is_file() for s in shots),
                 "pages_nothing_recorded": stored(root / "host") == rows, **export_checks(folder, rows), **page_checks(log_text, rows)}
     finally:
         host.stop()
@@ -281,6 +300,7 @@ def main() -> int:
     gun = [*shorter(ladder(), ["AR", "Pistol"]), OVERRIDE.format("TimeLimit", 600)]
     checks: dict[str, bool] = {}
     wanted: dict[str, list[Match]] = {"host": [], "client": []}
+    before: dict[str, dict[str, int]] = {"host": {}, "client": {}}
     for stage, where, matches, options in (("arena", f"{MAPS['arena']}?listen", 2, []), ("depot", f"{MAPS['depot']}?listen", 1, []),
                                            ("gungame", f"{MAPS['arena']}?listen?GunGame", 1, gun)):
         checks.update(play(exe, root, stage, where, matches, options, args.timeout))
@@ -294,6 +314,11 @@ def main() -> int:
             checks[f"{role}_{stage}_stored"] = stored(root / role) == rows
             checks[f"{role}_{stage}_facts"] = all((r.map, r.gun_game, r.hosted, r.humans) == (
                 MAPS["depot" if stage == "depot" else "arena"].rsplit("/", 1)[1], stage == "gungame", role == "host", 2) for r in new)
+            checks[f"{role}_{stage}_bots"] = all(r.bots > 0 for r in new)
+            after = career(root / role)
+            checks[f"{role}_{stage}_career_grew_by_the_rows"] = career_grew(before[role], after, new, exact=stage != "arena")
+            before[role] = after
+        checks[f"{stage}_same_bots_on_both"] = [r.bots for r in wanted["host"]] == [r.bots for r in wanted["client"]]
         print(f"{stage}: done", flush=True)
     checks["some_kills_and_deaths"] = all(sum(r.kills for r in rows) > 0 and sum(r.deaths for r in rows) > 0 for rows in wanted.values())
     checks.update(left_early(exe, root))
