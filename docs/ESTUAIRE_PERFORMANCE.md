@@ -1,6 +1,29 @@
 # Estuaire performance diagnostics
 
-**The Balanced CPU and low 1% targets remain unmet.** Code and map at 86ac16c on
+## Packaged build, 25 December 2026 (code 1370368)
+
+**In Balanced, 10 v 10, the package is inside the limits agreed for issue 251** (game thread 12 ms average and
+15 ms p95, frame p95 16.7 ms, 1% low 45 FPS, GPU 14 ms, one frame over 50 ms per minute). No limit was agreed for High.
+
+Private Win64 Development package, Core i5-4670K, GTX 1070 (driver 582.78), 16 GB, 1920 x 1080, listen host with bots,
+90 s per run. "Original" is the same package started with `-dpcvars=rixe.art.Detail=0`. Order for each preset:
+finished, original, original, finished. Times in ms, one value per run.
+
+| Preset | Estuaire | FPS | 1% low | Frame p95 | Game thread avg / p95 | GPU avg | Frames over 50 ms |
+|---|---|---|---|---|---|---|---|
+| Balanced | finished | 93.0 / 91.3 | 57.4 / 47.9 | 13.32 / 13.74 | 10.67 / 13.43 and 10.83 / 13.73 | 6.28 / 6.30 | 0 / 0 |
+| Balanced | original | 94.0 / 93.7 | 59.3 / 57.1 | 13.20 / 13.25 | 10.59 / 13.34 and 10.61 / 13.45 | 6.26 / 6.24 | 0 / 0 |
+| High | finished | 59.0 / 58.9 | 50.6 / 50.8 | 17.88 / 17.80 | 10.11 / 12.36 and 10.21 / 12.44 | 16.26 / 16.30 | 0 / 0 |
+| High | original | 60.8 / 60.8 | 50.6 / 51.0 | 17.29 / 17.26 | 10.23 / 12.46 and 10.25 / 12.60 | 15.79 / 15.79 | 0 / 0 |
+
+The finished look costs about 0.5 ms of GPU time in High (59 FPS instead of 61) and less than 0.1 ms in Balanced.
+The second finished Balanced run was the slowest of the four (1% low 47.9): two runs are too few to say whether this is
+the map or the match. An earlier package of the same work (c1e59b7) gave 93.8 and 93.1 FPS in Balanced, 1% low 56.5 and
+58.8, with one frame of 50.64 ms in one of the two runs. Other presets, a joining client and long sessions were not measured.
+
+## Editor samples of 17 and 18 December 2026 (history)
+
+**In these samples the Balanced CPU and low 1% targets were not met.** Code and map at 86ac16c on
 Windows using UE 5.8 Development Editor in standalone game mode, Core i5-4670K,
 GTX 1070 (driver 32.0.15.8278) and 16 GB of RAM. These are offscreen samples.
 The hardware did not support hardware ray tracing.
