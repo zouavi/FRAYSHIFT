@@ -130,18 +130,57 @@ void ARixeCharacter::Tick(float DeltaSeconds)
 	}
 }
 
-FRixeViewMotion FRixeViewMotion::At(float Draw, float Tilt, float Sway, float Rise, bool bReduced)
+namespace
+{
+	/**
+	 * Lens used to draw the player's own arms and weapon when not aiming, in degrees. Wider than the one of the
+	 * Blueprint (used at the sight): the weapon takes less of the screen. Nothing moves in the world, so the start
+	 * of a bullet, which is the muzzle on the host, stays where it was.
+	 */
+	float RixeHipLens = 82.f;
+	/** The weapon in a sprint: low, across the body. */
+	FVector RixeCarryOffset(-2.f, -2.f, -4.5f);
+	FRotator RixeCarryTurn(-5.f, -7.f, -14.f);
+
+#if RIXE_TEST_AIM
+	FAutoConsoleCommand RixeViewTune(TEXT("rixe.test.view"),
+		TEXT("Test only: LENS [X Y Z PITCH YAW ROLL], the lens of the weapon at the hip and its place in a sprint."),
+		FConsoleCommandWithArgsDelegate::CreateLambda([](const TArray<FString>& Args)
+		{
+			if (Args.Num() > 0)
+			{
+				RixeHipLens = FMath::Clamp(FCString::Atof(*Args[0]), 40.f, 130.f);
+			}
+			if (Args.Num() > 6)
+			{
+				RixeCarryOffset = FVector(FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), FCString::Atof(*Args[3]));
+				RixeCarryTurn = FRotator(FCString::Atof(*Args[4]), FCString::Atof(*Args[5]), FCString::Atof(*Args[6]));
+			}
+		}));
+#endif
+}
+
+FRixeViewMotion FRixeViewMotion::At(FRixeViewState S, bool bReduced)
 {
 	if (bReduced)
 	{
-		Draw *= ReducedShare;
-		Tilt *= ReducedShare;
-		Sway = Rise = 0.f;
+		S.Draw *= ReducedShare;
+		S.Tilt *= ReducedShare;
+		S.Carry *= ReducedShare;
+		S.Land = S.Sway = S.Rise = S.Breath = 0.f;
 	}
 	FRixeViewMotion Motion;
-	Motion.Offset = FVector(-1.6f * Draw, 0.65f * Sway - 2.f * Tilt, 0.4f * Rise - 4.f * Draw - 1.1f * Tilt);
-	Motion.Rotation = FRotator(3.f * Tilt - 4.f * Draw, 0.55f * Sway, -10.f * Tilt + 3.f * Draw);
+	Motion.Offset = FVector(-1.6f * S.Draw, 0.65f * S.Sway - 2.f * S.Tilt,
+		0.4f * S.Rise - 4.f * S.Draw - 1.1f * S.Tilt - 1.6f * S.Land + 0.1f * S.Breath) + RixeCarryOffset * S.Carry;
+	Motion.Rotation = FRotator(3.f * S.Tilt - 4.f * S.Draw - 1.2f * S.Land + 0.15f * S.Breath, 0.55f * S.Sway,
+		-10.f * S.Tilt + 3.f * S.Draw) + RixeCarryTurn * S.Carry;
 	return Motion;
+}
+
+float FRixeViewMotion::LandAt(float Seconds)
+{
+	const float Share = Seconds / LandTime;
+	return Share > 0.f && Share < 1.f ? FMath::Sin(UE_PI * FMath::Sqrt(Share)) : 0.f;
 }
 
 void ARixeCharacter::AnimateView(float DeltaSeconds)
@@ -192,26 +231,52 @@ void ARixeCharacter::AnimateView(float DeltaSeconds)
 
 	// Distance-driven gait, soft entry and recovery, and a short eased equip arc.
 	const float Speed = GetVelocity().Size2D();
-	const float Gait = Movement->IsMovingOnGround() ? FMath::Clamp(Speed / 700.f, 0.f, 1.f) : 0.f;
+	const bool bGround = Movement->IsMovingOnGround();
+	const float Gait = bGround ? FMath::Clamp(Speed / 700.f, 0.f, 1.f) : 0.f;
 	StrideWeight = FMath::Lerp(StrideWeight, Gait, 1.f - FMath::Exp(-11.f * DeltaSeconds));
 	StridePhase = FMath::Fmod(StridePhase + Speed * DeltaSeconds * 0.021f, 2.f * PI);
 	EquipTime = FMath::Min(EquipTime + DeltaSeconds, 0.32f);
-	const float Draw = 1.f - FMath::SmoothStep(0.f, 0.32f, EquipTime);
+	FRixeViewState State;
+	State.Draw = 1.f - FMath::SmoothStep(0.f, 0.32f, EquipTime);
 	ReloadBlend = FMath::FInterpConstantTo(ReloadBlend, bReload ? 1.f : 0.f, DeltaSeconds, 4.f);
-	const float Tilt = FMath::SmoothStep(0.f, 1.f, ReloadBlend);
+	State.Tilt = FMath::SmoothStep(0.f, 1.f, ReloadBlend);
+	// The weapon is back in place before the end of the shortest sprint-out delay, so no shot starts from the low pose.
+	const bool bCarry = Movement->RixeSprintActive() && Speed > 300.f && !Movement->RixeIsSliding() && !bReload;
+	CarryBlend = FMath::FInterpConstantTo(CarryBlend, bCarry ? 1.f : 0.f, DeltaSeconds,
+		1.f / (bCarry ? FRixeViewMotion::CarryIn : FRixeViewMotion::CarryOut));
+	State.Carry = FMath::SmoothStep(0.f, 1.f, CarryBlend);
+	// A step down a stair bends nothing; a jump on the spot lands at about 420 cm/s or more.
+	LandAge += DeltaSeconds;
+	if (!bGround)
+	{
+		FallSpeed = -GetVelocity().Z;
+	}
+	else if (FallSpeed > 0.f)
+	{
+		LandKick = FMath::GetMappedRangeValueClamped(FVector2f(250.f, 900.f), FVector2f(0.f, 1.f), FallSpeed);
+		LandAge = FallSpeed = 0.f;
+	}
+	State.Land = LandKick * FRixeViewMotion::LandAt(LandAge);
+	BreathPhase = FMath::Fmod(BreathPhase + DeltaSeconds * 1.5f, 2.f * PI);
+	State.Breath = FMath::Sin(BreathPhase) * (1.f - StrideWeight);
 	const float Weight = 1.f - FMath::Clamp(Movement->RixeGetAdsAlpha(), 0.f, 1.f);
-	const float Sway = FMath::Sin(StridePhase) * StrideWeight;
-	const float Rise = FMath::Cos(2.f * StridePhase) * StrideWeight;
+	State.Sway = FMath::Sin(StridePhase) * StrideWeight;
+	State.Rise = FMath::Cos(2.f * StridePhase) * StrideWeight;
 	const UGameInstance* Game = GetGameInstance();
 	const URixeGraphicsSubsystem* Options = Game ? Game->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
-	const FRixeViewMotion Motion = FRixeViewMotion::At(Draw, Tilt, Sway, Rise, Options && Options->IsMotionReduced());
-	if (Weight <= KINDA_SMALL_NUMBER || Draw + Tilt + StrideWeight <= KINDA_SMALL_NUMBER)
+	const FRixeViewMotion Motion = FRixeViewMotion::At(State, Options && Options->IsMotionReduced());
+	UCameraComponent* Camera = ViewCamera.Get();
+	if (Camera)
+	{
+		// The sight keeps the lens it was made for.
+		Camera->SetFirstPersonFieldOfView(FMath::Lerp(CastChecked<UCameraComponent>(Camera->GetArchetype())->FirstPersonFieldOfView, RixeHipLens, Weight));
+	}
+	if (Weight <= KINDA_SMALL_NUMBER || State.IsRest())
 	{
 		return;
 	}
 	// The first-person camera is socketed to the arms. Preserve its world pose
 	// while moving the model, then restore its exact socket offset next tick.
-	UCameraComponent* Camera = ViewCamera.Get();
 	if (Camera)
 	{
 		RestCamera = Camera->GetRelativeTransform();

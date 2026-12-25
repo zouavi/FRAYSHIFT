@@ -5012,3 +5012,22 @@ Code `7001a33`, package `dev-7001a335-aim`, UE 5.8.4, one PC (GTX 1070, i5-4670K
 
 **Limits:** pictures looked at by the assistant, not by players. One PC and one graphics card. One measured run per version in High. Cover, starts and sightlines are proven by the unchanged solid parts, not by a played comparison: the visual
 pieces have no collision, and nobody searched every angle for one that hides a player. Issue 293 stays open until the owner has looked at the maps.
+
+## 247. Phase 5 — Weapon on the screen: framing, sprint pose, landing, breath (task 11, 25 December 2026)
+
+**Result: the weapon takes less of the screen at the hip, is lowered while sprinting, dips at a landing and breathes at rest. No damage, rate, spread, delay or speed changes.**
+Code `947a1f1` (view code `cb9bad6`; the later commit only changes the test command and `UNREAL.md`), UE 5.8.4, one PC (GTX 1070, i5-4670K).
+
+- **Framing:** the lens of the first-person model at the hip is 82 degrees; it goes back to the lens of the weapon's sight while aiming. This is a lens for the drawing only: bullets do not use it. From 88 degrees the end of the sniper's stock shows at the bottom right.
+- **Sprint pose:** the weapon comes down in 0.22 s and is back in 0.12 s, before the shortest sprint-out delay (150 ms), so no shot starts from the low pose.
+- **Landing and breath:** up to 1.6 cm and 1.2 degrees after a fall, nothing for a stair step; 0.1 cm and 0.15 degrees of breath, gone while aiming or running.
+- **Reduced movement (spec 75.3):** no breath, landing or walk sway; the sprint pose keeps the same reduced share as the draw and the reload.
+- **Known effect:** on the host, a bullet starts at the socket of the drawn weapon, so a shot in the third of a second after a landing starts up to 1.6 cm lower, and up to 0.1 cm with the breath. The walk sway already did this. For that reason the constant rest offset of the
+  local weapon work of December was **not** taken over.
+- **Test corrected:** `motion_test.py` failed on the package of `cb9bad6` (0.44 cm, limit 0.05). The first sample after a switch still held the breath of the previous choice; 0.15 degrees at the distance of the pivot gives that figure. The command now starts to measure once the
+  new choice is drawn. The limit is unchanged.
+- `verify.ps1` on `947a1f1`: fpsEditor and fps built, 126/126 `RIXE.*` tests, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- **Packaged tests on `dev-cb9bad63-aim`:** `score`, `gungame`, `respawn`, `latejoin` passed. `views`, known to be unstable (section 246): 2 invocations of 3 passed, the third had one failed and one inconclusive run.
+- **`motion_test.py` on `dev-947a1f17-aim`:** 2 runs of 2 passed. Normal 2.49 and 2.44 cm while walking, reduced 0.00 cm and 0.00 degrees, camera never moved. The other packaged tests were not run again on this package: only a test command differs.
+
+**Limits:** pictures looked at by the assistant, not by players. The pistol's sprint pose turned to the left comes from Epic's animation and was the same before. No new reload or inspection animation. One PC.

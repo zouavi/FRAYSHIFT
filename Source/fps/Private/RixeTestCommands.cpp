@@ -46,6 +46,8 @@
 //                             screen, or answers its question; then logs the display, the saved settings and whether it waits.
 //   rixe.test.sprint [0|1]   with 0 or 1, chooses "hold" or "one press" like the menu does and saves it; then logs the choice,
 //                             whether the sprint is held for the player, whether the character sprints, and its speed.
+//   rixe.test.model GROUP [N]  presses the menu's button that changes the look of the rifle (0), SMG (1) or pistol (2) N times
+//                             (default 1), then logs the models the local player's weapons show.
 //   rixe.test.motion [0|1] [S]  with 0 or 1, chooses the normal or the reduced movement of the weapon like the menu does and
 //                             saves it; then logs how far the arms, the camera and the hand moved during S s (default 2).
 //   rixe.test.colours [PRESET [ALLY ENEMY]]  with PRESET (0 official to 4 custom, ALLY and ENEMY hues in degrees), chooses the
@@ -121,6 +123,7 @@
 #include "Engine/NetDriver.h"
 #include "Engine/PackageMapClient.h"
 #include "Engine/PendingNetGame.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -863,7 +866,7 @@ static void Motion(const TArray<FString>& Args, UWorld* World)
 	const double End = FPlatformTime::Seconds() + (Args.Num() > 1 ? FMath::Clamp(FCString::Atod(*Args[1]), 0.1, 60.0) : 2.0);
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakPawn = TWeakObjectPtr<const APawn>(Pawn),
 		WeakArms = TWeakObjectPtr<const USkeletalMeshComponent>(Arms), WeakCamera = TWeakObjectPtr<const UCameraComponent>(Camera),
-		WeakOptions = TWeakObjectPtr<const URixeGraphicsSubsystem>(Options), End, Speed = 0.0, ArmsAt = FBox(ForceInit),
+		WeakOptions = TWeakObjectPtr<const URixeGraphicsSubsystem>(Options), End, Old = Args.Num() > 0 ? 2 : 0, Speed = 0.0, ArmsAt = FBox(ForceInit),
 		ArmsTurn = FBox(ForceInit), CameraAt = FBox(ForceInit), HandAt = FBox(ForceInit)](float) mutable
 	{
 		const APawn* Player = WeakPawn.Get();
@@ -873,6 +876,12 @@ static void Motion(const TArray<FString>& Args, UWorld* World)
 		{
 			UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.motion: the player left"));
 			return false;
+		}
+		// The arms still hold the pose of the previous choice until the pawn has ticked once with the new one.
+		if (Old > 0)
+		{
+			--Old;
+			return true;
 		}
 		Speed = FMath::Max(Speed, Player->GetVelocity().Size2D());
 		const FTransform Actor = Player->GetActorTransform();
@@ -1106,6 +1115,43 @@ static FAutoConsoleCommandWithWorldAndArgs TapCmd(TEXT("rixe.test.tap"),
 static FAutoConsoleCommandWithWorldAndArgs SprintCmd(TEXT("rixe.test.sprint"),
 	TEXT("rixe.test.sprint [0|1]: hold (0) or one press (1) to sprint, then logs what the character does. Test only."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Sprint));
+
+static void Model(const TArray<FString>& Args, UWorld* World)
+{
+	UGameInstance* Game = World ? World->GetGameInstance() : nullptr;
+	URixeMenuButtonsSubsystem* Menu = Game ? Game->GetSubsystem<URixeMenuButtonsSubsystem>() : nullptr;
+	const int32 Group = Args.Num() > 0 ? FCString::Atoi(*Args[0]) : -1;
+	static const FName Buttons[] = { TEXT("NextRifle"), TEXT("NextCompact"), TEXT("NextSidearm") };
+	UFunction* Press = Menu && Group >= 0 && Group < 3 ? Menu->FindFunction(Buttons[Group]) : nullptr;
+	const APlayerController* PC = Game ? Game->GetFirstLocalPlayerController() : nullptr;
+	if (!Press || !PC || !PC->GetPawn())
+	{
+		UE_LOG(LogRixeTest, Warning, TEXT("rixe.test.model: GROUP 0, 1 or 2, with a living player"));
+		return;
+	}
+	for (int32 i = Args.Num() > 1 ? FMath::Clamp(FCString::Atoi(*Args[1]), 1, 10) : 1; i > 0; --i)
+	{
+		Menu->ProcessEvent(Press, nullptr);
+	}
+	TArray<AActor*> Items;
+	PC->GetPawn()->GetAttachedActors(Items);
+	TArray<FString> Names;
+	for (const AActor* Item : Items)
+	{
+		for (const UStaticMeshComponent* Part : TInlineComponentArray<const UStaticMeshComponent*>(Item))
+		{
+			if (Part->GetStaticMesh() && Part->IsVisible() && !Part->bHiddenInGame)
+			{
+				Names.Add(Part->GetStaticMesh()->GetName());
+			}
+		}
+	}
+	UE_LOG(LogRixeTest, Log, TEXT("rixe.test.model: %s"), *FString::Join(Names, TEXT(", ")));
+}
+
+static FAutoConsoleCommandWithWorldAndArgs ModelCmd(TEXT("rixe.test.model"),
+	TEXT("rixe.test.model GROUP [N]: presses the button of the menu that changes the look of the rifle, SMG or pistol. Test only."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Model));
 
 static FAutoConsoleCommandWithWorldAndArgs MotionCmd(TEXT("rixe.test.motion"),
 	TEXT("rixe.test.motion [0|1] [SECONDS]: normal (0) or reduced (1) movement of the weapon, then logs how far it moved. Test only."),
