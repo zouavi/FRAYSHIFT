@@ -2,7 +2,7 @@
 
 For players who host friends (listen server). For a community server that runs without a player, see [DEDICATED_SERVER.md](DEDICATED_SERVER.md). There is no central server, account or matchmaking: the host's PC is the server.
 
-Status: the steps below match the current source. Play between two real machines, over a LAN or the Internet, has **not** been tested yet ([TWO_PC_TEST.md](TWO_PC_TEST.md)).
+Status: the steps below match the current source. The owner reported a direct-IP join, and a reconnection after a match restart, between two PCs on the same LAN (Arena, test.9). A private code between two PCs, a full match and play over the Internet have **not** been verified ([TWO_PC_TEST.md](TWO_PC_TEST.md)).
 
 ## 1. Before you start
 
@@ -14,8 +14,8 @@ Status: the steps below match the current source. Play between two real machines
 
 1. In the game menu (M), choose "Héberger une partie".
 2. Allow the Windows firewall prompt for **private networks**. If no prompt appears and friends cannot connect, check that inbound **UDP 7777** is allowed for the game.
-3. Open "Partie privée" and choose "Créer et copier le code". The code is valid for 60 minutes. Send it to your friends by any means you like.
-4. "Révoquer" cancels the code, so it cannot be used to join again.
+3. Wait until the hosted map has loaded: a code cannot be created before. Then open "Partie privée" and choose "Créer et copier le code". The code is valid for 60 minutes. Send it privately to the friends you want to invite.
+4. "Révoquer" stops new players from using the code. It does not remove connected players (see section 6), and a player who was already in the match can still come back while there is room.
 
 From the first code you create until you stop hosting, the game is private: joining needs a code, your address alone is refused. This stays true once the code has expired or been revoked; create a new one to invite someone else.
 
@@ -23,22 +23,22 @@ Your friends paste the code in "Partie privée" and choose "Rejoindre". If you n
 
 ## 3. Same network or Internet
 
-**Same home network:** leave the address field empty; the code uses your local address.
+**Same home network:** leave the address field empty; the code uses your local address. If that address is wrong (several network adapters, VPN or virtual machine), type the local IPv4 address of your Ethernet or Wi-Fi adapter (`ipconfig` shows it) before creating the code.
 
 **Over the Internet:**
 
-1. In your router, forward **UDP 7777** to your PC's local address (`ipconfig` shows it).
+1. With the permission of the router's owner, forward **UDP 7777** to your PC's local address (`ipconfig` shows it).
 2. Type your **public** address in the address field before creating the code.
 3. Remove the forwarding rule when you stop hosting.
 
-If your router's Internet address differs from the address websites see, your provider uses carrier-grade NAT: incoming connections will not arrive. Let another player host, or use a virtual network that all players install (ZeroTier, Radmin VPN). Never open ports other than the game port, and never put your PC in the router's DMZ.
+If your router's Internet address differs from the address websites see, there is another router or your provider's carrier-grade NAT in front of it: a rule on your router alone is not enough. Let another player host, or use a virtual network that all players install (ZeroTier, Radmin VPN). Never open ports other than the game port, and never put your PC in the router's DMZ.
 
 ## 4. What others can see
 
 - You see the address of everyone who joins you, and your code contains yours.
 - People who join see your address, as do the network operators in between.
 - The game is client-server: it does not send one guest's address to another. This has not been checked with a network capture.
-- Game logs can contain addresses and the code's secret: remove them before sharing a log.
+- Game logs can contain addresses and the code's secret: share only short excerpts with these removed, never the whole log.
 
 Share codes only with people you trust.
 

@@ -85,21 +85,41 @@ bool RixeSaveFile::Copy(const FString& Dest, const FString& Src)
 	return IFileManager::Get().FileExists(*Src) && FFileHelper::LoadFileToArray(Bytes, *Src) && Write(Dest, Bytes);
 }
 
+namespace
+{
+	/** First free name of the form <name>.<reason>-<time><extension> next to Path. */
+	FString FreeKeptPath(const FString& Path, const TCHAR* Reason)
+	{
+		const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
+		const FString Base = FPaths::Combine(FPaths::GetPath(Path), FPaths::GetBaseFilename(Path));
+		const FString Ext = FPaths::GetExtension(Path, true);
+		FString Kept = FString::Printf(TEXT("%s.%s-%s%s"), *Base, Reason, *Stamp, *Ext);
+		for (int32 N = 2; IFileManager::Get().FileExists(*Kept); ++N)
+		{
+			Kept = FString::Printf(TEXT("%s.%s-%s-%d%s"), *Base, Reason, *Stamp, N, *Ext);
+		}
+		return Kept;
+	}
+}
+
 FString RixeSaveFile::KeepCopy(const FString& Path, const TCHAR* Reason)
 {
 	if (!IFileManager::Get().FileExists(*Path))
 	{
 		return FString();
 	}
-	const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
-	const FString Base = FPaths::Combine(FPaths::GetPath(Path), FPaths::GetBaseFilename(Path));
-	const FString Ext = FPaths::GetExtension(Path, true);
-	FString Kept = FString::Printf(TEXT("%s.%s-%s%s"), *Base, Reason, *Stamp, *Ext);
-	for (int32 N = 2; IFileManager::Get().FileExists(*Kept); ++N)
-	{
-		Kept = FString::Printf(TEXT("%s.%s-%s-%d%s"), *Base, Reason, *Stamp, N, *Ext);
-	}
+	const FString Kept = FreeKeptPath(Path, Reason);
 	return Copy(Kept, Path) ? Kept : FString();
+}
+
+FString RixeSaveFile::MoveAside(const FString& Path, const TCHAR* Reason)
+{
+	if (!IFileManager::Get().FileExists(*Path))
+	{
+		return FString();
+	}
+	const FString Kept = FreeKeptPath(Path, Reason);
+	return ReplaceAtomic(Kept, Path) ? Kept : FString();
 }
 
 bool RixeSaveFile::ReadSaveClassName(const TArray<uint8>& Bytes, FString& OutClass)

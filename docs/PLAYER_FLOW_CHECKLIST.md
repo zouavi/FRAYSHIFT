@@ -8,7 +8,7 @@ On a Windows PC, extract the ZIP into a clean folder. Use a separate test profil
 
 - [ ] **Menu → Play.** The main action is visible without going through the settings. The map and lobby state match the match. If the connection fails, a message explains it and lets the player go back or retry.
 - [ ] **Loading → match.** The requested map opens. The loading screen disappears when the game starts and the player gets mouse and controls back. With a custom image, check that it appears and does not block entry.
-- [ ] **Match → menu → new match.** After leaving and starting again, the cursor, controls and lobby information match the new state. Repeat after a match restart.
+- [ ] **Match → menu → new match.** Really leave the session: opening the menu with M during the match is not a pass. Start a new match without restarting the game; the cursor, controls and lobby information match the new state. Repeat after a match restart.
 
 ## P1: a readable, predictable Arsenal
 
