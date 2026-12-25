@@ -243,11 +243,17 @@ def spawn(actors, cls, location, rotation=None):
     return actor
 
 
+# Flat on the ground or far behind the walls: their shadow is never seen, and on such large pieces it overflows the
+# virtual shadow map queue.
+NO_SHADOW = {"Floor", "Track", "Drain", "Town"}
+
+
 def add_skin(actors, p):
     actor = spawn(actors, unreal.StaticMeshActor, unreal.Vector(p["x"], p["y"], p["z"]), unreal.Rotator(0, 0, p["yaw"]))
     comp = actor.static_mesh_component
     comp.set_static_mesh(load(HALL + "SM_Hall_" + p["label"]))
     comp.set_editor_property("can_ever_affect_navigation", False)
+    comp.set_editor_property("cast_shadow", p["label"] not in NO_SHADOW)
     actor.set_editor_property("tags", ["DepotVisual"])
     comp.set_collision_profile_name("NoCollision")
     comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
@@ -359,9 +365,8 @@ def build():
     sky.light_component.set_editor_property("light_color", unreal.Color(r=201, g=226, b=255, a=255))
     fog_comp = fog.get_editor_property("component")
     fog_comp.set_editor_property("fog_density", 0.012)
-    fog_comp.set_editor_property("enable_volumetric_fog", True)
-    fog_comp.set_editor_property("volumetric_fog_extinction_scale", 1.5)
-    fog_comp.set_editor_property("volumetric_fog_distance", 6000.0)
+    # Measured on a GTX 1070, High: volumetric fog alone cost 1.85 ms here for a barely visible haze.
+    fog_comp.set_editor_property("enable_volumetric_fog", False)
     visuals = [a for a in find(unreal.StaticMeshActor) if a.actor_has_tag("DepotVisual")]
     expected = len(SHARED_SKIN) + 2 * len(TEAM_SKIN) + 1
     solid = [a.get_actor_label() for a in visuals
