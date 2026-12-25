@@ -4989,7 +4989,7 @@ card. Depot (entrances, eye-level materials, players between sun and shadow) is 
 Code `7001a33`, package `dev-7001a335-aim`, UE 5.8.4, one PC (GTX 1070, i5-4670K, 1920x1080). Pull request open for the owner: it changes the provenance manifest.
 
 - **Origin:** models, textures and tools taken over from the local rail work of 16 and 17 December (that worktree was only read). 64 new assets (56 MB) made by the scripts `rixe_hall_models.py`, `rixe_hall_textures.py`
-  (calculated noise, no imported image) and `rixe_hall_import.py`. No outside asset. The manifest lists the 64 assets and the level as awaiting verification by the owner.
+  (calculated noise, no imported image) and `rixe_hall_import.py`. No outside asset. The owner confirmed on 25 December 2026 that the hall is an original RIXE work: the 65 manifest entries are classified as such, CC BY-NC 4.0.
 - **Gameplay unchanged:** the 230 parts, 12 starts and the navigation volume are the same (hash in `test_depot_hall.py`); 138 visual pieces added, none solid. The old runtime dressing is no longer drawn on Depot.
 - **Interior entrances, eye-level materials, players:** 10 lamps, brighter shade and lower exposure; brick, stone, wood, metal and concrete vary at eye level; entrances can be read from the yard, and the mannequins stay visible in sun and in shade.
 - **Pictures:** 7 fixed cameras before and after, Balanced and High, in the editor; Balanced and High from a start point in the package.
