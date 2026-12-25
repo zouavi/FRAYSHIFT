@@ -7,17 +7,44 @@
 
 class ARixeDoor;
 
+/** How far into each of its movements the weapon on the screen is. */
+struct FRixeViewState
+{
+	/** 0 to 1: taking the weapon out, reloading, carrying it low in a sprint, bending after a fall. */
+	float Draw = 0.f;
+	float Tilt = 0.f;
+	float Carry = 0.f;
+	float Land = 0.f;
+	/** -1 to 1: the walk, and the breath of a player who stands still. */
+	float Sway = 0.f;
+	float Rise = 0.f;
+	float Breath = 0.f;
+
+	bool IsRest() const
+	{
+		return FMath::Max3(FMath::Abs(Draw) + FMath::Abs(Tilt), FMath::Abs(Carry) + FMath::Abs(Land),
+			FMath::Abs(Sway) + FMath::Abs(Rise) + FMath::Abs(Breath)) <= KINDA_SMALL_NUMBER;
+	}
+};
+
 /** How far the player's own arms and weapon move on the screen. Only what is drawn: the view, the aim and the shots don't move. */
 struct FPS_API FRixeViewMotion
 {
 	FVector Offset = FVector::ZeroVector;
 	FRotator Rotation = FRotator::ZeroRotator;
 
-	/** Share of the draw and reload movements that is left when the player asks for less movement (spec 75.3). */
+	/** Share of the draw, reload and sprint movements that is left when the player asks for less movement (spec 75.3). */
 	static constexpr float ReducedShare = 0.3f;
 
-	/** Draw and Tilt: 0 to 1, how far into the draw and reload poses. Sway and Rise: -1 to 1, the walk. */
-	static FRixeViewMotion At(float Draw, float Tilt, float Sway, float Rise, bool bReduced);
+	/** Seconds to lower the weapon in a sprint, and to have it back: less than the shortest sprint-out delay (150 ms). */
+	static constexpr float CarryIn = 0.22f;
+	static constexpr float CarryOut = 0.12f;
+	static constexpr float LandTime = 0.34f;
+
+	static FRixeViewMotion At(FRixeViewState State, bool bReduced);
+
+	/** Bend after a fall that ended Seconds ago, 0 to 1: down quickly, back slowly. */
+	static float LandAt(float Seconds);
 };
 
 /** Parent class of BP_FirstPersonCharacter; swaps the movement component class and owns interactions. */
@@ -94,6 +121,12 @@ private:
 	float ReloadBlend = 0.f;
 	float StridePhase = 0.f;
 	float StrideWeight = 0.f;
+	float CarryBlend = 0.f;
+	float BreathPhase = 0.f;
+	/** Speed of the fall while in the air; then how hard it ended, 0 to 1, and how long ago. */
+	float FallSpeed = 0.f;
+	float LandKick = 0.f;
+	float LandAge = 0.f;
 
 	void AnimateView(float DeltaSeconds);
 

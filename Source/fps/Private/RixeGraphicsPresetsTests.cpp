@@ -222,15 +222,35 @@ bool FRixeReducedMotionSavedTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeViewMotionTest, "RIXE.Movement.ViewMotion", GfxTestFlags)
 bool FRixeViewMotionTest::RunTest(const FString&)
 {
-	const FRixeViewMotion Walk = FRixeViewMotion::At(0.f, 0.f, 1.f, 1.f, false);
+	FRixeViewState Walking;
+	Walking.Sway = Walking.Rise = 1.f;
+	const FRixeViewMotion Walk = FRixeViewMotion::At(Walking, false);
 	TestTrue(TEXT("walking moves the weapon"), Walk.Offset.Equals(FVector(0.f, 0.65f, 0.4f), 0.001f)
 		&& Walk.Rotation.Equals(FRotator(0.f, 0.55f, 0.f), 0.001f));
-	const FRixeViewMotion Still = FRixeViewMotion::At(0.f, 0.f, 1.f, 1.f, true);
+	Walking.Breath = Walking.Land = 1.f;
+	const FRixeViewMotion Still = FRixeViewMotion::At(Walking, true);
 	TestTrue(TEXT("not when reduced"), Still.Offset.IsNearlyZero() && Still.Rotation.IsNearlyZero());
-	const FRixeViewMotion Reload = FRixeViewMotion::At(0.f, 1.f, 0.f, 0.f, false);
-	const FRixeViewMotion Less = FRixeViewMotion::At(0.f, 1.f, 0.f, 0.f, true);
+	FRixeViewState Reloading;
+	Reloading.Tilt = 1.f;
+	const FRixeViewMotion Reload = FRixeViewMotion::At(Reloading, false);
+	const FRixeViewMotion Less = FRixeViewMotion::At(Reloading, true);
 	TestTrue(TEXT("a reload still shows, smaller"), Less.Offset.Equals(Reload.Offset * FRixeViewMotion::ReducedShare, 0.001f)
 		&& Less.Rotation.Equals(Reload.Rotation * FRixeViewMotion::ReducedShare, 0.001f) && !Less.Rotation.IsNearlyZero());
+
+	FRixeViewState Sprinting;
+	Sprinting.Carry = 1.f;
+	const FRixeViewMotion Carry = FRixeViewMotion::At(Sprinting, false);
+	const FRixeViewMotion CarryLess = FRixeViewMotion::At(Sprinting, true);
+	TestTrue(TEXT("a sprint lowers the weapon"), Carry.Offset.Z < -1.f);
+	TestTrue(TEXT("less when reduced"), CarryLess.Offset.Equals(Carry.Offset * FRixeViewMotion::ReducedShare, 0.001f)
+		&& CarryLess.Rotation.Equals(Carry.Rotation * FRixeViewMotion::ReducedShare, 0.001f));
+	TestTrue(TEXT("back before the shortest sprint-out delay"), FRixeViewMotion::CarryOut < 0.15f);
+
+	TestTrue(TEXT("nothing to draw at rest"), FRixeViewState().IsRest() && !Walking.IsRest() && !Sprinting.IsRest());
+	TestTrue(TEXT("no bend before and after a landing"), FRixeViewMotion::LandAt(0.f) == 0.f
+		&& FRixeViewMotion::LandAt(FRixeViewMotion::LandTime) == 0.f && FRixeViewMotion::LandAt(10.f) == 0.f);
+	TestTrue(TEXT("lowest in the first half"), FRixeViewMotion::LandAt(FRixeViewMotion::LandTime * 0.25f) > 0.99f
+		&& FRixeViewMotion::LandAt(FRixeViewMotion::LandTime * 0.75f) < 0.5f);
 	return true;
 }
 
