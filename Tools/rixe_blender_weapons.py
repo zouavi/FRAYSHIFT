@@ -192,6 +192,13 @@ class Gun:
         for s in (1, -1):
             self.box((s * 1.05, front_y, line_z - 0.5), (0.35, 1.2, 2.4), D, 0.08, 'Sights')
 
+    def rear_notch(self, y, z0, z1, w, ly):
+        """Open rear sight: a low bar and two ears, so that the front post is seen between them."""
+        bar = (z1 - z0) * 0.4
+        self.box((0, y, z0 + bar / 2), (w, ly, bar), D, 0.08, 'Sights')
+        for s in (1, -1):
+            self.box((s * (w / 2 - 0.26), y, (z0 + z1) / 2), (0.52, ly, z1 - z0), D, 0.06, 'Sights')
+
     def accent_strip(self, y, z, ly, lz, x):
         for s in (1, -1):
             self.box((s * x, y, z), (0.22, ly, lz), A, 0.06, 'Accent')
@@ -363,9 +370,10 @@ def kora(g):
     g.trigger_group(1.4)
     g.grip_mag(-3.6, 1.2, 3.4, D)
     g.box((0, -3.0, -11.1), (3.5, 2.0, 0.4), A, 0.05, 'Mag')
-    g.box((0, 15.6, 12.6), (1.6, 1.2, 0.9), D, 0.15, 'Sights')
-    g.box((0, 15.6, 13.15), (0.35, 0.4, 0.3), A, 0.05, 'Sights')
-    g.box((0, -3.2, 12.6), (2.2, 1.0, 1.0), D, 0.12, 'Sights')
+    g.box((0, 15.6, 12.3), (1.6, 1.2, 0.5), D, 0.12, 'Sights')
+    g.box((0, 15.6, 12.7), (0.4, 0.8, 0.6), D, 0.05, 'Sights')
+    g.box((0, 15.6, 12.95), (0.42, 0.35, 0.3), A, 0.05, 'Sights')
+    g.rear_notch(-3.2, 12.1, 13.1, 2.2, 1.0)
     g.socket('Muzzle', (0, 17.6, 9.7))
     series_inlay(g, 1.6, 9.7, 4.4, 0.65)
     return dict(sight=(0, -3.2, 13.0), eye=18, fov=0.9, cls='Pistol')
@@ -607,9 +615,9 @@ def mouche(g):
     g.box((0, -22.6, 8.4), (3.4, 1.0, 8.6), D, 0.35, 'Stock')
     g.box((0, -22.0, 8.4), (0.4, 0.4, 8.0), A, 0.05, 'Stock')
     g.rail(-2, 14, 14.6)
-    g.box((0, -2, 15.8), (2.0, 1.4, 1.8), D, 0.2, 'Sights')
-    g.box((0, 13.6, 15.6), (0.3, 0.5, 1.5), D, 0.04, 'Sights')
-    g.box((0, 13.6, 16.4), (0.32, 0.3, 0.3), A, 0.04, 'Sights')
+    g.rear_notch(-2, 14.9, 16.8, 2.2, 1.4)
+    g.box((0, 13.6, 15.7), (0.3, 0.5, 1.7), D, 0.04, 'Sights')
+    g.box((0, 13.6, 16.6), (0.32, 0.3, 0.3), A, 0.04, 'Sights')
     g.accent_strip(4, 6.0, 14, 0.35, 2.32)
     g.socket('Muzzle', (0, 28.3, 9.4))
     g.socket('Sight', (0, 6, 14.6))
@@ -637,9 +645,9 @@ def vapeur(g):
     g.boolean(st, cc)
     g.cyl((0, -5.6, 8.6), 0.7, 2.0, D, 0.05, 'Stock', 16, 'x')
     g.rail(-2, 22, 13.6)
-    g.box((0, -1.0, 14.6), (2.2, 1.4, 1.8), D, 0.2, 'Sights')
-    g.box((0, 21.0, 14.4), (0.3, 0.5, 1.5), D, 0.04, 'Sights')
-    g.box((0, 21.0, 15.2), (0.32, 0.3, 0.3), A, 0.04, 'Sights')
+    g.rear_notch(-1.0, 13.7, 15.6, 2.2, 1.4)
+    g.box((0, 21.0, 14.5), (0.3, 0.5, 1.7), D, 0.04, 'Sights')
+    g.box((0, 21.0, 15.4), (0.32, 0.3, 0.3), A, 0.04, 'Sights')
     g.socket('Muzzle', (0, 33.3, 10.2))
     g.socket('Sight', (0, 8, 13.6))
     g.socket('Under', (0, 21, 4.0))

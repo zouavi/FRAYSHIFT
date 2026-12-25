@@ -10,7 +10,7 @@ see "Status" below.
 
 The Arsenal header cycles local session models for three existing gameplay profiles. AR offers DUET, KESTREL, ORMEAU, CARREAU and FLAMBERGE. SMG offers MOUCHE and VAPEUR. Pistol offers VEX3, KORA and BASTION. Each selector includes STANDARD to restore the previous mesh. The visual choice does not replicate to peers or change the loadout, ammo, fire intervals, damage or hit detection. These are cosmetic options, not independent weapons with reference-specific gameplay.
 
-BodyMat and AccentMat are resolved by slot name because the FBX and stock meshes order their slots differently. Since 16 Dec 2026 every weapon uses `M_RixeWeapon`, with a grain texture baked by `Tools/art/bake_weapon_grain.py`. Since 25 Dec 2026 the coloured strips of the weapon bodies are framed enamel inlays, the standard skin has a field finish, and each of the six other finishes has its own wear and grain (work started in PR 319). Dedicated animation sets, a full attachment fit check and DUET-specific gameplay remain outstanding.
+BodyMat and AccentMat are resolved by slot name because the FBX and stock meshes order their slots differently. Since 16 Dec 2026 every weapon uses `M_RixeWeapon`, with a grain texture baked by `Tools/art/bake_weapon_grain.py`. Since 25 Dec 2026 the coloured strips of the weapon bodies are framed enamel inlays, the standard skin has a field finish, and each of the six other finishes has its own wear and grain (work started in PR 319). The rear sights of KORA, MOUCHE and VAPEUR, solid blocks until then, are open notches. Dedicated animation sets, a full attachment fit check and DUET-specific gameplay remain outstanding.
 
 ## Rule applied (spec 71.1)
 
@@ -24,15 +24,15 @@ reproduced. The reference names do not appear in any asset name or in the game.
 | RIXE name | Class | Gameplay reference (71.3) | Original design | Tris | Separate parts in the .blend |
 |---|---|---|---|---|---|
 | VEX-3 | Pistol (burst) | B23R (BO2) | long frame, slide with four side cuts, under-rail | 24,038 | Slide, Frame, Grip, Mag, Trigger, Selector |
-| KORA | Pistol (burst) | RK5 (BO3) | compact, bevelled metal slide, top compensator window | 20,328 | Slide, Frame, Grip, Mag, Trigger |
+| KORA | Pistol (burst) | RK5 (BO3) | compact, bevelled metal slide, top compensator window | 20,892 | Slide, Frame, Grip, Mag, Trigger |
 | BASTION | Heavy pistol | D50 (XDefiant) | massive slide with top rib, six side cuts, exposed hammer | 25,888 | Slide, Frame, Grip, Mag, Hammer, Trigger |
 | DUET | Assault rifle (2-round burst) | AN-94 (BO2) | compact body, vented handguard, skeleton stock, curved magazine | 39,198 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
 | KESTREL | Assault rifle | KN-44 (BO3) | flat top, octagonal ringed handguard, solid stock with lightening cuts | 41,040 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
 | ORMEAU | Modular assault rifle | ACR 6.8 (XDefiant) | tall receiver, box handguard with side rails, stock on a tube, full-length top rail, no iron sights (optic expected) | 40,176 | Receiver, Handguard, Rail, Barrel, Muzzle, Stock, Mag, Bolt |
 | CARREAU | Carbine | R-301 Carbine (Apex) | angular body with side window, straight magazine, cut-out stock with accent butt plate | 37,568 | Receiver, Handguard, Barrel, Muzzle, Stock, Mag, Bolt |
 | FLAMBERGE | Heavy assault rifle | VK-47 Flatline (Apex) | thick body, two-row vented shroud, wide strongly curved magazine, large brake | 37,090 | Receiver, Shroud, Barrel, Muzzle, Stock, Mag, Bolt, ChargingHandle |
-| MOUCHE | Compact SMG | MSMC (BO2) | magazine in the grip, wire folding stock, slotted barrel sleeve | 20,884 | Receiver, Shroud, Grip, Mag, Stock, Bolt |
-| VAPEUR | SMG | VMP (BO3) | tubular body with top slots, front-mounted magazine, integrated fore-grip, folding stock | 32,788 | Receiver, Barrel, Muzzle, Mag, ForeGrip, Stock, Bolt |
+| MOUCHE | Compact SMG | MSMC (BO2) | magazine in the grip, wire folding stock, slotted barrel sleeve | 21,260 | Receiver, Shroud, Grip, Mag, Stock, Bolt |
+| VAPEUR | SMG | VMP (BO3) | tubular body with top slots, front-mounted magazine, integrated fore-grip, folding stock | 33,164 | Receiver, Barrel, Muzzle, Mag, ForeGrip, Stock, Bolt |
 
 Triangle counts are the Unreal LOD0 (Ultra) counts after the import of 25 Dec 2026; the other levels are below.
 
@@ -58,10 +58,10 @@ after import in Unreal:
 | `SM_Wpn_DUET` | 39,198 | 21,418 | 9,186 | 3,942 | 1,902 |
 | `SM_Wpn_FLAMBERGE` | 37,090 | 20,124 | 8,526 | 3,946 | 1,900 |
 | `SM_Wpn_KESTREL` | 41,040 | 21,314 | 8,676 | 3,848 | 1,862 |
-| `SM_Wpn_KORA` | 20,328 | 10,584 | 4,196 | 1,384 | 710 |
+| `SM_Wpn_KORA` | 20,892 | 10,908 | 4,328 | 1,388 | 714 |
 | `SM_Wpn_LMG` | 59,080 | 31,952 | 14,310 | 6,794 | 3,254 |
 | `SM_Wpn_LMG_Irons` | 3,544 | 2,076 | 960 | 480 | 332 |
-| `SM_Wpn_MOUCHE` | 20,884 | 10,992 | 4,232 | 1,840 | 1,056 |
+| `SM_Wpn_MOUCHE` | 21,260 | 11,208 | 4,320 | 1,832 | 1,048 |
 | `SM_Wpn_ORMEAU` | 40,176 | 21,656 | 9,028 | 3,772 | 2,340 |
 | `SM_Wpn_Pistol` | 26,332 | 14,378 | 6,152 | 2,980 | 1,414 |
 | `SM_Wpn_Revolver` | 31,176 | 17,210 | 7,756 | 3,144 | 1,538 |
@@ -69,7 +69,7 @@ after import in Unreal:
 | `SM_Wpn_SMG_Irons` | 3,080 | 1,792 | 824 | 344 | 318 |
 | `SM_Wpn_Shotgun` | 37,686 | 21,308 | 9,980 | 3,980 | 1,894 |
 | `SM_Wpn_Sniper` | 52,020 | 28,706 | 13,370 | 6,086 | 2,914 |
-| `SM_Wpn_VAPEUR` | 32,788 | 17,650 | 7,476 | 3,044 | 1,690 |
+| `SM_Wpn_VAPEUR` | 33,164 | 17,866 | 7,564 | 3,036 | 1,682 |
 | `SM_Wpn_VEX3` | 24,038 | 12,742 | 5,102 | 1,762 | 858 |
 
 ## Pipeline (spec 71.2)
@@ -119,7 +119,8 @@ Done and checked on 11 Dec 2026:
   speed) and forbids inventing them. They are not documented yet, so no weapon Blueprint, loadout entry or
   balance value was created: the meshes are not playable.
 - PBR textures (Krita / Material Maker), rigging and animations (reload, inspect).
-- First-person view and close inspection in game, clipping, performance; not tested in a build.
+- Performance. The first-person view was checked in pictures of a packaged build on 25 Dec 2026 (hip and sight, on Arena
+  and Depot); there is no close inspection view in the game, and clipping was only looked at in those pictures.
 - Spec 71.4 asks for one reference prototype before a series; the owner asked for up to ten on 11 Dec 2026.
 
 Next verifiable action: the owner picks the prototype to finish first; document its reference stats; then
