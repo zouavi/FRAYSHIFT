@@ -4982,3 +4982,33 @@ package `dev-e1928f3e-aim`, UE 5.8.4, one PC (GTX 1070, i5-4670K, 1920x1080). De
 
 **Limits:** pictures looked at by the assistant, not by players. The player mannequins stay white. The passive test uses empty worlds: the trims, boards and stands of the real maps were only seen in pictures. Only one PC and one graphics
 card. Depot (entrances, eye-level materials, players between sun and shadow) is a separate change: issue 293 stays open.
+
+## 246. Phase 5 — Depot railway hall at player eye level (issue 293, 25 December 2026)
+
+**Result: Depot is a railway hall (brick, stone, steel, glass roof, locomotive) placed over the existing level without any change to its gameplay parts. Balanced stays inside every agreed limit; High costs about 2.4 ms of GPU time more.**
+Code `7001a33`, package `dev-7001a335-aim`, UE 5.8.4, one PC (GTX 1070, i5-4670K, 1920x1080). Pull request open for the owner: it changes the provenance manifest.
+
+- **Origin:** models, textures and tools taken over from the local rail work of 16 and 17 December (that worktree was only read). 64 new assets (56 MB) made by the scripts `rixe_hall_models.py`, `rixe_hall_textures.py`
+  (calculated noise, no imported image) and `rixe_hall_import.py`. No outside asset. The manifest lists the 64 assets and the level as awaiting verification by the owner.
+- **Gameplay unchanged:** the 230 parts, 12 starts and the navigation volume are the same (hash in `test_depot_hall.py`); 138 visual pieces added, none solid. The old runtime dressing is no longer drawn on Depot.
+- **Interior entrances, eye-level materials, players:** 10 lamps, brighter shade and lower exposure; brick, stone, wood, metal and concrete vary at eye level; entrances can be read from the yard, and the mannequins stay visible in sun and in shade.
+- **Pictures:** 7 fixed cameras before and after, Balanced and High, in the editor; Balanced and High from a start point in the package.
+- **Frame times, Depot 10 v 10, 90 s, package with the hall against the package before it (order new, old, old, new for Balanced):**
+
+| Preset | Depot | FPS | 1% low | Frame p95 | Game thread avg / p95 | GPU avg | Frames over 50 ms |
+|---|---|---|---|---|---|---|---|
+| Balanced | hall | 87.6 / 88.1 | 54.6 / 54.2 | 14.5 / 14.5 ms | 11.2 / 14.8, 11.1 / 14.7 ms | 6.5 / 6.5 ms | 0 / 0 |
+| Balanced | before | 84.8 / 90.3 | 42.7 / 53.6 | 14.5 / 13.8 ms | 11.7 / 14.7, 11.0 / 14.0 ms | 5.7 / 5.8 ms | 4 / 0 |
+| High | hall | 54.6 | 45.8 | 19.6 ms | 10.6 / 13.2 ms | 17.6 ms | 0 |
+| High | before | 62.8 | 49.4 | 17.4 ms | 10.6 / 12.9 ms | 15.2 ms | 1 |
+
+- **Limits agreed in the work of issue 251 (Balanced 10 v 10):** all held (game thread 12 / 15 ms, frame p95 16.7 ms, 1% low 45, GPU 14 ms, one frame over 50 ms per minute). No limit was agreed for High.
+- **Correction after the first measure:** volumetric fog cost 1.85 ms in High (GPU time per pass) for little to see: switched off on this map. Floors, tracks, drains and the distant town no longer cast a shadow: no measurable gain, but the
+  warning "[VSM] Marking Job Queue overflow" is gone from the four packaged logs (it was in each one before).
+- `verify.ps1` on `7001a33`: fpsEditor and fps built, 126/126 `RIXE.*` tests, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load. Portable tests: 268, the generator smoke tests run in the CI only (no numpy here).
+- **Packaged tests, same package:** `score`, `gungame`, `respawn`, `latejoin` passed. `views` is **unstable, not passed**: on this package 3 runs of 6 failed on Arena and 1 of 3 on Depot; on the package before the hall 1 of 3 failed on Arena and 1 was inconclusive. The failures differ each time
+  (a character seen up to 2 s too long, a player off the path of the host, a gap of 2 s) and several come with a stall of the connection of 0.5 to 1 s. This branch changes neither Arena nor network code, and the test failed before it, but
+  so few runs cannot prove that the rates are equal. The cause was not found.
+
+**Limits:** pictures looked at by the assistant, not by players. One PC and one graphics card. One measured run per version in High. Cover, starts and sightlines are proven by the unchanged solid parts, not by a played comparison: the visual
+pieces have no collision, and nobody searched every angle for one that hides a player. Issue 293 stays open until the owner has looked at the maps.
