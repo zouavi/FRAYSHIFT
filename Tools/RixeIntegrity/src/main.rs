@@ -20,13 +20,16 @@ USAGE
       Player data folders (default: Saved) are ignored; add more with --local-dir.
   rixe-integrity repair DIR MANIFEST --source SRC [--apply] [--manifest-sha256 HEX]
                         [--local-dir NAME]... [--backup-dir PATH] [--json]
+      --apply needs --manifest-sha256: the hash must come from a source you trust, not from
+      the same place as the files.
       Replace only the missing, wrong-size or corrupted files listed in MANIFEST, copying
       them from SRC: a separate folder on this machine that holds a known-good copy of the
       same version (for example an extracted official release). There is no network access.
       Without --apply it only shows what would be done and writes nothing.
       Each copy is checked against the manifest before and after it is written, then
       swapped in with one rename. The damaged file is kept under the backup folder
-      (default DIR/Saved/RepairBackups) and is never deleted by this tool.
+      (default DIR/Saved/RepairBackups) and is never deleted by this tool. A rollback manifest
+      is written beside it, and the command that puts the old files back is printed.
       Unknown files, player data folders and symbolic links are never touched.
       To update to a newer version, give the new version's manifest and folder: changed and
       new files are replaced or added, unchanged files are not rewritten, and files the new
@@ -34,6 +37,15 @@ USAGE
 
 EXIT CODES  manifest, verify: 0 clean  1 anomalies found  2 usage or input error
             repair: 0 no damaged file left  1 damaged files remain or would be repaired  2 error";
+
+/// The value after an option. A missing one is an error: a pin that was typed but not
+/// given must never be ignored.
+fn value(it: &mut std::slice::Iter<String>, option: &str) -> Result<String, String> {
+    match it.next() {
+        Some(v) if !v.is_empty() && !v.starts_with("--") => Ok(v.clone()),
+        _ => Err(format!("{option} needs a value")),
+    }
+}
 
 fn fail(msg: &str) -> ExitCode {
     eprintln!("error: {msg}");
@@ -116,8 +128,14 @@ fn cmd_manifest(args: &[String]) -> ExitCode {
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--version" => version = it.next().cloned(),
-            "-o" => out = it.next().map(PathBuf::from),
+            "--version" => match value(&mut it, a) {
+                Ok(v) => version = Some(v),
+                Err(e) => return fail(&e),
+            },
+            "-o" => match value(&mut it, a) {
+                Ok(v) => out = Some(PathBuf::from(v)),
+                Err(e) => return fail(&e),
+            },
             _ if dir.is_none() && !a.starts_with('-') => dir = Some(PathBuf::from(a)),
             _ => return fail(&format!("unexpected argument {a:?}\n{USAGE}")),
         }
@@ -190,20 +208,11 @@ fn parse_common(args: &[String], repair_flags: bool) -> Result<CommonArgs, Strin
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--manifest-sha256" => c.pin = it.next().cloned(),
-            "--local-dir" => match it.next() {
-                Some(n) => c.local.push(n.clone()),
-                None => return Err("--local-dir needs a name".to_string()),
-            },
+            "--manifest-sha256" => c.pin = Some(value(&mut it, a)?),
+            "--local-dir" => c.local.push(value(&mut it, a)?),
             "--json" => c.json = true,
-            "--source" if repair_flags => match it.next() {
-                Some(p) => c.source = Some(PathBuf::from(p)),
-                None => return Err("--source needs a folder".to_string()),
-            },
-            "--backup-dir" if repair_flags => match it.next() {
-                Some(p) => c.backup = Some(PathBuf::from(p)),
-                None => return Err("--backup-dir needs a folder".to_string()),
-            },
+            "--source" if repair_flags => c.source = Some(value(&mut it, a)?.into()),
+            "--backup-dir" if repair_flags => c.backup = Some(value(&mut it, a)?.into()),
             "--apply" if repair_flags => c.apply = true,
             _ if !a.starts_with('-') => c.positional.push(PathBuf::from(a)),
             _ => return Err(format!("unexpected argument {a:?}\n{USAGE}")),
@@ -248,7 +257,7 @@ fn megabytes(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / 1_000_000.0)
 }
 
-fn print_repair(version: &str, r: &RepairReport) {
+fn print_repair(root: &Path, version: &str, r: &RepairReport) {
     println!("Manifest version {version}");
     if r.applied {
         println!("Mode: repair applied.");
@@ -270,6 +279,16 @@ fn print_repair(version: &str, r: &RepairReport) {
             "Replaced files are kept in {} (this tool never deletes them).",
             dir.display()
         );
+    }
+    if let (Some(back), Some(dir)) = (&r.rollback, &r.backup_dir) {
+        println!(
+            "To put them back:\n  rixe-integrity repair \"{}\" \"{}\" --source \"{}\" --manifest-sha256 {} --apply",
+            root.display(),
+            back.manifest.display(),
+            dir.display(),
+            back.sha256
+        );
+        print_section("Added files, which that command leaves in place", &r.added);
     }
     let a = &r.after;
     println!(
@@ -301,6 +320,12 @@ fn cmd_repair(args: &[String]) -> ExitCode {
             "repair needs DIR, MANIFEST and --source SRC\n{USAGE}"
         ));
     };
+    if c.apply && c.pin.is_none() {
+        return fail(
+            "--apply needs --manifest-sha256 HEX: manifests are not signed, so the hash from a \
+             trusted source is what proves this one is the right one",
+        );
+    }
     let manifest = match load_manifest(manifest_path, c.pin.as_deref()) {
         Ok(m) => m,
         Err(e) => return fail(&e),
@@ -319,7 +344,7 @@ fn cmd_repair(args: &[String]) -> ExitCode {
             serde_json::to_string_pretty(&report.to_json()).expect("report serialises")
         );
     } else {
-        print_repair(&manifest.version, &report);
+        print_repair(dir, &manifest.version, &report);
     }
     if report.is_complete() {
         ExitCode::SUCCESS

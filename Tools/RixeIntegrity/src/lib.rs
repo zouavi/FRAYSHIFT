@@ -121,7 +121,27 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// A manifest path is relative, uses `/`, and has no empty, `.`, `..` or drive parts.
+/// Names that Windows opens as a device, whatever the folder or the extension.
+fn is_device_name(part: &str) -> bool {
+    let stem = part
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_lowercase();
+    let numbered = |p: &str| {
+        stem.strip_prefix(p).is_some_and(|n| {
+            matches!(n.chars().next(), Some('0'..='9' | '¹' | '²' | '³')) && n.chars().count() == 1
+        })
+    };
+    matches!(
+        stem.as_str(),
+        "con" | "prn" | "aux" | "nul" | "conin$" | "conout$"
+    ) || numbered("com")
+        || numbered("lpt")
+}
+
+/// A manifest path is relative, uses `/`, and has no empty, `.`, `..`, drive or device parts.
 pub fn is_safe_rel(path: &str) -> bool {
     !path.is_empty()
         && !path.contains('\\')
@@ -131,6 +151,7 @@ pub fn is_safe_rel(path: &str) -> bool {
                 && p != "."
                 && p != ".."
                 && !p.contains(':')
+                && !is_device_name(p)
                 && p == p.trim_end_matches([' ', '.'])
                 && !p.chars().any(|c| (c as u32) < 32 || "<>\"|?*".contains(c))
         })
@@ -452,7 +473,20 @@ mod tests {
     #[test]
     fn unsafe_manifests_are_rejected() {
         let good = "0".repeat(64);
-        for path in ["../x", "/abs", "a\\b", "C:/x", "a//b", "a/./b", "a/b.", ""] {
+        for path in [
+            "../x",
+            "/abs",
+            "a\\b",
+            "C:/x",
+            "a//b",
+            "a/./b",
+            "a/b.",
+            "",
+            "NUL",
+            "a/con.txt",
+            "x/COM1",
+            "lpt9.pak",
+        ] {
             let text = json!({"format": 1, "version": "1",
                 "files": [{"path": path, "size": 1, "sha256": good}]})
             .to_string();
@@ -468,6 +502,19 @@ mod tests {
         assert!(parse_manifest(&dup).is_err());
         assert!(parse_manifest("{\"format\": 2}").is_err());
         assert!(parse_manifest("nope").is_err());
+    }
+
+    #[test]
+    fn ordinary_names_close_to_device_names_are_allowed() {
+        for p in [
+            "console.exe",
+            "a/common.pak",
+            "com10.txt",
+            "null",
+            "x/auxiliary",
+        ] {
+            assert!(is_safe_rel(p), "refused {p:?}");
+        }
     }
 
     #[test]
