@@ -44,7 +44,7 @@ namespace
 	constexpr int32 MaxFriends = 200;
 	constexpr int32 MaxServers = 50;
 	constexpr int32 MaxSectionBytes = 64 * 1024;
-	// Largest legitimate code: nine sections of 64 KB in base64 plus friends and servers is under 1 MB of text.
+	// Largest legitimate code: ten sections of 64 KB in base64 plus friends and servers is under 1 MB of text.
 	constexpr int32 MaxCodeChars = 2 * 1024 * 1024;
 	// Largest legitimate backup file: that code, encrypted and encoded again.
 	constexpr int64 MaxBackupFileBytes = 4 * 1024 * 1024;
@@ -52,10 +52,13 @@ namespace
 	const TCHAR* const SettingsSaveClass = TEXT("/Game/Rixe/Blueprints/BP_RixeSaveSettings.BP_RixeSaveSettings_C");
 
 	// File sections of an export code, "@<key>:<bytes>=<base64>". Settings ones travel in encrypted codes only.
-	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages"), TEXT("sons"), TEXT("couleurs") };
+	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages"), TEXT("sons"), TEXT("couleurs"), TEXT("parties") };
 	// The keys the player has changed: a text made from the live settings (RixeKeyBindings::WriteChanges), not a file.
 	const TCHAR* const KeysSection = TEXT("touches");
 	bool IsSettingsSection(const FString& Key) { return Key == KeysSection || Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs"); }
+
+	// The match history tells when the player plays: like the settings, it never goes in a code that anybody can read.
+	bool IsEncryptedOnly(const FString& Key) { return IsSettingsSection(Key) || Key == TEXT("parties"); }
 
 	// A save game must be a well-formed save of the class the game loads for that file (the engine creates an object of the class
 	// the header names). graphics.json is one JSON object. Text files are cleaned by their own loaders.
@@ -84,6 +87,14 @@ namespace
 			FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
 			TSharedPtr<FJsonObject> Object;
 			return FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Object) && Object.IsValid();
+		}
+		if (Key == TEXT("parties"))
+		{
+			FString Text;
+			FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
+			FRixeMatchHistory Unused;
+			int32 Version = 0;
+			return FRixeMatchHistory::Parse(Text, Unused, Version);
 		}
 		return true;
 	}
@@ -343,6 +354,8 @@ void URixeLocalProfileSubsystem::Load()
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: career save state %d (1 = recovered from backup, 2 = damaged and started empty, 3 = newer version, read-only)"), (int32)CareerResult - 1);
 	}
+	Matches.Load(Dir, !bReadOnly);
+	++MatchesRevision;
 
 	LoadExtras();
 
@@ -809,6 +822,7 @@ FString URixeLocalProfileSubsystem::ExportFilePath(const FString& Key) const
 	if (Key == TEXT("viseur")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeCrosshair.sav")); }
 	if (Key == TEXT("sons")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeSounds.sav")); }
 	if (Key == TEXT("couleurs")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeColours.sav")); }
+	if (Key == TEXT("parties")) { return FRixeMatchHistory::FilePath(ProfileDir()); }
 	if (Key == TEXT("reglages")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeReglages.sav")); }
 	return FString();
 }
@@ -835,7 +849,7 @@ FString URixeLocalProfileSubsystem::BuildExport(bool bWithSettings) const
 	{
 		TArray<uint8> Bytes;
 		const FString Path = ExportFilePath(Key);
-		if ((bWithSettings || !IsSettingsSection(Key)) && IFileManager::Get().FileExists(*Path)
+		if ((bWithSettings || !IsEncryptedOnly(Key)) && IFileManager::Get().FileExists(*Path)
 			&& FFileHelper::LoadFileToArray(Bytes, *Path) && Bytes.Num() > 0 && Bytes.Num() <= MaxSectionBytes)
 		{
 			Out += FString::Printf(TEXT(";@%s:%d=%s"), Key, Bytes.Num(), *FBase64::Encode(Bytes));
@@ -932,7 +946,7 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 			{
 				++Skipped;
 			}
-			else if (IsSettingsSection(Key) && !bAllowSettings)
+			else if ((IsEncryptedOnly(Key) && !bAllowSettings) || (Key == TEXT("parties") && Matches.bReadOnly))
 			{
 				++Skipped;
 			}
@@ -1068,6 +1082,8 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 		}
 	}
 	LoadExtras();
+	Matches.Load(ProfileDir(), !bReadOnly);
+	++MatchesRevision;
 	ReloadImportedState();
 	FString CareerNote;
 	if (bHasCareer)
@@ -1153,6 +1169,8 @@ bool URixeLocalProfileSubsystem::ResetProfile()
 	const bool bDeleted = IFileManager::Get().DeleteDirectory(*ProfileDir(), false, true);
 	bReadOnly = false;	// the player asked for everything to go
 	Career = FRixeCareerSave();
+	Matches = FRixeMatchHistory();
+	++MatchesRevision;
 	BackupFolder.Empty();	// the setting is forgotten; backups already written in that folder are not touched
 	Friends.Reset();
 	Pseudonym.Empty();
@@ -1396,6 +1414,80 @@ void URixeLocalProfileSubsystem::AddToCountersInBackground(TMap<FString, int64> 
 			UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Career.txt"));
 		}
 	});
+}
+
+void URixeLocalProfileSubsystem::AddMatchInBackground(FRixeMatchRecord Match)
+{
+	CareerPipe.Launch(UE_SOURCE_LOCATION, [this, Match = MoveTemp(Match), Dir = ProfileDir(), bMayWrite = !bReadOnly]
+	{
+		if (Matches.ChangedOnDisk(Dir))
+		{
+			Matches.Load(Dir, bMayWrite);
+		}
+		if (!Matches.bEnabled || Matches.bReadOnly)
+		{
+			return;
+		}
+		Matches.Add(Match);
+		if (!Matches.Save(Dir))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: could not save Matches.txt"));
+		}
+		++MatchesRevision;
+	});
+}
+
+TArray<FRixeMatchRecord> URixeLocalProfileSubsystem::GetMatches() const
+{
+	FinishCareerWrite();
+	return Matches.Rows;
+}
+
+bool URixeLocalProfileSubsystem::IsMatchHistoryOn() const
+{
+	FinishCareerWrite();
+	return Matches.bEnabled;
+}
+
+bool URixeLocalProfileSubsystem::SetMatchHistoryOn(bool bOn, FString& OutNote)
+{
+	FinishCareerWrite();
+	if (Matches.ChangedOnDisk(ProfileDir()))
+	{
+		Matches.Load(ProfileDir(), !bReadOnly);
+	}
+	if (Matches.bReadOnly)
+	{
+		OutNote = ReadOnlyNote;
+		return false;
+	}
+	const bool bBefore = Matches.bEnabled;
+	Matches.bEnabled = bOn;
+	const bool bSaved = Matches.Save(ProfileDir());
+	if (!bSaved)
+	{
+		Matches.bEnabled = bBefore;
+	}
+	++MatchesRevision;
+	OutNote = !bSaved ? TEXT("Réglage non enregistré : écriture refusée.")
+		: bOn ? TEXT("Historique activé : les prochaines parties terminées seront gardées sur ce PC.")
+		: TEXT("Historique désactivé : les prochaines parties ne seront pas gardées. Celles déjà enregistrées restent.");
+	return bSaved;
+}
+
+bool URixeLocalProfileSubsystem::EraseMatchHistory(FString& OutNote)
+{
+	FinishCareerWrite();
+	if (Matches.ChangedOnDisk(ProfileDir()))
+	{
+		Matches.Load(ProfileDir(), !bReadOnly);
+	}
+	const bool bLocked = Matches.bReadOnly;
+	const bool bDone = Matches.EraseRows(ProfileDir());
+	++MatchesRevision;
+	OutNote = bDone ? TEXT("Historique des parties effacé. Vos statistiques totales et votre XP sont conservées.")
+		: bLocked ? ReadOnlyNote : TEXT("Effacement incomplet : un fichier est verrouillé. Réessayez.");
+	return bDone;
 }
 
 bool URixeLocalProfileSubsystem::AddToCounter(const FString& Name, int64 Delta)

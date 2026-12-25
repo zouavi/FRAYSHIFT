@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Containers/Ticker.h"
+#include "RixeMatchHistory.h"
 #include "RixeCareerStats.generated.h"
 
 class APawn;
@@ -21,6 +22,9 @@ namespace RixeCareerCounters
 	extern const TCHAR* const Draws;
 	extern const TCHAR* const Deaths;			// deaths of this player's own pawn
 	extern const TCHAR* const Kills;			// eliminations credited to this player by the server (ARixePlayerState::RixeKills)
+	/** Assists credited by the server, and the contribution of finished team matches (spec section 3). Worth no XP, none in Gun Game. */
+	extern const TCHAR* const Assists;
+	extern const TCHAR* const Contribution;
 	extern const TCHAR* const Xp;				// experience, stored so that a later change of values never takes any back
 
 	/**
@@ -67,6 +71,11 @@ struct FRixeCareerStatsTracker
 	 * adds that many "kills" entries; a new player state (match restart) resets the baseline; a decrease credits nothing.
 	 */
 	void ObserveKills(uint32 PlayerStateKey, int32 Kills, TArray<FString>& OutCounters);
+	/** The same for the assists. */
+	void ObserveAssists(uint32 PlayerStateKey, int32 Assists, TArray<FString>& OutCounters);
+
+	bool HasParticipated() const { return bParticipated; }
+	int32 GetLastTeam() const { return LastTeam; }
 
 private:
 	bool bParticipated = false;		// had a pawn while the match was running
@@ -77,6 +86,8 @@ private:
 	bool bDeathCounted = false;
 	uint32 KillsStateKey = 0;		// player state whose kills are followed
 	int32 LastKills = 0;
+	uint32 AssistsStateKey = 0;
+	int32 LastAssists = 0;
 };
 
 /**
@@ -101,4 +112,10 @@ private:
 	FRixeCareerStatsTracker Tracker;
 	TWeakObjectPtr<AActor> TrackedGameState;
 	TWeakObjectPtr<const APawn> LastPawn;
+
+	/** Finished match waiting for its last numbers, then sent to the match history. A match left early is never one. */
+	void CommitMatch();
+	TOptional<FRixeMatchRecord> PendingMatch;
+	double CommitMatchAt = 0.0;
+	double MatchSeenFrom = 0.0;
 };

@@ -2,6 +2,7 @@
 #include "RixeSoundPanel.h"
 
 #include "RixeAudio.h"
+#include "RixeAudioOutput.h"
 #include "RixeSoundPrefs.h"
 
 #include "InputCoreTypes.h"
@@ -141,6 +142,20 @@ void SRixeSoundPanel::Construct(const FArguments& InArgs)
 			]
 			+ SHorizontalBox::Slot().AutoWidth()[ RixeSoundButton(LOCTEXT("Listen", "Écouter"), Listen) ]);
 	}
+
+	Line(RixeSoundText(LOCTEXT("OutputTitle", "Vérifier le casque ou les haut-parleurs"), 18));
+	Line(RixeSoundButton(TAttribute<FText>::CreateLambda([A]() { return FText::FromString(A.IsValid() ? A->GetOutput()->GetDeviceLabel() : FString()); }),
+		[A]() { if (A.IsValid()) { A->GetOutput()->NextDevice(); } }));
+	auto Test = [A](ERixeOutputSide Side) { return [A, Side]() { if (A.IsValid()) { A->GetOutput()->PlayTest(Side); } }; };
+	Line(SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth()[ RixeSoundButton(LOCTEXT("TestLeft", "Tester à gauche"), Test(ERixeOutputSide::Left)) ]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(12.f, 0.f)[ RixeSoundButton(LOCTEXT("TestRight", "Tester à droite"), Test(ERixeOutputSide::Right)) ]
+		+ SHorizontalBox::Slot().AutoWidth()[ RixeSoundButton(LOCTEXT("TestBoth", "Tester les deux"), Test(ERixeOutputSide::Both)) ]);
+	Line(SNew(SBox).WidthOverride(620.f)
+	[
+		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor::White).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+		.Text_Lambda([A]() { return FText::FromString(A.IsValid() ? A->GetOutput()->GetStatus() : FString()); })
+	]);
 
 	Line(RixeSoundText(LOCTEXT("Indicator", "Indicateur visuel des sons (accessibilité)"), 18));
 	Line(RixeSoundCheck(LOCTEXT("IndicatorOn", "Activer"), [Prefs]() { return Prefs()->bIndicator; },

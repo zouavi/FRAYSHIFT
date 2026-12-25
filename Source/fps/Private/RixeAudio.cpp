@@ -6,6 +6,7 @@
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
 #include "RixeReflect.h"
+#include "RixeAudioOutput.h"
 #include "RixeSoundPanel.h"
 #include "RixeSoundPrefs.h"
 
@@ -558,6 +559,15 @@ void URixeAudioSubsystem::Preview(ERixeSound Sound, float Volume)
 	Play(TrackedWorld.Get(), E);
 }
 
+URixeAudioOutput* URixeAudioSubsystem::GetOutput()
+{
+	if (!Output)
+	{
+		Output = NewObject<URixeAudioOutput>(this);
+	}
+	return Output;
+}
+
 void URixeAudioSubsystem::OpenSoundPanel()
 {
 	UGameViewportClient* Viewport = GetGameInstance() ? GetGameInstance()->GetGameViewportClient() : nullptr;
@@ -565,6 +575,7 @@ void URixeAudioSubsystem::OpenSoundPanel()
 	{
 		return;
 	}
+	GetOutput()->Refresh();
 	SoundPanel = SNew(SRixeSoundPanel).Audio(this);
 	Viewport->AddViewportWidgetContent(SoundPanel.ToSharedRef(), 100);
 	FSlateApplication::Get().SetKeyboardFocus(SoundPanel);
@@ -581,6 +592,7 @@ void URixeAudioSubsystem::CloseSoundPanel()
 		Viewport->RemoveViewportWidgetContent(SoundPanel.ToSharedRef());
 	}
 	SoundPanel.Reset();
+	GetOutput()->Stop();
 }
 
 void URixeAudioSubsystem::Mark(UWorld* World, const FRixeAudioEvent& Event)
