@@ -304,6 +304,13 @@ bool FRixeSaveResetTest::RunTest(const FString& Parameters)
 	P->AddServer(TEXT("Deux"), TEXT("203.0.113.6"), Note);
 	P->AddToCounter(TEXT("xp"), 5);
 	P->AddToCounter(TEXT("xp"), 5);
+	FRixeMatchRecord Match;
+	Match.EndedUtc = FDateTime(2026, 12, 20);
+	Match.GameVersion = TEXT("1.0");
+	Match.Map = TEXT("CarteTrace");
+	P->AddMatchInBackground(Match);
+	P->AddMatchInBackground(Match);
+	TestTrue(TEXT("match history and its backup exist"), P->GetMatches().Num() == 2 && Count(Dir, TEXT("Matches.*")) == 2);
 	TestTrue(TEXT("backup folder"), P->SetBackupFolder(External, Note));
 	TestTrue(TEXT("external backup"), P->BackupToFolder(TEXT("motdepasse1"), Backup, Note));
 	P->ImportCode(FString::Printf(TEXT("RIXE1;%s;Carl~%s;#v1;#xp=1"), *P->GetLocalId(), BobId), Note);
@@ -342,7 +349,7 @@ bool FRixeSaveResetTest::RunTest(const FString& Parameters)
 		Names.Add(FPaths::GetCleanFilename(File));
 		const FString Text = Read(File);
 		for (const FString& Trace : { FString(TEXT("Alice")), FString(TEXT("Bob")), FString(TEXT("Carl")), FString(TEXT("Lulu")),
-			FString(TEXT("203.0.113")), FString(TEXT("donnee-joueur")), OldId })
+			FString(TEXT("203.0.113")), FString(TEXT("donnee-joueur")), FString(TEXT("CarteTrace")), OldId })
 		{
 			TestFalse(*FString::Printf(TEXT("no '%s' in %s"), *Trace, *File), Text.Contains(Trace));
 		}

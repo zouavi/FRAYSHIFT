@@ -97,14 +97,14 @@ FString URixeAudioOutput::Describe(ERixeOutputSide Side, int32 Channels, float L
 	return Text + TEXT(" Rien entendu ? Vérifiez la sortie choisie et le volume général du jeu.");
 }
 
-FString URixeAudioOutput::NextId(const TArray<FAudioOutputDeviceInfo>& Devices, const FString& Current)
+FString URixeAudioOutput::NextId(const TArray<FAudioOutputDeviceInfo>& Known, const FString& Current)
 {
-	const int32 Index = Current.IsEmpty() ? INDEX_NONE : Devices.IndexOfByPredicate([&Current](const FAudioOutputDeviceInfo& D) { return D.DeviceId == Current; });
+	const int32 Index = Current.IsEmpty() ? INDEX_NONE : Known.IndexOfByPredicate([&Current](const FAudioOutputDeviceInfo& D) { return D.DeviceId == Current; });
 	if (!Current.IsEmpty() && Index == INDEX_NONE)
 	{
 		return FString();	// unplugged meanwhile
 	}
-	return Devices.IsValidIndex(Index + 1) ? Devices[Index + 1].DeviceId : FString();
+	return Known.IsValidIndex(Index + 1) ? Known[Index + 1].DeviceId : FString();
 }
 
 void URixeAudioOutput::Refresh()

@@ -39,7 +39,7 @@ public:
 	/** What the player should know about this device. Level: 0 to 1, or below 0 when Windows does not tell. */
 	static FString Describe(ERixeOutputSide Side, int32 Channels, float Level, bool bMuted);
 	/** Identifier after this one in the list, empty for the default of Windows. */
-	static FString NextId(const TArray<FAudioOutputDeviceInfo>& Devices, const FString& Current);
+	static FString NextId(const TArray<FAudioOutputDeviceInfo>& Known, const FString& Current);
 
 	static constexpr int32 TestSampleRate = 48000;
 
