@@ -3098,8 +3098,8 @@
     },
     {
       "path": "Content/Rixe/Maps/Lvl_RixeDepot.umap",
-      "git_blob_sha": "e939bb03cef7400875f9b4763fc6e029a5d18fba",
-      "bytes": 770507,
+      "git_blob_sha": "b119819de8cb09cb39e6b11a6adf86e90941560b",
+      "bytes": 771080,
       "source_classification": "RIXE_CANDIDATE_UNVERIFIED",
       "source_evidence": "Depot railway hall generated locally from Tools/rixe_mapgen.py, existing RIXE gameplay Blueprints, team materials and engine primitives. No imported reference image or third-party model.",
       "rights_holder": null,
