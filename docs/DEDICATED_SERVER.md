@@ -28,18 +28,24 @@ Requirements (Epic's UE 5.8 dedicated-server guide): a C++ project (FRAYSHIFT ha
 1. Get the Unreal Engine source from Epic's GitHub repository. This needs an Epic Games account linked to a GitHub account and acceptance of the Unreal Engine EULA by the person who builds. The publisher does not provide engine binaries.
 2. Build the engine (`Setup.bat`, `GenerateProjectFiles.bat`, then the `UnrealEditor` target), and switch `fps.uproject` to that engine.
 3. Fab Standard assets used by the game live in the Git-ignored `Content/FabPrivate/` (see `CONTRIBUTING.md` / `DEVELOPMENT.md`); a source clone must download them before cooking, as for the game.
-4. Build and package the server (Windows example):
+4. Build and package the server from the project root (PowerShell; replace the first two paths with yours):
 
 ```powershell
-Engine\Build\BatchFiles\RunUAT.bat BuildCookRun -project="<path>\fps.uproject" -platform=Win64 -server -noclient -serverconfig=Development -build -cook -stage -pak -archive -archivedirectory="<output folder>"
+$Ue = '<engine source folder>'
+$Output = '<output folder>'
+$Project = (Resolve-Path .\fps.uproject).Path
+& "$Ue\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$Project" -platform=Win64 -server -noclient -serverconfig=Development -build -cook -stage -pak -archive "-archivedirectory=$Output"
+if ($LASTEXITCODE -ne 0) { throw 'The server package failed.' }
 ```
 
 The result is a `WindowsServer` folder containing `fpsServer.exe`. Server and clients must come from the **same game version**; a different build is refused at connection.
 
 ## 4. Running the server
 
+From the folder that contains the packaged executable:
+
 ```powershell
-fpsServer.exe /Game/Variant_Shooter/Lvl_ArenaShooter -log -port=7777
+.\fpsServer.exe /Game/Variant_Shooter/Lvl_ArenaShooter -log -port=7777
 ```
 
 - Map: without a map argument the server loads `ServerDefaultMap` (`Lvl_ArenaShooter`, `Config/DefaultEngine.ini`) with `BP_ShooterGameMode` (`GlobalDefaultServerGameMode`).
@@ -51,7 +57,7 @@ fpsServer.exe /Game/Variant_Shooter/Lvl_ArenaShooter -log -port=7777
 ## 5. Firewall and router
 
 - Allow inbound **UDP** on the server port (7777 by default) in the Windows firewall for `fpsServer.exe`.
-- Behind a home router, forward UDP 7777 (or the chosen port) to the server machine's local address. Carrier-grade NAT (CGNAT) prevents incoming connections; use a host with a public address or a virtual network (ZeroTier, Radmin VPN) shared with the players.
+- Behind a home router, forward UDP 7777 (or the chosen port) to the server machine's local address, with the permission of the router's owner, and remove the rule when the server stops for good. Carrier-grade NAT (CGNAT) prevents incoming connections; use a host with a public address or a virtual network (ZeroTier, Radmin VPN) shared with the players.
 - Open only the game port. Never expose other ports (for example editor or tooling ports) on the server machine.
 
 ## 6. How players connect
@@ -69,11 +75,15 @@ Rebuild and redeploy the server from the same repository commit as the client bu
 
 ## 9. Testing without a source build (developers only)
 
-The editor binary can run the game in dedicated-server mode with uncooked content. It needs the project, its compiled editor module (`Build.bat fpsEditor Win64 Development`) and the Fab assets, so it is a test tool, not something to give to a community:
+The editor binary can run the game in dedicated-server mode with uncooked content. It needs the project, its compiled editor module (`Build.bat fpsEditor Win64 Development`) and the Fab assets, so it is a test tool, not something to give to a community. Open two PowerShell windows at the project root and set the two variables in both. Start the server first and wait until it listens:
 
 ```powershell
-UnrealEditor.exe "<path>\fps.uproject" /Game/Variant_Shooter/Lvl_ArenaShooter -server -log -port=17790
-UnrealEditor.exe "<path>\fps.uproject" 127.0.0.1:17790 -game
+$Ue = '<engine folder>'
+$Project = (Resolve-Path .\fps.uproject).Path
+# Server window:
+& "$Ue\Engine\Binaries\Win64\UnrealEditor.exe" $Project /Game/Variant_Shooter/Lvl_ArenaShooter -server -log -port=17790
+# Client window:
+& "$Ue\Engine\Binaries\Win64\UnrealEditor.exe" $Project 127.0.0.1:17790 -game
 ```
 
 From Git Bash, set `MSYS_NO_PATHCONV=1` first, otherwise `/Game/...` is rewritten into a Windows path and the map fails to load.

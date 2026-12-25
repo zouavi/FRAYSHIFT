@@ -6,7 +6,7 @@ For [#257](https://github.com/zouavi/FRAYSHIFT/issues/257), run this on the loca
 py -3.12 Tools/release/check_windows_zip.py FRAYSHIFT-candidate.zip --sha256 EXPECTED_64_HEX_DIGITS
 ```
 
-A failure returns exit code 1 and prints categories and counts without exposing member names. Inspect the staging folder privately, rebuild the archive without private files, and rerun. The script does not extract files, change the artifact, or upload anything.
+A failed check returns exit code 1 and prints categories and counts without exposing member names; invalid arguments return 2. Only exit code 0 is a pass. Inspect the staging folder privately, rebuild the archive without private files, and rerun. The script does not extract files, change the artifact, or upload anything.
 
 This is a digest and filename check, not a scan of file contents, a licence review, or evidence that the game starts. Review the staged payload for secrets and private data, and launch the Shipping build on a clean Windows system before reporting #257 done.
 
