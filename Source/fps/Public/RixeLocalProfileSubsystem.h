@@ -5,11 +5,15 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "RixeCareerSave.h"
+#include "RixeMatchHistory.h"
+#include <atomic>
 #include "Tasks/Pipe.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeLocalProfileSubsystem.generated.h"
 
 class SRixeFriendsPanel;
+class SWidget;
+class UEnhancedInputUserSettings;
 
 /**
  * Local-only profile (no account, no server, no third-party service):
@@ -143,6 +147,8 @@ public:
 
 	/** Tests only: every location is taken under Root (a stand-in for the Saved folder) and live settings are left alone. */
 	void SetSavedRootForTests(const FString& Root) { SavedRootOverride = Root; }
+	/** Tests only: the keys an export reads and an import changes, in place of the player's. They are never saved. */
+	void SetKeySettingsForTests(UEnhancedInputUserSettings* Settings);
 	/** The Saved folder this profile works in (another one in tests). */
 	FString SavedRoot() const;
 
@@ -162,6 +168,17 @@ public:
 	 * the frame of an elimination. Every other use of the career waits for it first.
 	 */
 	void AddToCountersInBackground(TMap<FString, int64> Deltas);
+
+	/** Finished matches of this player, saved in Saved/RixeLocal/Matches.txt, see RixeMatchHistory.h. Nothing is added while the history is off. */
+	void AddMatchInBackground(FRixeMatchRecord Match);
+	/** Oldest first. */
+	TArray<FRixeMatchRecord> GetMatches() const;
+	bool IsMatchHistoryOn() const;
+	bool SetMatchHistoryOn(bool bOn, FString& OutNote);
+	/** Deletes every row and every copy of the file; the career totals stay. */
+	bool EraseMatchHistory(FString& OutNote);
+	/** Changes each time the history does, so that a screen knows when to read it again. */
+	uint32 GetMatchesRevision() const { return MatchesRevision; }
 
 	/** Counter names, sorted. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
@@ -239,6 +256,10 @@ private:
 	FString ExportFilePath(const FString& Key) const;
 	/** Makes the running game read the imported files again (graphics, crosshair, block list). */
 	void ReloadImportedState();
+	/** The keys of the player (the ones of the test, or none, in a test). */
+	UEnhancedInputUserSettings* KeySettings() const;
+	/** Puts the keys of an import in place, and keeps the file they replace. False if the section is not a list of keys. */
+	bool RestoreKeys(const TArray<uint8>& Section, int32& OutIgnored);
 	/** True when the file exists and holds a valid id. */
 	static bool ReadProfileId(const FString& Path, FString& OutId);
 	/** True when the file could be read. bOutBad is set when a non-empty line is not "<id><TAB><name>". */
@@ -289,11 +310,15 @@ private:
 	bool bCursorBeforeFriendsPanel = false;
 	TWeakPtr<SWidget> FocusBeforeFriendsPanel;
 	FRixeCareerSave Career;
+	/** Written by the same pipe as the career. */
+	FRixeMatchHistory Matches;
+	std::atomic<uint32> MatchesRevision{ 0 };
 	/** Background career saves, in order. */
 	mutable UE::Tasks::FPipe CareerPipe{ TEXT("RixeCareer") };
-	/** Waits for them. Call before touching Career or its files. */
+	/** Waits for them. Call before touching Career, Matches or their files. */
 	void FinishCareerWrite() const { CareerPipe.WaitUntilEmpty(); }
 	FString SavedRootOverride;
+	TWeakObjectPtr<UEnhancedInputUserSettings> TestKeySettings;
 	bool bReadOnly = false;
 	FString BackupFolder;	// empty: none chosen
 	FString LocalId;

@@ -9,7 +9,7 @@ cap on the host only with an -ini override and checks the mechanism:
   1. a listen host starts with MaxPlayers=--cap (default 2; the host is a player);
   2. --cap - 1 clients join one after the other and must be welcomed;
   3. one more client joins and must be refused with "Server full", while the
-     host and the admitted clients keep running, and is shown "Partie complete" in its chat box;
+     host and the admitted clients keep running, and is shown "Partie complète" (start page or chat box);
   4. without the override (--default-run), --clients clients all join, to show
      the shipped cap is not lower than that.
 
@@ -28,8 +28,10 @@ import sys
 import time
 from pathlib import Path
 
+from match_rules_test import CAP_FPS
+
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
-LIGHT = ["-nullrhi", "-nosound", "-unattended"]
+LIGHT = ["-nullrhi", CAP_FPS, "-nosound", "-unattended"]
 
 
 def text(path: Path) -> str:
@@ -78,7 +80,7 @@ def run(exe: Path, logs: Path, tag: str, cap: int | None, clients: int, expect_r
                     fails.append(f"client {i} was not refused with 'Server full'")
                 if count(log, r"Welcomed by server"):
                     fails.append(f"client {i} was welcomed past the cap")
-                if not wait_for(lambda: count(log, r"Network error shown to the player: Partie complete") >= 1, 30, host):
+                if not wait_for(lambda: count(log, r"Network error shown to the player: Partie complète") >= 1, 30, host):
                     fails.append(f"client {i} was not shown the 'match full' message")
             elif not wait_for(lambda: count(log, r"Welcomed by server") >= 1, timeout, host, procs[-1]):
                 fails.append(f"client {i} was not welcomed")
@@ -113,7 +115,7 @@ def main() -> int:
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    if "fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout:
+    if b"fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True).stdout:
         print("FAILED: another fps.exe is already running; close it first", file=sys.stderr)
         return 2
     logs = args.build / "fps" / "Saved" / "Logs"

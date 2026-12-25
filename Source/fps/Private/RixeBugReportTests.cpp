@@ -165,6 +165,7 @@ bool FRixeBugScreenTest::RunTest(const FString& Parameters)
 	Friends->ShowBugPage();
 	TestTrue(TEXT("bug page shown"), Friends->IsBugPageShown() && !Friends->IsDataPageShown());
 	const TSharedPtr<SRixeBugReportPanel> Page = Friends->GetBugPage();
+	TestTrue(TEXT("keyboard goes to the description"), Page->GetInitialFocus().IsValid() && Friends->GetInitialFocus() == Page->GetInitialFocus());
 	TestFalse(TEXT("nothing without a description"), Page->Save());
 
 	Page->SetDescription(TEXT("Alice ne voit pas la porte"));
@@ -191,6 +192,7 @@ bool FRixeBugScreenTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("empty list"), Page->NumReports(), 0);
 	Friends->ShowDataPage(false);
 	TestFalse(TEXT("back to the friends"), Friends->IsBugPageShown());
+	TestTrue(TEXT("keyboard back to the friend code"), Friends->GetInitialFocus() != Page->GetInitialFocus());
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
 	return true;

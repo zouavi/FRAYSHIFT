@@ -33,9 +33,12 @@ PR #182 added `URixeLocalProfileSubsystem`:
 | Friends list | `Saved/RixeLocal/Friends.txt` | Friend display name and local random identifier; plain text |
 | Chosen pseudonym | `Saved/RixeLocal/Pseudonym.txt` | Used in the friend code only; matches and joins use a temporary alias |
 | Favourite servers | `Saved/RixeLocal/Servers.txt` | Names and IPv4 addresses the player typed; plain text; nothing is downloaded |
+| Match history | `Saved/RixeLocal/Matches.txt` (+ `.bak`) | The player's own finished matches, at most 500: UTC date, game version, map, mode, side, result, own kills, deaths, assists and contribution, length, number of players and of bots, hosted here or joined. No name, identifier or address of anybody; plain text; never sent. The player can switch it off or erase it in "Mes données"; also removed by the profile reset and by deleting all game data. Part of the encrypted backup and of the readable export, not of the `RIXE1;` code |
+| Readable export (CSV and JSON) | Files in the folder the player chooses | Own career totals and own match history for the chosen modes and period; written only on a click; not removed by the game afterwards |
 | Profile export/import | Text code beginning `RIXE1;` | Not encrypted: identifier, friends, career counters, pseudonym, favourite servers, local block list |
-| Complete export and backup | Encrypted code beginning `RIXE2:` | The above plus graphics, crosshair and game settings; an import keeps replaced files as `.bak` |
+| Complete export and backup | Encrypted code beginning `RIXE2:` | The above plus the match history and the graphics, crosshair and game settings; an import keeps replaced files as `.bak` |
 | Loading-screen image (optional) | `Saved/RixeLocal/LoadingScreen.jpg` and `.txt` | A downscaled copy of the image the player chose, and its framing; never sent, not part of exports or backups; removed by "Fond par défaut" or by deleting all game data |
+| Menu choices | `Saved/SaveGames/RixeChoixMenu.sav` | Map and mode to host, and the three weapon models; never sent, not part of exports or backups; removed by deleting all game data |
 | Profile reset | `ResetAllData()` | Deletes only this subsystem's `Saved/RixeLocal/` directory and creates a new local identifier |
 | Match alias | In-memory generated alias | A helper exists; end-to-end per-match use has not been verified |
 | Server bans (host or server operator only) | `Saved/RixeLocal/ServerBans.txt` | Salted digest of the banned address (no address), match alias, end date; written only for a ban with a duration; brute-forceable by someone who has the file |

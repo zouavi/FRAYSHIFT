@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "RixeConnectCode.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/TimerHandle.h"
@@ -10,6 +11,8 @@
 
 class AGameModeBase;
 class SRixeConnectPanel;
+class SWidget;
+class UNetConnection;
 
 namespace RixeCode
 {
@@ -49,6 +52,8 @@ public:
 	/** Host: no new player can join with the connection code. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|ConnectCode")
 	void RevokeConnectCode();
+	/** Discard previous seats and reject direct joins even if endpoint lookup fails. */
+	void BeginPrivateLobby();
 
 	/** The active connection code, empty when there is none or it expired. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|ConnectCode")
@@ -73,8 +78,16 @@ public:
 	FString ApproveConnect(const FString& Options);
 	/** Host: a guest is in the game (ARixeGameSession::PostLogin); its seat now belongs to this connection. */
 	void BindSeat(const APlayerController* Player);
+	/** Host: seat already let in, from a login URL or from a player's connection; empty without one. A secret: RIXE never logs it (the engine's own network log lines hold the whole login URL). */
+	FString SeatOf(const FString& Options) const { return ConnectGate.SeatOf(Options); }
+	FString SeatOf(const APlayerController* Player) const;
+	bool IsSeatRefused(const FString& Seat) const { return ConnectGate.IsRefused(Seat); }
 	/** Host: the player was kicked or banned; its seat can no longer join with the code. */
 	void RefuseSeat(const APlayerController* Player);
+	/** Host: the same for a player who is away. */
+	void RefuseAbsentSeat(const FString& Seat) { ConnectGate.RefuseSeat(Seat); }
+	/** Host: connection last tied to a seat, even while it is being closed. */
+	const UNetConnection* ConnectionOf(const FString& Seat) const;
 
 	/** A connection code opens the private match screen so the player confirms; anything else is refused. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|PrivateCode")
@@ -84,13 +97,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RIXE|PrivateCode")
 	static bool LooksLikeCode(const FString& Text);
 
-	/** Chat commands: /code [minutes], /code ip ADDRESS, /code menu, /code off, /code show, /code copy, /join CODE. */
+	/** Chat commands: /code [minutes], /code ip ADDRESS, /code menu, /code off, /code show, /code copy, /join CODE, /join stop. */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|PrivateCode")
 	bool HandleChatCommand(const FString& Msg, FString& OutNote);
 
 	/** Last result, readable by the HUD (French player text). */
 	UFUNCTION(BlueprintPure, Category = "RIXE|PrivateCode")
 	FString GetLastMessage() const { return LastMessage; }
+
+	/** Player side: joins, hosts or gives up. Drops the explanation of the last connection problem, shown or still to show. */
+	void ForgetNote();
 
 	UPROPERTY(BlueprintAssignable, Category = "RIXE|PrivateCode")
 	FRixeCodeResult OnJoinResult;
@@ -118,13 +134,14 @@ private:
 	FString LastMessage;
 	/**
 	 * Player side: when a connection to a host fails or drops, a short French explanation (match full, host not
-	 * answering, host left, different game version) is shown in the chat box once the player is back on the
-	 * offline map. Nothing is shown if the player reconnects first (match restart).
+	 * answering, host left, different game version) is shown on the start page, or in the chat box when that page
+	 * is closed, once the player is back on the offline map. Nothing is shown if the player reconnects first
+	 * (match restart).
 	 */
 	void HandleNetworkFailure(UWorld* World, class UNetDriver* NetDriver, ENetworkFailure::Type Type, const FString& Error);
 	void DeliverPendingNote();
 	FDelegateHandle NetFailureHandle;
-	FTimerHandle NoteHandle;
+	FTSTicker::FDelegateHandle NoteHandle;
 	FString PendingNote;
 	double PendingNoteSince = 0.0;
 	FTimerHandle WatchdogHandle;

@@ -64,6 +64,8 @@ CLIENT_REPORT = re.compile(r"Report: world=\d+ mode=client map=\S+ time=\d+ pawn
 HOST_PLAYERS = re.compile(r"Report: players=(\d+) \[(.*)\]")
 STUCK = re.compile(r"^\[([\d.\-:]+)\]\[[ \d]*\]LogCharacterMovement: (\S+) is stuck and failed to move!", re.M)
 STALL_WARNINGS, STALL_GAP_SECONDS = 3, 2.0
+# The empty world Unreal passes through during a seamless travel.
+TRANSITION = re.compile(r"Untitled_\d+")
 
 
 def text(path: Path) -> str:
@@ -95,6 +97,12 @@ def stalled_characters(log: str) -> tuple[int, list[str]]:
     return total, sorted(stalled)
 
 
+def stalled_against(log: str, names: list[str]) -> list[str]:
+    """What the stalled characters pushed against: "character: actor component"."""
+    return sorted({f"{m.group(2)}: {hit.group(1)} {hit.group(2)}" for m in STUCK.finditer(log) if m.group(2) in names
+                   for hit in re.finditer(r"Actor:(\S+) Component:(\S+)", log[m.start():].split("\n", 1)[0])})
+
+
 def after_last_travel(path: Path) -> tuple[str, str]:
     """A log split at the first and the last finished seamless travel: (before the first, after the last)."""
     t = text(path)
@@ -104,10 +112,11 @@ def after_last_travel(path: Path) -> tuple[str, str]:
 
 def map_after_each_restart(log: str, role: str, expected: str) -> bool:
     """Require a report on the chosen map before and after each seamless travel."""
-    # During travel Unreal may report an empty transition world (Untitled_1).
+    # A report may fall inside the travel, in the empty transition world, with or without a pawn.
     # Check only playable worlds, requiring at least one per round.
     report = re.compile(rf"Report: world=\d+ mode={role} map=(\S+) time=\d+ pawn=(?!none\b)\S+")
-    return all(set(report.findall(part)) == {expected} for part in log.split(FINISHED))
+    return all({name for name in report.findall(part) if not TRANSITION.fullmatch(name)} == {expected}
+               for part in log.split(FINISHED))
 
 
 def seamless_checks(host_log: Path, client_log: Path) -> dict[str, bool]:
@@ -184,8 +193,12 @@ def main() -> int:
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    busy = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout
-    if "fps.exe" in busy:
+    # Localized tasklist output can use an OEM code page even in Python UTF-8 mode.
+    tasks = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True)
+    if tasks.returncode:
+        print("FAILED: tasklist could not check for a running game", file=sys.stderr)
+        return 2
+    if b"fps.exe" in tasks.stdout.lower():
         print("FAILED: another fps.exe is already running (it may hold port 7777); close it first", file=sys.stderr)
         return 2
 
@@ -259,7 +272,7 @@ def main() -> int:
     stalls = {}
     for role, log in (("host", host_log), ("client", client_log)):
         total, stalls[role] = stalled_characters(text(log))
-        print(f"stuck_warnings {role}={total} stalled={stalls[role]}")
+        print(f"stuck_warnings {role}={total} stalled={stalled_against(text(log), stalls[role]) or stalls[role]}")
     checks = {
         "no_stalled_character": not any(stalls.values()),
         "short_match_override": "Match rules: first team to 20," in text(host_log),

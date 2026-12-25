@@ -1,6 +1,7 @@
 // RIXE Gun Game server director (issue #262).
 #include "RixeGunGameDirector.h"
 
+#include "RixeLobby.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
 #include "RixeReflect.h"
@@ -167,7 +168,8 @@ void URixeGunGameDirector::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
 	const AGameModeBase* Mode = InWorld.GetAuthGameMode();
-	if (InWorld.GetNetMode() == NM_Client || !Mode || !FRixeGunGameNames::IsRequested(Mode->OptionsString))
+	// The private lobby carries the same option for its next match, but nothing is played there.
+	if (InWorld.GetNetMode() == NM_Client || !Mode || Mode->IsA<ARixeLobbyMode>() || !FRixeGunGameNames::IsRequested(Mode->OptionsString))
 	{
 		return;
 	}
@@ -179,7 +181,7 @@ void URixeGunGameDirector::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	if (ARixeGameState* RGS = InWorld.GetGameState<ARixeGameState>())
 	{
-		RGS->bGunGame = true;	// before the match rules are applied: no team score limit in free-for-all
+		RGS->SetGunGame();	// before the match rules are applied: no team score limit in free-for-all
 	}
 	if (URixeScoreTracker* Tracker = InWorld.GetSubsystem<URixeScoreTracker>())
 	{
@@ -239,19 +241,11 @@ void URixeGunGameDirector::SyncPlayers()
 	Present = MoveTemp(Now);
 	SyncTeams();
 	QueueWeaponCheck();
-	for (auto It = ShotWeapons.CreateIterator(); It; ++It)
-	{
-		if (!It.Key().IsValid())
-		{
-			It.RemoveCurrent();
-		}
-	}
 
 	ARixeGameState* RGS = Cast<ARixeGameState>(GS);
 	if (RGS && !RGS->bGunGame)
 	{
-		RGS->bGunGame = true;
-		RGS->ForceNetUpdate();
+		RGS->SetGunGame();
 	}
 	if (bChanged)
 	{
@@ -476,6 +470,7 @@ void URixeGunGameDirector::PublishStandings()
 	UWorld* World = GetWorld();
 	if (ARixeGameState* RGS = World ? World->GetGameState<ARixeGameState>() : nullptr)
 	{
+		RGS->GunGameLadder = Match.GetSequence();
 		RGS->GunGameStandings = Match.GetStandings();
 		RGS->ForceNetUpdate();
 	}
@@ -489,31 +484,6 @@ void URixeGunGameDirector::HandleSpawned(AActor* Actor)
 	{
 		QueueWeaponCheck();	// a loadout or a pickup
 	}
-	const FObjectPropertyBase* Held = RixeReflect::Find<FObjectPropertyBase>(Shooter, TEXT("Current Weapon"));
-	const UObject* Item = Held ? Held->GetObjectPropertyValue_InContainer(Shooter) : nullptr;
-	const FName Weapon = Item ? FRixeGunGameNames::WeaponFromClassName(Item->GetClass()->GetName()) : NAME_None;
-	// A weapon given to the pawn names itself.
-	if (!Weapon.IsNone() && FRixeGunGameNames::WeaponFromClassName(ClassName).IsNone())
-	{
-		ShotWeapons.Add(Actor, Weapon);
-	}
-}
-
-FName URixeGunGameDirector::WeaponOf(const AActor* DamageCauser) const
-{
-	if (const FName* Shot = ShotWeapons.Find(DamageCauser))
-	{
-		return *Shot;
-	}
-	for (const AActor* Actor = DamageCauser; Actor; Actor = Actor->GetOwner())
-	{
-		const FName Weapon = FRixeGunGameNames::WeaponFromClassName(Actor->GetClass()->GetName());
-		if (!Weapon.IsNone())
-		{
-			return Weapon;
-		}
-	}
-	return NAME_None;
 }
 
 void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
@@ -538,7 +508,8 @@ void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
 		return;
 	}
 	const bool bByPlayer = Cause.GetValue() == ERixeGunGameDeath::Weapon;
-	const FName Weapon = bByPlayer ? WeaponOf(Death.DamageCauser) : NAME_None;
+	const URixeScoreTracker* Tracker = GetWorld()->GetSubsystem<URixeScoreTracker>();
+	const FName Weapon = bByPlayer && Tracker ? Tracker->WeaponOf(Death.DamageCauser) : NAME_None;
 	const uint64 Tick = GFrameCounter;
 	const bool bCounted = Match.ReportDeath(Victim, bByPlayer ? Killer : FString(), Cause.GetValue(), Weapon, Tick);
 	const FRixeGunGamePlayer* KillerState = bByPlayer ? Match.Find(Killer) : nullptr;

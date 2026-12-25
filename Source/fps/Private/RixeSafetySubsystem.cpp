@@ -34,7 +34,7 @@ namespace RixeSafety
 	/** Added to the player's message when the change only holds in memory. */
 	static const TCHAR* SavedNote(bool bSaved)
 	{
-		return bSaved ? TEXT("") : TEXT(" Non enregistre (ecriture impossible) : valable jusqu'a la fermeture du jeu.");
+		return bSaved ? TEXT("") : TEXT(" Non enregistré (écriture impossible) : valable jusqu'à la fermeture du jeu.");
 	}
 }
 
@@ -177,7 +177,7 @@ FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
 	const APlayerState* LocalPS = LocalPlayerState();
 	if (LocalPS && CleanName(LocalPS->GetPlayerName()) == N && !FindPlayer(N))
 	{
-		return TEXT("Blocage : impossible de se bloquer soi-meme.");
+		return TEXT("Blocage : impossible de se bloquer soi-même.");
 	}
 	bool bAmbiguous = false;
 	FindPlayer(N, &bAmbiguous);
@@ -186,8 +186,8 @@ FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
 	SyncMutedNames();
 	ApplyVoiceMutes();
 	return (bAmbiguous
-		? FString::Printf(TEXT("Joueur bloque : %s (plusieurs joueurs portent ce nom : tous sont masques sur ce PC)."), *N)
-		: FString::Printf(TEXT("Joueur bloque : %s (chat masque sur ce PC)."), *N)) + RixeSafety::SavedNote(bSaved);
+		? FString::Printf(TEXT("Joueur bloqué : %s (plusieurs joueurs portent ce nom : tous sont masqués sur ce PC)."), *N)
+		: FString::Printf(TEXT("Joueur bloqué : %s (chat masqué sur ce PC)."), *N)) + RixeSafety::SavedNote(bSaved);
 }
 
 FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
@@ -195,7 +195,7 @@ FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
 	const FString N = CleanName(Name);
 	if (Blocked.Remove(N) == 0)
 	{
-		return FString::Printf(TEXT("%s n'est pas bloque."), *N);
+		return FString::Printf(TEXT("%s n'est pas bloqué."), *N);
 	}
 	const bool bSaved = Save();
 	// Remove from the Blueprint mute list too; ApplyVoiceMutes restores voice for players no longer blocked.
@@ -217,7 +217,7 @@ FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
 	RenamedNames.Reset();
 	SyncMutedNames();
 	ApplyVoiceMutes();
-	return FString::Printf(TEXT("Joueur debloque : %s."), *N) + RixeSafety::SavedNote(bSaved);
+	return FString::Printf(TEXT("Joueur débloqué : %s."), *N) + RixeSafety::SavedNote(bSaved);
 }
 
 void URixeSafetySubsystem::SyncMutedNames()
@@ -350,7 +350,7 @@ bool URixeSafetySubsystem::HandleChatCommand(const FString& Msg, FString& OutNot
 	if (Cmd == TEXT("/blocks"))
 	{
 		const TArray<FString> Names = GetBlockedNames();
-		OutNote = Names.Num() ? TEXT("Bloques : ") + FString::Join(Names, TEXT(", ")) : TEXT("Aucun joueur bloque.");
+		OutNote = Names.Num() ? TEXT("Bloqués : ") + FString::Join(Names, TEXT(", ")) : TEXT("Aucun joueur bloqué.");
 		return true;
 	}
 	if (Cmd == TEXT("/report"))

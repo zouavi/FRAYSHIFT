@@ -16,6 +16,10 @@ public:
 	/** One weapon per step, first to last, named as in Tools/weapons_meta.json. Same ladder for every player. */
 	UPROPERTY(Config)
 	TArray<FName> WeaponSequence;
+
+	/** Human players in a Gun Game, host included. Never raises the limit of the server ([/Script/Engine.GameSession]). */
+	UPROPERTY(Config)
+	int32 MaxPlayers = 8;
 };
 
 /** How a player died. A fall or another death without an attacker is a Suicide. */
@@ -113,6 +117,9 @@ public:
 
 	/** Every player, also those away: the winners first, then the highest step, the most eliminations, the name. */
 	TArray<FRixeGunGameStanding> GetStandings() const;
+
+	/** The weapons of this match, first step first. */
+	const TArray<FName>& GetSequence() const { return Sequence; }
 
 private:
 	FName WeaponAt(const FString& Player, int32 Offset) const;

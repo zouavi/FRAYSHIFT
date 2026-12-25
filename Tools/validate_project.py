@@ -524,28 +524,29 @@ def validate_packaged_restart_maps() -> None:
         for role in ("host", "client"):
             report = f"Report: world=1 mode={role} map={name} time=3 pawn=Player"
             transition = report.replace(name, "Untitled_1").replace("pawn=Player", "pawn=none")
-            valid = FINISHED.join([report, report + "\n" + transition, report])
+            carried = report.replace(name, "Untitled_2")
+            valid = FINISHED.join([report, "\n".join([report, transition, carried]), report])
             require(map_after_each_restart(valid, role, name), f"{key}: rejected valid {role} reports")
-            for middle in ("", transition, report.replace(name, "WrongMap"), report.replace(role, "other")):
+            for middle in ("", transition, carried, report.replace(name, "WrongMap"), report.replace(role, "other")):
                 invalid = FINISHED.join([report, middle, report])
                 require(not map_after_each_restart(invalid, role, name),
                         f"{key}: accepted missing or incorrect {role} report")
 
 
-def validate_performance_runner() -> None:
-    """Run the portable benchmark regressions as part of the existing static CI."""
+def validate_runner_tests(pattern: str) -> None:
+    """Run portable runner regressions as part of the existing static CI."""
     result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", "test_perf_*.py", "-v"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
+        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", pattern, "-v"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120, check=False,
     )
     output = result.stdout + result.stderr
     require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
-            f"performance runner regression checks failed or ran no tests:\n{output}")
+            f"{pattern} regression checks failed or ran no tests:\n{output}")
     print(output.strip())
 
 
 def main() -> None:
-    validate_performance_runner()
+    validate_runner_tests("test_*.py")
     validate_packaged_restart_maps()
     validate_spec_splitter_collisions()
     validate_asset_provenance_manifest()
