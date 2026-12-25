@@ -4968,7 +4968,7 @@ package `dev-e1928f3e-aim`, UE 5.8.4, one PC (GTX 1070, i5-4670K, 1920x1080). De
 
 - **Arena:** one landmark per side (south: hangar gate and brick-red fuel tower; north: pressure door and spherical tank; east: travelling crane and turbine intakes; west: dark control tower), a ring of
   light over the centre, sector numbers; edge trims, ribs and pipes on the walls; the white dummies have an orange band and a belt; dark pads with an orange edge.
-- **Firing range:** ribs, pipes and plinth on the walls, dark back wall, title board, distance boards on both sides (20, 35, 50, 70 m), rings on the targets, low posts beside them. The first posts were 3 m high and
+- **Firing range:** ribs, pipes and plinth on the walls, dark back wall, title board, distance boards on both sides (10, 20, 35, 50, 70 m), rings on the targets, low posts beside them. The first posts were 3 m high and
   cut the 35 m boards from the firing line (seen in the package of `267a7ba`): lowered to 1.2 m, boards free in the package of `e1928f3`.
 - **Nothing changes in play:** the pieces are created at map load, without collision, overlap, navigation or shadow; the map files, cover, starts and paths are untouched. Test `RIXE.SceneDetail.Passive`.
   `rixe.art.Detail 0` hides them for a comparison.
