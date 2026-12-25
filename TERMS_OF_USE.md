@@ -61,6 +61,8 @@ Ces conditions **ne limitent pas** la responsabilité de l'éditeur lorsque la l
 
 Unreal Engine et d'autres éléments tiers restent soumis à leurs propres conditions (voir `THIRD_PARTY_NOTICES.md`). Epic Games n'est pas responsable du jeu.
 
+Le joueur ne peut utiliser la technologie Unreal Engine que telle qu'elle est intégrée au jeu et pour y jouer ; il ne peut ni l'extraire ni la réutiliser dans un autre produit. Dans la limite permise par la loi, aucune déclaration, garantie ou condition n'est donnée à son sujet, et ni l'éditeur ni Epic Games n'acceptent de responsabilité liée à cette technologie.
+
 ## 11. Évolution et droit applicable
 
 L'éditeur peut modifier ces conditions ; la version applicable est celle distribuée avec la build utilisée. **Droit applicable et juridiction compétente : à définir avec un conseiller juridique.** Si une clause est invalide, les autres restent applicables.

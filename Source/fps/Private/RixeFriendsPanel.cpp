@@ -18,6 +18,7 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
@@ -41,6 +42,8 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
 		[
+			SNew(SDPIScaler).DPIScale(RixePresentation::PanelScale)
+			[
 			SNew(SBox)
 			.WidthOverride(620.f)
 			[
@@ -180,6 +183,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 					]
 				]
 			]
+			]
 		]
 	];
 	RebuildList();
@@ -303,12 +307,12 @@ void SRixeFriendsPanel::RebuildList()
 
 TSharedPtr<SWidget> SRixeFriendsPanel::GetInitialFocus() const
 {
-	return CodeBox;
+	return IsBugPageShown() ? BugPage->GetInitialFocus() : TSharedPtr<SWidget>(CodeBox);
 }
 
 FReply SRixeFriendsPanel::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape)
+	if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::Gamepad_FaceButton_Right)
 	{
 		OnClose.ExecuteIfBound();
 		return FReply::Handled();

@@ -18,10 +18,18 @@ PRIVATE_SUFFIXES = {".log", ".sav", ".dmp", ".pem", ".key", ".pfx", ".p12"}
 PRIVATE_NAMES = {"career.txt", "id_rsa", "id_ed25519", "credentials.json"}
 
 
-def audit_entries(entries):
+SHIPPING_GAME_PATH = ("fps", "binaries", "win64", "fps-win64-shipping.exe")
+DEVELOPMENT_GAME_PATH = ("fps", "binaries", "win64", "fps.exe")
+# The launcher starts this file when the Visual C++ runtime is missing on the PC.
+RUNTIME_INSTALLER_PATH = ("engine", "extras", "redist", "en-us", "vc_redist.x64.exe")
+# Written by collect_third_party_licences.py with the licence texts.
+LICENCE_INDEX_PATH = ("licences", "third-party", "index.txt")
+
+
+def audit_entries(entries, *, require_shipping_layout=False):
     problems = Counter()
     seen = set()
-    files = set()
+    files = {}
     for entry in entries:
         name = entry.orig_filename.replace("\\", "/").rstrip("/")
         parts = name.split("/")
@@ -44,11 +52,34 @@ def audit_entries(entries):
         if entry.flag_bits & 1:
             problems["encrypted entry"] += 1
         if not entry.is_dir() and not entry.orig_filename.endswith("\\"):
-            files.add(key)
+            files[key] = entry.file_size
     if any(path[:i] in files for path in seen for i in range(1, len(path))):
         problems["file also used as directory"] += 1
-    if not any(path[-1] == "fps.exe" and len(path) <= 2 for path in files):
+    launchers = [path for path in files if path[-1] == "fps.exe" and len(path) <= 2]
+    if not launchers:
         problems["missing fps.exe at archive root or inside one wrapper"] += 1
+    elif require_shipping_layout:
+        if len(launchers) != 1:
+            problems["multiple Windows launcher locations"] += 1
+        else:
+            launcher, = launchers
+            shipping_game = launcher[:-1] + SHIPPING_GAME_PATH
+            if not files[launcher]:
+                problems["empty Windows launcher"] += 1
+            if shipping_game not in files:
+                problems["missing Shipping executable beside the launcher staging tree"] += 1
+            elif not files[shipping_game]:
+                problems["empty Shipping executable"] += 1
+            # A folder packaged twice keeps the first, Development, game beside the new one.
+            if launcher[:-1] + DEVELOPMENT_GAME_PATH in files:
+                problems["Development executable beside the Shipping one"] += 1
+            if not files.get(launcher[:-1] + RUNTIME_INSTALLER_PATH):
+                problems["missing or empty Visual C++ runtime installer"] += 1
+            if not files.get(launcher[:-1] + LICENCE_INDEX_PATH):
+                problems["missing or empty third-party licence index"] += 1
+            # Microsoft asks not to ship the Direct3D debug layer.
+            if any(path[-1] == "d3d12sdklayers.dll" for path in files):
+                problems["Direct3D debug layer"] += 1
     return problems
 
 
@@ -56,6 +87,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--sha256", required=True, help="trusted 64-digit SHA-256")
+    parser.add_argument("--require-shipping-layout", action="store_true",
+                        help="require the expected FRAYSHIFT Shipping executable layout")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-fA-F0-9]{64}", args.sha256):
         parser.error("--sha256 must be 64 hexadecimal digits")
@@ -67,7 +100,8 @@ def main(argv=None):
                 return 1
             source.seek(0)
             with zipfile.ZipFile(source) as archive:
-                problems = audit_entries(archive.infolist())
+                problems = audit_entries(archive.infolist(),
+                                         require_shipping_layout=args.require_shipping_layout)
     except (OSError, zipfile.BadZipFile, UnicodeError):
         print("FAIL: archive could not be read as a ZIP", file=sys.stderr)
         return 1
@@ -76,7 +110,11 @@ def main(argv=None):
         for reason, count in sorted(problems.items()):
             print(f"FAIL: {reason} ({count})", file=sys.stderr)
         return 1
-    print("PASS: SHA-256 and ZIP paths; payload contents and startup not checked.")
+    if args.require_shipping_layout:
+        print("PASS: SHA-256, ZIP paths and expected Shipping layout; "
+              "build configuration, payload contents and startup not checked.")
+    else:
+        print("PASS: SHA-256 and ZIP paths; payload contents and startup not checked.")
     return 0
 
 

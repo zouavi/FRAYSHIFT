@@ -1,7 +1,9 @@
 // RIXE phase 3 (private path): connection codes (RixeConnectCode.h). No online service and no account.
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeGameSession.h"
+#include "RixeMenuButtons.h"
 #include "RixeModeration.h"
+#include "RixeRejoin.h"
 #include "RixeLocalProfileSubsystem.h"
 
 #include "Engine/Engine.h"
@@ -60,7 +62,12 @@ void URixePrivateCodeSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		GI->GetTimerManager().SetTimer(WatchdogHandle, FTimerDelegate::CreateUObject(this, &URixePrivateCodeSubsystem::Watchdog), 5.0f, true);
-		GI->GetTimerManager().SetTimer(NoteHandle, FTimerDelegate::CreateUObject(this, &URixePrivateCodeSubsystem::DeliverPendingNote), 1.0f, true);
+		// Not a game timer: those stand still while the start page pauses the offline map, where the player comes back.
+		NoteHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+		{
+			DeliverPendingNote();
+			return true;
+		}), 1.0f);
 	}
 	if (GEngine && !IsRunningDedicatedServer())
 	{
@@ -75,6 +82,7 @@ void URixePrivateCodeSubsystem::HandleGameModeInitialized(AGameModeBase* GameMod
 	{
 		return;
 	}
+	if (GameMode->GameSession->IsA<ARixeGameSession>()) return;
 	if (GameMode->GameSession->GetClass() != AGameSession::StaticClass())
 	{
 		UE_LOG(LogRixeCode, Warning, TEXT("This game mode has its own game session: no connection codes here."));
@@ -140,6 +148,10 @@ void URixePrivateCodeSubsystem::RevokeConnectCode()
 	ConnectGate.Revoke();
 	ConnectCode.Reset();
 	ConnectExpiry = 0;
+	if (URixeRejoinSubsystem* Rejoin = GetGameInstance()->GetSubsystem<URixeRejoinSubsystem>())
+	{
+		Rejoin->ForgetPlaces();	// absent players no longer hold a place; they can still come back while there is room
+	}
 	LastMessage = TEXT("Code révoqué : plus personne ne peut rejoindre avec. La partie reste privée.");
 }
 
@@ -175,16 +187,36 @@ FString URixePrivateCodeSubsystem::ApproveConnect(const FString& Options)
 	return Refusal;
 }
 
+/** Login options of a guest: they start at the first '?' (the URL begins with the map path), like the PreLogin options. */
+static FString LoginOptions(const UNetConnection& Connection)
+{
+	int32 First = INDEX_NONE;
+	return Connection.RequestURL.FindChar(TEXT('?'), First) ? Connection.RequestURL.Mid(First) : FString();
+}
+
 void URixePrivateCodeSubsystem::BindSeat(const APlayerController* Player)
 {
-	const UNetConnection* Connection = Player ? Cast<UNetConnection>(Player->Player) : nullptr;
-	if (Connection)
+	if (const UNetConnection* Connection = Player ? Cast<UNetConnection>(Player->Player) : nullptr)
 	{
-		// The options start at the first '?' (the URL begins with the map path), like the PreLogin options.
-		int32 First = INDEX_NONE;
-		Connection->RequestURL.FindChar(TEXT('?'), First);
-		ConnectGate.Bind(First == INDEX_NONE ? FString() : Connection->RequestURL.Mid(First), Connection);
+		ConnectGate.Bind(LoginOptions(*Connection), Connection);
 	}
+}
+
+FString URixePrivateCodeSubsystem::SeatOf(const APlayerController* Player) const
+{
+	const UNetConnection* Connection = Player ? Cast<UNetConnection>(Player->Player) : nullptr;
+	return Connection ? ConnectGate.SeatOf(LoginOptions(*Connection)) : FString();
+}
+
+void URixePrivateCodeSubsystem::BeginPrivateLobby()
+{
+	RevokeConnectCode();
+	ConnectGate.BeginPrivateLobby();
+}
+
+const UNetConnection* URixePrivateCodeSubsystem::ConnectionOf(const FString& Seat) const
+{
+	return Cast<UNetConnection>(ConnectGate.ConnectionOf(Seat));
 }
 
 void URixePrivateCodeSubsystem::RefuseSeat(const APlayerController* Player)
@@ -237,6 +269,10 @@ bool URixePrivateCodeSubsystem::JoinConnectCode(const FString& Code)
 	{
 		JoinSecret = Invite.Secret;
 		JoinSeat = RixeConnect::Hex(RixeConnect::RandomBits());
+	}
+	if (URixeRejoinSubsystem* Rejoin = GetGameInstance()->GetSubsystem<URixeRejoinSubsystem>())
+	{
+		Rejoin->StopRetrying();
 	}
 	LastMessage = TEXT("Connexion à l'hôte...");
 	UE_LOG(LogRixeCode, Log, TEXT("Joining with a connection code."));
@@ -296,30 +332,36 @@ void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriv
 	}
 	else if (Error.Contains(TEXT("Server full"), ESearchCase::IgnoreCase))
 	{
-		Note = TEXT("Partie complete : 12 joueurs maximum (6 contre 6).");
+		Note = TEXT("Partie complète : il n'y a plus de place.");
 	}
 	else if (Type == ENetworkFailure::OutdatedClient || Type == ENetworkFailure::OutdatedServer)
 	{
-		Note = TEXT("Version du jeu differente de celle de l'hote : mets le jeu a jour.");
+		Note = TEXT("Version du jeu différente de celle de l'hôte : mettez le jeu à jour.");
 	}
 	else if (bConnecting && Type == ENetworkFailure::ConnectionTimeout)
 	{
-		Note = TEXT("L'hote ne repond pas : il a peut-etre quitte, ou son pare-feu bloque la connexion.");
+		Note = TEXT("L'hôte ne répond pas : il a peut-être quitté, ou son pare-feu bloque la connexion.");
 	}
 	else if (bConnecting)
 	{
-		Note = TEXT("Connexion a l'hote impossible.");
+		Note = TEXT("Connexion à l'hôte impossible.");
 	}
 	else if (Error.Contains(TEXT("Host closed the connection"), ESearchCase::IgnoreCase))
 	{
-		Note = TEXT("L'hote a quitte la partie.");
+		Note = TEXT("L'hôte a quitté la partie.");
 	}
 	else
 	{
-		Note = TEXT("Connexion a l'hote perdue.");
+		Note = TEXT("Connexion à l'hôte perdue.");
+	}
+	URixeRejoinSubsystem* Rejoin = GI->GetSubsystem<URixeRejoinSubsystem>();
+	const bool bGaveUp = Rejoin && Rejoin->HandleFailure(Type, Error, bConnecting, Note);
+	if (Note.IsEmpty())
+	{
+		return;	// another attempt to come back follows
 	}
 	// A more precise cause (e.g. "Server full" before the drop that follows it) is kept.
-	if (PendingNote.IsEmpty() || FPlatformTime::Seconds() - PendingNoteSince > 5.0)
+	if (bGaveUp || PendingNote.IsEmpty() || FPlatformTime::Seconds() - PendingNoteSince > 5.0)
 	{
 		PendingNote = Note;
 		PendingNoteSince = FPlatformTime::Seconds();
@@ -335,9 +377,15 @@ void URixePrivateCodeSubsystem::DeliverPendingNote()
 	const UGameInstance* GI = GetGameInstance();
 	const UWorld* World = GI ? GI->GetWorld() : nullptr;
 	const double Age = FPlatformTime::Seconds() - PendingNoteSince;
-	if (!World || Age > 120.0 || World->GetNetMode() == NM_Client || World->GetNetMode() == NM_ListenServer)
+	// 4 s: a quick rejoin (match restart, immediate retry) shows nothing. Asked first: in the frame of the loss the
+	// world still counts as a client's, and the note would be dropped below as if the player were back in a match.
+	if (Age < 4.0)
 	{
-		if (World && World->GetNetMode() != NM_Standalone)
+		return;
+	}
+	if (!World || Age > 120.0 || URixeRejoinSubsystem::ModeOf(World) != NM_Standalone)
+	{
+		if (World && URixeRejoinSubsystem::ModeOf(World) != NM_Standalone)
 		{
 			UE_LOG(LogRixeCode, Log, TEXT("Network error not shown: back in a match."));
 		}
@@ -351,11 +399,25 @@ void URixePrivateCodeSubsystem::DeliverPendingNote()
 			return;	// connecting again (code join): wait for the outcome
 		}
 	}
-	// 4 s: a quick rejoin (match restart, immediate retry) shows nothing.
-	if (Age >= 4.0 && RixeCode::ShowNote(GI, PendingNote))
+	URixeMenuButtonsSubsystem* Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>();
+	if (Menu && Menu->IsHomeComing())
+	{
+		return;
+	}
+	// The start page covers the HUD: the note goes on the page while it is open.
+	if ((Menu && Menu->IsMenuVisible() && Menu->ShowHomeNotice(PendingNote)) || RixeCode::ShowNote(GI, PendingNote))
 	{
 		UE_LOG(LogRixeCode, Log, TEXT("Network error shown to the player: %s"), *PendingNote);
 		PendingNote.Reset();
+	}
+}
+
+void URixePrivateCodeSubsystem::ForgetNote()
+{
+	PendingNote.Reset();
+	if (URixeMenuButtonsSubsystem* Menu = GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeMenuButtonsSubsystem>() : nullptr)
+	{
+		Menu->ShowHomeNotice(FString());
 	}
 }
 
@@ -364,8 +426,8 @@ void URixePrivateCodeSubsystem::Deinitialize()
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		GI->GetTimerManager().ClearTimer(WatchdogHandle);
-		GI->GetTimerManager().ClearTimer(NoteHandle);
 	}
+	FTSTicker::GetCoreTicker().RemoveTicker(NoteHandle);
 	if (GEngine && NetFailureHandle.IsValid())
 	{
 		GEngine->OnNetworkFailure().Remove(NetFailureHandle);
@@ -389,6 +451,10 @@ void URixePrivateCodeSubsystem::Watchdog()
 		ConnectGate.Reset();
 		ConnectCode.Reset();
 		ConnectExpiry = 0;
+		if (URixeRejoinSubsystem* Rejoin = GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeRejoinSubsystem>() : nullptr)
+		{
+			Rejoin->ForgetPlaces();
+		}
 	}
 }
 
@@ -494,6 +560,12 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 		if (Parts.Num() < 2)
 		{
 			OutNote = TEXT("Usage : /join CODE");
+			return true;
+		}
+		if (Parts.Num() == 2 && Parts[1].Equals(TEXT("stop"), ESearchCase::IgnoreCase))
+		{
+			URixeRejoinSubsystem* Rejoin = GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeRejoinSubsystem>() : nullptr;
+			OutNote = Rejoin && Rejoin->StopRetrying(true) ? TEXT("Reconnexion automatique arrêtée.") : TEXT("Aucune reconnexion en cours.");
 			return true;
 		}
 		JoinWithCode(FString::Join(TArrayView<const FString>(Parts).RightChop(1), TEXT("")), FString());

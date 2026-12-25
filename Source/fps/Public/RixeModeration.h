@@ -67,6 +67,8 @@ private:
 	static FString AddressDigest(const FString& Salt, const FString& Address);
 
 	FString Kick(const FString& PlayerName, bool bBan, int32 Days, const FString& Actor);
+	/** The same for a player who lost the connection and whose place is kept. False when there is none of that name. */
+	bool RemoveAbsent(const FString& PlayerName, bool bBan, int32 Days, FString& OutName);
 	FString SetModerator(const FString& PlayerName, bool bModerator, const FString& Actor);
 	FString ListPlayers() const;
 	bool IsModerator(const APlayerController* Player) const;

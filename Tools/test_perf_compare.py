@@ -20,8 +20,12 @@ def host_log(map_name="arena", preset="balanced"):
         "LogRixeMatch: Match rules: first team to 1000, time limit 600 s.\n"
         f"LogRixeGraphics: Display: Active: {compare.PRESETS[preset]}\n"
         "LogRixeGraphics: Display:   engine:    ViewDistance=2 AntiAliasing=1 GI=0 ResolutionScale=75%\n"
+        "LogRixeGraphics: Display:   cvars:     r.Lumen.DiffuseIndirect.Allow=0 r.Lumen.Reflections.Allow=0\n"
+        "LogRixeGraphics: Display:   weapon models: level 2 of 4\n"
+        "LogRixeGraphics: Display:   ray tracing: r.RayTracing.Enable=0 r.Lumen.HardwareRayTracing=0 IsRayTracingEnabled=0\n"
         f"LogRixeTest: Report: world=7 mode=host map={Path(baseline.MAPS[map_name]).name} "
         "time=30 pawn=Player team=1 widgets[]\n"
+        f"LogCsvProfiler: Display:   {baseline.CAPTURE_END} : 0.019 seconds\n"
     )
 
 
@@ -41,7 +45,7 @@ class ComparisonTest(unittest.TestCase):
                 "--candidate", str(self.root / "candidate"), "--out", str(self.out),
                 "--map", map_name, "--preset", preset]
         with (patch.object(sys, "argv", argv), patch.object(baseline.subprocess, "Popen", side_effect=launch),
-              patch.object(baseline.subprocess, "run", return_value=Mock(stdout="", returncode=0)),
+              patch.object(baseline.subprocess, "run", return_value=Mock(stdout=b"", returncode=0)),
               patch.object(baseline.time, "sleep"), contextlib.redirect_stdout(io.StringIO())):
             compare.main()
 
@@ -55,6 +59,8 @@ class ComparisonTest(unittest.TestCase):
         self.assertIn("rixe.gfx.Show" if preset == "balanced" else "rixe.gfx.Preset perf", cmd)
         self.assertIn("rixe.test.report 30", cmd)
         self.assertIn("TeamSize 10", cmd)
+        self.assertTrue(cmd.endswith(", csv.ForceExit 1, rixe.test.after 85 csvprofile stop"))
+        self.assertIn("-ExitAfterCsvProfiling", argv)
         log = folder / "Saved/Logs" / f"perf_{map_name}_team10.log"
         self.assertIn(f"-log={log.name}", argv)
         log.parent.mkdir(parents=True)
@@ -78,7 +84,7 @@ class ComparisonTest(unittest.TestCase):
         report = json.loads((self.out / "comparison.json").read_text())
         self.assertEqual(len(list(self.out.glob("*/summary.json"))), 6)
         self.assertEqual(report["medians"]["GameThreadTime_avg"],
-                         {"reference": 12, "candidate": 8, "delta": -4, "target": 8, "median_within_target": True})
+                         {"reference": 12, "candidate": 8, "delta": -4, "target": 13, "median_within_target": True})
         self.assertEqual(report["runs"]["candidate"][1]["GameThreadTime_avg"], 18)
         self.assertEqual(report["runs"]["reference"][0]["frames"], 3750)
         self.assertEqual(report["medians"]["frame_ms_p95"]["candidate"], 16)
@@ -112,20 +118,57 @@ class ComparisonTest(unittest.TestCase):
         self.assertFalse((self.out / "comparison.json").exists())
         self.assertTrue((self.out / "reference-1/summary.json").exists())
 
+    def test_same_scalability_different_runtime_switches_stop_comparison(self):
+        for left, right in (("r.Lumen.Reflections.Allow=0", "r.Lumen.Reflections.Allow=1"),
+                            ("IsRayTracingEnabled=0", "IsRayTracingEnabled=1"),
+                            ("weapon models: level 2", "weapon models: level 1")):
+            with self.subTest(setting=left):
+                self.out = self.root / ("output-" + left.split("=")[0].split(":")[0].replace(" ", "-"))
+
+                def launch(argv):
+                    host = self.write_capture(argv, 10)
+                    if "candidate" in Path(argv[0]).parts:
+                        log = self.out / "candidate-1/Saved/Logs/perf_arena_team10.log"
+                        log.write_text(host_log().replace(left, right), encoding="utf-8")
+                    return host
+
+                with self.assertRaisesRegex(SystemExit, "engine settings differ"):
+                    self.run_comparison(launch)
+                self.assertFalse((self.out / "comparison.json").exists())
+
+    def test_missing_or_duplicate_runtime_diagnostic_is_rejected(self):
+        path = self.root / "host.log"
+        log = host_log()
+        runtime = next(line for line in log.splitlines(keepends=True) if "ray tracing:" in line)
+        for replacement in ("", runtime * 2):
+            path.write_text(log.replace(runtime, replacement), encoding="utf-8")
+            with self.subTest(replacement=replacement), self.assertRaises(SystemExit):
+                compare.check_log(path, "arena", "balanced")
+
     def test_reject_wrong_population(self):
         with self.assertRaisesRegex(SystemExit, "20 moving pawns"):
             self.run_comparison(lambda argv: self.write_capture(argv, 5, pawns=10))
         self.assertFalse((self.out / "comparison.json").exists())
 
-    def test_reject_early_exit_even_with_a_full_csv(self):
-        def launch(argv):
-            host = self.write_capture(argv, 10)
-            host.poll.return_value = 0
-            return host
+    def test_reject_failed_or_unconfirmed_end_even_with_a_full_csv(self):
+        for code, log, message in ((777003, None, "exited with code 777003"),
+                                   (0, "LogCore: Engine exit requested (reason: closed)\n", "end of the capture"),
+                                   (0, "LogCsvProfiler: Display: Capture Ended. Writing CSV to file\n", "end of the capture"),
+                                   (0, "", "end of the capture")):
+            with self.subTest(code=code, log=log):
+                self.out = self.root / f"output-{code}-{len(log or '')}"
 
-        with self.assertRaisesRegex(SystemExit, "early host exit"):
-            self.run_comparison(launch)
-        self.assertFalse((self.out / "comparison.json").exists())
+                def launch(argv):
+                    host = self.write_capture(argv, 10)
+                    host.wait.return_value = code
+                    if log is not None:
+                        path = self.out / "reference-1/Saved/Logs/perf_arena_team10.log"
+                        path.write_text(log, encoding="utf-8")
+                    return host
+
+                with self.assertRaisesRegex(SystemExit, message):
+                    self.run_comparison(launch)
+                self.assertFalse((self.out / "comparison.json").exists())
 
     def test_reject_ambiguous_capture(self):
         def launch(argv):
@@ -153,13 +196,24 @@ class ComparisonTest(unittest.TestCase):
             self.run_comparison(lambda _: self.fail("unexpected launch"))
 
     def test_use_unrounded_values_at_thresholds(self):
-        self.run_comparison(lambda args: self.write_capture(args, 8.004))
+        self.run_comparison(lambda args: self.write_capture(args, 13.004))
         report = json.loads((self.out / "comparison.json").read_text())
         self.assertFalse(report["medians"]["GameThreadTime_avg"]["median_within_target"])
 
+    def test_game_thread_targets_depend_on_the_map(self):
+        runs = {role: [{"GameThreadTime_avg": 12.5, "GameThreadTime_p95": 16}] * 3
+                for role in ("reference", "candidate")}
+        for map_name, average, p95, reached in (("arena", 13, 17, True), ("depot", 12, 15, False)):
+            with self.subTest(map_name=map_name):
+                result = compare.compare(runs, "balanced", map_name)
+                self.assertEqual(result["GameThreadTime_avg"]["target"], average)
+                self.assertEqual(result["GameThreadTime_avg"]["median_within_target"], reached)
+                self.assertEqual(result["GameThreadTime_p95"]["target"], p95)
+                self.assertEqual(result["GameThreadTime_p95"]["median_within_target"], reached)
+
     def test_one_missing_gpu_sample_prevents_a_gpu_verdict(self):
         result = compare.compare({"reference": [{"GPUTime_avg": 9}] * 3,
-                                  "candidate": [{"GPUTime_avg": 10}, {}, {"GPUTime_avg": 12}]}, "balanced")
+                                  "candidate": [{"GPUTime_avg": 10}, {}, {"GPUTime_avg": 12}]}, "balanced", "arena")
         self.assertEqual(result["GPUTime_avg"], {"reference": 9, "candidate": None})
 
 
