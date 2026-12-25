@@ -212,6 +212,23 @@ def build_material(folder):
         log("MATERIAL %s %s %s" % (name, "kept" if before == after else "CHANGED", after))
 
 
+def field_finish():
+    """Muted enamel and graphite on the standard skin. Leave unlocked palettes intact."""
+    for name, colour, metal, rough, wear, grain in [
+        ("MI_Skin0_Body", (0.079, 0.091, 0.077), .56, .42, .62, .83),
+        ("MI_Wpn_Detail", (.033, .037, .042), .78, .35, .68, .68),
+        ("MI_Skin0_Accent", (.165, .143, .095), .73, .4, .38, .44),
+    ]:
+        mi = L.load_asset(MATS + "/" + name)
+        M.set_material_instance_vector_parameter_value(mi, "BaseColor", unreal.LinearColor(*colour, 1.0))
+        for key, value in (("Metallic", metal), ("Roughness", rough), ("Wear", wear), ("Grain", grain)):
+            M.set_material_instance_scalar_parameter_value(mi, key, value)
+        if name.endswith("_Accent"):
+            M.set_material_instance_scalar_parameter_value(mi, "EmissiveStrength", 0.0)
+        M.update_material_instance(mi)
+        L.save_loaded_asset(mi, False)
+
+
 def import_mesh(gid, folder):
     SM = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     name = "SM_" + gid
@@ -220,6 +237,8 @@ def import_mesh(gid, folder):
     if not old:
         log("MISSING ASSET %s" % name)
         return
+    slots = [str(s.material_slot_name) for s in old.static_materials]
+    anchors = [key for key in ("Muzzle", "Sight", "Under") if old.find_socket(key)]
     mesh = import_file(os.path.join(folder, name + "_LOD0.fbx"), where, name, mesh_options())
     for lod in range(1, 5):
         if SM.import_lod(mesh, lod, os.path.join(folder, "%s_LOD%d.fbx" % (name, lod))) != lod:
@@ -234,6 +253,10 @@ def import_mesh(gid, folder):
         log("FAILED screen sizes of %s" % name)
     q = unreal.PerQualityLevels
     mesh.set_min_lod_for_quality_levels({q.LOW: 4, q.MEDIUM: 3, q.HIGH: 2, q.EPIC: 1, q.CINEMATIC: 0}, 1)
+    if slots != [str(s.material_slot_name) for s in mesh.static_materials] or any(not mesh.find_socket(k) for k in anchors):
+        raise RuntimeError("Slot or socket regression: " + name)
+    if mesh.get_num_lods() != 5 or not SM.has_vertex_colors(mesh):
+        raise RuntimeError("Incomplete models: " + name)
     L.save_loaded_asset(mesh, False)
     n = mesh.get_num_lods()
     log("OK %s lods=%d tris=%s slots=%s sections=%s colours=%s sockets=%s" % (
@@ -249,7 +272,9 @@ def main():
         return
     folder = cmd.split("RIXEWPN=")[1].split()[0].strip('"')
     only = cmd.split("RIXEONLY=")[1].split()[0].split(",") if "RIXEONLY=" in cmd else None
-    build_material(folder)
+    if "-RixeKeepMaster" not in cmd:
+        build_material(folder)
+    field_finish()
     for f in sorted(os.listdir(folder)):
         if f.startswith("SM_") and f.endswith("_LOD0.fbx"):
             gid = f[3:-9]

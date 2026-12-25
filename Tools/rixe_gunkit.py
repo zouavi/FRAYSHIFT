@@ -340,11 +340,33 @@ class Kit(rb.Gun):
         c, s = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
         self.loft([(y, z + 0.1, hw + 0.2, depth + 0.28, tilt, e), (y + 0.55 * s, z - 0.55 * c, hw + 0.2, depth + 0.28, tilt, e)], plate, part, 0.1)
 
+    def accent_strip(self, y, z, ly, lz, x):
+        self.wedge_strip(y - ly / 2, y + ly / 2, z, lz, x)
+
     def wedge_strip(self, y0, y1, z, h, x, mat=A, part='Accent'):
-        """Glowing inlay with angled ends on both sides."""
-        pts = [(y0, z - h / 2), (y1 - h, z - h / 2), (y1, z + h / 2), (y0 + h, z + h / 2)]
-        for s in (LEFT, RIGHT):
-            self.profile(pts, *sorted((s * (x - 0.2), s * (x + 0.05))), mat, 0.03, part)
+        """Inset enamel, a chamfered dark surround and two stepped end caps."""
+        def plate(start, end, half, inner, outer, finish, bevel):
+            cut = min(half * 0.62, (end - start) * 0.2)
+            profile = [(start, z - half + cut), (start + cut, z - half),
+                       (end - cut * 2, z - half), (end, z - half + cut * 2),
+                       (end, z + half - cut), (end - cut, z + half),
+                       (start + cut * 2, z + half), (start, z + half - cut * 2)]
+            for side in (LEFT, RIGHT):
+                self.profile(profile, *sorted((side * (x + inner), side * (x + outer))), finish, bevel, part)
+
+        plate(y0, y1, h * 0.93, -0.32, 0.09, D, 0.055)
+        margin = 0.83 if self.level else 0.36
+        plate(y0 + margin, y1 - margin, h * 0.28, 0.04, 0.115, mat, 0.018)
+        if self.level:
+            for start in (y0 + 0.09, y1 - 0.77):
+                plate(start, start + 0.68, h * 0.8, 0.05, 0.16, B, 0.04)
+                if self.hd:
+                    for side in (LEFT, RIGHT):
+                        self.pin(side * (x + 0.16), start + 0.34, z, h * 0.39, D, 0.055, side)
+        if self.level == 3:
+            for i in range(3):
+                y = y0 + 1.12 + i * 0.31
+                plate(y, y + 0.13, h * 0.53, 0.07, 0.145, B, 0.016)
 
     def text(self, string, y, z, size, x, side=LEFT, mat=D, always=False):
         """Raised lettering, readable in Unreal (left-handed frame). Ultra model only unless always."""
