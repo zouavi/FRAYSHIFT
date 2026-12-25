@@ -6,7 +6,7 @@ It sends a few small UDP probes to a **diagnostic responder** and reports packet
 
 ```
 cargo build --release
-rixe-netcheck echo [--bind 0.0.0.0:7778] [--max-runtime SECS]        # host side
+rixe-netcheck echo [--bind ADDR:PORT] [--max-runtime SECS]           # host side
 rixe-netcheck probe HOST[:PORT] [--count N] [--interval-ms N] [--timeout-ms N] [--json]   # player side
 ```
 
@@ -15,10 +15,11 @@ Result: `stable`, `variable`, `degraded` or `test unavailable`, with the observe
 ## What it does and does not measure
 
 - It measures the path to the responder, **not the game**. The report says so. Final quality depends on the host, its network, the route and the other players (spec 61.2).
-- The game's own UDP port (7777) cannot answer these probes, so the host must also run `rixe-netcheck echo` on a second UDP port (default **7778**) and open it like the game port. If nothing answers, the result is `test unavailable`, never an invented score, and it does not prove the game host is unreachable.
+- The game's own UDP port (7777) cannot answer these probes, so the host must also run `rixe-netcheck echo` on a second UDP port (default **7778**). By default it listens on `127.0.0.1` only, so it opens nothing to other PCs. To answer other players the host must choose it: `echo --bind 0.0.0.0:7778`, plus the firewall and router rule, as for the game port. Whether RIXE should ask hosts for a second port is still an owner decision. If nothing answers, the result is `test unavailable`, never an invented score, and it does not prove the game host is unreachable.
+- An unknown name or a missing network also gives `test unavailable` (exit code 3), with the reason. Loss is then not given (`null` in the JSON output).
 - All values are observed. Nothing is estimated.
 - Jitter is the mean absolute difference between the round-trip times of consecutive answered probes.
-- Thresholds are **provisional**: stable = loss at most 1%, jitter at most 15 ms, slowest minus fastest at most 100 ms; degraded = loss above 5% or jitter above 40 ms; anything else is variable. They are constants in `src/lib.rs` and have not been validated on real networks.
+- Thresholds are **provisional**: stable = loss at most 1%, jitter at most 15 ms, slowest minus fastest at most 100 ms; degraded = loss above 5%, jitter above 40 ms or average round trip above 200 ms (the limits of the in-game warning, `RixeNetStatsSubsystem.h`); anything else is variable. They are constants in `src/lib.rs` and have not been validated on real networks.
 
 ## Privacy, cost and robustness (spec 61.3)
 
@@ -34,6 +35,6 @@ Result: `stable`, `variable`, `degraded` or `test unavailable`, with the observe
 
 ## Verification status
 
-Checked on Linux only (`cargo test`: 13 tests, run repeatedly; `cargo clippy --all-targets -- -D warnings`; `cargo fmt --check`), plus one manual loopback run of `echo` and `probe`.
+Checked on Windows 10 (Rust 1.100.1, 25 December 2026): `cargo test` (18 tests, 12 runs of 12), `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`. Manual runs of `echo` and `probe` on one PC: stable result, JSON output, unknown name, nothing listening, no usable address. The first version was checked on Linux.
 
-**Not run / not verified:** Windows (the target platform); any real network, two physical PCs, NAT, mobile or limited connections; simulated latency and loss with a network emulator; comparison of this check with in-match measurements (spec 61 validation criteria); integration in the game or launcher (none yet). Region selection and the in-game measurement system (spec 17, 87) are out of scope.
+**Not run / not verified:** any real network, two physical PCs, NAT, mobile or limited connections; simulated latency and loss with a network emulator; comparison of this check with in-match measurements (spec 61 validation criteria); integration in the game or launcher (none yet). The required CI check does not run these tests. Region selection and the in-game measurement system (spec 17, 87) are out of scope.
