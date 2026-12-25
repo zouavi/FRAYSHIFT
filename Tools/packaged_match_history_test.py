@@ -187,7 +187,7 @@ def page_checks(log_text: str, rows: list[Match]) -> dict[str, bool]:
         "history_page_lists_every_match": shown is not None and len([p for p in shown[1].split(" | ") if p.strip()]) == len(rows),
         "history_page_french_dates": shown is not None and all(re.search(r"\d\d/\d\d/20\d\d \d\d:\d\d", p) for p in shown[1].split(" | ") if p.strip()),
         "history_page_no_rate_on_few_matches": said is not None and "%" not in said[1],
-        "sound_tests_really_played": [t[0] for t in tests] == ["0", "1", "2"] and all(t[1] == "1" for t in tests),
+        "sound_tests_really_played": [t[0] for t in tests] == ["1", "2", "0"] and all(t[1] == "1" for t in tests),  # left, right, both: the order of the clicks
     }
 
 

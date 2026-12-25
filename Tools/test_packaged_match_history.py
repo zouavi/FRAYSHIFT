@@ -91,7 +91,7 @@ class MatchHistoryTest(unittest.TestCase):
             self.assertFalse(any(runner.export_checks(folder, [replace(self.team, kills=1)])[k] for k in ("export_csv_rows", "export_json_rows", "export_map_totals")))
 
     def test_pages(self):
-        tests = "\n".join(f"output test side={s} voice=1 channels=2 level=0.80 muted=0" for s in range(3))
+        tests = "\n".join(f"output test side={s} voice=1 channels=2 level=0.80 muted=0" for s in (1, 2, 0))
         log = f"rixe.test.matches: clicked=1 shown=1\nrixe.test.matches: totals: a | b\nrixe.test.matches: list: 25/12/2026 02:23 one | 24/12/2026 23:05 two\n{tests}"
         self.assertTrue(all(quiet(runner.page_checks, log, [self.team, self.gun]).values()))
         self.assertFalse(quiet(runner.page_checks, log, [self.team])["history_page_lists_every_match"])
