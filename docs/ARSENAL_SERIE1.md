@@ -119,7 +119,8 @@ Done and checked on 11 Dec 2026:
   speed) and forbids inventing them. They are not documented yet, so no weapon Blueprint, loadout entry or
   balance value was created: the meshes are not playable.
 - PBR textures (Krita / Material Maker), rigging and animations (reload, inspect).
-- Performance. The first-person view was checked in pictures of a packaged build on 25 Dec 2026 (hip and sight, on Arena
+- Performance on Depot and at Ultra. On Arena, 10 v 10, the new models have no measurable cost at Balanced and High
+  (25 Dec 2026, one PC, section 248 of the follow-up record). The first-person view was checked in pictures of a packaged build on 25 Dec 2026 (hip and sight, on Arena
   and Depot); there is no close inspection view in the game, and clipping was only looked at in those pictures.
 - Spec 71.4 asks for one reference prototype before a series; the owner asked for up to ten on 11 Dec 2026.
 
