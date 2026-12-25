@@ -1,12 +1,12 @@
 # Repair, update and connection check: scope and open design
 
-State on 25 December 2026. This note proposes; it approves nothing.
+State on 25 December 2026. The owner approved merging the two tools as separate programs, outside the 1.0 package. The rest of this note proposes; it approves nothing.
 
 ## Scope check for Windows 1.0
 
 | Feature | Approved in | In 1.0? | State |
 |---|---|---|---|
-| Check and repair the game files | spec 44.1 | not named in `DECISIONS_PC_SCOPE_2026-12-12.md`; `ROADMAP.md` asks for owner approval | check and local repair written and tested ([rixe-integrity](../Tools/RixeIntegrity/README.md)) |
+| Check and repair the game files | spec 44.1 | not named in `DECISIONS_PC_SCOPE_2026-12-12.md`; merged as a separate program, outside the package | check and local repair written and tested ([rixe-integrity](../Tools/RixeIntegrity/README.md)) |
 | Download control for updates | spec 66 | same | not written, design below |
 | Connection check before joining | spec 61 | same | written, tested on one PC ([rixe-netcheck](../Tools/RixeNetCheck/README.md)) |
 | Dedicated server | spec 12 | after 1.0 if the engine source is not available | not started |
@@ -26,6 +26,6 @@ The service-free decision of 6 December 2026 and the EUR 0 budget apply to all o
 
 ## Owner decisions
 
-- Merge the tools as separate programs, outside the 1.0 package?
+- Merge the tools as separate programs, outside the 1.0 package? **Yes (owner, 25 December 2026).** The questions below are open.
 - After 1.0: who keeps the signing key, and is the GitHub release page the official source?
 - Connection check: second port, answer inside the game, or drop it?
