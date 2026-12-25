@@ -5059,3 +5059,16 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 - **Host plus joining client on Estuaire (package, same PC):** both ended with exit 0, the client sees the finished map, no fatal error or ensure.
 
 **Limits:** pictures looked at by the assistant, not by players. Balance seen with bots only. One PC, two frame-time runs per case; other presets and frame times on a joining client not measured.
+
+## 250. Phase 5 — Repair and connection check tools (task 14, 25 December 2026)
+
+**Result: both tools work on Windows on one PC. They are outside the game and outside the 1.0 package; the owner approved merging them as separate programs on 25 December 2026. Shipping them still needs approval.** No game source, asset or setting changed, so no Unreal build was run. Section 248 belongs to the open PR 432.
+
+- **Scope:** spec 44.1, 61 and 66 are approved features, but `DECISIONS_PC_SCOPE_2026-12-12.md` does not name them for 1.0. Dedicated server not started. Details and open choices: `docs/REPAIR_AND_CONNECTION_TOOLS.md`.
+- **`rixe-integrity repair`:** replaces only damaged files from a local copy, checked by SHA-256 before and after the copy. Added here: rollback manifest and printed command, lock against two repairs at once, disk space reserved first, `--apply` refused without a pinned hash.
+- **Defect found on Windows and corrected:** a read-only damaged file could not be repaired.
+- **`rixe-netcheck`:** loss, delay and jitter to a responder on a second UDP port. Now listens on this PC only unless the host chooses otherwise; no network or an unknown name gives "test unavailable" instead of an error; same delay limit as the in-game warning.
+- **Tests on Windows:** repair 32 unit and 3 command-line tests, connection check 18 tests (12 runs of 12), clippy without warnings.
+- **Copy of a real package** (`pub-d17cfb7`, 48 files, 1.1 GB): changed byte in a 329 MB file, truncated file, deleted file; process killed during the copy, original intact, next run completed; rollback restored the exact previous bytes; player file and unknown file untouched; the original package still matches its manifest.
+
+**Limits:** connection check on loopback only. No download, signature, quarantine or launcher. Game not started after a repair. Power loss, antivirus locks and other PCs not tested. The required CI check does not run the tests of these tools.
