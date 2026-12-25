@@ -334,7 +334,7 @@ namespace
 		}
 		for (TActorIterator<ASkyLight> It(&World); It; ++It)
 		{
-			It->GetLightComponent()->SetIntensity(1.05f);
+			It->GetLightComponent()->SetIntensity(1.7f);
 			It->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.95f, 0.88f));
 		}
 		FActorSpawnParameters Params;
@@ -414,6 +414,9 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 			S.AmbientOcclusionIntensity = 0.8f;
 			S.bOverride_AmbientOcclusionRadius = true;
 			S.AmbientOcclusionRadius = 150.f;
+			// The finished surfaces are darker than bare concrete: keep the shade as readable as before, nobody hides in it.
+			S.bOverride_ColorGammaShadows = true;
+			S.ColorGammaShadows = FVector4(1, 1, 1, 1.4);
 		}
 		S.bOverride_ColorContrast = true;
 		S.ColorContrast = FVector4(1,1,1,1.045);
