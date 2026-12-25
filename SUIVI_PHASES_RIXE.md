@@ -5031,3 +5031,31 @@ Code `947a1f1` (view code `cb9bad6`; the later commit only changes the test comm
 - **`motion_test.py` on `dev-947a1f17-aim`:** 2 runs of 2 passed. Normal 2.49 and 2.44 cm while walking, reduced 0.00 cm and 0.00 degrees, camera never moved. The other packaged tests were not run again on this package: only a test command differs.
 
 **Limits:** pictures looked at by the assistant, not by players. The pistol's sprint pose turned to the left comes from Epic's animation and was the same before. No new reload or inspection animation. One PC.
+
+## 249. Phase 5 — Estuaire: finished surfaces, light, shadows, complete matches (task 12, 25 December 2026)
+
+**Result: Estuaire keeps its layout and its late-afternoon lock, with finished surfaces, readable shade and no overexposed hall. It stays outside the rotation.**
+Code `1370368`, package `dev-estuaire2-aim` (private), UE 5.8.4, one PC (GTX 1070, i5-4670K, 1920x1080). Section 248 belongs to the open PR 432.
+
+- **Look:** added when the map starts, on a host and on a joining client; the level file and all assets are unchanged. Panelled concrete and plates, sea and horizon without the gap line, lamps, pipes, gate and machinery detail. The parts have no collision, no effect on navigation, no shadow.
+- **Light:** low warm sun, shadow distance 90 m with finer near cascades, exposure -0.35, more sky light in the shade.
+- **Defect found in the first version (`c1e59b7`) and corrected:** in High the shade of the camps was darker than on the original map (mean luminance 23 instead of 53, on 255). Now 55; the lit wall is 163 instead of 215.
+- **Reference:** started with `-dpcvars=rixe.art.Detail=0`, the map is exactly its file. 16 pictures before and 16 after from the same eight cameras, Balanced and High.
+- **Balance:** the layout is mirrored and was not changed. Three complete bot matches of 10 v 10: original map 94-100, `c1e59b7` 89-100, final code 100-96 (5 min 42 s, 214 spawns, 7 hit within 3 s, 0 killed within 5 s), then a seamless restart. No bot stuck, no fatal error or ensure. Bots mostly
+  cross by the hall (final: 89 of 101 crossings); this comes from the roam query shared by all maps, not changed here. Figures: `Estuaire-Bilan-Equilibre.md`.
+- **Rotation:** version 1.0 is approved with Arena and Depot only (`DECISIONS_PC_SCOPE_2026-12-12.md`), so menus, lobby and rotation are untouched. A question for the owner is recorded.
+
+| Preset | Estuaire | FPS | 1% low | Frame p95 | Game thread avg / p95 | GPU avg | Frames over 50 ms |
+|---|---|---|---|---|---|---|---|
+| Balanced | finished | 93.0 / 91.3 | 57.4 / 47.9 | 13.32 / 13.74 | 10.67 / 13.43 and 10.83 / 13.73 | 6.28 / 6.30 | 0 / 0 |
+| Balanced | original | 94.0 / 93.7 | 59.3 / 57.1 | 13.20 / 13.25 | 10.59 / 13.34 and 10.61 / 13.45 | 6.26 / 6.24 | 0 / 0 |
+| High | finished | 59.0 / 58.9 | 50.6 / 50.8 | 17.88 / 17.80 | 10.11 / 12.36 and 10.21 / 12.44 | 16.26 / 16.30 | 0 / 0 |
+| High | original | 60.8 / 60.8 | 50.6 / 51.0 | 17.29 / 17.26 | 10.23 / 12.46 and 10.25 / 12.60 | 15.79 / 15.79 | 0 / 0 |
+
+Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. Balanced is inside the limits agreed for issue 251 in the four runs. High costs about 0.5 ms of GPU time more than the original map; no limit was agreed for High.
+
+- `verify.ps1` on `1370368`: fpsEditor and fps built, 126/126 `RIXE.*` tests, CompileAllBlueprints 0 errors, 0 warnings, 0 failed to load.
+- **Packaged tests on `dev-estuaire2-aim`:** `score`, `gungame`, `respawn`, `latejoin` passed. `views`, known to be unstable (section 246): 3 invocations, 1 passed, 2 had one failed run of 3. Not counted as passed.
+- **Host plus joining client on Estuaire (package, same PC):** both ended with exit 0, the client sees the finished map, no fatal error or ensure.
+
+**Limits:** pictures looked at by the assistant, not by players. Balance seen with bots only. One PC, two frame-time runs per case; other presets and frame times on a joining client not measured.

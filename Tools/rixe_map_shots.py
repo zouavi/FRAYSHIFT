@@ -2,7 +2,7 @@
 
 Runs a play session inside the full editor, so runtime art direction and presets are the real ones:
     UnrealEditor fps.uproject -ExecCmds="py <path>/rixe_map_shots.py" -RenderOffscreen -nosplash
-        -RIXESHOTS=<output folder> [-RIXEMAPS=arena,depot,range] [-RIXEPRESETS=balanced,high] [-RIXECAMS=yard,lane]
+        -RIXESHOTS=<output folder> [-RIXEMAPS=arena,depot,range,estuaire] [-RIXEPRESETS=balanced,high] [-RIXECAMS=yard,lane]
 Two still mannequins stand in each map, one in the sun and one in the shade, to judge how well a player stands out.
 Nothing is saved. Stop the editor once the log shows "RIXE shots: done".
 """
@@ -37,6 +37,16 @@ MAPS = {
         "sign": ((-2950, -800, 170), (-2300, -1250, 250)),
         "far": ((-300, 1300, 170), (3500, -400, 230)),
         "fallen": ((-2800, -200, 170), (-2400, 0, 120)),
+    }),
+    "estuaire": ("/Game/Rixe/Maps/Lvl_RixeEstuaire", ((-600, 1350, 0, 180), (-700, -650, 0, 180)), {
+        "gallery": ((-430, -1650, 465), (-181, -721, 347)),
+        "hall": ((-1750, -820, 170), (900, -250, 330)),
+        "doors": ((-1050, -150, 170), (500, 900, 420)),
+        "quay": ((-2150, 1250, 170), (900, 1650, 260)),
+        "lock": ((-250, 1150, 170), (300, 2500, 330)),
+        "deck": ((-1250, -2000, 470), (1000, -1500, 470)),
+        "spawn": ((-2950, -650, 170), (-1000, -350, 420)),
+        "bridge": ((-1150, -1000, 170), (700, -1250, 330)),
     }),
 }
 MANNEQUIN = "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"

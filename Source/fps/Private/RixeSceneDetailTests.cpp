@@ -1,4 +1,4 @@
-// Automation tests of the presentation detail of the Arena and the Range (no network).
+// Automation tests of the presentation detail of the Arena, the Range and Estuaire (no network).
 // Run: UnrealEditor-Cmd fps.uproject -ExecCmds="Automation RunTests RIXE.SceneDetail; Quit" -nullrhi -unattended
 #include "Misc/AutomationTest.h"
 
@@ -20,11 +20,23 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSceneDetailPassiveTest, "RIXE.SceneDetail.
 bool FRixeSceneDetailPassiveTest::RunTest(const FString& Parameters)
 {
 	// The space where players walk and shoot, a little inside the walls: nothing may stand in it.
-	struct FCase { const TCHAR* Map; FBox Play; bool bBuilt; };
+	struct FCase { const TCHAR* Map; TArray<FBox> Play; bool bBuilt; };
 	const FCase Cases[] = {
-		{ TEXT("Lvl_ArenaShooter"), FBox(FVector(-1370, -1670, 5), FVector(1370, 1670, 450)), true },
-		{ TEXT("Lvl_RixeRange"), FBox(FVector(-3700, -1940, 5), FVector(3900, 1940, 400)), true },
-		{ TEXT("Lvl_RixeDepot"), FBox(ForceInit), false },
+		{ TEXT("Lvl_ArenaShooter"), { FBox(FVector(-1370, -1670, 5), FVector(1370, 1670, 450)) }, true },
+		{ TEXT("Lvl_RixeRange"), { FBox(FVector(-3700, -1940, 5), FVector(3900, 1940, 400)) }, true },
+		{ TEXT("Lvl_RixeDepot"), {}, false },
+		// Estuaire has walls and machines inside: one box per open space, west half, then its mirror image.
+		{ TEXT("Lvl_RixeEstuaire"), {
+			FBox(FVector(-2340, 960, 5), FVector(0, 1440, 500)),       // quay, along the hall
+			FBox(FVector(-3180, 1760, 5), FVector(0, 2190, 500)),      // quay, along the parapet
+			FBox(FVector(-3180, -2180, 5), FVector(-2450, 2190, 500)), // camp
+			FBox(FVector(-2350, -1390, 5), FVector(-1310, 450, 700)),  // hall, camp side
+			FBox(FVector(-1000, -970, 5), FVector(0, -480, 700)),      // hall, below the gallery
+			FBox(FVector(-1000, -970, 5), FVector(-480, 290, 700)),    // hall, beside the turbine
+			FBox(FVector(-1640, 575, 5), FVector(0, 840, 500)),        // hall, along the sea wall
+			FBox(FVector(-600, -1490, 305), FVector(0, -1010, 680)),   // gallery bridge
+			FBox(FVector(-890, -2175, 305), FVector(-210, -1510, 620)),// gallery deck
+		}, true },
 	};
 	for (const FCase& Case : Cases)
 	{
@@ -40,7 +52,16 @@ bool FRixeSceneDetailPassiveTest::RunTest(const FString& Parameters)
 			auto Count = [&](const FBox& Box)
 			{
 				++Parts;
-				InPlay += Box.Intersect(Case.Play) ? 1 : 0;
+				for (const FBox& Play : Case.Play)
+				{
+					const FBox Mirror(FVector(-Play.Max.X, Play.Min.Y, Play.Min.Z), FVector(-Play.Min.X, Play.Max.Y, Play.Max.Z));
+					if (Box.Intersect(Play) || (Case.Play.Num() > 1 && Box.Intersect(Mirror)))
+					{
+						++InPlay;
+						AddInfo(FString::Printf(TEXT("%s: part in the play space at %s"), Case.Map, *Box.GetCenter().ToString()));
+						break;
+					}
+				}
 			};
 			for (UPrimitiveComponent* Part : TInlineComponentArray<UPrimitiveComponent*>(Detail))
 			{

@@ -1,6 +1,7 @@
 #include "RixeSceneDetail.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
@@ -17,7 +18,7 @@ namespace
 	const FName DetailTag(TEXT("RixeSceneDetail"));
 
 	TAutoConsoleVariable<int32> CVarDetail(TEXT("rixe.art.Detail"), 1,
-		TEXT("Arena and Range presentation detail: 1 shown, 0 hidden."),
+		TEXT("Presentation detail of the Arena, the Range and Estuaire: 1 shown, 0 hidden."),
 		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable* Variable)
 		{
 			for (TObjectIterator<AActor> It; It; ++It)
@@ -72,6 +73,26 @@ namespace
 
 		bool IsValid() const { return Owner != nullptr; }
 		AActor* GetOwner() const { return Owner; }
+
+		/** Gives a map its own colour for one finish. Call it before any part uses that finish. */
+		void Repaint(EFinish Finish, const FLinearColor& Alloy, const FLinearColor& Inlay)
+		{
+			Finishes[int32(Finish)] = PanelFinish(Alloy, Inlay);
+		}
+
+		/** Small lamp without shadows, for a covered place that daylight does not reach. */
+		void Lamp(const FVector& Place, float Candelas, float Reach, const FLinearColor& Colour)
+		{
+			auto* Light = NewObject<UPointLightComponent>(Owner);
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->SetIntensityUnits(ELightUnits::Candelas);
+			Light->SetIntensity(Candelas);
+			Light->SetAttenuationRadius(Reach);
+			Light->SetLightColor(Colour);
+			Light->SetCastShadows(false);
+			Light->SetWorldLocation(Place);
+			Light->RegisterComponent();
+		}
 
 		UMaterialInstanceDynamic* PanelFinish(const FLinearColor& Alloy, const FLinearColor& Inlay) const
 		{
@@ -586,6 +607,331 @@ namespace
 			}
 		}
 	}
+
+	// Estuaire: a tidal lock in front of a turbine hall. Colours of the map, not of the Arena.
+	void AddEstuaireLock(FKit& Kit)
+	{
+		for (const double Side : {-1., 1.})
+		{
+			// Lock gate: girders, stiffeners and a footbridge with a brass handrail.
+			const FTransform Gate(FRotator(0, Side * 13., 0), FVector(Side * 780., 2390., 0));
+			auto On = [&](EFinish Finish, const FVector& Place, const FVector& Size)
+			{
+				Kit.Box(Finish, Gate.TransformPosition(Place), Size, Gate.Rotator());
+			};
+			for (const double Z : {140., 235., 330.})
+			{
+				On(EFinish::Brick, FVector(0, -55, Z), FVector(1090, 12, 16));
+			}
+			for (int32 I = -3; I <= 3; ++I)
+			{
+				On(EFinish::Brick, FVector(I * 170., -54, 85), FVector(18, 9, 530));
+				On(EFinish::Steel, FVector(I * 170., -44, 408), FVector(6, 6, 90));
+				On(EFinish::Steel, FVector(I * 170., 44, 408), FVector(6, 6, 90));
+			}
+			On(EFinish::Dark, FVector(0, 0, 360), FVector(1110, 112, 9));
+			for (const double Edge : {-44., 44.})
+			{
+				On(EFinish::Orange, FVector(0, Edge, 454), FVector(1060, 7, 7));
+				On(EFinish::Steel, FVector(0, Edge, 410), FVector(1060, 4, 4));
+			}
+			// Rack arm that opens the gate.
+			Kit.Link(EFinish::Steel, Gate.TransformPosition(FVector(Side * 120., 0, 372)), FVector(Side * 1400., 2480., 430), 11);
+
+			// Machine tower: tide gauge, ladder, window and lamp.
+			const FVector Tower(Side * 1400., 2385., 0);
+			Kit.Box(EFinish::Light, Tower + FVector(-Side * 70., -3, 320), FVector(34, 6, 420));
+			for (int32 Mark = 0; Mark < 21; ++Mark)
+			{
+				const bool bMetre = Mark % 5 == 0;
+				Kit.Box(EFinish::Dark, Tower + FVector(-Side * (bMetre ? 70. : 77.), -7, 120. + Mark * 20.), FVector(bMetre ? 34 : 18, 2, bMetre ? 7 : 4));
+			}
+			Kit.Box(EFinish::Dark, Tower + FVector(Side * 45., -3, 505), FVector(110, 8, 90));
+			Kit.Box(EFinish::WarmGlow, Tower + FVector(Side * 45., -8, 505), FVector(92, 4, 62));
+			Kit.Box(EFinish::Dark, Tower + FVector(Side * 45., -11, 505), FVector(5, 4, 62));
+			Kit.Box(EFinish::Orange, Tower + FVector(0, 0, 590), FVector(252, 8, 12));
+			for (const double Edge : {-18., 18.})
+			{
+				Kit.Box(EFinish::Steel, Tower + FVector(Side * 45. + Edge, -12, 280), FVector(5, 5, 340));
+			}
+			for (double Z = 130.; Z < 450.; Z += 32.)
+			{
+				Kit.Box(EFinish::Steel, Tower + FVector(Side * 45., -12, Z), FVector(36, 4, 4));
+			}
+			Kit.Rod(EFinish::Steel, FVector(Side * 1400., 2560., 780), 6, 300);
+			Kit.Box(EFinish::Steel, FVector(Side * 1400., 2560., 850), FVector(150, 5, 5));
+			Kit.Ball(EFinish::WarmGlow, FVector(Side * 1400., 2560., 940), 14);
+		}
+		// Mooring posts on the parapet and the painted edge of the quay.
+		for (int32 I = -3; I <= 3; ++I)
+		{
+			Kit.Rod(EFinish::Dark, FVector(I * 900., 2222., 135), 13, 22);
+			Kit.Rod(EFinish::Dark, FVector(I * 900., 2222., 149), 18, 7);
+		}
+		Kit.Box(EFinish::Orange, FVector(0, 2120, 0.4), FVector(6380, 12, 0.8));
+		// Slab joints of the wet quay.
+		for (int32 I = -7; I <= 7; ++I)
+		{
+			Kit.Box(EFinish::Dark, FVector(I * 400., 1530., 0.2), FVector(5, 1160, 0.5));
+		}
+		Kit.Box(EFinish::Dark, FVector(0, 1550, 0.2), FVector(6380, 5, 0.5));
+		Kit.Box(EFinish::Dark, FVector(0, 975, 0.4), FVector(3300, 26, 0.9));
+	}
+
+	// Behind the lock: harbour entrance, lighthouse, far shore. Everything stands beyond the closed quay.
+	void AddEstuaireHorizon(FKit& Kit)
+	{
+		for (const double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Navy, FVector(Side * 7400., 15000., -80), FVector(12000, 900, 300));
+			Kit.Box(EFinish::Light, FVector(Side * 7400., 14600., 90), FVector(12000, 120, 60));
+			for (int32 I = 0; I < 14; ++I)
+			{
+				const double Bend = (I * 37) % 11 - 5.;
+				Kit.Box(EFinish::Navy, FVector(Side * (1700. + I * 830.), 14450. + Bend * 18., -150), FVector(420, 380, 240), FRotator(Bend * 4., Bend * 9., Bend * 5.));
+			}
+			// Channel buoys.
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const FVector Buoy(Side * (900. + I * 260.), 6800. + I * 2600., -200);
+				Kit.Rod(EFinish::Orange, Buoy + FVector(0, 0, 20), 75, 70);
+				Kit.Rod(EFinish::Dark, Buoy + FVector(0, 0, 150), 22, 210);
+				Kit.Ball(EFinish::Orange, Buoy + FVector(0, 0, 270), 34);
+			}
+		}
+		const FVector Light(-1500, 15000, 70);
+		Kit.Rod(EFinish::Light, Light + FVector(0, 0, 850), 210, 1700);
+		Kit.Rod(EFinish::Brick, Light + FVector(0, 0, 620), 214, 300);
+		Kit.Rod(EFinish::Brick, Light + FVector(0, 0, 1280), 214, 300);
+		Kit.Rod(EFinish::Dark, Light + FVector(0, 0, 1730), 300, 50);
+		Kit.Rod(EFinish::WarmGlow, Light + FVector(0, 0, 1870), 120, 230);
+		Kit.Rod(EFinish::Dark, Light + FVector(0, 0, 2020), 170, 70);
+		Kit.Rod(EFinish::Brick, FVector(1500, 15000, 420), 110, 700);
+		Kit.Ball(EFinish::WarmGlow, FVector(1500, 15000, 820), 70);
+
+		// Low far shore.
+		for (int32 I = 0; I < 15; ++I)
+		{
+			const double X = -56000. + I * 8000.;
+			const double Height = 1500. + ((I * 53) % 17) * 110.;
+			Kit.Add(Kit.Sphere, EFinish::Navy, FTransform(FQuat::Identity, FVector(X, 82000. + ((I * 29) % 7) * 900., -500),
+				FVector(130, 60, Height / 50.)));
+		}
+		// Crests on the water.
+		for (int32 I = 0; I < 46; ++I)
+		{
+			const double X = -9000. + ((I * 7919) % 18000);
+			const double Y = 5600. + ((I * 4481) % 8200);
+			Kit.Box(EFinish::Light, FVector(X, Y, -199), FVector(260 + (I * 97) % 520, 26, 3), FRotator(0, (I * 31) % 13 - 6., 0));
+		}
+		// Quay cranes above the end walls: one landmark behind each camp.
+		for (const double Side : {-1., 1.})
+		{
+			const FVector Foot(Side * 5200., -1500., 0);
+			for (const double X : {-260., 260.})
+			{
+				for (const double Y : {-420., 420.})
+				{
+					Kit.Box(EFinish::Navy, Foot + FVector(X, Y, 950), FVector(80, 80, 1900));
+				}
+				Kit.Link(EFinish::Navy, Foot + FVector(X, -420, 700), Foot + FVector(X, 420, 1700), 24);
+			}
+			Kit.Box(EFinish::Navy, Foot + FVector(0, 0, 1900), FVector(640, 980, 110));
+			Kit.Box(EFinish::Brick, Foot + FVector(0, 120, 2090), FVector(420, 460, 280));
+			Kit.Box(EFinish::Navy, Foot + FVector(0, 900, 2030), FVector(130, 3300, 100));
+			Kit.Box(EFinish::Navy, Foot + FVector(0, 0, 2550), FVector(80, 80, 800));
+			Kit.Link(EFinish::Navy, Foot + FVector(0, 0, 2930), Foot + FVector(0, 2350, 2090), 12);
+			Kit.Link(EFinish::Navy, Foot + FVector(0, 0, 2930), Foot + FVector(0, -720, 2090), 12);
+			Kit.Link(EFinish::Dark, Foot + FVector(0, 1900, 1990), Foot + FVector(0, 1900, 1380), 6);
+			Kit.Box(EFinish::Orange, Foot + FVector(0, 1900, 1340), FVector(110, 110, 90));
+		}
+	}
+
+	void AddEstuaireHall(FKit& Kit)
+	{
+		const FVector Along = FVector::ForwardVector;
+		// Sea wall: service pipes on both faces, above the players, and shallow pilasters on the quay side.
+		AddPipes(Kit, FVector(0, 860, 560), Along, FVector(0, -1, 0), 3200.);
+		AddPipes(Kit, FVector(0, 940, 560), Along, FVector(0, 1, 0), 3200.);
+		for (int32 I = -4; I <= 4; ++I)
+		{
+			Kit.Box(EFinish::Light, FVector(I * 400., 944, 325), FVector(46, 12, 650));
+			Kit.Box(EFinish::Dark, FVector(I * 400., 945, 20), FVector(56, 14, 40));
+		}
+		Kit.Box(EFinish::Orange, FVector(0, 942, 116), FVector(3300, 5, 7));
+
+		// Turbine: bolted flanges, access hatches, pressure gauges and a painted safety ring.
+		for (int32 I = 0; I < 32; ++I)
+		{
+			const double Angle = I * UE_DOUBLE_PI / 16.;
+			const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0);
+			Kit.Rod(EFinish::Steel, Out * 372. + FVector(0, 0, 124), 7, 9);
+			Kit.Rod(EFinish::Dark, Out * 352. + FVector(0, 0, 648), 8, 8);
+			Kit.Rod(EFinish::Dark, Out * 372. + FVector(0, 0, 622), 6, 6, Out);
+			if (I % 2 == 0)
+			{
+				Kit.Box(EFinish::Orange, Out * 470. + FVector(0, 0, 0.4), FVector(10, 62, 0.8), Out.Rotation());
+			}
+		}
+		for (int32 I = 0; I < 4; ++I)
+		{
+			// Between two ribs of the casing.
+			const double Angle = (I * 4 + 1.5) * UE_DOUBLE_PI / 8.;
+			const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0);
+			const FRotator Turn = Out.Rotation();
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, Out);
+			Kit.Box(EFinish::Steel, Out * 345. + FVector(0, 0, 300), FVector(10, 74, 130), Turn);
+			Kit.Box(EFinish::Dark, Out * 349. + FVector(0, 0, 300), FVector(8, 56, 110), Turn);
+			Kit.Rod(EFinish::Orange, Out * 355. + FVector(0, 0, 300), 13, 6, Out);
+			for (const double Edge : {-18., 18.})
+			{
+				Kit.Rod(EFinish::Light, Out * 347. + Right * Edge + FVector(0, 0, 425), 14, 10, Out);
+				Kit.Rod(EFinish::Dark, Out * 351. + Right * Edge + FVector(0, 0, 425), 2.5, 6, Out);
+			}
+		}
+
+		for (const double Side : {-1., 1.})
+		{
+			// Bridge crane between the piers and the camp, under the roof trusses.
+			const double X = Side * 1500.;
+			for (const double Rail : {-28., 28.})
+			{
+				Kit.Box(EFinish::Orange, FVector(X + Rail, -300, 960), FVector(18, 2360, 66));
+			}
+			Kit.Box(EFinish::Dark, FVector(X, -620, 1002), FVector(110, 150, 24));
+			Kit.Box(EFinish::Steel, FVector(X, -620, 930), FVector(84, 110, 60));
+			Kit.Rod(EFinish::Dark, FVector(X, -620, 855), 2.5, 100);
+			Kit.Box(EFinish::Orange, FVector(X, -620, 795), FVector(30, 34, 36));
+			Kit.Rod(EFinish::Dark, FVector(X, -620, 768), 8, 22);
+
+			// Pier: strap, conduit and lamp on the camp side.
+			for (const double Z : {420., 760.})
+			{
+				Kit.Box(EFinish::Dark, FVector(Side * 1150., -240, Z), FVector(288, 358, 14));
+			}
+			Kit.Box(EFinish::Dark, FVector(Side * 1293., -240, 480), FVector(8, 90, 26));
+			Kit.Box(EFinish::WarmGlow, FVector(Side * 1298., -240, 480), FVector(5, 78, 14));
+
+			// Pump: bolts and valve wheel on its cap.
+			for (const double PX : {-1., 1.})
+			{
+				for (const double PY : {-1., 1.})
+				{
+					Kit.Rod(EFinish::Orange, FVector(Side * 780. + PX * 104., 410 + PY * 99., 132), 6, 6);
+				}
+			}
+
+			// Entrance baffle: painted edge, so that the way round it reads from far.
+			Kit.Box(EFinish::Orange, FVector(Side * 1410., 474, 600), FVector(480, 4, 10));
+			Kit.Box(EFinish::Orange, FVector(Side * 1410., 566, 600), FVector(480, 4, 10));
+		}
+		// Purlins and lamp rows of the roof.
+		for (const double Y : {-1250., -900., -550., -200., 150., 500.})
+		{
+			Kit.Box(EFinish::Dark, FVector(0, Y, 1090), FVector(3880, 14, 20));
+		}
+		for (const double X : {-1200., -600., 600., 1200.})
+		{
+			for (const double Y : {-760., 250.})
+			{
+				Kit.Box(EFinish::Dark, FVector(X, Y, 1008), FVector(34, 190, 14));
+				Kit.Box(EFinish::WarmGlow, FVector(X, Y, 1000), FVector(22, 172, 5));
+			}
+		}
+	}
+
+	void AddEstuaireGallery(FKit& Kit)
+	{
+		// Riveted front of the bridge, seen from the hall.
+		for (int32 I = -3; I <= 3; ++I)
+		{
+			Kit.Box(EFinish::Steel, FVector(I * 190., -978, 150), FVector(14, 7, 290));
+		}
+		Kit.Box(EFinish::Orange, FVector(0, -977, 288), FVector(1200, 6, 12));
+		// Back wall and canopy: frames, conduit and lamps.
+		AddPipes(Kit, FVector(0, -2200, 640), FVector::ForwardVector, FVector::RightVector, 3700.);
+		for (int32 I = -4; I <= 4; ++I)
+		{
+			Kit.Box(EFinish::Steel, FVector(I * 420., -1850, 694), FVector(20, 690, 12));
+		}
+		Kit.Box(EFinish::Orange, FVector(0, -1498, 725), FVector(3800, 6, 14));
+		for (const double Side : {-1., 1.})
+		{
+			for (const double X : {430., 1080., 1650.})
+			{
+				Kit.Box(EFinish::Dark, FVector(Side * X, -1850, 692), FVector(150, 30, 12));
+				Kit.Box(EFinish::WarmGlow, FVector(Side * X, -1850, 685), FVector(134, 18, 4));
+			}
+			Kit.Lamp(FVector(Side * 430., -1850, 640), 9.f, 900.f, FLinearColor(1.f, 0.72f, 0.44f));
+			// Screens beside the ramps, both faces.
+			for (int32 I = -2; I <= 2; ++I)
+			{
+				for (const double Face : {-1., 1.})
+				{
+					Kit.Box(EFinish::Steel, FVector(Side * 1225. + I * 240., -1450 + Face * 51., 520), FVector(12, 6, 350));
+				}
+			}
+			Kit.Box(EFinish::Orange, FVector(Side * 1225., -1398, 690), FVector(1250, 5, 14));
+		}
+	}
+
+	void AddEstuaireQuayAndCamps(FKit& Kit)
+	{
+		for (const double Side : {-1., 1.})
+		{
+			// Winch housing: louvres, doors, handwheel and hazard band, flat on its faces.
+			const FVector Winch(Side * 1020., 1600., 0);
+			for (const double Face : {-1., 1.})
+			{
+				const double Y = Face * 151.;
+				Kit.Box(EFinish::Orange, Winch + FVector(0, Y, 296), FVector(400, 5, 20));
+				Kit.Box(EFinish::Dark, Winch + FVector(0, Y, 12), FVector(404, 6, 24));
+				for (int32 I = 0; I < 6; ++I)
+				{
+					Kit.Box(EFinish::Steel, Winch + FVector(-95, Y, 130 + I * 22.), FVector(150, 7, 9));
+				}
+				Kit.Box(EFinish::Brick, Winch + FVector(90, Y, 150), FVector(130, 5, 220));
+				Kit.Box(EFinish::Dark, Winch + FVector(136, Y + Face * 2., 150), FVector(8, 6, 40));
+				Kit.Rod(EFinish::Orange, Winch + FVector(70, Y + Face * 2., 200), 20, 5, FVector::RightVector);
+				Kit.Rod(EFinish::Dark, Winch + FVector(70, Y + Face * 3., 200), 13, 6, FVector::RightVector);
+				Kit.Box(EFinish::Dark, Winch + FVector(Face * 201., 0, 160), FVector(5, 200, 200));
+				for (int32 I = 0; I < 5; ++I)
+				{
+					Kit.Box(EFinish::Steel, Winch + FVector(Face * 203., 0, 90 + I * 35.), FVector(6, 190, 9));
+				}
+			}
+
+			// Camp shield: concrete frame and a clear team band above the heads.
+			for (const double Face : {-1., 1.})
+			{
+				const double X = Side * 2400. + Face * 41.;
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					Kit.Box(EFinish::Steel, FVector(X, I * 440., 360), FVector(8, 30, 716));
+				}
+				Kit.Box(EFinish::Light, FVector(X, 0, 700), FVector(9, 2720, 36));
+				Kit.Box(EFinish::Dark, FVector(X, 0, 16), FVector(9, 2720, 32));
+			}
+			// End wall behind the camp.
+			AddRibs(Kit, FVector(Side * 3200., 0, 0), FVector::RightVector, FVector(-Side, 0, 0), 4200., 740., 520.);
+			AddPipes(Kit, FVector(Side * 3200., 0, 560.), FVector::RightVector, FVector(-Side, 0, 0), 4300.);
+		}
+	}
+
+	void AddEstuaireDetail(FKit& Kit)
+	{
+		Kit.Repaint(EFinish::Dark, {0.032f, 0.042f, 0.046f}, {0.055f, 0.070f, 0.075f});
+		Kit.Repaint(EFinish::Steel, {0.125f, 0.155f, 0.170f}, {0.070f, 0.085f, 0.095f});
+		Kit.Repaint(EFinish::Light, {0.46f, 0.435f, 0.355f}, {0.26f, 0.24f, 0.19f});
+		Kit.Repaint(EFinish::Orange, {0.60f, 0.285f, 0.045f}, {0.34f, 0.15f, 0.022f});
+		Kit.Repaint(EFinish::Brick, {0.020f, 0.235f, 0.205f}, {0.015f, 0.14f, 0.125f});
+		Kit.Repaint(EFinish::Navy, {0.150f, 0.195f, 0.215f}, {0.12f, 0.16f, 0.18f});
+		AddEstuaireLock(Kit);
+		AddEstuaireHorizon(Kit);
+		AddEstuaireHall(Kit);
+		AddEstuaireGallery(Kit);
+		AddEstuaireQuayAndCamps(Kit);
+	}
 }
 
 bool RixeSceneDetail::IsEnabled()
@@ -597,7 +943,8 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 {
 	const FString Map = World.GetMapName();
 	const bool bArena = Map.EndsWith(TEXT("Lvl_ArenaShooter"));
-	if (!bArena && !Map.EndsWith(TEXT("Lvl_RixeRange")))
+	const bool bEstuaire = Map.EndsWith(TEXT("Lvl_RixeEstuaire"));
+	if (!bArena && !bEstuaire && !Map.EndsWith(TEXT("Lvl_RixeRange")))
 	{
 		return nullptr;
 	}
@@ -621,6 +968,10 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 		AddArenaWalls(Kit);
 		AddArenaLandmarks(Kit);
 		FinishArenaProps(Kit, World);
+	}
+	else if (bEstuaire)
+	{
+		AddEstuaireDetail(Kit);
 	}
 	else
 	{
