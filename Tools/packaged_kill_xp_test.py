@@ -108,6 +108,8 @@ def exported(folder: Path) -> tuple[list[str], dict[str, int | None], dict[str, 
     from_csv: dict[str, int | None] = {}
     from_json: dict[str, int | None] = {}
     for path in folder.glob("*.csv"):
+        if path.name.endswith("-parties.csv"):
+            continue  # the match history, not the statistics
         with path.open(encoding="utf-8-sig", newline="") as lines:
             for row in csv.DictReader(lines):
                 if row["mode"] == "team_deathmatch" and row["field"] in EXPORTED:
@@ -124,10 +126,14 @@ def export_checks(role: str, user: Path, log_text: str, page: dict[str, int], en
     names, from_csv, from_json = exported(export_folder(user))
     said = SAID.search(log_text)
     print(f"{role}: export: files={names} csv={from_csv} json={from_json}")
+    # The third file is there only when the history holds a match, and the message then names it.
+    wanted = [said[1] + ".csv", said[2] + ".json"] if said else []
+    if said and f" {said[1]}-parties.csv (" in log_text:
+        wanted.insert(0, said[1] + "-parties.csv")
     known = set(from_csv) == set(EXPORTED) and None not in from_csv.values()
     return {
         f"{role}_export_clicked": CLICKED in log_text,
-        f"{role}_export_said": said is not None and names == [said[1] + ".csv", said[2] + ".json"],
+        f"{role}_export_said": said is not None and names == wanted,
         f"{role}_export_same_in_both": bool(from_csv) and from_csv == from_json,
         f"{role}_export_values": known and all(page[k] <= from_csv[k] <= end.get(k, 0) for k in page),
         f"{role}_export_xp_formula": known and from_csv["level"] == 1 + from_csv["xp"] // XP_PER_LEVEL and from_csv["xp"] == (
