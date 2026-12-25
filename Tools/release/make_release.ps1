@@ -1,7 +1,8 @@
 # Builds the downloadable Windows test build from a checkout that is exactly origin/main:
 # package, refuse private config or secrets in the paks, zip with the player notice and
-# licences, start the extracted game, run the packaged listen/restart test, write the
-# SHA-256. It does not publish anything.
+# licences, check the ZIP, start the extracted game, run the packaged listen/restart test on
+# it, and only then write the SHA-256. It does not publish anything.
+# Fetch origin/main first, then use an up-to-date checkout without any uncommitted file.
 # -Config Shipping makes a private Shipping candidate: Shipping has no log, no console and
 # no map on the command line, so only "starts and stays up" is checked here; the host and
 # client match must then be played by hand.
@@ -22,8 +23,16 @@ $project = Join-Path $repo "fps.uproject"
 
 function Fail([string]$message) { Write-Output "FAIL: $message"; exit 1 }
 
-if (git -C $repo status --porcelain -- Source Content Config Plugins fps.uproject) { Fail "uncommitted game changes" }
-if ((git -C $repo rev-parse HEAD) -ne (git -C $repo rev-parse origin/main)) { Fail "HEAD is not origin/main" }
+# The archive also takes the notice, the licences and the checks from the checkout, so all of it must be clean.
+$dirty = git -C $repo status --porcelain --untracked-files=all
+if ($LASTEXITCODE -ne 0) { Fail "could not verify checkout cleanliness" }
+if ($dirty) { Fail "uncommitted files: use a clean release checkout" }
+$head = git -C $repo rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0) { Fail "could not resolve HEAD" }
+$baseline = git -C $repo rev-parse --verify refs/remotes/origin/main
+if ($LASTEXITCODE -ne 0 -or $head -ne $baseline) { Fail "HEAD is not the fetched origin/main" }
+$python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { Fail "Unreal Python not found: $python" }
 $sha = (git -C $repo rev-parse --short=7 HEAD).Trim()
 $name = if ($shipping) { "ship-$sha" } else { "pub-$sha" }
 $work = Join-Path $OutRoot $name
@@ -48,12 +57,17 @@ try {
 
     # 2. Nothing private in the paks or beside them
     $forbidden = "(^|/|\\)(User[A-Za-z]*\.ini|[^/\\]*secret[^/\\]*|[^/\\]*\.eos\.json|\.env|[^/\\]*\.(pem|pfx|p12))(`"|$)"
+    $paks = @(Get-ChildItem $stage -Recurse -File -Filter *.pak)
+    if ($paks.Count -eq 0) { Fail "no staged pak files found" }
     $listed = @()
-    foreach ($pak in Get-ChildItem $stage -Recurse -Filter *.pak) {
-        $listed += & "$Engine\Engine\Binaries\Win64\UnrealPak.exe" $pak.FullName -List |
-            ForEach-Object { if ($_ -match 'Display: "([^"]+)"') { $Matches[1] } }
+    foreach ($pak in $paks) {
+        $pakOutput = & "$Engine\Engine\Binaries\Win64\UnrealPak.exe" $pak.FullName -List
+        $pakExit = $LASTEXITCODE
+        if ($pakExit -ne 0) { Fail "UnrealPak failed for $($pak.Name) (exit $pakExit)" }
+        $entries = @($pakOutput | ForEach-Object { if ($_ -match 'Display: "([^"]+)"') { $Matches[1] } })
+        if ($entries.Count -eq 0) { Fail "no recognized entries in $($pak.Name)" }
+        $listed += $entries
     }
-    if ($listed.Count -eq 0) { Fail "could not list the paks" }
     if (($listed -match '(^|/)EOSSDK[^/]*\.dll$') -or (Get-ChildItem $stage -Recurse -File -Filter 'EOSSDK*.dll')) {
         Fail "unexpected Epic Online Services runtime in package"
     }
@@ -74,7 +88,6 @@ Set-Content (Join-Path $pack "README_FIRST.txt") $notice.Replace("Development co
 New-Item -ItemType Directory -Force (Join-Path $pack "licences") | Out-Null
 foreach ($file in "LICENSE", "LICENSE-ARTWORK.md", "THIRD_PARTY_NOTICES.md") { Copy-Item (Join-Path $repo $file) (Join-Path $pack "licences") }
 # The licence text of every third-party part that is linked or shipped; an unknown part stops the release.
-$python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
 $linker = Join-Path $repo ("Intermediate\Build\Win64\x64\fps\$Config\" + (Split-Path $exe -Leaf) + ".rsp")
 $ErrorActionPreference = "Continue"
 & $python (Join-Path $repo "Tools\release\collect_third_party_licences.py") --engine "$Engine\Engine" --package $pack --linker-file $linker --out (Join-Path $pack "licences\third-party")
@@ -83,11 +96,24 @@ $ErrorActionPreference = "Stop"
 if ($licenceExit -ne 0) { Fail "third-party licence texts are not complete" }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($pack, $zip, "Optimal", $false)
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-Set-Content "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
+$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 
 if (-not (Test-Path (Join-Path $pack $exe))) { Fail "$exe is not in the package" }
 if ($shipping -and -not (Test-Path (Join-Path $pack "Engine\Extras\Redist\en-us\vc_redist.x64.exe"))) { Fail "the Visual C++ runtime installer is not in the package" }
+# Windows paths and layout of the archive, before anything is extracted from it.
+$layout = @(if ($shipping) { "--require-shipping-layout" })
+$ErrorActionPreference = "Continue"
+$zipCheck = & $python (Join-Path $repo "Tools\release\check_windows_zip.py") $zip --sha256 $hash $layout
+$zipExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+Write-Output $zipCheck
+if ($zipExit -ne 0) { Fail "Windows ZIP preflight failed (exit $zipExit)" }
+
+# The public checksum is written only after every gate has passed.
+function Write-Checksum {
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $hash) { Fail "archive changed after validation; no checksum written" }
+    Set-Content -LiteralPath "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
+}
 
 # 4. The extracted game starts and stays up, on the default map and on the second one
 $clean = Join-Path $work "clean-start"
@@ -96,9 +122,9 @@ $runs = @(, @("default", $null))
 if (-not $shipping) { $runs += , @("depot", "/Game/Rixe/Maps/Lvl_RixeDepot") }
 foreach ($run in $runs) {
     $gameLog = Join-Path $work ("clean-start-" + $run[0] + ".log")
-    $arguments = @($run[1], "-windowed", "-ResX=1280", "-ResY=720", "-abslog=`"$gameLog`"") | Where-Object { $_ }
-    # Shipping saves in the Windows profile of the user: keep the real one out of this test.
-    if ($shipping) { $arguments += "-UserDir=`"$work\clean-start-profile`"" }
+    # A new profile for each start: the real one of this PC (Shipping) and the extracted folder stay untouched.
+    $userDir = Join-Path $work ("clean-start-profile-" + $run[0])
+    $arguments = @($run[1], "-windowed", "-ResX=1280", "-ResY=720", "-abslog=`"$gameLog`"", "-UserDir=`"$userDir`"") | Where-Object { $_ }
     $game = Start-Process (Join-Path $clean $exe) -PassThru -ArgumentList $arguments
     Start-Sleep -Seconds 75
     $alive = -not $game.HasExited
@@ -107,27 +133,30 @@ foreach ($run in $runs) {
     if (-not $alive -or $errors.Count -gt 0) { Fail "clean start ($($run[0])): alive=$alive, $($errors.Count) errors, see $gameLog" }
 }
 
-# 5. Host, client and two match restarts on the packaged game (one PC, loopback)
+# 5. Host, client and two match restarts on the extracted ZIP (one PC, loopback)
 if ($shipping) {
+    Write-Checksum
     Write-Output "Private Shipping candidate for code $sha (one PC):"
     Write-Output "- zip: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB)) MB)"
     Write-Output "- SHA-256: $hash"
-    Write-Output "- package, private-file check and clean start on the default map: passed"
+    Write-Output "- package, private-file check, ZIP preflight and clean start on the default map: passed"
     Write-Output "- NOT RUN: log check, second map, host/client match and restart (play them by hand)"
     exit 0
 }
 $ErrorActionPreference = "Continue"
 foreach ($map in "arena", "depot") {
-    $netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $stage --map $map --travels 2 --tag "pub${sha}_$map"
+    $netTest = & $python (Join-Path $repo "Tools\packaged_listen_restart_test.py") --build $clean --map $map --travels 2 --tag "pub${sha}_$map"
     $netExit = $LASTEXITCODE
     Write-Output ($netTest | Select-Object -First 1)
     Write-Output ($netTest | Select-Object -Last 3)
     if ($netExit -ne 0) { Fail "packaged network test failed on $map" }
 }
+$ErrorActionPreference = "Stop"
+Write-Checksum
 
 Write-Output ""
 Write-Output "Release files for code $sha (one PC):"
 Write-Output "- zip: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB)) MB)"
 Write-Output "- SHA-256: $hash"
-Write-Output "- package, private-file check, clean start and listen/restart tests on both maps: passed"
+Write-Output "- package, private-file check, ZIP preflight, clean start and listen/restart tests on both maps: passed"
 exit 0
