@@ -27,6 +27,7 @@ struct FPS_API FRixeCareerSave
 {
 	static constexpr int32 CurrentVersion = 1;
 	static constexpr int32 MaxCounters = 256;
+	static constexpr int32 MaxFileBytes = 64 * 1024;	// a larger file counts as damaged and is never read whole
 	static constexpr int32 MaxNameLength = 48;
 	static constexpr int64 MaxValue = 999999999999999999;	// 18 digits
 

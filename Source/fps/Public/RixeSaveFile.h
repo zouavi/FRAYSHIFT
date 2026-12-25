@@ -27,6 +27,9 @@ namespace RixeSaveFile
 	 */
 	FPS_API FString KeepCopy(const FString& Path, const TCHAR* Reason);
 
+	/** Same name as KeepCopy, but renames Path without reading it: for files too large to be copied. Empty when it failed. */
+	FPS_API FString MoveAside(const FString& Path, const TCHAR* Reason);
+
 	/**
 	 * Reads the class path stored in the header of a save game file ("GVAS", UGameplayStatics format) without creating any object.
 	 * False when the bytes are not a well-formed save header. Imported files must be checked with this before they are written:

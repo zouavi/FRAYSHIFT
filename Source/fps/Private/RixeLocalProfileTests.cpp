@@ -288,6 +288,41 @@ bool FRixeCareerSaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("newer file untouched"), After, Newer);
 	TestEqual(TEXT("nothing moved aside"), CorruptFiles(), 0);
 
+	// A file above MaxFileBytes is never read whole. It counts as damaged: kept under another name, backup recovered.
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	const FString Huge = FString::ChrN(FRixeCareerSave::MaxFileBytes + 1, TEXT('x'));
+	const FString Good = FRixeCareerSave::Serialize(C2.Counters);
+	TestTrue(TEXT("largest possible career fits the limit"), FRixeCareerSave::MaxCounters * (FRixeCareerSave::MaxNameLength + 22) + 100 < FRixeCareerSave::MaxFileBytes);
+	TestTrue(TEXT("write oversized main"), RixeSaveFile::WriteText(Main, Huge));
+	TestTrue(TEXT("write valid backup"), RixeSaveFile::WriteText(Bak, Good));
+	FRixeCareerSave LargeMain;
+	TestTrue(TEXT("oversized main counts as changed"), LargeMain.ChangedOnDisk(Dir));
+	TestEqual(TEXT("oversized main recovered from backup"), (int32)LargeMain.Load(Dir), (int32)ER::RecoveredFromBackup);
+	TestEqual(TEXT("backup counters loaded"), LargeMain.Get(TEXT("xp")), (int64)200);
+	TArray<FString> KeptNames;
+	IFileManager::Get().FindFiles(KeptNames, *FPaths::Combine(Dir, TEXT("Career.corrupt-*.txt")), true, false);
+	TestEqual(TEXT("oversized main kept once"), KeptNames.Num(), 1);
+	TestTrue(TEXT("oversized main kept unchanged"), KeptNames.Num() == 1 && FFileHelper::LoadFileToString(After, *FPaths::Combine(Dir, KeptNames[0])) && After == Huge);
+	TestTrue(TEXT("career still counts after the recovery"), LargeMain.Add(TEXT("xp"), 1) && LargeMain.Save(Dir));
+
+	// Main grew after the load: Save keeps it aside too.
+	TestTrue(TEXT("write oversized main again"), RixeSaveFile::WriteText(Main, Huge));
+	TestTrue(TEXT("save over an oversized main"), LargeMain.Save(Dir));
+	TestEqual(TEXT("both oversized files kept"), CorruptFiles(), 2);
+
+	// An oversized backup does not stop a valid main; an oversized newer save is left alone.
+	TestTrue(TEXT("write oversized backup"), RixeSaveFile::WriteText(Bak, Huge));
+	FRixeCareerSave LargeBackup;
+	TestEqual(TEXT("valid main loads beside an oversized backup"), (int32)LargeBackup.Load(Dir), (int32)ER::Loaded);
+	TestEqual(TEXT("its counters are right"), LargeBackup.Get(TEXT("xp")), (int64)201);
+	const FString HugeNewer = TEXT("RIXE-CAREER 2\n") + Huge;
+	TestTrue(TEXT("write oversized newer save"), RixeSaveFile::WriteText(Main, HugeNewer));
+	TestFalse(TEXT("save refuses to replace an oversized newer save"), LargeBackup.Save(Dir));
+	FRixeCareerSave LargeNewer;
+	TestEqual(TEXT("oversized newer save is read-only"), (int32)LargeNewer.Load(Dir), (int32)ER::NewerVersionReadOnly);
+	TestTrue(TEXT("oversized newer save untouched"), FFileHelper::LoadFileToString(After, *Main) && After == HugeNewer);
+	TestEqual(TEXT("nothing more set aside"), CorruptFiles(), 2);
+
 	// Limits and parser strictness.
 	FRixeCareerSave G;
 	for (int32 i = 0; i < FRixeCareerSave::MaxCounters; ++i)
