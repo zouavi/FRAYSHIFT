@@ -13,11 +13,15 @@ passed the automation and passed the whole packaged suite. The other checks of �
 the HUD correction ([#439](https://github.com/zouavi/FRAYSHIFT/pull/439), §252), the reading of the match history file, a test command and comments changed. The test package is a Development build with test
 commands; the Shipping package has none, so the detailed checks cannot be repeated in it.
 
+**Newer graphics source:** e17215d was built on both Win64 Development targets and passed 129/129 automation and Blueprint compilation (§255).
+The graphics and map rows below identify this newer source evidence. The packaged regression and exact Shipping ZIP are still the earlier reference; they have not been rebuilt with the graphics pass.
+
 ## States
 
 | State | Meaning |
 |---|---|
-| **Current** | Checked on the current code, on one PC. |
+| **Current** | Checked on the earlier reference code, on one PC. |
+| **Current source** | Built or tested on the newer graphics source (e17215d); not yet a new packaged release. |
 | **Earlier** | Checked on an older commit. Still used because a later test or the automation of the current code covers the same system; the reason is given. |
 | **One PC cannot** | Needs a second PC, another network, a clean Windows, other hardware or a person. |
 | **Not done** | Not implemented, or implemented and never checked. |
@@ -33,7 +37,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | Gun Game: melee elimination takes one level from the victim (rule 7) | **Not done** | The rule exists in the match code and its automation; the game has no melee attack | A melee attack and its animation (#262) |
 | Gun Game statistics kept apart, no XP | **Current** | Automation; §189 | |
 | Maps Arena and Depot, chosen by the host | **Current** | §§152, 185, 251, 252 | Balance judged by players (spec 15) |
-| Visual finish of both maps | **One PC cannot** (owner's judgement) | Arena and range §245, Depot hall §246, performance accepted by the owner on 25 December | Owner's acceptance ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)) |
+| Visual finish of both maps | **Current source**, owner acceptance not done | Arena and range §245, Depot hall §246, newer quality tiers on e17215d (§255) | Editor comparison completed; packaged performance, Estuaire shadow readability and owner visual acceptance ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)) |
 | Bots fill the teams and play | **Current** | §§157, 217, 219; every packaged match | Bot movement judged by a player |
 
 ## 2. Combat and network (phase 2)
@@ -75,7 +79,7 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Keys and movement settings | **Current** | `keys`, `sprint`, `motion` (§251); §§206–208, 242 | Physical keyboard by a person |
 | Field of view, display, interface size | **Current** | `fov`, `display` (§251); §§193, 203, 204 | Other screens |
-| Graphics presets | **Earlier** | §§151, 220; the performance runs of §§237 and 246 use them | Other hardware. No frame limit and no vertical synchronisation, which spec 30 lists for the custom preset: owner decision (§253) |
+| Graphics presets and frame pacing | **Current source** for settings and automation; earlier package | §§151, 220, 237, 246; e17215d adds explicit frame limit/VSync and map material quality switching (§255) | Manual menu interaction and controlled performance in a package, other hardware |
 | Volumes and sound indicator | **Earlier** | §§143, 198, 242; automation of the current code | Listening by a person ([#258](https://github.com/zouavi/FRAYSHIFT/issues/258)) |
 | Crosshair | **Earlier** | §153; restored with a backup in `restore` (§251) | |
 | Team colours (spec 88) | **Current** for the settings and their effect | `colours` (§251, one of its runs inconclusive); §§154, 214, 241 | Every palette on both maps under varied light; a colour-blind person ([#263](https://github.com/zouavi/FRAYSHIFT/issues/263)) |
@@ -88,9 +92,9 @@ A row can hold two states: the part that is proven and the part that is not.
 
 | Requirement | State | Evidence | Missing |
 |---|---|---|---|
-| Build and automation of the current code | **Current** | `Tools/verify.ps1`: 126 of 126 `RIXE.*` tests, `CompileAllBlueprints` without error or warning (§253) | The Rust tool tests are not in the required check: [#441](https://github.com/zouavi/FRAYSHIFT/pull/441) waits for the owner |
-| Packaged regression | **Current** | Whole suite, 30 of 30 (§253); Depot and the full Gun Game ladder (§252) | |
-| Shipping package of the current code | **Current**, private | ZIP of `721ac62`: content, licences, private files and start with new profiles (§254) | A match played by hand in it, on both maps |
+| Build and automation of the current source | **Current source** | Tools/verify.ps1: e17215d, 129 of 129 RIXE.* tests, CompileAllBlueprints without error or warning (§255) | Rust tool tests are not in the required check: [#441](https://github.com/zouavi/FRAYSHIFT/pull/441) waits for the owner |
+| Packaged regression | **Earlier** | Whole suite, 30 of 30 (§253); Depot and the full Gun Game ladder (§252) | New graphics source not packaged and regressed yet |
+| Shipping package of the previous reference | **Earlier**, private | ZIP of 721ac62: content, licences, private files and start with new profiles (§254) | A new package for current graphics source and a match played by hand in it, on both maps |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §254 | |
 | Licences and provenance | **Current**, with a limit | Notices and texts in the ZIP (§§226, 229, 230, 254) | The last provenance audit found no problem in 330 packages but ended as inconclusive: it is not a pass |
@@ -126,7 +130,7 @@ hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-s
 4. Ban by a hash of the address (§172); health at a respawn and numbers of the distinctions (§210).
 5. Visual finish of the maps (#293), sounds and feel (#258), text of the website.
 6. A match by hand in the exact private ZIP, then its publication or not (#257).
-7. A frame limit and vertical synchronisation in the graphics settings (spec 30, §253).
+7. Manual validation of the implemented frame limit and vertical synchronisation controls in a Windows package (spec 30, §255).
 
 ## 8. Keeping this table true
 

@@ -5217,3 +5217,13 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 | Clean Windows, second PC, Internet | **Not run** (set aside by the owner) |
 
 The regression of §253 ran on a Development package of `be3aff5`, which has the same `Source/`, `Content/` and `Config/` as `721ac62`.
+
+
+## 255. Phases 6/7 - Tiered presentation for Arena, Depot, Estuaire and explicit frame pacing (26 December 2026)
+
+Owner request: improve the three maps visually without changing their gameplay, and preserve the actual selected graphics quality. Source code e17215d (base c913e74). See [map quality finish](docs/MAP_QUALITY_FINISH.md).
+
+- Additional High and Ultra architectural finish layers follow the applied shading group; original PBR material variants and an Estuaire cloud sky are reused from existing resources. An explicit lightweight Estuaire material path is selected only at shading 0; existing quality and capability policies are unchanged.
+- Frame limit and VSync controls were added as explicit saved choices independent of presets (spec 30.8).
+- Final code: both Win64 Development targets succeeded, all 129 RIXE automation tests passed, CompileAllBlueprints 0 errors/0 warnings/0 failed to load; 272 portable tests and spec consistency passed. One-PC only. A game-only Nanite API compatibility issue was found and corrected before these final results.
+- No Content, layout, collision, navmesh, rotation or rights changes. No new packaged ZIP or phase acceptance. 24 real editor captures and three exploratory 6-preset sweeps completed. Ultra retains all 11 groups at 4 and 100% resolution; hardware ray tracing fallback is explicit on this GTX 1070. The differences are visible, but Estuaire Balanced shadow readability was not improved in the sampled patch; AAA/owner visual acceptance, packaged A/B cost, and full-match testing remain open. See map quality report for exact sweep values and limitations.
