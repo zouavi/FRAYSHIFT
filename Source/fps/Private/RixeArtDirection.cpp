@@ -14,10 +14,104 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "HAL/IConsoleManager.h"
+#include "UObject/UObjectIterator.h"
 #include "RixeSceneDetail.h"
 
 namespace
 {
+	int32 AppliedQuality(const TCHAR* CVar)
+	{
+		const IConsoleVariable* Setting = IConsoleManager::Get().FindConsoleVariable(CVar);
+		return Setting ? FMath::Clamp(Setting->GetInt(), 0, 4) : 2;
+	}
+
+	// Do not tick materials or walk the world every frame; react only to the actual
+	// shading / post-process group, including presets, custom and benchmark switches.
+	FAutoConsoleVariableSink ArtQualitySink(FConsoleCommandDelegate::CreateLambda([]()
+	{
+		static int32 LastShading = INDEX_NONE, LastPostProcess = INDEX_NONE;
+		static bool bLastDetail = true;
+		const bool bDetail = RixeSceneDetail::IsEnabled();
+		const int32 Shading = AppliedQuality(TEXT("sg.ShadingQuality"));
+		const int32 PostProcess = AppliedQuality(TEXT("sg.PostProcessQuality"));
+		if (Shading != LastShading || PostProcess != LastPostProcess || bDetail != bLastDetail)
+		{
+			LastShading = Shading;
+			LastPostProcess = PostProcess;
+			bLastDetail = bDetail;
+			for (TObjectIterator<URixeArtDirection> It; It; ++It)
+			{
+				if (IsValid(*It) && !It->HasAnyFlags(RF_ClassDefaultObject | RF_ArchetypeObject))
+				{
+					It->RefreshQuality();
+				}
+			}
+		}
+	}));
+
+	// The existing original railway PBR texture sets already have normal and roughness
+	// maps. Reuse them without altering or importing any asset. The primitive UVs are
+	// normalized; a geometric-mean face size limits excessive stretching along either axis.
+	void AddFloorPbr(URixeArtDirection& Art, UWorld& World, UStaticMeshComponent& Mesh,
+		int32 Slot, UMaterialInterface& Base, const FLinearColor& Tint, bool bDamp)
+	{
+		// Hall material was authored for standard static meshes, not a new Nanite permutation.
+		if (!Mesh.GetStaticMesh() || Mesh.GetStaticMesh()->IsNaniteEnabled()) { return; }
+		auto* Material = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Slabs.MI_Hall_Slabs"));
+		if (!Material) { return; }
+		auto* Detail = UMaterialInstanceDynamic::Create(Material, &World);
+		if (!Detail) { return; }
+		const double Width = 2. * FMath::Sqrt(Mesh.Bounds.BoxExtent.X * Mesh.Bounds.BoxExtent.Y);
+		Detail->SetScalarParameterValue(TEXT("Tile"), float(FMath::Clamp(400. / FMath::Max(Width, 100.), 0.02, 4.)));
+		Detail->SetVectorParameterValue(TEXT("Tint"), Tint);
+		Detail->SetScalarParameterValue(TEXT("Macro"), 0.32f);
+		Detail->SetScalarParameterValue(TEXT("Wet"), bDamp ? 0.38f : 0.f);
+		Detail->SetScalarParameterValue(TEXT("Damp"), bDamp ? 0.32f : 0.f);
+		Art.AddQualitySurface(Mesh, Slot, Base, *Detail, 3, 0.50f, 0.82f);
+	}
+
+	void AddSaltPbr(URixeArtDirection& Art, UWorld& World, UStaticMeshComponent& Mesh, UMaterialInterface& Base)
+	{
+		auto* Material = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Stone.MI_Hall_Stone"));
+		if (!Material) { return; }
+		auto* Detail = UMaterialInstanceDynamic::Create(Material, &World);
+		if (!Detail) { return; }
+		const double Height = 2. * Mesh.Bounds.BoxExtent.Z;
+		Detail->SetScalarParameterValue(TEXT("Tile"), float(FMath::Clamp(200. / FMath::Max(Height, 100.), 0.05, 2.)));
+		Detail->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.03f, 1.02f, 0.92f));
+		Detail->SetScalarParameterValue(TEXT("Grime"), 0.25f);
+		Art.AddQualitySurface(Mesh, 0, Base, *Detail, 3, 0.62f, 0.98f);
+	}
+
+	void DressDepot(URixeArtDirection& Art, UWorld& World)
+	{
+		TMap<UMaterialInterface*, UMaterialInstanceDynamic*> Library;
+		for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
+		{
+			if (!It->ActorHasTag(TEXT("DepotVisual"))) { continue; }
+			auto* Mesh = It->GetStaticMeshComponent();
+			for (int32 Slot = 0; Mesh && Slot < Mesh->GetNumMaterials(); ++Slot)
+			{
+				auto* Source = Mesh->GetMaterial(Slot);
+				if (!Source) { continue; }
+				const FName Name = Source->GetFName();
+				float Strength = 0.f;
+				if (Name == TEXT("MI_Hall_Metal")) { Strength = 0.62f; }
+				else if (Name == TEXT("MI_Hall_Slabs")) { Strength = 0.74f; }
+				else if (Name == TEXT("MI_Hall_Brick")) { Strength = 1.20f; }
+				else if (Name == TEXT("MI_Hall_Stone")) { Strength = 1.0f; }
+				if (Strength <= 0.f) { continue; }
+				UMaterialInstanceDynamic*& Detail = Library.FindOrAdd(Source);
+				if (!Detail) { Detail = UMaterialInstanceDynamic::Create(Source, &World); }
+				if (!Detail) { continue; }
+				Art.AddQualitySurface(*Mesh, Slot, *Source, *Detail, 4, Strength, Strength * 1.12f);
+			}
+		}
+	}
+
 	struct FPanelFinish
 	{
 		const TCHAR* Name;
@@ -173,7 +267,7 @@ namespace
 		return Source;
 	}
 
-	void DressArchitecture(UWorld& World)
+	void DressArchitecture(URixeArtDirection& Art, UWorld& World)
 	{
 		UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr,
 			TEXT("/Game/Rixe/Materials/M_FrayPanels.M_FrayPanels"));
@@ -256,6 +350,12 @@ namespace
 					if (auto* Finish = Library.FindRef(Name))
 					{
 						Mesh->SetMaterial(Slot, Finish);
+					const auto& B = Mesh->Bounds;
+					if (bArena && Name == TEXT("MI_Rixe_Floor") && B.Origin.Z + B.BoxExtent.Z < 10.
+						&& FMath::Min(B.BoxExtent.X, B.BoxExtent.Y) > 250.)
+					{
+						AddFloorPbr(Art, World, *Mesh, Slot, *Finish, FLinearColor(0.78f, 0.88f, 1.02f), false);
+					}
 					}
 				}
 			}
@@ -264,7 +364,7 @@ namespace
 
 	// Estuaire keeps its salt concrete, iron, teal and brass. The plain colours become formwork and
 	// riveted plates; the camp walls get deeper colours, so that players stand out in front of them.
-	void DressEstuaire(UWorld& World)
+	void DressEstuaire(URixeArtDirection& Art, UWorld& World)
 	{
 		UMaterialInterface* Panels = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Materials/M_FrayPanels.M_FrayPanels"));
 		UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Materials/M_RixeSurface.M_RixeSurface"));
@@ -282,12 +382,25 @@ namespace
 			{ TEXT("Hall_Floor"), {0.215f, 0.215f, 0.190f}, {0.13f, 0.13f, 0.115f} },
 		};
 		TMap<FName, UMaterialInstanceDynamic*> Library;
+		TMap<FName, UMaterialInstanceDynamic*> FastLibrary;
 		for (const FPanelFinish& Finish : Finishes)
 		{
 			auto* Instance = UMaterialInstanceDynamic::Create(Panels, &World);
 			Instance->SetVectorParameterValue(TEXT("Alloy"), Finish.Alloy);
 			Instance->SetVectorParameterValue(TEXT("Inlay"), Finish.Inlay);
 			Library.Add(FName(Finish.Name), Instance);
+			// Ultra performance: inexpensive lit colour, matching the authored panel palette.
+			// Preserve team-coloured surfaces and their painted details unchanged.
+			const FName Name(Finish.Name);
+			if (Name != TEXT("MI_Estuaire_Red") && Name != TEXT("MI_Estuaire_Blue"))
+			{
+				auto* Low = UMaterialInstanceDynamic::Create(Plain, &World);
+				Low->SetVectorParameterValue(TEXT("BaseColor"), Finish.Alloy);
+				Low->SetScalarParameterValue(TEXT("Roughness"), 0.73f);
+				Low->SetScalarParameterValue(TEXT("Metallic"), 0.14f);
+				Low->SetScalarParameterValue(TEXT("EmissiveStrength"), 0.f);
+				FastLibrary.Add(Name, Low);
+			}
 		}
 		auto* Sea = UMaterialInstanceDynamic::Create(Plain, &World);
 		Sea->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(0.014f, 0.062f, 0.070f));
@@ -313,9 +426,32 @@ namespace
 			{
 				Mesh->SetMaterial(0, Sea);
 			}
+			else if (Name == TEXT("MI_Estuaire_Wet") && Top < 10. && FMath::Min(Mesh->Bounds.BoxExtent.X, Mesh->Bounds.BoxExtent.Y) > 400.)
+			{
+				AddFloorPbr(Art, World, *Mesh, 0, *Mesh->GetMaterial(0), FLinearColor(0.85f, 1.05f, 1.10f), true);
+			}
 			else if (auto* Finish = Library.FindRef(Name))
 			{
 				Mesh->SetMaterial(0, Finish);
+				const auto& B = Mesh->Bounds;
+				if (Name == TEXT("Hall_Floor") && FMath::Min(B.BoxExtent.X, B.BoxExtent.Y) > 400.)
+				{
+					AddFloorPbr(Art, World, *Mesh, 0, *Finish, FLinearColor(1.16f, 1.12f, 1.04f), false);
+				}
+				else if (Name == TEXT("MI_Estuaire_Salt") && B.BoxExtent.Z >= 250.
+					&& FMath::Min(B.BoxExtent.X, B.BoxExtent.Y) <= 60.
+					&& FMath::Max(B.BoxExtent.X, B.BoxExtent.Y) > 700.)
+				{
+					AddSaltPbr(Art, World, *Mesh, *Finish);
+				}
+				if (Mesh->GetStaticMesh() && !Mesh->GetStaticMesh()->IsNaniteEnabled()
+					&& Mesh->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Engine/BasicShapes/")))
+				{
+					if (auto* Low = FastLibrary.FindRef(Name))
+					{
+						Art.AddPerformanceSurface(*Mesh, 0, *Finish, *Low);
+					}
+				}
 			}
 		}
 	}
@@ -376,12 +512,16 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 	const bool bDepot = Map.EndsWith(TEXT("Lvl_RixeDepot"));
 	if (bEstuaire)
 	{
-		DressEstuaire(World);
+		DressEstuaire(*this, World);
 		LightEstuaire(World);
 	}
-	else if (!bDepot)
+	else if (bDepot)
 	{
-		DressArchitecture(World);
+		DressDepot(*this, World);
+	}
+	else
+	{
+		DressArchitecture(*this, World);
 	}
 	RixeSceneDetail::Build(World);
 	RixeSceneDetail::BuildQualityLayers(World);
@@ -397,6 +537,8 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 	Params.ObjectFlags |= RF_Transient;
 	if (APostProcessVolume* Grade = World.SpawnActor<APostProcessVolume>(Params))
 	{
+		GradeVolume = Grade;
+		bEstuaireGrade = bEstuaire;
 		Grade->bUnbound = true;
 		Grade->Priority = 5.f;
 		FPostProcessSettings& S = Grade->Settings;
@@ -438,5 +580,83 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		S.VignetteIntensity = 0.16f;
 		S.bOverride_SceneFringeIntensity = true;
 		S.SceneFringeIntensity = 0.f;
+	}
+	RefreshQuality();
+}
+
+void URixeArtDirection::AddQualitySurface(UStaticMeshComponent& Mesh, int32 Slot, UMaterialInterface& Base,
+	UMaterialInstanceDynamic& Detailed, int32 MinimumShading, float HighNormal, float UltraNormal)
+{
+	Surfaces.Add(FQualitySurface{&Mesh, Slot, &Base, &Detailed, nullptr, MinimumShading, HighNormal, UltraNormal});
+	SurfaceMaterials.AddUnique(&Base);
+	SurfaceMaterials.AddUnique(&Detailed);
+}
+
+void URixeArtDirection::AddPerformanceSurface(UStaticMeshComponent& Mesh, int32 Slot, UMaterialInterface& Base, UMaterialInterface& Low)
+{
+	if (auto* Entry = Surfaces.FindByPredicate([&](const FQualitySurface& Surface)
+		{ return Surface.Mesh.Get() == &Mesh && Surface.Slot == Slot; }))
+	{
+		Entry->Low = &Low;
+	}
+	else
+	{
+		FQualitySurface NewEntry;
+		NewEntry.Mesh = &Mesh;
+		NewEntry.Slot = Slot;
+		NewEntry.Base = &Base;
+		NewEntry.Low = &Low;
+		Surfaces.Add(NewEntry);
+	}
+	SurfaceMaterials.AddUnique(&Base);
+	SurfaceMaterials.AddUnique(&Low);
+}
+
+void URixeArtDirection::RefreshQuality()
+{
+	ApplyQuality(AppliedQuality(TEXT("sg.ShadingQuality")), AppliedQuality(TEXT("sg.PostProcessQuality")));
+}
+
+void URixeArtDirection::ApplyQuality(int32 Shading, int32 PostProcess)
+{
+	Shading = FMath::Clamp(Shading, 0, 4);
+	PostProcess = FMath::Clamp(PostProcess, 0, 4);
+	for (const FQualitySurface& Surface : Surfaces)
+	{
+		auto* Mesh = Surface.Mesh.Get();
+		auto* Detailed = Surface.Detailed.Get();
+		auto* Base = Surface.Base.Get();
+		if (!Mesh || !Base) { continue; }
+		auto* Low = Surface.Low.Get();
+		const bool bDetail = RixeSceneDetail::IsEnabled();
+		UMaterialInterface* Material = Base;
+		if (bDetail && Shading == 0 && Low)
+		{
+			Material = Low;
+		}
+		else if (bDetail && Shading >= Surface.MinimumShading && Detailed)
+		{
+			Material = Detailed;
+		}
+		if (Detailed && Material == Detailed)
+		{
+			Detailed->SetScalarParameterValue(TEXT("NormalStrength"), Shading >= 4 ? Surface.UltraNormal : Surface.HighNormal);
+		}
+		if (Mesh->GetMaterial(Surface.Slot) != Material)
+		{
+			Mesh->SetMaterial(Surface.Slot, Material);
+		}
+	}
+	if (auto* Grade = GradeVolume.Get())
+	{
+		// Subtle bloom only, never gameplay-obscuring DOF, streaks or lens dirt.
+		static constexpr float Bloom[] = {0.f, 0.12f, 0.26f, 0.29f, 0.34f};
+		Grade->Settings.BloomIntensity = Bloom[PostProcess];
+		if (bEstuaireGrade)
+		{
+			// Earlier comparisons found the Balanced shade too dark. Bring it closer
+			// to the established High exposure; do not make high quality darker.
+			Grade->Settings.ColorGammaShadows = FVector4(1, 1, 1, PostProcess <= 2 ? 1.55 : 1.40);
+		}
 	}
 }

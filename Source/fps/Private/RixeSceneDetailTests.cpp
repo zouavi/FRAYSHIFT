@@ -5,6 +5,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeSceneDetail.h"
+#include "RixeArtDirection.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -144,6 +146,61 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 		GEngine->DestroyWorldContext(World);
 		World->DestroyWorld(false);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMapMaterialQualityTest, "RIXE.SceneDetail.MaterialQuality",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeMapMaterialQualityTest::RunTest(const FString& Parameters)
+{
+	UPackage* Package = CreatePackage(TEXT("/Temp/RixeMaterialQualityTest"));
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("RixeMaterialQualityTest"), Package);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	AActor* Owner = World->SpawnActor<AActor>();
+	auto* Mesh = NewObject<UStaticMeshComponent>(Owner);
+	Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	auto* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Materials/M_FrayPanels.M_FrayPanels"));
+	auto* DetailParent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Slabs.MI_Hall_Slabs"));
+	if (TestNotNull(TEXT("original panel material"), Base) && TestNotNull(TEXT("original PBR material"), DetailParent))
+	{
+		auto* HighMaterial = UMaterialInstanceDynamic::Create(DetailParent, Owner);
+		auto* Art = NewObject<URixeArtDirection>(World);
+		Mesh->SetMaterial(0, Base);
+		Art->AddQualitySurface(*Mesh, 0, *Base, *HighMaterial, 3, 0.5f, 0.82f);
+		for (int32 Quality = 0; Quality <= 4; ++Quality)
+		{
+			Art->ApplyQuality(Quality, Quality);
+			TestTrue(TEXT("base vs textured surface follows shading (not a changed collision mesh)"),
+				Mesh->GetMaterial(0) == (Quality >= 3 ? static_cast<UMaterialInterface*>(HighMaterial) : Base));
+		}
+		TestTrue(TEXT("Ultra has a distinct normal detail parameter"),
+			FMath::IsNearlyEqual(HighMaterial->K2_GetScalarParameterValue(TEXT("NormalStrength")), 0.82f));
+		Art->ApplyQuality(0, 4);
+		TestTrue(TEXT("custom high post-processing cannot override a low shading choice"), Mesh->GetMaterial(0) == Base);
+		auto* Low = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Materials/M_RixeSurface.M_RixeSurface"));
+		if (TestNotNull(TEXT("original lightweight material"), Low))
+		{
+			Art->AddPerformanceSurface(*Mesh, 0, *Base, *Low);
+			Art->ApplyQuality(0, 0);
+			TestTrue(TEXT("Ultra performance uses the explicit cheap material"), Mesh->GetMaterial(0) == Low);
+			Art->ApplyQuality(1, 1);
+			TestTrue(TEXT("Performance restores the panel material"), Mesh->GetMaterial(0) == Base);
+			Art->ApplyQuality(4, 4);
+			TestTrue(TEXT("Ultra restores the textured material"), Mesh->GetMaterial(0) == HighMaterial);
+		}
+
+		auto* UltraMaterial = UMaterialInstanceDynamic::Create(DetailParent, Owner);
+		auto* UltraOnly = NewObject<UStaticMeshComponent>(Owner);
+		UltraOnly->SetStaticMesh(Mesh->GetStaticMesh());
+		Art->AddQualitySurface(*UltraOnly, 0, *Base, *UltraMaterial, 4, 0.74f, 0.83f);
+		Art->ApplyQuality(3, 3);
+		TestTrue(TEXT("Depot detailed normal enhancement does not change High"), UltraOnly->GetMaterial(0) == Base);
+		Art->ApplyQuality(4, 4);
+		TestTrue(TEXT("Depot Ultra uses the enhanced material"), UltraOnly->GetMaterial(0) == UltraMaterial);
+	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
 	return true;
 }
 

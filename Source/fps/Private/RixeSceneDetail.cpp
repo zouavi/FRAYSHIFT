@@ -118,6 +118,37 @@ namespace
 			Finishes[int32(Finish)] = PanelFinish(Alloy, Inlay);
 		}
 
+		/** Original PBR metal for small decorative parts, with each map's palette. */
+		void PbrMetal(EFinish Finish, const FLinearColor& Tint, bool bUltra)
+		{
+			auto* Source = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Metal.MI_Hall_Metal"));
+			if (!Source) { return; }
+			auto* Material = UMaterialInstanceDynamic::Create(Source, Owner);
+			if (!Material) { return; }
+			Material->SetVectorParameterValue(TEXT("Tint"), Tint);
+			Material->SetScalarParameterValue(TEXT("Tile"), 0.8f);
+			Material->SetScalarParameterValue(TEXT("NormalStrength"), bUltra ? 0.90f : 0.62f);
+			Material->SetScalarParameterValue(TEXT("Chips"), 0.24f);
+			Finishes[int32(Finish)] = Material;
+		}
+
+		/** Original painted clouds from the hall, with the physical sun and atmosphere. */
+		void CloudSky()
+		{
+			auto* Material = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Rixe/Maps/Depot/Hall/M_HallSky.M_HallSky"));
+			if (!Material) { return; }
+			auto* Dome = NewObject<UStaticMeshComponent>(Owner);
+			Dome->SetStaticMesh(Sphere);
+			auto* Clouds = UMaterialInstanceDynamic::Create(Material, Owner);
+			Clouds->SetScalarParameterValue(TEXT("Cover"), 0.72f);
+			Dome->SetMaterial(0, Clouds);
+			Passive(*Dome);
+			Dome->SetWorldScale3D(FVector(2000.));
+			Dome->RegisterComponent();
+		}
+
 		/** Small lamp without shadows, for a covered place that daylight does not reach. */
 		void Lamp(const FVector& Place, float Candelas, float Reach, const FLinearColor& Colour)
 		{
@@ -974,6 +1005,9 @@ namespace
 	// perimeter. Nothing adds cover, shadow-casting occluders or navigation.
 	void FinishArenaRoof(FKit& Kit, bool bUltra)
 	{
+		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.34f, 0.39f, 0.46f), bUltra);
+		Kit.PbrMetal(EFinish::Light, FLinearColor(0.63f, 0.66f, 0.68f), bUltra);
+		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.91f, 0.34f, 0.045f), bUltra);
 		for (const double Side : {-1., 1.})
 		{
 			const double X = Side * 1540.;
@@ -1012,6 +1046,8 @@ namespace
 		Kit.Repaint(EFinish::Steel, {0.11f, 0.19f, 0.15f}, {0.06f, 0.10f, 0.08f});
 		Kit.Repaint(EFinish::Light, {0.45f, 0.40f, 0.28f}, {0.20f, 0.15f, 0.08f});
 		Kit.Repaint(EFinish::Orange, {0.50f, 0.20f, 0.025f}, {0.22f, 0.065f, 0.012f});
+		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.35f, 0.27f), bUltra);
+		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.75f, 0.29f, 0.05f), bUltra);
 		for (const double Side : {-1., 1.})
 		{
 			const double Y = Side * 1120.;
@@ -1041,9 +1077,12 @@ namespace
 
 	void FinishEstuaireRoof(FKit& Kit, bool bUltra)
 	{
+		if (!bUltra) { Kit.CloudSky(); }
 		Kit.Repaint(EFinish::Steel, {0.11f, 0.145f, 0.16f}, {0.055f, 0.075f, 0.085f});
 		Kit.Repaint(EFinish::Light, {0.45f, 0.41f, 0.34f}, {0.22f, 0.19f, 0.14f});
 		Kit.Repaint(EFinish::Brick, {0.027f, 0.23f, 0.20f}, {0.015f, 0.13f, 0.12f});
+		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.28f, 0.33f), bUltra);
+		Kit.PbrMetal(EFinish::Brick, FLinearColor(0.04f, 0.38f, 0.34f), bUltra);
 		for (const double Side : {-1., 1.})
 		{
 			const double X = Side * 1540.;
