@@ -11,8 +11,7 @@ For every join, the report tells:
   * pawn and HUD: what the last report of that join shows, compared with the control joins, which have no restart.
 
 The verdict is INCONCLUSIVE (exit 3) when fewer than --min-orphans joins had the orphan controller, or fewer than
---min-old-huds an old HUD: a run in which the
-race did not happen proves nothing. --keep turns the correction off, on the same package.
+--min-old-huds an old HUD: a run in which the race did not happen proves nothing. --keep turns the correction off, on the same package.
 
 It only proves loopback behaviour on one machine. Needs a package with the test commands (never a published one).
 
