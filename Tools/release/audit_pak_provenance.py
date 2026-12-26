@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only comparison of UnrealPak text listings with the FRAYSHIFT asset manifest."""
+"""Read-only comparison of UnrealPak listings of a package with the FRAYSHIFT asset manifest."""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ import csv
 import json
 from pathlib import Path, PurePosixPath
 import re
+import struct
 import sys
 import zipfile
 
@@ -14,8 +15,21 @@ ASSET_EXTENSIONS = {".uasset", ".umap"}
 COOKED_EXTENSIONS = ASSET_EXTENSIONS | {".uexp", ".ubulk", ".uptnl"}
 CLEAR = {"RIXE_LICENCE", "EPIC_EULA_TERMS_ONLY"}
 BLOCKED = "BLOCKED_PENDING_VERIFICATION"
-MOUNT = re.compile(r'^Mount point\s*[:=]?\s*(.+)$', re.IGNORECASE)
+MOUNT = re.compile(r'^(?:Mount point\s*[:=]?|Listing .+ with mount point)\s*(.+)$', re.IGNORECASE)
 ENTRY = re.compile(r'^"([^"]+)"(?:\s.*)?$')
+TOTAL = re.compile(r"^(\d+) files \(\d+ bytes\)")
+CHUNK_ID = re.compile(r"[a-fA-F0-9]{24}")
+# Files that the cook and the packaging write for the project itself; they hold no third-party asset.
+GENERATED = re.compile(r"fps/(?:assetregistry\.bin|fps\.uproject|plugins/fps\.upluginmanifest"
+                       r"|config/(?:[^/]+/)*[^/]+\.ini"
+                       r"|content/shader(?:archive|typeinfo)-[^/]+\.(?:ushaderbytecode|stinfo))")
+# Start of a UE 5.8 .utoc file (FIoStoreTocHeader in Engine/Source/Runtime/Core/Internal/IO/IoStore.h).
+TOC_MAGIC = b"-==--==--==--==-"
+TOC_HEADER_SIZE = 144
+TOC_VERSION = 8
+# The last byte of a chunk ID is its type (EIoChunkType). Only these have no file name:
+# script objects, container header and shader code.
+NAMELESS_CHUNK_TYPES = {5, 6, 9}
 
 
 def content_key(path: str) -> str | None:
@@ -63,9 +77,26 @@ def manifest_entries(data: dict) -> dict[str, tuple[str, str]]:
     return out
 
 
-def listed_packages(text: str) -> set[str]:
+def path_origin(path: str) -> str:
+    """Say where a packaged path comes from: "project", "generated", "engine" or "unknown"."""
+    if content_key(path) is not None:
+        return "project"
+    parts = path.replace("\\", "/").casefold().split("/")
+    while parts and parts[0] == "..":
+        del parts[0]
+    if len(parts) < 2 or any(part in {"", ".", ".."} for part in parts):
+        return "unknown"
+    if GENERATED.fullmatch("/".join(parts)):
+        return "generated"
+    # Plugins installed from Fab or the marketplace live inside the engine folder.
+    if parts[0] == "engine" and parts[1:3] != ["plugins", "marketplace"]:
+        return "engine"
+    return "unknown"
+
+
+def listed_paths(text: str) -> list[str]:
     mount = ""
-    packages = set()
+    paths = []
     for raw in text.splitlines():
         line = raw.split("Display:", 1)[-1].strip()
         match = MOUNT.fullmatch(line)
@@ -79,12 +110,23 @@ def listed_packages(text: str) -> set[str]:
         if mount and not relative.startswith(("/", "../")) and not relative.casefold().startswith("fps/"):
             # A bare Content path belongs to the archive's mount point; do not
             # attribute Engine/Content to the game when the mount says Engine.
-            key = content_key(mount + "/" + relative)
-        else:
-            key = content_key(relative)
-        if key is not None:
-            packages.add(key)
-    return packages
+            relative = mount + "/" + relative
+        paths.append(relative)
+    return paths
+
+
+def listed_total(text: str) -> int | None:
+    """Return the number of files that UnrealPak states at the end of a complete listing."""
+    totals = [TOTAL.match(line.split("Display:", 1)[-1].strip()) for line in text.splitlines()]
+    return next((int(match[1]) for match in reversed(totals) if match), None)
+
+
+def package_keys(paths: list[str]) -> set[str]:
+    return {key for key in map(content_key, paths) if key is not None}
+
+
+def listed_packages(text: str) -> set[str]:
+    return package_keys(listed_paths(text))
 
 
 def audit(entries: dict[str, tuple[str, str]], packages: set[str]) -> dict:
@@ -101,7 +143,7 @@ def listed_iostore_packages(text: str) -> set[str]:
     seen = False
     for line in text.splitlines():
         fields = line.split(maxsplit=3)
-        if len(fields) != 4 or re.fullmatch(r"[a-fA-F0-9]{24}", fields[1]) is None:
+        if len(fields) != 4 or CHUNK_ID.fullmatch(fields[1]) is None:
             continue
         seen = True
         key = content_key(fields[3])
@@ -112,27 +154,49 @@ def listed_iostore_packages(text: str) -> set[str]:
     return entries
 
 
-def unreal_iostore_packages(path: Path) -> set[str]:
-    """Read the Filename column of a UE 5.8 UnrealPak -ListContainer CSV."""
-    packages = set()
+def unreal_iostore_rows(path: Path) -> list[tuple[str, str]]:
+    """Read the ChunkId and Filename columns of a UE 5.8 UnrealPak -ListContainer CSV."""
+    chunks = []
     with path.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.reader(stream, skipinitialspace=True, strict=True)
         header = next(rows, [])
         if any(header.count(name) != 1 for name in ("Filename", "ChunkId", "ChunkType")):
             raise ValueError(f"{path.name}: invalid IoStore CSV header")
         filename, chunk_id, chunk_type = map(header.index, ("Filename", "ChunkId", "ChunkType"))
-        seen = False
         for row in rows:
-            if (len(row) != len(header) or not re.fullmatch(r"[a-fA-F0-9]{24}", row[chunk_id])
+            if (len(row) != len(header) or not CHUNK_ID.fullmatch(row[chunk_id])
                     or not row[chunk_type].strip()):
                 raise ValueError(f"{path.name}: invalid IoStore record at line {rows.line_num}")
-            seen = True
-            key = content_key(row[filename].strip())
-            if key is not None:
-                packages.add(key)
-        if not seen:
+            chunks.append((row[chunk_id].lower(), row[filename].strip()))
+        if not chunks:
             raise ValueError(f"{path.name}: empty IoStore CSV")
-    return packages
+    return chunks
+
+
+def toc_chunk_ids(data: bytes, name: str) -> list[str]:
+    """Read the ID of every chunk from the table of contents (.utoc) of an IoStore container."""
+    if len(data) < TOC_HEADER_SIZE or not data.startswith(TOC_MAGIC):
+        raise ValueError(f"{name}: not an IoStore table of contents")
+    header_size, count = struct.unpack_from("<II", data, 20)
+    partitions, = struct.unpack_from("<I", data, 52)
+    if data[16] != TOC_VERSION or header_size != TOC_HEADER_SIZE or partitions != 1:
+        raise ValueError(f"{name}: unsupported IoStore version or layout")
+    if not count or header_size + 12 * count > len(data):
+        raise ValueError(f"{name}: empty or truncated IoStore table of contents")
+    return [data[at:at + 12].hex() for at in range(header_size, header_size + 12 * count, 12)]
+
+
+def container_paths(chunks: list[tuple[str, str]], expected: list[str], name: str) -> list[str]:
+    """Return the named paths of a listing that describes exactly the chunks of the container."""
+    if sorted(chunk for chunk, _ in chunks) != sorted(expected):
+        raise ValueError(f"{name}: the listing does not describe the chunks of this container")
+    named = []
+    for chunk, filename in chunks:
+        if filename and not filename.startswith("<"):
+            named.append(filename)
+        elif int(chunk[-2:], 16) not in NAMELESS_CHUNK_TYPES:
+            raise ValueError(f"{name}: chunk {chunk} has no file name")
+    return named
 
 
 def archive_inventory(path: Path) -> dict:
@@ -147,27 +211,46 @@ def archive_inventory(path: Path) -> dict:
     }
 
 
-def archive_pak_coverage(archive: dict, associations: list[list[str]]) -> tuple[dict, list[Path]]:
-    members = set(archive["pak_files"])
+def bind_listings(members: set[str], associations: list[list[str]], kind: str) -> list[tuple[str, Path]]:
     mapped = set()
     listings = set()
-    paths = []
+    bound = []
     for member, listing in associations:
         member = member.replace("\\", "/")
         if member not in members:
-            raise ValueError(f"{member}: not a .pak member of the ZIP")
+            raise ValueError(f"{member}: not a {kind} member of the ZIP")
         if member in mapped:
-            raise ValueError(f"{member}: .pak member mapped more than once")
+            raise ValueError(f"{member}: {kind} member mapped more than once")
         path = Path(listing).resolve()
         if path in listings:
-            raise ValueError("the same listing cannot cover two .pak members")
+            raise ValueError(f"the same listing cannot cover two {kind} members")
         mapped.add(member)
         listings.add(path)
-        paths.append(path)
+        bound.append((member, path))
+    return bound
+
+
+def coverage_report(archive: dict, paks: list[tuple[str, Path]], containers: list[tuple[str, Path]]) -> dict:
+    """List what the ZIP holds and no bound listing describes."""
+    tables = {p for p in archive["iostore_files"] if p.casefold().endswith(".utoc")}
+    # Each table of contents describes one data file of the same name; anything else is unexplained.
+    stems = [p.casefold().rsplit(".", 1)[0] for p in archive["iostore_files"]]
     return {
-        "mapped_pak_files": sorted(mapped),
-        "missing_pak_lists": sorted(members - mapped),
-    }, paths
+        "mapped_pak_files": sorted(member for member, _ in paks),
+        "missing_pak_lists": sorted(set(archive["pak_files"]) - {member for member, _ in paks}),
+        "mapped_containers": sorted(member for member, _ in containers),
+        "missing_container_lists": sorted(tables - {member for member, _ in containers}),
+        "unpaired_container_files": sorted(p for p, stem in zip(archive["iostore_files"], stems)
+                                           if stems.count(stem) != 2),
+    }
+
+
+def read_member(path: Path, member: str) -> bytes:
+    with zipfile.ZipFile(path) as archive:
+        found = [i for i in archive.infolist() if i.filename.replace("\\", "/") == member]
+        if len(found) != 1:
+            raise ValueError(f"{member}: more than one ZIP member has this name")
+        return archive.read(found[0])
 
 
 def main() -> int:
@@ -179,50 +262,71 @@ def main() -> int:
     parser.add_argument("--archive-pak-list", action="append", nargs=2, default=[],
                         metavar=("ZIP_MEMBER", "LISTING"),
                         help="Associate one .pak in --archive with its UnrealPak -List output")
+    parser.add_argument("--archive-iostore-csv", action="append", nargs=2, default=[],
+                        metavar=("ZIP_MEMBER", "CSV"),
+                        help="Associate one .utoc in --archive with its UnrealPak -ListContainer CSV; "
+                             "the chunk IDs of both must be the same")
     parser.add_argument("--iostore-list", type=Path, action="append", default=[],
                         help="Output of retoc list --path; detects matches but cannot clear an IoStore package")
     parser.add_argument("--iostore-csv", type=Path, action="append", default=[],
-                        help="UE 5.8 UnrealPak -ListContainer CSV, once per .utoc (positive findings only)")
+                        help="UE 5.8 UnrealPak -ListContainer CSV, not tied to a container (positive findings only)")
     args = parser.parse_args()
-    if args.archive_pak_list and not args.archive:
-        parser.error("--archive-pak-list requires --archive")
-    has_iostore = bool(args.iostore_list or args.iostore_csv)
-    if not args.archive and not args.pak_list and not has_iostore:
+    if (args.archive_pak_list or args.archive_iostore_csv) and not args.archive:
+        parser.error("--archive-pak-list and --archive-iostore-csv require --archive")
+    unbound_iostore = bool(args.iostore_list or args.iostore_csv)
+    if not args.archive and not args.pak_list and not unbound_iostore:
         parser.error("provide --archive, --pak-list, --iostore-list, or --iostore-csv")
     try:
         archive = archive_inventory(args.archive) if args.archive else None
         entries = manifest_entries(json.loads(args.manifest.read_text(encoding="utf-8-sig")))
-        packages = set()
-        coverage, mapped = archive_pak_coverage(archive, args.archive_pak_list) if archive is not None else (None, [])
-        supplied_lists = [*args.pak_list, *mapped]
-        for path in supplied_lists:
+        paks, containers, coverage = [], [], None
+        if archive is not None:
+            paks = bind_listings(set(archive["pak_files"]), args.archive_pak_list, ".pak")
+            containers = bind_listings({p for p in archive["iostore_files"] if p.casefold().endswith(".utoc")},
+                                       args.archive_iostore_csv, ".utoc")
+            coverage = coverage_report(archive, paks, containers)
+        paths = []
+        supplied_lists = [*args.pak_list, *(listing for _, listing in paks)]
+        for index, path in enumerate(supplied_lists):
             raw = path.read_bytes()
             # Windows PowerShell 5.1 redirection uses UTF-16; PowerShell 7 usually writes UTF-8.
             text = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
-            if not any(ENTRY.fullmatch(line.split("Display:", 1)[-1].strip()) for line in text.splitlines()):
+            listed = listed_paths(text)
+            if not listed:
                 raise ValueError(f"{path.name}: no recognizable UnrealPak entries")
-            packages.update(listed_packages(text))
+            if index >= len(args.pak_list) and listed_total(text) != len(listed):
+                raise ValueError(f"{path.name}: incomplete UnrealPak listing")
+            paths += listed
+        for member, path in containers:
+            expected = toc_chunk_ids(read_member(args.archive, member), member)
+            paths += container_paths(unreal_iostore_rows(path), expected, member)
+        packages = package_keys(paths)
         for path in args.iostore_list:
             packages.update(listed_iostore_packages(path.read_text(encoding="utf-8-sig")))
         for path in args.iostore_csv:
-            packages.update(unreal_iostore_packages(path))
-        if (supplied_lists or has_iostore) and not packages and not (archive and archive["iostore_files"]):
+            packages.update(package_keys([filename for _, filename in unreal_iostore_rows(path)]))
+        if (supplied_lists or unbound_iostore) and not packages and not (archive and archive["iostore_files"]):
             raise ValueError("no recognizable FRAYSHIFT project packages in the supplied lists")
     except (OSError, ValueError, csv.Error, zipfile.BadZipFile) as exc:
         print(f"INCONCLUSIVE: {exc}", file=sys.stderr)
         return 2
     report = audit(entries, packages)
-    report["scope"] = "supplied listings only; IoStore paths are positive evidence, not clearance"
+    origins = [path_origin(path) for path in paths]
+    report["listed_paths"] = {origin: origins.count(origin) for origin in ("project", "generated", "engine", "unknown")}
+    report["unknown_origin"] = sorted({path for path, origin in zip(paths, origins) if origin == "unknown"})
+    report["scope"] = ("paths in the supplied listings; unbound IoStore listings are positive evidence only; "
+                       "not an approval to distribute")
     if archive is not None:
         report["archive_inventory"] = archive
-        report["pak_listing_coverage"] = coverage
+        report["listing_coverage"] = coverage
     print(json.dumps(report, indent=2))
     if report["blocked"] or (archive and archive["missing_notices"]):
         return 1
     incomplete_zip = archive is not None and (
-        not archive["pak_files"] or coverage["missing_pak_lists"] or archive["iostore_files"]
+        not archive["pak_files"] or coverage["missing_pak_lists"]
+        or coverage["missing_container_lists"] or coverage["unpaired_container_files"]
     )
-    if not packages or report["unlisted"] or has_iostore or incomplete_zip:
+    if not packages or report["unlisted"] or report["unknown_origin"] or unbound_iostore or incomplete_zip:
         return 2
     return 0
 

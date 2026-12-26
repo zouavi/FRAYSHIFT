@@ -80,6 +80,9 @@ def audit_entries(entries, *, require_shipping_layout=False):
             # Microsoft asks not to ship the Direct3D debug layer.
             if any(path[-1] == "d3d12sdklayers.dll" for path in files):
                 problems["Direct3D debug layer"] += 1
+            # The game is for x64 only: the arm64 installer is of no use and would be redistributed for nothing.
+            if any(path[-1] == "vc_redist.arm64.exe" for path in files):
+                problems["Visual C++ installer for another processor"] += 1
     return problems
 
 
