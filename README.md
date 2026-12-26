@@ -69,7 +69,7 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 ## État du développement
 
-**Branche principale au 26 décembre 2026** (`a8a39b0`). Depuis la [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), le jeu ouvre l’accueil au démarrage et au retour d’une partie réseau. L’arène est en pause pendant l’accueil. Classes donne accès à l’arsenal, Paramètres regroupe les réglages, Profil et Statistiques affichent les données locales. Cet accueil a été testé sur un seul PC. La test.10 téléchargeable contient cet accueil.
+**Branche principale au 26 décembre 2026** (`721ac62`). Depuis la [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), le jeu ouvre l’accueil au démarrage et au retour d’une partie réseau. L’arène est en pause pendant l’accueil. Classes donne accès à l’arsenal, Paramètres regroupe les réglages, Profil et Statistiques affichent les données locales. Cet accueil a été testé sur un seul PC. La test.10 téléchargeable contient cet accueil.
 
 [Estuaire a été intégrée hors rotation #362](https://github.com/zouavi/FRAYSHIFT/pull/362). La victoire au Jeu d’armes, les arrivées en cours de partie, les coupures et les relances ont été testées en build Development sur un seul PC (suivi §§216, 251 et 252). Une build Shipping privée plus récente que la test.10 a été contrôlée et démarrée, sans partie jouée à la main (suivi §251). Ces bilans ne valident ni un Windows propre ni le réseau entre deux PC. Le détail, exigence par exigence, est dans le [tableau de la version Windows 1.0](docs/WINDOWS_1_0_REQUIREMENTS.md).
 

@@ -5195,3 +5195,25 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 - The Python packaged tests and the scripts that generate the maps were run or used, not read again line by line.
 - Several other local files (settings, bug report, block list) are still read without a size limit. Only the player's own computer writes them.
 - One PC: no second machine, no other network, no clean Windows, no real gamepad, no match played by hand.
+
+## 254. Phase 6 — Private Shipping ZIP of `721ac62`: built and checked, match by hand not played (task 17, 26 December 2026)
+
+**Result: the ZIP of the final code is complete, clean and starts on this PC. No match was played in it. It replaces the ZIP of `9bd404c` (§251), which does not hold the HUD correction of §252. It is private: nothing was uploaded or published.**
+
+**Evidence** — ZIP from `721ac62034a8a6d21b75f6c34d5bd24684fdd320`, Unreal 5.8.4, Windows 10, one PC (4 cores)
+
+| Check of the exact ZIP | Result |
+|---|---|
+| Win64 Shipping build, `make_release.ps1 -Config Shipping` | **Passed**, exit code 0 |
+| ZIP | 447,306,624 bytes, 85 files, SHA-256 `5711bfbce90c78099fa0a406d64b0a501301a9a7b9b49bae0e224505dc5f8310`; `sha256sum -c` accepts the `.sha256` file (corrected in §253) |
+| `check_windows_zip.py --require-shipping-layout` | **Passed**, exit code 0 |
+| Compared with the ZIP of `9bd404c` | Same 85 file names; the checksum of 84 files is the same; only `fps-Win64-Shipping.exe` differs. The content findings of §251 therefore still hold |
+| Licences | **Passed**: 53 components, 53 linked libraries, 17 programs, DLLs and fonts |
+| Private files, secrets, removed modules | **None found**; no new search result compared with §251 |
+| `audit_pak_provenance.py` | 330 project packages, 0 blocked, 0 unlisted, 0 missing notice; exit code 2 (inconclusive), its normal answer for IoStore: not a pass |
+| Start, new profile (script) | **Passed**: still running after 75 s |
+| Start through `fps.exe`, two copies at once, two new profiles | **Passed**: both answering after more than 90 s, closed normally with exit code 0, no crash folder. Their screen was not looked at |
+| Host and client match, Arena and Depot, restart, menus | **Not run**: nobody was at the PC to give access to the screen |
+| Clean Windows, second PC, Internet | **Not run** (set aside by the owner) |
+
+The regression of §253 ran on a Development package of `be3aff5`, which has the same `Source/`, `Content/` and `Config/` as `721ac62`.
