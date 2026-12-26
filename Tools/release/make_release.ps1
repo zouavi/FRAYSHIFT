@@ -112,7 +112,8 @@ if ($zipExit -ne 0) { Fail "Windows ZIP preflight failed (exit $zipExit)" }
 # The public checksum is written only after every gate has passed.
 function Write-Checksum {
     if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $hash) { Fail "archive changed after validation; no checksum written" }
-    Set-Content -LiteralPath "$zip.sha256" ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ascii
+    # LF only: "sha256sum -c" takes a carriage return for a part of the file name.
+    [System.IO.File]::WriteAllText("$zip.sha256", ("{0}  {1}`n" -f $hash, (Split-Path $zip -Leaf)), [System.Text.Encoding]::ASCII)
 }
 
 # 4. The extracted game starts and stays up, on the default map and on the second one

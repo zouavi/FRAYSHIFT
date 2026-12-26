@@ -10,6 +10,7 @@
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeMatchHistory.h"
 #include "RixeMatchHistoryPanel.h"
+#include "RixeSaveFile.h"
 #include "RixeSavePanel.h"
 #include "RixeStatsExport.h"
 #include "Engine/GameInstance.h"
@@ -129,7 +130,7 @@ bool FRixeMatchFileTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("bounded"), History.Rows.Num(), FRixeMatchHistory::MaxRows);
 	TestEqual(TEXT("the oldest left"), History.Rows[0].Kills, 5);
-	TestTrue(*FString::Printf(TEXT("largest file below 64 KB: %d"), History.Serialize().Len()), History.Serialize().Len() < 64 * 1024);
+	TestTrue(*FString::Printf(TEXT("largest file below 64 KB: %d"), History.Serialize().Len()), History.Serialize().Len() < FRixeMatchHistory::MaxFileBytes);
 
 	// Written, read again, the switch included.
 	History.Rows = { Team };
@@ -164,6 +165,30 @@ bool FRixeMatchFileTest::RunTest(const FString& Parameters)
 	Old.Add(Team);
 	TestTrue(TEXT("read only"), Old.bReadOnly && !Old.Save(Dir) && !Old.EraseRows(Dir));
 	TestEqual(TEXT("newer file untouched"), Read(File), Newer);
+
+	// A file above the limit is never read whole. It counts as damaged: kept under another name, the backup is used.
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	History = FRixeMatchHistory();
+	History.Rows = { Team };
+	const FString Backup = FPaths::Combine(Dir, TEXT("Matches.bak"));
+	const FString Huge = FString::ChrN(FRixeMatchHistory::MaxFileBytes + 1, TEXT('x'));
+	TestTrue(TEXT("oversized file and valid backup written"), RixeSaveFile::WriteText(File, Huge) && RixeSaveFile::WriteText(Backup, History.Serialize()));
+	FRixeMatchHistory Large;
+	TestTrue(TEXT("oversized file counts as changed"), Large.ChangedOnDisk(Dir));
+	AddExpectedMessage(TEXT("match history is damaged"), ELogVerbosity::Warning);
+	Large.Load(Dir, true);
+	TestTrue(TEXT("oversized file: backup used"), !Large.bReadOnly && Large.Rows.Num() == 1 && Large.Rows[0].Kills == 12);
+	TestEqual(TEXT("oversized file kept aside"), Count(Dir, TEXT("Matches*corrupt*")), 1);
+	TestTrue(TEXT("oversized file written again"), RixeSaveFile::WriteText(File, Huge));
+	TestTrue(TEXT("saved over an oversized file"), Large.Save(Dir) && !Large.ChangedOnDisk(Dir));
+	TestEqual(TEXT("the second one is kept too"), Count(Dir, TEXT("Matches*corrupt*")), 2);
+
+	// The same file from a newer game is left alone.
+	const FString LargeNewer = TEXT("RIXE-MATCHES 2\n") + Huge;
+	TestTrue(TEXT("oversized newer file written"), RixeSaveFile::WriteText(File, LargeNewer));
+	Large.Load(Dir, true);
+	TestTrue(TEXT("oversized newer file: read only"), Large.bReadOnly && !Large.Save(Dir));
+	TestTrue(TEXT("oversized newer file untouched"), Read(File) == LargeNewer);
 
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
 	return true;

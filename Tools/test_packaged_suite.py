@@ -28,6 +28,14 @@ class PackagedSuiteTest(unittest.TestCase):
         self.assertEqual(suite.filled(["--logs", suite.NEW_FOLDER, "--keep"], Path("a")), ["--logs", "a", "--keep"])
         self.assertEqual(suite.filled(["--case", "score"], Path("a")), ["--case", "score"])
 
+    def test_evidence_stays_with_the_suite(self):
+        """A script that writes in Saved/Logs of the project by default gets a folder of the run instead."""
+        for name, (script, *options) in suite.SUITE.items():
+            with self.subTest(name):
+                source = (suite.TOOLS / script).read_text(encoding="utf-8")
+                if re.search(r'"--logs"[^\n]*default=ROOT / "Saved"', source):
+                    self.assertEqual(options[options.index("--logs") + 1] if "--logs" in options else None, suite.NEW_FOLDER)
+
     def test_choice(self):
         self.assertEqual(suite.chosen(""), list(suite.SUITE))
         self.assertEqual(suite.chosen("sprint, score"), ["score", "sprint"])

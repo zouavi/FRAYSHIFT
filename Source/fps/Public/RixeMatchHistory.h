@@ -75,6 +75,8 @@ struct FPS_API FRixeMatchHistory
 	static constexpr int32 CurrentVersion = 1;
 	/** Oldest rows leave first. The worst case stays under the 64 KB of one section of a backup. */
 	static constexpr int32 MaxRows = 500;
+	/** A larger file is never read whole: it counts as damaged. */
+	static constexpr int32 MaxFileBytes = 64 * 1024;
 
 	/** Oldest first. */
 	TArray<FRixeMatchRecord> Rows;

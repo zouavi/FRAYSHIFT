@@ -8,12 +8,10 @@ Sources: [PC scope of 12 December](../DECISIONS_PC_SCOPE_2026-12-12.md), [PC com
 [spec 15](../spec/015-conditions-minimales-d-une-alpha-publique.md). "§" is a section of [SUIVI_PHASES_RIXE.md](../SUIVI_PHASES_RIXE.md),
 which holds the evidence and its conditions.
 
-**Reference code.** The game code of `main` at `a8a39b0` is the one of `9c34390c`: nothing differs in `Source/`, `Content/`, `Config/`
-and `fps.uproject`. The final regression then found one defect, a HUD drawn twice after a join during a restart. Its correction
-([#439](https://github.com/zouavi/FRAYSHIFT/pull/439), §252) changes one client function, `URixeLocalPlayer::ReceivedPlayerController`. "Current code" below means `9c34390c`
-plus that correction: the correction was built, passed the automation and was tested on its own package; the other packaged tests ran
-on `9c34390c` and were not all repeated. The test package is a Development build with test commands; the Shipping
-package has none, so the detailed checks cannot be repeated in it.
+**Reference code.** "Current code" below means `be3aff5`, the code of `main` after the final search for defects (§253). It was built,
+passed the automation and passed the whole packaged suite. The other checks of §251 and §252 ran on the code just before it: since then only
+the HUD correction ([#439](https://github.com/zouavi/FRAYSHIFT/pull/439), §252), the reading of the match history file, a test command and comments changed. The test package is a Development build with test
+commands; the Shipping package has none, so the detailed checks cannot be repeated in it.
 
 ## States
 
@@ -43,7 +41,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | Requirement | State | Evidence | Missing |
 |---|---|---|---|
 | Damage, score and respawn decided by the server | **Current** | Automation; §§130–131, 172, 174, 175 | Findings of §172 that wait for an owner decision |
-| Same match on the host and its clients, with delay and loss | **Current** | `conditions` on Arena (§251) and Depot (§252); same view §223 | Two machines ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). The `views` test is unstable: 2 passes in 3 runs, the same on older packages |
+| Same match on the host and its clients, with delay and loss | **Current** | `conditions` on Arena (§§251, 253) and Depot (§252); `views` 3 of 3 once its test command was corrected (§253) | Two machines ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). One earlier failure of `views` is not explained (§253) |
 | Joining late, leaving, coming back, match restart | **Current** | Arena §251, Depot §252 | Two machines. The early client exit is not reproduced and not explained ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296)); joins during a restart are corrected: refused player (§235), HUD drawn twice (§252) |
 | Joining over the Internet | **One PC cannot** | The owner reported one direct join and one reconnection on two PCs of the same network (test.9) | Private code on two PCs, two distinct networks (#250) |
 | Performance limits with 20 characters | **Current** on this PC | Owner limits reached: Arena 11.99 / 16.65 ms, Depot 11.05 / 14.18 ms (§§237, 238); Depot after its new hall §246 | Other hardware |
@@ -67,7 +65,7 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Local saves: restart, damaged file, oversized file, older version | **Current** | Automation; `menubackup` (§251) | Interruption by a real power cut |
 | XP and levels | **Current** | `xp` on Arena (§251) and Depot (§252) | Two machines ([#255](https://github.com/zouavi/FRAYSHIFT/issues/255)) |
-| Match history and career statistics | **Current** | `history` (§251); §244 | 500 stored matches never reached; the file is read without a size limit |
+| Match history and career statistics | **Current** | `history` (§253); §244; file limited to 64 KB (§253) | 500 matches played one after the other; the limit itself is covered by the automation |
 | Encrypted backup restored in another profile | **Current** | `restore` (§251); §225 | A second PC ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254)) |
 | Readable export, full reset | **Earlier** | §§202, 224; the automation of the current code covers both | |
 
@@ -77,7 +75,7 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Keys and movement settings | **Current** | `keys`, `sprint`, `motion` (§251); §§206–208, 242 | Physical keyboard by a person |
 | Field of view, display, interface size | **Current** | `fov`, `display` (§251); §§193, 203, 204 | Other screens |
-| Graphics presets | **Earlier** | §§151, 220; the performance runs of §§237 and 246 use them | Other hardware |
+| Graphics presets | **Earlier** | §§151, 220; the performance runs of §§237 and 246 use them | Other hardware. No frame limit and no vertical synchronisation, which spec 30 lists for the custom preset: owner decision (§253) |
 | Volumes and sound indicator | **Earlier** | §§143, 198, 242; automation of the current code | Listening by a person ([#258](https://github.com/zouavi/FRAYSHIFT/issues/258)) |
 | Crosshair | **Earlier** | §153; restored with a backup in `restore` (§251) | |
 | Team colours (spec 88) | **Current** for the settings and their effect | `colours` (§251, one of its runs inconclusive); §§154, 214, 241 | Every palette on both maps under varied light; a colour-blind person ([#263](https://github.com/zouavi/FRAYSHIFT/issues/263)) |
@@ -90,8 +88,8 @@ A row can hold two states: the part that is proven and the part that is not.
 
 | Requirement | State | Evidence | Missing |
 |---|---|---|---|
-| Build and automation of the current code | **Current** | `Tools/verify.ps1` on the corrected code: 126 of 126 `RIXE.*` tests, `CompileAllBlueprints` without error or warning (§252); same result on `9c34390c` (§251) | |
-| Packaged regression | **Current** | 28 tests of the suite (§251), then Depot and the full Gun Game ladder (§252) | `views` is not counted as passed |
+| Build and automation of the current code | **Current** | `Tools/verify.ps1`: 126 of 126 `RIXE.*` tests, `CompileAllBlueprints` without error or warning (§253) | The Rust tool tests are not in the required check: [#441](https://github.com/zouavi/FRAYSHIFT/pull/441) waits for the owner |
+| Packaged regression | **Current** | Whole suite, 30 of 30 (§253); Depot and the full Gun Game ladder (§252) | |
 | Shipping package of the current code | **Earlier**, private | ZIP of `9bd404c`: content, licences, private files and a clean start (§251). It does not hold the HUD correction of §252 | A new ZIP from the final commit, then a match played by hand in it |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §251 | |
@@ -120,7 +118,7 @@ hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-s
 
 1. Dedicated server: engine source now, or after 1.0 (#253).
 2. Melee attack for Gun Game rule 7: before or after 1.0 (#262).
-3. Open pull requests: [#432](https://github.com/zouavi/FRAYSHIFT/pull/432), [#361](https://github.com/zouavi/FRAYSHIFT/pull/361),
+3. Open pull requests: [#441](https://github.com/zouavi/FRAYSHIFT/pull/441), [#432](https://github.com/zouavi/FRAYSHIFT/pull/432), [#361](https://github.com/zouavi/FRAYSHIFT/pull/361),
    [#360](https://github.com/zouavi/FRAYSHIFT/pull/360), [#358](https://github.com/zouavi/FRAYSHIFT/pull/358),
    [#357](https://github.com/zouavi/FRAYSHIFT/pull/357), [#356](https://github.com/zouavi/FRAYSHIFT/pull/356),
    [#351](https://github.com/zouavi/FRAYSHIFT/pull/351), [#347](https://github.com/zouavi/FRAYSHIFT/pull/347),
@@ -128,6 +126,7 @@ hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-s
 4. Ban by a hash of the address (§172); health at a respawn and numbers of the distinctions (§210).
 5. Visual finish of the maps (#293), sounds and feel (#258), text of the website.
 6. A match by hand in the exact private ZIP, then its publication or not (#257).
+7. A frame limit and vertical synchronisation in the graphics settings (spec 30, §253).
 
 ## 8. Keeping this table true
 

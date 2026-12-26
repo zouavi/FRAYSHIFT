@@ -16,6 +16,7 @@ namespace RixeMatchFile
 	constexpr int32 MaxContribution = 999999;
 	constexpr int32 MaxSeconds = 99999;
 	constexpr int32 MaxPlayers = 99;
+	const TCHAR* const FileHeader = TEXT("RIXE-MATCHES ");
 
 	FString HashOf(const FString& Text)
 	{
@@ -83,12 +84,28 @@ namespace RixeMatchFile
 		return FPaths::Combine(Dir, TEXT("Matches.bak"));
 	}
 
-	bool ReadFile(const FString& Path, FRixeMatchHistory& Out, int32& Version, bool& bExists, FString& Text)
+	bool ReadFile(const FString& Path, FRixeMatchHistory& Out, int32& Version, bool& bExists, bool& bTooLarge, FString& Text)
 	{
 		Version = 0;
-		Text.Reset();
 		bExists = IFileManager::Get().FileExists(*Path);
-		return bExists && FFileHelper::LoadFileToString(Text, *Path) && FRixeMatchHistory::Parse(Text, Out, Version);
+		if (RixeSaveFile::ReadText(Path, FRixeMatchHistory::MaxFileBytes, Text, bTooLarge))
+		{
+			return FRixeMatchHistory::Parse(Text, Out, Version);
+		}
+		int32 LineEnd = INDEX_NONE;
+		if (bTooLarge && Text.StartsWith(FileHeader, ESearchCase::CaseSensitive) && Text.FindChar(TEXT('\n'), LineEnd))
+		{
+			const int32 HeaderLength = FCString::Strlen(FileHeader);
+			const FString Number = Text.Mid(HeaderLength, LineEnd - HeaderLength).TrimEnd();
+			Version = Number.IsNumeric() ? FCString::Atoi(*Number) : 0;
+		}
+		return false;
+	}
+
+	// An oversized file is renamed, not copied: a copy would load all of it.
+	bool SetAside(const FString& Path, bool bTooLarge)
+	{
+		return !(bTooLarge ? RixeSaveFile::MoveAside(Path, TEXT("corrupt")) : RixeLocalFiles::SetAsideDamaged(Path, true)).IsEmpty();
 	}
 }
 
@@ -180,7 +197,7 @@ bool FRixeMatchHistory::Parse(const FString& Text, FRixeMatchHistory& Out, int32
 	OutVersion = 0;
 	Out.Rows.Reset();
 	Out.bEnabled = true;
-	const FString Header = TEXT("RIXE-MATCHES ");
+	const FString Header = RixeMatchFile::FileHeader;
 	const int32 HashPos = Text.Find(TEXT("\nSHA256 "), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
 	if (!Text.StartsWith(Header, ESearchCase::CaseSensitive) || HashPos == INDEX_NONE)
 	{
@@ -217,8 +234,9 @@ void FRixeMatchHistory::Load(const FString& Dir, bool bMayWrite)
 	FRixeMatchHistory Read;
 	int32 Version = 0;
 	bool bExists = false;
+	bool bTooLarge = false;
 	FString Text;
-	if (RixeMatchFile::ReadFile(Main, Read, Version, bExists, Text))
+	if (RixeMatchFile::ReadFile(Main, Read, Version, bExists, bTooLarge, Text))
 	{
 		Rows = MoveTemp(Read.Rows);
 		bEnabled = Read.bEnabled;
@@ -234,12 +252,12 @@ void FRixeMatchHistory::Load(const FString& Dir, bool bMayWrite)
 	if (bDamaged)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[RIXE Matches] the match history is damaged: set aside"));
-		if (bMayWrite && RixeLocalFiles::SetAsideDamaged(Main, true).IsEmpty())
+		if (bMayWrite && !RixeMatchFile::SetAside(Main, bTooLarge))
 		{
 			bReadOnly = true;
 		}
 	}
-	if (RixeMatchFile::ReadFile(RixeMatchFile::BackupOf(Dir), Read, Version, bExists, Text))
+	if (RixeMatchFile::ReadFile(RixeMatchFile::BackupOf(Dir), Read, Version, bExists, bTooLarge, Text))
 	{
 		Rows = MoveTemp(Read.Rows);
 		bEnabled = Read.bEnabled;
@@ -258,11 +276,12 @@ bool FRixeMatchHistory::ChangedOnDisk(const FString& Dir) const
 {
 	const FString Main = FilePath(Dir);
 	FString Text;
+	bool bTooLarge = false;
 	if (!IFileManager::Get().FileExists(*Main))
 	{
 		return !SeenText.IsEmpty();
 	}
-	return !FFileHelper::LoadFileToString(Text, *Main) || !Text.Equals(SeenText, ESearchCase::CaseSensitive);
+	return !RixeSaveFile::ReadText(Main, MaxFileBytes, Text, bTooLarge) || !Text.Equals(SeenText, ESearchCase::CaseSensitive);
 }
 
 bool FRixeMatchHistory::Save(const FString& Dir)
@@ -276,8 +295,9 @@ bool FRixeMatchHistory::Save(const FString& Dir)
 	FRixeMatchHistory OnDisk;
 	int32 Version = 0;
 	bool bExists = false;
+	bool bTooLarge = false;
 	FString Text;
-	if (RixeMatchFile::ReadFile(Main, OnDisk, Version, bExists, Text))
+	if (RixeMatchFile::ReadFile(Main, OnDisk, Version, bExists, bTooLarge, Text))
 	{
 		if (!Text.Equals(SeenText, ESearchCase::CaseSensitive) && RixeSaveFile::KeepCopy(Main, TEXT("conflict")).IsEmpty())
 		{
@@ -292,7 +312,7 @@ bool FRixeMatchHistory::Save(const FString& Dir)
 			bReadOnly = true;
 			return false;
 		}
-		if (RixeLocalFiles::SetAsideDamaged(Main, true).IsEmpty())
+		if (!RixeMatchFile::SetAside(Main, bTooLarge))
 		{
 			return false;
 		}

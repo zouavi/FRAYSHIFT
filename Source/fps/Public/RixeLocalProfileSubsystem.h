@@ -179,6 +179,8 @@ public:
 	bool EraseMatchHistory(FString& OutNote);
 	/** Changes each time the history does, so that a screen knows when to read it again. */
 	uint32 GetMatchesRevision() const { return MatchesRevision; }
+	/** The counters and the match history are being written: reading them now waits for the disk. */
+	bool IsCareerWriteRunning() const { return CareerPipe.HasWork(); }
 
 	/** Counter names, sorted. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
