@@ -63,6 +63,11 @@ bool FRixeLoadingStorageTest::RunTest(const FString&)
 	TestEqual(TEXT("Veil clamped and kept"), Screen->GetFraming().Veil, 0.9f, 0.001f);
 	TestEqual(TEXT("Zoom kept"), Screen->GetFraming().Zoom, 2.f, 0.001f);
 
+	const FString FramingFile = FPaths::ChangeExtension(Screen->ImagePath(), TEXT("txt"));
+	FFileHelper::SaveStringToFile(TEXT("0.9;2.0;0;0") + FString::ChrN(2048, TEXT(' ')), *FramingFile);
+	Screen->Refresh();
+	TestEqual(TEXT("A framing file too large gives the default"), Screen->GetFraming().Zoom, 1.f, 0.001f);
+
 	TestTrue(TEXT("Removed"), Screen->RemoveImage());
 	TestFalse(TEXT("Stored copy gone"), FPaths::FileExists(Screen->ImagePath()));
 	TestNull(TEXT("Default background"), Screen->GetShownTexture());
