@@ -24,10 +24,11 @@ class Reading(unittest.TestCase):
 
     def test_the_last_report_counts(self):
         join = Join(0.1)
-        read_client(join, ["Controller A was replaced by B before it began play: kept.", "Error: Accessed None trying",
+        read_client(join, ["Controller A was replaced by B before it began play: kept.",
+                           "Widget HUD_1 was built for a controller replaced by B: removed.", "Error: Accessed None trying",
                            CONTROLLER, CONTROLLER, REPORT.format("none", ""),
                            CONTROLLER, REPORT.format("BP_C", "HUD=1 Score=1")])
-        self.assertEqual((join.orphans, len(join.errors), join.pawn, join.controllers), (1, 1, True, 1))
+        self.assertEqual((join.orphans, join.old_huds, len(join.errors), join.pawn, join.controllers), (1, 1, 1, True, 1))
         self.assertEqual(join.widgets, {"HUD=1", "Score=1"})
 
 
@@ -36,8 +37,15 @@ class Verdict(unittest.TestCase):
         self.assertEqual(judge([good(-1), good(0.1, 1)], 2, 1)[0], "PASSED")
         self.assertEqual(judge([good(-1), good(0.1)], 2, 1)[0], "INCONCLUSIVE")
 
+    def test_the_old_hud_can_be_wanted(self):
+        seen = good(0.1, 1)
+        seen.old_huds = 2
+        self.assertEqual(judge([good(-1), seen], 2, 1, 1)[0], "PASSED")
+        self.assertEqual(judge([good(-1), good(0.1, 1)], 2, 1, 1)[0], "INCONCLUSIVE")
+
     def test_defects_fail(self):
-        for change in ({"pawn": False}, {"controllers": 2}, {"widgets": frozenset({"HUD=1"})}, {"errors": ["x"]},
+        for change in ({"pawn": False}, {"controllers": 2}, {"widgets": frozenset({"HUD=1"})},
+                       {"widgets": frozenset({"HUD=2", "Score=1"})}, {"errors": ["x"]},
                        {"net_errors": ["x"]}):
             bad = good(0.1, 1)
             for name, value in change.items():
