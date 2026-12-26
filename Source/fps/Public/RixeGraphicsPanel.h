@@ -82,6 +82,7 @@ private:
 	void BuildInterfaceSize(const TSharedRef<SVerticalBox>& Box);
 	int32 InterfaceSize() const;
 	void SetInterfaceSize(int32 Percent);
+	void BuildFramePacing(const TSharedRef<SVerticalBox>& Box);
 	void BuildMotion(const TSharedRef<SVerticalBox>& Box);
 	bool IsMotionReduced() const;
 	void SetMotionReduced(bool bReduced);
@@ -105,6 +106,8 @@ private:
 	FRixeGraphicsValues OpenedChoice;
 	int32 OpenedInterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
 	bool bOpenedMotionReduced = false;
+	int32 OpenedFrameRateLimit = 0;
+	bool bOpenedVSync = false;
 
 	TOptional<FRixeDisplayMode> DisplayPick;
 	bool bShowAll = false;

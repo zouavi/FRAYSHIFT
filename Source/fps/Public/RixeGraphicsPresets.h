@@ -172,6 +172,8 @@ struct FPS_API FRixeGraphicsRules
 	static constexpr int32 NormalInterfaceSize = 100;
 	/** The nearest offered size. */
 	static int32 CleanInterfaceSize(int32 Percent);
+	/** 0 means uncapped; otherwise a supported positive limit. */
+	static int32 CleanFrameRateLimit(int32 Fps);
 
 	static constexpr int32 MaxCustomNameLength = 32;
 
@@ -228,6 +230,10 @@ public:
 	bool bSprintToggle = false;
 	/** The weapon stays still on the screen while walking and moves less when drawn or reloaded (spec 75.3). */
 	bool bReducedMotion = false;
+	/** Old profiles keep the engine settings until the player explicitly chooses frame pacing. */
+	bool bFramePacingConfigured = false;
+	int32 FrameRateLimit = 0;
+	bool bVSync = false;
 
 	/**
 	 * A damaged file is set aside and the last valid copy ("<Path>.bak") is used instead. Returns false without any
@@ -337,6 +343,13 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
 	void SetMotionReduced(bool bReduced);
+
+	/** Frame pacing is independent of visual presets and does not change rendering quality. */
+	int32 GetFrameRateLimit() const;
+	bool IsVSyncEnabled() const;
+	int32 GetActiveFrameRateLimit() const;
+	bool IsVSyncActive() const;
+	void SetFramePacing(int32 Limit, bool bVSync);
 
 	/** Sends a size to the engine, without saving it. */
 	static void ShowInterfaceSize(int32 Percent);

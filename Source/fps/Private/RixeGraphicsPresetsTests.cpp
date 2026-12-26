@@ -219,6 +219,32 @@ bool FRixeReducedMotionSavedTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFramePacingSavedTest, "RIXE.GraphicsPresets.FramePacing", GfxTestFlags)
+bool FRixeFramePacingSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S;
+	TestFalse(TEXT("old or new profiles without an explicit choice keep engine pacing"), S.bFramePacingConfigured);
+	TestEqual(TEXT("uncapped"), FRixeGraphicsRules::CleanFrameRateLimit(0), 0);
+	TestEqual(TEXT("clamp low"), FRixeGraphicsRules::CleanFrameRateLimit(1), 30);
+	TestEqual(TEXT("clamp high"), FRixeGraphicsRules::CleanFrameRateLimit(999), 360);
+	FRixeGraphicsState L;
+	TestTrue(TEXT("unconfigured round trip"), L.FromJson(S.ToJson()) && !L.bFramePacingConfigured);
+	S.bFramePacingConfigured = true;
+	S.FrameRateLimit = 144;
+	S.bVSync = true;
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("Ultra preserves pacing"), S.bFramePacingConfigured && S.FrameRateLimit == 144 && S.bVSync);
+	S.SelectPreset(ERixeGraphicsPreset::UltraPerformance);
+	TestTrue(TEXT("Ultra Performance preserves pacing"), S.FrameRateLimit == 144 && S.bVSync);
+	TestTrue(TEXT("round trip"), L.FromJson(S.ToJson()) && L.bFramePacingConfigured && L.FrameRateLimit == 144 && L.bVSync);
+	FString Legacy = S.ToJson();
+	Legacy.ReplaceInline(TEXT("\"FrameRateLimit\""), TEXT("\"Other\""));
+	TestTrue(TEXT("old state never applies stale pacing"), L.FromJson(Legacy) && !L.bFramePacingConfigured && L.FrameRateLimit == 0 && !L.bVSync);
+	L.ResetToDefault();
+	TestFalse(TEXT("state reset clears choice"), L.bFramePacingConfigured);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeViewMotionTest, "RIXE.Movement.ViewMotion", GfxTestFlags)
 bool FRixeViewMotionTest::RunTest(const FString&)
 {

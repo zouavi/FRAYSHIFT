@@ -169,6 +169,11 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 	OpenedChoice = Choice;
 	OpenedInterfaceSize = InterfaceSize();
 	bOpenedMotionReduced = IsMotionReduced();
+	if (const URixeGraphicsSubsystem* G = Graphics.Get())
+	{
+		OpenedFrameRateLimit = G->GetFrameRateLimit();
+		bOpenedVSync = G->IsVSyncEnabled();
+	}
 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	ChildSlot
@@ -389,6 +394,7 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 
 	// 3. Window mode and size.
 	BuildDisplay(Box);
+	BuildFramePacing(Box);
 	BuildInterfaceSize(Box);
 	BuildMotion(Box);
 
@@ -518,6 +524,50 @@ void SRixeGraphicsPanel::BuildInterfaceSize(const TSharedRef<SVerticalBox>& Box)
 	[
 		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Grey)
 		.Text(LOCTEXT("InterfaceLobby", "Le salon remplit toujours l’écran : ce réglage ne le change pas."))
+	];
+}
+
+void SRixeGraphicsPanel::BuildFramePacing(const TSharedRef<SVerticalBox>& Box)
+{
+	using namespace RixeGfxUI;
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("FramePacingTitle", "Limite d'images par seconde"))];
+	TSharedRef<SHorizontalBox> Limits = SNew(SHorizontalBox);
+	for (int32 Limit : { 0, 30, 60, 90, 120, 144, 165, 240, 360 })
+	{
+		Limits->AddSlot().FillWidth(1.f).Padding(2.f, 0.f)
+		[
+			Button(Limit == 0 ? LOCTEXT("FramePacingUnlimited", "Illimitée") : FText::AsNumber(Limit),
+				[this, Limit]() { if (URixeGraphicsSubsystem* G = Graphics.Get()) { G->SetFramePacing(Limit, G->IsVSyncEnabled()); } },
+				[this, Limit]() { return Graphics.IsValid() && Graphics->GetFrameRateLimit() == Limit; },
+				[this]() { return Graphics.IsValid(); })
+		];
+	}
+	Box->AddSlot().AutoHeight()[Limits];
+	Box->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 4.f)[Heading(LOCTEXT("VSyncTitle", "Synchronisation verticale (VSync)"))];
+	TSharedRef<SHorizontalBox> Sync = SNew(SHorizontalBox);
+	for (bool bEnabled : { false, true })
+	{
+		Sync->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+		[
+			Button(bEnabled ? LOCTEXT("VSyncOn", "Activée") : LOCTEXT("VSyncOff", "Désactivée"),
+				[this, bEnabled]() { if (URixeGraphicsSubsystem* G = Graphics.Get()) { G->SetFramePacing(G->GetFrameRateLimit(), bEnabled); } },
+				[this, bEnabled]() { return Graphics.IsValid() && Graphics->IsVSyncEnabled() == bEnabled; },
+				[this]() { return Graphics.IsValid(); })
+		];
+	}
+	Box->AddSlot().AutoHeight()[Sync];
+	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+	[
+		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Grey)
+		.Text_Lambda([this]()
+		{
+			const URixeGraphicsSubsystem* G = Graphics.Get();
+			if (!G) { return FText::GetEmpty(); }
+			const int32 Limit = G->GetActiveFrameRateLimit();
+			return FText::Format(LOCTEXT("FramePacingActive", "Limite moteur : {0} • VSync : {1}. Le préréglage visuel reste inchangé. La VSync peut augmenter la latence."),
+				Limit <= 0 ? LOCTEXT("FramePacingNoLimit", "illimitée") : FText::AsNumber(Limit),
+				G->IsVSyncActive() ? LOCTEXT("VSyncActive", "active") : LOCTEXT("VSyncInactive", "inactive"));
+		})
 	];
 }
 
@@ -982,7 +1032,8 @@ void SRixeGraphicsPanel::SetValue(int32 Group, int32 Value)
 bool SRixeGraphicsPanel::CanUndo() const
 {
 	return Preset != OpenedPreset || CustomName != OpenedName || Choice != OpenedChoice || InterfaceSize() != OpenedInterfaceSize
-		|| IsMotionReduced() != bOpenedMotionReduced;
+		|| IsMotionReduced() != bOpenedMotionReduced
+		|| (Graphics.IsValid() && (Graphics->GetFrameRateLimit() != OpenedFrameRateLimit || Graphics->IsVSyncEnabled() != bOpenedVSync));
 }
 
 void SRixeGraphicsPanel::Undo()
@@ -991,6 +1042,10 @@ void SRixeGraphicsPanel::Undo()
 	SetMotionReduced(bOpenedMotionReduced);
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
+		if (G->GetFrameRateLimit() != OpenedFrameRateLimit || G->IsVSyncEnabled() != bOpenedVSync)
+		{
+			G->SetFramePacing(OpenedFrameRateLimit, bOpenedVSync);
+		}
 		if (OpenedPreset != ERixeGraphicsPreset::Custom)
 		{
 			G->ApplyPreset(OpenedPreset);

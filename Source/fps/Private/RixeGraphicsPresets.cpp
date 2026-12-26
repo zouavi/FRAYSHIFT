@@ -512,12 +512,20 @@ void FRixeGraphicsState::ResetToDefault()
 	InterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
 	bSprintToggle = false;
 	bReducedMotion = false;
+	bFramePacingConfigured = false;
+	FrameRateLimit = 0;
+	bVSync = false;
 }
 
 int32 FRixeGraphicsRules::CleanInterfaceSize(int32 Percent)
 {
 	const int32 Inside = FMath::Clamp(Percent, MinInterfaceSize, MaxInterfaceSize);
 	return FMath::DivideAndRoundNearest(Inside, InterfaceSizeStep) * InterfaceSizeStep;
+}
+
+int32 FRixeGraphicsRules::CleanFrameRateLimit(int32 Fps)
+{
+	return Fps <= 0 ? 0 : FMath::Clamp(Fps, 30, 360);
 }
 
 void FRixeGraphicsState::AddBenchmark(const FRixeBenchmarkReport& Report)
@@ -642,6 +650,11 @@ FString FRixeGraphicsState::ToJson() const
 	Root->SetNumberField(TEXT("InterfaceSize"), InterfaceSize);
 	Root->SetBoolField(TEXT("SprintToggle"), bSprintToggle);
 	Root->SetBoolField(TEXT("ReducedMotion"), bReducedMotion);
+	if (bFramePacingConfigured)
+	{
+		Root->SetNumberField(TEXT("FrameRateLimit"), FRixeGraphicsRules::CleanFrameRateLimit(FrameRateLimit));
+		Root->SetBoolField(TEXT("VSync"), bVSync);
+	}
 	TArray<TSharedPtr<FJsonValue>> List;
 	for (const FRixeGraphicsCustomConfig& C : CustomConfigs)
 	{
@@ -746,6 +759,11 @@ bool FRixeGraphicsState::FromJson(const FString& Json)
 	Root->TryGetBoolField(TEXT("SprintToggle"), bSprintToggle);
 	bReducedMotion = false;
 	Root->TryGetBoolField(TEXT("ReducedMotion"), bReducedMotion);
+	FrameRateLimit = 0;
+	bVSync = false;
+	bFramePacingConfigured = Root->TryGetNumberField(TEXT("FrameRateLimit"), FrameRateLimit) && Root->TryGetBoolField(TEXT("VSync"), bVSync);
+	FrameRateLimit = bFramePacingConfigured ? FRixeGraphicsRules::CleanFrameRateLimit(FrameRateLimit) : 0;
+	bVSync = bFramePacingConfigured && bVSync;
 	CustomName.Empty();
 	FString Name;
 	if (P == ERixeGraphicsPreset::Custom && Root->TryGetStringField(TEXT("CustomName"), Name) && FindCustomConfig(Name) != INDEX_NONE)
@@ -1138,6 +1156,11 @@ void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bo
 			S->SetShadingQuality(Values.Shading);
 			S->SetLandscapeQuality(Values.Landscape);
 			S->SetResolutionScaleValueEx(Values.ResolutionScale);
+			if (State.bFramePacingConfigured)
+			{
+				S->SetFrameRateLimit(static_cast<float>(State.FrameRateLimit));
+				S->SetVSyncEnabled(State.bVSync);
+			}
 			// Not ApplySettings: resolution, window mode and refresh rate are never changed by a preset.
 			S->ApplyNonResolutionSettings();
 			if (bPersist)
@@ -1444,10 +1467,50 @@ void URixeGraphicsSubsystem::SetMotionReduced(bool bReduced)
 	UE_LOG(LogRixeGraphics, Log, TEXT("Movement of the weapon and damage frame: %s"), bReduced ? TEXT("reduced") : TEXT("normal"));
 }
 
+int32 URixeGraphicsSubsystem::GetFrameRateLimit() const
+{
+	if (State.bFramePacingConfigured)
+	{
+		return State.FrameRateLimit;
+	}
+	const UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	return S ? FMath::RoundToInt(S->GetFrameRateLimit()) : 0;
+}
+
+bool URixeGraphicsSubsystem::IsVSyncEnabled() const
+{
+	const UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	return State.bFramePacingConfigured ? State.bVSync : S && S->IsVSyncEnabled();
+}
+
+int32 URixeGraphicsSubsystem::GetActiveFrameRateLimit() const
+{
+	const IConsoleVariable* Limit = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+	return Limit ? FMath::RoundToInt(Limit->GetFloat()) : GetFrameRateLimit();
+}
+
+bool URixeGraphicsSubsystem::IsVSyncActive() const
+{
+	const IConsoleVariable* Sync = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"));
+	return Sync ? Sync->GetInt() != 0 : IsVSyncEnabled();
+}
+
+void URixeGraphicsSubsystem::SetFramePacing(int32 Limit, bool bVSync)
+{
+	CancelBenchmark();
+	State.bFramePacingConfigured = true;
+	State.FrameRateLimit = FRixeGraphicsRules::CleanFrameRateLimit(Limit);
+	State.bVSync = bVSync;
+	ApplyAndSave();
+	UE_LOG(LogRixeGraphics, Log, TEXT("Frame pacing: requested %d FPS, vsync %d; engine %d FPS, vsync %d"),
+		State.FrameRateLimit, State.bVSync, GetActiveFrameRateLimit(), IsVSyncActive());
+}
+
 void URixeGraphicsSubsystem::ResetToFirstInstall()
 {
 	CancelBenchmark();
 	State.ResetToDefault();
+	State.bFramePacingConfigured = true; // explicit reset also restores engine frame pacing defaults
 	State.bKeepFile = false;	// the player asked for everything to go
 	ApplyAndSave();
 }
