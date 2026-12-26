@@ -5157,3 +5157,41 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 - The private Shipping ZIP of §251 was built before this correction. A new one is needed from the final commit.
 - The packaged suite of §251 was not run again in full on the corrected package.
 - `views` stays unstable (§251). The early client exit ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296)) was not seen in this regression; it is neither explained nor closed.
+
+## 253. Phases 2 to 7 — Final search for defects and inconsistencies (task 17, 26 December 2026)
+
+**Result: the game code merged from #404 to #440 was read again, the documents and the open issues were compared with it, and every open point of the task reports was followed up. One game defect and three tool defects are corrected. The whole packaged suite passed, 30 of 30, on the corrected code. No phase is validated by this entry.**
+
+**Defects corrected**
+
+- The match history file was read whole, whatever its size. It is now limited to 64 KB, like the career file, with the same reader. A larger file counts as damaged: it is kept under another name and the backup is used. A larger file of a newer version is left alone.
+- `views` was unstable (§251) because of a test command, not because of the game. `rixe.test.aim` wrote the career in the log every 5 s, and reading the career waits for the write to the hard disk: the game thread stopped for 0.9 to 2.4 s in the failed runs whose logs were kept, except one (see the limits). The command now skips that line while the write is running. In the game itself only menu pages and the export read the career.
+- The suite lost the raw logs of `moderation`, `addresses` and `views`: they now stay in the folder of the run. A portable test checks it for every script of this kind.
+- The checksum file beside a release ZIP had a Windows line ending, which `sha256sum -c` takes for a part of the file name. It is now written with a line feed only.
+- Two comments gave the wrong order of the HUD layers.
+
+**Explained, not changed**
+
+- One of two idle Shipping games used about 3 processor cores (§251). Measured again, five times 15 s: the game in front used 2.2 to 3.2 cores, the one behind 0.3 to 0.8. The game draws as many frames as it can. Spec 30 lists a frame limit and vertical synchronisation among the custom graphics settings; the game has neither. Adding them is a decision of the owner.
+- Dependabot alert on Pillow (`Tools/requirements.txt`): the affected module, `ImageMath`, is not used by the tools, and no corrected version was offered on 26 December.
+- The tests of the Rust tools are not in the required check. [#441](https://github.com/zouavi/FRAYSHIFT/pull/441) adds them; it changes a workflow file, so it waits for the owner.
+
+**Evidence** — commit `be3aff5`, Unreal 5.8.4, Windows 10, one PC (4 cores)
+
+| Check | Result |
+|---|---|
+| `Tools/verify.ps1`: build of `fpsEditor` and `fps`, automation, Blueprints | **Passed**: 126 of 126 `RIXE.*` tests; `CompileAllBlueprints` 0 errors, 0 warnings |
+| `RIXE.Matches.File`: oversized file, valid backup, save over an oversized file, oversized newer file | **Passed** |
+| Portable Python tests, `split_spec.py check` | **Passed**. The new test of the suite fails with the former suite file, as expected |
+| Rust tools, `cargo test` | **Passed**: 82 tests on Windows |
+| Packaged suite, Development package with test commands | **30 of 30 passed**, each at its first run |
+| `views`, two more runs | **Passed** twice, 3 of 3 in total; no pause above 0.5 s in the logs of the host and of the three clients |
+
+**Limits**
+
+- One earlier failure of `views` is not explained: a client's own character was 428 cm from its path on the host for a moment, and no pause was found in the logs of that run. It did not come back in the three runs above.
+- Three runs do not prove that a rare failure is gone.
+- An import that starts exactly while the match history is written reads one flag before it waits for the write. This was found by reading the code and was never seen; it is not changed.
+- The Python packaged tests and the scripts that generate the maps were run or used, not read again line by line.
+- Several other local files (settings, bug report, block list) are still read without a size limit. Only the player's own computer writes them.
+- One PC: no second machine, no other network, no clean Windows, no real gamepad, no match played by hand.
