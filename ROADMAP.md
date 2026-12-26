@@ -37,7 +37,7 @@ Everything else in `spec/` remains subject to the 6 December 2026 decision where
 
 ## Standalone tools in Rust
 
-The [rixe-integrity diagnostic](Tools/RixeIntegrity/README.md) builds and verifies manifests in read-only mode (#332). Two more tools are written and tested on one Windows PC: a [targeted repair from a local copy](Tools/RixeIntegrity/README.md#repair) and a [connection check](Tools/RixeNetCheck/README.md). The owner approved merging them on 25 December 2026 as separate programs: they are not in the game package and nothing in the game uses them. What is missing, and why, is in [the design note](docs/REPAIR_AND_CONNECTION_TOOLS.md). Shipping them, downloads, updates and the other proposals of 16 December still require owner approval and have no scheduled date.
+The [rixe-integrity diagnostic](Tools/RixeIntegrity/README.md) builds and verifies manifests in read-only mode (#332). Two more tools are written and tested on one Windows PC: a [targeted repair from a local copy](Tools/RixeIntegrity/README.md#repair) and a [connection check](Tools/RixeNetCheck/README.md). [Update patches](Tools/RixeIntegrity/README.md#update-patches) between two local versions are written and measured too; nothing downloads them. The owner approved merging them on 25 December 2026 as separate programs: they are not in the game package and nothing in the game uses them. What is missing, and why, is in [the design note](docs/REPAIR_AND_CONNECTION_TOOLS.md). Shipping them, downloads, updates and the other proposals of 16 December still require owner approval and have no scheduled date.
 
 Rust is used here only for standalone programs next to the game. Gameplay, bots, match networking and replays stay in Unreal C++. Proposals for later, in suggested order:
 

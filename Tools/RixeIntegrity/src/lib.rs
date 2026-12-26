@@ -15,6 +15,8 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
+pub mod archive;
+pub mod patch;
 pub mod repair;
 
 pub const FORMAT: u64 = 1;
