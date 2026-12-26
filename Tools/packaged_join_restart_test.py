@@ -7,10 +7,11 @@ and again. So the race of a login accepted for a match that is about to end happ
 For every join, the report tells:
   * race: the host sent the player who had just joined to the next match ("sent to another level");
   * orphan: the client got a new controller while the old one had not begun play ("was replaced by ... before");
+  * old_hud: widgets the old controller had built, because it had begun play ("was built for a controller replaced");
   * pawn and HUD: what the last report of that join shows, compared with the control joins, which have no restart.
 
-The verdict is INCONCLUSIVE (exit 3) when fewer than --min-orphans joins had the orphan controller: a run in which the
-race did not happen proves nothing. --keep turns the correction off, on the same package.
+The verdict is INCONCLUSIVE (exit 3) when fewer than --min-orphans joins had the orphan controller, or fewer than
+--min-old-huds an old HUD: a run in which the race did not happen proves nothing. --keep turns the correction off, on the same package.
 
 It only proves loopback behaviour on one machine. Needs a package with the test commands (never a published one).
 
@@ -34,6 +35,7 @@ LOGIN = re.compile(r"rixe\.test\.restartonjoin: login (\d+), restart after (-?[\
 SENT_AWAY = "Client joined but was sent to another level"
 WELCOME = "Welcomed by server"
 ORPHAN = re.compile(r"Controller (\S+) was replaced by (\S+) before it began play: (removed|kept)\.")
+OLD_HUD = re.compile(r"Widget (\S+) was built for a controller replaced by (\S+): (removed|kept)\.")
 CONTROLLER = re.compile(r"Controller: (\S+) player=([01]) play=([01]) pawn=([01]) widgets=(\d+)")
 REPORT = re.compile(r"Report: world=(\d+) mode=client map=(\S+) time=\d+ pawn=(\S+) team=(-?\d+) widgets\[([^\]]*)\]")
 # The network profile of Tools/net_conditions_test.py: a longer round trip keeps the old controller longer.
@@ -47,6 +49,7 @@ class Join:
     delay: float
     race: bool = False
     orphans: int = 0
+    old_huds: int = 0
     errors: list[str] = field(default_factory=list)
     net_errors: list[str] = field(default_factory=list)
     pawn: bool = False
@@ -82,6 +85,8 @@ def read_client(join: Join, lines: list[str]) -> None:
     for line in lines:
         if ORPHAN.search(line):
             join.orphans += 1
+        elif OLD_HUD.search(line):
+            join.old_huds += 1
         elif CONTROLLER.search(line):
             controllers += 1
         elif m := REPORT.search(line):
@@ -94,7 +99,7 @@ def read_client(join: Join, lines: list[str]) -> None:
             join.net_errors.append(line)
 
 
-def judge(joins: list[Join], expected: int, min_orphans: int) -> tuple[str, list[str]]:
+def judge(joins: list[Join], expected: int, min_orphans: int, min_old_huds: int = 0) -> tuple[str, list[str]]:
     """PASSED, FAILED or INCONCLUSIVE, with the reasons."""
     controls = [j for j in joins if j.delay < 0]
     why = []
@@ -108,7 +113,8 @@ def judge(joins: list[Join], expected: int, min_orphans: int) -> tuple[str, list
         if not join.pawn:
             why.append(f"join {number}: no character at the end")
         if hud - join.widgets:
-            why.append(f"join {number}: HUD without {' '.join(sorted(hud - join.widgets))}")
+            why.append(f"join {number}: HUD without {' '.join(sorted(hud - join.widgets))}, "
+                       f"it has {' '.join(sorted(join.widgets - hud)) or 'nothing else'}")
         if join.controllers != 1:
             why.append(f"join {number}: {join.controllers} controllers at the end")
         if join.errors:
@@ -120,6 +126,9 @@ def judge(joins: list[Join], expected: int, min_orphans: int) -> tuple[str, list
     orphans = sum(1 for j in joins if j.orphans)
     if orphans < min_orphans:
         return "INCONCLUSIVE", [f"the race left an unplayed controller in {orphans} joins, {min_orphans} wanted"]
+    old_huds = sum(1 for j in joins if j.old_huds)
+    if old_huds < min_old_huds:
+        return "INCONCLUSIVE", [f"the race left an old HUD in {old_huds} joins, {min_old_huds} wanted"]
     return "PASSED", []
 
 
@@ -133,6 +142,7 @@ def main() -> int:
     ap.add_argument("--delays", type=float, nargs="+", default=DELAYS, help="Restart S s after each login (negative: none)")
     ap.add_argument("--stay", type=int, default=20, help="Seconds between two joins")
     ap.add_argument("--min-orphans", type=int, default=1)
+    ap.add_argument("--min-old-huds", type=int, default=0)
     ap.add_argument("--timeout", type=int, default=240)
     args = ap.parse_args()
 
@@ -188,10 +198,10 @@ def main() -> int:
     for join, lines in zip(joins, parts):
         read_client(join, lines)
     for number, j in enumerate(joins, 1):
-        print(f"join {number}: delay={j.delay:g} race={int(j.race)} orphans={j.orphans} errors={len(j.errors)} "
+        print(f"join {number}: delay={j.delay:g} race={int(j.race)} orphans={j.orphans} old_hud={j.old_huds} errors={len(j.errors)} "
               f"pawn={int(j.pawn)} controllers={j.controllers} widgets={len(j.widgets)}")
     host_bad = [ln for ln in host_text.splitlines() if SCRIPT_ERRORS.search(ln)]
-    verdict, why = judge(joins, len(args.delays), args.min_orphans)
+    verdict, why = judge(joins, len(args.delays), args.min_orphans, args.min_old_huds)
     why += steps + ([f"{len(host_bad)} script errors on the host"] if host_bad else [])
     if steps or host_bad:
         verdict = "FAILED"
@@ -200,7 +210,8 @@ def main() -> int:
     for reason in why:
         print("  - " + reason)
     print(f"correction={'off' if args.keep else 'on'} races={sum(j.race for j in joins)} "
-          f"orphan_joins={sum(1 for j in joins if j.orphans)} error_joins={sum(1 for j in joins if j.errors)}")
+          f"orphan_joins={sum(1 for j in joins if j.orphans)} "
+          f"old_hud_joins={sum(1 for j in joins if j.old_huds)} error_joins={sum(1 for j in joins if j.errors)}")
     print(verdict, f"(logs: {logs})")
     return {"PASSED": 0, "FAILED": 1, "INCONCLUSIVE": 3}[verdict]
 
