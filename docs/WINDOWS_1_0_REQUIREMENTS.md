@@ -37,7 +37,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | Gun Game: melee elimination takes one level from the victim (rule 7) | **Not done** | The rule exists in the match code and its automation; the game has no melee attack | A melee attack and its animation (#262) |
 | Gun Game statistics kept apart, no XP | **Current** | Automation; §189 | |
 | Maps Arena and Depot, chosen by the host | **Current** | §§152, 185, 251, 252 | Balance judged by players (spec 15) |
-| Visual finish of both maps | **Current source**, owner acceptance not done | Arena and range §245, Depot hall §246, newer quality tiers on e17215d (§255) | Editor comparison completed; packaged performance, Estuaire shadow readability and owner visual acceptance ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)) |
+| Visual finish of both maps | **Current source**, owner acceptance not done | Arena and range §245, Depot hall §246, quality tiers on e17215d (§255), eye-level pass on e017a9b (§256) | Estuaire Balanced shadow sample improved. Ultra spikes on Arena and Depot, packaged performance and owner visual acceptance remain open ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)) |
 | Bots fill the teams and play | **Current** | §§157, 217, 219; every packaged match | Bot movement judged by a player |
 
 ## 2. Combat and network (phase 2)
@@ -79,7 +79,7 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Keys and movement settings | **Current** | `keys`, `sprint`, `motion` (§251); §§206–208, 242 | Physical keyboard by a person |
 | Field of view, display, interface size | **Current** | `fov`, `display` (§251); §§193, 203, 204 | Other screens |
-| Graphics presets and frame pacing | **Current source** for settings and automation; earlier package | §§151, 220, 237, 246; e17215d adds explicit frame limit/VSync and map material quality switching (§255) | Manual menu interaction and controlled performance in a package, other hardware |
+| Graphics presets and frame pacing | **Current source** for settings and automation; earlier package | §§151, 220, 237, 246; e17215d adds frame limit/VSync and quality switching (§255). Applied groups checked again on e017a9b (§256) | Manual menu interaction and controlled performance in a package, other hardware |
 | Volumes and sound indicator | **Earlier** | §§143, 198, 242; automation of the current code | Listening by a person ([#258](https://github.com/zouavi/FRAYSHIFT/issues/258)) |
 | Crosshair | **Earlier** | §153; restored with a backup in `restore` (§251) | |
 | Team colours (spec 88) | **Current** for the settings and their effect | `colours` (§251, one of its runs inconclusive); §§154, 214, 241 | Every palette on both maps under varied light; a colour-blind person ([#263](https://github.com/zouavi/FRAYSHIFT/issues/263)) |
