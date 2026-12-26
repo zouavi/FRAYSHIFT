@@ -5235,3 +5235,10 @@ Code e017a9b on PR #444. See [visual review and measurements](docs/MAP_QUALITY_F
 - Win64 Development editor and game built. RIXE 129/129, Blueprints 0 errors, 0 warnings, 0 load failures, 272 portable tests and spec check passed. Generator smoke tests skipped locally.
 - One PC, 24 matched image pairs and three additional angles, 54 short PIE samples across all six presets. Applied groups and scale match the reference, including Ultra at 4 and 100%. Estuaire Balanced shadow sample rose from 67.73 to 79.89. This is a local luminance reading only.
 - Ultra peaks above 50 ms reproduced on Arena and Depot. No packaged comparison, full-match sign-off, human acceptance or phase validation. Prior package results still describe the earlier build.
+
+## 257. PC image controls and private Windows comparison (26 December 2026)
+
+PR #444, game code 1cf7f69. See [measurements and remaining integration work](docs/MAP_QUALITY_FINISH.md) and spec 30.9. No rotation or collision change. Estuaire is privately cooked for comparison.
+
+- Win64 game and editor, RIXE 130/130, Blueprints 0/0/0, 272 portable and 18 additional tests, OBJ / PNG generation and specification checks passed. Verified Custom, undo, all shadow tiers, old-format profiles, restart, FOV, display, motion and local backup / restore (commands and menus). 24 matched image pairs and four rail shots. The editor capture warnings are detailed in the report.
+- Two private packages and 18 matched preset pairs on a GTX 1070. Ultra kept 100% and group levels 4, without DXR. 546/546 measured frames over 50 ms on Arena, 555/559 on Depot, 0/645 on Estuaire. One pass each, no established performance gain. Human visibility, other hardware, cross-PC validation and distribution remain open. No phase sign-off.

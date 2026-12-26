@@ -79,7 +79,7 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Keys and movement settings | **Current** | `keys`, `sprint`, `motion` (§251); §§206–208, 242 | Physical keyboard by a person |
 | Field of view, display, interface size | **Current** | `fov`, `display` (§251); §§193, 203, 204 | Other screens |
-| Graphics presets and frame pacing | **Current source** for settings and automation; earlier package | §§151, 220, 237, 246; e17215d adds frame limit/VSync and quality switching (§255). Applied groups checked again on e017a9b (§256) | Manual menu interaction and controlled performance in a package, other hardware |
+| Graphics presets and frame pacing | **Private Development, one PC** | §257, [settings, limits and 18 paired samples](MAP_QUALITY_FINISH.md), 1cf7f69 | Sustained performance, visual review, other GPUs and displays, provider licences and integration |
 | Volumes and sound indicator | **Earlier** | §§143, 198, 242; automation of the current code | Listening by a person ([#258](https://github.com/zouavi/FRAYSHIFT/issues/258)) |
 | Crosshair | **Earlier** | §153; restored with a backup in `restore` (§251) | |
 | Team colours (spec 88) | **Current** for the settings and their effect | `colours` (§251, one of its runs inconclusive); §§154, 214, 241 | Every palette on both maps under varied light; a colour-blind person ([#263](https://github.com/zouavi/FRAYSHIFT/issues/263)) |

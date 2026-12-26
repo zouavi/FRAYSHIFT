@@ -1,5 +1,70 @@
 # Map quality finish and frame pacing
 
+## Private Windows comparison, 26 December 2026
+
+Game commits `e91e919` through `1cf7f69` vs `a275986`. No map package, collision, navmesh, spawn, bot rule, rotation, shader asset or third-party dependency changed. Estuaire is an explicit private cook argument only. Changes include grouped instance uploads with no navigation updates, acoustic wall relief and cover trim on Arena, railway number plates on Depot, shutter vents and quay seams on Estuaire. A small lift in shadow gamma targets the Depot interior and the high Estuaire grades. Materials reuse project surfaces. The material pass skips incompatible Nanite meshes.
+
+### Measurements
+
+One standalone Development process at a time with bots, GTX 1070, 1600 × 900 offscreen, no sound, no FPS limit or VSync, isolated profiles. Same map paths and `rixe.gfx.Sweep 30 quit` on both builds. Six consecutive tiers per map, first second discarded per tier. All 18 pairs matched engine group readbacks and render percentages. Ultra kept 11 groups at 4 and 100%, with unsupported DXR off. GPU sampled up to 68 °C in the sweeps.
+
+| Map | Preset | FPS before / after | 1% low before / after | Mean ms after | P99 ms after | Peak ms before / after | >50 ms after / frames |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ArenaShooter | Ultra performance | 94.3 / 105.0 | 42.0 / 67.8 | 9.52 | 14.75 | 122.54 / 20.97 | 0 / 3047 |
+| ArenaShooter | Performance | 83.8 / 81.7 | 53.2 / 52.7 | 12.24 | 18.97 | 31.55 / 30.55 | 0 / 2370 |
+| ArenaShooter | Équilibré | 76.4 / 85.4 | 35.6 / 58.0 | 11.70 | 17.26 | 69.39 / 21.34 | 0 / 2478 |
+| ArenaShooter | Qualité élevée | 45.9 / 46.3 | 37.9 / 43.2 | 21.60 | 23.16 | 39.03 / 25.73 | 0 / 1343 |
+| ArenaShooter | Très haute qualité | 35.4 / 35.8 | 31.0 / 33.6 | 27.97 | 29.79 | 51.63 / 34.63 | 0 / 1038 |
+| ArenaShooter | Ultra | 18.7 / 18.8 | 17.7 / 18.1 | 53.23 | 55.15 | 60.21 / 56.24 | 546 / 546 |
+| RixeDepot | Ultra performance | 105.8 / 106.3 | 59.0 / 64.2 | 9.41 | 15.57 | 25.85 / 34.17 | 0 / 3082 |
+| RixeDepot | Performance | 85.3 / 90.7 | 44.1 / 63.0 | 11.02 | 15.87 | 93.17 / 25.54 | 0 / 2631 |
+| RixeDepot | Équilibré | 85.3 / 89.8 | 45.7 / 63.3 | 11.13 | 15.81 | 50.15 / 21.13 | 0 / 2606 |
+| RixeDepot | Qualité élevée | 64.5 / 66.3 | 41.0 / 55.3 | 15.09 | 18.09 | 52.86 / 28.46 | 0 / 1923 |
+| RixeDepot | Très haute qualité | 45.0 / 45.4 | 39.9 / 42.4 | 22.01 | 23.61 | 27.72 / 29.04 | 0 / 1319 |
+| RixeDepot | Ultra | 19.4 / 19.2 | 18.2 / 18.3 | 51.99 | 54.65 | 59.37 / 55.38 | 555 / 559 |
+| RixeEstuaire | Ultra performance | 113.0 / 113.0 | 62.4 / 65.3 | 8.85 | 15.31 | 76.69 / 44.29 | 0 / 3277 |
+| RixeEstuaire | Performance | 95.4 / 94.7 | 54.0 / 64.7 | 10.56 | 15.45 | 25.34 / 21.20 | 0 / 2746 |
+| RixeEstuaire | Équilibré | 93.1 / 91.9 | 55.9 / 61.5 | 10.89 | 16.27 | 44.13 / 21.25 | 0 / 2665 |
+| RixeEstuaire | Qualité élevée | 67.4 / 70.2 | 42.5 / 57.6 | 14.24 | 17.38 | 31.70 / 21.61 | 0 / 2037 |
+| RixeEstuaire | Très haute qualité | 48.0 / 48.8 | 39.0 / 44.7 | 20.51 | 22.38 | 51.69 / 25.15 | 0 / 1415 |
+| RixeEstuaire | Ultra | 22.2 / 22.2 | 20.4 / 21.1 | 45.02 | 47.48 | 56.48 / 49.43 | 0 / 645 |
+
+Low FPS is 1000 / P99 frame time. Only the new executable counts frames over 50 ms. The old maximum indicates whether a crossing occurred. Ultra on Arena and Depot is consistently slower than 50 ms per frame on this machine. A single run with changing player positions and different cache states cannot establish a gain. The adjusted batch setup targets initialisation. No attribution of in-match peaks to shaders or to a particular subsystem.
+
+### Tests
+
+Editor and game Development builds succeeded, 130/130 RIXE automations passed and CompileAllBlueprints reported zero errors, warnings or load failures. The unrelated deprecated Virtual_Accept warning remains. Specification check, 272 portable tests and 18 additional tests with CI-pinned dependencies passed, including OBJ and scope PNG generation. Both private BuildCookRun archives completed. Logs are local under Saved/Check444-1cf7f69, Saved/bench-<commit>-<level>, Saved/ui-1cf7f69 and Saved/Shadows-1cf7f69.
+
+The Development menu smoke test broadcast the real graphics button, saved a named Custom profile, switched to Ultra, reloaded the profile and restarted. Verified actual engine readbacks for custom / Ultra: shadow quality 0 / 5, AA method 2 / 4, anisotropy 2 / 16, screen-space AO levels 0 / -1 and motion blur quality 3 / 0. Menu ceiling read back 30, then 0 on close. Five isolated legacy-format profiles without the new fields loaded levels 0–4 with r.ShadowQuality 0, 3, 5, 5, 5 on the range. Other shadow group budgets distinguish the upper tiers. The external menu smoke test uses a fresh -UserDir with -RixeGraphicsSmoke and `rixe.gfx.MenuTest click check`.
+
+At 1280 × 720, the packaged Slate input runner clicked Settings → Graphics → Quality → High → shadows off → undo → shadows off → more options → TSR → 16×, pressed Escape, returned to Play and quit. On restart it reopened the panel and confirmed Custom. Engine readbacks still showed AA method 4, anisotropy 16, shadow quality 0. No repeated console lookup warning for VSync / MaxFPS after caching the two handles. Motion, FOV and display rollback scenarios passed (3/3). Backup and restore by commands and through menu input also passed (2/2) using separate disposable local profiles. No cross-PC result. The earlier run on e8f91e7 timed out because the command-line parser converted an apostrophe in the test selector. Matching the prefix fixed the runner.
+
+### Visual review
+
+24 matched pairs of PIE PNGs at 1600 × 900 in Saved/SurfaceShots and Saved/Views-1cf7f69, plus four supplementary rail views. Six cameras across four presets. All paired engine group and resolution readbacks agree. The new rail view confirms that the number clears the green column. The shutter grille and transverse seam are visible from the quay. Repeated rounded panels and dark silhouettes under the central Arena deck still need review. The Estuaire hall sample defined below reads 79.89 → 84.84 Balanced, 66.41 → 68.46 High, 65.11 → 68.35 Ultra. Lighting, bots and exposure can change even on unchanged tiers. These are observations only. Both screenshot logs have the same 20 generic AutomationTest condition errors before PIE. The separate RIXE suite is green. No human acceptance, phase validation, release, rights clearance or sustained 60 FPS claim.
+
+## PC graphics controls and integrations, 26 December
+
+See specification 30.9. The six recipes keep their existing render groups. Windows display size, windowed, borderless and full screen with rollback, FOV, UI scale, reduced motion, frame cap, VSync, hardware ray tracing and named configurations already existed. The new options live under **Graphismes → Qualité graphique → Plus d’options**. Clicking applies immediately. An additional menu ceiling can only lower the game ceiling. A value of zero inherits the game cap. A benchmark temporarily uncaps the renderer.
+
+UE 5.8 defines five shadow groups. Group 0 sets `r.ShadowQuality=0` (dynamic shadows disabled), groups 1 through 4 are the four active tiers. Other sources of darkness, such as ambient occlusion and painted details, remain. No numeric shadow migration is needed. Old files without the additional image fields retain the previous behaviour. TAA and TSR can override the automatic AA method independently of 3D resolution. At 100% input and output dimensions match. Filtering can follow textures or use 2×, 4×, 8× or 16×. The grade controls bloom, vignette, film grain, chromatic fringe and global blur. Fringe requires post-processing group 2 or higher. The screen-space AO override does not disable Lumen. Player motion reduction remains independent.
+
+Windows manages the current monitor and refresh rate. There is no confirmed per-display refresh selector in this menu. No separate arms-only blur pass, active cinematic focus control, independent mesh LOD or independent particle / fog switch. Tactical smoke, actors and distances keep their floors. These remain specification targets subject to rendering support and parity tests.
+
+### Integration audit
+
+No SDK downloaded, external code enabled or licence acceptance performed. The Win64 project does not enable these integrations. No compatible third-party upscaler plugin was found in the local engine plugin inventory.
+
+| Feature | Evidence and remaining owner action |
+| --- | --- |
+| [NVIDIA Reflex](https://developer.nvidia.com/performance-rendering-tools/reflex) | Engine plugin 1.6 is disabled by default. Its Blueprint API includes Off, On and On + Boost. The local NVAPI v615 licence for the libraries is MIT with notice, but the separate header `Reflex/Source/ThirdParty/reflexstats.h` included by ReflexStatsLatencyMarkers requires express permission. Confirm whether the project's Epic/NVIDIA terms cover use and redistribution of this component and retain applicable notices before enabling. Then check driver, D3D, device sleep support, latency and cap handling on hardware. |
+| [NVIDIA DLSS](https://developer.nvidia.com/rtx/dlss/get-started) | NVIDIA lists a UE 5.8 plugin. No version approved for this project. Record the selected plugin and redistributable terms and test on compatible RTX hardware. GTX 1070 cannot validate DLSS. |
+| [AMD FSR](https://gpuopen.com/learn/ue-fsr/) | No selected plugin release or validated UE 5.8.4 build. Check the exact release, bundled binary terms and notices, motion vectors, history and UI before enabling. |
+| [Intel XeSS](https://github.com/GameTechDev/XeSSUnrealPlugin) | Check plugin and [SDK binary terms](https://github.com/intel/xess/blob/main/LICENSE.txt) separately, including unmodified redistribution and notices. No version selected or tested here. |
+| Frame generation and alternative latency providers | No active provider. Keep off. Require a supported GPU, separate real/generated frame reporting and latency warning before offering it. |
+
+No clearance for public release follows from this audit.
+
 ## Eye-level finish, 26 December 2026
 
 Code `e017a9b`, compared with the screenshots from `5031813` (game code `e17215d`). Development on one GTX 1070 and i5-4670K. The host menu, rotation, collision meshes, lighting scalability groups and navigation data are unchanged. Estuaire remains a development map on this PR.
