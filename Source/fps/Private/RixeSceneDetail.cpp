@@ -1239,12 +1239,12 @@ namespace
 		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.35f, 0.27f), bUltra);
 		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.75f, 0.29f, 0.05f), bUltra);
 		DepotClock(Kit, bUltra);
-		// Enamel track numbers on the inner brick piers of the rail hall.
+		// Mount on the steel column at |Y| 1480. Its front flange reaches 1463.
 		for (double Side : {-1., 1.})
 		{
 			for (double X : {-1200., 1200.})
 			{
-				const FVector Centre(X, Side * 1494., 377.);
+				const FVector Centre(X, Side * 1456., 377.);
 				const FVector Front(0, -Side, 0);
 				if (!bUltra)
 				{

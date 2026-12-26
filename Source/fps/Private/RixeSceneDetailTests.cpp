@@ -146,7 +146,7 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 								(C.Y - E.Y >= 149. && C.Y + E.Y <= 157. && C.X + E.X <= 1400. && Bounds.Min.Z >= 300. && Bounds.Max.Z <= 400.) ||
 								(C.X - E.X >= 1377. && C.X + E.X <= 1402. && Bounds.Min.Z >= 500. && Bounds.Max.Z <= 700.));
 							const bool bCrane = FString(Map) == TEXT("Lvl_RixeDepot") &&
-								((FMath::Abs(C.X - 1200.) + E.X <= 55. && C.Y - E.Y >= 1477. && C.Y + E.Y <= 1501. && Bounds.Min.Z >= 316. && Bounds.Max.Z <= 440.) ||
+								((FMath::Abs(C.X - 1200.) + E.X <= 55. && C.Y - E.Y >= 1439. && C.Y + E.Y <= 1463. && Bounds.Min.Z >= 316. && Bounds.Max.Z <= 440.) ||
 								(C.X - E.X >= 146. && C.X + E.X <= 213. && FMath::Abs(C.Y - 665.) + E.Y <= 97. &&
 								Bounds.Min.Z >= 578. && Bounds.Max.Z <= 772.));
 							const bool bHarbour = FString(Map) == TEXT("Lvl_RixeEstuaire") &&
