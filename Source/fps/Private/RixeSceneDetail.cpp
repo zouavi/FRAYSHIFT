@@ -197,7 +197,8 @@ namespace
 				return;
 			}
 			const TPair<UStaticMesh*, EFinish> Key(Mesh, Finish);
-			UInstancedStaticMeshComponent*& Group = Groups.FindOrAdd(Key);
+			auto& Batch = Groups.FindOrAdd(Key);
+			UInstancedStaticMeshComponent*& Group = Batch.Mesh;
 			if (!Group)
 			{
 				Group = NewObject<UInstancedStaticMeshComponent>(Owner);
@@ -208,7 +209,7 @@ namespace
 					Group->SetMaterial(Slot, Finishes[int32(Finish)]);
 				}
 			}
-			Group->AddInstance(Place);
+			Batch.Transforms.Add(Place);
 		}
 
 		void Box(EFinish Finish, const FVector& Centre, const FVector& Size, const FRotator& Turn = FRotator::ZeroRotator)
@@ -262,7 +263,9 @@ namespace
 		{
 			for (const auto& Group : Groups)
 			{
-				Group.Value->RegisterComponent();
+				// Upload a whole finish in one operation. These parts never participate in navigation.
+				Group.Value.Mesh->AddInstances(Group.Value.Transforms, false, false, false);
+				Group.Value.Mesh->RegisterComponent();
 			}
 			RefreshActor(*Owner, CurrentShading(), RixeSceneDetail::IsEnabled());
 		}
@@ -287,7 +290,12 @@ namespace
 		UMaterialInterface* Panels = nullptr;
 		UMaterialInterface* Plain = nullptr;
 		UMaterialInterface* Finishes[int32(EFinish::Count)] = {};
-		TMap<TPair<UStaticMesh*, EFinish>, UInstancedStaticMeshComponent*> Groups;
+		struct FBatch
+		{
+			UInstancedStaticMeshComponent* Mesh = nullptr;
+			TArray<FTransform> Transforms;
+		};
+		TMap<TPair<UStaticMesh*, EFinish>, FBatch> Groups;
 	};
 
 	// A dark lip under the top edge and a skirting at the foot, cut from the block's own mesh so
@@ -1163,6 +1171,33 @@ namespace
 		Kit.PbrMetal(EFinish::Light, FLinearColor(0.63f, 0.66f, 0.68f), bUltra);
 		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.91f, 0.34f, 0.045f), bUltra);
 		ArenaTrack(Kit, bUltra);
+		// Inset acoustic banks on the two long walls. Keep the centre of each cover quiet.
+		for (double Side : {-1., 1.})
+		{
+			for (double X : {-1125., -675., 675., 1125.})
+			{
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Dark, {X, Side * 1699., 320}, {380, 4, 112});
+					Kit.Box(EFinish::Steel, {X, Side * 1696., 320}, {361, 4, 96});
+					Kit.Box(EFinish::Orange, {X, Side * 1693., 279}, {126, 2, 6});
+				}
+				else
+				{
+					for (int32 I = -4; I <= 4; ++I)
+					{
+						Kit.Box(EFinish::Dark, {X + I * 36., Side * 1693., 325}, {11, 3, 60},
+							FRotator(X * Side > 0 ? 24. : -24., 0, 0));
+					}
+				}
+			}
+			for (double Face : {-1., 1.})
+			{
+				const double X = Side * 250.;
+				Kit.Box(bUltra ? EFinish::Orange : EFinish::Steel, {X, Face * (bUltra ? 102. : 100.), 257},
+					bUltra ? FVector(44, 1, 5) : FVector(82, 3, 24));
+			}
+		}
 		for (const double Side : {-1., 1.})
 		{
 			const double X = Side * 1540.;
@@ -1204,6 +1239,43 @@ namespace
 		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.35f, 0.27f), bUltra);
 		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.75f, 0.29f, 0.05f), bUltra);
 		DepotClock(Kit, bUltra);
+		// Enamel track numbers on the inner brick piers of the rail hall.
+		for (double Side : {-1., 1.})
+		{
+			for (double X : {-1200., 1200.})
+			{
+				const FVector Centre(X, Side * 1494., 377.);
+				const FVector Front(0, -Side, 0);
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Steel, Centre, {104, 14, 122});
+					Kit.Box(EFinish::Dark, Centre + Front * 8., {94, 4, 112});
+					if (Side < 0)
+					{
+						Kit.Box(EFinish::Light, Centre + Front * 11., {12, 3, 76});
+					}
+					else
+					{
+						for (int32 I : {-1, 0, 1})
+						{
+							Kit.Box(EFinish::Light, Centre + FVector(0, -11, I * 34.), {48, 3, 10});
+						}
+						for (double End : {-1., 1.})
+						{
+							Kit.Box(EFinish::Light, Centre + FVector(End * 19., -11, End * 17.), {10, 3, 30});
+						}
+					}
+				}
+				else
+				{
+					Kit.Box(EFinish::Orange, Centre + Front * 10. + FVector(0, 0, 59), {110, 14, 6});
+					for (double Edge : {-40., 40.})
+					{
+						Kit.Rod(EFinish::Light, Centre + Front * 11. + FVector(Edge, 0, -47), 3, 4, Front);
+					}
+				}
+			}
+		}
 		for (const double Side : {-1., 1.})
 		{
 			const double Y = Side * 1120.;
@@ -1240,6 +1312,33 @@ namespace
 		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.28f, 0.33f), bUltra);
 		Kit.PbrMetal(EFinish::Brick, FLinearColor(0.04f, 0.38f, 0.34f), bUltra);
 		EstuaireServices(Kit, bUltra);
+		// Painted team panels remain visible between the hydraulic shutter rails.
+		for (double Side : {-1., 1.})
+		{
+			for (int32 Bay = -3; Bay < 3; ++Bay)
+			{
+				const double Y = Bay * 440. + 220.;
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Steel, {Side * 2358., Y, 411}, {6, 412, 22});
+					Kit.Box(EFinish::Dark, {Side * 2358., Y, 562}, {6, 346, 149});
+					Kit.Box(EFinish::Brick, {Side * 2354., Y, 562}, {4, 322, 128});
+					Kit.Box(EFinish::Steel, {Side * 2359., Y, 64}, {6, 410, 38});
+				}
+				else
+				{
+					for (int32 I = -2; I <= 2; ++I)
+					{
+						Kit.Box(EFinish::Steel, {Side * 2350., Y, 562 + I * 22.}, {6, 296, 10});
+					}
+				}
+			}
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Steel, {Side * 1750., 1590., 0.18}, {28, 1070, 0.36});
+				Kit.Box(EFinish::Orange, {Side * 1770., 1590., 0.2}, {5, 1070, 0.4});
+			}
+		}
 		for (const double Side : {-1., 1.})
 		{
 			const double X = Side * 1540.;
