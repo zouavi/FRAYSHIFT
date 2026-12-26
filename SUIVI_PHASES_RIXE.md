@@ -133,9 +133,9 @@ La source de vérité fonctionnelle est composée de `spec/INDEX.md` et des fich
 | 2 — Fondations FPS et réseau | Boucle stable sur Arena, autorité serveur, bots, mesures et essais réseau progressifs | **En cours, non vérifiée** | Détail par critère ci-dessous. |
 | 3 — Profil local et connexion privée | Profil et amis persistants, codes manuels, confidentialité sans service central | **Non vérifiée** | §§78–90, 106, 150, 190, 191, 211, 215 et 223. Sur un PC, aucun client ne reçoit l’adresse d’un autre client (§223). Vérifier la connexion entre deux PC, avec les alias. |
 | 4 — Hébergement par les joueurs et les communautés | Hôte joueur stable, installation du serveur dédié et connexions depuis plusieurs réseaux | **Non vérifiée** | Cible `fpsServer` et [guide](docs/DEDICATED_SERVER.md) (§96), modération (§§107, 133, 182). Aucun exécutable dédié testé (#253). |
-| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189, 202, 224 et 225. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
-| 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160, 170, 219, 222). Paquet Shipping de `b42195e` construit, contrôlé et joué par un hôte et un client sur le PC de développement (§220). Reste à le lancer sur un Windows propre (#257) et à mesurer sur un autre matériel. |
-| 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes a été gagné en paquet sur l’échelle complète (§216), puis l’hôte est revenu à l’accueil et a lancé une partie par équipes sans relancer le jeu (§§187, 216 et 223). Restent ouverts l’élimination au corps à corps et l’essai sur deux machines (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293). |
+| 5 — Progression et sauvegardes locales | Persistance, migration, récupération, export chiffré et réinitialisation | **Non vérifiée** | §§81–85, 92, 95, 106, 120–122, 124, 171, 177, 189, 202, 224, 225 et 244. Vérifier les XP sur deux machines (#255) et la restauration sur un second PC (#254). |
+| 6 — Qualité et préparation de l’alpha | Non-régression, performances multi-matériels, droits, build Shipping sur système propre et retour arrière | **Non vérifiée** | Mesures Development (§§159–160, 170, 219, 222), limites du propriétaire atteintes (§§237 et 238). Paquet Shipping de `b42195e` joué par un hôte et un client sur le PC de développement (§220). Test.10 publique en Shipping (§233). Droits tranchés (§230). ZIP privé de `9bd404c` contrôlé et démarré, sans partie jouée (§251). Reste à le lancer sur un Windows propre (#257) et à mesurer sur un autre matériel. |
+| 7 — Version PC Windows | Périmètre 1.0 intégré, testé, documenté et accepté | **Non vérifiée** | [Périmètre approuvé](DECISIONS_PC_SCOPE_2026-12-12.md). Le Jeu d’armes a été gagné en paquet sur l’échelle complète (§216), puis l’hôte est revenu à l’accueil et a lancé une partie par équipes sans relancer le jeu (§§187, 216 et 223). Interface, couleurs, historique et passe visuelle : §§239 à 247. État de chaque exigence : [tableau 1.0](docs/WINDOWS_1_0_REQUIREMENTS.md). Restent ouverts l’élimination au corps à corps et l’essai sur deux machines (#262), la lisibilité des couleurs (#263) et la finition des cartes (#293). |
 | 8 — Steam Deck | Partie sur matériel physique via Proton | **Différée** | Validation formelle de la phase 7 requise. |
 | 9 — Consoles | Accès, certification, licences, budget et tests réels | **Différée** | Phases 7 et 8 et accord du propriétaire requis. |
 
@@ -178,18 +178,18 @@ Après correction, `Tools/net_conditions_test.py --build <Windows> --map depot -
 
 Les contrôles ont vérifié les cartes chargées et les journaux des quatre processus par essai. Les 69 tests Unreal et 58 tests Python ont réussi. Une exécution finale par carte, avec limite de score à 20 et délai serveur à 30 s. Ces essais locaux ne valident ni Internet ni la disparition définitive de la sortie intermittente de Dépôt (#296).
 
-### Phase 2 — preuves par critère au 14 décembre 2026
+### Phase 2 — preuves par critère au 26 décembre 2026
 
-Référence du suivi : `main` et `jeu-unreal` à `34ca7cf`. Chaque entrée conserve le commit et les conditions de son essai. Les expériences EOS, dont les §§65–74, sont historiques. La [décision du 6 décembre](DECISIONS_ZERO_DATA_2026-12-06.md) s’applique depuis le §78 et le retrait figure au §150.
+Référence du suivi : `main` et `jeu-unreal` à `a8a39b0`. Chaque entrée conserve le commit et les conditions de son essai. Les expériences EOS, dont les §§65–74, sont historiques. La [décision du 6 décembre](DECISIONS_ZERO_DATA_2026-12-06.md) s’applique depuis le §78 et le retrait figure au §150.
 
 | Point du §12.2 | Preuve disponible | Vérification restante |
 |---|---|---|
-| 1. Boucle pilote | §§8, 26, 37, 48, 75–76. Partie locale, fin de manche et redémarrage. Les 25 essais automatiques en paquet, dont ceux des commandes, sont passés (§223). | Rejouer le parcours à la main sur le paquet candidat, HUD en mouvement compris. |
+| 1. Boucle pilote | §§8, 26, 37, 48, 75–76. Partie locale, fin de manche et redémarrage. 28 essais automatiques en paquet, dont ceux des commandes, sont passés (§251). | Rejouer le parcours à la main sur le paquet candidat, HUD en mouvement compris. |
 | 2. Autorité serveur | §§9–24, 30–31, 36–40, 130–131. Correctifs ciblés du score, des actions et de la réplication. Même résultat chez l’hôte et le client avec latence et pertes (§223) et après une coupure (§§191 et 211). | Deux machines (#250). |
 | 3. Déplacements et interactions | §§44, 55–57. Prédiction du déplacement, glissade, franchissement et portes. | Deux machines (#250). Les vues de l’hôte et de deux clients ont été comparées sur un paquet, et les balles n’arrêtent plus leur propre tireur (§223). |
 | 4. Équipes et bots | §§20, 54, 99 et 157. Chevauchements observés sans blocage prolongé reproduit. | Deux machines (#250). Les places et les équipes concordent chez l’hôte et les clients avant et après une relance (§223). Les personnages traversent réellement les cibles d’Arena depuis la [PR 399](https://github.com/zouavi/FRAYSHIFT/pull/399) (§217, #292). |
-| 5. Réseau progressif | §§59, 61–63, 76, 89 et 152. Boucle locale et VM sur une machine. | [Deux PC et réseaux distincts](docs/TWO_PC_TEST.md) (#250). Isoler également la fermeture intermittente sur Depot (#296), à suivre avant l’alpha. |
-| 6. Budgets provisoires | §§53, 64 et 158–160. À 20 personnages, Arena atteint 16,93 ms au 95e centile pour une cible de 16,7 ms. Le thread de jeu dépasse les cibles sur les deux cartes. Mesures suivantes aux §§170, 218, 219 et 222. | [Comparer les captures](docs/PHASE2_BENCHMARK.md) avec le même préréglage et la même population (#251). |
+| 5. Réseau progressif | §§59, 61–63, 76, 89 et 152. Boucle locale et VM sur une machine. | [Deux PC et réseaux distincts](docs/TWO_PC_TEST.md) (#250). La fermeture intermittente (#296) n’a pas été reproduite depuis ; l’arrivée pendant une relance est corrigée (§235), ainsi que le HUD affiché deux fois (§252). |
+| 6. Budgets provisoires | §§53, 64 et 158–160. À 20 personnages, Arena atteint 16,93 ms au 95e centile pour une cible de 16,7 ms. Mesures suivantes aux §§170, 218, 219 et 222. Le propriétaire a relevé les limites du thread de jeu à 20 personnages le 24 décembre ; les deux cartes les respectent (§§237 et 238, #251 fermée). | Autre matériel. [Comparer les captures](docs/PHASE2_BENCHMARK.md) avec le même préréglage et la même population après un changement. |
 | 7. Classé | Exigence maintenue au §12.2. Aucun mode classé dans le code, la configuration, les Blueprints et les écrans (§223). | Conserver le classé désactivé et refaire ce contrôle sur la build candidate. |
 
 La carte pilote suffit pour le critère de phase 2. Depot et les modes retenus restent à vérifier avant l’alpha. Les [anciens résumés](https://github.com/zouavi/FRAYSHIFT/blob/34ca7cf/SUIVI_PHASES_RIXE.md#3-état-des-phases) sont conservés dans l’historique.
@@ -5113,3 +5113,47 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 - The launcher `fps.exe` is Epic's prebuilt program and shows a placeholder copyright text in its properties. It was not altered; the game program shows the right owner.
 - The game program contains source paths of the build folder, without user name, and the word "Estuaire" in code strings.
 - The PC stopped abruptly twice on 25 December, once with no game running. Cause not known; the interrupted suite was run again in full.
+
+## 252. Phases 2 to 7 — Final one-PC regression and requirements table (task 16, 26 December 2026)
+
+**Result: every Windows 1.0 requirement now has a state in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md). The tests that were missing on Depot passed, except one: a player who joins during a match restart could keep a HUD drawn twice for the whole match. That defect is corrected. No phase is validated by this entry: only phases 0 and 1 are.**
+
+**The defect**
+
+- Seen in 5 of the 24 joins made during a restart on Depot, in each of the three runs of `joinrestart`: two bullet counters and two HUD widgets until the end of the match. The runs of §§235 and 251 on Arena had not shown it.
+- Cause: the client's old controller still has its player in the new world. If the game state arrives first, that controller begins play and builds its HUD. The controller sent by the host then replaces it and builds its own. The first HUD stays on the screen, because the correction of §235 only covered an old controller that had not begun play.
+
+**Changes** ([#439](https://github.com/zouavi/FRAYSHIFT/pull/439))
+
+- `RixeLocalPlayer.cpp`: when the host's controller replaces another one on a client, the HUD widgets already on the screen are removed before the new controller builds its own. The switch of §235, `rixe.net.DropUnplayedController 0`, turns both corrections off for tests.
+- `Tools/packaged_join_restart_test.py`: names the extra widgets, counts the old HUDs removed, and answers "inconclusive" when the case did not happen (`--min-old-huds`). Portable tests added.
+
+**Evidence** — Unreal 5.8.4, Windows 10, one PC (4 cores), Development packages with test commands
+
+| Package of `9c34390c`, the game code of `main` at `a8a39b0` | Result |
+|---|---|
+| Standard rules (100 points, 600 s) and a match of 60 s | **Passed** |
+| `joinrestart`, Depot, 3 runs of 10 joins | **Failed 3 times**: HUD drawn twice in 2, 2 and 1 of 8 joins during a restart |
+| Two players who join late, Depot | **Passed** |
+| `conditions` (delay, loss, lost connection), Depot | **Passed** |
+| Two match restarts, Depot | **Passed** |
+| Moderation, ban kept after a restart, Depot | **Passed** |
+| No client receives another client's address, Depot | **Passed** |
+| XP, career and export, Depot | **Passed** |
+| Gun Game, full ladder of eight weapons, host and two clients | **Passed** |
+
+| Package of `5c11d651`, the same code with the correction | Result |
+|---|---|
+| `Tools/verify.ps1`: build of `fpsEditor` and `fps`, automation, Blueprints | **Passed**: 126 of 126 `RIXE.*` tests; `CompileAllBlueprints` 0 errors, 0 warnings |
+| `joinrestart`, Depot, correction off, 5 runs, 40 joins during a restart | **Failed as expected**: an old HUD in 4 joins, drawn twice in all 4 |
+| `joinrestart`, Depot, correction on, 6 runs, 48 joins during a restart | An old HUD in 4 joins, removed in all 4; never drawn twice. 4 runs **passed**, 2 **inconclusive** (no old HUD in those runs) |
+| `joinrestart`, Arena, correction on, 8 joins during a restart | **Passed**; no old HUD appeared in this run |
+| Two players who join late, Depot | **Passed** |
+| Two match restarts, Depot | **Passed** |
+
+**Limits**
+
+- One PC: no second machine, no other network, no clean Windows, no real gamepad, no match played by hand.
+- The private Shipping ZIP of §251 was built before this correction. A new one is needed from the final commit.
+- The packaged suite of §251 was not run again in full on the corrected package.
+- `views` stays unstable (§251). The early client exit ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296)) was not seen in this regression; it is neither explained nor closed.

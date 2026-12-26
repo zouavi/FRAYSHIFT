@@ -3,6 +3,10 @@
 Player-facing changes. Every build below is a free, non-commercial test build for Windows x64, not a finished
 game. Evidence and limits are in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md).
 
+## Not released
+
+- Joining a match while it restarts no longer leaves a second HUD on the screen for the whole match.
+
 ## [0.1.0-test.10](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.10) — 24 December 2026
 
 First public build in the Shipping configuration. It replaces test.1 to test.9, which were withdrawn from download.
