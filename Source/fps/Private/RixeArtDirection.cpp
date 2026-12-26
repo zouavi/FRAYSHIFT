@@ -1,4 +1,6 @@
 #include "RixeArtDirection.h"
+#include "RixeGraphicsPresets.h"
+#include "Engine/GameInstance.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -390,6 +392,12 @@ namespace
 						{
 							AddFloorPbr(Art, World, *Mesh, Slot, *Finish, {0.72f, 0.84f, 0.98f}, false);
 						}
+						else if (Name == TEXT("Arena_South") || Name == TEXT("Arena_North"))
+						{
+							const bool bWarm = Name == TEXT("Arena_South");
+							AddPaintedMetal(Art, World, *Mesh, Slot, *Finish,
+								bWarm ? FLinearColor(0.39f, 0.34f, 0.30f) : FLinearColor(0.24f, 0.34f, 0.43f), 0.16f);
+						}
 						else if (Name == TEXT("Arena_Deck") || Name == TEXT("Arena_Core") || Name == TEXT("MI_Rixe_Wall"))
 						{
 							const FLinearColor Tint = Name == TEXT("Arena_Deck") ? FLinearColor(0.65f, 0.72f, 0.76f)
@@ -535,6 +543,12 @@ namespace
 	}
 }
 
+static float BloomForQuality(int32 Level, int32 Override)
+{
+	static constexpr float Bloom[] = {0.f, 0.12f, 0.26f, 0.29f, 0.34f};
+	return Override ? (Override - 1) * 0.16f : Bloom[FMath::Clamp(Level, 0, 4)];
+}
+
 void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 {
 	Super::OnWorldBeginPlay(World);
@@ -594,6 +608,8 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 			// Keep the roof bright and let the covered walkways adapt.
 			S.bOverride_AutoExposureBias = true;
 			S.AutoExposureBias = -0.58f;
+			S.bOverride_ColorGammaShadows = true;
+			S.ColorGammaShadows = FVector4(1, 1, 1, 1.08);
 		}
 		if (bEstuaire)
 		{
@@ -629,6 +645,28 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		S.SceneFringeIntensity = 0.f;
 	}
 	RefreshQuality();
+	if (UGameInstance* Game = World.GetGameInstance())
+	{
+		if (auto* Graphics = Game->GetSubsystem<URixeGraphicsSubsystem>())
+		{
+			ApplyImageOptions(Graphics->GetActive().Applied);
+		}
+	}
+}
+
+void URixeArtDirection::ApplyImageOptions(const FRixeGraphicsValues& V)
+{
+	BloomChoice = V.Bloom;
+	if (auto* Grade = GradeVolume.Get())
+	{
+		auto& S = Grade->Settings;
+		S.bOverride_FilmGrainIntensity = true;
+		S.FilmGrainIntensity = V.Grain * 0.12f;
+		S.SceneFringeIntensity = V.Fringe * 0.6f;
+		S.MotionBlurAmount = V.Blur * 0.15f;
+		S.VignetteIntensity = V.Vignette == 0 ? 0.16f : (V.Vignette - 1) * 0.12f;
+		S.BloomIntensity = BloomForQuality(V.PostProcess, BloomChoice);
+	}
 }
 
 void URixeArtDirection::AddQualitySurface(UStaticMeshComponent& Mesh, int32 Slot, UMaterialInterface& Base,
@@ -668,6 +706,7 @@ void URixeArtDirection::ApplyQuality(int32 Shading, int32 PostProcess)
 {
 	Shading = FMath::Clamp(Shading, 0, 4);
 	PostProcess = FMath::Clamp(PostProcess, 0, 4);
+	const bool bDetail = RixeSceneDetail::IsEnabled();
 	for (const FQualitySurface& Surface : Surfaces)
 	{
 		auto* Mesh = Surface.Mesh.Get();
@@ -675,7 +714,6 @@ void URixeArtDirection::ApplyQuality(int32 Shading, int32 PostProcess)
 		auto* Base = Surface.Base.Get();
 		if (!Mesh || !Base) { continue; }
 		auto* Low = Surface.Low.Get();
-		const bool bDetail = RixeSceneDetail::IsEnabled();
 		UMaterialInterface* Material = Base;
 		if (bDetail && Shading == 0 && Low)
 		{
@@ -697,16 +735,14 @@ void URixeArtDirection::ApplyQuality(int32 Shading, int32 PostProcess)
 	if (auto* Grade = GradeVolume.Get())
 	{
 		// Subtle bloom only, never gameplay-obscuring DOF, streaks or lens dirt.
-		static constexpr float Bloom[] = {0.f, 0.12f, 0.26f, 0.29f, 0.34f};
-		Grade->Settings.BloomIntensity = Bloom[PostProcess];
+		Grade->Settings.BloomIntensity = BloomForQuality(PostProcess, BloomChoice);
 		if (bEstuaireGrade)
 		{
-			// Lift the covered hall without raising the sunlit white point. Keep the
-			// existing film grade when the full post-process chain is selected.
+			// Lift the covered hall without raising the sunlit white point. Retain the warmer highlights at every level.
 			auto& Settings = Grade->Settings;
 			Settings.AutoExposureBias = PostProcess <= 2 ? 0.12f : -0.35f;
-			Settings.ColorGainShadows = FVector4(0.98, 1.015, 1.045, PostProcess <= 2 ? 1.24 : 1.0);
-			Settings.ColorGammaShadows = FVector4(1, 1, 1, PostProcess <= 2 ? 1.62 : 1.40);
+			Settings.ColorGainShadows = FVector4(0.98, 1.015, 1.045, PostProcess <= 2 ? 1.24 : 1.08);
+			Settings.ColorGammaShadows = FVector4(1, 1, 1, PostProcess <= 2 ? 1.62 : 1.48);
 		}
 	}
 }

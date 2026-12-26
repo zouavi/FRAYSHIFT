@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "RixeArtDirection.generated.h"
 
+struct FRixeGraphicsValues;
 class APostProcessVolume;
 class UStaticMeshComponent;
 class UMaterialInterface;
@@ -23,6 +24,7 @@ public:
 		UMaterialInstanceDynamic& Detailed, int32 MinimumShading, float HighNormal, float UltraNormal);
 	void AddPerformanceSurface(UStaticMeshComponent& Mesh, int32 Slot, UMaterialInterface& Base, UMaterialInterface& Low);
 	void RefreshQuality();
+	void ApplyImageOptions(const FRixeGraphicsValues& Values);
 	void ApplyQuality(int32 Shading, int32 PostProcess);
 
 private:
@@ -43,4 +45,5 @@ private:
 	TArray<TObjectPtr<UMaterialInterface>> SurfaceMaterials;
 	TWeakObjectPtr<APostProcessVolume> GradeVolume;
 	bool bEstuaireGrade = false;
+	int32 BloomChoice = 0;
 };

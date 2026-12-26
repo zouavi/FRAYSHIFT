@@ -107,6 +107,7 @@ private:
 	int32 OpenedInterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
 	bool bOpenedMotionReduced = false;
 	int32 OpenedFrameRateLimit = 0;
+	int32 OpenedMenuLimit = 0;
 	bool bOpenedVSync = false;
 
 	TOptional<FRixeDisplayMode> DisplayPick;
