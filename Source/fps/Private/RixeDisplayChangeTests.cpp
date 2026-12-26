@@ -78,6 +78,10 @@ bool FRixeDisplayChangeTest::RunTest(const FString& Parameters)
 		FFileHelper::SaveStringToFile(TEXT("broken"), *Path);
 		TestFalse(TEXT("an unreadable file changes nothing"), Next.RestoreAfterStop());
 		TestFalse(TEXT("and is removed"), IFileManager::Get().FileExists(*Path));
+		// A valid line followed by blanks: only its size makes it refused.
+		FFileHelper::SaveStringToFile(Old.ToString() + FString::ChrN(2048, TEXT(' ')), *Path);
+		TestFalse(TEXT("a file too large changes nothing"), Next.RestoreAfterStop());
+		TestFalse(TEXT("and is removed too"), IFileManager::Get().FileExists(*Path));
 		Expect(TEXT("no action"), TEXT(""));
 	}
 	{

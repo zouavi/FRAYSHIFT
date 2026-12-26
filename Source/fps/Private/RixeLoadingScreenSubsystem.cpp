@@ -179,7 +179,9 @@ void URixeLoadingScreenSubsystem::Refresh()
 	FRixeLoadingFraming Value;
 	FString Text;
 	TArray<FString> Parts;
-	if (FFileHelper::LoadFileToString(Text, *FramingPath(), FFileHelper::EHashOptions::None, FILEREAD_Silent)
+	bool bTooLarge = false;
+	constexpr int32 MaxFramingBytes = 1024;	// four numbers, see SaveFraming
+	if (RixeSaveFile::ReadText(FramingPath(), MaxFramingBytes, Text, bTooLarge)
 		&& Text.ParseIntoArray(Parts, TEXT(";")) == 4)
 	{
 		Value.Veil = FCString::Atof(*Parts[0]);

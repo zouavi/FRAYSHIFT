@@ -11,6 +11,7 @@
 #include "RixeFriendsPanel.h"
 #include "RixeSavePanel.h"
 #include "RixeStatsExport.h"
+#include "RixeTeamColours.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "HAL/FileManager.h"
@@ -18,6 +19,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Engine/GameInstance.h"
+#include "Kismet/GameplayStatics.h"
 #include "UObject/Package.h"
 
 namespace RixeSaveTest
@@ -101,6 +103,34 @@ bool FRixeSaveAtomicTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("nothing to keep"), RixeSaveFile::KeepCopy(File + TEXT(".absent"), TEXT("conflict")).IsEmpty());
 
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSaveSlotTest, "RIXE.Save.SlotSizeLimit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSaveSlotTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* const Slot = TEXT("RixeSaveTestSlot");
+	const FString File = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SaveGames"), FString(Slot) + TEXT(".sav"));
+	IFileManager::Get().Delete(*File, false, true, true);
+	TestNull(TEXT("missing slot"), RixeSaveFile::LoadSlot(Slot));
+
+	TestTrue(TEXT("slot written"), UGameplayStatics::SaveGameToSlot(NewObject<URixeColourPrefs>(), Slot, 0));
+	TestNotNull(TEXT("normal slot read"), Cast<URixeColourPrefs>(RixeSaveFile::LoadSlot(Slot)));
+
+	// The same valid save with bytes added behind it: the engine reads it, only the limit refuses it.
+	TArray<uint8> Bytes;
+	TestTrue(TEXT("slot file found"), FFileHelper::LoadFileToArray(Bytes, *File));
+	Bytes.SetNumZeroed(static_cast<int32>(RixeSaveFile::MaxSlotBytes));
+	FFileHelper::SaveArrayToFile(Bytes, *File);
+	TestNotNull(TEXT("slot at the limit read"), Cast<URixeColourPrefs>(RixeSaveFile::LoadSlot(Slot)));
+	Bytes.Add(0);
+	FFileHelper::SaveArrayToFile(Bytes, *File);
+	TestNull(TEXT("slot over the limit refused"), RixeSaveFile::LoadSlot(Slot));
+	TestTrue(TEXT("and left in place"), IFileManager::Get().FileExists(*File));
+
+	IFileManager::Get().Delete(*File, false, true, true);
 	return true;
 }
 

@@ -3,6 +3,7 @@
 
 #include "RixePlayerState.h"
 #include "RixeReflect.h"
+#include "RixeSaveFile.h"
 #include "RixeTeamColourPanel.h"
 
 #include "Blueprint/UserWidget.h"
@@ -245,10 +246,7 @@ URixeColourPrefs* URixeTeamColoursSubsystem::GetPrefs()
 {
 	if (!Prefs)
 	{
-		if (UGameplayStatics::DoesSaveGameExist(URixeColourPrefs::SlotName, 0))
-		{
-			Prefs = Cast<URixeColourPrefs>(UGameplayStatics::LoadGameFromSlot(URixeColourPrefs::SlotName, 0));
-		}
+		Prefs = Cast<URixeColourPrefs>(RixeSaveFile::LoadSlot(URixeColourPrefs::SlotName));
 		if (!Prefs)
 		{
 			Prefs = NewObject<URixeColourPrefs>(this);

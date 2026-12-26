@@ -4,6 +4,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "HAL/PlatformProcess.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -132,6 +133,14 @@ bool RixeSaveFile::ReadText(const FString& Path, int32 MaxBytes, FString& Text, 
 	}
 	FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
 	return !bTooLarge;
+}
+
+USaveGame* RixeSaveFile::LoadSlot(const TCHAR* Slot)
+{
+	// Same path as the engine's save system on Windows (FGenericSaveGameSystem).
+	const FString Path = FString::Printf(TEXT("%sSaveGames/%s.sav"), *FPaths::ProjectSavedDir(), Slot);
+	const int64 Size = IFileManager::Get().FileSize(*Path);
+	return Size > 0 && Size <= MaxSlotBytes ? UGameplayStatics::LoadGameFromSlot(Slot, 0) : nullptr;
 }
 
 FString RixeSaveFile::MoveAside(const FString& Path, const TCHAR* Reason)
