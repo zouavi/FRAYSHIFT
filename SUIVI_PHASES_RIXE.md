@@ -188,7 +188,7 @@ Référence du suivi : `main` et `jeu-unreal` à `a8a39b0`. Chaque entrée conse
 | 2. Autorité serveur | §§9–24, 30–31, 36–40, 130–131. Correctifs ciblés du score, des actions et de la réplication. Même résultat chez l’hôte et le client avec latence et pertes (§223) et après une coupure (§§191 et 211). | Deux machines (#250). |
 | 3. Déplacements et interactions | §§44, 55–57. Prédiction du déplacement, glissade, franchissement et portes. | Deux machines (#250). Les vues de l’hôte et de deux clients ont été comparées sur un paquet, et les balles n’arrêtent plus leur propre tireur (§223). |
 | 4. Équipes et bots | §§20, 54, 99 et 157. Chevauchements observés sans blocage prolongé reproduit. | Deux machines (#250). Les places et les équipes concordent chez l’hôte et les clients avant et après une relance (§223). Les personnages traversent réellement les cibles d’Arena depuis la [PR 399](https://github.com/zouavi/FRAYSHIFT/pull/399) (§217, #292). |
-| 5. Réseau progressif | §§59, 61–63, 76, 89 et 152. Boucle locale et VM sur une machine. | [Deux PC et réseaux distincts](docs/TWO_PC_TEST.md) (#250). La fermeture intermittente (#296) n’a pas été reproduite depuis ; l’arrivée pendant une relance est corrigée (§235). |
+| 5. Réseau progressif | §§59, 61–63, 76, 89 et 152. Boucle locale et VM sur une machine. | [Deux PC et réseaux distincts](docs/TWO_PC_TEST.md) (#250). La fermeture intermittente (#296) n’a pas été reproduite depuis ; l’arrivée pendant une relance est corrigée (§235), ainsi que le HUD affiché deux fois (§252). |
 | 6. Budgets provisoires | §§53, 64 et 158–160. À 20 personnages, Arena atteint 16,93 ms au 95e centile pour une cible de 16,7 ms. Mesures suivantes aux §§170, 218, 219 et 222. Le propriétaire a relevé les limites du thread de jeu à 20 personnages le 24 décembre ; les deux cartes les respectent (§§237 et 238, #251 fermée). | Autre matériel. [Comparer les captures](docs/PHASE2_BENCHMARK.md) avec le même préréglage et la même population après un changement. |
 | 7. Classé | Exigence maintenue au §12.2. Aucun mode classé dans le code, la configuration, les Blueprints et les écrans (§223). | Conserver le classé désactivé et refaire ce contrôle sur la build candidate. |
 
@@ -5113,3 +5113,47 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 - The launcher `fps.exe` is Epic's prebuilt program and shows a placeholder copyright text in its properties. It was not altered; the game program shows the right owner.
 - The game program contains source paths of the build folder, without user name, and the word "Estuaire" in code strings.
 - The PC stopped abruptly twice on 25 December, once with no game running. Cause not known; the interrupted suite was run again in full.
+
+## 252. Phases 2 to 7 — Final one-PC regression and requirements table (task 16, 26 December 2026)
+
+**Result: every Windows 1.0 requirement now has a state in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md). The tests that were missing on Depot passed, except one: a player who joins during a match restart could keep a HUD drawn twice for the whole match. That defect is corrected. No phase is validated by this entry: only phases 0 and 1 are.**
+
+**The defect**
+
+- Seen in 5 of the 24 joins made during a restart on Depot, in each of the three runs of `joinrestart`: two bullet counters and two HUD widgets until the end of the match. The runs of §§235 and 251 on Arena had not shown it.
+- Cause: the client's old controller still has its player in the new world. If the game state arrives first, that controller begins play and builds its HUD. The controller sent by the host then replaces it and builds its own. The first HUD stays on the screen, because the correction of §235 only covered an old controller that had not begun play.
+
+**Changes** ([#439](https://github.com/zouavi/FRAYSHIFT/pull/439))
+
+- `RixeLocalPlayer.cpp`: when the host's controller replaces another one on a client, the HUD widgets already on the screen are removed before the new controller builds its own. The switch of §235, `rixe.net.DropUnplayedController 0`, turns both corrections off for tests.
+- `Tools/packaged_join_restart_test.py`: names the extra widgets, counts the old HUDs removed, and answers "inconclusive" when the case did not happen (`--min-old-huds`). Portable tests added.
+
+**Evidence** — Unreal 5.8.4, Windows 10, one PC (4 cores), Development packages with test commands
+
+| Package of `9c34390c`, the game code of `main` at `a8a39b0` | Result |
+|---|---|
+| Standard rules (100 points, 600 s) and a match of 60 s | **Passed** |
+| `joinrestart`, Depot, 3 runs of 10 joins | **Failed 3 times**: HUD drawn twice in 2, 2 and 1 of 8 joins during a restart |
+| Two players who join late, Depot | **Passed** |
+| `conditions` (delay, loss, lost connection), Depot | **Passed** |
+| Two match restarts, Depot | **Passed** |
+| Moderation, ban kept after a restart, Depot | **Passed** |
+| No client receives another client's address, Depot | **Passed** |
+| XP, career and export, Depot | **Passed** |
+| Gun Game, full ladder of eight weapons, host and two clients | **Passed** |
+
+| Package of `5c11d651`, the same code with the correction | Result |
+|---|---|
+| `Tools/verify.ps1`: build of `fpsEditor` and `fps`, automation, Blueprints | **Passed**: 126 of 126 `RIXE.*` tests; `CompileAllBlueprints` 0 errors, 0 warnings |
+| `joinrestart`, Depot, correction off, 5 runs, 40 joins during a restart | **Failed as expected**: an old HUD in 4 joins, drawn twice in all 4 |
+| `joinrestart`, Depot, correction on, 6 runs, 48 joins during a restart | An old HUD in 4 joins, removed in all 4; never drawn twice. 4 runs **passed**, 2 **inconclusive** (no old HUD in those runs) |
+| `joinrestart`, Arena, correction on, 8 joins during a restart | **Passed**; no old HUD appeared in this run |
+| Two players who join late, Depot | **Passed** |
+| Two match restarts, Depot | **Passed** |
+
+**Limits**
+
+- One PC: no second machine, no other network, no clean Windows, no real gamepad, no match played by hand.
+- The private Shipping ZIP of §251 was built before this correction. A new one is needed from the final commit.
+- The packaged suite of §251 was not run again in full on the corrected package.
+- `views` stays unstable (§251). The early client exit ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296)) was not seen in this regression; it is neither explained nor closed.

@@ -9,7 +9,10 @@ Sources: [PC scope of 12 December](../DECISIONS_PC_SCOPE_2026-12-12.md), [PC com
 which holds the evidence and its conditions.
 
 **Reference code.** The game code of `main` at `a8a39b0` is the one of `9c34390c`: nothing differs in `Source/`, `Content/`, `Config/`
-and `fps.uproject`. "Current code" below means that code. Its test package is a Development build with test commands; the Shipping
+and `fps.uproject`. The final regression then found one defect, a HUD drawn twice after a join during a restart. Its correction
+([#439](https://github.com/zouavi/FRAYSHIFT/pull/439), §252) changes one client function, `URixeLocalPlayer::ReceivedPlayerController`. "Current code" below means `9c34390c`
+plus that correction: the correction was built, passed the automation and was tested on its own package; the other packaged tests ran
+on `9c34390c` and were not all repeated. The test package is a Development build with test commands; the Shipping
 package has none, so the detailed checks cannot be repeated in it.
 
 ## States
@@ -41,7 +44,7 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Damage, score and respawn decided by the server | **Current** | Automation; §§130–131, 172, 174, 175 | Findings of §172 that wait for an owner decision |
 | Same match on the host and its clients, with delay and loss | **Current** | `conditions` on Arena (§251) and Depot (§252); same view §223 | Two machines ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). The `views` test is unstable: 2 passes in 3 runs, the same on older packages |
-| Joining late, leaving, coming back, match restart | **Current** | Arena §251, Depot §252 | Two machines. The early client exit is not reproduced and not explained ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296)); the refusal of a player who joins during a restart is corrected (§235) |
+| Joining late, leaving, coming back, match restart | **Current** | Arena §251, Depot §252 | Two machines. The early client exit is not reproduced and not explained ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296)); joins during a restart are corrected: refused player (§235), HUD drawn twice (§252) |
 | Joining over the Internet | **One PC cannot** | The owner reported one direct join and one reconnection on two PCs of the same network (test.9) | Private code on two PCs, two distinct networks (#250) |
 | Performance limits with 20 characters | **Current** on this PC | Owner limits reached: Arena 11.99 / 16.65 ms, Depot 11.05 / 14.18 ms (§§237, 238); Depot after its new hall §246 | Other hardware |
 | Ranked mode disabled | **Current** | No ranked mode in the code, the settings or the menus (§223) | |
@@ -87,9 +90,9 @@ A row can hold two states: the part that is proven and the part that is not.
 
 | Requirement | State | Evidence | Missing |
 |---|---|---|---|
-| Build and automation of the current code | **Current** | `Tools/verify.ps1` on `9c34390c`: 126 of 126 `RIXE.*` tests, `CompileAllBlueprints` without error or warning (§251) | |
-| Packaged regression | **Current** | 28 tests of the suite (§251), then Depot (§252) | `views` is not counted as passed |
-| Shipping package of the current code | **Current**, private | ZIP of `9bd404c`: content, licences, private files and a clean start (§251) | A match played by hand in that exact ZIP |
+| Build and automation of the current code | **Current** | `Tools/verify.ps1` on the corrected code: 126 of 126 `RIXE.*` tests, `CompileAllBlueprints` without error or warning (§252); same result on `9c34390c` (§251) | |
+| Packaged regression | **Current** | 28 tests of the suite (§251), then Depot and the full Gun Game ladder (§252) | `views` is not counted as passed |
+| Shipping package of the current code | **Earlier**, private | ZIP of `9bd404c`: content, licences, private files and a clean start (§251). It does not hold the HUD correction of §252 | A new ZIP from the final commit, then a match played by hand in it |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §251 | |
 | Licences and provenance | **Current**, with a limit | Notices and texts in the ZIP (§§226, 229, 230, 251) | The last provenance audit found no problem in 330 packages but ended as inconclusive: it is not a pass |
