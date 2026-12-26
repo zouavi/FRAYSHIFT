@@ -22,6 +22,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 INCONCLUSIVE = 3  # exit code of a test that could not judge
+NEW_FOLDER = "{new folder}"  # replaced by a folder of the run in --out, which does not exist yet
 # name: script and options
 SUITE = {
     "score": ["match_rules_test.py", "--case", "score", "--tag", "suite_score"],
@@ -43,7 +44,7 @@ SUITE = {
     "rejoin": ["net_rejoin_test.py"],
     "lobby": ["net_lobby_gungame_test.py"],
     "latejoin": ["packaged_late_join_test.py"],
-    "joinrestart": ["packaged_join_restart_test.py"],
+    "joinrestart": ["packaged_join_restart_test.py", "--logs", NEW_FOLDER],
     "conditions": ["net_conditions_test.py"],
     "moderation": ["net_moderation_test.py"],
     "addresses": ["net_address_privacy_test.py"],
@@ -91,6 +92,11 @@ def keep_logs(logs: Path, since: float, to: Path) -> int:
     return len(fresh)
 
 
+def filled(options: list[str], folder: Path) -> list[str]:
+    """The options of one run, with its own folder where a script asks for a new one."""
+    return [str(folder) if o == NEW_FOLDER else o for o in options]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", type=Path, help="Packaged Windows folder of a test build")
@@ -116,8 +122,9 @@ def main() -> int:
         start = time.monotonic()
         while not codes or (codes[0] != 0 and len(codes) <= RERUNS):
             run, began = f"{name}_{len(codes) + 1}", time.time()
+            own = filled(options, (out / f"{run}_data_{int(began)}").resolve())
             with open(out / f"{run}.txt", "w", encoding="utf-8") as log:
-                codes.append(subprocess.run([sys.executable, str(TOOLS / script), *options, "--build", str(args.build)],
+                codes.append(subprocess.run([sys.executable, str(TOOLS / script), *own, "--build", str(args.build)],
                                             stdout=log, stderr=subprocess.STDOUT, cwd=TOOLS).returncode)
             if codes[-1] != 0:
                 keep_logs(args.build / "fps" / "Saved" / "Logs", began, out / f"{run}_logs")

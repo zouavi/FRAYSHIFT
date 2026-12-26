@@ -17,6 +17,17 @@ class PackagedSuiteTest(unittest.TestCase):
                 for option in ["--build", *(o for o in options if o.startswith("--"))]:
                     self.assertIsNotNone(re.search(rf'add_argument\(\s*"{option}"', source), option)
 
+    def test_required_options_are_given(self):
+        for name, (script, *options) in suite.SUITE.items():
+            with self.subTest(name):
+                source = (suite.TOOLS / script).read_text(encoding="utf-8")
+                required = re.findall(r'add_argument\(\s*"(--[\w-]+)"[^\n]*required=True', source)
+                self.assertEqual([o for o in required if o not in [*options, "--build"]], [])
+
+    def test_a_new_folder_for_each_run(self):
+        self.assertEqual(suite.filled(["--logs", suite.NEW_FOLDER, "--keep"], Path("a")), ["--logs", "a", "--keep"])
+        self.assertEqual(suite.filled(["--case", "score"], Path("a")), ["--case", "score"])
+
     def test_choice(self):
         self.assertEqual(suite.chosen(""), list(suite.SUITE))
         self.assertEqual(suite.chosen("sprint, score"), ["score", "sprint"])
