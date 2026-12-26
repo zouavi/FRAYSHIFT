@@ -1,0 +1,132 @@
+# Windows 1.0 requirements: what is proven, what is not
+
+**State on 26 December 2026.** This table compares the approved Windows 1.0 scope with the evidence that exists. It validates no
+phase: only phases 0 and 1 are formally validated, and only the owner can accept another one.
+
+Sources: [PC scope of 12 December](../DECISIONS_PC_SCOPE_2026-12-12.md), [PC completion plan](PC_COMPLETION_PLAN.md),
+[ROADMAP](../ROADMAP.md), the exit criteria of [spec 12.2](../spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md) and
+[spec 15](../spec/015-conditions-minimales-d-une-alpha-publique.md). "§" is a section of [SUIVI_PHASES_RIXE.md](../SUIVI_PHASES_RIXE.md),
+which holds the evidence and its conditions.
+
+**Reference code.** The game code of `main` at `a8a39b0` is the one of `9c34390c`: nothing differs in `Source/`, `Content/`, `Config/`
+and `fps.uproject`. "Current code" below means that code. Its test package is a Development build with test commands; the Shipping
+package has none, so the detailed checks cannot be repeated in it.
+
+## States
+
+| State | Meaning |
+|---|---|
+| **Current** | Checked on the current code, on one PC. |
+| **Earlier** | Checked on an older commit. Still used because a later test or the automation of the current code covers the same system; the reason is given. |
+| **One PC cannot** | Needs a second PC, another network, a clean Windows, other hardware or a person. |
+| **Not done** | Not implemented, or implemented and never checked. |
+
+A row can hold two states: the part that is proven and the part that is not.
+
+## 1. Game modes and maps
+
+| Requirement | State | Evidence | Missing |
+|---|---|---|---|
+| Team deathmatch: score limit, time limit, next match (spec 3, 6) | **Current** | Packaged `score`, `slowscore`, `time`, `respawn` (§251); standard rules and a 60 s match run again (§252) | A whole match played by hand |
+| Gun Game: free-for-all, eight weapons in order, level kept on rejoin, ten-minute limit (spec 52, rules 1 to 5) | **Current** | Automation and packaged short ladder (§251); full ladder won in a package (§§216, 223); full ladder run again (§252) | Two machines; Shotgun feel ([#262](https://github.com/zouavi/FRAYSHIFT/issues/262)) |
+| Gun Game: melee elimination takes one level from the victim (rule 7) | **Not done** | The rule exists in the match code and its automation; the game has no melee attack | A melee attack and its animation (#262) |
+| Gun Game statistics kept apart, no XP | **Current** | Automation; §189 | |
+| Maps Arena and Depot, chosen by the host | **Current** | §§152, 185, 251, 252 | Balance judged by players (spec 15) |
+| Visual finish of both maps | **One PC cannot** (owner's judgement) | Arena and range §245, Depot hall §246, performance accepted by the owner on 25 December | Owner's acceptance ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)) |
+| Bots fill the teams and play | **Current** | §§157, 217, 219; every packaged match | Bot movement judged by a player |
+
+## 2. Combat and network (phase 2)
+
+| Requirement | State | Evidence | Missing |
+|---|---|---|---|
+| Damage, score and respawn decided by the server | **Current** | Automation; §§130–131, 172, 174, 175 | Findings of §172 that wait for an owner decision |
+| Same match on the host and its clients, with delay and loss | **Current** | `conditions` on Arena (§251) and Depot (§252); same view §223 | Two machines ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). The `views` test is unstable: 2 passes in 3 runs, the same on older packages |
+| Joining late, leaving, coming back, match restart | **Current** | Arena §251, Depot §252 | Two machines. The early client exit is not reproduced and not explained ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296)); the refusal of a player who joins during a restart is corrected (§235) |
+| Joining over the Internet | **One PC cannot** | The owner reported one direct join and one reconnection on two PCs of the same network (test.9) | Private code on two PCs, two distinct networks (#250) |
+| Performance limits with 20 characters | **Current** on this PC | Owner limits reached: Arena 11.99 / 16.65 ms, Depot 11.05 / 14.18 ms (§§237, 238); Depot after its new hall §246 | Other hardware |
+| Ranked mode disabled | **Current** | No ranked mode in the code, the settings or the menus (§223) | |
+
+## 3. Profile, friends, hosting (phases 3 and 4)
+
+| Requirement | State | Evidence | Missing |
+|---|---|---|---|
+| Local profile and friends, kept after a restart; no account | **Current** | Automation; packaged `names`, `private` (§251); §§86–90 | |
+| Connection code: created, used, revoked | **Current** | `private`, `capacity` (§251); Arena and Depot §§183, 186 | Two PCs, two networks (#250) |
+| Return to a private match after a lost connection | **Current** | `rejoin` (§251); §§191, 211 | Two PCs |
+| Private lobby, several matches in a row, both modes | **Current** | `lobby` (§251); §§186, 187, 223 | Two PCs |
+| Host moderation: exclude, ban, block; ban kept after a restart | **Current** | Arena §251, Depot §252 | A ban by address needs an owner decision (§172) |
+| No client learns another client's address | **Current** | Arena §251, Depot §252 | Two PCs |
+| Dedicated server executable | **Not done** | Target and [guide](DEDICATED_SERVER.md) only | Engine source, or move after 1.0: owner decision ([#253](https://github.com/zouavi/FRAYSHIFT/issues/253)) |
+
+## 4. Saves and progression (phase 5)
+
+| Requirement | State | Evidence | Missing |
+|---|---|---|---|
+| Local saves: restart, damaged file, oversized file, older version | **Current** | Automation; `menubackup` (§251) | Interruption by a real power cut |
+| XP and levels | **Current** | `xp` on Arena (§251) and Depot (§252) | Two machines ([#255](https://github.com/zouavi/FRAYSHIFT/issues/255)) |
+| Match history and career statistics | **Current** | `history` (§251); §244 | 500 stored matches never reached; the file is read without a size limit |
+| Encrypted backup restored in another profile | **Current** | `restore` (§251); §225 | A second PC ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254)) |
+| Readable export, full reset | **Earlier** | §§202, 224; the automation of the current code covers both | |
+
+## 5. Settings, interface, information
+
+| Requirement | State | Evidence | Missing |
+|---|---|---|---|
+| Keys and movement settings | **Current** | `keys`, `sprint`, `motion` (§251); §§206–208, 242 | Physical keyboard by a person |
+| Field of view, display, interface size | **Current** | `fov`, `display` (§251); §§193, 203, 204 | Other screens |
+| Graphics presets | **Earlier** | §§151, 220; the performance runs of §§237 and 246 use them | Other hardware |
+| Volumes and sound indicator | **Earlier** | §§143, 198, 242; automation of the current code | Listening by a person ([#258](https://github.com/zouavi/FRAYSHIFT/issues/258)) |
+| Crosshair | **Earlier** | §153; restored with a backup in `restore` (§251) | |
+| Team colours (spec 88) | **Current** for the settings and their effect | `colours` (§251, one of its runs inconclusive); §§154, 214, 241 | Every palette on both maps under varied light; a colour-blind person ([#263](https://github.com/zouavi/FRAYSHIFT/issues/263)) |
+| HUD, radar, team pings, death summary | **Current** | `pings`, `recap` (§251); §§227, 239–241 | The hit zone of the death summary is not shown (§199) |
+| Gamepad in the menus | **One PC cannot** without the device | Simulated input only (§§239, 243) | A real gamepad (#263) |
+| Local bug report (spec 69) | **Earlier** | §§123, 205; automation of the current code | [#360](https://github.com/zouavi/FRAYSHIFT/pull/360) would remove more private data from its log extract: owner decision |
+| Showcase website (spec 83) | **Current** | Online, names test.10 as a test version | Review of the current text by the owner |
+
+## 6. Package, rights and publication (phases 6 and 7)
+
+| Requirement | State | Evidence | Missing |
+|---|---|---|---|
+| Build and automation of the current code | **Current** | `Tools/verify.ps1` on `9c34390c`: 126 of 126 `RIXE.*` tests, `CompileAllBlueprints` without error or warning (§251) | |
+| Packaged regression | **Current** | 28 tests of the suite (§251), then Depot (§252) | `views` is not counted as passed |
+| Shipping package of the current code | **Current**, private | ZIP of `9bd404c`: content, licences, private files and a clean start (§251) | A match played by hand in that exact ZIP |
+| Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
+| No secret, no private file | **Current** | §251 | |
+| Licences and provenance | **Current**, with a limit | Notices and texts in the ZIP (§§226, 229, 230, 251) | The last provenance audit found no problem in 330 packages but ended as inconclusive: it is not a pass |
+| Rollback | **Earlier** | Git history and older packages; test.7 to test.9 kept as withdrawn drafts | A written procedure tried from start to end |
+| Known defects closed or accepted by the owner | **Not done** | Ten open issues, listed below | |
+| Formal acceptance of the Windows version | **Not done** | | Owner, after all the rows above |
+
+## 7. What stays open
+
+**Issues.** [#250](https://github.com/zouavi/FRAYSHIFT/issues/250) two PCs and two networks;
+[#253](https://github.com/zouavi/FRAYSHIFT/issues/253) dedicated executable;
+[#254](https://github.com/zouavi/FRAYSHIFT/issues/254) restore on a second PC;
+[#255](https://github.com/zouavi/FRAYSHIFT/issues/255) XP on two machines;
+[#257](https://github.com/zouavi/FRAYSHIFT/issues/257) clean Windows and publication;
+[#258](https://github.com/zouavi/FRAYSHIFT/issues/258) listening and feel;
+[#262](https://github.com/zouavi/FRAYSHIFT/issues/262) melee elimination and Gun Game on two machines;
+[#263](https://github.com/zouavi/FRAYSHIFT/issues/263) gamepad and colours;
+[#293](https://github.com/zouavi/FRAYSHIFT/issues/293) visual acceptance;
+[#296](https://github.com/zouavi/FRAYSHIFT/issues/296) early client exit.
+
+**Set aside by the owner for later:** tests on two physical PCs and on distinct networks, virtual machine or clean Windows, other
+hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-screen keyboard.
+
+**Decisions of the owner:**
+
+1. Dedicated server: engine source now, or after 1.0 (#253).
+2. Melee attack for Gun Game rule 7: before or after 1.0 (#262).
+3. Open pull requests: [#432](https://github.com/zouavi/FRAYSHIFT/pull/432), [#361](https://github.com/zouavi/FRAYSHIFT/pull/361),
+   [#360](https://github.com/zouavi/FRAYSHIFT/pull/360), [#358](https://github.com/zouavi/FRAYSHIFT/pull/358),
+   [#357](https://github.com/zouavi/FRAYSHIFT/pull/357), [#356](https://github.com/zouavi/FRAYSHIFT/pull/356),
+   [#351](https://github.com/zouavi/FRAYSHIFT/pull/351), [#347](https://github.com/zouavi/FRAYSHIFT/pull/347),
+   [#319](https://github.com/zouavi/FRAYSHIFT/pull/319), [#310](https://github.com/zouavi/FRAYSHIFT/pull/310).
+4. Ban by a hash of the address (§172); health at a respawn and numbers of the distinctions (§210).
+5. Visual finish of the maps (#293), sounds and feel (#258), text of the website.
+6. A match by hand in the exact private ZIP, then its publication or not (#257).
+
+## 8. Keeping this table true
+
+Update a row only with a result recorded in SUIVI, with its commit and its limits. A change in `Source/`, `Content/` or `Config/`
+turns "Current" into "Earlier" for the systems it touches until they are tested again.
