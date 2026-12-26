@@ -1493,7 +1493,9 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 			bDown = true;
 			++Clicks;
 		}
-		if (Now - LastLog >= 5.0)
+		// Not while the career is written: reading it would stop the game until the disk has finished, which a player never sees.
+		const URixeLocalProfileSubsystem* Profile = GI->GetSubsystem<URixeLocalProfileSubsystem>();
+		if (Now - LastLog >= 5.0 && !(Profile && Profile->IsCareerWriteRunning()))
 		{
 			LastLog = Now;
 			const ARixePlayerState* PS = PC->GetPlayerState<ARixePlayerState>();
