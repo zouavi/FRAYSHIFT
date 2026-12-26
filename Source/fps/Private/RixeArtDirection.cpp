@@ -50,6 +50,17 @@ namespace
 		}
 	}));
 
+	// The Hall/Plain materials do not add a new Nanite shader permutation. Use
+	// the runtime render-data query, and in the editor also check the build setting.
+	bool CanUseStandardFinish(const UStaticMesh* Mesh)
+	{
+		if (!Mesh || Mesh->HasValidNaniteData()) { return false; }
+#if WITH_EDITOR
+		if (Mesh->IsNaniteEnabled()) { return false; }
+#endif
+		return true;
+	}
+
 	// The existing original railway PBR texture sets already have normal and roughness
 	// maps. Reuse them without altering or importing any asset. The primitive UVs are
 	// normalized; a geometric-mean face size limits excessive stretching along either axis.
@@ -57,7 +68,7 @@ namespace
 		int32 Slot, UMaterialInterface& Base, const FLinearColor& Tint, bool bDamp)
 	{
 		// Hall material was authored for standard static meshes, not a new Nanite permutation.
-		if (!Mesh.GetStaticMesh() || Mesh.GetStaticMesh()->IsNaniteEnabled()) { return; }
+		if (!CanUseStandardFinish(Mesh.GetStaticMesh())) { return; }
 		auto* Material = LoadObject<UMaterialInterface>(nullptr,
 			TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Slabs.MI_Hall_Slabs"));
 		if (!Material) { return; }
@@ -74,6 +85,7 @@ namespace
 
 	void AddSaltPbr(URixeArtDirection& Art, UWorld& World, UStaticMeshComponent& Mesh, UMaterialInterface& Base)
 	{
+		if (!CanUseStandardFinish(Mesh.GetStaticMesh())) { return; }
 		auto* Material = LoadObject<UMaterialInterface>(nullptr,
 			TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Stone.MI_Hall_Stone"));
 		if (!Material) { return; }
@@ -444,7 +456,7 @@ namespace
 				{
 					AddSaltPbr(Art, World, *Mesh, *Finish);
 				}
-				if (Mesh->GetStaticMesh() && !Mesh->GetStaticMesh()->IsNaniteEnabled()
+				if (CanUseStandardFinish(Mesh->GetStaticMesh())
 					&& Mesh->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Engine/BasicShapes/")))
 				{
 					if (auto* Low = FastLibrary.FindRef(Name))
