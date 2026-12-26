@@ -130,6 +130,13 @@ class CliTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("Direct3D debug layer", result.stderr)
 
+    def test_shipping_layout_refuses_the_arm64_installer(self):
+        names = ["fps.exe", "fps/Binaries/Win64/fps-Win64-Shipping.exe", INSTALLER, LICENCES,
+                 INSTALLER.replace("x64", "arm64")]
+        result = self.run_zip(names, shipping=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Visual C++ installer for another processor", result.stderr)
+
     def test_shipping_executable_must_share_launcher_wrapper(self):
         result = self.run_zip(["Windows/fps.exe",
                                "Other/fps/Binaries/Win64/fps-Win64-Shipping.exe"],

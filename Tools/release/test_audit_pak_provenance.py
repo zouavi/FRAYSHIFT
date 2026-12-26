@@ -1,13 +1,14 @@
 import contextlib
 import io
 import json
+import struct
 from pathlib import Path
 import tempfile
 import unittest
 import zipfile
 from unittest.mock import patch
 
-from audit_pak_provenance import audit, listed_iostore_packages, listed_packages, main, manifest_entries
+from audit_pak_provenance import audit, listed_iostore_packages, listed_packages, main, manifest_entries, path_origin
 
 DATA = {
     "schema_version": 1, "asset_count": 2, "assets": [
@@ -104,8 +105,9 @@ class AuditPakTest(unittest.TestCase):
                              "licences/THIRD_PARTY_NOTICES.md", "Paks/base.pak", "Paks/patch.pak"):
                     archive.writestr(name, "")
             paths = [root / "base.txt", root / "patch.txt"]
-            paths[0].write_text(first or 'Display: "/Game/Maps/Arena.umap"', encoding="utf-8")
-            paths[1].write_text(second or 'Display: "/Game/Maps/Arena.uexp"', encoding="utf-8")
+            total = "\nLogPakFile: Display: 1 files (10 bytes), (0 filtered bytes)."
+            paths[0].write_text((first or 'Display: "/Game/Maps/Arena.umap"') + total, encoding="utf-8")
+            paths[1].write_text((second or 'Display: "/Game/Maps/Arena.uexp"') + total, encoding="utf-8")
             argv = ["audit", "--manifest", str(manifest), "--archive", str(zip_path)]
             for name, listing_index in map_names:
                 argv += ["--archive-pak-list", name, str(paths[listing_index])]
@@ -119,18 +121,18 @@ class AuditPakTest(unittest.TestCase):
     def test_zip_with_unbound_list_is_inconclusive(self):
         code, out = self.invoke_two_pak_zip(extra_args=(0,))
         self.assertEqual(code, 2)
-        self.assertEqual(json.loads(out)["pak_listing_coverage"]["missing_pak_lists"],
+        self.assertEqual(json.loads(out)["listing_coverage"]["missing_pak_lists"],
                          ["Paks/base.pak", "Paks/patch.pak"])
 
     def test_zip_with_only_one_of_two_paks_is_inconclusive(self):
         code, out = self.invoke_two_pak_zip((("Paks/base.pak", 0),))
         self.assertEqual(code, 2)
-        self.assertEqual(json.loads(out)["pak_listing_coverage"]["missing_pak_lists"], ["Paks/patch.pak"])
+        self.assertEqual(json.loads(out)["listing_coverage"]["missing_pak_lists"], ["Paks/patch.pak"])
 
     def test_two_distinct_mapped_paks(self):
         code, out = self.invoke_two_pak_zip((("Paks/base.pak", 0), ("Paks/patch.pak", 1)))
         self.assertEqual(code, 0)
-        self.assertEqual(json.loads(out)["pak_listing_coverage"]["missing_pak_lists"], [])
+        self.assertEqual(json.loads(out)["listing_coverage"]["missing_pak_lists"], [])
 
     def test_missing_coverage_does_not_hide_blocked_package(self):
         code, out = self.invoke_two_pak_zip((("Paks/base.pak", 0),),
@@ -195,6 +197,120 @@ class AuditPakTest(unittest.TestCase):
                 code, output = self.invoke_csv(listing)
                 self.assertEqual(code, 2)
                 self.assertIn("INCONCLUSIVE", output)
+
+    PACKAGE, BULK, SCRIPTS, HEADER = ("00" * 11 + kind for kind in ("01", "02", "05", "06"))
+    MAP_ROWS = ((PACKAGE, "../../../fps/Content/Maps/Arena.umap"), (BULK, "../../../fps/Content/Maps/Arena.ubulk"),
+                (HEADER, "<ContainerHeader>"))
+
+    @staticmethod
+    def toc(ids, version=8, partitions=1):
+        header = b"-==--==--==--==-" + struct.pack("<B3xII", version, 144, len(ids))
+        return header.ljust(52, b"\0") + struct.pack("<I", partitions) + bytes(88) + bytes.fromhex("".join(ids))
+
+    def invoke_containers(self, rows=MAP_ROWS, toc=None, bind=True, members=None, pak_list=None) -> tuple[int, str]:
+        """Audit a ZIP with one pak and one container; `rows` is the listing, `toc` the real table."""
+        toc = self.toc([chunk for chunk, _ in rows]) if toc is None else toc
+        members = members or {"Paks/game.utoc": toc, "Paks/game.ucas": b""}
+        pak_list = pak_list or ('LogPakFile: Display: Listing game.pak with mount point "../../../"\n'
+                                'LogPakFile: Display: "Engine/Config/Base.ini" offset: 0, size: 1 bytes\n'
+                                'LogPakFile: Display: "fps/fps.uproject" offset: 9, size: 1 bytes\n'
+                                'LogPakFile: Display: 2 files (2 bytes), (0 filtered bytes).\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "assets.json").write_text(json.dumps(DATA), encoding="utf-8")
+            (root / "pak.txt").write_text(pak_list, encoding="utf-8")
+            (root / "game.csv").write_text("Order, ChunkId, Filename, ChunkType\n" + "".join(
+                f"{i}, {chunk}, {name}, Type\n" for i, (chunk, name) in enumerate(rows)), encoding="utf-8")
+            with zipfile.ZipFile(root / "test.zip", "w") as archive:
+                for name in ("README_FIRST.txt", "licences/LICENSE", "licences/LICENSE-ARTWORK.md",
+                             "licences/THIRD_PARTY_NOTICES.md", "Paks/game.pak"):
+                    archive.writestr(name, "")
+                for name, data in members.items():
+                    archive.writestr(name, data)
+            argv = ["audit", "--manifest", str(root / "assets.json"), "--archive", str(root / "test.zip"),
+                    "--archive-pak-list", "Paks/game.pak", str(root / "pak.txt")]
+            argv += (["--archive-iostore-csv", "Paks/game.utoc"] if bind else ["--iostore-csv"]) + [str(root / "game.csv")]
+            out = io.StringIO()
+            with patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = main()
+            return code, out.getvalue()
+
+    def test_bound_container_can_be_cleared(self):
+        code, out = self.invoke_containers()
+        self.assertEqual(code, 0, out)
+        report = json.loads(out)
+        self.assertEqual(report["project_packages_checked"], 1)
+        self.assertEqual(report["listed_paths"], {"project": 2, "generated": 1, "engine": 1, "unknown": 0})
+
+    def test_same_listing_without_binding_is_inconclusive(self):
+        code, out = self.invoke_containers(bind=False)
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out)["listing_coverage"]["missing_container_lists"], ["Paks/game.utoc"])
+
+    def test_listing_of_another_container_is_refused(self):
+        ids = [chunk for chunk, _ in self.MAP_ROWS]
+        for other in (ids[:-1], ids + ["11" * 11 + "01"], ids[:-1] + ["11" * 11 + "06"], ids + ids[:1]):
+            with self.subTest(ids=other):
+                code, out = self.invoke_containers(toc=self.toc(other))
+                self.assertEqual(code, 2)
+                self.assertIn("does not describe the chunks", out)
+
+    def test_unreadable_container_table_is_refused(self):
+        ids = [chunk for chunk, _ in self.MAP_ROWS]
+        for toc in (b"", bytes(400), self.toc(ids)[:-1], self.toc([]), self.toc(ids, version=9),
+                    self.toc(ids, partitions=2)):
+            with self.subTest(size=len(toc)):
+                code, out = self.invoke_containers(toc=toc)
+                self.assertEqual(code, 2)
+                self.assertIn("INCONCLUSIVE", out)
+
+    def test_package_chunk_without_a_name_is_refused(self):
+        for name in ("", "<Unknown>"):
+            with self.subTest(name=name):
+                code, out = self.invoke_containers((*self.MAP_ROWS, ("11" * 11 + "01", name)))
+                self.assertEqual(code, 2)
+                self.assertIn("has no file name", out)
+
+    def test_bound_container_reports_blocked_and_unlisted(self):
+        for asset, expected in (("Materials/Pending", 1), ("New", 2)):
+            with self.subTest(asset=asset):
+                row = ("11" * 11 + "01", f"../../../fps/Content/{asset}.uasset")
+                self.assertEqual(self.invoke_containers((*self.MAP_ROWS, row))[0], expected)
+
+    def test_path_of_unknown_origin_is_inconclusive(self):
+        path = "../../../fps/Plugins/Bought/Content/Gun.uasset"
+        code, out = self.invoke_containers((*self.MAP_ROWS, ("11" * 11 + "01", path)))
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out)["unknown_origin"], [path])
+
+    def test_container_files_must_be_pairs(self):
+        toc = self.toc([chunk for chunk, _ in self.MAP_ROWS])
+        for members in ({"Paks/game.utoc": toc},
+                        {"Paks/game.utoc": toc, "Paks/game.ucas": b"", "Paks/other.ucas": b""}):
+            with self.subTest(members=list(members)):
+                code, out = self.invoke_containers(members=members)
+                self.assertEqual(code, 2)
+                self.assertEqual(len(json.loads(out)["listing_coverage"]["unpaired_container_files"]), 1)
+
+    def test_truncated_pak_listing_is_refused(self):
+        for tail in ("", "Display: 3 files (3 bytes)\n"):
+            with self.subTest(tail=tail):
+                code, out = self.invoke_containers(pak_list='Display: "Engine/Config/Base.ini" offset: 0\n' + tail)
+                self.assertEqual(code, 2)
+                self.assertIn("incomplete UnrealPak listing", out)
+
+    def test_path_origin(self):
+        for path, origin in (
+                ("../../../fps/Content/Maps/Arena.umap", "project"),
+                ("../../../fps/Content/ShaderArchive-fps-PCD3D_SM6-PCD3D_SM6.ushaderbytecode", "generated"),
+                ("fps/Config/Windows/WindowsEngine.ini", "generated"),
+                ("Engine/Plugins/PCG/Content/A.uasset", "engine"),
+                ("Engine/Plugins/Marketplace/Bought/Content/A.uasset", "unknown"),
+                ("Engine/../Other/A.uasset", "unknown"),
+                ("fps/Content/Movies/Intro.mp4", "unknown"),
+                ("Other/Engine/A.uasset", "unknown")):
+            with self.subTest(path=path):
+                self.assertEqual(path_origin(path), origin)
 
     def test_iostore_positive_findings(self):
         packages = listed_iostore_packages(
