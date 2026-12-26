@@ -631,7 +631,7 @@ void URixeMatchClockSubsystem::PlayerControllerChanged(APlayerController* NewPla
 	Widget = CreateWidget<URixeMatchClockWidget>(NewPlayerController, URixeMatchClockWidget::StaticClass(), TEXT("RixeMatchClock"));
 	if (Widget)
 	{
-		// Above the crosshair (-10), under the HUD and the menus.
+		// Above the crosshair (-10) and the other HUD widgets (0 to 2), under the scoreboard (4) and the menus (10).
 		Widget->AddToPlayerScreen(3);
 	}
 }

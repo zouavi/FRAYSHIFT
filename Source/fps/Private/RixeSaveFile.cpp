@@ -112,6 +112,28 @@ FString RixeSaveFile::KeepCopy(const FString& Path, const TCHAR* Reason)
 	return Copy(Kept, Path) ? Kept : FString();
 }
 
+bool RixeSaveFile::ReadText(const FString& Path, int32 MaxBytes, FString& Text, bool& bTooLarge)
+{
+	Text.Empty();
+	bTooLarge = false;
+	TUniquePtr<FArchive> Reader(IFileManager::Get().CreateFileReader(*Path, FILEREAD_Silent));
+	if (!Reader)
+	{
+		return false;
+	}
+	const int64 Size = Reader->TotalSize();
+	bTooLarge = Size > MaxBytes;
+	TArray<uint8> Bytes;
+	Bytes.SetNumUninitialized(static_cast<int32>(FMath::Clamp<int64>(Size, 0, bTooLarge ? 64 : MaxBytes)));
+	Reader->Serialize(Bytes.GetData(), Bytes.Num());
+	if (Reader->IsError())
+	{
+		return false;
+	}
+	FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
+	return !bTooLarge;
+}
+
 FString RixeSaveFile::MoveAside(const FString& Path, const TCHAR* Reason)
 {
 	if (!IFileManager::Get().FileExists(*Path))

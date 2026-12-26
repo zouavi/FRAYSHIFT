@@ -264,6 +264,6 @@ void URixeDeathRecapSubsystem::PlayerControllerChanged(APlayerController* NewPla
 	Widget = CreateWidget<URixeDeathRecapWidget>(NewPlayerController, URixeDeathRecapWidget::StaticClass(), TEXT("RixeDeathRecap"));
 	if (Widget)
 	{
-		Widget->AddToPlayerScreen(3);	// under the scoreboard, the HUD and the menus
+		Widget->AddToPlayerScreen(3);	// above the other HUD widgets (0 to 2), under the scoreboard (4) and the menus (10)
 	}
 }

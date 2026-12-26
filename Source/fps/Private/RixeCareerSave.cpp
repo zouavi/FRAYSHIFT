@@ -44,35 +44,13 @@ namespace
 	FString MainPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.txt")); }
 	FString BackupPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.bak")); }
 
-	// Never reads more than MaxFileBytes. The writer emits fewer than 20 KiB, so a larger file is not a career of
+	// Never more than MaxFileBytes are read. The writer emits fewer than 20 KiB, so a larger file is not a career of
 	// version 1: only its first line is read, to tell a newer version (left alone) from damage (set aside).
-	bool ReadCareerText(const FString& Path, FString& Text, bool& bTooLarge)
-	{
-		Text.Empty();
-		bTooLarge = false;
-		TUniquePtr<FArchive> Reader(IFileManager::Get().CreateFileReader(*Path, FILEREAD_Silent));
-		if (!Reader)
-		{
-			return false;
-		}
-		const int64 Size = Reader->TotalSize();
-		bTooLarge = Size > FRixeCareerSave::MaxFileBytes;
-		TArray<uint8> Bytes;
-		Bytes.SetNumUninitialized(bTooLarge ? 64 : static_cast<int32>(FMath::Max<int64>(Size, 0)));
-		Reader->Serialize(Bytes.GetData(), Bytes.Num());
-		if (Reader->IsError())
-		{
-			return false;
-		}
-		FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
-		return !bTooLarge;
-	}
-
 	bool ReadParsed(const FString& Path, TMap<FString, int64>& Out, int32& Version, bool& bExists, bool& bTooLarge, FString& Text)
 	{
 		Version = 0;
 		bExists = IFileManager::Get().FileExists(*Path);
-		if (ReadCareerText(Path, Text, bTooLarge))
+		if (RixeSaveFile::ReadText(Path, FRixeCareerSave::MaxFileBytes, Text, bTooLarge))
 		{
 			return FRixeCareerSave::Parse(Text, Out, Version);
 		}
@@ -242,7 +220,7 @@ bool FRixeCareerSave::ChangedOnDisk(const FString& Dir) const
 	}
 	FString Text;
 	bool bTooLarge = false;
-	return !ReadCareerText(MainPath(Dir), Text, bTooLarge) || !Text.Equals(SeenText, ESearchCase::CaseSensitive);
+	return !RixeSaveFile::ReadText(MainPath(Dir), MaxFileBytes, Text, bTooLarge) || !Text.Equals(SeenText, ESearchCase::CaseSensitive);
 }
 
 bool FRixeCareerSave::Save(const FString& Dir)

@@ -18,6 +18,12 @@ namespace RixeSaveFile
 	/** Write of Text as UTF-8 (no byte order mark). */
 	FPS_API bool WriteText(const FString& Path, const FString& Text);
 
+	/**
+	 * Reads a text file of at most MaxBytes. False when it is missing, unreadable or larger. A larger file sets bTooLarge and gives
+	 * only its first 64 bytes, enough to read the version in its header: the whole of it is never put in memory.
+	 */
+	FPS_API bool ReadText(const FString& Path, int32 MaxBytes, FString& Text, bool& bTooLarge);
+
 	/** Copy that never leaves a half-written Dest. */
 	FPS_API bool Copy(const FString& Dest, const FString& Src);
 
