@@ -135,7 +135,22 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 							FTransform Place;
 							Group->GetInstanceTransform(I, Place, true);
 							const FBox Bounds = Group->GetStaticMesh()->GetBoundingBox().TransformBy(Place);
-							TestTrue(TEXT("extra details are above headroom or outside the perimeter"), Bounds.Min.Z > 800.);
+							// Check the complete box against the surveyed mesh faces, including
+							// the maximum relief, so moving a fitting into a lane fails this test.
+							const FVector C = Bounds.GetCenter().GetAbs();
+							const FVector E = Bounds.GetExtent();
+							const bool bDeck = FString(Map) == TEXT("Lvl_ArenaShooter") &&
+								((Bounds.Min.Z >= 399.9 && Bounds.Max.Z <= 401.2 && C.Y + E.Y < 150. && C.X + E.X <= 1400.) ||
+								(C.Y - E.Y >= 149. && C.Y + E.Y <= 157. && C.X + E.X <= 1400. && Bounds.Min.Z >= 300. && Bounds.Max.Z <= 400.) ||
+								(C.X - E.X >= 1377. && C.X + E.X <= 1402. && Bounds.Min.Z >= 500. && Bounds.Max.Z <= 700.));
+							const bool bCrane = FString(Map) == TEXT("Lvl_RixeDepot") &&
+								C.X - E.X >= 146. && C.X + E.X <= 213. && FMath::Abs(C.Y - 665.) + E.Y <= 97. &&
+								Bounds.Min.Z >= 578. && Bounds.Max.Z <= 772.;
+							const bool bHarbour = FString(Map) == TEXT("Lvl_RixeEstuaire") &&
+								((Bounds.Min.Z >= -0.01 && Bounds.Max.Z < 1.) || Bounds.Min.Y > 2170. ||
+								(FMath::Abs(C.X - 1150.) + E.X <= 140. && Bounds.Min.Y >= -430. && Bounds.Max.Y <= -413.));
+							TestTrue(TEXT("only surveyed facade, floor and crane fittings below roof height"),
+								Bounds.Min.Z > 800. || bDeck || bCrane || bHarbour);
 							++Parts;
 						}
 					}

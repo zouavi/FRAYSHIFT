@@ -77,10 +77,29 @@ namespace
 		const double Width = 2. * FMath::Sqrt(Mesh.Bounds.BoxExtent.X * Mesh.Bounds.BoxExtent.Y);
 		Detail->SetScalarParameterValue(TEXT("Tile"), float(FMath::Clamp(400. / FMath::Max(Width, 100.), 0.02, 4.)));
 		Detail->SetVectorParameterValue(TEXT("Tint"), Tint);
-		Detail->SetScalarParameterValue(TEXT("Macro"), 0.32f);
-		Detail->SetScalarParameterValue(TEXT("Wet"), bDamp ? 0.38f : 0.f);
+		Detail->SetScalarParameterValue(TEXT("Macro"), bDamp ? 0.58f : 0.42f);
+		Detail->SetScalarParameterValue(TEXT("Wet"), bDamp ? 0.68f : 0.f);
 		Detail->SetScalarParameterValue(TEXT("Damp"), bDamp ? 0.32f : 0.f);
 		Art.AddQualitySurface(Mesh, Slot, Base, *Detail, 3, 0.50f, 0.82f);
+	}
+
+	// Keep paint wear on machinery separate from the mineral finish of the piers.
+	void AddPaintedMetal(URixeArtDirection& Art, UWorld& World, UStaticMeshComponent& Mesh,
+		int32 Slot, UMaterialInterface& Base, FLinearColor Tint, float Wear)
+	{
+		if (!CanUseStandardFinish(Mesh.GetStaticMesh())) { return; }
+		auto* Source = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Metal.MI_Hall_Metal"));
+		if (!Source) { return; }
+		auto* Detail = UMaterialInstanceDynamic::Create(Source, &World);
+		if (!Detail) { return; }
+		const double Span = Mesh.Bounds.BoxExtent.GetMax() * 2.;
+		Detail->SetScalarParameterValue(TEXT("Tile"), float(FMath::Clamp(260. / FMath::Max(Span, 100.), 0.1, 2.)));
+		Detail->SetVectorParameterValue(TEXT("Tint"), Tint);
+		Detail->SetScalarParameterValue(TEXT("Chips"), Wear);
+		Detail->SetScalarParameterValue(TEXT("Grime"), 0.38f);
+		Detail->SetScalarParameterValue(TEXT("Macro"), 0.42f);
+		Art.AddQualitySurface(Mesh, Slot, Base, *Detail, 3, 0.56f, 0.92f);
 	}
 
 	void AddSaltPbr(URixeArtDirection& Art, UWorld& World, UStaticMeshComponent& Mesh, UMaterialInterface& Base)
@@ -94,7 +113,7 @@ namespace
 		const double Height = 2. * Mesh.Bounds.BoxExtent.Z;
 		Detail->SetScalarParameterValue(TEXT("Tile"), float(FMath::Clamp(200. / FMath::Max(Height, 100.), 0.05, 2.)));
 		Detail->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.03f, 1.02f, 0.92f));
-		Detail->SetScalarParameterValue(TEXT("Grime"), 0.25f);
+		Detail->SetScalarParameterValue(TEXT("Grime"), 0.48f);
 		Art.AddQualitySurface(Mesh, 0, Base, *Detail, 3, 0.62f, 0.98f);
 	}
 
@@ -362,12 +381,21 @@ namespace
 					if (auto* Finish = Library.FindRef(Name))
 					{
 						Mesh->SetMaterial(Slot, Finish);
-					const auto& B = Mesh->Bounds;
-					if (bArena && Name == TEXT("MI_Rixe_Floor") && B.Origin.Z + B.BoxExtent.Z < 10.
-						&& FMath::Min(B.BoxExtent.X, B.BoxExtent.Y) > 250.)
-					{
-						AddFloorPbr(Art, World, *Mesh, Slot, *Finish, FLinearColor(0.78f, 0.88f, 1.02f), false);
-					}
+						if (!bArena) { continue; }
+						const auto& B = Mesh->Bounds;
+						// The large ground plate is painted with the wall material in the source map.
+						// Exclude the coloured ribbons inset into it and the moving targets.
+						if ((Name == TEXT("MI_Rixe_Wall") || Name == TEXT("MI_Rixe_Floor"))
+							&& B.Origin.Z + B.BoxExtent.Z < 10. && FMath::Min(B.BoxExtent.X, B.BoxExtent.Y) > 250.)
+						{
+							AddFloorPbr(Art, World, *Mesh, Slot, *Finish, {0.72f, 0.84f, 0.98f}, false);
+						}
+						else if (Name == TEXT("Arena_Deck") || Name == TEXT("Arena_Core") || Name == TEXT("MI_Rixe_Wall"))
+						{
+							const FLinearColor Tint = Name == TEXT("Arena_Deck") ? FLinearColor(0.65f, 0.72f, 0.76f)
+								: Name == TEXT("Arena_Core") ? FLinearColor(0.31f, 0.29f, 0.24f) : FLinearColor(0.33f, 0.42f, 0.51f);
+							AddPaintedMetal(Art, World, *Mesh, Slot, *Finish, Tint, 0.22f);
+						}
 					}
 				}
 			}
@@ -451,10 +479,17 @@ namespace
 					AddFloorPbr(Art, World, *Mesh, 0, *Finish, FLinearColor(1.16f, 1.12f, 1.04f), false);
 				}
 				else if (Name == TEXT("MI_Estuaire_Salt") && B.BoxExtent.Z >= 250.
-					&& FMath::Min(B.BoxExtent.X, B.BoxExtent.Y) <= 60.
-					&& FMath::Max(B.BoxExtent.X, B.BoxExtent.Y) > 700.)
+					&& FMath::Max(B.BoxExtent.X, B.BoxExtent.Y) >= 100.)
 				{
 					AddSaltPbr(Art, World, *Mesh, *Finish);
+				}
+				else if (Name == TEXT("MI_Estuaire_Teal") && B.BoxExtent.Z >= 50.)
+				{
+					AddPaintedMetal(Art, World, *Mesh, 0, *Finish, {0.036f, 0.39f, 0.34f}, 0.56f);
+				}
+				else if (Name == TEXT("MI_Estuaire_Iron") && B.BoxExtent.Z >= 140.)
+				{
+					AddPaintedMetal(Art, World, *Mesh, 0, *Finish, {0.16f, 0.23f, 0.28f}, 0.42f);
 				}
 				if (CanUseStandardFinish(Mesh->GetStaticMesh())
 					&& Mesh->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Engine/BasicShapes/")))
@@ -666,9 +701,12 @@ void URixeArtDirection::ApplyQuality(int32 Shading, int32 PostProcess)
 		Grade->Settings.BloomIntensity = Bloom[PostProcess];
 		if (bEstuaireGrade)
 		{
-			// Earlier comparisons found the Balanced shade too dark. Bring it closer
-			// to the established High exposure; do not make high quality darker.
-			Grade->Settings.ColorGammaShadows = FVector4(1, 1, 1, PostProcess <= 2 ? 1.55 : 1.40);
+			// Lift the covered hall without raising the sunlit white point. Keep the
+			// existing film grade when the full post-process chain is selected.
+			auto& Settings = Grade->Settings;
+			Settings.AutoExposureBias = PostProcess <= 2 ? 0.12f : -0.35f;
+			Settings.ColorGainShadows = FVector4(0.98, 1.015, 1.045, PostProcess <= 2 ? 1.24 : 1.0);
+			Settings.ColorGammaShadows = FVector4(1, 1, 1, PostProcess <= 2 ? 1.62 : 1.40);
 		}
 	}
 }

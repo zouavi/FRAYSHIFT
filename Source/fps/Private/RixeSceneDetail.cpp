@@ -1001,13 +1001,168 @@ namespace
 		AddEstuaireGallery(Kit);
 		AddEstuaireQuayAndCamps(Kit);
 	}
-	// Quality-only workmanship stays above the playable volume or outside the
+	// Flush inlays follow the two 14 m spans of the upper deck. The broken
+	// centre line leaves the pickup and the intersection clear.
+	void ArenaTrack(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			for (double Edge : {-1., 1.})
+			{
+				const double Y = Edge * 128.;
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Steel, {Side * 760., Y, 400.25}, {1240, 27, 0.5});
+					Kit.Box(EFinish::Orange, {Side * 760., Y - Edge * 17., 400.35}, {1240, 4, 0.7});
+					for (int32 I = 0; I < 6; ++I)
+					{
+						const double X = Side * (235. + I * 205.);
+						Kit.Box(EFinish::Dark, {X, Y, 400.6}, {80, 16, 0.4});
+						Kit.Box(EFinish::Dark, {X, Edge * 151., 351}, {170, 3, 60});
+						Kit.Box(EFinish::Steel, {X, Edge * 153., 351}, {156, 2, 48});
+						Kit.Box(EFinish::Orange, {X - Side * 68., Edge * 155., 351}, {8, 2, 44});
+					}
+				}
+				else
+				{
+					for (int32 I = 0; I < 6; ++I)
+					{
+						const double X = Side * (235. + I * 205.);
+						for (int32 Slat = -3; Slat <= 3; ++Slat)
+						{
+							Kit.Box(EFinish::Light, {X + Slat * 10., Y, 400.9}, {3, 15, 0.35});
+						}
+						for (double Z : {341., 351., 361.})
+						{
+							Kit.Box(EFinish::Dark, {X + Side * 28., Edge * 154.5, Z}, {67, 1.5, 4});
+						}
+					}
+				}
+			}
+			// Deep louvres flank the numbered sector on each end wall.
+			for (double Y : {-1040., 1040.})
+			{
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Dark, {Side * 1397., Y, 600}, {8, 470, 158});
+					for (int32 I = -4; I <= 4; ++I)
+					{
+						Kit.Box(EFinish::Steel, {Side * 1390., Y, 600. + I * 15.}, {14, 448, 7}, FRotator(20, 0, 0));
+					}
+				}
+				else
+				{
+					for (int32 I = -2; I <= 2; ++I)
+					{
+						Kit.Box(EFinish::Orange, {Side * 1381., Y + I * 105., 600}, {6, 8, 156});
+					}
+				}
+			}
+		}
+	}
+
+	// Double-sided railway clocks on the outer webs of the overhead travelling crane.
+	void DepotClock(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			const FVector Face(Side, 0, 0);
+			const FVector Centre(Side * 170., -Side * 665., 675.);
+			if (!bUltra)
+			{
+				Kit.Rod(EFinish::Dark, Centre, 96, 46, Face);
+				Kit.Rod(EFinish::Orange, Centre + Face * 24., 89, 6, Face);
+				Kit.Rod(EFinish::Light, Centre + Face * 28., 81, 5, Face);
+				for (int32 I = 0; I < 12; ++I)
+				{
+					const double A = I * UE_DOUBLE_PI / 6.;
+					Kit.Box(EFinish::Dark, Centre + Face * 32. + FVector(0, 67.*FMath::Sin(A), 67.*FMath::Cos(A)),
+						{3, 5, 15}, FRotator(0, 0, I * 30.));
+				}
+				const FVector Hub = Centre + Face * 36.;
+				Kit.Link(EFinish::Dark, Hub, Hub + FVector(0, -Side * 33., 26), 5);
+				Kit.Link(EFinish::Dark, Hub, Hub + FVector(0, Side * 53., 32), 3);
+				Kit.Rod(EFinish::Orange, Hub, 9, 12, Face);
+			}
+			else
+			{
+				for (int32 I = 0; I < 24; ++I)
+				{
+					const double A = I * UE_DOUBLE_PI / 12.;
+					Kit.Rod(EFinish::Light, Centre + Face * 24. + FVector(0, 92.*FMath::Sin(A), 92.*FMath::Cos(A)), 2, 4, Face);
+				}
+			}
+		}
+	}
+
+	// The pump inspection panels sit on the south-facing approach to each
+	// concrete pier. Drain channels and paint are less than 1 cm above the slabs.
+	void EstuaireServices(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			const double X = Side * 1150.;
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Brick, {X, -417, 263}, {230, 5, 246});
+				Kit.Box(EFinish::Dark, {X, -421, 215}, {186, 4, 93});
+				Kit.Text(Side < 0 ? TEXT("P-01") : TEXT("P-02"), {X, -422, 328}, -90, 72, FColor(248, 237, 199));
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					Kit.Box(EFinish::Steel, {X, -425, 215. + I * 12.}, {175, 6, 6}, FRotator(0, 0, 20));
+				}
+				Kit.Box(EFinish::Dark, {X, -418, 64}, {278, 7, 102});
+				Kit.Box(EFinish::Orange, {X, -423, 105}, {278, 4, 8});
+				for (double Edge : {-1., 1.})
+				{
+					Kit.Box(EFinish::Steel, {X + Edge * 129., -419, 271}, {10, 10, 295});
+				}
+				// Twin sluice bracing follows the actual thirteen-degree leaf angle.
+				const FTransform Leaf(FRotator(0, Side * 13., 0), FVector(Side * 780., 2390., 0));
+				for (int32 I = -3; I < 3; ++I)
+				{
+					const double A = I % 2 == 0 ? 145. : 322.;
+					Kit.Link(EFinish::Steel, Leaf.TransformPosition({I * 170., -68, A}),
+						Leaf.TransformPosition({(I + 1) * 170., -68, 467. - A}), 8);
+				}
+				for (double Y : {-540., 1000.})
+				{
+					Kit.Box(EFinish::Dark, {Side * 1130., Y, 0.2}, {1480, 26, 0.4});
+					Kit.Box(EFinish::Orange, {Side * 1130., Y - 20., 0.25}, {1480, 4, 0.5});
+					for (int32 I = 0; I < 16; ++I)
+					{
+						Kit.Box(EFinish::Steel, {Side * (436. + I * 92.), Y, 0.5}, {87, 20, 0.4});
+					}
+				}
+			}
+			else
+			{
+				for (double Edge : {-1., 1.})
+				{
+					for (int32 I = 0; I < 6; ++I)
+					{
+						Kit.Rod(EFinish::Light, {X + Edge * 105., -421, 155. + I * 43.}, 3.2, 4, FVector::RightVector);
+					}
+				}
+				for (double Y : {-540., 1000.})
+				{
+					for (int32 I = 0; I < 96; ++I)
+					{
+						Kit.Box(EFinish::Dark, {Side * (402. + I * 15.3), Y, 0.8}, {6, 16, 0.3});
+					}
+				}
+			}
+		}
+	}
+
+	// Roof workmanship stays above the playable volume or outside the
 	// perimeter. Nothing adds cover, shadow-casting occluders or navigation.
 	void FinishArenaRoof(FKit& Kit, bool bUltra)
 	{
 		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.34f, 0.39f, 0.46f), bUltra);
 		Kit.PbrMetal(EFinish::Light, FLinearColor(0.63f, 0.66f, 0.68f), bUltra);
 		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.91f, 0.34f, 0.045f), bUltra);
+		ArenaTrack(Kit, bUltra);
 		for (const double Side : {-1., 1.})
 		{
 			const double X = Side * 1540.;
@@ -1048,6 +1203,7 @@ namespace
 		Kit.Repaint(EFinish::Orange, {0.50f, 0.20f, 0.025f}, {0.22f, 0.065f, 0.012f});
 		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.35f, 0.27f), bUltra);
 		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.75f, 0.29f, 0.05f), bUltra);
+		DepotClock(Kit, bUltra);
 		for (const double Side : {-1., 1.})
 		{
 			const double Y = Side * 1120.;
@@ -1083,6 +1239,7 @@ namespace
 		Kit.Repaint(EFinish::Brick, {0.027f, 0.23f, 0.20f}, {0.015f, 0.13f, 0.12f});
 		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.28f, 0.33f), bUltra);
 		Kit.PbrMetal(EFinish::Brick, FLinearColor(0.04f, 0.38f, 0.34f), bUltra);
+		EstuaireServices(Kit, bUltra);
 		for (const double Side : {-1., 1.})
 		{
 			const double X = Side * 1540.;
