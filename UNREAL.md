@@ -9,6 +9,8 @@ Base project: "First Person" template, "Arena Shooter" variant (Blueprint).
 > **Language:** this file is English only (`CLAUDE.md`, section 7). Game UI strings that are French on screen are quoted as they appear.
 
 
+> **Current state (26 December 2026, `a8a39b0`):** the Shipping package is built and checked (`SUIVI_PHASES_RIXE.md`, section 251) and the packaged regression ran on Arena and Depot on one PC (sections 251 and 252). Older notes below that say otherwise describe their own date. The state of each Windows 1.0 requirement is in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md).
+
 ## Owner clarification — keep Unreal Engine, remove Epic online dependencies (6 December 2026)
 
 Unreal Engine **5.8 remains the selected game engine**. The owner's reason for retaining it is its high-end visual rendering capability. Do not propose replacing Unreal Engine or migrating FRAYSHIFT to another engine as a way to remove EOS.
@@ -246,7 +248,7 @@ Known limits: the aim comes from the client and can be manipulated; a listen ser
 
 ## Player names (3 Dec 2026, SUIVI section 77)
 
-The host decides every player name: `ARixePlayerState::SetPlayerName` cleans it (at most 20 characters; no space, `:`, chat line marker, control or invisible character), makes it unique among human players and allows 5 changes per minute. Test: `Tools/net_name_test.py`. Look-alike letters from other alphabets are not detected.
+The host decides every player name: `ARixePlayerState::SetPlayerName` cleans it (at most 20 characters; no space, `:`, chat line marker, control or invisible character), makes it unique among human players and allows 5 changes per minute. Test: `Tools/net_name_test.py`. Look-alike letters from other alphabets no longer hide a double name since PR 378 (`SUIVI_PHASES_RIXE.md`, section 190).
 
 ## Tested
 
