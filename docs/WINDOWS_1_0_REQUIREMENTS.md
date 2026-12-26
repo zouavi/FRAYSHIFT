@@ -90,10 +90,10 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Build and automation of the current code | **Current** | `Tools/verify.ps1`: 126 of 126 `RIXE.*` tests, `CompileAllBlueprints` without error or warning (§253) | The Rust tool tests are not in the required check: [#441](https://github.com/zouavi/FRAYSHIFT/pull/441) waits for the owner |
 | Packaged regression | **Current** | Whole suite, 30 of 30 (§253); Depot and the full Gun Game ladder (§252) | |
-| Shipping package of the current code | **Earlier**, private | ZIP of `9bd404c`: content, licences, private files and a clean start (§251). It does not hold the HUD correction of §252 | A new ZIP from the final commit, then a match played by hand in it |
+| Shipping package of the current code | **Current**, private | ZIP of `721ac62`: content, licences, private files and start with new profiles (§254) | A match played by hand in it, on both maps |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
-| No secret, no private file | **Current** | §251 | |
-| Licences and provenance | **Current**, with a limit | Notices and texts in the ZIP (§§226, 229, 230, 251) | The last provenance audit found no problem in 330 packages but ended as inconclusive: it is not a pass |
+| No secret, no private file | **Current** | §254 | |
+| Licences and provenance | **Current**, with a limit | Notices and texts in the ZIP (§§226, 229, 230, 254) | The last provenance audit found no problem in 330 packages but ended as inconclusive: it is not a pass |
 | Rollback | **Earlier** | Git history and older packages; test.7 to test.9 kept as withdrawn drafts | A written procedure tried from start to end |
 | Known defects closed or accepted by the owner | **Not done** | Ten open issues, listed below | |
 | Formal acceptance of the Windows version | **Not done** | | Owner, after all the rows above |

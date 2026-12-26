@@ -9,7 +9,7 @@ Base project: "First Person" template, "Arena Shooter" variant (Blueprint).
 > **Language:** this file is English only (`CLAUDE.md`, section 7). Game UI strings that are French on screen are quoted as they appear.
 
 
-> **Current state (26 December 2026, `a8a39b0`):** the Shipping package is built and checked (`SUIVI_PHASES_RIXE.md`, section 251) and the packaged regression ran on Arena and Depot on one PC (sections 251 and 252). Older notes below that say otherwise describe their own date. The state of each Windows 1.0 requirement is in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md).
+> **Current state (26 December 2026, `721ac62`):** the Shipping package is built and checked (`SUIVI_PHASES_RIXE.md`, section 254) and the packaged regression ran on one PC, on Arena (section 253) and on Depot (section 252). Older notes below that say otherwise describe their own date. The state of each Windows 1.0 requirement is in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md).
 
 ## Owner clarification — keep Unreal Engine, remove Epic online dependencies (6 December 2026)
 
