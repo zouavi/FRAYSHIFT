@@ -5072,3 +5072,44 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 - **Copy of a real package** (`pub-d17cfb7`, 48 files, 1.1 GB): changed byte in a 329 MB file, truncated file, deleted file; process killed during the copy, original intact, next run completed; rollback restored the exact previous bytes; player file and unknown file untouched; the original package still matches its manifest.
 
 **Limits:** connection check on loopback only. No download, signature, quarantine or launcher. Game not started after a repair. Power loss, antivirus locks and other PCs not tested. The required CI check does not run the tests of these tools.
+
+## 251. Phase 6 — Private Shipping ZIP of `9bd404c`: built and checked, match by hand not played (task 15, 26 December 2026)
+
+**Result: the exact ZIP is complete, clean and starts on this PC. No match was played with it: the screen access needed to use its menus was not answered. The matches are proven only with a Development package that has the same game files.** The ZIP is private: nothing was uploaded or published.
+
+**Changes**
+
+- `Config/DefaultGame.ini` (PR 437, `9bd404c`): the template materials of Unreal's SpeedTree importer are no longer cooked. The importer plugin is on by default and loads them in the cooker. The ZIP holds no SpeedTree asset, only the 547-byte plugin descriptor.
+- `Tools/packaged_suite.py`: `joinrestart` was called without its required `--logs` folder since PR 418, so it stopped at once and never ran in the suite. Each run now gets a new folder. Two tests added.
+
+**Evidence** — ZIP from `9bd404ccf386946b64a4492e83d2f31202347f0e`, Unreal 5.8.4, Windows 10, one PC (4 cores), 25 and 26 December 2026
+
+| Check of the exact ZIP | Result |
+|---|---|
+| Win64 Shipping build, `make_release.ps1 -Config Shipping` | **Passed**, exit code 0 |
+| ZIP | 447,305,777 bytes, 85 files, SHA-256 `458e2775ee70c347038b37e135c369d00f565ad147fc49189698162f30b023a4`, equal to the `.sha256` file, which was written after the ZIP |
+| `check_windows_zip.py --require-shipping-layout` | **Passed**, exit code 0 |
+| Licences | **Passed**: 53 components, 53 linked libraries, 17 programs, DLLs and fonts; licence files identical to the commit |
+| Visual C++ installers | Same SHA-256 as the Unreal installation, valid signatures, version 14.50.35719 |
+| `audit_pak_provenance.py` | 330 project packages, 0 blocked, 0 unlisted, 0 missing notice; exit code 2 (inconclusive), its normal answer for IoStore: not a pass |
+| Private files, secrets, test commands | **None found** in the 85 files, the pak and IoStore lists and the programs |
+| Content | No Estuaire map, no `FabPrivate`, no `RixeIntegrity` or `RixeNetCheck`, none of the six modules removed by PR 415. The weapon models of PR 432 are not in it (PR open) |
+| Compared with test.10 (`b21a603`) | About 25 MB larger: the Depot hall. Only the SpeedTree files are gone |
+| Start, new profile (script) | **Passed**: still running after 75 s |
+| Start through `fps.exe`, two copies at once, two new profiles | **Passed**: both open for 2 h 06 min without input, answering, then closed normally with exit code 0, no crash folder. Their screen was not looked at |
+| Host and client match, Arena and Depot, restart, menus | **Not run**: no answer to the screen access request |
+| Clean Windows, second PC, Internet | **Not run** (set aside by the owner) |
+
+| Development package of `9c34390` (same game files as `9bd404c`) | Result |
+|---|---|
+| Local build, `RIXE.*` tests, `CompileAllBlueprints` | **Passed**: 126 of 126 tests, 0 error, 0 warning |
+| Packaged suite | 28 tests passed; `joinrestart` passed after the correction above (10 joins, 8 during a restart) |
+| `colours` | Passed, with one inconclusive run |
+| `views` | **Unstable, not counted as passed**: 2 runs passed; in the third, 1 of 3 attempts showed a map weapon differently from the host. Older packages do the same |
+
+**Limits**
+
+- A Shipping game accepts no map, address or test command, so its matches can only be played through the menus.
+- The launcher `fps.exe` is Epic's prebuilt program and shows a placeholder copyright text in its properties. It was not altered; the game program shows the right owner.
+- The game program contains source paths of the build folder, without user name, and the word "Estuaire" in code strings.
+- The PC stopped abruptly twice on 25 December, once with no game running. Cause not known; the interrupted suite was run again in full.
