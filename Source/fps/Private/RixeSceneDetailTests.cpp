@@ -91,4 +91,60 @@ bool FRixeSceneDetailPassiveTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSceneFinishQualityTest, "RIXE.SceneDetail.QualityLayers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* Maps[] = { TEXT("Lvl_ArenaShooter"), TEXT("Lvl_RixeDepot"), TEXT("Lvl_RixeEstuaire"), TEXT("Lvl_RixeRange") };
+	for (const TCHAR* Map : Maps)
+	{
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("/Temp/RixeFinishTest/%s"), Map));
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, Map, Package);
+		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+		const TArray<AActor*> Layers = RixeSceneDetail::BuildQualityLayers(*World);
+		const bool bSupported = FString(Map) != TEXT("Lvl_RixeRange");
+		TestEqual(FString::Printf(TEXT("%s: two optional layers"), Map), Layers.Num(), bSupported ? 2 : 0);
+		if (Layers.Num() == 2)
+		{
+			for (int32 Quality = 0; Quality <= 4; ++Quality)
+			{
+				RixeSceneDetail::SetQualityLayersVisible(*World, Quality);
+				const bool bDetail = RixeSceneDetail::IsEnabled();
+				TestEqual(FString::Printf(TEXT("%s, quality %d: high"), Map, Quality), !Layers[0]->IsHidden(), bDetail && Quality >= 3);
+				TestEqual(FString::Printf(TEXT("%s, quality %d: ultra"), Map, Quality), !Layers[1]->IsHidden(), bDetail && Quality >= 4);
+			}
+			// Switch back without a reload. Both layers must stop drawing.
+			RixeSceneDetail::SetQualityLayersVisible(*World, 0);
+			TestTrue(TEXT("return to Ultra performance hides both finish layers"), Layers[0]->IsHidden() && Layers[1]->IsHidden());
+
+			for (AActor* Layer : Layers)
+			{
+				int32 Parts = 0;
+				for (UPrimitiveComponent* Part : TInlineComponentArray<UPrimitiveComponent*>(Layer))
+				{
+					TestTrue(TEXT("decorative parts never collide, overlap, alter nav or cast shadows"),
+						Part->GetCollisionEnabled() == ECollisionEnabled::NoCollision && !Part->GetGenerateOverlapEvents()
+						&& !Part->CanEverAffectNavigation() && !Part->CastShadow);
+					if (auto* Group = Cast<UInstancedStaticMeshComponent>(Part))
+					{
+						for (int32 I = 0; I < Group->GetInstanceCount(); ++I)
+						{
+							FTransform Place;
+							Group->GetInstanceTransform(I, Place, true);
+							const FBox Bounds = Group->GetStaticMesh()->GetBoundingBox().TransformBy(Place);
+							TestTrue(TEXT("extra details are above headroom or outside the perimeter"), Bounds.Min.Z > 800.);
+							++Parts;
+						}
+					}
+				}
+				TestTrue(TEXT("layer contains batched details"), Parts >= 20);
+			}
+		}
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	}
+	return true;
+}
+
 #endif

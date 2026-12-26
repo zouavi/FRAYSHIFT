@@ -15,20 +15,54 @@
 
 namespace
 {
+	// Only optional workmanship follows the actual shading group. Base landmarks
+	// are identical on every preset, including custom settings.
 	const FName DetailTag(TEXT("RixeSceneDetail"));
+	const FName HighFinishTag(TEXT("RixeSceneFinishHigh"));
+	const FName UltraFinishTag(TEXT("RixeSceneFinishUltra"));
+
+	int32 CurrentShading()
+	{
+		const IConsoleVariable* Quality = IConsoleManager::Get().FindConsoleVariable(TEXT("sg.ShadingQuality"));
+		return Quality ? FMath::Clamp(Quality->GetInt(), 0, 4) : 2;
+	}
+
+	void RefreshActor(AActor& Actor, int32 Quality, bool bDetail)
+	{
+		const int32 Minimum = Actor.ActorHasTag(UltraFinishTag) ? 4 : Actor.ActorHasTag(HighFinishTag) ? 3 : 0;
+		Actor.SetActorHiddenInGame(!bDetail || Quality < Minimum);
+	}
+
+	void RefreshAll(int32 Quality, bool bDetail)
+	{
+		for (TObjectIterator<AActor> It; It; ++It)
+		{
+			if (It->ActorHasTag(DetailTag))
+			{
+				RefreshActor(**It, Quality, bDetail);
+			}
+		}
+	}
 
 	TAutoConsoleVariable<int32> CVarDetail(TEXT("rixe.art.Detail"), 1,
-		TEXT("Presentation detail of the Arena, the Range and Estuaire: 1 shown, 0 hidden."),
+		TEXT("Local presentation detail: 1 shown, 0 hidden."),
 		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable* Variable)
 		{
-			for (TObjectIterator<AActor> It; It; ++It)
-			{
-				if (It->ActorHasTag(DetailTag))
-				{
-					It->SetActorHiddenInGame(Variable->GetInt() == 0);
-				}
-			}
+			RefreshAll(CurrentShading(), Variable->GetInt() != 0);
 		}));
+
+	// The engine's applied scalability, including custom settings and benchmark steps.
+	// No per-frame actor scan: refresh only when the shading group changes.
+	FAutoConsoleVariableSink FinishQualitySink(FConsoleCommandDelegate::CreateLambda([]()
+	{
+		static int32 LastQuality = INDEX_NONE;
+		const int32 Quality = CurrentShading();
+		if (LastQuality != Quality)
+		{
+			LastQuality = Quality;
+			RefreshAll(Quality, CVarDetail.GetValueOnGameThread() != 0);
+		}
+	}));
 
 	enum class EFinish : uint8 { Dark, Steel, Light, Orange, Brick, Navy, WarmGlow, CoolGlow, Sign, Count };
 
@@ -36,7 +70,7 @@ namespace
 	class FKit
 	{
 	public:
-		explicit FKit(UWorld& World)
+		explicit FKit(UWorld& World, int32 MinimumShading = 0)
 		{
 			Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 			Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -55,6 +89,10 @@ namespace
 				return;
 			}
 			Owner->Tags.Add(DetailTag);
+			if (MinimumShading >= 3)
+			{
+				Owner->Tags.Add(MinimumShading >= 4 ? UltraFinishTag : HighFinishTag);
+			}
 			auto Panel = [this](EFinish Finish, const FLinearColor& Alloy, const FLinearColor& Inlay)
 			{
 				Finishes[int32(Finish)] = PanelFinish(Alloy, Inlay);
@@ -195,7 +233,7 @@ namespace
 			{
 				Group.Value->RegisterComponent();
 			}
-			Owner->SetActorHiddenInGame(!RixeSceneDetail::IsEnabled());
+			RefreshActor(*Owner, CurrentShading(), RixeSceneDetail::IsEnabled());
 		}
 
 		UStaticMesh* Cube = nullptr;
@@ -932,6 +970,108 @@ namespace
 		AddEstuaireGallery(Kit);
 		AddEstuaireQuayAndCamps(Kit);
 	}
+	// Quality-only workmanship stays above the playable volume or outside the
+	// perimeter. Nothing adds cover, shadow-casting occluders or navigation.
+	void FinishArenaRoof(FKit& Kit, bool bUltra)
+	{
+		for (const double Side : {-1., 1.})
+		{
+			const double X = Side * 1540.;
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Dark, FVector(X, 0, 940), FVector(190, 3100, 34));
+				Kit.Box(EFinish::Steel, FVector(X, 0, 982), FVector(132, 3100, 16));
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					const double Y = I * 430.;
+					Kit.Box(EFinish::Dark, FVector(X, Y, 1100), FVector(145, 35, 245));
+					Kit.Link(EFinish::Steel, FVector(X, Y - 202, 995), FVector(X, Y + 202, 1220), 9);
+					Kit.Box(EFinish::Steel, FVector(X, Y, 1230), FVector(135, 165, 18));
+				}
+				Kit.Box(EFinish::Dark, FVector(X, 0, 1242), FVector(120, 3100, 14));
+				Kit.Rod(EFinish::Orange, FVector(Side * 1480., 0, 1003), 9, 3060, FVector::RightVector);
+			}
+			else
+			{
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					const double Y = I * 430.;
+					Kit.Box(EFinish::Light, FVector(Side * 1460., Y, 1100), FVector(8, 85, 100));
+					for (const double DZ : {-35., 35.})
+						for (const double DY : {-28., 28.})
+							Kit.Rod(EFinish::Dark, FVector(Side * 1455., Y + DY, 1100 + DZ), 4, 5, FVector::ForwardVector);
+					Kit.Box(EFinish::Light, FVector(Side * 1474., Y, 1003), FVector(24, 16, 24));
+				}
+			}
+		}
+	}
+
+	void FinishDepotRoof(FKit& Kit, bool bUltra)
+	{
+		// Match the existing railway hall green steel, rust and stone.
+		Kit.Repaint(EFinish::Steel, {0.11f, 0.19f, 0.15f}, {0.06f, 0.10f, 0.08f});
+		Kit.Repaint(EFinish::Light, {0.45f, 0.40f, 0.28f}, {0.20f, 0.15f, 0.08f});
+		Kit.Repaint(EFinish::Orange, {0.50f, 0.20f, 0.025f}, {0.22f, 0.065f, 0.012f});
+		for (const double Side : {-1., 1.})
+		{
+			const double Y = Side * 1120.;
+			if (!bUltra)
+			{
+				// Suspended cable tray under the existing 9 m trusses.
+				Kit.Box(EFinish::Dark, FVector(0, Y, 862), FVector(3650, 26, 13));
+				Kit.Rod(EFinish::Steel, FVector(0, Y - Side * 17., 876), 6, 3650, FVector::ForwardVector);
+				Kit.Rod(EFinish::Orange, FVector(0, Y + Side * 16., 876), 4, 3650, FVector::ForwardVector);
+				for (const double X : {-1700., -1200., -700., -250., 250., 700., 1200., 1700.})
+				{
+					Kit.Box(EFinish::Steel, FVector(X, Y, 891), FVector(16, 42, 48));
+					Kit.Box(EFinish::Dark, FVector(X, Y, 870), FVector(36, 44, 9));
+				}
+			}
+			else
+			{
+				for (int32 I = -10; I <= 10; ++I)
+				{
+					const double X = I * 168.;
+					Kit.Box(EFinish::Light, FVector(X, Y, 882), FVector(8, 42, 7));
+					Kit.Box(EFinish::Steel, FVector(X, Y - Side * 17., 871), FVector(9, 12, 14));
+				}
+			}
+		}
+	}
+
+	void FinishEstuaireRoof(FKit& Kit, bool bUltra)
+	{
+		Kit.Repaint(EFinish::Steel, {0.11f, 0.145f, 0.16f}, {0.055f, 0.075f, 0.085f});
+		Kit.Repaint(EFinish::Light, {0.45f, 0.41f, 0.34f}, {0.22f, 0.19f, 0.14f});
+		Kit.Repaint(EFinish::Brick, {0.027f, 0.23f, 0.20f}, {0.015f, 0.13f, 0.12f});
+		for (const double Side : {-1., 1.})
+		{
+			const double X = Side * 1540.;
+			if (!bUltra)
+			{
+				// Twin service mains below the turbine hall's 10.9 m canopy.
+				Kit.Rod(EFinish::Steel, FVector(X, -340, 981), 13, 1840, FVector::RightVector);
+				Kit.Rod(EFinish::Brick, FVector(X - Side * 48, -340, 981), 9, 1840, FVector::RightVector);
+				for (int32 I = -2; I <= 2; ++I)
+				{
+					const double Y = -340 + I * 360.;
+					Kit.Box(EFinish::Dark, FVector(X - Side * 24, Y, 1003), FVector(86, 24, 28));
+					Kit.Box(EFinish::Steel, FVector(X, Y, 1040), FVector(12, 16, 68));
+				}
+			}
+			else
+			{
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					const double Y = -340 + I * 248.;
+					Kit.Rod(EFinish::Dark, FVector(X, Y, 981), 17, 7, FVector::RightVector);
+					Kit.Rod(EFinish::Light, FVector(X, Y + 7, 981), 18, 8, FVector::RightVector);
+					Kit.Rod(EFinish::Dark, FVector(X - Side * 48., Y, 981), 12, 8, FVector::RightVector);
+				}
+			}
+		}
+	}
+
 }
 
 bool RixeSceneDetail::IsEnabled()
@@ -979,4 +1119,39 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 	}
 	Kit.Finish();
 	return Kit.GetOwner();
+}
+
+TArray<AActor*> RixeSceneDetail::BuildQualityLayers(UWorld& World)
+{
+	TArray<AActor*> Result;
+	const FString Map = World.GetMapName();
+	const bool bArena = Map.EndsWith(TEXT("Lvl_ArenaShooter"));
+	const bool bDepot = Map.EndsWith(TEXT("Lvl_RixeDepot"));
+	const bool bEstuaire = Map.EndsWith(TEXT("Lvl_RixeEstuaire"));
+	if (!bArena && !bDepot && !bEstuaire)
+	{
+		return Result;
+	}
+	for (int32 Level : {3, 4})
+	{
+		FKit Kit(World, Level);
+		if (!Kit.IsValid()) { continue; }
+		if (bArena) { FinishArenaRoof(Kit, Level == 4); }
+		else if (bDepot) { FinishDepotRoof(Kit, Level == 4); }
+		else { FinishEstuaireRoof(Kit, Level == 4); }
+		Kit.Finish();
+		Result.Add(Kit.GetOwner());
+	}
+	return Result;
+}
+
+void RixeSceneDetail::SetQualityLayersVisible(UWorld& World, int32 AppliedShading)
+{
+	for (TActorIterator<AActor> It(&World); It; ++It)
+	{
+		if (It->ActorHasTag(DetailTag))
+		{
+			RefreshActor(**It, AppliedShading, IsEnabled());
+		}
+	}
 }

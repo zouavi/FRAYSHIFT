@@ -384,6 +384,7 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		DressArchitecture(World);
 	}
 	RixeSceneDetail::Build(World);
+	RixeSceneDetail::BuildQualityLayers(World);
 	if (bArena)
 	{
 		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
