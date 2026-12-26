@@ -1,5 +1,20 @@
 # RIXE — audit de provenance et comparaison des assets Unreal
 
+## Current inventory, 26 December 2026
+
+At `c913e74` the manifest lists 650 packages (645 `.uasset`, 5 `.umap`), one entry for each package of `Content/`:
+
+| Content | Packages | Terms |
+|---|---|---|
+| Epic examples, unchanged | 329 | Unreal EULA |
+| Epic examples, modified | 126 | Unreal EULA |
+| Added map data | 16 | Unreal EULA |
+| Original RIXE software assets | 31 | PolyForm Noncommercial |
+| Original RIXE artwork and maps | 148 | CC BY-NC 4.0 |
+
+The 64 packages added since the 586 of 17 December are the Depot railway hall of PR #430 (25 December 2026), original
+RIXE work under CC BY-NC 4.0. The counts in the sections below describe earlier inventories.
+
 ## Estuaire hall revision, 20 December 2026
 
 The new level blob `6251f579914a03d41a2bc2940afc7d119e74abdd` replaces the reviewed level below.
