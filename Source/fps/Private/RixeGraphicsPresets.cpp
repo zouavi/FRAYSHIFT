@@ -1603,13 +1603,13 @@ bool URixeGraphicsSubsystem::IsVSyncEnabled() const
 
 int32 URixeGraphicsSubsystem::GetActiveFrameRateLimit() const
 {
-	const IConsoleVariable* Limit = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+	static const IConsoleVariable* const Limit = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
 	return Limit ? FMath::RoundToInt(Limit->GetFloat()) : GetFrameRateLimit();
 }
 
 bool URixeGraphicsSubsystem::IsVSyncActive() const
 {
-	const IConsoleVariable* Sync = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"));
+	static const IConsoleVariable* const Sync = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"));
 	return Sync ? Sync->GetInt() != 0 : IsVSyncEnabled();
 }
 
