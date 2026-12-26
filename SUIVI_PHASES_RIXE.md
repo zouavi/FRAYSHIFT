@@ -5217,3 +5217,28 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 | Clean Windows, second PC, Internet | **Not run** (set aside by the owner) |
 
 The regression of §253 ran on a Development package of `be3aff5`, which has the same `Source/`, `Content/` and `Config/` as `721ac62`.
+
+
+## 255. Phases 6/7 - Tiered presentation for Arena, Depot, Estuaire and explicit frame pacing (26 December 2026)
+
+Owner request: improve the three maps visually without changing their gameplay, and preserve the actual selected graphics quality. Source code e17215d (base c913e74). See [map quality finish](docs/MAP_QUALITY_FINISH.md).
+
+- Additional High and Ultra architectural finish layers follow the applied shading group; original PBR material variants and an Estuaire cloud sky are reused from existing resources. An explicit lightweight Estuaire material path is selected only at shading 0; existing quality and capability policies are unchanged.
+- Frame limit and VSync controls were added as explicit saved choices independent of presets (spec 30.8).
+- Final code: both Win64 Development targets succeeded, all 129 RIXE automation tests passed, CompileAllBlueprints 0 errors/0 warnings/0 failed to load; 272 portable tests and spec consistency passed. One-PC only. A game-only Nanite API compatibility issue was found and corrected before these final results.
+- No Content, layout, collision, navmesh, rotation or rights changes. No new packaged ZIP or phase acceptance. 24 real editor captures and three exploratory 6-preset sweeps completed. Ultra retains all 11 groups at 4 and 100% resolution; hardware ray tracing fallback is explicit on this GTX 1070. The differences are visible, but Estuaire Balanced shadow readability was not improved in the sampled patch; AAA/owner visual acceptance, packaged A/B cost, and full-match testing remain open. See map quality report for exact sweep values and limitations.
+
+## 256. Windows map surfaces and visibility (26 December 2026)
+
+Code e017a9b on PR #444. See [visual review and measurements](docs/MAP_QUALITY_FINISH.md). No change to map selection, gameplay or Content. Estuaire remains outside the Windows rotation on this branch.
+
+- Win64 Development editor and game built. RIXE 129/129, Blueprints 0 errors, 0 warnings, 0 load failures, 272 portable tests and spec check passed. Generator smoke tests skipped locally.
+- One PC, 24 matched image pairs and three additional angles, 54 short PIE samples across all six presets. Applied groups and scale match the reference, including Ultra at 4 and 100%. Estuaire Balanced shadow sample rose from 67.73 to 79.89. This is a local luminance reading only.
+- Ultra peaks above 50 ms reproduced on Arena and Depot. No packaged comparison, full-match sign-off, human acceptance or phase validation. Prior package results still describe the earlier build.
+
+## 257. PC image controls and private Windows comparison (26 December 2026)
+
+PR #444, game code 1cf7f69. See [measurements and remaining integration work](docs/MAP_QUALITY_FINISH.md) and spec 30.9. No rotation or collision change. Estuaire is privately cooked for comparison.
+
+- Win64 game and editor, RIXE 130/130, Blueprints 0/0/0, 272 portable and 18 additional tests, OBJ / PNG generation and specification checks passed. Verified Custom, undo, all shadow tiers, old-format profiles, restart, FOV, display, motion and local backup / restore (commands and menus). 24 matched image pairs and four rail shots. The editor capture warnings are detailed in the report.
+- Two private packages and 18 matched preset pairs on a GTX 1070. Ultra kept 100% and group levels 4, without DXR. 546/546 measured frames over 50 ms on Arena, 555/559 on Depot, 0/645 on Estuaire. One pass each, no established performance gain. Human visibility, other hardware, cross-PC validation and distribution remain open. No phase sign-off.

@@ -1,5 +1,8 @@
 #include "RixeGraphicsPresets.h"
 #include "RixeGraphicsPanel.h"
+#include "Algo/Count.h"
+#include "RixeArtDirection.h"
+#include "Misc/ConfigCacheIni.h"
 #include "RixePresentation.h"
 #include "RixeCareerSave.h"
 #include "RixeSaveFile.h"
@@ -34,8 +37,45 @@ DEFINE_LOG_CATEGORY_STATIC(LogRixeGraphics, Log, All);
 // ---------------------------------------------------------------------------------------------------------------
 // Values
 
+namespace
+{
+	struct FImageOption
+	{
+		const TCHAR* Key;
+		int32 FRixeGraphicsValues::*Field;
+		int32 Max;
+	};
+	constexpr FImageOption ImageOptions[] = {
+		{TEXT("Reconstruction"), &FRixeGraphicsValues::Reconstruction, 2},
+		{TEXT("Anisotropy"), &FRixeGraphicsValues::Anisotropy, 4},
+		{TEXT("Bloom"), &FRixeGraphicsValues::Bloom, 3},
+		{TEXT("Vignette"), &FRixeGraphicsValues::Vignette, 3},
+		{TEXT("Occlusion"), &FRixeGraphicsValues::Occlusion, 1},
+		{TEXT("Grain"), &FRixeGraphicsValues::Grain, 2},
+		{TEXT("Fringe"), &FRixeGraphicsValues::Fringe, 2},
+		{TEXT("Blur"), &FRixeGraphicsValues::Blur, 2},
+	};
+	static_assert(UE_ARRAY_COUNT(ImageOptions) == FRixeGraphicsRules::OptionCount - FRixeGraphicsRules::ReconstructionIndex);
+}
+
+int32& FRixeGraphicsRules::ImageChoice(FRixeGraphicsValues& Values, int32 Group)
+{
+	check(Group >= ReconstructionIndex && Group < OptionCount);
+	return Values.*ImageOptions[Group - ReconstructionIndex].Field;
+}
+
+int32 FRixeGraphicsRules::MaxImageChoice(int32 Group)
+{
+	check(Group >= ReconstructionIndex && Group < OptionCount);
+	return ImageOptions[Group - ReconstructionIndex].Max;
+}
+
 bool FRixeGraphicsValues::operator==(const FRixeGraphicsValues& O) const
 {
+	for (const auto& Option : ImageOptions)
+	{
+		if (this->*Option.Field != O.*Option.Field) { return false; }
+	}
 	return ViewDistance == O.ViewDistance && AntiAliasing == O.AntiAliasing && Shadows == O.Shadows
 		&& GlobalIllumination == O.GlobalIllumination && Reflections == O.Reflections && PostProcess == O.PostProcess
 		&& Textures == O.Textures && Effects == O.Effects && Foliage == O.Foliage && Shading == O.Shading
@@ -105,6 +145,10 @@ namespace
 			O->SetNumberField(G.Name, V.*G.Field);
 		}
 		O->SetNumberField(TEXT("ResolutionScale"), V.ResolutionScale);
+		for (const auto& Option : ImageOptions)
+		{
+			O->SetNumberField(Option.Key, V.*Option.Field);
+		}
 		O->SetBoolField(TEXT("HardwareRayTracing"), V.bHardwareRayTracing);
 		return O;
 	}
@@ -131,6 +175,14 @@ namespace
 			return false;
 		}
 		V.ResolutionScale = static_cast<float>(Res);
+		for (const auto& Option : ImageOptions)
+		{
+			int32 Index = 0;
+			if (O->TryGetNumberField(Option.Key, Index) && Index >= 0 && Index <= Option.Max)
+			{
+				V.*Option.Field = Index;
+			}
+		}
 		O->TryGetBoolField(TEXT("HardwareRayTracing"), V.bHardwareRayTracing);	// absent in files written before 12 Dec 2026
 		Out = V;
 		return true;
@@ -289,6 +341,10 @@ int32 FRixeGraphicsRules::GroupIndex(const FString& Option)
 			return I;
 		}
 	}
+	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(ImageOptions)); ++I)
+	{
+		if (Option == ImageOptions[I].Key) { return ReconstructionIndex + I; }
+	}
 	return Option == TEXT("ResolutionScale") ? NumGroups : Option == TEXT("HardwareRayTracing") ? RayTracingIndex : INDEX_NONE;
 }
 
@@ -359,6 +415,17 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 				TEXT("Niveau indisponible sur ce chemin de rendu"));
 			L = Clamped;
 		}
+	}
+
+	for (const auto& Option : ImageOptions)
+	{
+		int32& Index = V.*Option.Field;
+		if (Index < 0 || Index > Option.Max) { Index = 0; }
+	}
+	if (V.Fringe && V.PostProcess < 2)
+	{
+		AddGfxFallback(OutFallbacks, TEXT("Fringe"), TEXT("Active"), TEXT("Sans"), TEXT("Filtres au moins élevés requis"));
+		V.Fringe = 0;
 	}
 
 	// Tactical visibility floors: lower levels cut skeletal mesh LODs / draw distance and particle spawn rates.
@@ -512,12 +579,21 @@ void FRixeGraphicsState::ResetToDefault()
 	InterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
 	bSprintToggle = false;
 	bReducedMotion = false;
+	bFramePacingConfigured = false;
+	FrameRateLimit = 0;
+	MenuFrameRateLimit = 0;
+	bVSync = false;
 }
 
 int32 FRixeGraphicsRules::CleanInterfaceSize(int32 Percent)
 {
 	const int32 Inside = FMath::Clamp(Percent, MinInterfaceSize, MaxInterfaceSize);
 	return FMath::DivideAndRoundNearest(Inside, InterfaceSizeStep) * InterfaceSizeStep;
+}
+
+int32 FRixeGraphicsRules::CleanFrameRateLimit(int32 Fps)
+{
+	return Fps <= 0 ? 0 : FMath::Clamp(Fps, 30, 360);
 }
 
 void FRixeGraphicsState::AddBenchmark(const FRixeBenchmarkReport& Report)
@@ -642,6 +718,12 @@ FString FRixeGraphicsState::ToJson() const
 	Root->SetNumberField(TEXT("InterfaceSize"), InterfaceSize);
 	Root->SetBoolField(TEXT("SprintToggle"), bSprintToggle);
 	Root->SetBoolField(TEXT("ReducedMotion"), bReducedMotion);
+	Root->SetNumberField(TEXT("MenuFrameRateLimit"), MenuFrameRateLimit);
+	if (bFramePacingConfigured)
+	{
+		Root->SetNumberField(TEXT("FrameRateLimit"), FRixeGraphicsRules::CleanFrameRateLimit(FrameRateLimit));
+		Root->SetBoolField(TEXT("VSync"), bVSync);
+	}
 	TArray<TSharedPtr<FJsonValue>> List;
 	for (const FRixeGraphicsCustomConfig& C : CustomConfigs)
 	{
@@ -746,6 +828,14 @@ bool FRixeGraphicsState::FromJson(const FString& Json)
 	Root->TryGetBoolField(TEXT("SprintToggle"), bSprintToggle);
 	bReducedMotion = false;
 	Root->TryGetBoolField(TEXT("ReducedMotion"), bReducedMotion);
+	MenuFrameRateLimit = 0;
+	Root->TryGetNumberField(TEXT("MenuFrameRateLimit"), MenuFrameRateLimit);
+	MenuFrameRateLimit = FRixeGraphicsRules::CleanFrameRateLimit(MenuFrameRateLimit);
+	FrameRateLimit = 0;
+	bVSync = false;
+	bFramePacingConfigured = Root->TryGetNumberField(TEXT("FrameRateLimit"), FrameRateLimit) && Root->TryGetBoolField(TEXT("VSync"), bVSync);
+	FrameRateLimit = bFramePacingConfigured ? FRixeGraphicsRules::CleanFrameRateLimit(FrameRateLimit) : 0;
+	bVSync = bFramePacingConfigured && bVSync;
 	CustomName.Empty();
 	FString Name;
 	if (P == ERixeGraphicsPreset::Custom && Root->TryGetStringField(TEXT("CustomName"), Name) && FindCustomConfig(Name) != INDEX_NONE)
@@ -962,14 +1052,41 @@ namespace
 	{
 		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
 		{
-			const int32 Method = FRixeGraphicsRules::AntiAliasingMethod(V.AntiAliasing);
+			const int32 Method = V.Reconstruction == 1 ? 2 : V.Reconstruction == 2 ? 4 :
+				FRixeGraphicsRules::AntiAliasingMethod(V.AntiAliasing);
 			const EConsoleVariableFlags SetBy = static_cast<EConsoleVariableFlags>(CVar->GetFlags() & ECVF_SetByMask);
 			if (CVar->GetInt() != Method)
 			{
 				// The prototype game instance sets it from the console: write at that priority or the call is ignored.
 				CVar->Set(Method, FMath::Max(SetBy, ECVF_SetByCode));
 			}
+			UE_LOG(LogRixeGraphics, Log, TEXT("Image r.AntiAliasingMethod requested=%d actual=%d"), Method, CVar->GetInt());
 		}
+	}
+
+	// Restore the actual tier even when the group index did not change.
+	// Keep scalability priority so another quality change can still update these CVars.
+	void SyncImageOptions(const FRixeGraphicsValues& V)
+	{
+		auto Tier = [](const TCHAR* Group, int32 Level, const TCHAR* Key, int32 Override)
+		{
+			if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(Key))
+			{
+				const FString Section = FString(Group) + TEXT("@") + (Level == 4 ? FString(TEXT("Cine")) : FString::FromInt(Level));
+				int32 Value = Override;
+				if (Override == INDEX_NONE && !GConfig->GetInt(*Section, Key, Value, GScalabilityIni))
+				{
+					UE_LOG(LogRixeGraphics, Warning, TEXT("Missing %s in %s"), Key, *Section);
+					return;
+				}
+				if (Var->GetInt() != Value) { Var->Set(Value, ECVF_SetByScalability); }
+				UE_LOG(LogRixeGraphics, Log, TEXT("Image %s requested=%d actual=%d"), Key, Value, Var->GetInt());
+			}
+		};
+		Tier(TEXT("ShadowQuality"), V.Shadows, TEXT("r.ShadowQuality"), V.Shadows == 0 ? 0 : INDEX_NONE);
+		Tier(TEXT("TextureQuality"), V.Textures, TEXT("r.MaxAnisotropy"), V.Anisotropy ? 1 << V.Anisotropy : INDEX_NONE);
+		Tier(TEXT("PostProcessQuality"), V.PostProcess, TEXT("r.AmbientOcclusionLevels"), V.Occlusion ? 0 : INDEX_NONE);
+		Tier(TEXT("PostProcessQuality"), V.PostProcess, TEXT("r.MotionBlurQuality"), V.Blur ? 3 : 0);
 	}
 
 	// The view-distance sections of DefaultScalability.ini also hold this variable (the cooker reads the supported levels
@@ -1089,6 +1206,8 @@ void URixeGraphicsSubsystem::Deinitialize()
 		Bench.Reset();
 	}
 	CloseGraphicsPanel();
+	FrameLimitedMenu.Reset();
+	SyncMenuLimit();
 	ShowInterfaceSize(FRixeGraphicsRules::NormalInterfaceSize);	// in the editor, the setting outlives the game
 	if (UGameViewportSubsystem* Viewport = UGameViewportSubsystem::Get())
 	{
@@ -1104,6 +1223,11 @@ void URixeGraphicsSubsystem::HandleWidgetAdded(UWidget* Widget, ULocalPlayer* Pl
 	UUserWidget* Menu = Cast<UUserWidget>(Widget);
 	if (Menu && Menu->GetGameInstance() == GetGameInstance())
 	{
+		if (Menu->GetClass()->GetName() == TEXT("WBP_RixeMenu_C"))
+		{
+			FrameLimitedMenu = Menu;
+			SyncMenuLimit();
+		}
 		AddToMenu(Menu);
 	}
 }
@@ -1115,8 +1239,14 @@ void URixeGraphicsSubsystem::HandleWidgetRemoved(UWidget* Widget)
 	const UUserWidget* Menu = Cast<UUserWidget>(Widget);
 	if (Menu && Menu->GetGameInstance() == GetGameInstance() && Menu->GetClass()->GetName() == TEXT("WBP_RixeMenu_C"))
 	{
+		if (FrameLimitedMenu.Get() == Menu)
+		{
+			FrameLimitedMenu.Reset();
+			SyncMenuLimit();
+		}
 		SyncLumenOverrides(Applied);
 		SyncAntiAliasingMethod(Applied);
+		SyncImageOptions(Applied);
 	}
 }
 
@@ -1138,6 +1268,11 @@ void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bo
 			S->SetShadingQuality(Values.Shading);
 			S->SetLandscapeQuality(Values.Landscape);
 			S->SetResolutionScaleValueEx(Values.ResolutionScale);
+			if (State.bFramePacingConfigured)
+			{
+				S->SetFrameRateLimit(static_cast<float>(State.FrameRateLimit));
+				S->SetVSyncEnabled(State.bVSync);
+			}
 			// Not ApplySettings: resolution, window mode and refresh rate are never changed by a preset.
 			S->ApplyNonResolutionSettings();
 			if (bPersist)
@@ -1148,8 +1283,14 @@ void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bo
 	}
 	SyncLumenOverrides(Values);
 	SyncAntiAliasingMethod(Values);
+	SyncImageOptions(Values);
+	if (UWorld* World = GetWorld())
+	{
+		if (auto* Art = World->GetSubsystem<URixeArtDirection>()) { Art->ApplyImageOptions(Values); }
+	}
 	SyncWeaponDetail(Values);
 	ApplyRayTracing(Values.bHardwareRayTracing);
+	SyncMenuLimit();
 }
 
 bool URixeGraphicsSubsystem::SaveState()
@@ -1444,10 +1585,71 @@ void URixeGraphicsSubsystem::SetMotionReduced(bool bReduced)
 	UE_LOG(LogRixeGraphics, Log, TEXT("Movement of the weapon and damage frame: %s"), bReduced ? TEXT("reduced") : TEXT("normal"));
 }
 
+int32 URixeGraphicsSubsystem::GetFrameRateLimit() const
+{
+	if (State.bFramePacingConfigured)
+	{
+		return State.FrameRateLimit;
+	}
+	const UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	return S ? FMath::RoundToInt(S->GetFrameRateLimit()) : 0;
+}
+
+bool URixeGraphicsSubsystem::IsVSyncEnabled() const
+{
+	const UGameUserSettings* S = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	return State.bFramePacingConfigured ? State.bVSync : S && S->IsVSyncEnabled();
+}
+
+int32 URixeGraphicsSubsystem::GetActiveFrameRateLimit() const
+{
+	static const IConsoleVariable* const Limit = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+	return Limit ? FMath::RoundToInt(Limit->GetFloat()) : GetFrameRateLimit();
+}
+
+bool URixeGraphicsSubsystem::IsVSyncActive() const
+{
+	static const IConsoleVariable* const Sync = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"));
+	return Sync ? Sync->GetInt() != 0 : IsVSyncEnabled();
+}
+
+void URixeGraphicsSubsystem::SyncMenuLimit()
+{
+	if (!GEngine || Bench.IsValid()) { return; }
+	const bool bMenu = FrameLimitedMenu.IsValid() && State.MenuFrameRateLimit > 0;
+	if (bMenu || bMenuLimitApplied)
+	{
+		const int32 GameLimit = GetFrameRateLimit();
+		const int32 MenuLimit = GameLimit > 0 ? FMath::Min(GameLimit, State.MenuFrameRateLimit) : State.MenuFrameRateLimit;
+		GEngine->SetMaxFPS(static_cast<float>(bMenu ? MenuLimit : GameLimit));
+		bMenuLimitApplied = bMenu;
+	}
+}
+
+void URixeGraphicsSubsystem::SetMenuFrameRateLimit(int32 Limit)
+{
+	CancelBenchmark();
+	State.MenuFrameRateLimit = FRixeGraphicsRules::CleanFrameRateLimit(Limit);
+	SyncMenuLimit();
+	SaveState();
+}
+
+void URixeGraphicsSubsystem::SetFramePacing(int32 Limit, bool bVSync)
+{
+	CancelBenchmark();
+	State.bFramePacingConfigured = true;
+	State.FrameRateLimit = FRixeGraphicsRules::CleanFrameRateLimit(Limit);
+	State.bVSync = bVSync;
+	ApplyAndSave();
+	UE_LOG(LogRixeGraphics, Log, TEXT("Frame pacing: requested %d FPS, vsync %d; engine %d FPS, vsync %d"),
+		State.FrameRateLimit, State.bVSync, GetActiveFrameRateLimit(), IsVSyncActive());
+}
+
 void URixeGraphicsSubsystem::ResetToFirstInstall()
 {
 	CancelBenchmark();
 	State.ResetToDefault();
+	State.bFramePacingConfigured = true; // explicit reset also restores engine frame pacing defaults
 	State.bKeepFile = false;	// the player asked for everything to go
 	ApplyAndSave();
 }
@@ -1563,6 +1765,8 @@ namespace
 				for (const double F : Frames) { Sum += F; }
 				const double Avg = Sum / Frames.Num();
 				const double P99 = Sorted[FMath::Min(Sorted.Num() - 1, FMath::FloorToInt(Sorted.Num() * 0.99))];
+				const int32 Spikes = Algo::CountIf(Frames, [](double Ms) { return Ms > 50.; });
+				UE_LOG(LogRixeGraphics, Display, TEXT("Frames over 50 ms: %d"), Spikes);
 				UE_LOG(LogRixeGraphics, Display, TEXT("SWEEP %s: frames=%d avgFPS=%.1f avgFrame=%.2fms worst1%%Frame=%.2fms (1%%low=%.1fFPS) maxFrame=%.2fms"),
 					*FRixeGraphicsRules::DisplayName(static_cast<ERixeGraphicsPreset>(Index)), Frames.Num(), 1000.0 / Avg, Avg, P99, 1000.0 / P99, Sorted.Last());
 			}

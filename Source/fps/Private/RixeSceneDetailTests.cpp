@@ -5,6 +5,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeSceneDetail.h"
+#include "RixeArtDirection.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -88,6 +90,136 @@ bool FRixeSceneDetailPassiveTest::RunTest(const FString& Parameters)
 		GEngine->DestroyWorldContext(World);
 		World->DestroyWorld(false);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSceneFinishQualityTest, "RIXE.SceneDetail.QualityLayers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* Maps[] = { TEXT("Lvl_ArenaShooter"), TEXT("Lvl_RixeDepot"), TEXT("Lvl_RixeEstuaire"), TEXT("Lvl_RixeRange") };
+	for (const TCHAR* Map : Maps)
+	{
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("/Temp/RixeFinishTest/%s"), Map));
+		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, Map, Package);
+		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+		const TArray<AActor*> Layers = RixeSceneDetail::BuildQualityLayers(*World);
+		const bool bSupported = FString(Map) != TEXT("Lvl_RixeRange");
+		TestEqual(FString::Printf(TEXT("%s: two optional layers"), Map), Layers.Num(), bSupported ? 2 : 0);
+		if (Layers.Num() == 2)
+		{
+			for (int32 Quality = 0; Quality <= 4; ++Quality)
+			{
+				RixeSceneDetail::SetQualityLayersVisible(*World, Quality);
+				const bool bDetail = RixeSceneDetail::IsEnabled();
+				TestEqual(FString::Printf(TEXT("%s, quality %d: high"), Map, Quality), !Layers[0]->IsHidden(), bDetail && Quality >= 3);
+				TestEqual(FString::Printf(TEXT("%s, quality %d: ultra"), Map, Quality), !Layers[1]->IsHidden(), bDetail && Quality >= 4);
+			}
+			// Switch back without a reload. Both layers must stop drawing.
+			RixeSceneDetail::SetQualityLayersVisible(*World, 0);
+			TestTrue(TEXT("return to Ultra performance hides both finish layers"), Layers[0]->IsHidden() && Layers[1]->IsHidden());
+
+			for (AActor* Layer : Layers)
+			{
+				int32 Parts = 0;
+				for (UPrimitiveComponent* Part : TInlineComponentArray<UPrimitiveComponent*>(Layer))
+				{
+					TestTrue(TEXT("decorative parts never collide, overlap, alter nav or cast shadows"),
+						Part->GetCollisionEnabled() == ECollisionEnabled::NoCollision && !Part->GetGenerateOverlapEvents()
+						&& !Part->CanEverAffectNavigation() && !Part->CastShadow);
+					if (auto* Group = Cast<UInstancedStaticMeshComponent>(Part))
+					{
+						for (int32 I = 0; I < Group->GetInstanceCount(); ++I)
+						{
+							FTransform Place;
+							Group->GetInstanceTransform(I, Place, true);
+							const FBox Bounds = Group->GetStaticMesh()->GetBoundingBox().TransformBy(Place);
+							// Check the complete box against the surveyed mesh faces, including
+							// the maximum relief, so moving a fitting into a lane fails this test.
+							const FVector C = Bounds.GetCenter().GetAbs();
+							const FVector E = Bounds.GetExtent();
+							const bool bDeck = FString(Map) == TEXT("Lvl_ArenaShooter") &&
+								((C.Y - E.Y >= 1691. && C.Y + E.Y <= 1702. && C.X + E.X <= 1320. && Bounds.Min.Z >= 264. && Bounds.Max.Z <= 376.) ||
+								(FMath::Abs(C.X - 250.) + E.X <= 42. && C.Y - E.Y >= 98. && C.Y + E.Y <= 103. && Bounds.Min.Z >= 245. && Bounds.Max.Z <= 269.) ||
+								(Bounds.Min.Z >= 399.9 && Bounds.Max.Z <= 401.2 && C.Y + E.Y < 150. && C.X + E.X <= 1400.) ||
+								(C.Y - E.Y >= 149. && C.Y + E.Y <= 157. && C.X + E.X <= 1400. && Bounds.Min.Z >= 300. && Bounds.Max.Z <= 400.) ||
+								(C.X - E.X >= 1377. && C.X + E.X <= 1402. && Bounds.Min.Z >= 500. && Bounds.Max.Z <= 700.));
+							const bool bCrane = FString(Map) == TEXT("Lvl_RixeDepot") &&
+								((FMath::Abs(C.X - 1200.) + E.X <= 55. && C.Y - E.Y >= 1439. && C.Y + E.Y <= 1463. && Bounds.Min.Z >= 316. && Bounds.Max.Z <= 440.) ||
+								(C.X - E.X >= 146. && C.X + E.X <= 213. && FMath::Abs(C.Y - 665.) + E.Y <= 97. &&
+								Bounds.Min.Z >= 578. && Bounds.Max.Z <= 772.));
+							const bool bHarbour = FString(Map) == TEXT("Lvl_RixeEstuaire") &&
+								((Bounds.Min.Z >= -0.01 && Bounds.Max.Z < 1.) || Bounds.Min.Y > 2170. ||
+								(C.X - E.X >= 2347. && C.X + E.X <= 2362. && C.Y + E.Y <= 1320. && Bounds.Min.Z >= 45. && Bounds.Max.Z <= 637.) ||
+								(FMath::Abs(C.X - 1150.) + E.X <= 140. && Bounds.Min.Y >= -430. && Bounds.Max.Y <= -413.));
+							TestTrue(TEXT("only surveyed facade, floor and crane fittings below roof height"),
+								Bounds.Min.Z > 800. || bDeck || bCrane || bHarbour);
+							++Parts;
+						}
+					}
+				}
+				TestTrue(TEXT("layer contains batched details"), Parts >= 20);
+			}
+		}
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMapMaterialQualityTest, "RIXE.SceneDetail.MaterialQuality",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeMapMaterialQualityTest::RunTest(const FString& Parameters)
+{
+	UPackage* Package = CreatePackage(TEXT("/Temp/RixeMaterialQualityTest"));
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("RixeMaterialQualityTest"), Package);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	AActor* Owner = World->SpawnActor<AActor>();
+	auto* Mesh = NewObject<UStaticMeshComponent>(Owner);
+	Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	auto* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Materials/M_FrayPanels.M_FrayPanels"));
+	auto* DetailParent = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Slabs.MI_Hall_Slabs"));
+	if (TestNotNull(TEXT("original panel material"), Base) && TestNotNull(TEXT("original PBR material"), DetailParent))
+	{
+		auto* HighMaterial = UMaterialInstanceDynamic::Create(DetailParent, Owner);
+		auto* Art = NewObject<URixeArtDirection>(World);
+		Mesh->SetMaterial(0, Base);
+		Art->AddQualitySurface(*Mesh, 0, *Base, *HighMaterial, 3, 0.5f, 0.82f);
+		for (int32 Quality = 0; Quality <= 4; ++Quality)
+		{
+			Art->ApplyQuality(Quality, Quality);
+			TestTrue(TEXT("base vs textured surface follows shading (not a changed collision mesh)"),
+				Mesh->GetMaterial(0) == (Quality >= 3 ? static_cast<UMaterialInterface*>(HighMaterial) : Base));
+		}
+		TestTrue(TEXT("Ultra has a distinct normal detail parameter"),
+			FMath::IsNearlyEqual(HighMaterial->K2_GetScalarParameterValue(TEXT("NormalStrength")), 0.82f));
+		Art->ApplyQuality(0, 4);
+		TestTrue(TEXT("custom high post-processing cannot override a low shading choice"), Mesh->GetMaterial(0) == Base);
+		auto* Low = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rixe/Materials/M_RixeSurface.M_RixeSurface"));
+		if (TestNotNull(TEXT("original lightweight material"), Low))
+		{
+			Art->AddPerformanceSurface(*Mesh, 0, *Base, *Low);
+			Art->ApplyQuality(0, 0);
+			TestTrue(TEXT("Ultra performance uses the explicit cheap material"), Mesh->GetMaterial(0) == Low);
+			Art->ApplyQuality(1, 1);
+			TestTrue(TEXT("Performance restores the panel material"), Mesh->GetMaterial(0) == Base);
+			Art->ApplyQuality(4, 4);
+			TestTrue(TEXT("Ultra restores the textured material"), Mesh->GetMaterial(0) == HighMaterial);
+		}
+
+		auto* UltraMaterial = UMaterialInstanceDynamic::Create(DetailParent, Owner);
+		auto* UltraOnly = NewObject<UStaticMeshComponent>(Owner);
+		UltraOnly->SetStaticMesh(Mesh->GetStaticMesh());
+		Art->AddQualitySurface(*UltraOnly, 0, *Base, *UltraMaterial, 4, 0.74f, 0.83f);
+		Art->ApplyQuality(3, 3);
+		TestTrue(TEXT("Depot detailed normal enhancement does not change High"), UltraOnly->GetMaterial(0) == Base);
+		Art->ApplyQuality(4, 4);
+		TestTrue(TEXT("Depot Ultra uses the enhanced material"), UltraOnly->GetMaterial(0) == UltraMaterial);
+	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
 	return true;
 }
 

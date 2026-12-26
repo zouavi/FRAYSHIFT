@@ -219,6 +219,32 @@ bool FRixeReducedMotionSavedTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFramePacingSavedTest, "RIXE.GraphicsPresets.FramePacing", GfxTestFlags)
+bool FRixeFramePacingSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S;
+	TestFalse(TEXT("old or new profiles without an explicit choice keep engine pacing"), S.bFramePacingConfigured);
+	TestEqual(TEXT("uncapped"), FRixeGraphicsRules::CleanFrameRateLimit(0), 0);
+	TestEqual(TEXT("clamp low"), FRixeGraphicsRules::CleanFrameRateLimit(1), 30);
+	TestEqual(TEXT("clamp high"), FRixeGraphicsRules::CleanFrameRateLimit(999), 360);
+	FRixeGraphicsState L;
+	TestTrue(TEXT("unconfigured round trip"), L.FromJson(S.ToJson()) && !L.bFramePacingConfigured);
+	S.bFramePacingConfigured = true;
+	S.FrameRateLimit = 144;
+	S.bVSync = true;
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("Ultra preserves pacing"), S.bFramePacingConfigured && S.FrameRateLimit == 144 && S.bVSync);
+	S.SelectPreset(ERixeGraphicsPreset::UltraPerformance);
+	TestTrue(TEXT("Ultra Performance preserves pacing"), S.FrameRateLimit == 144 && S.bVSync);
+	TestTrue(TEXT("round trip"), L.FromJson(S.ToJson()) && L.bFramePacingConfigured && L.FrameRateLimit == 144 && L.bVSync);
+	FString Legacy = S.ToJson();
+	Legacy.ReplaceInline(TEXT("\"FrameRateLimit\""), TEXT("\"Other\""));
+	TestTrue(TEXT("old state never applies stale pacing"), L.FromJson(Legacy) && !L.bFramePacingConfigured && L.FrameRateLimit == 0 && !L.bVSync);
+	L.ResetToDefault();
+	TestFalse(TEXT("state reset clears choice"), L.bFramePacingConfigured);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeViewMotionTest, "RIXE.Movement.ViewMotion", GfxTestFlags)
 bool FRixeViewMotionTest::RunTest(const FString&)
 {
@@ -477,6 +503,35 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("index of an option"), FRixeGraphicsRules::GroupIndex(TEXT("GlobalIllumination")), 3);
 	TestEqual(TEXT("index of resolution"), FRixeGraphicsRules::GroupIndex(TEXT("ResolutionScale")), FRixeGraphicsRules::NumGroups);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeImageOptionsTest, "RIXE.GraphicsPresets.ImageOptions", GfxTestFlags)
+bool FRixeImageOptionsTest::RunTest(const FString& Parameters)
+{
+	FRixeGraphicsState State, Loaded;
+	State.ResetToDefault();
+	FRixeGraphicsValues Values = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Ultra);
+	Values.Shadows = 0;
+	for (int32 I = FRixeGraphicsRules::ReconstructionIndex; I < FRixeGraphicsRules::OptionCount; ++I)
+	{
+		const auto Before = Values;
+		FRixeGraphicsRules::ImageChoice(Values, I) = FRixeGraphicsRules::MaxImageChoice(I);
+		TestTrue(TEXT("image edit creates a distinct custom choice"), !(Before == Values));
+	}
+	FString Error;
+	State.MenuFrameRateLimit = 60;
+	TestTrue(TEXT("save"), State.SaveCustomConfig(TEXT("Test"), Values, Error));
+	TestTrue(TEXT("select"), State.SelectCustomConfig(TEXT("Test")));
+	TestTrue(TEXT("restore"), Loaded.FromJson(State.ToJson()) && Loaded.Values == Values && Loaded.MenuFrameRateLimit == 60);
+	Loaded.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("restore full shadows and clear overrides"), Loaded.Values.Shadows == 4 && Loaded.Values.Blur == 0);
+	TestTrue(TEXT("return to named values"), Loaded.SelectCustomConfig(TEXT("Test")) && Loaded.Values == Values);
+	FString Legacy = State.ToJson();
+	Legacy.ReplaceInline(TEXT("\"Reconstruction\""), TEXT("\"Unknown\""));
+	Legacy.ReplaceInline(TEXT("\"MenuFrameRateLimit\""), TEXT("\"Other\""));
+	TestTrue(TEXT("absent fields reset even after another profile"), Loaded.FromJson(Legacy) && Loaded.Values.Reconstruction == 0
+		&& Loaded.MenuFrameRateLimit == 0 && Loaded.Values.Shadows == 0 && Loaded.Values.Bloom == Values.Bloom);
 	return true;
 }
 

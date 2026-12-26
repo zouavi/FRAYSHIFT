@@ -37,7 +37,7 @@ struct FPS_API FRixeGraphicsValues
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 ViewDistance = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 AntiAliasing = 2;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Shadows = 2;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Shadows = 2; // UE 5.8 group 0 disables dynamic shadows.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 GlobalIllumination = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Reflections = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 PostProcess = 2;
@@ -48,6 +48,15 @@ struct FPS_API FRixeGraphicsValues
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Landscape = 2;
 	/** 3D resolution in percent of the screen resolution (the HUD stays at full resolution). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") float ResolutionScale = 100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Reconstruction = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Anisotropy = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Bloom = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Vignette = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Occlusion = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Grain = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Fringe = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Blur = 0;
+
 	/** Lumen with hardware ray tracing (GI and reflections), on GPUs that support it. Ultra only by default. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") bool bHardwareRayTracing = false;
 
@@ -172,11 +181,20 @@ struct FPS_API FRixeGraphicsRules
 	static constexpr int32 NormalInterfaceSize = 100;
 	/** The nearest offered size. */
 	static int32 CleanInterfaceSize(int32 Percent);
+	/** 0 means uncapped; otherwise a supported positive limit. */
+	static int32 CleanFrameRateLimit(int32 Fps);
 
 	static constexpr int32 MaxCustomNameLength = 32;
 
 	static constexpr int32 NumGroups = 11;	// index NumGroups = resolution scale, NumGroups + 1 = hardware ray tracing
 	static constexpr int32 RayTracingIndex = NumGroups + 1;
+	enum : int32
+	{
+		ReconstructionIndex = RayTracingIndex + 1,
+		AnisotropyIndex, BloomIndex, VignetteIndex, OcclusionIndex, GrainIndex, FringeIndex, BlurIndex, OptionCount
+	};
+	static int32& ImageChoice(FRixeGraphicsValues& Values, int32 Group);
+	static int32 MaxImageChoice(int32 Group);
 
 	/** A preset is recommended when its average reaches the target and its 1 % low reaches this share of it. */
 	static constexpr float RecommendLowRatio = 0.75f;
@@ -228,6 +246,11 @@ public:
 	bool bSprintToggle = false;
 	/** The weapon stays still on the screen while walking and moves less when drawn or reloaded (spec 75.3). */
 	bool bReducedMotion = false;
+	/** Old profiles keep the engine settings until the player explicitly chooses frame pacing. */
+	bool bFramePacingConfigured = false;
+	int32 FrameRateLimit = 0;
+	int32 MenuFrameRateLimit = 0;
+	bool bVSync = false;
 
 	/**
 	 * A damaged file is set aside and the last valid copy ("<Path>.bak") is used instead. Returns false without any
@@ -338,6 +361,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
 	void SetMotionReduced(bool bReduced);
 
+	/** Frame pacing is independent of visual presets and does not change rendering quality. */
+	int32 GetFrameRateLimit() const;
+	int32 GetMenuFrameRateLimit() const { return State.MenuFrameRateLimit; }
+	void SetMenuFrameRateLimit(int32 Limit);
+	bool IsVSyncEnabled() const;
+	int32 GetActiveFrameRateLimit() const;
+	bool IsVSyncActive() const;
+	void SetFramePacing(int32 Limit, bool bVSync);
+
 	/** Sends a size to the engine, without saving it. */
 	static void ShowInterfaceSize(int32 Percent);
 
@@ -404,6 +436,9 @@ private:
 	void HandleWidgetRemoved(UWidget* Widget);
 	void ShowGraphicsPanel();
 	void RefreshMenuLabel();
+	void SyncMenuLimit();
+	TWeakObjectPtr<UUserWidget> FrameLimitedMenu;
+	bool bMenuLimitApplied = false;
 	void EndDisplayChange(const TCHAR* Result);
 	void RestoreDisplay();
 	void RefreshPanel();

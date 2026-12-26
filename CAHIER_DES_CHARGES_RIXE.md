@@ -1346,6 +1346,15 @@ Règles obligatoires :
 - Ne pas limiter la qualité maximale du projet à la GTX 1070 du propriétaire : conserver des niveaux évolutifs, tout en fournissant une voie de rendu jouable et stable aux machines plus modestes.
 - Commencer par une carte de référence représentative, mesurer les coûts GPU/CPU et la lisibilité compétitive, puis appliquer les réglages validés aux autres cartes.
 
+### 30.9 Menu graphique PC détaillé (26 décembre 2026)
+
+- Conserver les six préréglages et Personnalisé, les configurations nommées, les onze groupes et le retour au choix initial. Afficher les paramètres réellement actifs et expliquer chaque remplacement. Une valeur absente dans une ancienne sauvegarde reprend le comportement historique. Un changement de profil annule les exceptions du précédent. Ultra conserve sa qualité, sans compensation automatique du débit.
+- Distinguer résolution de l’écran et résolution 3D, fenêtre, plein écran et sans bordure, écran et fréquence quand le moteur sait les sélectionner et les confirmer. Prévoir retour automatique si l’affichage n’est pas confirmé. Distinguer plafonds de FPS du jeu et du menu, synchronisation verticale, champ de vision, taille d’interface et réduction des mouvements.
+- Séparer méthode de reconstruction et qualité du lissage. À 100 % la résolution est native. Proposer TAA, TSR, puis DLSS, FSR et XeSS seulement si intégrés, autorisés et vérifiés sur le matériel. Même exigence pour Reflex (désactivé, activé, activé avec Boost), les solutions de latence équivalentes et la génération d’images. Cette dernière reste désactivée par défaut, avec avertissement sur la latence et distinction entre images calculées et générées.
+- Rendre explicite la coupure des ombres dynamiques, distincte des niveaux actifs. Vérifier la variable moteur à zéro puis sa restauration dans les deux sens, y compris au redémarrage en Personnalisé. Distinguer éclairage, reflets, ray tracing, occlusion ambiante, volumétriques, textures, anisotropie, effets, matériaux, maillages, particules, végétation, terrain et distance. Aucune option ne masque fumées tactiques, objets de jeu ou adversaires.
+- Prévoir flou du monde et de l’arme séparés si le rendu le permet, profondeur de champ, grain, halo lumineux, aberration chromatique et vignettage. Indiquer les dépendances et indisponibilités. Ne proposer aucun bouton sans effet. Préserver la navigation au clavier et la lisibilité à petite résolution.
+- Ces exigences décrivent la cible. Prouver séparément l’affichage et l’effet dans le jeu Windows, la persistance, le retour arrière, les transitions et les mesures de temps d’image sur chacune des cartes.
+
 ### Critères communs et ordre de réalisation
 - Commencer par les préréglages et leur validation sur plusieurs configurations, puis le benchmark reproductible.
 - Prototyper ensuite le mode faible latence et la précompilation/cache, en mesurant les gains réels.

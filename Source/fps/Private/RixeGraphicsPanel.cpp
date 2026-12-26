@@ -97,7 +97,7 @@ FText SRixeGraphicsPanel::GroupName(int32 Group)
 	{
 	case 0: return LOCTEXT("G0", "Distance d'affichage");
 	case 1: return LOCTEXT("G1", "Lissage des bords");
-	case 2: return LOCTEXT("G2", "Ombres");
+	case 2: return LOCTEXT("G2", "Ombres dynamiques");
 	case 3: return LOCTEXT("G3", "Éclairage");
 	case 4: return LOCTEXT("G4", "Reflets");
 	case 5: return LOCTEXT("G5", "Filtres d'image");
@@ -106,6 +106,14 @@ FText SRixeGraphicsPanel::GroupName(int32 Group)
 	case 8: return LOCTEXT("G8", "Végétation");
 	case 9: return LOCTEXT("G9", "Matériaux et armes");
 	case 10: return LOCTEXT("G10", "Terrain");
+	case FRixeGraphicsRules::ReconstructionIndex: return LOCTEXT("GReconstruction", "Reconstruction");
+	case FRixeGraphicsRules::AnisotropyIndex: return LOCTEXT("GAnisotropy", "Filtrage anisotrope");
+	case FRixeGraphicsRules::BloomIndex: return LOCTEXT("GBloom", "Halo lumineux");
+	case FRixeGraphicsRules::VignetteIndex: return LOCTEXT("GVignette", "Vignettage");
+	case FRixeGraphicsRules::OcclusionIndex: return LOCTEXT("GOcclusion", "Occlusion ambiante");
+	case FRixeGraphicsRules::GrainIndex: return LOCTEXT("GGrain", "Grain de film");
+	case FRixeGraphicsRules::FringeIndex: return LOCTEXT("GFringe", "Aberration chromatique");
+	case FRixeGraphicsRules::BlurIndex: return LOCTEXT("GBlur", "Flou de mouvement");
 	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("G12", "Ray tracing");
 	default: return LOCTEXT("G11", "Résolution 3D");
 	}
@@ -116,16 +124,24 @@ FText SRixeGraphicsPanel::GroupHelp(int32 Group)
 	switch (Group)
 	{
 	case 0: return LOCTEXT("H0", "Détail des objets éloignés. Jamais sous Moyen : les adversaires lointains restent affichés.");
-	case 1: return LOCTEXT("H1", "Finesse du lissage. Le niveau choisit aussi la méthode : TAA pour Bas et Moyen, TSR au-dessus.");
+	case 1: return LOCTEXT("H1", "Finesse du lissage. En mode Auto, le niveau choisit la méthode : TAA pour Bas et Moyen, TSR au-dessus.");
 	case 2: return LOCTEXT("H2", "Ombres des objets et des joueurs. Parmi les options les plus coûteuses.");
 	case 3: return LOCTEXT("H3", "Lumière qui rebondit sur les surfaces (Lumen). Très coûteux ; Bas le désactive.");
 	case 4: return LOCTEXT("H4", "Reflets sur le sol, les vitres et le métal.");
-	case 5: return LOCTEXT("H5", "Flou de mouvement, éblouissement, profondeur de champ.");
+	case 5: return LOCTEXT("H5", "Qualité des filtres. Le flou et le halo se règlent dans Plus d’options.");
 	case 6: return LOCTEXT("H6", "Netteté des surfaces. Utilise surtout la mémoire de la carte graphique.");
 	case 7: return LOCTEXT("H7", "Fumées, explosions, traçantes. Jamais sous Moyen : les effets de jeu restent visibles.");
 	case 8: return LOCTEXT("H8", "Densité et distance de l'herbe et des plantes.");
 	case 9: return LOCTEXT("H9", "Précision des matériaux.");
 	case 10: return LOCTEXT("H10", "Détail du sol extérieur.");
+	case FRixeGraphicsRules::ReconstructionIndex: return LOCTEXT("HReconstruction", "Auto suit le niveau de lissage. À 100 % la scène est rendue à la résolution native.");
+	case FRixeGraphicsRules::AnisotropyIndex: return LOCTEXT("HAnisotropy", "Netteté des textures vues en biais. Auto suit la qualité des textures.");
+	case FRixeGraphicsRules::BloomIndex: return LOCTEXT("HBloom", "Intensité autour des sources lumineuses.");
+	case FRixeGraphicsRules::VignetteIndex: return LOCTEXT("HVignette", "Assombrissement des bords de l’image.");
+	case FRixeGraphicsRules::OcclusionIndex: return LOCTEXT("HOcclusion", "Ombres de contact en espace écran. Sans effet sur l’éclairage indirect Lumen.");
+	case FRixeGraphicsRules::GrainIndex: return LOCTEXT("HGrain", "Texture de film sur toute l’image. Absent par défaut.");
+	case FRixeGraphicsRules::FringeIndex: return LOCTEXT("HFringe", "Décalage des couleurs aux bords de l’image. Requiert les filtres Élevé ou plus.");
+	case FRixeGraphicsRules::BlurIndex: return LOCTEXT("HBlur", "Flou global pendant les déplacements. Affecte aussi l’arme. Désactivé par défaut.");
 	case FRixeGraphicsRules::RayTracingIndex: return LOCTEXT("H12", "Éclairage et reflets calculés par ray tracing matériel : le plus beau et le plus exigeant. Cartes DXR seulement.");
 	default: return LOCTEXT("H11", "Résolution de la scène 3D (l'interface reste nette). Moins = plus fluide, plus flou.");
 	}
@@ -169,6 +185,12 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 	OpenedChoice = Choice;
 	OpenedInterfaceSize = InterfaceSize();
 	bOpenedMotionReduced = IsMotionReduced();
+	if (const URixeGraphicsSubsystem* G = Graphics.Get())
+	{
+		OpenedFrameRateLimit = G->GetFrameRateLimit();
+		bOpenedVSync = G->IsVSyncEnabled();
+		OpenedMenuLimit = G->GetMenuFrameRateLimit();
+	}
 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	ChildSlot
@@ -356,6 +378,13 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 		{
 			AddOptionRow(Box, Group);
 		}
+		for (int32 Group = FRixeGraphicsRules::ReconstructionIndex; Group < FRixeGraphicsRules::OptionCount; ++Group)
+		{
+			AddOptionRow(Box, Group);
+		}
+		Box->AddSlot().AutoHeight().Padding(0, 6)[Line(LOCTEXT("Native", "100 % = résolution native. Auto suit les groupes de qualité. Le flou de l’arme ne peut pas être séparé du monde."), FLinearColor::White)];
+		Box->AddSlot().AutoHeight()[Line(LOCTEXT("FixedControls", "Écran et fréquence gérés par Windows. Profondeur de champ sans mise au point dédiée. Volumétriques et particules liés aux groupes pour préserver la visibilité tactique."), FLinearColor::White)];
+		Box->AddSlot().AutoHeight()[Line(LOCTEXT("Providers", "DLSS, FSR, XeSS et génération d’images indisponibles (modules absents). Reflex et Boost nécessitent le module NVIDIA Reflex, inactif (droits à confirmer)."), FLinearColor::White)];
 	}
 
 	Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
@@ -389,6 +418,7 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 
 	// 3. Window mode and size.
 	BuildDisplay(Box);
+	BuildFramePacing(Box);
 	BuildInterfaceSize(Box);
 	BuildMotion(Box);
 
@@ -518,6 +548,62 @@ void SRixeGraphicsPanel::BuildInterfaceSize(const TSharedRef<SVerticalBox>& Box)
 	[
 		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Grey)
 		.Text(LOCTEXT("InterfaceLobby", "Le salon remplit toujours l’écran : ce réglage ne le change pas."))
+	];
+}
+
+void SRixeGraphicsPanel::BuildFramePacing(const TSharedRef<SVerticalBox>& Box)
+{
+	using namespace RixeGfxUI;
+	Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Heading(LOCTEXT("FramePacingTitle", "Limite d'images par seconde"))];
+	TSharedRef<SHorizontalBox> Limits = SNew(SHorizontalBox);
+	for (int32 Limit : { 0, 30, 60, 90, 120, 144, 165, 240, 360 })
+	{
+		Limits->AddSlot().FillWidth(1.f).Padding(2.f, 0.f)
+		[
+			Button(Limit == 0 ? LOCTEXT("FramePacingUnlimited", "Illimitée") : FText::AsNumber(Limit),
+				[this, Limit]() { if (URixeGraphicsSubsystem* G = Graphics.Get()) { G->SetFramePacing(Limit, G->IsVSyncEnabled()); } },
+				[this, Limit]() { return Graphics.IsValid() && Graphics->GetFrameRateLimit() == Limit; },
+				[this]() { return Graphics.IsValid(); })
+		];
+	}
+	Box->AddSlot().AutoHeight()[Limits];
+	Box->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 4.f)[Heading(LOCTEXT("MenuFPS", "Menu principal et pause • limite supplémentaire"))];
+	TSharedRef<SHorizontalBox> MenuLimits = SNew(SHorizontalBox);
+	for (int32 Limit : {0, 30, 60, 90, 120, 144})
+	{
+		MenuLimits->AddSlot().FillWidth(1.f).Padding(2.f, 0.f)
+		[
+			Button(Limit ? FText::AsNumber(Limit) : LOCTEXT("MatchGame", "Comme en jeu"),
+				[this, Limit]() { if (auto* G = Graphics.Get()) { G->SetMenuFrameRateLimit(Limit); } },
+				[this, Limit]() { return Graphics.IsValid() && Graphics->GetMenuFrameRateLimit() == Limit; })
+		];
+	}
+	Box->AddSlot().AutoHeight()[MenuLimits];
+	Box->AddSlot().AutoHeight().Padding(0.f, 10.f, 0.f, 4.f)[Heading(LOCTEXT("VSyncTitle", "Synchronisation verticale (VSync)"))];
+	TSharedRef<SHorizontalBox> Sync = SNew(SHorizontalBox);
+	for (bool bEnabled : { false, true })
+	{
+		Sync->AddSlot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)
+		[
+			Button(bEnabled ? LOCTEXT("VSyncOn", "Activée") : LOCTEXT("VSyncOff", "Désactivée"),
+				[this, bEnabled]() { if (URixeGraphicsSubsystem* G = Graphics.Get()) { G->SetFramePacing(G->GetFrameRateLimit(), bEnabled); } },
+				[this, bEnabled]() { return Graphics.IsValid() && Graphics->IsVSyncEnabled() == bEnabled; },
+				[this]() { return Graphics.IsValid(); })
+		];
+	}
+	Box->AddSlot().AutoHeight()[Sync];
+	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+	[
+		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Grey)
+		.Text_Lambda([this]()
+		{
+			const URixeGraphicsSubsystem* G = Graphics.Get();
+			if (!G) { return FText::GetEmpty(); }
+			const int32 Limit = G->GetActiveFrameRateLimit();
+			return FText::Format(LOCTEXT("FramePacingActive", "Limite moteur : {0} • VSync : {1}. Le préréglage visuel reste inchangé. La VSync peut augmenter la latence."),
+				Limit <= 0 ? LOCTEXT("FramePacingNoLimit", "illimitée") : FText::AsNumber(Limit),
+				G->IsVSyncActive() ? LOCTEXT("VSyncActive", "active") : LOCTEXT("VSyncInactive", "inactive"));
+		})
 	];
 }
 
@@ -690,6 +776,28 @@ void SRixeGraphicsPanel::AddOptionRow(const TSharedRef<SVerticalBox>& Box, int32
 				[this, Percent]() { return FMath::IsNearlyEqual(Shown.ResolutionScale, static_cast<float>(Percent), 0.5f); }));
 		}
 	}
+	else if (Group >= FRixeGraphicsRules::ReconstructionIndex && Group < FRixeGraphicsRules::OptionCount)
+	{
+		TArray<FText> Labels;
+		switch (Group)
+		{
+		case FRixeGraphicsRules::ReconstructionIndex: Labels = {LOCTEXT("Reconstruction0", "Auto"), LOCTEXT("Reconstruction1", "TAA"), LOCTEXT("Reconstruction2", "TSR")}; break;
+		case FRixeGraphicsRules::AnisotropyIndex: Labels = {LOCTEXT("Anisotropy0", "Auto"), LOCTEXT("Anisotropy1", "2×"), LOCTEXT("Anisotropy2", "4×"), LOCTEXT("Anisotropy3", "8×"), LOCTEXT("Anisotropy4", "16×")}; break;
+		case FRixeGraphicsRules::BloomIndex: Labels = {LOCTEXT("Bloom0", "Auto"), LOCTEXT("Bloom1", "Sans"), LOCTEXT("Bloom2", "Léger"), LOCTEXT("Bloom3", "Normal")}; break;
+		case FRixeGraphicsRules::VignetteIndex: Labels = {LOCTEXT("Vignette0", "Auto"), LOCTEXT("Vignette1", "Sans"), LOCTEXT("Vignette2", "Léger"), LOCTEXT("Vignette3", "Normal")}; break;
+		case FRixeGraphicsRules::OcclusionIndex: Labels = {LOCTEXT("Occlusion0", "Auto"), LOCTEXT("Occlusion1", "Sans")}; break;
+		case FRixeGraphicsRules::GrainIndex: Labels = {LOCTEXT("Grain0", "Sans"), LOCTEXT("Grain1", "Léger"), LOCTEXT("Grain2", "Modéré")}; break;
+		case FRixeGraphicsRules::FringeIndex: Labels = {LOCTEXT("Fringe0", "Sans"), LOCTEXT("Fringe1", "Légère"), LOCTEXT("Fringe2", "Modérée")}; break;
+		case FRixeGraphicsRules::BlurIndex: Labels = {LOCTEXT("Blur0", "Sans"), LOCTEXT("Blur1", "Léger"), LOCTEXT("Blur2", "Modéré")}; break;
+		}
+		check(Labels.Num() == FRixeGraphicsRules::MaxImageChoice(Group) + 1);
+		for (int32 I = 0; I < Labels.Num(); ++I)
+		{
+			Add(Button(Labels[I], [this, Group, I]() { SetValue(Group, I); },
+				[this, Group, I]() { return FRixeGraphicsRules::ImageChoice(Shown, Group) == I; },
+				[this, Group, I]() { return Group != FRixeGraphicsRules::FringeIndex || !I || Shown.PostProcess >= 2; }));
+		}
+	}
 	else if (Group == FRixeGraphicsRules::RayTracingIndex)
 	{
 		const bool bSupported = !Graphics.IsValid() || Graphics->GetActive().Caps.bHardwareRayTracing;
@@ -702,11 +810,13 @@ void SRixeGraphicsPanel::AddOptionRow(const TSharedRef<SVerticalBox>& Box, int32
 	{
 		// The tactical floors are the lowest choice offered (Resolve would raise them anyway).
 		const int32 Floor = Group == 0 ? FRixeGraphicsRules::MinViewDistance : Group == 7 ? FRixeGraphicsRules::MinEffects : 0;
+		const FText ShadowLevels[] = { LOCTEXT("ShadowOff", "Désactivées"), LOCTEXT("ShadowLow", "Basses"),
+			LOCTEXT("ShadowMedium", "Moyennes"), LOCTEXT("ShadowHigh", "Élevées"), LOCTEXT("ShadowCine", "Cinématiques") };
 		const int32 Max = MaxLevel();
 		for (int32 Level = 0; Level <= 4; ++Level)
 		{
 			const bool bOffered = Level >= Floor && Level <= FMath::Max(Floor, Max);
-			Add(Button(LevelName(Level), [this, Group, Level]() { SetValue(Group, Level); },
+			Add(Button(Group == 2 ? ShadowLevels[Level] : LevelName(Level), [this, Group, Level]() { SetValue(Group, Level); },
 				[this, Group, Level]() { return FRixeGraphicsRules::GroupLevel(Shown, Group) == Level; }, [bOffered]() { return bOffered; }));
 		}
 	}
@@ -948,7 +1058,11 @@ void SRixeGraphicsPanel::ChoosePreset(ERixeGraphicsPreset InPreset)
 void SRixeGraphicsPanel::SetValue(int32 Group, int32 Value)
 {
 	FRixeGraphicsValues New = Choice;
-	if (Group == FRixeGraphicsRules::RayTracingIndex)
+	if (Group >= FRixeGraphicsRules::ReconstructionIndex && Group < FRixeGraphicsRules::OptionCount)
+	{
+		FRixeGraphicsRules::ImageChoice(New, Group) = FMath::Clamp(Value, 0, FRixeGraphicsRules::MaxImageChoice(Group));
+	}
+	else if (Group == FRixeGraphicsRules::RayTracingIndex)
 	{
 		New.bHardwareRayTracing = Value > 0;
 	}
@@ -982,7 +1096,8 @@ void SRixeGraphicsPanel::SetValue(int32 Group, int32 Value)
 bool SRixeGraphicsPanel::CanUndo() const
 {
 	return Preset != OpenedPreset || CustomName != OpenedName || Choice != OpenedChoice || InterfaceSize() != OpenedInterfaceSize
-		|| IsMotionReduced() != bOpenedMotionReduced;
+		|| IsMotionReduced() != bOpenedMotionReduced
+		|| (Graphics.IsValid() && (Graphics->GetMenuFrameRateLimit() != OpenedMenuLimit || Graphics->GetFrameRateLimit() != OpenedFrameRateLimit || Graphics->IsVSyncEnabled() != bOpenedVSync));
 }
 
 void SRixeGraphicsPanel::Undo()
@@ -991,6 +1106,11 @@ void SRixeGraphicsPanel::Undo()
 	SetMotionReduced(bOpenedMotionReduced);
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
+		if (G->GetMenuFrameRateLimit() != OpenedMenuLimit) { G->SetMenuFrameRateLimit(OpenedMenuLimit); }
+		if (G->GetFrameRateLimit() != OpenedFrameRateLimit || G->IsVSyncEnabled() != bOpenedVSync)
+		{
+			G->SetFramePacing(OpenedFrameRateLimit, bOpenedVSync);
+		}
 		if (OpenedPreset != ERixeGraphicsPreset::Custom)
 		{
 			G->ApplyPreset(OpenedPreset);
@@ -1297,6 +1417,8 @@ bool URixeGraphicsSubsystem::AddToMenu(UUserWidget* Menu)
 #include "UnrealClient.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace
 {
@@ -1304,7 +1426,7 @@ namespace
 	// the graphics screen directly.
 	FAutoConsoleCommandWithWorldAndArgs GfxMenuTestCmd(
 		TEXT("rixe.gfx.MenuTest"),
-		TEXT("rixe.gfx.MenuTest [panel [all] [saved]] : test only, shows the menu on its graphics page (or the graphics screen)"),
+		TEXT("rixe.gfx.MenuTest [panel [all] [saved] | click [check]] : test only, shows the menu on its graphics page (or the graphics screen)"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
@@ -1343,6 +1465,46 @@ namespace
 			if (UWidgetSwitcher* Pages = Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages"))))
 			{
 				Pages->SetActiveWidget(Menu->WidgetTree->FindWidget(TEXT("PageGfx")));
+			}
+			if (Args.Contains(TEXT("click")))
+			{
+				if (UButton* Button = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnGraphics"))))
+				{
+					Button->OnClicked.Broadcast();
+					const bool bCheck = Args.Contains(TEXT("check"));
+					FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(G, [G, bCheck, Menu = TWeakObjectPtr<UUserWidget>(Menu)](float)
+					{
+						const auto Screen = G->GetPanel();
+						if (!Screen) { UE_LOG(LogTemp, Error, TEXT("RIXE graphics button failed")); return false; }
+						Screen->ShowAllOptions(true);
+						if (bCheck && FParse::Param(FCommandLine::Get(), TEXT("RixeGraphicsSmoke"))
+							&& G->GetCustomConfigs().IsEmpty())
+						{
+							// Development smoke test. Use an isolated profile, as for the preset sweep.
+							Screen->ChoosePreset(ERixeGraphicsPreset::Ultra);
+							Screen->SetValue(2, 0);
+							Screen->SetValue(FRixeGraphicsRules::ReconstructionIndex, 1);
+							Screen->SetValue(FRixeGraphicsRules::AnisotropyIndex, 1);
+							Screen->SetValue(FRixeGraphicsRules::BloomIndex, 1);
+							Screen->SetValue(FRixeGraphicsRules::OcclusionIndex, 1);
+							Screen->SetValue(FRixeGraphicsRules::BlurIndex, 1);
+							Screen->SaveCurrent(TEXT("GraphicsSmoke"));
+							Screen->ChoosePreset(ERixeGraphicsPreset::Ultra);
+							Screen->LoadConfig(TEXT("GraphicsSmoke"));
+							G->SetMenuFrameRateLimit(30);
+							UE_LOG(LogTemp, Display, TEXT("RIXE menu active limit=%d"), G->GetActiveFrameRateLimit());
+							FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(G,
+								[G, WeakMenu = Menu](float)
+								{
+									G->CloseGraphicsPanel();
+									if (WeakMenu.IsValid()) { WeakMenu->RemoveFromParent(); }
+									UE_LOG(LogTemp, Display, TEXT("RIXE menu return limit=%d"), G->GetActiveFrameRateLimit());
+									return false;
+								}), 6.f);
+						}
+						return false;
+					}), 1.f);
+				}
 			}
 			const UWidget* Old = Menu->WidgetTree->FindWidget(TEXT("RowQuality"));
 			const UTextBlock* Btn = nullptr;
