@@ -1,6 +1,8 @@
 // RIXE local player, see RixeLocalPlayer.h.
 #include "RixeLocalPlayer.h"
 
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -16,7 +18,7 @@ namespace
 
 	// 0 keeps the engine's behaviour: Tools/packaged_join_restart_test.py compares both on the same package.
 	TAutoConsoleVariable<int32> CVarDropUnplayedController(TEXT("rixe.net.DropUnplayedController"), 1,
-		TEXT("Client: when a match restart gives the player a new controller, remove the old one if it never began play."));
+		TEXT("Client: when a match restart gives the player a new controller, remove the old one if it never began play, and the HUD it built."));
 
 	/**
 	 * A player whose login is accepted just before a match restart leaves the first world before its game state arrived,
@@ -50,6 +52,38 @@ namespace
 			}
 		}
 	}
+
+	/**
+	 * The same race, with the game state arriving before the new controller: the old one began play while it still had
+	 * its player, so its Blueprint built a HUD that stays on screen. The new controller has not begun play yet, so every
+	 * HUD already shown in this world is an old one.
+	 */
+	void DropReplacedHud(const APlayerController& NewController)
+	{
+		UWorld* World = NewController.GetWorld();
+		if (!World || World->GetNetMode() != NM_Client || NewController.GetLocalRole() == ROLE_Authority
+			|| NewController.HasActorBegunPlay())
+		{
+			return;
+		}
+		// The two widgets that BP_ShooterPlayerController adds to the viewport when it begins play.
+		static const FName HudClasses[] = { TEXT("WBP_RixeHUD_C"), TEXT("UI_ShooterBulletCounter_C") };
+		TArray<UUserWidget*> Widgets;
+		UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UUserWidget::StaticClass(), true);
+		const bool bDrop = CVarDropUnplayedController.GetValueOnGameThread() != 0;
+		for (UUserWidget* Widget : Widgets)
+		{
+			if (MakeArrayView(HudClasses).Contains(Widget->GetClass()->GetFName()))
+			{
+				UE_LOG(LogRixeLocalPlayer, Log, TEXT("Widget %s was built for a controller replaced by %s: %s."),
+					*Widget->GetName(), *NewController.GetName(), bDrop ? TEXT("removed") : TEXT("kept"));
+				if (bDrop)
+				{
+					Widget->RemoveFromParent();
+				}
+			}
+		}
+	}
 }
 
 bool URixeLocalPlayer::IsIdentityFromThisPc() const
@@ -80,6 +114,7 @@ void URixeLocalPlayer::ReceivedPlayerController(APlayerController* NewController
 	if (NewController)
 	{
 		DropUnplayedControllers(*NewController);
+		DropReplacedHud(*NewController);
 	}
 	if (NewController && !RixeVoice::IsEnabled())
 	{
