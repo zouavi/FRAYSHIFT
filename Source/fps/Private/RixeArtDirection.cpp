@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -590,7 +591,20 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 	{
 		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
 		{
-			It->GetLightComponent()->SetTemperature(5850.f);
+			if (auto* Sun = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+			{
+				Sun->SetTemperature(5850.f);
+				Sun->SetLightSourceAngle(1.25f);
+				Sun->SetShadowAmount(0.96f);
+			}
+		}
+		for (TActorIterator<ASkyAtmosphere> It(&World); It; ++It)
+		{
+			It->GetComponent()->SetSkyLuminanceFactor({0.84f, 0.98f, 1.12f});
+		}
+		for (TActorIterator<ASkyLight> It(&World); It; ++It)
+		{
+			It->GetLightComponent()->SetIntensity(1.28f);
 		}
 	}
 

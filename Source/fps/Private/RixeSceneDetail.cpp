@@ -64,7 +64,7 @@ namespace
 		}
 	}));
 
-	enum class EFinish : uint8 { Dark, Steel, Light, Orange, Brick, Navy, WarmGlow, CoolGlow, Sign, Count };
+	enum class EFinish : uint8 { Dark, Steel, Light, Orange, Brick, Navy, WarmGlow, CoolGlow, Sign, Glazing, Count };
 
 	// One instance group per shape and finish keeps the whole kit to a few draw calls.
 	class FKit
@@ -118,6 +118,11 @@ namespace
 			Finishes[int32(Finish)] = PanelFinish(Alloy, Inlay);
 		}
 
+		void Glazing()
+		{
+			Finishes[int32(EFinish::Glazing)] = Surface({0.024f, 0.095f, 0.135f}, 0.22f, 0.52f, 0.23f);
+		}
+
 		/** Original PBR metal for small decorative parts, with each map's palette. */
 		void PbrMetal(EFinish Finish, const FLinearColor& Tint, bool bUltra)
 		{
@@ -150,7 +155,7 @@ namespace
 		}
 
 		/** Small lamp without shadows, for a covered place that daylight does not reach. */
-		void Lamp(const FVector& Place, float Candelas, float Reach, const FLinearColor& Colour)
+		void Lamp(const FVector& Place, float Candelas, float Reach, const FLinearColor& Colour, float Specular = 1.f)
 		{
 			auto* Light = NewObject<UPointLightComponent>(Owner);
 			Light->SetMobility(EComponentMobility::Movable);
@@ -158,6 +163,7 @@ namespace
 			Light->SetIntensity(Candelas);
 			Light->SetAttenuationRadius(Reach);
 			Light->SetLightColor(Colour);
+			Light->SetSpecularScale(Specular);
 			Light->SetCastShadows(false);
 			Light->SetWorldLocation(Place);
 			Light->RegisterComponent();
@@ -360,6 +366,92 @@ namespace
 		for (double S = -Length * 0.5 + 60.; S < Length * 0.5; S += 240.)
 		{
 			Kit.Box(EFinish::Dark, Middle + Along * S + Out * 10. + FVector(0, 0, 8), FVector(21, 9, 44), Out.Rotation());
+		}
+	}
+
+	// Keep the service fittings flush with the solid spans. The two door openings
+	// and the curved ends are separate meshes and receive no extra cladding.
+	void DressArenaSpan(FKit& Kit, const FBoxSphereBounds& Bounds)
+	{
+		const FVector C = Bounds.Origin;
+		const FVector E = Bounds.BoxExtent;
+		if (E.Equals(FVector(100, 375, 50), 1.) && FMath::Abs(C.Z - 350.) < 1.)
+		{
+			for (double Side : {-1., 1.})
+			{
+				Kit.Box(EFinish::Dark, C + FVector(Side * 99., 0, 0), {5, 746, 37});
+				for (double Y : {-300., -150., 0., 150., 300.})
+				{
+					Kit.Box(EFinish::Steel, C + FVector(Side * 102., Y, 0), {3, 138, 30});
+					Kit.Box(EFinish::Orange, C + FVector(Side * 104., Y - 56., 0), {1.5, 7, 27});
+				}
+			}
+			Kit.Box(EFinish::Dark, C + FVector(0, 0, -50), {44, 746, 3});
+			Kit.Box(EFinish::WarmGlow, C + FVector(0, 0, -52), {18, 240, 2});
+		}
+		if (FMath::Abs(C.Y) < 1. && FMath::Abs(C.Z - 150.) < 1. &&
+			FMath::Abs(E.Y - 150.) < 1. && FMath::Abs(E.Z - 150.) < 1. && E.X >= 198.)
+		{
+			const int32 Bays = FMath::RoundToInt(E.X / 100.);
+			const double Pitch = 2. * E.X / Bays;
+			for (double Side : {-1., 1.})
+			{
+				for (int32 I = 0; I < Bays; ++I)
+				{
+					const FVector P = C + FVector((I + 0.5) * Pitch - E.X, Side * E.Y, 0);
+					Kit.Box(EFinish::Dark, P, {Pitch - 10., 3, 231});
+					Kit.Box(EFinish::Steel, P + FVector(0, Side * 2., 0), {Pitch - 17., 2, 222});
+					Kit.Box(EFinish::Light, P + FVector(0, Side * 3., 90), {Pitch - 28., 2, 20});
+					for (double Z : {-88., -76., -64.})
+					{
+						Kit.Box(EFinish::Dark, P + FVector(0, Side * 3., Z), {Pitch * .48, 2, 5});
+					}
+				}
+			}
+		}
+	}
+
+	// Beyond the parapets: a glazed control room overlooking the north tank
+	// and a braced loading canopy tied to the south roller door.
+	void AddArenaGalleries(FKit& Kit)
+	{
+		for (double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Dark, {0, Side * 1980., 185}, {3180, 320, 420});
+			Kit.Box(EFinish::Light, {0, Side * 1748., 410}, {2820, 110, 22});
+			Kit.Box(EFinish::Steel, {0, Side * 1810., 452}, {2800, 155, 64});
+			Kit.Box(EFinish::Dark, {0, Side * 1740., 486}, {2810, 58, 12});
+			for (int32 I = -3; I <= 3; ++I)
+			{
+				Kit.Box(EFinish::Dark, {I * 450., Side * 1714., 445}, {29, 48, 76});
+			}
+		}
+		Kit.Glazing();
+		Kit.Box(EFinish::Glazing, {450, 1742, 609}, {1800, 12, 202}, FRotator(0, 0, -6));
+		Kit.Box(EFinish::Dark, {450, 1930, 606}, {1840, 330, 238});
+		Kit.Box(EFinish::Light, {450, 1870, 734}, {1930, 502, 32});
+		Kit.Box(EFinish::Orange, {450, 1617, 735}, {1932, 9, 14});
+		for (int32 I = 0; I < 8; ++I)
+		{
+			const double X = -337.5 + I * 225.;
+			Kit.Box(EFinish::Steel, {X - 112.5, 1720, 605}, {13, 118, 230});
+			Kit.Box(EFinish::Dark, {X, 1727, 656}, {218, 28, 8});
+			Kit.Box(EFinish::Light, {X, 1702, 512}, {215, 90, 14});
+		}
+		Kit.Box(EFinish::Steel, {1350, 1720, 605}, {13, 118, 230});
+		Kit.Box(EFinish::Dark, {-675, -1860, 720}, {1410, 80, 36});
+		Kit.Box(EFinish::Dark, {-675, -1910, 768}, {1510, 530, 36});
+		Kit.Box(EFinish::Orange, {-675, -1646, 752}, {1510, 18, 26});
+		for (double X : {-1350., -900., -450., 0.})
+		{
+			Kit.Box(EFinish::Steel, {X, -1860, 621}, {52, 84, 280});
+			Kit.Box(EFinish::Light, {X, -1860, 736}, {56, 440, 28});
+			Kit.Link(EFinish::Orange, {X, -1820, 535}, {X, -1655, 730}, 13);
+			if (X < 0.)
+			{
+				Kit.Link(EFinish::Steel, {X, -1860, 494}, {X + 225., -1860, 728}, 11);
+				Kit.Link(EFinish::Steel, {X + 225., -1860, 728}, {X + 450., -1860, 494}, 11);
+			}
 		}
 	}
 
@@ -1176,6 +1268,8 @@ namespace
 		{
 			for (double X : {-1125., -675., 675., 1125.})
 			{
+				// Leave the roller shutter, tank hatch and sector number 02 exposed.
+				if ((Side < 0. && X < 0.) || (Side > 0. && FMath::Abs(X) < 700.)) { continue; }
 				if (!bUltra)
 				{
 					Kit.Box(EFinish::Dark, {X, Side * 1699., 320}, {380, 4, 112});
@@ -1390,6 +1484,7 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 	}
 	if (bArena)
 	{
+		Kit.PbrMetal(EFinish::Steel, {0.39f, 0.46f, 0.50f}, false);
 		for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
 		{
 			UStaticMeshComponent* Block = It->GetStaticMeshComponent();
@@ -1398,9 +1493,18 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 			if (Paint && Paint->GetFName() != TEXT("MI_FirstPersonColorway") && Block->Bounds.SphereRadius < 10000.)
 			{
 				AddTrims(Kit, *Block);
+				DressArenaSpan(Kit, Block->Bounds);
 			}
 		}
 		AddArenaWalls(Kit);
+		AddArenaGalleries(Kit);
+		// Neutral bounce under the two arms and in the west arch. Keep the
+		// radius short so the deck and adjacent lanes retain their sun contrast.
+		for (double Y : {-342., 342.})
+		{
+			Kit.Lamp({0, Y, 267}, 6.f, 465.f, {1.f, 0.93f, 0.84f}, 0.08f);
+		}
+		Kit.Lamp({-950, 0, 184}, 3.f, 310.f, {1.f, 0.93f, 0.84f}, 0.08f);
 		AddArenaLandmarks(Kit);
 		FinishArenaProps(Kit, World);
 	}
