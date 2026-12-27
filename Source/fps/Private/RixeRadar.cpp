@@ -561,7 +561,8 @@ void URixeRadarWidget::SendMap(double Now)
 	constexpr int32 Side = FRixeMapGrid::Side;
 	if (!Map)
 	{
-		Map = UTexture2D::CreateTransient(Side, Side, PF_B8G8R8A8, TEXT("RixeRadarMap"));
+		// A new HUD can start while the renderer still owns the previous round’s texture.
+		Map = UTexture2D::CreateTransient(Side, Side, PF_B8G8R8A8);
 		if (!Map)
 		{
 			return;
