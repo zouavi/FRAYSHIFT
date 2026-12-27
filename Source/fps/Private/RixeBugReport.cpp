@@ -441,7 +441,8 @@ namespace RixeBugReport
 		for (const FString& Other : Existing)
 		{
 			FString Text;
-			if (FFileHelper::LoadFileToString(Text, *PathOf(SavedRoot, Other)) && Text.Contains(Body, ESearchCase::CaseSensitive))
+			bool bTooLarge = false;
+			if (RixeSaveFile::ReadText(PathOf(SavedRoot, Other), MaxFileBytes, Text, bTooLarge) && Text.Contains(Body, ESearchCase::CaseSensitive))
 			{
 				Id = Other;
 				return ESave::Duplicate;
@@ -452,9 +453,10 @@ namespace RixeBugReport
 		if (bComplete)
 		{
 			// A report that cannot be read is not replaced.
-			if (!FFileHelper::LoadFileToString(Text, *PathOf(SavedRoot, Id)))
+			bool bTooLarge = false;
+			if (!RixeSaveFile::ReadText(PathOf(SavedRoot, Id), MaxFileBytes, Text, bTooLarge))
 			{
-				return ESave::Failed;
+				return bTooLarge ? ESave::TooLarge : ESave::Failed;
 			}
 			Text += TEXT("\n=== Complément ===\n") + Body;
 			if (Draft.bContext)
@@ -464,6 +466,10 @@ namespace RixeBugReport
 			if (Draft.bTechnical)
 			{
 				Text += TEXT("\n--- Rapport technique (autorisé) ---\n") + Technical;
+			}
+			if (FTCHARToUTF8(*Text).Length() > MaxFileBytes)
+			{
+				return ESave::TooLarge;
 			}
 		}
 		else

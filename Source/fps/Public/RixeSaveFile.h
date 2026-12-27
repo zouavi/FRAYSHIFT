@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 
+class USaveGame;
+
 namespace RixeSaveFile
 {
 	/**
@@ -23,6 +25,12 @@ namespace RixeSaveFile
 	 * only its first 64 bytes, enough to read the version in its header: the whole of it is never put in memory.
 	 */
 	FPS_API bool ReadText(const FString& Path, int32 MaxBytes, FString& Text, bool& bTooLarge);
+
+	/** Preference slots hold a few hundred bytes to a few kilobytes. */
+	inline constexpr int64 MaxSlotBytes = 256 * 1024;
+
+	/** Loads a save slot of user 0. Null when its file is missing, larger than MaxSlotBytes (then it is not read) or damaged. */
+	FPS_API USaveGame* LoadSlot(const TCHAR* Slot);
 
 	/** Copy that never leaves a half-written Dest. */
 	FPS_API bool Copy(const FString& Dest, const FString& Src);

@@ -23,7 +23,7 @@ void FRixeDeathRecap::AddHit(TArray<FRixeRecapHit>& Rows, int32& Dropped, const 
 	if (Rows.Num() > 0)
 	{
 		FRixeRecapHit& Last = Rows.Last();
-		if (Last.Source == Hit.Source && Last.Attacker == Hit.Attacker && Last.Weapon == Hit.Weapon && Last.bArea == Hit.bArea
+		if (Last.Source == Hit.Source && Last.Attacker == Hit.Attacker && Last.Weapon == Hit.Weapon && Last.bArea == Hit.bArea && Last.Zone == Hit.Zone
 			&& Hit.LastTime - Last.LastTime <= RowGap && Last.Count < MAX_uint8)
 		{
 			Last.Lost += Hit.Lost;
@@ -78,7 +78,10 @@ namespace RixeRecapText
 	static FString With(const FRixeRecapHit& Hit)
 	{
 		const FString Weapon = Hit.Weapon.IsNone() ? FString(TEXT("arme inconnue")) : Hit.Weapon.ToString();
-		return Hit.bArea ? Weapon + TEXT(", explosion") : Weapon;
+		if (Hit.bArea) return Weapon + TEXT(", explosion");
+		if (Hit.Zone == ERixeHitZone::Head) return Weapon + TEXT(", tête");
+		if (Hit.Zone == ERixeHitZone::Body) return Weapon + TEXT(", corps");
+		return Weapon;
 	}
 
 	static FString HitLine(const FRixeRecapHit& Hit)

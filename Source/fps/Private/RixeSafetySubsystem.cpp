@@ -13,7 +13,6 @@
 #include "GameFramework/PlayerState.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
-#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "TimerManager.h"
 #include "UObject/UnrealType.h"
@@ -63,7 +62,8 @@ void URixeSafetySubsystem::Deinitialize()
 
 FString URixeSafetySubsystem::FilePath() const
 {
-	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeSafety"), TEXT("Blocked.txt"));
+	return !FilePathOverride.IsEmpty() ? FilePathOverride
+		: FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeSafety"), TEXT("Blocked.txt"));
 }
 
 FString URixeSafetySubsystem::CleanName(const FString& Name)
@@ -74,11 +74,18 @@ FString URixeSafetySubsystem::CleanName(const FString& Name)
 void URixeSafetySubsystem::Load()
 {
 	Blocked.Reset();
-	TArray<FString> Lines;
-	if (!FFileHelper::LoadFileToStringArray(Lines, *FilePath()))
+	bUnread = false;
+	FString Text;
+	bool bTooLarge = false;
+	if (!RixeSaveFile::ReadText(FilePath(), MaxFileBytes, Text, bTooLarge))
 	{
+		// Too large: not a list this game wrote. It is kept under another name and a new list starts.
+		bUnread = IFileManager::Get().FileExists(*FilePath())
+			&& (!bTooLarge || RixeSaveFile::MoveAside(FilePath(), TEXT("illisible")).IsEmpty());
 		return;
 	}
+	TArray<FString> Lines;
+	Text.ParseIntoArrayLines(Lines);
 	for (const FString& Line : Lines)
 	{
 		// Older builds wrote "name<TAB>id": only the name is kept.
@@ -97,10 +104,18 @@ void URixeSafetySubsystem::Load()
 
 bool URixeSafetySubsystem::Save() const
 {
+	if (bUnread)
+	{
+		return false;
+	}
 	FString Text;
 	for (const FString& Name : Blocked)
 	{
 		Text += Name + TEXT("\n");
+	}
+	if (FTCHARToUTF8(*Text).Length() > MaxFileBytes)
+	{
+		return false;	// it could not be read back
 	}
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(FilePath()), true);
 	return RixeSaveFile::WriteText(FilePath(), Text);

@@ -4,6 +4,7 @@ Audit of 23 December 2026 (issue 257, `SUIVI_PHASES_RIXE.md` sections 226, 229, 
 `FRAYSHIFT-shipping-a82fb4c-win64.zip` (32 files, SHA-256
 `00eaff26db4d3bc4fe7bd29f5b07bac8756e209f4d645bda4ca5400598fb2d13`) and Unreal Engine 5.8, CL 58902052.
 This is an engineering record of what was read, not legal advice. The final package must be checked again.
+Section 6 gives the differences of the private Shipping package of 26 December 2026.
 
 - **Settled**: the source was read and permits distribution in a free Windows game, with the conditions given.
 - **Open**: something was not read or not proven.
@@ -28,7 +29,7 @@ This is an engineering record of what was read, not legal advice. The final pack
 | `DirectML.dll` | 1.15.4 | Microsoft; signed; same | May be distributed in applications and games on Windows and Xbox | `DirectML_v1.15.4.license`, section 1(a) | **Settled** |
 | `dbghelp.dll` | 10.0.25291.1000 | Microsoft Windows SDK; signed; same | Unmodified, with an application | <https://learn.microsoft.com/en-us/legal/windows-sdk/redist> names the file | **Settled** |
 | `xaudio2_9redist.dll` | 1.0.0.1 | Microsoft XAudio2 redistributable; signed; same | Distributable code, as for the Agility SDK | Licence of NuGet Microsoft.XAudio2.Redist; [Microsoft guide](https://learn.microsoft.com/en-us/windows/win32/xaudio2/xaudio2-redistributable) names the file. NuGet version of this file not identified | **Settled** in substance |
-| `vc_redist.x64.exe`, `vc_redist.arm64.exe` | 14.50.35719.0 | Microsoft Visual C++; signed; same | Unmodified, by a **licensed Visual Studio user**. The installer's own terms give no right to redistribute | Visual Studio 2022 and 2026 redistribution lists; the v14 runtime is common to Visual Studio 2017 to 2026, so 14.50 is allowed with 2022. Terms of the arm64 installer read, those of x64 **not read**; Visual Studio 2022 Community terms read | **Settled** for an individual or a small organisation (section 5) |
+| `vc_redist.x64.exe`, `vc_redist.arm64.exe` | 14.50.35719.0 | Microsoft Visual C++; signed; same | Unmodified, by a **licensed Visual Studio user**. The installer's own terms forbid it: the right comes only from the Visual Studio terms | Visual Studio 2022 and 2026 redistribution lists; the v14 runtime is common to Visual Studio 2017 to 2026, so 14.50 is allowed with 2022. Terms of both installers read (x64: section 6); Visual Studio 2022 Community terms read | **Settled** for an individual or a small organisation (section 5) |
 | `msquic.dll` | 2.2.0 | Microsoft; signed; same | MIT: keep the text | Text supplied by Epic | **Settled** |
 | `onnxruntime.dll` | 1.24.1 build 20260304 | Microsoft; signed; same | MIT, and notices of its components | Texts supplied by Epic | **Settled** |
 | `GFSDK_Aftermath_Lib.x64.dll` | 2.26.0, SDK 2025.5.0 | NVIDIA; signed; same | Object code in an application with its own functionality, used only by it; keep notices; user terms consistent with the licence; no implied endorsement. No limit on noncommercial use found | [SDK licence of 22 July 2019 and Aftermath supplement of 30 October 2019](https://docs.nvidia.com/nsight-aftermath/CopyrightAndLicenses/index.html); the supplement allows the `.dll`. The licence file inside the SDK download was not read | **Settled** in substance |
@@ -165,8 +166,45 @@ them: the Shipping pre-release v0.1.0-test.10 is public and the nine others were
 
 **Facts only the owner can confirm**
 
-- They are an adult, or a parent or guardian supervises and also accepts the Unreal EULA.
+- They are an adult: **confirmed** by the owner.
 - They work as an individual or a small organisation, and no export sanction applies to them.
 - The game stays free: any income changes the answers above.
 
 **Optional, for Epic**: which published commit is the 5.8 Windows library of libwebsockets built from?
+
+## 6. Shipping package of 26 December 2026
+
+Private ZIP `FRAYSHIFT-shipping-721ac62-win64.zip` (85 files, SHA-256
+`5711bfbce90c78099fa0a406d64b0a501301a9a7b9b49bae0e224505dc5f8310`). It is not published. It holds the licence texts of
+`licences/third-party/` and no longer holds `d3d12SDKLayers.dll`.
+
+**Content.** The audit is now conclusive (exit 0, `PACKAGE_PROVENANCE_CHECK.md`): 330 project packages, 0 blocked and
+0 absent from the manifest.
+
+| Content | Packages | Conditions |
+|---|---|---|
+| Epic examples, unchanged | 134 | Unreal EULA |
+| Epic examples, modified | 26 | Unreal EULA |
+| Original RIXE artwork | 139 | CC BY-NC 4.0 |
+| Original RIXE software assets | 31 | PolyForm Noncommercial |
+
+In the repository at `c913e74`, `Content/` has 652 files and the manifest 650: each package has its entry. The two others
+are the text files `Lvl_FirstPerson.ini` and `Lvl_ArenaShooter.ini`.
+
+**Visual C++ installer, x64.** It holds only the link <https://aka.ms/VCRedistLicense>, which leads to
+[Microsoft's terms of the Visual C++ v14 redistributable and runtime](https://visualstudio.microsoft.com/license-terms/vs2026-ga-visualcpp-v14-redist-runtime/),
+updated on 1 October 2025. Sections 1 to 4 were read on 26 December 2026. They let anyone install and use it, and
+section 4 (e, f) forbids distributing it or supplying it with an application. The game may carry it only through the
+Visual Studio terms of section 5, by the person licensed for Visual Studio who builds the game.
+
+**Visual C++ installer, ARM64.** The game is Win64 only and its launcher asks for the x64 file. The next package leaves
+`vc_redist.arm64.exe` out, and the ZIP check refuses it. The ZIP of `721ac62` still holds it, so it does not pass the
+current check and must be rebuilt before any publication.
+
+**`fps.exe`.** It is Epic's launcher, copied without a change by the packaging: its version information names Epic, which
+is correct. The game program `fps-Win64-Shipping.exe` names FRAYSHIFT and its copyright, but its `CompanyName` field still
+says `Epic Games, Inc.`, because `Config/DefaultGame.ini` sets no company name. The name to show is a choice of the owner.
+
+**NVIDIA Aftermath.** The SDK folder of the engine holds no licence file; its `.tps` descriptor names NVIDIA's web page as
+the terms. Epic also supplies an older NVIDIA SDK licence, which allows object code inside an application and asks not to
+use NVIDIA's name to promote the game. The licence file of the original SDK download is still not read.

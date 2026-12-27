@@ -130,3 +130,67 @@ fn dry_run_repair_and_the_printed_rollback_command() {
     assert_eq!(code, 0, "{text}");
     assert_eq!(s.installed(), "bad!");
 }
+
+#[test]
+fn diff_expand_and_repair_update_an_install() {
+    let dir = TempDir::new().unwrap();
+    let p = |name: &str| dir.path().join(name).display().to_string();
+    // Long enough for the patch to refer to the old file instead of holding the new one.
+    let one: String = (0..3000).map(|i| format!("{} ", i * 7919)).collect();
+    let two = one.clone() + "and more";
+    for (folder, text) in [("old", &one), ("install", &one), ("new", &two)] {
+        fs::create_dir(p(folder)).unwrap();
+        fs::write(dir.path().join(folder).join("fps.exe"), text).unwrap();
+        fs::write(dir.path().join(folder).join("same.dll"), "same").unwrap();
+    }
+    let (code, text) = tool(&["diff", &p("old"), &p("new"), &p("patch"), "--version", "2"]);
+    assert_eq!(code, 0, "{text}");
+    let pin = text.rsplit("sha256: ").next().unwrap().trim_end();
+    let expand = |staging: &str, pin: &str| {
+        let (install, patch) = (p("install"), p("patch"));
+        tool(&[
+            "expand",
+            &install,
+            &patch,
+            staging,
+            "--manifest-sha256",
+            pin,
+        ])
+    };
+    // The pin is required, and a wrong one writes nothing.
+    assert_eq!(tool(&["expand", &p("install"), &p("patch"), &p("s")]).0, 2);
+    assert_eq!(expand(&p("s"), &"0".repeat(64)).0, 2);
+    assert!(!dir.path().join("s").exists());
+
+    let (code, text) = expand(&p("s"), pin);
+    assert_eq!(code, 0, "{text}");
+    let exe = dir.path().join("install/fps.exe");
+    assert_eq!(fs::read_to_string(&exe).unwrap(), one);
+    // Run the printed command exactly as a player would copy it.
+    let line = text.lines().last().unwrap();
+    let args: Vec<&str> = line
+        .split('"')
+        .flat_map(|part| match part.contains(['\\', '/']) {
+            true => vec![part],
+            false => part.split_whitespace().collect(),
+        })
+        .skip(1)
+        .collect();
+    let (code, text) = tool(&args);
+    assert_eq!(code, 0, "{text}");
+    assert_eq!(fs::read_to_string(&exe).unwrap(), two);
+
+    // Another base: nothing to install, and the exit code says so.
+    fs::write(&exe, "other").unwrap();
+    let (code, text) = expand(&p("t"), pin);
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("full copy"), "{text}");
+}
+
+#[test]
+fn verify_zip_refuses_a_file_that_is_not_a_zip() {
+    let s = Setup::new();
+    let file = s.path("source") + "/fps.exe";
+    let (code, text) = tool(&["verify-zip", &file, &s.path("m.json")]);
+    assert_eq!(code, 2, "{text}");
+}

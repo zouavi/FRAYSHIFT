@@ -125,7 +125,7 @@ fn temp_path(target: &Path) -> PathBuf {
 }
 
 /// Canonical form of a path whose last parts may not exist yet.
-fn canonical_future(path: &Path) -> Result<PathBuf, String> {
+pub(crate) fn canonical_future(path: &Path) -> Result<PathBuf, String> {
     let err = |e: io::Error| format!("cannot use the folder {}: {e}", path.display());
     let mut existing = std::path::absolute(path).map_err(err)?;
     let mut rest = Vec::new();
@@ -185,7 +185,7 @@ fn check_folders(
 
 /// True if any part of `rel`, below `root`, is a symbolic link or a Windows junction.
 /// Writing through one could reach outside the install folder.
-fn has_symlink_in_path(root: &Path, rel: &str) -> bool {
+pub(crate) fn has_symlink_in_path(root: &Path, rel: &str) -> bool {
     let mut p = root.to_path_buf();
     for part in rel.split('/') {
         p.push(part);

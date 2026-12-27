@@ -48,6 +48,13 @@ class RecapWeapons(unittest.TestCase):
     def test_the_weapon_of_the_kill_is_shown(self):
         self.assertTrue(rules.recaps_agree(self.MATCH, [self.CLIENT]))
 
+    def test_hit_zone_preserves_weapon_check(self):
+        for suffix in ("tête", "corps", "explosion"):
+            with self.subTest(suffix=suffix):
+                client = self.CLIENT.replace("Bob (AR)", f"Bob (AR, {suffix})")
+                self.assertTrue(rules.recaps_agree(self.MATCH, [client]))
+                self.assertFalse(rules.recaps_agree(self.MATCH, [client.replace("AR,", "SMG,")]))
+
     def test_wrong_weapon_missing_recap_or_no_kill(self):
         self.assertFalse(rules.recaps_agree(self.MATCH, [self.CLIENT.replace("Bob (AR)", "Bob (SMG)")]))
         self.assertFalse(rules.recaps_agree(self.MATCH * 2, [self.CLIENT]))

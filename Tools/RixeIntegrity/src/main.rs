@@ -1,3 +1,5 @@
+use rixe_integrity::archive::verify_zip;
+use rixe_integrity::patch::{self, ExpandReport, MANIFEST_NAME};
 use rixe_integrity::repair::{self, Options, RepairReport};
 use rixe_integrity::{
     DEFAULT_LOCAL_DIRS, Manifest, Report, build_manifest, manifest_to_json, parse_manifest,
@@ -18,6 +20,8 @@ USAGE
       Compare DIR with MANIFEST. Read-only: never writes, repairs or deletes anything.
       --manifest-sha256 pins the manifest to a trusted hash (manifests are not signed yet).
       Player data folders (default: Saved) are ignored; add more with --local-dir.
+  rixe-integrity verify-zip ZIP MANIFEST [--manifest-sha256 HEX] [--json]
+      Compare the files inside a release ZIP with MANIFEST, without extracting anything.
   rixe-integrity repair DIR MANIFEST --source SRC [--apply] [--manifest-sha256 HEX]
                         [--local-dir NAME]... [--backup-dir PATH] [--json]
       --apply needs --manifest-sha256: the hash must come from a source you trust, not from
@@ -34,8 +38,17 @@ USAGE
       To update to a newer version, give the new version's manifest and folder: changed and
       new files are replaced or added, unchanged files are not rewritten, and files the new
       version no longer has stay in place and are listed as unknown.
+  rixe-integrity diff OLD NEW PATCH --version V
+      Write to the new folder PATCH what is needed to go from the release in OLD to the one
+      in NEW: the manifest of NEW, and each changed file compressed against its old copy.
+  rixe-integrity expand DIR PATCH STAGING --manifest-sha256 HEX [--local-dir NAME]... [--json]
+      Rebuild the changed files from the install in DIR and PATCH, into the new folder
+      STAGING. DIR is only read. When every file is rebuilt, the repair command that installs
+      them is printed. A file that is damaged or from another version needs a full copy.
 
-EXIT CODES  manifest, verify: 0 clean  1 anomalies found  2 usage or input error
+EXIT CODES  manifest, verify, verify-zip: 0 clean  1 anomalies found  2 usage or input error
+            diff: 0 written  2 error
+            expand: 0 every needed file rebuilt  1 a full copy is needed  2 error
             repair: 0 no damaged file left  1 damaged files remain or would be repaired  2 error";
 
 /// The value after an option. A missing one is an error: a pin that was typed but not
@@ -111,7 +124,10 @@ fn main() -> ExitCode {
     match args.first().map(String::as_str) {
         Some("manifest") => cmd_manifest(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
+        Some("verify-zip") => cmd_verify_zip(&args[1..]),
         Some("repair") => cmd_repair(&args[1..]),
+        Some("diff") => cmd_diff(&args[1..]),
+        Some("expand") => cmd_expand(&args[1..]),
         Some("-h" | "--help" | "help") => {
             println!("{USAGE}");
             ExitCode::SUCCESS
@@ -222,18 +238,33 @@ fn parse_common(args: &[String], repair_flags: bool) -> Result<CommonArgs, Strin
 }
 
 fn cmd_verify(args: &[String]) -> ExitCode {
+    compare(args, "verify needs DIR and MANIFEST", verify)
+}
+
+fn cmd_verify_zip(args: &[String]) -> ExitCode {
+    // A release ZIP has no player data to ignore.
+    compare(args, "verify-zip needs ZIP and MANIFEST", |zip, m, _| {
+        verify_zip(zip, m)
+    })
+}
+
+fn compare(
+    args: &[String],
+    usage: &str,
+    check: impl Fn(&Path, &Manifest, &[String]) -> Result<Report, String>,
+) -> ExitCode {
     let c = match parse_common(args, false) {
         Ok(c) => c,
         Err(e) => return fail(&e),
     };
     let [dir, manifest_path] = c.positional.as_slice() else {
-        return fail(&format!("verify needs DIR and MANIFEST\n{USAGE}"));
+        return fail(&format!("{usage}\n{USAGE}"));
     };
     let manifest = match load_manifest(manifest_path, c.pin.as_deref()) {
         Ok(m) => m,
         Err(e) => return fail(&e),
     };
-    let report = match verify(dir, &manifest, &c.local) {
+    let report = match check(dir, &manifest, &c.local) {
         Ok(r) => r,
         Err(e) => return fail(&e),
     };
@@ -347,6 +378,101 @@ fn cmd_repair(args: &[String]) -> ExitCode {
         print_repair(dir, &manifest.version, &report);
     }
     if report.is_complete() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
+fn cmd_diff(args: &[String]) -> ExitCode {
+    let (mut dirs, mut version) = (Vec::new(), None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--version" => match value(&mut it, a) {
+                Ok(v) => version = Some(v),
+                Err(e) => return fail(&e),
+            },
+            _ if !a.starts_with('-') => dirs.push(PathBuf::from(a)),
+            _ => return fail(&format!("unexpected argument {a:?}\n{USAGE}")),
+        }
+    }
+    let ([old, new, out], Some(version)) = (dirs.as_slice(), version) else {
+        return fail(&format!(
+            "diff needs OLD, NEW, PATCH and --version\n{USAGE}"
+        ));
+    };
+    let r = match patch::make(old, new, out, &version) {
+        Ok(r) => r,
+        Err(e) => return fail(&e),
+    };
+    println!(
+        "{} files unchanged, {} in the patch, {}.",
+        r.unchanged,
+        r.written.len(),
+        megabytes(r.patch_bytes())
+    );
+    for (path, bytes) in &r.written {
+        println!("  {path}: {}", megabytes(*bytes));
+    }
+    print_section(
+        "No longer in the new release (kept in an install)",
+        &r.dropped,
+    );
+    println!("manifest sha256: {}", r.manifest_sha256);
+    ExitCode::SUCCESS
+}
+
+fn print_expand(dir: &Path, manifest: &Path, staging: &Path, pin: &str, r: &ExpandReport) {
+    println!(
+        "{} files already up to date, {} rebuilt.",
+        r.up_to_date,
+        r.rebuilt.len()
+    );
+    print_section("Rebuilt", &r.rebuilt);
+    print_pairs("Not rebuilt", &r.failed);
+    if !r.failed.is_empty() {
+        println!("Result: use a full copy of the new release as the repair source.");
+    } else if r.rebuilt.is_empty() {
+        println!("Result: nothing to install.");
+    } else {
+        println!(
+            "Result: complete. The install was not changed. To install:\n  rixe-integrity repair \"{}\" \"{}\" --source \"{}\" --manifest-sha256 {pin} --apply",
+            dir.display(),
+            manifest.display(),
+            staging.display()
+        );
+    }
+}
+
+fn cmd_expand(args: &[String]) -> ExitCode {
+    let c = match parse_common(args, false) {
+        Ok(c) => c,
+        Err(e) => return fail(&e),
+    };
+    let ([dir, patch_dir, staging], Some(pin)) = (c.positional.as_slice(), c.pin.as_deref()) else {
+        return fail(&format!(
+            "expand needs DIR, PATCH, STAGING and --manifest-sha256 HEX\n{USAGE}"
+        ));
+    };
+    let manifest_path = patch_dir.join(MANIFEST_NAME);
+    let manifest = match load_manifest(&manifest_path, Some(pin)) {
+        Ok(m) => m,
+        Err(e) => return fail(&e),
+    };
+    let r = match patch::expand(dir, patch_dir, &manifest, staging, &c.local) {
+        Ok(r) => r,
+        Err(e) => return fail(&e),
+    };
+    if c.json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&r.to_json()).expect("report serialises")
+        );
+    } else {
+        print_expand(dir, &manifest_path, staging, pin, &r);
+    }
+    if r.failed.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)

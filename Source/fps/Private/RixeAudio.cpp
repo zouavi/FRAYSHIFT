@@ -6,6 +6,7 @@
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
 #include "RixeReflect.h"
+#include "RixeSaveFile.h"
 #include "RixeAudioOutput.h"
 #include "RixeSoundPanel.h"
 #include "RixeSoundPrefs.h"
@@ -518,10 +519,7 @@ URixeSoundPrefs* URixeAudioSubsystem::GetPrefs()
 {
 	if (!Prefs)
 	{
-		if (UGameplayStatics::DoesSaveGameExist(URixeSoundPrefs::SlotName, 0))
-		{
-			Prefs = Cast<URixeSoundPrefs>(UGameplayStatics::LoadGameFromSlot(URixeSoundPrefs::SlotName, 0));
-		}
+		Prefs = Cast<URixeSoundPrefs>(RixeSaveFile::LoadSlot(URixeSoundPrefs::SlotName));
 		if (!Prefs)
 		{
 			Prefs = NewObject<URixeSoundPrefs>(this);

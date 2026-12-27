@@ -403,12 +403,25 @@ FString URixeModerationSubsystem::DataDir() const
 	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"));
 }
 
-TArray<URixeModerationSubsystem::FStoredBan> URixeModerationSubsystem::LoadStoredBans() const
+bool URixeModerationSubsystem::LoadStoredBans(TArray<FStoredBan>& Bans) const
 {
+	Bans.Reset();
+	const FString Path = FPaths::Combine(DataDir(), TEXT("ServerBans.txt"));
+	FString Text;
+	bool bTooLarge = false;
+	if (!RixeSaveFile::ReadText(Path, MaxBanFileBytes, Text, bTooLarge))
+	{
+		if (!IFileManager::Get().FileExists(*Path))
+		{
+			return true;
+		}
+		UE_LOG(LogRixeModeration, Warning, TEXT("The ban list %s; its bans do not apply and it is left as it is."),
+			bTooLarge ? TEXT("is too large") : TEXT("cannot be read"));
+		return false;
+	}
 	TArray<FString> Lines;
-	FFileHelper::LoadFileToStringArray(Lines, *FPaths::Combine(DataDir(), TEXT("ServerBans.txt")));
+	Text.ParseIntoArrayLines(Lines);
 	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
-	TArray<FStoredBan> Bans;
 	for (const FString& Line : Lines)
 	{
 		TArray<FString> Fields;
@@ -422,7 +435,7 @@ TArray<URixeModerationSubsystem::FStoredBan> URixeModerationSubsystem::LoadStore
 			Bans.Add({ Fields[0], Fields[1], Fields[2], Expiry });
 		}
 	}
-	return Bans;
+	return true;
 }
 
 bool URixeModerationSubsystem::SaveStoredBans(const TArray<FStoredBan>& Bans) const
@@ -437,7 +450,7 @@ bool URixeModerationSubsystem::SaveStoredBans(const TArray<FStoredBan>& Bans) co
 	{
 		Text += FString::Printf(TEXT("%s\t%s\t%s\t%lld\n"), *Ban.Salt, *Ban.Digest, *Ban.Name, Ban.Expiry);
 	}
-	return RixeSaveFile::WriteText(Path, Text);
+	return FTCHARToUTF8(*Text).Length() <= MaxBanFileBytes && RixeSaveFile::WriteText(Path, Text);
 }
 
 void URixeModerationSubsystem::Ban(const FString& Address, const FString& Name, int32 Days)
@@ -453,12 +466,13 @@ void URixeModerationSubsystem::Ban(const FString& Address, const FString& Name, 
 		SessionBans.Add(Address, Name);
 		return;
 	}
-	TArray<FStoredBan> Bans = LoadStoredBans();
+	TArray<FStoredBan> Bans;
+	const bool bRead = LoadStoredBans(Bans);
 	Bans.RemoveAll([&Address](const FStoredBan& B) { return B.Matches(Address); });
 	const FString Salt = FGuid::NewGuid().ToString();
 	Bans.Add({ Salt, AddressDigest(Salt, Address), Stored,
 		Days == NoEnd ? 0 : FDateTime::UtcNow().ToUnixTimestamp() + static_cast<int64>(Days) * 86400 });
-	if (!SaveStoredBans(Bans))
+	if (!bRead || !SaveStoredBans(Bans))
 	{
 		// Still refused until the process stops.
 		SessionBans.Add(Address, Name);
@@ -468,8 +482,13 @@ void URixeModerationSubsystem::Ban(const FString& Address, const FString& Name, 
 
 bool URixeModerationSubsystem::IsBanned(const FString& Address) const
 {
-	return !Address.IsEmpty() && (SessionBans.Contains(Address)
-		|| LoadStoredBans().ContainsByPredicate([&Address](const FStoredBan& B) { return B.Matches(Address); }));
+	if (Address.IsEmpty() || SessionBans.Contains(Address))
+	{
+		return !Address.IsEmpty();
+	}
+	TArray<FStoredBan> Bans;
+	LoadStoredBans(Bans);
+	return Bans.ContainsByPredicate([&Address](const FStoredBan& B) { return B.Matches(Address); });
 }
 
 int32 URixeModerationSubsystem::LiftBans(const FString& Name)
@@ -484,7 +503,11 @@ int32 URixeModerationSubsystem::LiftBans(const FString& Name)
 			It.RemoveCurrent();
 		}
 	}
-	TArray<FStoredBan> Bans = LoadStoredBans();
+	TArray<FStoredBan> Bans;
+	if (!LoadStoredBans(Bans))
+	{
+		return Freed;
+	}
 	const int32 FromDisk = Bans.RemoveAll([&Matches](const FStoredBan& B) { return Matches(B.Name); });
 	// Also rewrites the file without the expired entries.
 	if (SaveStoredBans(Bans))
@@ -515,7 +538,12 @@ FString URixeModerationSubsystem::DescribeBans() const
 	{
 		Entries.Add(Ban.Value + TEXT(" (jusqu'à l'arrêt)"));
 	}
-	for (const FStoredBan& Ban : LoadStoredBans())
+	TArray<FStoredBan> Bans;
+	if (!LoadStoredBans(Bans))
+	{
+		Entries.Add(TEXT("liste enregistrée illisible (ServerBans.txt)"));
+	}
+	for (const FStoredBan& Ban : Bans)
 	{
 		Entries.Add(Ban.Name + (Ban.Expiry == 0 ? FString(TEXT(" (sans fin)"))
 			: TEXT(" (jusqu'au ") + FDateTime::FromUnixTimestamp(Ban.Expiry).ToString(TEXT("%Y-%m-%d")) + TEXT(")")));

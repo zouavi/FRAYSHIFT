@@ -1,12 +1,15 @@
 // Display changes that must be confirmed, see RixeDisplayChange.h.
 #include "RixeDisplayChange.h"
 
+#include "RixeSaveFile.h"
+
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 
 namespace
 {
 	const TCHAR* const WindowNames[] = { TEXT("fullscreen"), TEXT("borderless"), TEXT("windowed") };
+	constexpr int32 MaxFileBytes = 1024;	// one line, see FRixeDisplayMode::ToString
 	static_assert(EWindowMode::Fullscreen == 0 && EWindowMode::WindowedFullscreen == 1 && EWindowMode::Windowed == 2);
 }
 
@@ -100,12 +103,13 @@ bool FRixeDisplayChange::Tick(double Now)
 bool FRixeDisplayChange::RestoreAfterStop()
 {
 	FString Text;
-	if (bWaiting || !FFileHelper::LoadFileToString(Text, *Path, FFileHelper::EHashOptions::None, FILEREAD_Silent))
+	bool bTooLarge = false;
+	if (bWaiting || (!RixeSaveFile::ReadText(Path, MaxFileBytes, Text, bTooLarge) && !bTooLarge))
 	{
 		return false;
 	}
 	FRixeDisplayMode Working;
-	const bool bRead = FRixeDisplayMode::FromString(Text, Working);
+	const bool bRead = !bTooLarge && FRixeDisplayMode::FromString(Text, Working);
 	if (bRead)
 	{
 		Save(Working);

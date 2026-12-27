@@ -1,4 +1,5 @@
 #include "RixeMenuButtons.h"
+#include "RixeSaveFile.h"
 #include "RixeLobby.h"
 #include "RixeRejoin.h"
 #include "Engine/Engine.h"
@@ -524,6 +525,11 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	// Keep the Blueprint’s row references and keep the heading on its own line.
 	auto* Arsenal = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageArsenal")));
 	auto* Head = Cast<UTextBlock>(Tree.FindWidget(TEXT("TxtArsenal")));
+	if (auto* Attachments = Cast<UTextBlock>(Tree.FindWidget(TEXT("LblAtt"))))
+	{
+		Attachments->SetText(LOCTEXT("MainAttachments", "Accessoires de l’arme principale"));
+		Attachments->SetToolTipText(LOCTEXT("EditAttachments", "Sélectionnez l’arme principale pour modifier ses accessoires."));
+	}
 	if (Arsenal && Head && Arsenal->GetChildIndex(Head) == 0)
 	{
 		TArray<TPair<UWidget*,const UVerticalBoxSlot*>> Rows;
@@ -1117,8 +1123,7 @@ void URixeMenuButtonsSubsystem::NextSidearm() { CycleModel(2); }
 void URixeMenuButtonsSubsystem::KeepChoices(const FString& SlotName)
 {
 	ChoiceSlot = SlotName;
-	const URixeMenuChoices* Saved = UGameplayStatics::DoesSaveGameExist(SlotName, 0)
-		? Cast<URixeMenuChoices>(UGameplayStatics::LoadGameFromSlot(SlotName, 0)) : nullptr;
+	const URixeMenuChoices* Saved = Cast<URixeMenuChoices>(RixeSaveFile::LoadSlot(*SlotName));
 	if (!Saved) return;
 	HostMapIndex = Saved->bDepot ? 1 : 0;
 	HostModeIndex = Saved->bGunGame ? 1 : 0;
@@ -1131,6 +1136,13 @@ void URixeMenuButtonsSubsystem::KeepChoices(const FString& SlotName)
 		{
 			if (Saved->Models[Group] == SeriesModelLooks[Group][i].Id) Selection[Group] = i;
 		}
+	}
+	if (ModelTicker.IsValid())
+	{
+		ShowChoices();
+		UpdateLobby();
+		RefreshModels();
+		ApplyModels();
 	}
 }
 

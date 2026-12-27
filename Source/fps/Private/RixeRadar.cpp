@@ -1,5 +1,6 @@
 // Radar, team markers and contextual pings of the player's own HUD (sections 26, 45, 46.1 and 88).
 #include "RixeRadar.h"
+#include "RixeSaveFile.h"
 #include "RixeAudio.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
@@ -561,7 +562,8 @@ void URixeRadarWidget::SendMap(double Now)
 	constexpr int32 Side = FRixeMapGrid::Side;
 	if (!Map)
 	{
-		Map = UTexture2D::CreateTransient(Side, Side, PF_B8G8R8A8, TEXT("RixeRadarMap"));
+		// A new HUD can start while the renderer still owns the previous round’s texture.
+		Map = UTexture2D::CreateTransient(Side, Side, PF_B8G8R8A8);
 		if (!Map)
 		{
 			return;
@@ -924,10 +926,7 @@ URixeRadarPrefs* URixeRadarSubsystem::GetPrefs()
 {
 	if (!Prefs)
 	{
-		if (UGameplayStatics::DoesSaveGameExist(URixeRadarPrefs::SlotName, 0))
-		{
-			Prefs = Cast<URixeRadarPrefs>(UGameplayStatics::LoadGameFromSlot(URixeRadarPrefs::SlotName, 0));
-		}
+		Prefs = Cast<URixeRadarPrefs>(RixeSaveFile::LoadSlot(URixeRadarPrefs::SlotName));
 		if (!Prefs)
 		{
 			Prefs = NewObject<URixeRadarPrefs>(this);
@@ -936,6 +935,13 @@ URixeRadarPrefs* URixeRadarSubsystem::GetPrefs()
 		RixeRadar::CurrentKey() = FKey(Prefs->PingKey);
 	}
 	return Prefs;
+}
+
+void URixeRadarSubsystem::ReloadPrefs()
+{
+	Prefs = nullptr;
+	bSaveFailed = false;
+	GetPrefs();
 }
 
 void URixeRadarSubsystem::SavePrefs()

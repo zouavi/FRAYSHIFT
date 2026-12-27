@@ -377,7 +377,12 @@ namespace
 				if (const UMaterialInterface* Source = Mesh->GetMaterial(Slot))
 				{
 					FName Name = Source->GetFName();
-					if (bDetail)
+					// Orange and yellow enemy presets blend into the six gold Arena crates.
+					if (bArena && Name == TEXT("MI_Rixe_Gold") && Mesh->GetCollisionProfileName() == TEXT("PhysicsActor"))
+					{
+						Name = TEXT("Arena_North");
+					}
+					else if (bDetail)
 					{
 						Name = ZoneFinish(Name, Mesh->Bounds, bArena, bRange);
 					}

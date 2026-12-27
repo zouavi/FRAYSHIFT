@@ -1,6 +1,7 @@
 #include "RixeCrosshair.h"
 #include "RixeCrosshairPanel.h"
 #include "RixeReflect.h"
+#include "RixeSaveFile.h"
 
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
@@ -225,16 +226,13 @@ void URixeCrosshairSubsystem::LoadSettings()
 	Style = FRixeCrosshairStyle();
 	Profiles.Init(FRixeCrosshairStyle(), NumProfiles);
 	bEnabled = true;
-	if (UGameplayStatics::DoesSaveGameExist(RixeCrosshair::SlotName, 0))
+	if (const URixeCrosshairSave* Save = Cast<URixeCrosshairSave>(RixeSaveFile::LoadSlot(RixeCrosshair::SlotName)))
 	{
-		if (const URixeCrosshairSave* Save = Cast<URixeCrosshairSave>(UGameplayStatics::LoadGameFromSlot(RixeCrosshair::SlotName, 0)))
+		Style = Sanitize(Save->Active);
+		bEnabled = Save->bEnabled;
+		for (int32 i = 0; i < NumProfiles && i < Save->Profiles.Num(); ++i)
 		{
-			Style = Sanitize(Save->Active);
-			bEnabled = Save->bEnabled;
-			for (int32 i = 0; i < NumProfiles && i < Save->Profiles.Num(); ++i)
-			{
-				Profiles[i] = Sanitize(Save->Profiles[i]);
-			}
+			Profiles[i] = Sanitize(Save->Profiles[i]);
 		}
 	}
 }

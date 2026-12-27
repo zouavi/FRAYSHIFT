@@ -78,9 +78,10 @@ try {
 finally { Exit-UeLock $lock }
 
 # 3. Zip: the game, the player notice, the licences; no symbols, manifests or logs. Microsoft asks
-# not to ship the Direct3D debug layer (d3d12SDKLayers.dll); the game does not need it.
+# not to ship the Direct3D debug layer (d3d12SDKLayers.dll); the game does not need it. The game is
+# for x64 only, so the Visual C++ installer for arm64 is left out.
 $pack = Join-Path $work "zip-content"
-robocopy $stage $pack /E /NFL /NDL /NJH /NJS /NP /XF *.pdb Manifest_*.txt d3d12SDKLayers.dll /XD Saved | Out-Null
+robocopy $stage $pack /E /NFL /NDL /NJH /NJS /NP /XF *.pdb Manifest_*.txt d3d12SDKLayers.dll vc_redist.arm64.exe /XD Saved | Out-Null
 if ($LASTEXITCODE -ge 8) { Fail "copy failed" }
 $notice = Get-Content (Join-Path $repo "Tools\release\PLAYER_NOTICE.txt") -Raw
 if ($notice -notmatch "Development configuration") { Fail "the player notice no longer names its configuration" }
@@ -108,6 +109,32 @@ $zipExit = $LASTEXITCODE
 $ErrorActionPreference = "Stop"
 Write-Output $zipCheck
 if ($zipExit -ne 0) { Fail "Windows ZIP preflight failed (exit $zipExit)" }
+
+# Every asset of the paks and containers must be cleared in the provenance manifest. The listings are
+# made from the staged files; the audit compares the containers with those of the ZIP.
+$lists = Join-Path $work "provenance"
+New-Item -ItemType Directory -Force $lists | Out-Null
+$auditArguments = @()
+$packages = @(Get-ChildItem $pack -Recurse -File | Where-Object { $_.Extension -in ".pak", ".utoc" })
+for ($i = 0; $i -lt $packages.Count; $i++) {
+    $file = $packages[$i]
+    $member = $file.FullName.Substring($pack.Length + 1).Replace("\", "/")
+    $list = Join-Path $lists ("{0:D2}-{1}.txt" -f $i, $file.Name)
+    if ($file.Extension -eq ".pak") {
+        & "$Engine\Engine\Binaries\Win64\UnrealPak.exe" $file.FullName -List | Out-File $list -Encoding utf8
+        $auditArguments += @("--archive-pak-list", $member, $list)
+    }
+    else {
+        & "$Engine\Engine\Binaries\Win64\UnrealPak.exe" "-ListContainer=$($file.FullName)" "-csv=$list" | Out-Null
+        $auditArguments += @("--archive-iostore-csv", $member, $list)
+    }
+    if ($LASTEXITCODE -ne 0) { Fail "could not list $member" }
+}
+$ErrorActionPreference = "Continue"
+& $python (Join-Path $repo "Tools\release\audit_pak_provenance.py") --manifest (Join-Path $repo "ASSET_PROVENANCE_MANIFEST.json") --archive $zip $auditArguments | Out-File (Join-Path $lists "report.json") -Encoding utf8
+$auditExit = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+if ($auditExit -ne 0) { Fail "asset provenance audit is not clear (exit $auditExit), see $lists" }
 
 # The public checksum is written only after every gate has passed.
 function Write-Checksum {
@@ -140,7 +167,7 @@ if ($shipping) {
     Write-Output "Private Shipping candidate for code $sha (one PC):"
     Write-Output "- zip: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB)) MB)"
     Write-Output "- SHA-256: $hash"
-    Write-Output "- package, private-file check, ZIP preflight and clean start on the default map: passed"
+    Write-Output "- package, private-file check, ZIP preflight, asset provenance audit and clean start on the default map: passed"
     Write-Output "- NOT RUN: log check, second map, host/client match and restart (play them by hand)"
     exit 0
 }
@@ -159,5 +186,5 @@ Write-Output ""
 Write-Output "Release files for code $sha (one PC):"
 Write-Output "- zip: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB)) MB)"
 Write-Output "- SHA-256: $hash"
-Write-Output "- package, private-file check, ZIP preflight, clean start and listen/restart tests on both maps: passed"
+Write-Output "- package, private-file check, ZIP preflight, asset provenance audit, clean start and listen/restart tests on both maps: passed"
 exit 0

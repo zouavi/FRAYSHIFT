@@ -35,6 +35,7 @@
 #include "RixeGraphicsPresets.h"
 #include "RixeLoadingScreenSubsystem.h"
 #include "RixeMenuButtons.h"
+#include "RixeRadar.h"
 #include "RixeTeamColours.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 
@@ -44,18 +45,39 @@ namespace
 	constexpr int32 MaxFriends = 200;
 	constexpr int32 MaxServers = 50;
 	constexpr int32 MaxSectionBytes = 64 * 1024;
-	// Largest legitimate code: ten sections of 64 KB in base64 plus friends and servers is under 1 MB of text.
+	// Largest legitimate code: twelve sections of 64 KiB in base64 plus friends and counters is under 2 MiB of text.
 	constexpr int32 MaxCodeChars = 2 * 1024 * 1024;
 	// Largest legitimate backup file: that code, encrypted and encoded again.
 	constexpr int64 MaxBackupFileBytes = 4 * 1024 * 1024;
+
+	// A refused read must not leave the 64-byte version prefix in a profile field.
+	bool ReadProfileText(FString& Text, const FString& Path)
+	{
+		bool bTooLarge = false;
+		if (RixeSaveFile::ReadText(Path, MaxSectionBytes, Text, bTooLarge)) return true;
+		Text.Reset();
+		return false;
+	}
+
+	bool ReadSection(const FString& Path, TArray<uint8>& Bytes)
+	{
+		TUniquePtr<FArchive> Reader(IFileManager::Get().CreateFileReader(*Path, FILEREAD_Silent));
+		if (!Reader) return false;
+		const int64 Size = Reader->TotalSize();
+		if (Size <= 0 || Size > MaxSectionBytes) return false;
+		Bytes.SetNumUninitialized(static_cast<int32>(Size));
+		Reader->Serialize(Bytes.GetData(), Size);
+		return !Reader->IsError();
+	}
+
 	// Class path of the Blueprint save of the settings (sensitivity, FOV, volume).
 	const TCHAR* const SettingsSaveClass = TEXT("/Game/Rixe/Blueprints/BP_RixeSaveSettings.BP_RixeSaveSettings_C");
 
 	// File sections of an export code, "@<key>:<bytes>=<base64>". Settings ones travel in encrypted codes only.
-	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages"), TEXT("sons"), TEXT("couleurs"), TEXT("parties") };
+	const TCHAR* const SectionKeys[] = { TEXT("pseudo"), TEXT("serveurs"), TEXT("blocages"), TEXT("graphismes"), TEXT("viseur"), TEXT("reglages"), TEXT("sons"), TEXT("couleurs"), TEXT("radar"), TEXT("menu"), TEXT("parties") };
 	// The keys the player has changed: a text made from the live settings (RixeKeyBindings::WriteChanges), not a file.
 	const TCHAR* const KeysSection = TEXT("touches");
-	bool IsSettingsSection(const FString& Key) { return Key == KeysSection || Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs"); }
+	bool IsSettingsSection(const FString& Key) { return Key == KeysSection || Key == TEXT("graphismes") || Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs") || Key == TEXT("radar") || Key == TEXT("menu"); }
 
 	// The match history tells when the player plays: like the settings, it never goes in a code that anybody can read.
 	bool IsEncryptedOnly(const FString& Key) { return IsSettingsSection(Key) || Key == TEXT("parties"); }
@@ -65,7 +87,7 @@ namespace
 	// The settings Blueprint class is also accepted when it is the one of the local file, in case the asset is ever renamed.
 	bool IsUsableSection(const FString& Key, const TArray<uint8>& Bytes, const FString& LocalFile = FString())
 	{
-		if (Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs"))
+		if (Key == TEXT("viseur") || Key == TEXT("reglages") || Key == TEXT("sons") || Key == TEXT("couleurs") || Key == TEXT("radar") || Key == TEXT("menu"))
 		{
 			FString Class;
 			if (!RixeSaveFile::ReadSaveClassName(Bytes, Class))
@@ -74,11 +96,13 @@ namespace
 			}
 			if (Key == TEXT("viseur")) { return Class == URixeCrosshairSave::StaticClass()->GetPathName(); }
 			if (Key == TEXT("sons")) { return Class == URixeSoundPrefs::StaticClass()->GetPathName(); }
+			if (Key == TEXT("radar")) { return Class == URixeRadarPrefs::StaticClass()->GetPathName(); }
+			if (Key == TEXT("menu")) { return Class == URixeMenuChoices::StaticClass()->GetPathName(); }
 			if (Key == TEXT("couleurs")) { return Class == URixeColourPrefs::StaticClass()->GetPathName(); }
 			TArray<uint8> Local;
 			FString LocalClass;
 			return Class == SettingsSaveClass
-				|| (!LocalFile.IsEmpty() && IFileManager::Get().FileSize(*LocalFile) <= MaxSectionBytes && FFileHelper::LoadFileToArray(Local, *LocalFile)
+				|| (!LocalFile.IsEmpty() && ReadSection(LocalFile, Local)
 					&& RixeSaveFile::ReadSaveClassName(Local, LocalClass) && LocalClass == Class);
 		}
 		if (Key == TEXT("graphismes"))
@@ -109,7 +133,7 @@ namespace
 		Out.Reset();
 		bOutBad = false;
 		FString Text;
-		if (!FFileHelper::LoadFileToString(Text, *Path))
+		if (!ReadProfileText(Text, Path))
 		{
 			return false;
 		}
@@ -232,7 +256,7 @@ void URixeLocalProfileSubsystem::CreateNewId()
 bool URixeLocalProfileSubsystem::ReadProfileId(const FString& Path, FString& OutId)
 {
 	FString Text;
-	if (!FFileHelper::LoadFileToString(Text, *Path))
+	if (!ReadProfileText(Text, Path))
 	{
 		return false;
 	}
@@ -245,7 +269,7 @@ bool URixeLocalProfileSubsystem::ReadFriendsFile(const FString& Path, TArray<FFr
 	Out.Reset();
 	bOutBad = false;
 	FString Text;
-	if (!FFileHelper::LoadFileToString(Text, *Path))
+	if (!ReadProfileText(Text, Path))
 	{
 		return false;
 	}
@@ -281,7 +305,7 @@ void URixeLocalProfileSubsystem::Load()
 	if (IFileManager::Get().FileExists(*MarkerPath))
 	{
 		FString Marker;
-		if (!FFileHelper::LoadFileToString(Marker, *MarkerPath))
+		if (!ReadProfileText(Marker, MarkerPath))
 		{
 			bReadOnly = true;
 		}
@@ -297,7 +321,7 @@ void URixeLocalProfileSubsystem::Load()
 	}
 
 	BackupFolder.Empty();
-	if (FFileHelper::LoadFileToString(BackupFolder, *FPaths::Combine(Dir, TEXT("BackupFolder.txt"))))
+	if (ReadProfileText(BackupFolder, FPaths::Combine(Dir, TEXT("BackupFolder.txt"))))
 	{
 		BackupFolder.TrimStartAndEndInline();
 	}
@@ -308,6 +332,7 @@ void URixeLocalProfileSubsystem::Load()
 	// A damaged file is never overwritten silently: it is kept as <name>.corrupt-<time>.txt and the last valid copy
 	// (<name>.bak, written by Save) is tried.
 	const bool bProfileExists = IFileManager::Get().FileExists(*ProfilePath);
+	if (IFileManager::Get().FileSize(*ProfilePath) > MaxSectionBytes) bReadOnly = true;
 	if (!ReadProfileId(ProfilePath, LocalId))
 	{
 		if (bProfileExists && !bReadOnly)
@@ -620,7 +645,8 @@ void URixeLocalProfileSubsystem::LoadExtras()
 	const FString NamePath = FPaths::Combine(Dir, TEXT("Pseudonym.txt"));
 	FString Name;
 	const bool bNameExists = IFileManager::Get().FileExists(*NamePath);
-	if (FFileHelper::LoadFileToString(Name, *NamePath))
+	if (IFileManager::Get().FileSize(*NamePath) > MaxSectionBytes) bReadOnly = true;
+	if (ReadProfileText(Name, NamePath))
 	{
 		Pseudonym = CleanName(Name);
 	}
@@ -630,7 +656,7 @@ void URixeLocalProfileSubsystem::LoadExtras()
 		{
 			KeepDamaged(NamePath, true);
 		}
-		if (FFileHelper::LoadFileToString(Name, *FPaths::Combine(Dir, TEXT("Pseudonym.bak"))) && !CleanName(Name).IsEmpty())
+		if (ReadProfileText(Name, FPaths::Combine(Dir, TEXT("Pseudonym.bak"))) && !CleanName(Name).IsEmpty())
 		{
 			Pseudonym = CleanName(Name);
 			if (!bReadOnly)
@@ -679,7 +705,7 @@ bool URixeLocalProfileSubsystem::SetPseudonym(const FString& Name, FString& OutN
 	}
 	const FString Path = FPaths::Combine(ProfileDir(), TEXT("Pseudonym.txt"));
 	FString Old;
-	if (FFileHelper::LoadFileToString(Old, *Path) && !CleanName(Old).IsEmpty())
+	if (ReadProfileText(Old, Path) && !CleanName(Old).IsEmpty())
 	{
 		RixeSaveFile::Copy(FPaths::Combine(ProfileDir(), TEXT("Pseudonym.bak")), Path);
 	}
@@ -821,6 +847,8 @@ FString URixeLocalProfileSubsystem::ExportFilePath(const FString& Key) const
 	if (Key == TEXT("blocages")) { return FPaths::Combine(SavedRoot(), TEXT("RixeSafety"), TEXT("Blocked.txt")); }
 	if (Key == TEXT("viseur")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeCrosshair.sav")); }
 	if (Key == TEXT("sons")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeSounds.sav")); }
+	if (Key == TEXT("radar")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeRadar.sav")); }
+	if (Key == TEXT("menu")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeChoixMenu.sav")); }
 	if (Key == TEXT("couleurs")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeColours.sav")); }
 	if (Key == TEXT("parties")) { return FRixeMatchHistory::FilePath(ProfileDir()); }
 	if (Key == TEXT("reglages")) { return FPaths::Combine(SavedRoot(), TEXT("SaveGames"), TEXT("RixeReglages.sav")); }
@@ -849,8 +877,7 @@ FString URixeLocalProfileSubsystem::BuildExport(bool bWithSettings) const
 	{
 		TArray<uint8> Bytes;
 		const FString Path = ExportFilePath(Key);
-		if ((bWithSettings || !IsEncryptedOnly(Key)) && IFileManager::Get().FileExists(*Path)
-			&& FFileHelper::LoadFileToArray(Bytes, *Path) && Bytes.Num() > 0 && Bytes.Num() <= MaxSectionBytes)
+		if ((bWithSettings || !IsEncryptedOnly(Key)) && ReadSection(Path, Bytes))
 		{
 			Out += FString::Printf(TEXT(";@%s:%d=%s"), Key, Bytes.Num(), *FBase64::Encode(Bytes));
 		}
@@ -888,7 +915,8 @@ bool URixeLocalProfileSubsystem::RestoreKeys(const TArray<uint8>& Section, int32
 	const TCHAR* Slot = TEXT("EnhancedInputUserSettings");	// the one the engine loads at the start
 	const FString Path = FPaths::Combine(SavedRoot(), TEXT("SaveGames"), Slot) + TEXT(".sav");
 	// As for the other sections: nothing is replaced without a copy of what was there.
-	if (bSave && IFileManager::Get().FileExists(*Path) && !RixeSaveFile::Copy(Path + TEXT(".bak"), Path))
+	if (bSave && IFileManager::Get().FileExists(*Path)
+		&& (IFileManager::Get().FileSize(*Path) > RixeSaveFile::MaxSlotBytes || !RixeSaveFile::Copy(Path + TEXT(".bak"), Path)))
 	{
 		return false;
 	}
@@ -933,6 +961,7 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 	{
 		return false;
 	}
+	FinishCareerWrite(); // Matches.bReadOnly must reflect the completed write before validating sections.
 	TMap<FString, TArray<uint8>> Files;
 	int32 Skipped = 0;
 	for (int32 i = 2; i < Parts.Num(); ++i)
@@ -1009,7 +1038,6 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 	{
 		return !NewFriends.ContainsByPredicate([&Old](const FFriend& F) { return F.Id == Old.Id && F.Name.Equals(Old.Name, ESearchCase::CaseSensitive); });
 	});
-	FinishCareerWrite();
 	if (Career.ChangedOnDisk(ProfileDir()))
 	{
 		Career.Load(ProfileDir(), !bReadOnly);
@@ -1070,7 +1098,8 @@ bool URixeLocalProfileSubsystem::ApplyImport(const FString& Code, bool bAllowSet
 		const FString Path = ExportFilePath(File.Key);
 		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
 		// The file being replaced is kept next to it, never overwritten silently.
-		const bool bKept = !IFileManager::Get().FileExists(*Path) || RixeSaveFile::Copy(Path + TEXT(".bak"), Path);
+		const bool bKept = !IFileManager::Get().FileExists(*Path)
+			|| (IFileManager::Get().FileSize(*Path) <= RixeSaveFile::MaxSlotBytes && RixeSaveFile::Copy(Path + TEXT(".bak"), Path));
 		if (bKept && RixeSaveFile::Write(Path, File.Value))
 		{
 			++Restored;
@@ -1147,8 +1176,16 @@ void URixeLocalProfileSubsystem::ReloadImportedState()
 		{
 			Colours->ReloadPrefs();
 		}
+		if (URixeMenuButtonsSubsystem* Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>())
+		{
+			Menu->KeepChoices(TEXT("RixeChoixMenu"));
+		}
 		for (ULocalPlayer* LP : GI->GetLocalPlayers())
 		{
+			if (URixeRadarSubsystem* Radar = LP ? LP->GetSubsystem<URixeRadarSubsystem>() : nullptr)
+			{
+				Radar->ReloadPrefs();
+			}
 			if (URixeCrosshairSubsystem* Crosshair = LP ? LP->GetSubsystem<URixeCrosshairSubsystem>() : nullptr)
 			{
 				Crosshair->ReloadSettings();
@@ -1843,7 +1880,7 @@ TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
 	L.Add(FPaths::Combine(Root, TEXT("RixeSafety")));								// local block list
 	// Settings (BP_RixeGameInstance), crosshair and Enhanced Input key settings saves, with what an import keeps (.bak)
 	// and what an interrupted write can leave behind (.tmp).
-	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("RixeSounds.sav"), TEXT("RixeColours.sav"), TEXT("RixeChoixMenu.sav"), TEXT("EnhancedInputUserSettings.sav") })
+	for (const TCHAR* Save : { TEXT("RixeReglages.sav"), TEXT("RixeCrosshair.sav"), TEXT("RixeSounds.sav"), TEXT("RixeColours.sav"), TEXT("RixeChoixMenu.sav"), TEXT("RixeRadar.sav"), TEXT("EnhancedInputUserSettings.sav") })
 	{
 		for (const TCHAR* Suffix : { TEXT(""), TEXT(".bak"), TEXT(".tmp"), TEXT(".bak.tmp") })
 		{
@@ -1942,6 +1979,10 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 			}
 			for (ULocalPlayer* LP : GI->GetLocalPlayers())
 			{
+				if (URixeRadarSubsystem* Radar = LP ? LP->GetSubsystem<URixeRadarSubsystem>() : nullptr)
+				{
+					Radar->ReloadPrefs();
+				}
 				if (URixeCrosshairSubsystem* Crosshair = LP ? LP->GetSubsystem<URixeCrosshairSubsystem>() : nullptr)
 				{
 					Crosshair->ReloadSettings();

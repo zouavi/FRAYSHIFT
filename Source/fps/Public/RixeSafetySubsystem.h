@@ -48,6 +48,12 @@ public:
 	/** Reads the block list file again (empty when it is missing). Used after a full local data reset. */
 	void ReloadFromDisk() { Load(); }
 
+	/** Largest block list that is read or written: several thousand names. */
+	static constexpr int32 MaxFileBytes = 256 * 1024;
+
+	/** Tests keep their block list away from the real one. */
+	void SetFilePathForTests(const FString& Path) { FilePathOverride = Path; }
+
 private:
 	void Load();
 	/** False when the list could not be written: the change then only holds until the game closes. */
@@ -62,6 +68,9 @@ private:
 	FString FilePath() const;
 
 	TArray<FString> Blocked;	// lower case
+	/** The file exists but could not be read: writing the names known here would erase the others. */
+	bool bUnread = false;
+	FString FilePathOverride;
 	FTimerHandle TickHandle;
 	/** Unique net ids muted locally by this subsystem (string key -> id), so unblocking unmutes exactly them. */
 	TMap<FString, FUniqueNetIdRepl> VoiceMuted;

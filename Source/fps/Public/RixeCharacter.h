@@ -142,6 +142,9 @@ private:
 
 	/** Server: reach and line-of-sight check from the server's own view point of this pawn. */
 	bool RixeServerCanReach(const ARixeDoor* Door) const;
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FRixeDoorSeamTest;
+#endif
 
 	double RixeLastInteractServerTime = -1000.0;
 	double RixeLastInteractLocalTime = -1000.0;

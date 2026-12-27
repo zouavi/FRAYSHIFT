@@ -4429,10 +4429,10 @@
     },
     {
       "path": "Content/Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectileBase.uasset",
-      "git_blob_sha": "76edde2dbae588108770a6baa5f16eb697c0694a",
-      "bytes": 695020,
+      "git_blob_sha": "8c9742c407aee1664e4240ac5f61502013b90366",
+      "bytes": 699103,
       "source_classification": "EPIC_EXAMPLE_DERIVATIVE_MODIFIED",
-      "source_evidence": "Same path as Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectileBase.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ (modified or resaved in this project). Tools/audit_template_provenance.py, 2026-12-01. Updated for audit L3/L5/L7/L9/L10 (SUIVI 40). Updated for audit L4 (SUIVI 42).",
+      "source_evidence": "Same path as Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectileBase.uasset in the UE 5.8 First Person Blueprint template (Templates/TP_FirstPersonBP) with Arena Shooter variant packs (TemplateResources High/Characters, High/LevelPrototyping, High/Input, Standard/Weapons, Standard/Variant_Shooter), reassembled from the local install D:/UE_5.8 on 2026-12-01; bytes differ (modified or resaved in this project). Tools/audit_template_provenance.py, 2026-12-01. Updated for audit L3/L5/L7/L9/L10 (SUIVI 40). Updated for audit L4 (SUIVI 42). RixeApplyHit now saves the existing RixeIsHeadX result for the server death recap. No external content added.",
       "rights_holder": "Epic Games, Inc. (base Example); project modifications",
       "license": "EPIC_UNREAL_EULA_EXAMPLE_DERIVATIVE",
       "redistribution": "EPIC_EULA_TERMS_ONLY",

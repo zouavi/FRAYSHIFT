@@ -117,7 +117,7 @@ CC BY assets may be tracked in the public repository when the listing and the ex
 
 PolyForm Noncommercial applies only to original rights-cleared RIXE software. CC BY-NC 4.0 applies only to original rights-cleared RIXE artwork and documentation. Neither licence applies to Unreal Engine, Epic examples, Fab Standard assets, Fab CC BY assets, or other third-party content merely because the files are imported into the RIXE project.
 
-No Fab-origin asset is currently identified in the 547-entry Unreal package manifest (current inventory checked 4 Dec 2026). That statement is limited to the manifest's paths and metadata; package-internal dependencies have not been inspected and each new Fab asset must be registered individually.
+No Fab-origin asset is currently identified in the 650-entry Unreal package manifest (inventory checked 26 Dec 2026). That statement is limited to the manifest's paths and metadata; package-internal dependencies have not been inspected and each new Fab asset must be registered individually.
 
 ## 6. Plugins declared in `fps.uproject`
 
@@ -137,7 +137,7 @@ The shared default in `Config/DefaultEditorPerProjectUserSettings.ini` sets `bAu
 
 ### Microsoft Visual C++ Redistributable (Shipping package)
 
-The Shipping package holds Microsoft's Visual C++ runtime installers in `Engine/Extras/Redist/en-us/`: `vc_redist.x64.exe` and `vc_redist.arm64.exe`, version 14.50.35719, signed by Microsoft Corporation. They are the files of the Unreal Engine 5.8 installation, unmodified, added by Unreal's packaging option `-prereqs`; they are not in this repository. The launcher `fps.exe` offers them when the runtime is missing. They are governed only by Microsoft's licence terms, which the installer shows; no RIXE licence applies to them. Microsoft limits their distribution to licensed Visual Studio users ([Redistributing Visual C++ files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)); the packages are built on a PC with Visual Studio Community 2022. No qualified legal review was obtained.
+The Shipping package holds Microsoft's Visual C++ runtime installer in `Engine/Extras/Redist/en-us/`: `vc_redist.x64.exe`, version 14.50.35719, signed by Microsoft Corporation. It is the file of the Unreal Engine 5.8 installation, unmodified, added by Unreal's packaging option `-prereqs`; it is not in this repository. Packages made before 26 December 2026, `v0.1.0-test.10` included, also hold `vc_redist.arm64.exe`; the release script now leaves it out, because the game is Win64 only. The launcher `fps.exe` offers the installer when the runtime is missing. It is governed only by Microsoft's licence terms, which the installer shows; no RIXE licence applies to it. Microsoft limits its distribution to licensed Visual Studio users ([Redistributing Visual C++ files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)); the packages are built on a PC with Visual Studio Community 2022. No qualified legal review was obtained.
 
 ### Third-party parts of the packaged Windows game
 
@@ -152,7 +152,7 @@ The packaged game links libraries and carries DLLs, fonts and shaders of third p
 
 The official RIXE release must provide the same base-game content and the same official cosmetic catalogue to all players. No paid-exclusive skin, paid cosmetic advantage, platform-exclusive catalogue, or region-exclusive official skin is permitted. Official cosmetics use the same availability and unlock rules for everyone. Local graphics presets may scale rendering for hardware performance, but must not withhold game content or create a competitive gameplay advantage. This is a product rule and does not change third-party asset licences or guarantee identical pixels across different hardware.
 
-The file-level inventory is maintained in `ASSET_PROVENANCE_MANIFEST.json`, with the human-readable status in `ASSET_PROVENANCE_AUDIT.md`. On 14 December 2026 the manifest covers all 576 current `.uasset` / `.umap` files (572 `.uasset`, 4 `.umap`): 331 exact Epic Examples, 124 modified Epic Examples, 16 added map-data packages, and 105 RIXE-original assets (31 PolyForm Noncommercial software assets and 74 CC BY-NC artwork/map assets). Thus 471 files are marked for Epic EULA terms only and 105 for the applicable RIXE licence. The 1 Dec binary-comparison table above is a historical 539-file snapshot; it is retained as such. CI checks current path coverage, file size and Git blob hash so changed/new assets cannot silently inherit a prior status.
+The file-level inventory is maintained in `ASSET_PROVENANCE_MANIFEST.json`, with the human-readable status in `ASSET_PROVENANCE_AUDIT.md`. On 26 December 2026 the manifest covers all 650 current `.uasset` / `.umap` files (645 `.uasset`, 5 `.umap`): 329 exact Epic Examples, 126 modified Epic Examples, 16 added map-data packages, and 179 RIXE-original assets (31 PolyForm Noncommercial software assets and 148 CC BY-NC artwork/map assets). Thus 471 files are marked for Epic EULA terms only and 179 for the applicable RIXE licence. The 1 Dec binary-comparison table above is a historical 539-file snapshot; it is retained as such. CI checks current path coverage, file size and Git blob hash so changed/new assets cannot silently inherit a prior status.
 
 ## 9. Release evidence still required
 

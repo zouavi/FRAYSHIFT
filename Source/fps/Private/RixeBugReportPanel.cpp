@@ -1,6 +1,7 @@
 // RIXE "Signaler un bug" page, see RixeBugReportPanel.h.
 #include "RixeBugReportPanel.h"
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeSaveFile.h"
 
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -9,7 +10,6 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "HAL/PlatformProcess.h"
-#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
 #include "RixePresentation.h"
@@ -313,6 +313,9 @@ bool SRixeBugReportPanel::Save()
 	case RixeBugReport::ESave::Full:
 		Status = FString::Printf(TEXT("Déjà %d rapports sur ce PC : supprimez-en un d'abord."), RixeBugReport::MaxReports);
 		break;
+	case RixeBugReport::ESave::TooLarge:
+		Status = TEXT("Ce rapport est trop long pour être complété : faites un nouveau rapport.");
+		break;
 	default:
 		Status = TEXT("Échec : le fichier n'a pas pu être écrit (disque plein ou protégé ?). Rien n'est enregistré.");
 		break;
@@ -381,7 +384,8 @@ void SRixeBugReportPanel::Refresh()
 				RixeBugButton(LOCTEXT("Copy", "Copier"), [this, Id, File]()
 				{
 					FString Text;
-					const bool bRead = FFileHelper::LoadFileToString(Text, *File);
+					bool bTooLarge = false;
+					const bool bRead = RixeSaveFile::ReadText(File, RixeBugReport::MaxFileBytes, Text, bTooLarge);
 					if (bRead)
 					{
 						FPlatformApplicationMisc::ClipboardCopy(*Text);
