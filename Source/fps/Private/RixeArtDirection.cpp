@@ -112,10 +112,13 @@ namespace
 		if (!Material) { return; }
 		auto* Detail = UMaterialInstanceDynamic::Create(Material, &World);
 		if (!Detail) { return; }
-		const double Height = 2. * Mesh.Bounds.BoxExtent.Z;
+		const auto& Bounds = Mesh.Bounds;
+		const double Height = 2. * Bounds.BoxExtent.Z;
+		// Splash zone facing the sea, drier formwork under the turbine roof.
+		const bool bMarine = Bounds.Origin.Y >= 890.;
 		Detail->SetScalarParameterValue(TEXT("Tile"), float(FMath::Clamp(200. / FMath::Max(Height, 100.), 0.05, 2.)));
-		Detail->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.03f, 1.02f, 0.92f));
-		Detail->SetScalarParameterValue(TEXT("Grime"), 0.48f);
+		Detail->SetVectorParameterValue(TEXT("Tint"), bMarine ? FLinearColor(0.94f, 1.01f, 1.04f) : FLinearColor(1.08f, 1.04f, 0.94f));
+		Detail->SetScalarParameterValue(TEXT("Grime"), bMarine ? 0.64f : 0.32f);
 		Art.AddQualitySurface(Mesh, 0, Base, *Detail, 3, 0.62f, 0.98f);
 	}
 
@@ -476,7 +479,7 @@ namespace
 			}
 			else if (Name == TEXT("MI_Estuaire_Wet") && Top < 10. && FMath::Min(Mesh->Bounds.BoxExtent.X, Mesh->Bounds.BoxExtent.Y) > 400.)
 			{
-				AddFloorPbr(Art, World, *Mesh, 0, *Mesh->GetMaterial(0), FLinearColor(0.85f, 1.05f, 1.10f), true);
+				AddFloorPbr(Art, World, *Mesh, 0, *Mesh->GetMaterial(0), FLinearColor(0.73f, 1.02f, 1.24f), true);
 			}
 			else if (auto* Finish = Library.FindRef(Name))
 			{
@@ -493,7 +496,9 @@ namespace
 				}
 				else if (Name == TEXT("MI_Estuaire_Teal") && B.BoxExtent.Z >= 50.)
 				{
-					AddPaintedMetal(Art, World, *Mesh, 0, *Finish, {0.036f, 0.39f, 0.34f}, 0.56f);
+					const bool bGate = B.Origin.Y > 2200.;
+					AddPaintedMetal(Art, World, *Mesh, 0, *Finish,
+						bGate ? FLinearColor(0.06f, 0.47f, 0.41f) : FLinearColor(0.036f, 0.39f, 0.34f), bGate ? 0.76f : 0.42f);
 				}
 				else if (Name == TEXT("MI_Estuaire_Iron") && B.BoxExtent.Z >= 140.)
 				{
@@ -520,13 +525,15 @@ namespace
 			{
 				Sun->SetDynamicShadowDistanceMovableLight(9000.f);
 				Sun->SetCascadeDistributionExponent(2.2f);
+				Sun->SetCascadeTransitionFraction(0.15f);
+				Sun->SetLightSourceAngle(0.9f);
 				Sun->SetLightColor(FLinearColor(1.f, 0.80f, 0.58f));
 			}
 		}
 		for (TActorIterator<ASkyLight> It(&World); It; ++It)
 		{
-			It->GetLightComponent()->SetIntensity(1.7f);
-			It->GetLightComponent()->SetLightColor(FLinearColor(1.f, 0.95f, 0.88f));
+			It->GetLightComponent()->SetIntensity(1.96f);
+			It->GetLightComponent()->SetLightColor(FLinearColor(0.93f, 0.97f, 1.f));
 		}
 		FActorSpawnParameters Params;
 		Params.ObjectFlags |= RF_Transient;
@@ -535,10 +542,10 @@ namespace
 			// Haze on the horizon only: it starts beyond the longest sight line of the map.
 			UExponentialHeightFogComponent* Fog = Haze->GetComponent();
 			Fog->SetStartDistance(9000.f);
-			Fog->SetFogDensity(0.012f);
+			Fog->SetFogDensity(0.016f);
 			Fog->SetFogHeightFalloff(0.12f);
 			Fog->SetFogMaxOpacity(0.85f);
-			Fog->SetFogInscatteringColor(FLinearColor(0.50f, 0.56f, 0.60f));
+			Fog->SetFogInscatteringColor(FLinearColor(0.44f, 0.56f, 0.65f));
 		}
 	}
 }
@@ -741,7 +748,7 @@ void URixeArtDirection::ApplyQuality(int32 Shading, int32 PostProcess)
 			// Lift the covered hall without raising the sunlit white point. Retain the warmer highlights at every level.
 			auto& Settings = Grade->Settings;
 			Settings.AutoExposureBias = PostProcess <= 2 ? 0.12f : -0.35f;
-			Settings.ColorGainShadows = FVector4(0.98, 1.015, 1.045, PostProcess <= 2 ? 1.24 : 1.08);
+			Settings.ColorGainShadows = FVector4(0.98, 1.015, 1.045, PostProcess <= 2 ? 1.29 : 1.14);
 			Settings.ColorGammaShadows = FVector4(1, 1, 1, PostProcess <= 2 ? 1.62 : 1.48);
 		}
 	}
