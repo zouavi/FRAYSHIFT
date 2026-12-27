@@ -425,6 +425,16 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 		if (Hit.Source != ERixeHitSource::World)
 		{
 			Hit.Weapon = WeaponOf(DamageCauser);
+			// RixeApplyHit saves the same result used for damage before calling ApplyDamage.
+			if (!bArea)
+			{
+				const auto* Target = RixeReflect::Find<FObjectPropertyBase>(DamageCauser, TEXT("RixeHitActorV"));
+				const auto* Head = RixeReflect::Find<FBoolProperty>(DamageCauser, TEXT("RixeRecapHead"));
+				if (Target && Head && Target->GetObjectPropertyValue_InContainer(DamageCauser) == Victim)
+				{
+					Hit.Zone = Head->GetPropertyValue_InContainer(DamageCauser) ? ERixeHitZone::Head : ERixeHitZone::Body;
+				}
+			}
 		}
 		if (Hit.Source == ERixeHitSource::Player)
 		{
