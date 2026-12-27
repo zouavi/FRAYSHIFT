@@ -105,8 +105,7 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, Map, Package);
 		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 		const TArray<AActor*> Layers = RixeSceneDetail::BuildQualityLayers(*World);
-		const bool bSupported = FString(Map) != TEXT("Lvl_RixeRange");
-		TestEqual(FString::Printf(TEXT("%s: two optional layers"), Map), Layers.Num(), bSupported ? 2 : 0);
+		TestEqual(FString::Printf(TEXT("%s: two optional layers"), Map), Layers.Num(), 2);
 		if (Layers.Num() == 2)
 		{
 			for (int32 Quality = 0; Quality <= 4; ++Quality)
@@ -139,6 +138,17 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 							// the maximum relief, so moving a fitting into a lane fails this test.
 							const FVector C = Bounds.GetCenter().GetAbs();
 							const FVector E = Bounds.GetExtent();
+							if (FString(Map) == TEXT("Lvl_RixeRange"))
+							{
+								const bool bRangeFitting =
+									(C.X + E.X <= 1550. && C.Y - E.Y >= 1875. && C.Y + E.Y <= 2000.
+										&& Bounds.Min.Z >= 505. && Bounds.Max.Z <= 800.) ||
+									(Bounds.Min.X >= 3870. && Bounds.Max.X <= 3960. && C.Y - E.Y >= 700.
+										&& C.Y + E.Y <= 1950. && Bounds.Min.Z >= 360. && Bounds.Max.Z <= 670.);
+								TestTrue(TEXT("range parts stay on the gallery, baffles and backstop"), bRangeFitting);
+								++Parts;
+								continue;
+							}
 							const bool bDeck = FString(Map) == TEXT("Lvl_ArenaShooter") &&
 								((C.Y - E.Y >= 1691. && C.Y + E.Y <= 1702. && C.X + E.X <= 1320. && Bounds.Min.Z >= 264. && Bounds.Max.Z <= 376.) ||
 								(FMath::Abs(C.X - 250.) + E.X <= 42. && C.Y - E.Y >= 98. && C.Y + E.Y <= 103. && Bounds.Min.Z >= 245. && Bounds.Max.Z <= 269.) ||

@@ -648,6 +648,110 @@ namespace
 		}
 	}
 
+	// Keep the centre open to the sky. The gallery and the staggered acoustic
+	// baffles sit on the side walls, above both the targets and the distance boards.
+	void AddRangeGallery(FKit& Kit)
+	{
+		Kit.Glazing();
+		Kit.Box(EFinish::Dark, {300, -2190, 665}, {3600, 370, 340});
+		Kit.Box(EFinish::Glazing, {300, -1988, 663}, {3590, 16, 253}, FRotator(0, 0, 6));
+		Kit.Box(EFinish::Light, {300, -2030, 815}, {3700, 780, 40});
+		Kit.Box(EFinish::Orange, {300, -1638, 814}, {3700, 12, 21});
+		Kit.Box(EFinish::Steel, {300, -1980, 517}, {3640, 206, 44});
+		for (int32 I = -3; I <= 3; ++I)
+		{
+			const double X = 300. + I * 600.;
+			Kit.Box(EFinish::Light, {X, -1965, 662}, {41, 126, 276});
+			Kit.Link(EFinish::Steel, {X, -1920, 539}, {X, -1680, 800}, 14);
+			Kit.Box(EFinish::Steel, {X, 1990, 635}, {44, 80, 278});
+			if (I < 3)
+			{
+				Kit.Box(EFinish::Navy, {X + 300, 1985, 628}, {560, 46, 260});
+				Kit.Box(EFinish::Light, {X + 300, 1815, 773}, {600, 440, 26}, FRotator(0, 0, -6));
+				Kit.Box(EFinish::Orange, {X + 300, 1595, 750}, {600, 18, 30});
+			}
+		}
+
+		// Cap the firing truss. Carry the far crest and its wings on a solid
+		// central pier, framed by two sloping shoulders over the dark backstop.
+		Kit.Box(EFinish::Steel, {-3480, 0, 610}, {860, 4080, 43});
+		Kit.Box(EFinish::Orange, {-3050, 0, 607}, {12, 4080, 20});
+		for (int32 I = -4; I <= 4; ++I)
+		{
+			const double Y = I * 450.;
+			Kit.Box(EFinish::Dark, {-3590, Y, 581}, {640, 34, 24});
+			Kit.Link(EFinish::Steel, {-3860, Y, 585}, {-3330, Y, 505}, 9);
+		}
+		// Side channels on the suspended sign leave both lines of text clear.
+		for (double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Steel, {-1780, Side * 761, 717}, {48, 24, 350});
+			Kit.Box(EFinish::Orange, {-1806, Side * 761, 633}, {6, 14, 146});
+			Kit.Link(EFinish::Steel, {-1780, Side * 770, 744}, {-1780, Side * 1030, 886}, 10);
+		}
+		Kit.Box(EFinish::Navy, {3980, 0, 618}, {84, 1340, 524});
+		Kit.Box(EFinish::Light, {3920, 0, 892}, {285, 1430, 29});
+		for (double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Steel, {3950, Side * 676, 620}, {104, 35, 534});
+			Kit.Box(EFinish::Dark, {3978, Side * 1334, 516}, {80, 1270, 324});
+			Kit.Box(EFinish::Light, {3930, Side * 1334, 690}, {200, 1285, 32});
+			Kit.Link(EFinish::Orange, {3890, Side * 676, 846}, {3890, Side * 1100, 697}, 15);
+		}
+	}
+
+	void FinishRange(FKit& Kit, bool bUltra)
+	{
+		Kit.PbrMetal(EFinish::Steel, {0.40f, 0.49f, 0.52f}, bUltra);
+		for (int32 I = -3; I < 3; ++I)
+		{
+			const double X = 600. + I * 600.;
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Steel, {X, -1972, 661}, {16, 47, 270});
+				Kit.Box(EFinish::Dark, {X, -1957, 712}, {566, 18, 11});
+				for (int32 Row = 0; Row < 5; ++Row)
+				{
+					Kit.Box(EFinish::Steel, {X, 1935, 538. + Row * 43.}, {551, 80, 11}, FRotator(0, 0, -18));
+				}
+			}
+			else
+			{
+				// Cleats and lock pins on the gallery braces and the baffle ends.
+				for (double Side : {-1., 1.})
+				{
+					for (double Z : {555., 730.})
+					{
+						Kit.Box(EFinish::Steel, {X - 300, Side * 1924, Z}, {64, 66, 54});
+						for (double DX : {-20., 20.})
+						{
+							Kit.Rod(EFinish::Dark, {X - 300 + DX, Side * 1888, Z}, 6, 12, FVector::RightVector);
+						}
+					}
+				}
+			}
+		}
+		for (double Side : {-1., 1.})
+		{
+			for (int32 I = 0; I < 8; ++I)
+			{
+				const double Y = Side * (754. + 165. * I);
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Steel, {3918, Y, 518}, {56, 32, 292}, FRotator(0, Side * 24., 0));
+				}
+				else
+				{
+					for (double Z : {398., 640.})
+					{
+						Kit.Box(EFinish::Light, {3886, Y, Z}, {29, 48, 14});
+					}
+				}
+			}
+		}
+	}
+
+
 	void AddRangeDetail(FKit& Kit, UWorld& World)
 	{
 		// Side walls: relief, plinth and pipes. Inner faces at y = +/-1975.
@@ -1514,6 +1618,7 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 	}
 	else
 	{
+		AddRangeGallery(Kit);
 		AddRangeDetail(Kit, World);
 	}
 	Kit.Finish();
@@ -1527,7 +1632,8 @@ TArray<AActor*> RixeSceneDetail::BuildQualityLayers(UWorld& World)
 	const bool bArena = Map.EndsWith(TEXT("Lvl_ArenaShooter"));
 	const bool bDepot = Map.EndsWith(TEXT("Lvl_RixeDepot"));
 	const bool bEstuaire = Map.EndsWith(TEXT("Lvl_RixeEstuaire"));
-	if (!bArena && !bDepot && !bEstuaire)
+	const bool bRange = Map.EndsWith(TEXT("Lvl_RixeRange"));
+	if (!bArena && !bDepot && !bEstuaire && !bRange)
 	{
 		return Result;
 	}
@@ -1537,6 +1643,7 @@ TArray<AActor*> RixeSceneDetail::BuildQualityLayers(UWorld& World)
 		if (!Kit.IsValid()) { continue; }
 		if (bArena) { FinishArenaRoof(Kit, Level == 4); }
 		else if (bDepot) { FinishDepotRoof(Kit, Level == 4); }
+		else if (bRange) { FinishRange(Kit, Level == 4); }
 		else { FinishEstuaireRoof(Kit, Level == 4); }
 		Kit.Finish();
 		Result.Add(Kit.GetOwner());

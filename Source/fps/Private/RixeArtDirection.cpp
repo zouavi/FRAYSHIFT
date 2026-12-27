@@ -381,9 +381,34 @@ namespace
 					{
 						Name = ZoneFinish(Name, Mesh->Bounds, bArena, bRange);
 					}
+					// Reuse the level's sky mesh, keeping its atmosphere and volumetric clouds.
+					if (bRange && Name == TEXT("M_SimpleSkyDome") && CanUseStandardFinish(Mesh->GetStaticMesh()))
+					{
+						auto* Sky = LoadObject<UMaterialInterface>(nullptr,
+							TEXT("/Game/Rixe/Maps/Depot/Hall/M_HallSky.M_HallSky"));
+						if (auto* Clouds = Sky ? UMaterialInstanceDynamic::Create(Sky, &World) : nullptr)
+						{
+							Clouds->SetScalarParameterValue(TEXT("Cover"), 0.52f);
+							Art.AddQualitySurface(*Mesh, Slot, *Mesh->GetMaterial(Slot), *Clouds, 3, 0.f, 0.f);
+						}
+					}
 					if (auto* Finish = Library.FindRef(Name))
 					{
 						Mesh->SetMaterial(Slot, Finish);
+						if (bRange)
+						{
+							// Only the large slab and the perimeter. The gold distance
+							// strips, labels and moving targets keep their original finish.
+							if (Name == TEXT("Range_Floor")
+								&& FMath::Min(Mesh->Bounds.BoxExtent.X, Mesh->Bounds.BoxExtent.Y) > 250.)
+							{
+								AddFloorPbr(Art, World, *Mesh, Slot, *Finish, {0.41f, 0.49f, 0.56f}, false);
+							}
+							else if (Name == TEXT("MI_Rixe_Wall"))
+							{
+								AddPaintedMetal(Art, World, *Mesh, Slot, *Finish, {0.16f, 0.29f, 0.34f}, 0.13f);
+							}
+						}
 						if (!bArena) { continue; }
 						const auto& B = Mesh->Bounds;
 						// The large ground plate is painted with the wall material in the source map.
@@ -587,15 +612,22 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 	}
 	RixeSceneDetail::Build(World);
 	RixeSceneDetail::BuildQualityLayers(World);
-	if (bArena)
+	const bool bRange = Map.EndsWith(TEXT("Lvl_RixeRange"));
+	if (bArena || bRange)
 	{
 		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
 		{
 			if (auto* Sun = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
 			{
-				Sun->SetTemperature(5850.f);
-				Sun->SetLightSourceAngle(1.25f);
-				Sun->SetShadowAmount(0.96f);
+				if (bRange)
+				{
+					// Cross-light the lanes so the long shadows fall away from the shooter.
+					if (Sun->IsMovable()) { Sun->SetWorldRotation(FRotator(-36., -62., 0.)); }
+					Sun->SetUseTemperature(true);
+				}
+				Sun->SetTemperature(bRange ? 5650.f : 5850.f);
+				Sun->SetLightSourceAngle(bRange ? 1.65f : 1.25f);
+				Sun->SetShadowAmount(bRange ? 0.91f : 0.96f);
 			}
 		}
 		for (TActorIterator<ASkyAtmosphere> It(&World); It; ++It)
@@ -604,7 +636,7 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		}
 		for (TActorIterator<ASkyLight> It(&World); It; ++It)
 		{
-			It->GetLightComponent()->SetIntensity(1.28f);
+			It->GetLightComponent()->SetIntensity(bRange ? 1.18f : 1.28f);
 		}
 	}
 
@@ -617,6 +649,12 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		Grade->bUnbound = true;
 		Grade->Priority = 5.f;
 		FPostProcessSettings& S = Grade->Settings;
+		if (bRange)
+		{
+			// Retain the white target bands and distance lettering in direct light.
+			S.bOverride_AutoExposureBias = true;
+			S.AutoExposureBias = -0.30f;
+		}
 		if (bDepot)
 		{
 			// Keep the roof bright and let the covered walkways adapt.
