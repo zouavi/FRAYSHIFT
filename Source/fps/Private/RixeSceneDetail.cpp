@@ -142,7 +142,8 @@ namespace
 			auto* Dome = NewObject<UStaticMeshComponent>(Owner);
 			Dome->SetStaticMesh(Sphere);
 			auto* Clouds = UMaterialInstanceDynamic::Create(Material, Owner);
-			Clouds->SetScalarParameterValue(TEXT("Cover"), 0.72f);
+			Clouds->SetScalarParameterValue(TEXT("Cover"), 0.84f);
+			Clouds->SetScalarParameterValue(TEXT("CloudLight"), 0.185f);
 			Dome->SetMaterial(0, Clouds);
 			Passive(*Dome);
 			Dome->SetWorldScale3D(FVector(2000.));
@@ -712,6 +713,14 @@ namespace
 				On(EFinish::Orange, FVector(0, Edge, 454), FVector(1060, 7, 7));
 				On(EFinish::Steel, FVector(0, Edge, 410), FVector(1060, 4, 4));
 			}
+			// Salt-white leading edges and staggered draft marks face the quay.
+			const double Lip = -Side * 527.;
+			On(EFinish::Light, {Lip, -63, 233}, {30, 8, 232});
+			for (int32 Mark = 0; Mark < 4; ++Mark)
+			{
+				On(EFinish::Orange, {Lip, -69, 150. + Mark * 54.}, {31, 5, 25});
+			}
+			On(EFinish::Light, {0, -64, 331}, {974, 6, 9});
 			// Rack arm that opens the gate.
 			Kit.Link(EFinish::Steel, Gate.TransformPosition(FVector(Side * 120., 0, 372)), FVector(Side * 1400., 2480., 430), 11);
 
@@ -837,6 +846,26 @@ namespace
 		}
 		Kit.Box(EFinish::Orange, FVector(0, 942, 116), FVector(3300, 5, 7));
 
+		// Sealed inspection hatches in the sea wall. The brass rail is continuous below them.
+		for (double Side : {-1., 1.})
+		{
+			const double X = Side * 625.;
+			Kit.Box(EFinish::Dark, {X, 857, 321}, {436, 8, 382});
+			for (double Leaf : {-1., 1.})
+			{
+				const double Centre = X + Leaf * 102.;
+				Kit.Box(EFinish::Brick, {Centre, 851, 320}, {198, 6, 352});
+				Kit.Box(EFinish::Orange, {Centre, 847, 205}, {198, 4, 12});
+				Kit.Box(EFinish::Dark, {Centre, 847, 391}, {145, 5, 65});
+				Kit.Box(EFinish::Steel, {Centre, 844, 391}, {126, 4, 44});
+				Kit.Box(EFinish::Steel, {X + Leaf * 21., 846, 284}, {10, 7, 68});
+			}
+			Kit.Box(EFinish::WarmGlow, {X, 851, 503}, {142, 5, 8});
+			// A contrasting enamel panel breaks the long quay elevation between pilasters.
+			Kit.Box(EFinish::Brick, {Side * 1400., 942, 334}, {344, 6, 390});
+			Kit.Box(EFinish::Orange, {Side * 1400., 946, 167}, {344, 4, 16});
+		}
+
 		// Turbine: bolted flanges, access hatches, pressure gauges and a painted safety ring.
 		for (int32 I = 0; I < 32; ++I)
 		{
@@ -886,6 +915,12 @@ namespace
 			{
 				Kit.Box(EFinish::Dark, FVector(Side * 1150., -240, Z), FVector(288, 358, 14));
 			}
+			Kit.Box(EFinish::Brick, {Side * 1292., -240, 290}, {6, 268, 200});
+			Kit.Box(EFinish::Dark, {Side * 1296., -240, 294}, {5, 216, 131});
+			for (int32 Row = 0; Row < 4; ++Row)
+			{
+				Kit.Box(EFinish::Steel, {Side * 1300., -240, 249. + Row * 30.}, {6, 198, 14});
+			}
 			Kit.Box(EFinish::Dark, FVector(Side * 1293., -240, 480), FVector(8, 90, 26));
 			Kit.Box(EFinish::WarmGlow, FVector(Side * 1298., -240, 480), FVector(5, 78, 14));
 
@@ -898,6 +933,20 @@ namespace
 				}
 			}
 
+			// Closed pressure doors sit on the solid baffles. Keep the two open ends clear.
+			const double Centre = Side * 1410.;
+			Kit.Box(EFinish::Dark, {Centre, 473, 207}, {328, 6, 414});
+			for (double Leaf : {-1., 1.})
+			{
+				const double DoorX = Centre + Leaf * 78.;
+				Kit.Box(EFinish::Brick, {DoorX, 469, 199}, {151, 5, 394});
+				Kit.Box(EFinish::Dark, {DoorX, 465, 310}, {108, 4, 56});
+				Kit.Box(EFinish::Steel, {DoorX, 462, 310}, {94, 4, 40});
+				Kit.Box(EFinish::Orange, {DoorX, 465, 89}, {151, 4, 10});
+				Kit.Box(EFinish::Steel, {Centre + Leaf * 16., 464, 158}, {9, 6, 55});
+			}
+			Kit.Box(EFinish::Steel, {Centre, 467, 428}, {354, 16, 24});
+			Kit.Box(EFinish::WarmGlow, {Centre, 458, 424}, {122, 4, 8});
 			// Entrance baffle: painted edge, so that the way round it reads from far.
 			Kit.Box(EFinish::Orange, FVector(Side * 1410., 474, 600), FVector(480, 4, 10));
 			Kit.Box(EFinish::Orange, FVector(Side * 1410., 566, 600), FVector(480, 4, 10));
@@ -919,6 +968,29 @@ namespace
 
 	void AddEstuaireGallery(FKit& Kit)
 	{
+		// Enamel fascia at the bend, above the deck. Carry the ochre rail around the corner.
+		Kit.Box(EFinish::Brick, {0, -1757, 502}, {396, 6, 382});
+		Kit.Box(EFinish::Dark, {0, -1752, 575}, {348, 5, 126});
+		Kit.Box(EFinish::Orange, {0, -1751, 396}, {396, 5, 12});
+		for (double Side : {-1., 1.})
+		{
+			// Ramp-facing grille and segmented brass lintel, clear of the headroom below.
+			Kit.Box(EFinish::Dark, {Side * 202., -1980, 511}, {6, 344, 242});
+			Kit.Box(EFinish::Brick, {Side * 205., -1980, 511}, {5, 318, 218});
+			for (int32 Slat = 0; Slat < 5; ++Slat)
+			{
+				Kit.Box(EFinish::Steel, {Side * 207., -1980, 451. + Slat * 30.}, {4, 272, 13});
+			}
+			for (double Edge : {-1., 1.})
+			{
+				Kit.Box(EFinish::Dark, {Side * 757., -1850. + Edge * 288., 662}, {6, 46, 70});
+				Kit.Box(EFinish::WarmGlow, {Side * 761., -1850. + Edge * 288., 662}, {4, 20, 48});
+			}
+			Kit.Box(EFinish::Steel, {Side * 188., -1750, 501}, {12, 8, 382});
+			Kit.Box(EFinish::Orange, {Side * 197., -1977, 396}, {10, 438, 12});
+			Kit.Box(EFinish::Brick, {Side * 1225., -1503, 573}, {1190, 5, 144});
+			Kit.Box(EFinish::Orange, {Side * 1225., -1507, 494}, {1190, 4, 9});
+		}
 		// Riveted front of the bridge, seen from the hall.
 		for (int32 I = -3; I <= 3; ++I)
 		{
@@ -971,10 +1043,16 @@ namespace
 				Kit.Box(EFinish::Dark, Winch + FVector(136, Y + Face * 2., 150), FVector(8, 6, 40));
 				Kit.Rod(EFinish::Orange, Winch + FVector(70, Y + Face * 2., 200), 20, 5, FVector::RightVector);
 				Kit.Rod(EFinish::Dark, Winch + FVector(70, Y + Face * 3., 200), 13, 6, FVector::RightVector);
-				Kit.Box(EFinish::Dark, Winch + FVector(Face * 201., 0, 160), FVector(5, 200, 200));
+				Kit.Box(EFinish::Brick, Winch + FVector(Face * 201., 0, 161), FVector(4, 271, 243));
+				Kit.Box(EFinish::Orange, Winch + FVector(Face * 204., 0, 279), FVector(5, 271, 12));
+				for (double Edge : {-1., 1.})
+				{
+					Kit.Box(EFinish::Light, Winch + FVector(Face * 204., Edge * 119., 161), FVector(6, 9, 199));
+				}
+				Kit.Box(EFinish::Dark, Winch + FVector(Face * 203., 0, 160), FVector(5, 200, 200));
 				for (int32 I = 0; I < 5; ++I)
 				{
-					Kit.Box(EFinish::Steel, Winch + FVector(Face * 203., 0, 90 + I * 35.), FVector(6, 190, 9));
+					Kit.Box(EFinish::Steel, Winch + FVector(Face * 205., 0, 90 + I * 35.), FVector(6, 190, 9));
 				}
 			}
 
@@ -1109,10 +1187,45 @@ namespace
 	{
 		for (double Side : {-1., 1.})
 		{
+			// Recessed gallery louvers and the lock's circular bearing covers.
+			const FTransform Gate(FRotator(0, Side * 13., 0), FVector(Side * 780., 2390., 0));
+			const FVector Axis = Gate.TransformVector(FVector::RightVector);
+			if (!bUltra)
+			{
+				Kit.Rod(EFinish::Dark, Gate.TransformPosition({0, -85, 235}), 65, 16, Axis);
+				Kit.Rod(EFinish::Orange, Gate.TransformPosition({0, -96, 235}), 52, 9, Axis);
+				Kit.Rod(EFinish::Steel, Gate.TransformPosition({0, -104, 235}), 40, 10, Axis);
+				for (int32 I = 0; I < 5; ++I)
+				{
+					Kit.Box(EFinish::Steel, {Side * 83., -1746, 532. + I * 21.}, {150, 6, 10});
+				}
+				// Separate the shutter bays with two long hydraulic guide rails.
+				for (double Edge : {-1., 1.})
+				{
+					Kit.Box(EFinish::Steel, {Side * 1410. + Edge * 174., 467, 215}, {16, 12, 430});
+				}
+			}
+			else
+			{
+				for (int32 I = 0; I < 8; ++I)
+				{
+					const double Angle = I * UE_DOUBLE_PI / 4.;
+					Kit.Rod(EFinish::Light, Gate.TransformPosition({46. * FMath::Cos(Angle), -103, 235. + 46. * FMath::Sin(Angle)}), 3, 6, Axis);
+				}
+				for (double Edge : {-1., 1.})
+				{
+					for (double Z : {48., 212., 354.})
+					{
+						Kit.Box(EFinish::Steel, {Side * 1410. + Edge * 145., 461, Z}, {34, 8, 17});
+						Kit.Rod(EFinish::Light, {Side * 1410. + Edge * 145., 455, Z}, 4, 5, FVector::RightVector);
+					}
+				}
+			}
 			const double X = Side * 1150.;
 			if (!bUltra)
 			{
 				Kit.Box(EFinish::Brick, {X, -417, 263}, {230, 5, 246});
+				Kit.Text(Side < 0 ? TEXT("01") : TEXT("02"), {Side * 1400., 949, 355}, 90, 156, FColor(248, 237, 199));
 				Kit.Box(EFinish::Dark, {X, -421, 215}, {186, 4, 93});
 				Kit.Text(Side < 0 ? TEXT("P-01") : TEXT("P-02"), {X, -422, 328}, -90, 72, FColor(248, 237, 199));
 				for (int32 I = -3; I <= 3; ++I)
