@@ -1,4 +1,6 @@
 #include "RixeGraphicsPresets.h"
+#include "RenderTimer.h"
+#include "DynamicRHI.h"
 #include "RixeGraphicsPanel.h"
 #include "Algo/Count.h"
 #include "RixeArtDirection.h"
@@ -1726,12 +1728,16 @@ namespace
 		int32 Index = -1;
 		double Started = 0.0;
 		TArray<double> Frames;
+		double GameMs = 0, RenderMs = 0, GpuMs = 0;
+		int32 GpuSamples = 0;
 		FTSTicker::FDelegateHandle Handle;
 
 		void Next()
 		{
 			++Index;
 			Frames.Reset();
+			GameMs = RenderMs = GpuMs = 0;
+			GpuSamples = 0;
 			Started = FPlatformTime::Seconds();
 			if (Index < static_cast<int32>(ERixeGraphicsPreset::Custom))
 			{
@@ -1752,6 +1758,13 @@ namespace
 			if (Elapsed > 1.0)
 			{
 				Frames.Add(Delta * 1000.0);
+				GameMs += FPlatformTime::ToMilliseconds(GGameThreadTime);
+				RenderMs += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+				if (const uint32 Cycles = RHIGetGPUFrameCycles())
+				{
+					GpuMs += FPlatformTime::ToMilliseconds(Cycles);
+					++GpuSamples;
+				}
 			}
 			if (Elapsed < Hold)
 			{
@@ -1765,6 +1778,8 @@ namespace
 				for (const double F : Frames) { Sum += F; }
 				const double Avg = Sum / Frames.Num();
 				const double P99 = Sorted[FMath::Min(Sorted.Num() - 1, FMath::FloorToInt(Sorted.Num() * 0.99))];
+				UE_LOG(LogRixeGraphics, Display, TEXT("SweepTiming game=%.3f render=%.3f gpu=%.3f gpuSamples=%d median=%.3f"),
+					GameMs / Frames.Num(), RenderMs / Frames.Num(), GpuSamples ? GpuMs / GpuSamples : -1., GpuSamples, Sorted[Sorted.Num() / 2]);
 				const int32 Spikes = Algo::CountIf(Frames, [](double Ms) { return Ms > 50.; });
 				UE_LOG(LogRixeGraphics, Display, TEXT("Frames over 50 ms: %d"), Spikes);
 				UE_LOG(LogRixeGraphics, Display, TEXT("SWEEP %s: frames=%d avgFPS=%.1f avgFrame=%.2fms worst1%%Frame=%.2fms (1%%low=%.1fFPS) maxFrame=%.2fms"),
