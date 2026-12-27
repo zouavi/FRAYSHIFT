@@ -524,6 +524,11 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	// Keep the Blueprint’s row references and keep the heading on its own line.
 	auto* Arsenal = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageArsenal")));
 	auto* Head = Cast<UTextBlock>(Tree.FindWidget(TEXT("TxtArsenal")));
+	if (auto* Attachments = Cast<UTextBlock>(Tree.FindWidget(TEXT("LblAtt"))))
+	{
+		Attachments->SetText(LOCTEXT("MainAttachments", "Accessoires de l’arme principale"));
+		Attachments->SetToolTipText(LOCTEXT("EditAttachments", "Sélectionnez l’arme principale pour modifier ses accessoires."));
+	}
 	if (Arsenal && Head && Arsenal->GetChildIndex(Head) == 0)
 	{
 		TArray<TPair<UWidget*,const UVerticalBoxSlot*>> Rows;

@@ -236,6 +236,8 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("nothing to do without a widget"), Buttons->AddToMenu(nullptr));
 	TestTrue(TEXT("the row is added to the menu"), Buttons->AddToMenu(Menu));
+	const auto* Attachments = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("LblAtt")));
+	TestTrue(TEXT("accessories identify their weapon"), Attachments && Attachments->GetText().ToString().Contains(TEXT("principale")));
 	TestEqual(TEXT("four rows more"), Page->GetChildrenCount(), Before + 4);
 
 	const int32 Row = Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowSocial")));
