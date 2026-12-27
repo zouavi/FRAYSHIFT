@@ -163,6 +163,11 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 							const bool bHarbour = FString(Map) == TEXT("Lvl_RixeEstuaire") &&
 								((Bounds.Min.Z >= -0.01 && Bounds.Max.Z < 1.) || Bounds.Min.Y > 2170. ||
 								(C.X - E.X >= 2347. && C.X + E.X <= 2362. && C.Y + E.Y <= 1320. && Bounds.Min.Z >= 45. && Bounds.Max.Z <= 637.) ||
+								// Door guides and hinges against the baffle (Y=475), grille on the bend (Y=-1760).
+								(FMath::Abs(C.X - 1410.) + E.X <= 183. && Bounds.Min.Y >= 452. && Bounds.Max.Y <= 475. &&
+									Bounds.Min.Z >= 0. && Bounds.Max.Z <= 430.) ||
+								(C.X + E.X <= 160. && Bounds.Min.Y >= -1750. && Bounds.Max.Y <= -1742. &&
+									Bounds.Min.Z >= 526. && Bounds.Max.Z <= 622.) ||
 								(FMath::Abs(C.X - 1150.) + E.X <= 140. && Bounds.Min.Y >= -430. && Bounds.Max.Y <= -413.));
 							TestTrue(TEXT("only surveyed facade, floor and crane fittings below roof height"),
 								Bounds.Min.Z > 800. || bDeck || bCrane || bHarbour);
