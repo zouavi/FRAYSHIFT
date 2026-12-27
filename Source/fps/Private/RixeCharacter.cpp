@@ -430,6 +430,7 @@ bool ARixeCharacter::RixeServerCanReach(const ARixeDoor* Door) const
 	// Same channel as the client trace; other pawns in the way are skipped (a few retries at most).
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(RixeInteractServer), false);
 	RixeAddSelfToIgnore(this, Params);
+	bool bRetriedSeam = false;
 	for (int32 Attempt = 0; Attempt < 4; ++Attempt)
 	{
 		FHitResult Hit;
@@ -441,6 +442,15 @@ bool ARixeCharacter::RixeServerCanReach(const ARixeDoor* Door) const
 		if (HitActor == Door)
 		{
 			return true;
+		}
+		// Both closed leaves can share the closest point. The sphere on the client
+		// and this ray can pick different leaves. Retry just inside the selected
+		// leaf, keeping every wall and the other door in the query.
+		if (!bRetriedSeam && Cast<ARixeDoor>(HitActor) && Hit.ImpactPoint.Equals(Closest, 0.5))
+		{
+			bRetriedSeam = true;
+			Closest += (Door->Leaf->Bounds.Origin - Closest).GetSafeNormal();
+			continue;
 		}
 		if (!Cast<APawn>(HitActor))
 		{
