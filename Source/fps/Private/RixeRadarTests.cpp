@@ -3,8 +3,43 @@
 #include "RixeKeyBindings.h"
 #include "RixePing.h"
 #include "RixeRadar.h"
+#include "Engine/World.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeRadarScanTest, "RIXE.Radar.StationaryScan", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+bool FRixeRadarScanTest::RunTest(const FString&)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	if (!TestNotNull(TEXT("empty world"), World)) { return false; }
+	FRixeMapGrid Grid;
+	auto Scan = [&](FVector Feet, double Range, bool bContrast = false)
+	{
+		int32 Total = 0;
+		for (int32 Frame = 0; Frame < 20; ++Frame)
+		{
+			Total += Grid.Update(*World, Feet, true, Range, bContrast);
+		}
+		return Total;
+	};
+	const FVector Start = FVector::ZeroVector;
+	const FVector Step(50, 0, 0);
+	const FVector Upstairs(50, 0, 150);
+	const int32 Initial = Scan(Start, 300);
+	TestTrue(TEXT("filled across frames"), Initial > FRixeMapGrid::PerFrame);
+	TestEqual(TEXT("stationary"), Scan(Start, 300), 0);
+	TestEqual(TEXT("contrast redraw needs no new traces"), Scan(Start, 300, true), 0);
+	const int32 Edge = Scan(Step, 300);
+	TestTrue(TEXT("only the new edge"), Edge > 0 && Edge < Initial);
+	TestEqual(TEXT("new floor"), Scan(Upstairs, 300), Initial);
+	TestTrue(TEXT("larger range"), Scan(Upstairs, 500) > Initial);
+	Grid.Reset();
+	TestEqual(TEXT("same centre after clearing"), Scan(Upstairs, 300), Initial);
+	Grid.Reset();
+	TestEqual(TEXT("explicit reset at same range"), Scan(Upstairs, 300), Initial);
+	World->DestroyWorld(false);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixePingRulesTest, "RIXE.Ping.Rules", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 bool FRixePingRulesTest::RunTest(const FString&)
