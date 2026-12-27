@@ -693,7 +693,7 @@ namespace
 		Kit.Box(EFinish::Light, {3920, 0, 892}, {285, 1430, 29});
 		for (double Side : {-1., 1.})
 		{
-			Kit.Box(EFinish::Steel, {3950, Side * 676, 620}, {104, 35, 534});
+			Kit.Box(EFinish::Steel, {3956, Side * 676, 620}, {104, 35, 534});
 			Kit.Box(EFinish::Dark, {3978, Side * 1334, 516}, {80, 1270, 324});
 			Kit.Box(EFinish::Light, {3930, Side * 1334, 690}, {200, 1285, 32});
 			Kit.Link(EFinish::Orange, {3890, Side * 676, 846}, {3890, Side * 1100, 697}, 15);
@@ -738,11 +738,11 @@ namespace
 				const double Y = Side * (754. + 165. * I);
 				if (!bUltra)
 				{
-					Kit.Box(EFinish::Steel, {3918, Y, 518}, {56, 32, 292}, FRotator(0, Side * 24., 0));
+					Kit.Box(EFinish::Steel, {3918, Y, 535}, {56, 32, 260}, FRotator(0, Side * 24., 0));
 				}
 				else
 				{
-					for (double Z : {398., 640.})
+					for (double Z : {428., 640.})
 					{
 						Kit.Box(EFinish::Light, {3886, Y, Z}, {29, 48, 14});
 					}

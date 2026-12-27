@@ -140,11 +140,12 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 							const FVector E = Bounds.GetExtent();
 							if (FString(Map) == TEXT("Lvl_RixeRange"))
 							{
+								// Six bays centred on X=300. No detail below the 400 cm clearance.
 								const bool bRangeFitting =
-									(C.X + E.X <= 1550. && C.Y - E.Y >= 1875. && C.Y + E.Y <= 2000.
+									(FMath::Abs(Bounds.GetCenter().X - 300.) + E.X <= 1835. && C.Y - E.Y >= 1875. && C.Y + E.Y <= 2000.
 										&& Bounds.Min.Z >= 505. && Bounds.Max.Z <= 800.) ||
 									(Bounds.Min.X >= 3870. && Bounds.Max.X <= 3960. && C.Y - E.Y >= 700.
-										&& C.Y + E.Y <= 1950. && Bounds.Min.Z >= 360. && Bounds.Max.Z <= 670.);
+										&& C.Y + E.Y <= 1950. && Bounds.Min.Z > 400. && Bounds.Max.Z <= 670.);
 								TestTrue(TEXT("range parts stay on the gallery, baffles and backstop"), bRangeFitting);
 								++Parts;
 								continue;
