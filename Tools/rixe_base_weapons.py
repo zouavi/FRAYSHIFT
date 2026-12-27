@@ -610,6 +610,12 @@ def main():
             gk.scene()
             g = gk.Kit('SM_%s_LOD%d' % (gid, lod), max(0, 3 - lod))
             models[gid](g)
+            if gid == "Wpn_BASTION":
+                g.accent_strip(9, 8.7, 16, 0.38, 1.92)
+            elif gid == "Wpn_ORMEAU":
+                g.accent_strip(8, 7.2, 18, 0.53, 2.98)
+            elif gid == "Wpn_VAPEUR":
+                g.accent_strip(8, 6.4, 17, 0.45, 2.24)
             final = g.bake()
             if lod == 4:
                 gk.reduced(final)
