@@ -12,6 +12,8 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
+#include "Engine/PointLight.h"
+#include "Components/PointLightComponent.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -136,15 +138,88 @@ namespace
 				if (!Source) { continue; }
 				const FName Name = Source->GetFName();
 				float Strength = 0.f;
-				if (Name == TEXT("MI_Hall_Metal")) { Strength = 0.62f; }
-				else if (Name == TEXT("MI_Hall_Slabs")) { Strength = 0.74f; }
-				else if (Name == TEXT("MI_Hall_Brick")) { Strength = 1.20f; }
-				else if (Name == TEXT("MI_Hall_Stone")) { Strength = 1.0f; }
-				if (Strength <= 0.f) { continue; }
+				if (Name == TEXT("MI_Hall_Metal")) { Strength = 0.65f; }
+				else if (Name == TEXT("MI_Hall_Slabs")) { Strength = 0.76f; }
+				else if (Name == TEXT("MI_Hall_Brick")) { Strength = 1.22f; }
+				else if (Name == TEXT("MI_Hall_Stone")) { Strength = 1.02f; }
+				else if (Name == TEXT("MI_Hall_Wood")) { Strength = 1.04f; }
+				else if (Name == TEXT("MI_Hall_Glass")) { Strength = 1.f; }
+				else if (Name != TEXT("M_HallGlazing")) { continue; }
+
+				// One variant per original surface, preserving the vertex paint, UVs
+				// and normal maps of the railway kit. No extra texture or glass pass.
 				UMaterialInstanceDynamic*& Detail = Library.FindOrAdd(Source);
-				if (!Detail) { Detail = UMaterialInstanceDynamic::Create(Source, &World); }
-				if (!Detail) { continue; }
-				Art.AddQualitySurface(*Mesh, Slot, *Source, *Detail, 4, Strength, Strength * 1.12f);
+				if (!Detail)
+				{
+					Detail = UMaterialInstanceDynamic::Create(Source, &World);
+					if (!Detail) { continue; }
+					if (Name == TEXT("M_HallGlazing"))
+					{
+						Detail->SetVectorParameterValue(TEXT("Daylight"), FLinearColor(0.20f, 0.50f, 0.63f));
+					}
+					else if (Name == TEXT("MI_Hall_Glass"))
+					{
+						Detail->SetVectorParameterValue(TEXT("EmissiveTint"), FLinearColor(0.51f, 0.81f, 0.90f));
+						Detail->SetScalarParameterValue(TEXT("Roughness"), 0.37f);
+					}
+					else if (Name == TEXT("MI_Hall_Metal"))
+					{
+						Detail->SetScalarParameterValue(TEXT("Metallic"), 0.36f);
+						Detail->SetScalarParameterValue(TEXT("Roughness"), 0.69f);
+						Detail->SetVectorParameterValue(TEXT("Rust"), FLinearColor(0.19f, 0.075f, 0.033f));
+					}
+					else if (Name == TEXT("MI_Hall_Slabs"))
+					{
+						// Keep the low spots reflective, with drier concrete between them.
+						Detail->SetScalarParameterValue(TEXT("WaterLevel"), 0.64f);
+						Detail->SetScalarParameterValue(TEXT("Damp"), 0.50f);
+					}
+					else if (Name == TEXT("MI_Hall_Brick"))
+					{
+						Detail->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.91f, 0.96f, 1.02f));
+						Detail->SetScalarParameterValue(TEXT("Macro"), 0.56f);
+					}
+					else if (Name == TEXT("MI_Hall_Stone"))
+					{
+						Detail->SetScalarParameterValue(TEXT("Grime"), 0.33f);
+						Detail->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.09f, 1.10f, 1.06f));
+					}
+					else if (Name == TEXT("MI_Hall_Wood"))
+					{
+						Detail->SetScalarParameterValue(TEXT("Macro"), 0.44f);
+						Detail->SetScalarParameterValue(TEXT("Roughness"), 0.90f);
+					}
+				}
+				Art.AddQualitySurface(*Mesh, Slot, *Source, *Detail, 2, Strength, Strength * 1.14f);
+			}
+		}
+	}
+
+	void LightDepot(UWorld& World)
+	{
+		// Preserve the angle of the roof shadows and the full shadow distance.
+		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
+		{
+			if (auto* Sun = Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+			{
+				Sun->SetLightColor(FLinearColor(1.f, 0.79f, 0.59f));
+				Sun->SetLightSourceAngle(0.82f);
+				Sun->SetCascadeTransitionFraction(0.16f);
+			}
+		}
+		for (TActorIterator<ASkyLight> It(&World); It; ++It)
+		{
+			It->GetLightComponent()->SetIntensity(2.42f);
+			It->GetLightComponent()->SetLightColor(FLinearColor(0.68f, 0.84f, 1.f));
+		}
+		// Existing pendants only. Reduce the hot spots on the gantry and booth.
+		for (TActorIterator<APointLight> It(&World); It; ++It)
+		{
+			auto* Lamp = It->PointLightComponent.Get();
+			if (Lamp && FMath::IsNearlyEqual(Lamp->AttenuationRadius, 435.f) && FMath::IsNearlyEqual(Lamp->Intensity, 75.f))
+			{
+				Lamp->SetIntensity(58.f);
+				Lamp->SetLightColor(FLinearColor(1.f, 0.68f, 0.39f));
 			}
 		}
 	}
@@ -617,6 +692,7 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 	else if (bDepot)
 	{
 		DressDepot(*this, World);
+		LightDepot(World);
 	}
 	else
 	{
@@ -671,9 +747,9 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		{
 			// Keep the roof bright and let the covered walkways adapt.
 			S.bOverride_AutoExposureBias = true;
-			S.AutoExposureBias = -0.58f;
+			S.AutoExposureBias = -0.63f;
 			S.bOverride_ColorGammaShadows = true;
-			S.ColorGammaShadows = FVector4(1, 1, 1, 1.08);
+			S.ColorGammaShadows = FVector4(1, 1, 1, 1.14);
 		}
 		if (bEstuaire)
 		{
@@ -787,7 +863,8 @@ void URixeArtDirection::ApplyQuality(int32 Shading, int32 PostProcess)
 		{
 			Material = Detailed;
 		}
-		if (Detailed && Material == Detailed)
+		// Unlit roof glazing has no normal input.
+		if (Detailed && Material == Detailed && Surface.HighNormal > 0.f)
 		{
 			Detailed->SetScalarParameterValue(TEXT("NormalStrength"), Shading >= 4 ? Surface.UltraNormal : Surface.HighNormal);
 		}

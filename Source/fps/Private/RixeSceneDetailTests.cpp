@@ -12,6 +12,7 @@
 #include "Components/PrimitiveComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "UObject/Package.h"
@@ -105,19 +106,21 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 		UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, Map, Package);
 		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
 		const TArray<AActor*> Layers = RixeSceneDetail::BuildQualityLayers(*World);
-		TestEqual(FString::Printf(TEXT("%s: two optional layers"), Map), Layers.Num(), 2);
-		if (Layers.Num() == 2)
+		const int32 FirstLevel = FString(Map) == TEXT("Lvl_RixeDepot") ? 2 : 3;
+		const int32 Expected = 5 - FirstLevel;
+		TestEqual(FString::Printf(TEXT("%s: optional layers"), Map), Layers.Num(), Expected);
+		if (Layers.Num() == Expected)
 		{
-			for (int32 Quality = 0; Quality <= 4; ++Quality)
+			// Also return from Ultra to the two lowest profiles without reloading.
+			for (int32 Quality : {0, 1, 2, 3, 4, 1, 0})
 			{
 				RixeSceneDetail::SetQualityLayersVisible(*World, Quality);
-				const bool bDetail = RixeSceneDetail::IsEnabled();
-				TestEqual(FString::Printf(TEXT("%s, quality %d: high"), Map, Quality), !Layers[0]->IsHidden(), bDetail && Quality >= 3);
-				TestEqual(FString::Printf(TEXT("%s, quality %d: ultra"), Map, Quality), !Layers[1]->IsHidden(), bDetail && Quality >= 4);
+				for (int32 I = 0; I < Layers.Num(); ++I)
+				{
+					TestEqual(FString::Printf(TEXT("%s, quality %d: layer %d"), Map, Quality, I),
+						!Layers[I]->IsHidden(), RixeSceneDetail::IsEnabled() && Quality >= FirstLevel + I);
+				}
 			}
-			// Switch back without a reload. Both layers must stop drawing.
-			RixeSceneDetail::SetQualityLayersVisible(*World, 0);
-			TestTrue(TEXT("return to Ultra performance hides both finish layers"), Layers[0]->IsHidden() && Layers[1]->IsHidden());
 
 			for (AActor* Layer : Layers)
 			{
@@ -156,6 +159,20 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 								(Bounds.Min.Z >= 399.9 && Bounds.Max.Z <= 401.2 && C.Y + E.Y < 150. && C.X + E.X <= 1400.) ||
 								(C.Y - E.Y >= 149. && C.Y + E.Y <= 157. && C.X + E.X <= 1400. && Bounds.Min.Z >= 300. && Bounds.Max.Z <= 400.) ||
 								(C.X - E.X >= 1377. && C.X + E.X <= 1402. && Bounds.Min.Z >= 500. && Bounds.Max.Z <= 700.));
+							// The transom and crest stay on the end wall. The polished strips and
+							// track clips must fit the four 22 cm channels and clear both engines.
+							const double DX = FMath::Abs(C.X - 700.);
+							const double DY = FMath::Abs(C.Y - 1000.);
+							const bool bFascia = FString(Map) == TEXT("Lvl_RixeDepot") &&
+								Bounds.Min.Z >= 410.99 && Bounds.Max.Z <= 437.01 && Bounds.GetCenter().X * Bounds.GetCenter().Y < 0. &&
+								DX + E.X <= 245.1 && DY + E.Y <= 245.1 && (DX - E.X > 230.9 || DY - E.Y > 230.9);
+							const bool bTerminus = FString(Map) == TEXT("Lvl_RixeDepot") &&
+								C.X - E.X >= 1946. && C.X + E.X <= 2020. && C.Y + E.Y <= 331. &&
+								Bounds.Min.Z >= 260. && Bounds.Max.Z <= 692.;
+							const bool bRail = FString(Map) == TEXT("Lvl_RixeDepot") &&
+								Bounds.Min.Z >= .88 && Bounds.Max.Z <= 2.01 && C.X + E.X <= 960.01 &&
+								FMath::Abs(FMath::Abs(C.Y - 280.) - 75.) + E.Y <= 11.01 &&
+								FMath::Abs(Bounds.GetCenter().X + FMath::Sign(Bounds.GetCenter().Y) * 150.) - E.X >= 299.99;
 							const bool bCrane = FString(Map) == TEXT("Lvl_RixeDepot") &&
 								((FMath::Abs(C.X - 1200.) + E.X <= 55. && C.Y - E.Y >= 1439. && C.Y + E.Y <= 1463. && Bounds.Min.Z >= 316. && Bounds.Max.Z <= 440.) ||
 								(C.X - E.X >= 146. && C.X + E.X <= 213. && FMath::Abs(C.Y - 665.) + E.Y <= 97. &&
@@ -170,7 +187,7 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 									Bounds.Min.Z >= 526. && Bounds.Max.Z <= 622.) ||
 								(FMath::Abs(C.X - 1150.) + E.X <= 140. && Bounds.Min.Y >= -430. && Bounds.Max.Y <= -413.));
 							TestTrue(TEXT("only surveyed facade, floor and crane fittings below roof height"),
-								Bounds.Min.Z > 800. || bDeck || bCrane || bHarbour);
+								Bounds.Min.Z > 800. || bDeck || bCrane || bHarbour || bTerminus || bRail || bFascia);
 							++Parts;
 						}
 					}
@@ -183,6 +200,49 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeDepotSurfaceTest, "RIXE.SceneDetail.DepotSurfaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeDepotSurfaceTest::RunTest(const FString& Parameters)
+{
+	UPackage* Package = CreatePackage(TEXT("/Temp/RixeDepotSurfaces/Lvl_RixeDepot"));
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("Lvl_RixeDepot"), Package);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	auto* Roof = World->SpawnActor<AStaticMeshActor>();
+	Roof->Tags.Add(TEXT("DepotVisual"));
+	auto* Mesh = Roof->GetStaticMeshComponent();
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rixe/Maps/Depot/Hall/SM_Hall_Roof500.SM_Hall_Roof500")));
+	const auto Base = Mesh->GetMaterials();
+	const int32 Metal = Base.IndexOfByPredicate([](const UMaterialInterface* M) { return M && M->GetFName() == TEXT("MI_Hall_Metal"); });
+	const int32 Glass = Base.IndexOfByPredicate([](const UMaterialInterface* M) { return M && M->GetFName() == TEXT("M_HallGlazing"); });
+	if (TestTrue(TEXT("real roof has metal and glazing slots"), Metal != INDEX_NONE && Glass != INDEX_NONE))
+	{
+		auto* Art = NewObject<URixeArtDirection>(World);
+		Art->OnWorldBeginPlay(*World);
+		Art->ApplyQuality(2, 0);
+		auto* Paint = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Metal));
+		auto* Pane = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Glass));
+		if (TestNotNull(TEXT("painted roof"), Paint) && TestNotNull(TEXT("tinted glazing"), Pane))
+		{
+			const float Strength = Paint->K2_GetScalarParameterValue(TEXT("NormalStrength"));
+			TestTrue(TEXT("glass tint"), FMath::IsNearlyEqual(Pane->K2_GetVectorParameterValue(TEXT("Daylight")).R, 0.20f));
+			Art->ApplyQuality(4, 4);
+			TestTrue(TEXT("Ultra increases metal relief"), Paint->K2_GetScalarParameterValue(TEXT("NormalStrength")) > Strength);
+			Art->ApplyQuality(1, 4);
+			TestTrue(TEXT("low shading restores both original slots"), Mesh->GetMaterials() == Base);
+			Art->ApplyQuality(2, 2);
+			TestTrue(TEXT("Balanced restores its relief"), FMath::IsNearlyEqual(Paint->K2_GetScalarParameterValue(TEXT("NormalStrength")), Strength));
+			Art->ApplyQuality(0, 0);
+			TestTrue(TEXT("Ultra performance restores the original roof"), Mesh->GetMaterials() == Base);
+		}
+	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMapMaterialQualityTest, "RIXE.SceneDetail.MaterialQuality",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -230,9 +290,9 @@ bool FRixeMapMaterialQualityTest::RunTest(const FString& Parameters)
 		UltraOnly->SetStaticMesh(Mesh->GetStaticMesh());
 		Art->AddQualitySurface(*UltraOnly, 0, *Base, *UltraMaterial, 4, 0.74f, 0.83f);
 		Art->ApplyQuality(3, 3);
-		TestTrue(TEXT("Depot detailed normal enhancement does not change High"), UltraOnly->GetMaterial(0) == Base);
+		TestTrue(TEXT("A level 4 variant leaves High unchanged"), UltraOnly->GetMaterial(0) == Base);
 		Art->ApplyQuality(4, 4);
-		TestTrue(TEXT("Depot Ultra uses the enhanced material"), UltraOnly->GetMaterial(0) == UltraMaterial);
+		TestTrue(TEXT("Ultra uses the level 4 material"), UltraOnly->GetMaterial(0) == UltraMaterial);
 	}
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
