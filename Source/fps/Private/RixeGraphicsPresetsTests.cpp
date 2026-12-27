@@ -14,6 +14,74 @@
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
 
+#if defined(RIXE_WITH_FSR)
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "SceneViewExtension.h"
+#include "Rendering/SlateRenderer.h"
+#include "TemporalUpscaler.h"
+
+namespace
+{
+	// Inspect the game's actual view after the two providers have registered their upscalers.
+	class FRixeGpuProbe final : public FSceneViewExtensionBase
+	{
+	public:
+		explicit FRixeGpuProbe(const FAutoRegister& Register) : FSceneViewExtensionBase(Register) {}
+		int32 GetPriority() const override { return -10000; }
+		void BeginRenderViewFamily(FSceneViewFamily& Family) override
+		{
+			if (Family.Views.IsEmpty() || !Family.Views[0]->bIsGameView || Family.Views[0]->bIsSceneCapture) return;
+			const auto* Interface = Family.GetTemporalUpscalerInterface();
+			Provider = Interface ? Interface->GetDebugName() : TEXT("Unreal");
+			++Views;
+		}
+		FString Provider;
+		int32 Views = 0;
+		int32 Draws = 0;
+	};
+
+	FAutoConsoleCommandWithWorld GpuCheck(TEXT("rixe.gfx.GpuCheck"),
+		TEXT("Standalone, disposable profile only. Cycles GPU settings, logs rendered views and restores the initial modes."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			auto* G = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+			if (!G || GIsEditor || !FParse::Param(FCommandLine::Get(), TEXT("RixeGpuTest"))) return;
+			using E = ERixeUpscaler;
+			using R = ERixeReflex;
+			const E Initial = G->CurrentUpscaler();
+			const R Original = G->CurrentReflex();
+			auto Probe = FSceneViewExtensions::NewExtension<FRixeGpuProbe>();
+			FSlateApplication::Get().GetRenderer()->OnSlateWindowRendered().AddSPLambda(&Probe.Get(), [P = &Probe.Get()](SWindow&) { ++P->Draws; });
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(G,
+				[G, Probe, Initial, Original, bOriginalFI = false, Step = 0](float) mutable
+			{
+				if (Probe->Views < 12) return true;
+				if (Step == 0) bOriginalFI = G->FrameGenerationEnabled();
+				const float Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetFloat();
+				UE_LOG(LogTemp, Display, TEXT("GPU check %d: view=%s scale=%.2f Reflex=%d available=%d FSR=%d XeSS=%d"),
+					Step, *Probe->Provider, Scale, int32(G->CurrentReflex()), G->HasReflex(),
+					G->SupportsUpscaler(E::FSR), G->SupportsUpscaler(E::XeSS));
+				UE_LOG(LogTemp, Display, TEXT("GPU check FI=%d available=%d views=%d draws=%d"),
+					G->FrameGenerationEnabled(), G->HasFrameGeneration(), Probe->Views, Probe->Draws);
+				Probe->Draws = 0;
+				Probe->Views = 0;
+				switch (Step++)
+				{
+				case 0: G->SetReflex(R::On); G->SetUpscaler(E::FSR); break;
+				case 1: G->SetReflex(R::Boost); G->SetUpscaler(E::XeSS); break;
+				case 2: G->SetReflex(R::Off); G->SetUpscaler(E::Unreal); break;
+				case 3: G->SetFrameGeneration(true); break;
+				case 4: G->SetFrameGeneration(false); break;
+				case 5: G->SetFrameGeneration(bOriginalFI); G->SetReflex(Original); G->SetUpscaler(Initial); break;
+				default: return false;
+				}
+				return true;
+			}));
+		}));
+}
+#endif
+
 namespace
 {
 	constexpr EAutomationTestFlags GfxTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
@@ -197,6 +265,41 @@ bool FRixeSprintToggleSavedTest::RunTest(const FString&)
 	L.bSprintToggle = true;
 	L.ResetToDefault();
 	TestFalse(TEXT("local data reset"), L.bSprintToggle);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeReflexSavedTest, "RIXE.GraphicsPresets.Reflex", GfxTestFlags)
+bool FRixeReflexSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S, L;
+	for (auto Mode : { ERixeUpscaler::XeSS, ERixeUpscaler::FSR, ERixeUpscaler::Unreal })
+	{
+		S.Upscaler = Mode;
+		TestTrue(TEXT("provider round trip"), L.FromJson(S.ToJson()) && L.Upscaler == Mode);
+	}
+	S.bFrameGeneration = true;
+	TestTrue(TEXT("frame generation saved"), L.FromJson(S.ToJson()) && L.bFrameGeneration);
+	TestTrue(TEXT("legacy generation off"), L.FromJson(S.ToJson().Replace(TEXT("FrameGeneration"), TEXT("other"))) && !L.bFrameGeneration);
+	S.Upscaler = ERixeUpscaler::FSR;
+	TestTrue(TEXT("unknown provider"), L.FromJson(S.ToJson().Replace(TEXT("FSR"), TEXT("invalid"))) && L.Upscaler == ERixeUpscaler::Unreal);
+	TestTrue(TEXT("default off"), S.Reflex == ERixeReflex::Off);
+	for (auto Mode : { ERixeReflex::On, ERixeReflex::Boost, ERixeReflex::Off })
+	{
+		S.Reflex = Mode;
+		S.SelectPreset(ERixeGraphicsPreset::Ultra);
+		TestTrue(TEXT("independent of quality"), L.FromJson(S.ToJson()) && L.Reflex == Mode);
+	}
+	S.Reflex = ERixeReflex::Boost;
+	TestTrue(TEXT("unknown mode"), L.FromJson(S.ToJson().Replace(TEXT("Boost"), TEXT("invalid"))) && L.Reflex == ERixeReflex::Off);
+	TestTrue(TEXT("legacy file"), L.FromJson(S.ToJson().Replace(TEXT("Reflex"), TEXT("other"))) && L.Reflex == ERixeReflex::Off);
+	S.ResetToDefault();
+	TestFalse(TEXT("generation reset"), S.bFrameGeneration);
+	TestTrue(TEXT("native reset"), S.Upscaler == ERixeUpscaler::Unreal);
+	TestTrue(TEXT("reset"), S.Reflex == ERixeReflex::Off);
+	if (GIsEditor || IsRunningCommandlet())
+	{
+		TestFalse(TEXT("hidden outside the game"), URixeGraphicsSubsystem::HasReflex());
+	}
 	return true;
 }
 

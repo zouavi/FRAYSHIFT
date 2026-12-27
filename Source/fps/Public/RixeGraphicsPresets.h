@@ -9,6 +9,9 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeGraphicsPresets.generated.h"
 
+enum class ERixeUpscaler : uint8 { Unreal, FSR, XeSS };
+enum class ERixeReflex : uint8 { Off, On, Boost };
+
 class SRixeGraphicsPanel;
 class SWidget;
 class UTextBlock;
@@ -251,6 +254,9 @@ public:
 	int32 FrameRateLimit = 0;
 	int32 MenuFrameRateLimit = 0;
 	bool bVSync = false;
+	bool bFrameGeneration = false;
+	ERixeUpscaler Upscaler = ERixeUpscaler::Unreal;
+	ERixeReflex Reflex = ERixeReflex::Off;
 
 	/**
 	 * A damaged file is set aside and the last valid copy ("<Path>.bak") is used instead. Returns false without any
@@ -369,6 +375,15 @@ public:
 	int32 GetActiveFrameRateLimit() const;
 	bool IsVSyncActive() const;
 	void SetFramePacing(int32 Limit, bool bVSync);
+	static bool SupportsUpscaler(ERixeUpscaler Mode);
+	static ERixeUpscaler CurrentUpscaler();
+	void SetUpscaler(ERixeUpscaler Mode);
+	static bool HasFrameGeneration();
+	static bool FrameGenerationEnabled();
+	void SetFrameGeneration(bool bEnable);
+	static bool HasReflex();
+	static ERixeReflex CurrentReflex();
+	void SetReflex(ERixeReflex Mode);
 
 	/** Sends a size to the engine, without saving it. */
 	static void ShowInterfaceSize(int32 Percent);

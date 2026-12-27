@@ -109,6 +109,9 @@ private:
 	int32 OpenedFrameRateLimit = 0;
 	int32 OpenedMenuLimit = 0;
 	bool bOpenedVSync = false;
+	bool bOpenedFrameGeneration = false;
+	ERixeUpscaler OpenedUpscaler = ERixeUpscaler::Unreal;
+	ERixeReflex OpenedReflex = ERixeReflex::Off;
 
 	TOptional<FRixeDisplayMode> DisplayPick;
 	bool bShowAll = false;

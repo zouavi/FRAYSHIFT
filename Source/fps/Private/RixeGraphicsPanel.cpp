@@ -191,6 +191,9 @@ void SRixeGraphicsPanel::Construct(const FArguments& InArgs)
 		bOpenedVSync = G->IsVSyncEnabled();
 		OpenedMenuLimit = G->GetMenuFrameRateLimit();
 	}
+	bOpenedFrameGeneration = URixeGraphicsSubsystem::FrameGenerationEnabled();
+	OpenedUpscaler = URixeGraphicsSubsystem::CurrentUpscaler();
+	OpenedReflex = URixeGraphicsSubsystem::CurrentReflex();
 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	ChildSlot
@@ -420,6 +423,63 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 	BuildDisplay(Box);
 	BuildFramePacing(Box);
 	BuildInterfaceSize(Box);
+	const bool bFSR = Graphics.IsValid() && URixeGraphicsSubsystem::SupportsUpscaler(ERixeUpscaler::FSR);
+	const bool bXeSS = Graphics.IsValid() && URixeGraphicsSubsystem::SupportsUpscaler(ERixeUpscaler::XeSS);
+	if (bFSR || bXeSS)
+	{
+		Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
+		[Heading(LOCTEXT("UpscaleTitle", "Mise à l’échelle · Le mode Qualité remplace le % du préréglage"))];
+		TSharedRef<SHorizontalBox> Modes = SNew(SHorizontalBox);
+		auto AddProvider = [this, Modes](ERixeUpscaler Mode, FText Label)
+		{
+			Modes->AddSlot().FillWidth(1.f).Padding(2.f)
+			[
+				Button(Label, [this, Mode]() { if (Graphics.IsValid()) Graphics->SetUpscaler(Mode); },
+					[Mode]() { return URixeGraphicsSubsystem::CurrentUpscaler() == Mode; })
+			];
+		};
+		AddProvider(ERixeUpscaler::Unreal, LOCTEXT("UpscaleDefault", "Unreal"));
+		if (bFSR) AddProvider(ERixeUpscaler::FSR, LOCTEXT("UpscaleFSR", "AMD FSR · Qualité"));
+		if (bXeSS) AddProvider(ERixeUpscaler::XeSS, LOCTEXT("UpscaleXeSS", "Intel XeSS · Qualité"));
+		Box->AddSlot().AutoHeight()[Modes];
+	}
+	if (Graphics.IsValid() && (URixeGraphicsSubsystem::HasFrameGeneration() || URixeGraphicsSubsystem::FrameGenerationEnabled()))
+	{
+		Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
+		[Heading(LOCTEXT("FrameGenTitle", "AMD FSR · Génération d’images"))];
+		Box->AddSlot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(2.f)
+			[Button(LOCTEXT("FrameGenOff", "OFF"), [this]() { if (Graphics.IsValid()) Graphics->SetFrameGeneration(false); },
+				[]() { return !URixeGraphicsSubsystem::FrameGenerationEnabled(); })]
+			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(2.f)
+			[Button(LOCTEXT("FrameGenOn", "ON"), [this]() { if (Graphics.IsValid()) Graphics->SetFrameGeneration(true); },
+				[]() { return URixeGraphicsSubsystem::FrameGenerationEnabled(); })]
+		];
+		Box->AddSlot().AutoHeight()[SNew(STextBlock).AutoWrapText(true)
+			.Text(LOCTEXT("FrameGenHint", "Les images intermédiaires ne rendent pas les commandes plus réactives. La latence peut augmenter."))];
+	}
+	if (Graphics.IsValid() && URixeGraphicsSubsystem::HasReflex())
+	{
+		Box->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
+		[Heading(LOCTEXT("ReflexTitle", "NVIDIA Reflex · Réduction de la latence"))];
+		TSharedRef<SHorizontalBox> Modes = SNew(SHorizontalBox);
+		auto AddMode = [this, Modes](ERixeReflex Mode, FText Label)
+		{
+			Modes->AddSlot().FillWidth(1.f).Padding(2.f)
+			[
+				Button(Label, [this, Mode]() { if (Graphics.IsValid()) Graphics->SetReflex(Mode); },
+					[Mode]() { return URixeGraphicsSubsystem::CurrentReflex() == Mode; })
+			];
+		};
+		AddMode(ERixeReflex::Off, LOCTEXT("ReflexOff", "OFF"));
+		AddMode(ERixeReflex::On, LOCTEXT("ReflexOn", "ON"));
+		AddMode(ERixeReflex::Boost, LOCTEXT("ReflexBoost", "ON + Boost"));
+		Box->AddSlot().AutoHeight()[Modes];
+		Box->AddSlot().AutoHeight()[SNew(STextBlock).AutoWrapText(true)
+			.Text(LOCTEXT("ReflexHint", "Boost peut augmenter la consommation et la chauffe du GPU."))];
+	}
 	BuildMotion(Box);
 
 	// 4. Footer.
@@ -773,7 +833,8 @@ void SRixeGraphicsPanel::AddOptionRow(const TSharedRef<SVerticalBox>& Box, int32
 		for (const int32 Percent : Resolutions)
 		{
 			Add(Button(FText::Format(LOCTEXT("Percent", "{0} %"), FText::AsNumber(Percent)), [this, Group, Percent]() { SetValue(Group, Percent); },
-				[this, Percent]() { return FMath::IsNearlyEqual(Shown.ResolutionScale, static_cast<float>(Percent), 0.5f); }));
+				[this, Percent]() { return URixeGraphicsSubsystem::CurrentUpscaler() == ERixeUpscaler::Unreal && FMath::IsNearlyEqual(Shown.ResolutionScale, static_cast<float>(Percent), 0.5f); },
+				[]() { return URixeGraphicsSubsystem::CurrentUpscaler() == ERixeUpscaler::Unreal; }));
 		}
 	}
 	else if (Group >= FRixeGraphicsRules::ReconstructionIndex && Group < FRixeGraphicsRules::OptionCount)
@@ -1097,13 +1158,28 @@ bool SRixeGraphicsPanel::CanUndo() const
 {
 	return Preset != OpenedPreset || CustomName != OpenedName || Choice != OpenedChoice || InterfaceSize() != OpenedInterfaceSize
 		|| IsMotionReduced() != bOpenedMotionReduced
-		|| (Graphics.IsValid() && (Graphics->GetMenuFrameRateLimit() != OpenedMenuLimit || Graphics->GetFrameRateLimit() != OpenedFrameRateLimit || Graphics->IsVSyncEnabled() != bOpenedVSync));
+		|| (Graphics.IsValid() && (Graphics->GetMenuFrameRateLimit() != OpenedMenuLimit || Graphics->GetFrameRateLimit() != OpenedFrameRateLimit || Graphics->IsVSyncEnabled() != bOpenedVSync))
+		|| URixeGraphicsSubsystem::FrameGenerationEnabled() != bOpenedFrameGeneration
+		|| URixeGraphicsSubsystem::CurrentUpscaler() != OpenedUpscaler
+		|| URixeGraphicsSubsystem::CurrentReflex() != OpenedReflex;
 }
 
 void SRixeGraphicsPanel::Undo()
 {
 	SetInterfaceSize(OpenedInterfaceSize);
 	SetMotionReduced(bOpenedMotionReduced);
+	if (Graphics.IsValid() && URixeGraphicsSubsystem::FrameGenerationEnabled() != bOpenedFrameGeneration)
+	{
+		Graphics->SetFrameGeneration(bOpenedFrameGeneration);
+	}
+	if (Graphics.IsValid() && URixeGraphicsSubsystem::CurrentUpscaler() != OpenedUpscaler)
+	{
+		Graphics->SetUpscaler(OpenedUpscaler);
+	}
+	if (Graphics.IsValid() && URixeGraphicsSubsystem::CurrentReflex() != OpenedReflex)
+	{
+		Graphics->SetReflex(OpenedReflex);
+	}
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
 		if (G->GetMenuFrameRateLimit() != OpenedMenuLimit) { G->SetMenuFrameRateLimit(OpenedMenuLimit); }

@@ -16,6 +16,26 @@
 	],
 	"Plugins": [
 		{
+			"Name": "XeSS",
+			"Enabled": true,
+			"Optional": true,
+			"PlatformAllowList": [ "Win64" ],
+			"TargetDenyList": [ "Server" ]
+		},
+		{
+			"Name": "FSR",
+			"Enabled": true,
+			"Optional": true,
+			"PlatformAllowList": [ "Win64" ],
+			"TargetDenyList": [ "Server" ]
+		},
+		{
+			"Name": "Reflex",
+			"Enabled": true,
+			"PlatformAllowList": [ "Win64" ],
+			"TargetDenyList": [ "Server" ]
+		},
+		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": true,
 			"TargetAllowList": [

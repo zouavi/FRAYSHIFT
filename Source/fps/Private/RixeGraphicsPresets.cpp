@@ -28,6 +28,18 @@
 #include "Misc/Paths.h"
 #include "RenderUtils.h"
 #include "RHIShaderPlatform.h"
+#if defined(RIXE_WITH_REFLEX)
+#include "ReflexBlueprint.h"
+#include "RHI.h"
+#include "Performance/MaxTickRateHandlerModule.h"
+#include "Features/IModularFeatures.h"
+#if defined(RIXE_WITH_FSR)
+#include "FFXFSRTemporalUpscaling.h"
+#include "FFXFrameInterpolationModule.h"
+#include "IFFXFrameInterpolation.h"
+#endif
+#include "DynamicRHI.h"
+#endif
 #include "Scalability.h"
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
@@ -585,6 +597,9 @@ void FRixeGraphicsState::ResetToDefault()
 	FrameRateLimit = 0;
 	MenuFrameRateLimit = 0;
 	bVSync = false;
+	bFrameGeneration = false;
+	Upscaler = ERixeUpscaler::Unreal;
+	Reflex = ERixeReflex::Off;
 }
 
 int32 FRixeGraphicsRules::CleanInterfaceSize(int32 Percent)
@@ -726,6 +741,9 @@ FString FRixeGraphicsState::ToJson() const
 		Root->SetNumberField(TEXT("FrameRateLimit"), FRixeGraphicsRules::CleanFrameRateLimit(FrameRateLimit));
 		Root->SetBoolField(TEXT("VSync"), bVSync);
 	}
+	Root->SetBoolField(TEXT("FrameGeneration"), bFrameGeneration);
+	Root->SetStringField(TEXT("Upscaler"), Upscaler == ERixeUpscaler::FSR ? TEXT("FSR") : Upscaler == ERixeUpscaler::XeSS ? TEXT("XeSS") : TEXT("Unreal"));
+	Root->SetStringField(TEXT("Reflex"), Reflex == ERixeReflex::Boost ? TEXT("Boost") : Reflex == ERixeReflex::On ? TEXT("On") : TEXT("Off"));
 	TArray<TSharedPtr<FJsonValue>> List;
 	for (const FRixeGraphicsCustomConfig& C : CustomConfigs)
 	{
@@ -838,6 +856,14 @@ bool FRixeGraphicsState::FromJson(const FString& Json)
 	bFramePacingConfigured = Root->TryGetNumberField(TEXT("FrameRateLimit"), FrameRateLimit) && Root->TryGetBoolField(TEXT("VSync"), bVSync);
 	FrameRateLimit = bFramePacingConfigured ? FRixeGraphicsRules::CleanFrameRateLimit(FrameRateLimit) : 0;
 	bVSync = bFramePacingConfigured && bVSync;
+	FString Mode;
+	bFrameGeneration = false;
+	Root->TryGetBoolField(TEXT("FrameGeneration"), bFrameGeneration);
+	FString Provider;
+	Root->TryGetStringField(TEXT("Upscaler"), Provider);
+	Upscaler = Provider == TEXT("FSR") ? ERixeUpscaler::FSR : Provider == TEXT("XeSS") ? ERixeUpscaler::XeSS : ERixeUpscaler::Unreal;
+	Root->TryGetStringField(TEXT("Reflex"), Mode);
+	Reflex = Mode == TEXT("Boost") ? ERixeReflex::Boost : Mode == TEXT("On") ? ERixeReflex::On : ERixeReflex::Off;
 	CustomName.Empty();
 	FString Name;
 	if (P == ERixeGraphicsPreset::Custom && Root->TryGetStringField(TEXT("CustomName"), Name) && FindCustomConfig(Name) != INDEX_NONE)
@@ -908,6 +934,8 @@ FString URixeGraphicsSubsystem::StatePath()
 	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeLocal"), TEXT("graphics.json"));
 }
 
+static void ApplyFrameGeneration(bool bEnable);
+
 void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -935,6 +963,17 @@ void URixeGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		{
 			RestoreDisplay();
 			ApplyAndSave();
+			if (State.bFrameGeneration)
+			{
+				// The swap chain presenter is attached at first draw, after post-engine init.
+				FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this, Frames = 0](float) mutable
+				{
+					if (!State.bFrameGeneration || Bench.IsValid() || FrameGenerationEnabled()) return false;
+					if (!HasFrameGeneration()) return ++Frames < 120;
+					ApplyFrameGeneration(true);
+					return false;
+				}));
+			}
 		});
 		return;
 	}
@@ -1252,6 +1291,97 @@ void URixeGraphicsSubsystem::HandleWidgetRemoved(UWidget* Widget)
 	}
 }
 
+namespace
+{
+	bool GpuSwitch(const TCHAR* Name)
+	{
+		const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(Name);
+		return Var && Var->GetInt() != 0;
+	}
+
+	void SelectUpscaler(ERixeUpscaler Mode, float BaseScale)
+	{
+		if (GIsEditor || IsRunningDedicatedServer() || IsRunningCommandlet()) return;
+		using E = ERixeUpscaler;
+		using G = URixeGraphicsSubsystem;
+		const E Previous = G::CurrentUpscaler();
+		if (!G::SupportsUpscaler(Mode)) Mode = E::Unreal;
+		if (Previous == E::Unreal && Mode == E::Unreal) return;
+
+		// Release the current provider before changing resolution or enabling another.
+#if defined(RIXE_WITH_FSR)
+		auto& Console = IConsoleManager::Get();
+		IConsoleVariable* FSR = Console.FindConsoleVariable(TEXT("r.FidelityFX.FSR.Enabled"));
+		if (FSR && FSR->GetInt()) FSR->Set(0, ECVF_SetByCode);
+#endif
+		// Avoid a static DLL import. UE must be able to start with the Intel plugin disabled.
+		auto* XeSS = IConsoleManager::Get().FindConsoleVariable(TEXT("r.XeSS.Enabled"));
+		if (XeSS && XeSS->GetInt()) XeSS->Set(0, ECVF_SetByCode);
+		IConsoleVariable* Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+		Scale->Set(BaseScale, static_cast<EConsoleVariableFlags>(Scale->GetFlags() & ECVF_SetByMask));
+		if (Mode == E::XeSS && XeSS && G::CurrentUpscaler() == E::Unreal)
+		{
+			// XeSS 3.2.2 publishes the SDK's resolution for the configured Quality mode.
+			const float Percent = IConsoleManager::Get().FindConsoleVariable(TEXT("r.XeSS.OptimalScreenPercentage"))->GetFloat();
+			Scale->Set(Percent, static_cast<EConsoleVariableFlags>(Scale->GetFlags() & ECVF_SetByMask));
+			XeSS->Set(1, ECVF_SetByCode);
+		}
+#if defined(RIXE_WITH_FSR)
+		if (Mode == E::FSR && FSR && G::CurrentUpscaler() == E::Unreal)
+		{
+			Console.FindConsoleVariable(TEXT("r.FidelityFX.FSR.QualityMode"))->Set(1, ECVF_SetByCode);
+			FSR->Set(1, ECVF_SetByCode);
+		}
+#endif
+	}
+}
+
+bool URixeGraphicsSubsystem::SupportsUpscaler(ERixeUpscaler Mode)
+{
+	if (Mode == ERixeUpscaler::Unreal) return true;
+#if defined(RIXE_WITH_REFLEX)
+	if (GIsEditor || IsRunningDedicatedServer() || IsRunningCommandlet() || !GDynamicRHI ||
+		RHIGetInterfaceType() != ERHIInterfaceType::D3D12 || !GpuSwitch(TEXT("r.TemporalAA.Upscaler")) ||
+		!GpuSwitch(TEXT("r.TemporalAA.Upsampling")) || GpuSwitch(TEXT("r.NGX.DLSS.Enable")) ||
+		GpuSwitch(TEXT("r.XeFG.Enabled"))) return false;
+	if (Mode == ERixeUpscaler::XeSS)
+	{
+		auto& Console = IConsoleManager::Get();
+		const auto* Quality = Console.FindConsoleVariable(TEXT("r.XeSS.Quality"));
+		const auto* Scale = Console.FindConsoleVariable(TEXT("r.XeSS.OptimalScreenPercentage"));
+		return FModuleManager::Get().IsModuleLoaded(TEXT("XeSSCore")) && GpuSwitch(TEXT("r.XeSS.Supported"))
+			&& Quality && Quality->GetInt() == 3 && Scale && Scale->GetFloat() > 0.f && Scale->GetFloat() < 100.f;
+	}
+#if defined(RIXE_WITH_FSR)
+	if (Mode == ERixeUpscaler::FSR)
+	{
+		auto* Module = FModuleManager::GetModulePtr<IFFXFSRTemporalUpscalingModule>(TEXT("FFXFSRTemporalUpscaling"));
+		if (!Module || !Module->GetTemporalUpscaler() || !Module->IsPlatformSupported(GMaxRHIShaderPlatform)) return false;
+		const float Fraction = Module->GetResolutionFraction(1);
+		return Fraction > 0.f && Fraction < 1.f;
+	}
+#endif
+#endif
+	return false;
+}
+
+ERixeUpscaler URixeGraphicsSubsystem::CurrentUpscaler()
+{
+#if defined(RIXE_WITH_FSR)
+	if (GpuSwitch(TEXT("r.FidelityFX.FSR.Enabled"))) return ERixeUpscaler::FSR;
+#endif
+	if (GpuSwitch(TEXT("r.XeSS.Enabled"))) return ERixeUpscaler::XeSS;
+	return ERixeUpscaler::Unreal;
+}
+
+void URixeGraphicsSubsystem::SetUpscaler(ERixeUpscaler Mode)
+{
+	if (!SupportsUpscaler(Mode)) return;
+	SelectUpscaler(Mode, Applied.ResolutionScale);
+	State.Upscaler = CurrentUpscaler();
+	SaveState();
+}
+
 void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bool bPersist)
 {
 	if (GEngine)
@@ -1291,6 +1421,8 @@ void URixeGraphicsSubsystem::ApplyToEngine(const FRixeGraphicsValues& Values, bo
 		if (auto* Art = World->GetSubsystem<URixeArtDirection>()) { Art->ApplyImageOptions(Values); }
 	}
 	SyncWeaponDetail(Values);
+	SelectUpscaler(bPersist ? State.Upscaler : ERixeUpscaler::Unreal, Values.ResolutionScale);
+	ApplyFrameGeneration(bPersist && State.bFrameGeneration);
 	ApplyRayTracing(Values.bHardwareRayTracing);
 	SyncMenuLimit();
 }
@@ -1305,11 +1437,110 @@ bool URixeGraphicsSubsystem::SaveState()
 	return !bSaveFailed;
 }
 
+bool URixeGraphicsSubsystem::HasFrameGeneration()
+{
+#if defined(RIXE_WITH_FSR)
+	if (GIsEditor || IsRunningDedicatedServer() || IsRunningCommandlet() || !GDynamicRHI ||
+		RHIGetInterfaceType() != ERHIInterfaceType::D3D12 || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM6 ||
+		!GEngine || !GEngine->GameViewport || !GEngine->GameViewport->Viewport ||
+		GpuSwitch(TEXT("r.FidelityFX.FI.OverrideSwapChainDX12")) || GpuSwitch(TEXT("r.XeFG.Enabled")) ||
+		GpuSwitch(TEXT("r.XeFG.OverrideSwapChain")) || GpuSwitch(TEXT("r.Streamline.DLSSG.Enable"))) return false;
+
+	// The RHI fallback only reports timings when a presenter exists for the actual game viewport.
+	auto* Module = FModuleManager::GetModulePtr<IFFXFrameInterpolationModule>(TEXT("FFXFrameInterpolation"));
+	float Ms, FPS;
+	return Module && Module->GetImpl() && Module->GetImpl()->GetAverageFrameTimes(Ms, FPS);
+#else
+	return false;
+#endif
+}
+
+bool URixeGraphicsSubsystem::FrameGenerationEnabled()
+{
+	return GpuSwitch(TEXT("r.FidelityFX.FI.Enabled"));
+}
+
+static void ApplyFrameGeneration(bool bEnable)
+{
+#if defined(RIXE_WITH_FSR)
+	if (GIsEditor || IsRunningDedicatedServer() || IsRunningCommandlet()) return;
+	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.FidelityFX.FI.Enabled")))
+	{
+		Var->Set(bEnable && URixeGraphicsSubsystem::HasFrameGeneration() ? 1 : 0, ECVF_SetByCode);
+	}
+#endif
+}
+
+void URixeGraphicsSubsystem::SetFrameGeneration(bool bEnable)
+{
+	if (bEnable && !HasFrameGeneration()) return;
+	ApplyFrameGeneration(bEnable);
+	State.bFrameGeneration = FrameGenerationEnabled();
+	SaveState();
+}
+
+bool URixeGraphicsSubsystem::HasReflex()
+{
+#if defined(RIXE_WITH_REFLEX)
+	return !GIsEditor && !IsRunningDedicatedServer() && !IsRunningCommandlet() && GDynamicRHI
+		&& (RHIGetInterfaceType() == ERHIInterfaceType::D3D12 || RHIGetInterfaceType() == ERHIInterfaceType::D3D11)
+		&& IsRHIDeviceNVIDIA() && !GpuSwitch(TEXT("r.XeLL.Enabled"))
+		&& UReflexBlueprintLibrary::GetReflexAvailable();
+#else
+	return false;
+#endif
+}
+
+ERixeReflex URixeGraphicsSubsystem::CurrentReflex()
+{
+#if defined(RIXE_WITH_REFLEX)
+	if (HasReflex())
+	{
+		// GetReflexMode reads the first handler even when it is an unavailable XeLL handler.
+		for (auto* Handler : IModularFeatures::Get().GetModularFeatureImplementations<IMaxTickRateHandlerModule>(
+			IMaxTickRateHandlerModule::GetModularFeatureName()))
+		{
+			if (!Handler->GetAvailable() || !Handler->GetEnabled()) continue;
+			switch (static_cast<EReflexMode>(Handler->GetFlags()))
+			{
+			case EReflexMode::EnabledPlusBoost: return ERixeReflex::Boost;
+			case EReflexMode::Enabled: return ERixeReflex::On;
+			default: break;
+			}
+		}
+	}
+#endif
+	return ERixeReflex::Off;
+}
+
+static void ApplyReflex(ERixeReflex Mode)
+{
+#if defined(RIXE_WITH_REFLEX)
+	if (URixeGraphicsSubsystem::HasReflex())
+	{
+		UReflexBlueprintLibrary::SetReflexMode(Mode == ERixeReflex::Boost ? EReflexMode::EnabledPlusBoost :
+			Mode == ERixeReflex::On ? EReflexMode::Enabled : EReflexMode::Disabled);
+		UE_LOG(LogRixeGraphics, Log, TEXT("Reflex requested: %d"), static_cast<int32>(Mode));
+	}
+#endif
+}
+
+void URixeGraphicsSubsystem::SetReflex(ERixeReflex Mode)
+{
+	if (HasReflex())
+	{
+		ApplyReflex(Mode);
+		State.Reflex = Mode;
+		SaveState();
+	}
+}
+
 void URixeGraphicsSubsystem::ApplyAndSave()
 {
 	Caps = FRixeGraphicsCaps::Detect();
 	Applied = FRixeGraphicsRules::Resolve(State.Values, Caps, Fallbacks);
 	ApplyToEngine(Applied, true);
+	ApplyReflex(State.Reflex);
 	ShowInterfaceSize(State.InterfaceSize);
 	RefreshMenuLabel();
 	SaveState();
