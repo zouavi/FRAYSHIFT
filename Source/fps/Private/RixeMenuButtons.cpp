@@ -1,4 +1,5 @@
 #include "RixeMenuButtons.h"
+#include "RixeSaveFile.h"
 #include "RixeLobby.h"
 #include "RixeRejoin.h"
 #include "Engine/Engine.h"
@@ -1122,8 +1123,7 @@ void URixeMenuButtonsSubsystem::NextSidearm() { CycleModel(2); }
 void URixeMenuButtonsSubsystem::KeepChoices(const FString& SlotName)
 {
 	ChoiceSlot = SlotName;
-	const URixeMenuChoices* Saved = UGameplayStatics::DoesSaveGameExist(SlotName, 0)
-		? Cast<URixeMenuChoices>(UGameplayStatics::LoadGameFromSlot(SlotName, 0)) : nullptr;
+	const URixeMenuChoices* Saved = Cast<URixeMenuChoices>(RixeSaveFile::LoadSlot(*SlotName));
 	if (!Saved) return;
 	HostMapIndex = Saved->bDepot ? 1 : 0;
 	HostModeIndex = Saved->bGunGame ? 1 : 0;
@@ -1136,6 +1136,13 @@ void URixeMenuButtonsSubsystem::KeepChoices(const FString& SlotName)
 		{
 			if (Saved->Models[Group] == SeriesModelLooks[Group][i].Id) Selection[Group] = i;
 		}
+	}
+	if (ModelTicker.IsValid())
+	{
+		ShowChoices();
+		UpdateLobby();
+		RefreshModels();
+		ApplyModels();
 	}
 }
 

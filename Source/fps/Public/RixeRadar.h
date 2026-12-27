@@ -234,6 +234,7 @@ public:
 
 	URixeRadarPrefs* GetPrefs();
 	void SavePrefs();
+	void ReloadPrefs();
 	void ResetPrefs();
 	bool HasSaveFailed() const { return bSaveFailed; }
 
