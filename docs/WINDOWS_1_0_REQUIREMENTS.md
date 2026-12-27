@@ -1,5 +1,7 @@
 # Windows 1.0 requirements: what is proven, what is not
 
+See the [27 December Windows regression report](QA_WINDOWS_2026-12-27.md) for subsequent local tests and remaining gaps.
+
 **State on 26 December 2026.** This table compares the approved Windows 1.0 scope with the evidence that exists. It validates no
 phase: only phases 0 and 1 are formally validated, and only the owner can accept another one.
 
