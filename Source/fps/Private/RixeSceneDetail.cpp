@@ -18,6 +18,7 @@ namespace
 	// Only optional workmanship follows the actual shading group. Base landmarks
 	// are identical on every preset, including custom settings.
 	const FName DetailTag(TEXT("RixeSceneDetail"));
+	const FName BalancedFinishTag(TEXT("RixeSceneFinishBalanced"));
 	const FName HighFinishTag(TEXT("RixeSceneFinishHigh"));
 	const FName UltraFinishTag(TEXT("RixeSceneFinishUltra"));
 
@@ -29,7 +30,8 @@ namespace
 
 	void RefreshActor(AActor& Actor, int32 Quality, bool bDetail)
 	{
-		const int32 Minimum = Actor.ActorHasTag(UltraFinishTag) ? 4 : Actor.ActorHasTag(HighFinishTag) ? 3 : 0;
+		const int32 Minimum = Actor.ActorHasTag(UltraFinishTag) ? 4 : Actor.ActorHasTag(HighFinishTag) ? 3 :
+			Actor.ActorHasTag(BalancedFinishTag) ? 2 : 0;
 		Actor.SetActorHiddenInGame(!bDetail || Quality < Minimum);
 	}
 
@@ -89,7 +91,8 @@ namespace
 				return;
 			}
 			Owner->Tags.Add(DetailTag);
-			if (MinimumShading >= 3)
+			if (MinimumShading == 2) { Owner->Tags.Add(BalancedFinishTag); }
+			else if (MinimumShading >= 3)
 			{
 				Owner->Tags.Add(MinimumShading >= 4 ? UltraFinishTag : HighFinishTag);
 			}
@@ -119,7 +122,7 @@ namespace
 		}
 
 		/** Original PBR metal for small decorative parts, with each map's palette. */
-		void PbrMetal(EFinish Finish, const FLinearColor& Tint, bool bUltra)
+		void PbrMetal(EFinish Finish, const FLinearColor& Tint, bool bUltra, bool bPolished = false)
 		{
 			auto* Source = LoadObject<UMaterialInterface>(nullptr,
 				TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Metal.MI_Hall_Metal"));
@@ -129,7 +132,12 @@ namespace
 			Material->SetVectorParameterValue(TEXT("Tint"), Tint);
 			Material->SetScalarParameterValue(TEXT("Tile"), 0.8f);
 			Material->SetScalarParameterValue(TEXT("NormalStrength"), bUltra ? 0.90f : 0.62f);
-			Material->SetScalarParameterValue(TEXT("Chips"), 0.24f);
+			Material->SetScalarParameterValue(TEXT("Chips"), bPolished ? 0.02f : 0.24f);
+			if (bPolished)
+			{
+				Material->SetScalarParameterValue(TEXT("Roughness"), 0.46f);
+				Material->SetScalarParameterValue(TEXT("Metallic"), 0.84f);
+			}
 			Finishes[int32(Finish)] = Material;
 		}
 
@@ -1230,14 +1238,177 @@ namespace
 		}
 	}
 
-	void FinishDepotRoof(FKit& Kit, bool bUltra)
+	// Both station ends have a five-bay stone arcade (rixe_hall_models.arcade).
+	// Set the fanlight inside the central opening, behind the inner wall face.
+	void DepotTerminus(FKit& Kit, bool bUltra)
 	{
+		for (double Side : {-1., 1.})
+		{
+			const FVector Front(-Side, 0, 0);
+			const FVector Boss(Side * 1978., 0, 616.);
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Steel, {Side * 2012., 0, 302}, {14, 488, 13});
+				for (int32 I = -4; I <= 4; ++I)
+				{
+					const double Angle = I * UE_DOUBLE_PI / 10.;
+					Kit.Link(EFinish::Steel, {Side * 2012., 0, 302},
+						{Side * 2012., 242. * FMath::Sin(Angle), 300. + 217. * FMath::Cos(Angle)}, 3.2);
+				}
+				// Winged railway wheel on stepped enamel bands, clear of the arch.
+				Kit.Box(EFinish::Steel, {Side * 1991., 0, 611}, {18, 660, 82});
+				for (double Wing : {-1., 1.})
+				{
+					for (int32 I = 0; I < 3; ++I)
+					{
+						const double Span = 244. - 38. * I;
+						Kit.Box(EFinish::Orange, {Side * 1979., Wing * (60. + Span * .5), 635. - I * 24.}, {8, Span, 12});
+					}
+				}
+				Kit.Rod(EFinish::Orange, Boss, 75, 22, Front);
+				Kit.Rod(EFinish::Steel, Boss + Front * 12., 63, 6, Front);
+				for (int32 I = 0; I < 4; ++I)
+				{
+					Kit.Box(EFinish::Light, Boss + Front * 17., {5, 9, 126}, FRotator(0, 0, I * 45.));
+				}
+				Kit.Rod(EFinish::Orange, Boss + Front * 21., 24, 11, Front);
+			}
+			else
+			{
+				Kit.Rod(EFinish::Light, Boss + Front * 28., 12, 6, Front);
+				for (int32 I = 0; I < 16; ++I)
+				{
+					const double A = I * UE_DOUBLE_PI / 8.;
+					Kit.Rod(EFinish::Light, Boss + Front * 12. + FVector(0, 69.*FMath::Sin(A), 69.*FMath::Cos(A)), 2.4, 5, Front);
+				}
+				Kit.Rod(EFinish::Orange, {Side * 2009., 0, 303}, 39, 20, Front);
+				Kit.Rod(EFinish::Steel, {Side * 1998., 0, 303}, 29, 6, Front);
+			}
+		}
+	}
+
+	// Track sections run from -960 to +960. Only dress the exposed ends
+	// outside the 600 cm shunters. The existing rail head tops out at 1.8 cm.
+	void DepotRails(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			for (double Gauge : {-75., 75.})
+			{
+				const double Y = Side * 280. + Gauge;
+				for (double End : {-1., 1.})
+				{
+					const double Nose = -Side * 150. + End * 300.;
+					const double Stop = End * 960.;
+					if (!bUltra)
+					{
+						Kit.Box(EFinish::Navy, {(Nose + Stop) * .5, Y, 1.88}, {FMath::Abs(Stop - Nose), 5, .24});
+						Kit.Box(EFinish::Steel, {Stop - End * 8., Y, 1.12}, {16, 22, .45});
+					}
+					else
+					{
+						for (int32 X = -920; X <= 920; X += 80)
+						{
+							if ((X - Nose) * End < 10.) { continue; }
+							Kit.Box(EFinish::Orange, {double(X), Y + FMath::Sign(Gauge) * 7., 1.42}, {9, 5, .56});
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// North lights rise from 1016 to 1300 cm. Fit open louvres to the
+	// outer vent bays, keeping the central glass and its sun path clear.
+	void DepotVents(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			for (double Ridge : {700., 1200., 1700.})
+			{
+				const double X = Side * Ridge;
+				for (double Y : {-750., 750.})
+				{
+					if (!bUltra)
+					{
+						for (int32 I = 0; I < 4; ++I)
+						{
+							Kit.Box(EFinish::Steel, {X, Y, 1063. + I * 62.}, {49, 496, 7}, FRotator(Side * 27., 0, 0));
+						}
+						Kit.Box(EFinish::Orange, {X, Y, 1158}, {12, 10, 284});
+					}
+					else
+					{
+						for (double Edge : {-1., 1.})
+						{
+							Kit.Box(EFinish::Steel, {X, Y + Edge * 122., 1158}, {8, 8, 284});
+							Kit.Box(EFinish::Orange, {X, Y + Edge * 122., 1024}, {24, 24, 18});
+						}
+					}
+				}
+			}
+		}
+	}
+
+
+	// Echo the terminal wings on the four faces of each platform fascia.
+	// Keep every return on the existing roof edge, above the 411 cm soffit.
+	void DepotShelters(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			const FVector Roof(-Side * 700., Side * 1000., 424.);
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const FRotator Turn(0, I * 90., 0);
+				const FVector Face = Turn.Vector();
+				const FVector Along = FVector::CrossProduct(FVector::UpVector, Face);
+				const FVector Rim = Roof + Face * 235.;
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Orange, Rim + FVector(0, 0, 8), {5, 466, 5}, Turn);
+					Kit.Box(EFinish::Steel, Rim, {7, 92, 26}, Turn);
+					for (double Wing : {-1., 1.})
+					{
+						Kit.Box(EFinish::Orange, Rim + Face * 5. + Along * Wing * 26., {4, 30, 5}, Turn);
+					}
+					Kit.Rod(EFinish::Orange, Rim + Face * 5., 12, 6, Face);
+				}
+				else
+				{
+					Kit.Rod(EFinish::Light, Rim + Face * 8., 6, 4, Face);
+					for (double Offset : {-212., -178., 178., 212.})
+					{
+						Kit.Box(EFinish::Steel, Rim + Along * Offset, {8, 8, 26}, Turn);
+					}
+				}
+			}
+		}
+	}
+
+
+	void FinishDepotRoof(FKit& Kit, int32 Level)
+	{
+		const bool bUltra = Level == 4;
 		// Match the existing railway hall green steel, rust and stone.
 		Kit.Repaint(EFinish::Steel, {0.11f, 0.19f, 0.15f}, {0.06f, 0.10f, 0.08f});
 		Kit.Repaint(EFinish::Light, {0.45f, 0.40f, 0.28f}, {0.20f, 0.15f, 0.08f});
 		Kit.Repaint(EFinish::Orange, {0.50f, 0.20f, 0.025f}, {0.22f, 0.065f, 0.012f});
 		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.35f, 0.27f), bUltra);
 		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.75f, 0.29f, 0.05f), bUltra);
+		if (Level == 2 || bUltra)
+		{
+			DepotTerminus(Kit, bUltra);
+			DepotShelters(Kit, bUltra);
+		}
+		if (Level == 2) { return; }
+		// The running surface is burnished steel, distinct from chipped body paint.
+		if (!bUltra)
+		{
+			Kit.PbrMetal(EFinish::Navy, FLinearColor(0.66f, 0.72f, 0.75f), false, true);
+		}
+		DepotRails(Kit, bUltra);
+		DepotVents(Kit, bUltra);
 		DepotClock(Kit, bUltra);
 		// Mount on the steel column at |Y| 1480. Its front flange reaches 1463.
 		for (double Side : {-1., 1.})
@@ -1427,12 +1598,12 @@ TArray<AActor*> RixeSceneDetail::BuildQualityLayers(UWorld& World)
 	{
 		return Result;
 	}
-	for (int32 Level : {3, 4})
+	for (int32 Level = bDepot ? 2 : 3; Level <= 4; ++Level)
 	{
 		FKit Kit(World, Level);
 		if (!Kit.IsValid()) { continue; }
 		if (bArena) { FinishArenaRoof(Kit, Level == 4); }
-		else if (bDepot) { FinishDepotRoof(Kit, Level == 4); }
+		else if (bDepot) { FinishDepotRoof(Kit, Level); }
 		else { FinishEstuaireRoof(Kit, Level == 4); }
 		Kit.Finish();
 		Result.Add(Kit.GetOwner());

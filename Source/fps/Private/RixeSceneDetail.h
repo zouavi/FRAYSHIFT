@@ -19,7 +19,7 @@ namespace RixeSceneDetail
 	/** Builds the detail of the current map. Returns null on any other map. */
 	AActor* Build(UWorld& World);
 
-	/** High and cinematic workmanship layers, hidden according to the applied shading setting. */
+	/** Optional workmanship from Balanced on Depot and High elsewhere, hidden according to the applied shading setting. */
 	TArray<AActor*> BuildQualityLayers(UWorld& World);
 
 	/** Refresh only visibility; geometry, collision and lighting never change. */
