@@ -1,5 +1,7 @@
 # PC completion plan — working directive
 
+**Latest one-PC evidence, 28 December:** see [SUIVI §260](../SUIVI_PHASES_RIXE.md#260-windows--intégration-github-et-stabilité-sur-un-pc-28-décembre-2026). The new private Shipping ZIP is from `8987d09` (not `721ac62`); three launches and a Depot lobby/bot-match start were observed. A full hand-played match, clean Windows and physical network evidence remain open. The 30 Development scenarios each have passing evidence, but the original suite verdict remains 29/30 with one independently retested unstable case. This supersedes older candidate references below, not the approved scope or owner decisions.
+
 **Evidence reconciled 26 December 2026 (`main` at `721ac62`).** The state of each requirement is in the
 [Windows 1.0 requirements table](WINDOWS_1_0_REQUIREMENTS.md). The 12 December work order and approved scope are unchanged:
 [spec/012](../spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md) and the owner decision records stay authoritative.
@@ -49,7 +51,7 @@ updates to the free showcase website (spec 83, owner review before publishing).
 - [ ] Turn on Windows Sandbox on the development PC, or start the Shipping ZIP on a clean Windows ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)).
 - [x] Choose for the game thread with 20 pawns: combat unchanged, higher average target (24 December 2026, SUIVI §237).
 - [x] Choose the p95 limit of the game thread with 20 pawns: 17 ms on Arena, 15 ms on Depot (24 December 2026, SUIVI §238).
-- [ ] Play a host and client match by hand in the private Shipping ZIP of `721ac62`, on Arena and Depot (SUIVI §254).
+- [ ] Play a host and client match by hand in the latest private Shipping ZIP (currently `8987d09`), on Arena and Depot (SUIVI §260).
 - [ ] Decide on the open pull requests listed in the [requirements table](WINDOWS_1_0_REQUIREMENTS.md#7-what-stays-open).
 - [ ] Accept or refuse the visual finish of both maps ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)).
 - [ ] Decide whether the melee attack of Gun Game rule 7 is made before or after 1.0 ([#262](https://github.com/zouavi/FRAYSHIFT/issues/262)).

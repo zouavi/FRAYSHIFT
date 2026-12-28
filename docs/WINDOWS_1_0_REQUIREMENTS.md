@@ -1,5 +1,7 @@
 # Windows 1.0 requirements: what is proven, what is not
 
+**Latest evidence, 28 December 2026:** [SUIVI §260](../SUIVI_PHASES_RIXE.md#260-windows--intégration-github-et-stabilité-sur-un-pc-28-décembre-2026) records the integrated source, runtime-equivalent private build, regression limits and Shipping ZIP. The older evidence columns below remain dated; section 6 is updated for the candidate. No phase is newly accepted.
+
 See the [27 December Windows regression report](QA_WINDOWS_2026-12-27.md) for subsequent local tests and remaining gaps.
 
 **State on 26 December 2026.** This table compares the approved Windows 1.0 scope with the evidence that exists. It validates no
@@ -94,12 +96,12 @@ A row can hold two states: the part that is proven and the part that is not.
 
 | Requirement | State | Evidence | Missing |
 |---|---|---|---|
-| Build and automation of the current source | **Current source** | Tools/verify.ps1: e17215d, 129 of 129 RIXE.* tests, CompileAllBlueprints without error or warning (§255) | Rust tool tests are not in the required check: [#441](https://github.com/zouavi/FRAYSHIFT/pull/441) waits for the owner |
-| Packaged regression | **Earlier** | Whole suite, 30 of 30 (§253); Depot and the full Gun Game ladder (§252) | New graphics source not packaged and regressed yet |
-| Shipping package of the previous reference | **Earlier**, private | ZIP of 721ac62: content, licences, private files and start with new profiles (§254) | A new package for current graphics source and a match played by hand in it, on both maps |
+| Build and automation | **Private runtime-equivalent source** | `8987d09`: 139/139 RIXE, 366 Blueprints without error or warning; Rust CI is integrated and green on #455 (§260) | No fresh UE build of the merge SHA |
+| Packaged regression | **Private Development, one PC** | 29/30 initial, Gun Game separate strict retest passed, 2/2 additional Depot runs (§260) | Instability retained; two PCs/networks and human checks |
+| Shipping package | **Private**, one PC | ZIP of `8987d09`: content, notices, three starts, language persistence, Depot lobby and bot-match start (§260) | Full hand-played host/client match on both maps, clean Windows |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §254 | |
-| Licences and provenance | **Current**, with a limit | Notices and texts in the ZIP (§§226, 229, 230, 254) | The last provenance audit found no problem in 330 packages but ended as inconclusive: it is not a pass |
+| Licences and provenance | **Private candidate**, with limits | `8987d09` exact ZIP: 53 components, 330 project packages, 3,221 paths checked, no blocked/unknown/missing portrait (§260) | Noncommercial restrictions remain; no distribution or commercial clearance |
 | Rollback | **Earlier** | Git history and older packages; test.7 to test.9 kept as withdrawn drafts | A written procedure tried from start to end |
 | Known defects closed or accepted by the owner | **Not done** | Ten open issues, listed below | |
 | Formal acceptance of the Windows version | **Not done** | | Owner, after all the rows above |
@@ -124,11 +126,7 @@ hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-s
 
 1. Dedicated server: engine source now, or after 1.0 (#253).
 2. Melee attack for Gun Game rule 7: before or after 1.0 (#262).
-3. Open pull requests: [#441](https://github.com/zouavi/FRAYSHIFT/pull/441), [#432](https://github.com/zouavi/FRAYSHIFT/pull/432), [#361](https://github.com/zouavi/FRAYSHIFT/pull/361),
-   [#360](https://github.com/zouavi/FRAYSHIFT/pull/360), [#358](https://github.com/zouavi/FRAYSHIFT/pull/358),
-   [#357](https://github.com/zouavi/FRAYSHIFT/pull/357), [#356](https://github.com/zouavi/FRAYSHIFT/pull/356),
-   [#351](https://github.com/zouavi/FRAYSHIFT/pull/351), [#347](https://github.com/zouavi/FRAYSHIFT/pull/347),
-   [#319](https://github.com/zouavi/FRAYSHIFT/pull/319), [#310](https://github.com/zouavi/FRAYSHIFT/pull/310).
+3. Remaining historical pull requests: [#347](https://github.com/zouavi/FRAYSHIFT/pull/347) (release test discovery delivered by #455; review any remaining historical documentation), [#356](https://github.com/zouavi/FRAYSHIFT/pull/356) (isolated Rust prototype; current save-recovery parity unproven). Previous PRs were integrated or closed as superseded; their branches and history remain.
 4. Ban by a hash of the address (§172); health at a respawn and numbers of the distinctions (§210).
 5. Visual finish of the maps (#293), sounds and feel (#258), text of the website.
 6. A match by hand in the exact private ZIP, then its publication or not (#257).
