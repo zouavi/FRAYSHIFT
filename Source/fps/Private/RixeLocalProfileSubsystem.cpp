@@ -435,13 +435,19 @@ bool URixeLocalProfileSubsystem::Save() const
 	FString OldId;
 	if (ReadProfileId(ProfilePath, OldId))
 	{
-		RixeSaveFile::Copy(FPaths::Combine(Dir, TEXT("Profile.bak")), ProfilePath);
+		if (!RixeSaveFile::Copy(FPaths::Combine(Dir, TEXT("Profile.bak")), ProfilePath))
+		{
+			return false;
+		}
 	}
 	TArray<FFriend> OldFriends;
 	bool bOldBad = false;
 	if (ReadFriendsFile(FriendsPath, OldFriends, bOldBad) && !bOldBad)
 	{
-		RixeSaveFile::Copy(FPaths::Combine(Dir, TEXT("Friends.bak")), FriendsPath);
+		if (!RixeSaveFile::Copy(FPaths::Combine(Dir, TEXT("Friends.bak")), FriendsPath))
+		{
+			return false;
+		}
 	}
 
 	bool bSaved = true;
@@ -705,11 +711,9 @@ bool URixeLocalProfileSubsystem::SetPseudonym(const FString& Name, FString& OutN
 	}
 	const FString Path = FPaths::Combine(ProfileDir(), TEXT("Pseudonym.txt"));
 	FString Old;
-	if (ReadProfileText(Old, Path) && !CleanName(Old).IsEmpty())
-	{
-		RixeSaveFile::Copy(FPaths::Combine(ProfileDir(), TEXT("Pseudonym.bak")), Path);
-	}
-	if (!RixeSaveFile::WriteText(Path, Clean))
+	const bool bHasValidOld = ReadProfileText(Old, Path) && !CleanName(Old).IsEmpty();
+	if ((bHasValidOld && !RixeSaveFile::Copy(FPaths::Combine(ProfileDir(), TEXT("Pseudonym.bak")), Path))
+		|| !RixeSaveFile::WriteText(Path, Clean))
 	{
 		OutNote = NSLOCTEXT("RixeLocalProfileSubsystem", "LabelCouldNotSaveDisplayName315", "Pseudonyme non enregistré (écriture impossible).").ToString();
 		return false;
@@ -730,7 +734,10 @@ bool URixeLocalProfileSubsystem::SaveServers() const
 	bool bBad = false;
 	if (ReadServersFile(Path, Old, bBad, [](const FString& Raw) { return CleanName(Raw); }) && !bBad)
 	{
-		RixeSaveFile::Copy(FPaths::Combine(ProfileDir(), TEXT("Servers.bak")), Path);
+		if (!RixeSaveFile::Copy(FPaths::Combine(ProfileDir(), TEXT("Servers.bak")), Path))
+		{
+			return false;
+		}
 	}
 	FString Text;
 	for (const TPair<FString, FString>& S : Servers)
