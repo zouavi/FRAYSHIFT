@@ -16,6 +16,12 @@
 	],
 	"Plugins": [
 		{
+			"Name": "Reflex",
+			"Enabled": true,
+			"PlatformAllowList": [ "Win64" ],
+			"TargetDenyList": [ "Server" ]
+		},
+		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": true,
 			"TargetAllowList": [

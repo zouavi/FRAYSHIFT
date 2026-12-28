@@ -21,22 +21,22 @@ namespace RixeMatchHistoryText
 		return FString::Printf(TEXT("%lld %s"), Count, Count > 1 ? Many : One);
 	}
 
-	static const TCHAR* Side(int32 Side)
+	static FString Side(int32 Side)
 	{
-		return Side == 0 ? TEXT("équipe rouge") : TEXT("équipe bleue");
+		return Side == 0 ? NSLOCTEXT("RixeMatchHistoryPanel", "LabelRedTeam405", "équipe rouge").ToString() : NSLOCTEXT("RixeMatchHistoryPanel", "LabelBlueTeam406", "équipe bleue").ToString();
 	}
 
 	static FString Results(const FRixeMatchTotals& Total)
 	{
-		FString Out = Plural(Total.Matches, TEXT("partie"), TEXT("parties")) + TEXT(" : ")
-			+ Plural(Total.Wins, TEXT("victoire"), TEXT("victoires")) + TEXT(", ") + Plural(Total.Losses, TEXT("défaite"), TEXT("défaites"));
+		FString Out = Plural(Total.Matches, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelMatch407", "partie").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelMatches408", "parties").ToString()) + TEXT(" : ")
+			+ Plural(Total.Wins, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelWin409", "victoire").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelWins410", "victoires").ToString()) + TEXT(", ") + Plural(Total.Losses, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelLoss411", "défaite").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelLosses412", "défaites").ToString());
 		if (Total.Draws > 0)
 		{
-			Out += TEXT(", ") + Plural(Total.Draws, TEXT("nul"), TEXT("nuls"));
+			Out += TEXT(", ") + Plural(Total.Draws, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelDraw413", "nul").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelDraws414", "nuls").ToString());
 		}
 		if (Total.Matches >= FRixeMatchTotals::MinMatchesForRate)
 		{
-			Out += FString::Printf(TEXT(" (%d %% de victoires)"), FMath::RoundToInt32(100.0 * Total.Wins / Total.Matches));
+			Out += FString::Format(*NSLOCTEXT("RixeMatchHistoryPanel", "Label0Wins415", " ({0} % de victoires)").ToString(), {FString::FromInt(FMath::RoundToInt32(100.0 * Total.Wins / Total.Matches))});
 		}
 		return Out;
 	}
@@ -149,7 +149,7 @@ void SRixeMatchHistoryPanel::Rebuild()
 	SeenRevision = P->GetMatchesRevision();
 	bOn = P->IsMatchHistoryOn();
 	const TArray<FRixeMatchRecord> Shown = FRixeMatchHistory::Select(All, Filter, FDateTime::UtcNow());
-	TotalsText = Shown.Num() > 0 ? DescribeTotals(Shown) : All.Num() > 0 ? FString(TEXT("Aucune partie avec ces filtres.")) : FString(TEXT("Aucune partie enregistrée pour l'instant."));
+	TotalsText = Shown.Num() > 0 ? DescribeTotals(Shown) : All.Num() > 0 ? NSLOCTEXT("RixeMatchHistoryPanel", "LabelNoMatchesForTheseFilters416", "Aucune partie avec ces filtres.").ToString() : NSLOCTEXT("RixeMatchHistoryPanel", "LabelNoSavedMatchesYet417", "Aucune partie enregistrée pour l'instant.").ToString();
 	MatchesText = DescribeMatches(Shown);
 }
 
@@ -201,7 +201,7 @@ bool SRixeMatchHistoryPanel::Erase()
 	if (!bEraseArmed)
 	{
 		bEraseArmed = true;
-		Status = TEXT("Cliquez une deuxième fois pour effacer l'historique. C'est définitif.");
+		Status = NSLOCTEXT("RixeMatchHistoryPanel", "LabelClickAgainToPermanentlyClearMatc418", "Cliquez une deuxième fois pour effacer l'historique. C'est définitif.").ToString();
 		return false;
 	}
 	bEraseArmed = false;
@@ -221,29 +221,31 @@ FString SRixeMatchHistoryPanel::DescribeTotals(const TArray<FRixeMatchRecord>& M
 	{
 		bSmall |= Total.Matches < FRixeMatchTotals::MinMatchesForRate;
 		bVersions |= Total.Versions > 1;
-		Lines.Add(FString::Printf(TEXT("%s, %s — %s"), *FRixeMatchHistory::MapLabel(Total.Map), Total.bGunGame ? TEXT("jeu d'armes") : TEXT("match à mort par équipe"), *Results(Total)));
-		FString Numbers = TEXT("    ") + Plural(Total.Kills, TEXT("élimination"), TEXT("éliminations")) + TEXT(", ") + Plural(Total.Deaths, TEXT("mort"), TEXT("morts"));
+		Lines.Add(FString::Printf(TEXT("%s, %s — %s"), *FRixeMatchHistory::MapLabel(Total.Map), Total.bGunGame ? *NSLOCTEXT("RixeMatchHistoryPanel", "LabelGunGame419", "jeu d'armes").ToString() : *NSLOCTEXT("RixeMatchHistoryPanel", "LabelTeamDeathmatch420", "match à mort par équipe").ToString(), *Results(Total)));
+		FString Numbers = TEXT("    ") + Plural(Total.Kills, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelKill421", "élimination").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelKills422", "éliminations").ToString()) + TEXT(", ") + Plural(Total.Deaths, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelDeath423", "mort").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelDeaths424", "morts").ToString());
 		if (!Total.bGunGame)
 		{
-			Numbers += TEXT(", ") + Plural(Total.Assists, TEXT("assistance"), TEXT("assistances"))
-				+ FString::Printf(TEXT(", contribution %lld (%lld par partie)"), Total.Contribution, Total.Contribution / FMath::Max(Total.Matches, 1));
+			Numbers += TEXT(", ") + Plural(Total.Assists, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelAssist425", "assistance").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelAssists426", "assistances").ToString())
+				+ FString::Format(*NSLOCTEXT("RixeMatchHistoryPanel", "LabelContribution01PerMatch427", ", contribution {0} ({1} par partie)").ToString(), {
+			LexToString(Total.Contribution),
+			LexToString(Total.Contribution / FMath::Max(Total.Matches, 1))});
 		}
 		Lines.Add(Numbers);
 		for (const FRixeMatchTotals& Part : Sides)
 		{
 			if (Part.Side >= 0 && Part.Map == Total.Map && Part.bGunGame == Total.bGunGame)
 			{
-				Lines.Add(FString::Printf(TEXT("    %s — %s"), Side(Part.Side), *Results(Part)));
+				Lines.Add(FString::Printf(TEXT("    %s — %s"), *Side(Part.Side), *Results(Part)));
 			}
 		}
 	}
 	if (bSmall)
 	{
-		Lines.Add(FString::Printf(TEXT("Moins de %d parties : pas de pourcentage, ce serait trompeur."), FRixeMatchTotals::MinMatchesForRate));
+		Lines.Add(FString::Format(*NSLOCTEXT("RixeMatchHistoryPanel", "LabelFewerThan0MatchesAPercentageWoul428", "Moins de {0} parties : pas de pourcentage, ce serait trompeur.").ToString(), {FString::FromInt(FRixeMatchTotals::MinMatchesForRate)}));
 	}
 	if (bVersions)
 	{
-		Lines.Add(TEXT("Ces parties viennent de plusieurs versions du jeu : les cartes ont pu changer entre-temps."));
+		Lines.Add(NSLOCTEXT("RixeMatchHistoryPanel", "LabelTheseMatchesSpanGameVersionsMaps429", "Ces parties viennent de plusieurs versions du jeu : les cartes ont pu changer entre-temps.").ToString());
 	}
 	return FString::Join(Lines, TEXT("\n"));
 }
@@ -266,17 +268,18 @@ FString SRixeMatchHistoryPanel::DescribeMatches(const TArray<FRixeMatchRecord>& 
 	{
 		const FRixeMatchRecord& Match = Matches[i];
 		FString Line = FString::Printf(TEXT("%s · %s · %s"), *DateLabel(Match.EndedUtc),
-			*FRixeMatchHistory::MapLabel(Match.Map), Match.bGunGame ? TEXT("jeu d'armes") : Match.Side >= 0 ? Side(Match.Side) : TEXT("équipe"));
-		Line += Match.Result == TEXT('w') ? TEXT(" · victoire") : Match.Result == TEXT('l') ? TEXT(" · défaite") : TEXT(" · nul");
-		Line += FString::Printf(TEXT(" · %s, %s"), *Plural(Match.Kills, TEXT("élimination"), TEXT("éliminations")), *Plural(Match.Deaths, TEXT("mort"), TEXT("morts")));
+			*FRixeMatchHistory::MapLabel(Match.Map), Match.bGunGame ? *NSLOCTEXT("RixeMatchHistoryPanel", "LabelGunGame419", "jeu d'armes").ToString() : Match.Side >= 0 ? *Side(Match.Side) : *NSLOCTEXT("RixeMatchHistoryPanel", "LabelTeam430", "équipe").ToString());
+		Line += Match.Result == TEXT('w') ? NSLOCTEXT("RixeMatchHistoryPanel", "LabelWin431", " · victoire").ToString() : Match.Result == TEXT('l') ? NSLOCTEXT("RixeMatchHistoryPanel", "LabelLoss432", " · défaite").ToString() : NSLOCTEXT("RixeMatchHistoryPanel", "LabelDraw433", " · nul").ToString();
+		Line += FString::Printf(TEXT(" · %s, %s"), *Plural(Match.Kills, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelKill421", "élimination").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelKills422", "éliminations").ToString()), *Plural(Match.Deaths, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelDeath423", "mort").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelDeaths424", "morts").ToString()));
 		if (!Match.bGunGame)
 		{
-			Line += TEXT(", ") + Plural(Match.Assists, TEXT("assistance"), TEXT("assistances")) + FString::Printf(TEXT(", contribution %d"), FMath::Max(Match.Contribution, 0));
+			Line += TEXT(", ") + Plural(Match.Assists, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelAssist425", "assistance").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelAssists426", "assistances").ToString()) + FString::Format(*NSLOCTEXT("RixeMatchHistoryPanel", "LabelContribution0434", ", contribution {0}").ToString(), {FString::FromInt(FMath::Max(Match.Contribution, 0))});
 		}
-		Line += FString::Printf(TEXT(" · %d min · %s"), FMath::DivideAndRoundNearest(Match.Seconds, 60), *Plural(Match.Humans, TEXT("joueur"), TEXT("joueurs")));
+		Line += FString::Format(*NSLOCTEXT("RixeMatchHistoryPanel", "Label0Min1435", " · {0} min · {1}").ToString(), {
+			FString::FromInt(FMath::DivideAndRoundNearest(Match.Seconds, 60)), Plural(Match.Humans, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelPlayer436", "joueur").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelPlayers437", "joueurs").ToString())});
 		if (Match.Bots > 0)
 		{
-			Line += TEXT(", ") + Plural(Match.Bots, TEXT("bot"), TEXT("bots"));
+			Line += TEXT(", ") + Plural(Match.Bots, *NSLOCTEXT("RixeMatchHistoryPanel", "LabelBot438", "bot").ToString(), *NSLOCTEXT("RixeMatchHistoryPanel", "LabelBots439", "bots").ToString());
 		}
 		Lines.Add(Line);
 	}

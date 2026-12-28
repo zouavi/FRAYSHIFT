@@ -1679,7 +1679,7 @@ static void DataPage(const TArray<FString>& Args, UWorld* World)
 			{
 				bExported = true;
 				const bool bFolder = Shown->ChooseFolder(ExportFolder);
-				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: export folder=%d clicked=%d"), bFolder, bFolder && ClickSlateButton(Shown.ToSharedRef(), TEXT("Exporter (CSV et JSON)")));
+				UE_LOG(LogRixeTest, Log, TEXT("rixe.test.datapage: export folder=%d clicked=%d"), bFolder, bFolder && ClickSlateButton(Shown.ToSharedRef(), NSLOCTEXT("RixeSavePanel", "Export", "Exporter (CSV et JSON)").ToString()));
 			}
 			// The files are written in the background: the answer is there when the page no longer says that it works.
 			const double Elapsed = FPlatformTime::Seconds() - OpenedAt;
@@ -1766,7 +1766,7 @@ static void MatchesPage(const TArray<FString>& Args, UWorld* World)
 		}
 		if (Step == 1)
 		{
-			const bool bClicked = ClickSlateButton(Page.ToSharedRef(), TEXT("Historique des parties"));
+			const bool bClicked = ClickSlateButton(Page.ToSharedRef(), NSLOCTEXT("RixeSavePanel", "History", "Historique des parties").ToString());
 			UE_LOG(LogRixeTest, Log, TEXT("rixe.test.matches: clicked=%d shown=%d"), bClicked, Page->IsHistoryShown());
 			if (const TSharedPtr<SRixeMatchHistoryPanel> History = Page->GetHistoryPage())
 			{

@@ -1,6 +1,6 @@
 # Player flow checklist for Windows test builds
 
-Run this on the latest [test release](https://github.com/zouavi/FRAYSHIFT/releases) and record its tag and commit with the results. The checklist was first written after v0.1.0-test.4 (`64f4f43`). Every box below is unchecked: nothing here is recorded evidence for any build.
+Use a packaged test build that contains the features under test and record its tag or source commit plus its configuration with the results. A feature absent from the chosen build must be marked not applicable, not passed. The checklist was first written after v0.1.0-test.4 (`64f4f43`). Every box below is unchecked: nothing here is recorded evidence for any build.
 
 ## P0: start a match and leave it
 

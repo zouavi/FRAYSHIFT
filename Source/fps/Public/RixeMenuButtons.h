@@ -84,6 +84,8 @@ public:
 
 private:
 	UFUNCTION()
+	void NextLanguage();
+	UFUNCTION()
 	void ShowSettings();
 	UFUNCTION()
 	void ShowHomeTabs();
@@ -187,6 +189,8 @@ private:
 	TWeakObjectPtr<class UTextBlock> LobbySummary;
 	int32 LobbyTicks = 0;
 	void RefreshModels();
+	void UpdateInspection();
+	TWeakPtr<class SRixeInspection> Inspection;
 	void ApplyModels();
 	int32 Selection[3] = {};
 	TWeakObjectPtr<class UTextBlock> ModelLabels[3];

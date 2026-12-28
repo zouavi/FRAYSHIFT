@@ -15,28 +15,64 @@
 
 namespace
 {
+	// Only optional workmanship follows the actual shading group. Base landmarks
+	// are identical on every preset, including custom settings.
 	const FName DetailTag(TEXT("RixeSceneDetail"));
+	const FName BalancedFinishTag(TEXT("RixeSceneFinishBalanced"));
+	const FName HighFinishTag(TEXT("RixeSceneFinishHigh"));
+	const FName UltraFinishTag(TEXT("RixeSceneFinishUltra"));
+
+	int32 CurrentShading()
+	{
+		const IConsoleVariable* Quality = IConsoleManager::Get().FindConsoleVariable(TEXT("sg.ShadingQuality"));
+		return Quality ? FMath::Clamp(Quality->GetInt(), 0, 4) : 2;
+	}
+
+	void RefreshActor(AActor& Actor, int32 Quality, bool bDetail)
+	{
+		const int32 Minimum = Actor.ActorHasTag(UltraFinishTag) ? 4 : Actor.ActorHasTag(HighFinishTag) ? 3 :
+			Actor.ActorHasTag(BalancedFinishTag) ? 2 : 0;
+		Actor.SetActorHiddenInGame(!bDetail || Quality < Minimum);
+	}
+
+	void RefreshAll(int32 Quality, bool bDetail)
+	{
+		for (TObjectIterator<AActor> It; It; ++It)
+		{
+			if (It->ActorHasTag(DetailTag))
+			{
+				RefreshActor(**It, Quality, bDetail);
+			}
+		}
+	}
 
 	TAutoConsoleVariable<int32> CVarDetail(TEXT("rixe.art.Detail"), 1,
-		TEXT("Presentation detail of the Arena, the Range and Estuaire: 1 shown, 0 hidden."),
+		TEXT("Local presentation detail: 1 shown, 0 hidden."),
 		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable* Variable)
 		{
-			for (TObjectIterator<AActor> It; It; ++It)
-			{
-				if (It->ActorHasTag(DetailTag))
-				{
-					It->SetActorHiddenInGame(Variable->GetInt() == 0);
-				}
-			}
+			RefreshAll(CurrentShading(), Variable->GetInt() != 0);
 		}));
 
-	enum class EFinish : uint8 { Dark, Steel, Light, Orange, Brick, Navy, WarmGlow, CoolGlow, Sign, Count };
+	// The engine's applied scalability, including custom settings and benchmark steps.
+	// No per-frame actor scan: refresh only when the shading group changes.
+	FAutoConsoleVariableSink FinishQualitySink(FConsoleCommandDelegate::CreateLambda([]()
+	{
+		static int32 LastQuality = INDEX_NONE;
+		const int32 Quality = CurrentShading();
+		if (LastQuality != Quality)
+		{
+			LastQuality = Quality;
+			RefreshAll(Quality, CVarDetail.GetValueOnGameThread() != 0);
+		}
+	}));
+
+	enum class EFinish : uint8 { Dark, Steel, Light, Orange, Brick, Navy, WarmGlow, CoolGlow, Sign, Glazing, Count };
 
 	// One instance group per shape and finish keeps the whole kit to a few draw calls.
 	class FKit
 	{
 	public:
-		explicit FKit(UWorld& World)
+		explicit FKit(UWorld& World, int32 MinimumShading = 0)
 		{
 			Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 			Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -55,6 +91,11 @@ namespace
 				return;
 			}
 			Owner->Tags.Add(DetailTag);
+			if (MinimumShading == 2) { Owner->Tags.Add(BalancedFinishTag); }
+			else if (MinimumShading >= 3)
+			{
+				Owner->Tags.Add(MinimumShading >= 4 ? UltraFinishTag : HighFinishTag);
+			}
 			auto Panel = [this](EFinish Finish, const FLinearColor& Alloy, const FLinearColor& Inlay)
 			{
 				Finishes[int32(Finish)] = PanelFinish(Alloy, Inlay);
@@ -80,8 +121,50 @@ namespace
 			Finishes[int32(Finish)] = PanelFinish(Alloy, Inlay);
 		}
 
+		void Glazing()
+		{
+			Finishes[int32(EFinish::Glazing)] = Surface({0.024f, 0.095f, 0.135f}, 0.22f, 0.52f, 0.23f);
+		}
+
+		/** Original PBR metal for small decorative parts, with each map's palette. */
+		void PbrMetal(EFinish Finish, const FLinearColor& Tint, bool bUltra, bool bPolished = false)
+		{
+			auto* Source = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Rixe/Maps/Depot/Hall/MI_Hall_Metal.MI_Hall_Metal"));
+			if (!Source) { return; }
+			auto* Material = UMaterialInstanceDynamic::Create(Source, Owner);
+			if (!Material) { return; }
+			Material->SetVectorParameterValue(TEXT("Tint"), Tint);
+			Material->SetScalarParameterValue(TEXT("Tile"), 0.8f);
+			Material->SetScalarParameterValue(TEXT("NormalStrength"), bUltra ? 0.90f : 0.62f);
+			Material->SetScalarParameterValue(TEXT("Chips"), bPolished ? 0.02f : 0.24f);
+			if (bPolished)
+			{
+				Material->SetScalarParameterValue(TEXT("Roughness"), 0.46f);
+				Material->SetScalarParameterValue(TEXT("Metallic"), 0.84f);
+			}
+			Finishes[int32(Finish)] = Material;
+		}
+
+		/** Original painted clouds from the hall, with the physical sun and atmosphere. */
+		void CloudSky()
+		{
+			auto* Material = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/Rixe/Maps/Depot/Hall/M_HallSky.M_HallSky"));
+			if (!Material) { return; }
+			auto* Dome = NewObject<UStaticMeshComponent>(Owner);
+			Dome->SetStaticMesh(Sphere);
+			auto* Clouds = UMaterialInstanceDynamic::Create(Material, Owner);
+			Clouds->SetScalarParameterValue(TEXT("Cover"), 0.84f);
+			Clouds->SetScalarParameterValue(TEXT("CloudLight"), 0.185f);
+			Dome->SetMaterial(0, Clouds);
+			Passive(*Dome);
+			Dome->SetWorldScale3D(FVector(2000.));
+			Dome->RegisterComponent();
+		}
+
 		/** Small lamp without shadows, for a covered place that daylight does not reach. */
-		void Lamp(const FVector& Place, float Candelas, float Reach, const FLinearColor& Colour)
+		void Lamp(const FVector& Place, float Candelas, float Reach, const FLinearColor& Colour, float Specular = 1.f)
 		{
 			auto* Light = NewObject<UPointLightComponent>(Owner);
 			Light->SetMobility(EComponentMobility::Movable);
@@ -89,6 +172,7 @@ namespace
 			Light->SetIntensity(Candelas);
 			Light->SetAttenuationRadius(Reach);
 			Light->SetLightColor(Colour);
+			Light->SetSpecularScale(Specular);
 			Light->SetCastShadows(false);
 			Light->SetWorldLocation(Place);
 			Light->RegisterComponent();
@@ -128,7 +212,8 @@ namespace
 				return;
 			}
 			const TPair<UStaticMesh*, EFinish> Key(Mesh, Finish);
-			UInstancedStaticMeshComponent*& Group = Groups.FindOrAdd(Key);
+			auto& Batch = Groups.FindOrAdd(Key);
+			UInstancedStaticMeshComponent*& Group = Batch.Mesh;
 			if (!Group)
 			{
 				Group = NewObject<UInstancedStaticMeshComponent>(Owner);
@@ -139,7 +224,7 @@ namespace
 					Group->SetMaterial(Slot, Finishes[int32(Finish)]);
 				}
 			}
-			Group->AddInstance(Place);
+			Batch.Transforms.Add(Place);
 		}
 
 		void Box(EFinish Finish, const FVector& Centre, const FVector& Size, const FRotator& Turn = FRotator::ZeroRotator)
@@ -193,9 +278,11 @@ namespace
 		{
 			for (const auto& Group : Groups)
 			{
-				Group.Value->RegisterComponent();
+				// Upload a whole finish in one operation. These parts never participate in navigation.
+				Group.Value.Mesh->AddInstances(Group.Value.Transforms, false, false, false);
+				Group.Value.Mesh->RegisterComponent();
 			}
-			Owner->SetActorHiddenInGame(!RixeSceneDetail::IsEnabled());
+			RefreshActor(*Owner, CurrentShading(), RixeSceneDetail::IsEnabled());
 		}
 
 		UStaticMesh* Cube = nullptr;
@@ -218,7 +305,12 @@ namespace
 		UMaterialInterface* Panels = nullptr;
 		UMaterialInterface* Plain = nullptr;
 		UMaterialInterface* Finishes[int32(EFinish::Count)] = {};
-		TMap<TPair<UStaticMesh*, EFinish>, UInstancedStaticMeshComponent*> Groups;
+		struct FBatch
+		{
+			UInstancedStaticMeshComponent* Mesh = nullptr;
+			TArray<FTransform> Transforms;
+		};
+		TMap<TPair<UStaticMesh*, EFinish>, FBatch> Groups;
 	};
 
 	// A dark lip under the top edge and a skirting at the foot, cut from the block's own mesh so
@@ -283,6 +375,92 @@ namespace
 		for (double S = -Length * 0.5 + 60.; S < Length * 0.5; S += 240.)
 		{
 			Kit.Box(EFinish::Dark, Middle + Along * S + Out * 10. + FVector(0, 0, 8), FVector(21, 9, 44), Out.Rotation());
+		}
+	}
+
+	// Keep the service fittings flush with the solid spans. The two door openings
+	// and the curved ends are separate meshes and receive no extra cladding.
+	void DressArenaSpan(FKit& Kit, const FBoxSphereBounds& Bounds)
+	{
+		const FVector C = Bounds.Origin;
+		const FVector E = Bounds.BoxExtent;
+		if (E.Equals(FVector(100, 375, 50), 1.) && FMath::Abs(C.Z - 350.) < 1.)
+		{
+			for (double Side : {-1., 1.})
+			{
+				Kit.Box(EFinish::Dark, C + FVector(Side * 99., 0, 0), {5, 746, 37});
+				for (double Y : {-300., -150., 0., 150., 300.})
+				{
+					Kit.Box(EFinish::Steel, C + FVector(Side * 102., Y, 0), {3, 138, 30});
+					Kit.Box(EFinish::Orange, C + FVector(Side * 104., Y - 56., 0), {1.5, 7, 27});
+				}
+			}
+			Kit.Box(EFinish::Dark, C + FVector(0, 0, -50), {44, 746, 3});
+			Kit.Box(EFinish::WarmGlow, C + FVector(0, 0, -52), {18, 240, 2});
+		}
+		if (FMath::Abs(C.Y) < 1. && FMath::Abs(C.Z - 150.) < 1. &&
+			FMath::Abs(E.Y - 150.) < 1. && FMath::Abs(E.Z - 150.) < 1. && E.X >= 198.)
+		{
+			const int32 Bays = FMath::RoundToInt(E.X / 100.);
+			const double Pitch = 2. * E.X / Bays;
+			for (double Side : {-1., 1.})
+			{
+				for (int32 I = 0; I < Bays; ++I)
+				{
+					const FVector P = C + FVector((I + 0.5) * Pitch - E.X, Side * E.Y, 0);
+					Kit.Box(EFinish::Dark, P, {Pitch - 10., 3, 231});
+					Kit.Box(EFinish::Steel, P + FVector(0, Side * 2., 0), {Pitch - 17., 2, 222});
+					Kit.Box(EFinish::Light, P + FVector(0, Side * 3., 90), {Pitch - 28., 2, 20});
+					for (double Z : {-88., -76., -64.})
+					{
+						Kit.Box(EFinish::Dark, P + FVector(0, Side * 3., Z), {Pitch * .48, 2, 5});
+					}
+				}
+			}
+		}
+	}
+
+	// Beyond the parapets: a glazed control room overlooking the north tank
+	// and a braced loading canopy tied to the south roller door.
+	void AddArenaGalleries(FKit& Kit)
+	{
+		for (double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Dark, {0, Side * 1980., 185}, {3180, 320, 420});
+			Kit.Box(EFinish::Light, {0, Side * 1748., 410}, {2820, 110, 22});
+			Kit.Box(EFinish::Steel, {0, Side * 1810., 452}, {2800, 155, 64});
+			Kit.Box(EFinish::Dark, {0, Side * 1740., 486}, {2810, 58, 12});
+			for (int32 I = -3; I <= 3; ++I)
+			{
+				Kit.Box(EFinish::Dark, {I * 450., Side * 1714., 445}, {29, 48, 76});
+			}
+		}
+		Kit.Glazing();
+		Kit.Box(EFinish::Glazing, {450, 1742, 609}, {1800, 12, 202}, FRotator(0, 0, -6));
+		Kit.Box(EFinish::Dark, {450, 1930, 606}, {1840, 330, 238});
+		Kit.Box(EFinish::Light, {450, 1870, 734}, {1930, 502, 32});
+		Kit.Box(EFinish::Orange, {450, 1617, 735}, {1932, 9, 14});
+		for (int32 I = 0; I < 8; ++I)
+		{
+			const double X = -337.5 + I * 225.;
+			Kit.Box(EFinish::Steel, {X - 112.5, 1720, 605}, {13, 118, 230});
+			Kit.Box(EFinish::Dark, {X, 1727, 656}, {218, 28, 8});
+			Kit.Box(EFinish::Light, {X, 1702, 512}, {215, 90, 14});
+		}
+		Kit.Box(EFinish::Steel, {1350, 1720, 605}, {13, 118, 230});
+		Kit.Box(EFinish::Dark, {-675, -1860, 720}, {1410, 80, 36});
+		Kit.Box(EFinish::Dark, {-675, -1910, 768}, {1510, 530, 36});
+		Kit.Box(EFinish::Orange, {-675, -1646, 752}, {1510, 18, 26});
+		for (double X : {-1350., -900., -450., 0.})
+		{
+			Kit.Box(EFinish::Steel, {X, -1860, 621}, {52, 84, 280});
+			Kit.Box(EFinish::Light, {X, -1860, 736}, {56, 440, 28});
+			Kit.Link(EFinish::Orange, {X, -1820, 535}, {X, -1655, 730}, 13);
+			if (X < 0.)
+			{
+				Kit.Link(EFinish::Steel, {X, -1860, 494}, {X + 225., -1860, 728}, 11);
+				Kit.Link(EFinish::Steel, {X + 225., -1860, 728}, {X + 450., -1860, 494}, 11);
+			}
 		}
 	}
 
@@ -479,6 +657,110 @@ namespace
 		}
 	}
 
+	// Keep the centre open to the sky. The gallery and the staggered acoustic
+	// baffles sit on the side walls, above both the targets and the distance boards.
+	void AddRangeGallery(FKit& Kit)
+	{
+		Kit.Glazing();
+		Kit.Box(EFinish::Dark, {300, -2190, 665}, {3600, 370, 340});
+		Kit.Box(EFinish::Glazing, {300, -1988, 663}, {3590, 16, 253}, FRotator(0, 0, 6));
+		Kit.Box(EFinish::Light, {300, -2030, 815}, {3700, 780, 40});
+		Kit.Box(EFinish::Orange, {300, -1638, 814}, {3700, 12, 21});
+		Kit.Box(EFinish::Steel, {300, -1980, 517}, {3640, 206, 44});
+		for (int32 I = -3; I <= 3; ++I)
+		{
+			const double X = 300. + I * 600.;
+			Kit.Box(EFinish::Light, {X, -1965, 662}, {41, 126, 276});
+			Kit.Link(EFinish::Steel, {X, -1920, 539}, {X, -1680, 800}, 14);
+			Kit.Box(EFinish::Steel, {X, 1990, 635}, {44, 80, 278});
+			if (I < 3)
+			{
+				Kit.Box(EFinish::Navy, {X + 300, 1985, 628}, {560, 46, 260});
+				Kit.Box(EFinish::Light, {X + 300, 1815, 773}, {600, 440, 26}, FRotator(0, 0, -6));
+				Kit.Box(EFinish::Orange, {X + 300, 1595, 750}, {600, 18, 30});
+			}
+		}
+
+		// Cap the firing truss. Carry the far crest and its wings on a solid
+		// central pier, framed by two sloping shoulders over the dark backstop.
+		Kit.Box(EFinish::Steel, {-3480, 0, 610}, {860, 4080, 43});
+		Kit.Box(EFinish::Orange, {-3050, 0, 607}, {12, 4080, 20});
+		for (int32 I = -4; I <= 4; ++I)
+		{
+			const double Y = I * 450.;
+			Kit.Box(EFinish::Dark, {-3590, Y, 581}, {640, 34, 24});
+			Kit.Link(EFinish::Steel, {-3860, Y, 585}, {-3330, Y, 505}, 9);
+		}
+		// Side channels on the suspended sign leave both lines of text clear.
+		for (double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Steel, {-1780, Side * 761, 717}, {48, 24, 350});
+			Kit.Box(EFinish::Orange, {-1806, Side * 761, 633}, {6, 14, 146});
+			Kit.Link(EFinish::Steel, {-1780, Side * 770, 744}, {-1780, Side * 1030, 886}, 10);
+		}
+		Kit.Box(EFinish::Navy, {3980, 0, 618}, {84, 1340, 524});
+		Kit.Box(EFinish::Light, {3920, 0, 892}, {285, 1430, 29});
+		for (double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Steel, {3956, Side * 676, 620}, {104, 35, 534});
+			Kit.Box(EFinish::Dark, {3978, Side * 1334, 516}, {80, 1270, 324});
+			Kit.Box(EFinish::Light, {3930, Side * 1334, 690}, {200, 1285, 32});
+			Kit.Link(EFinish::Orange, {3890, Side * 676, 846}, {3890, Side * 1100, 697}, 15);
+		}
+	}
+
+	void FinishRange(FKit& Kit, bool bUltra)
+	{
+		Kit.PbrMetal(EFinish::Steel, {0.40f, 0.49f, 0.52f}, bUltra);
+		for (int32 I = -3; I < 3; ++I)
+		{
+			const double X = 600. + I * 600.;
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Steel, {X, -1972, 661}, {16, 47, 270});
+				Kit.Box(EFinish::Dark, {X, -1957, 712}, {566, 18, 11});
+				for (int32 Row = 0; Row < 5; ++Row)
+				{
+					Kit.Box(EFinish::Steel, {X, 1935, 538. + Row * 43.}, {551, 80, 11}, FRotator(0, 0, -18));
+				}
+			}
+			else
+			{
+				// Cleats and lock pins on the gallery braces and the baffle ends.
+				for (double Side : {-1., 1.})
+				{
+					for (double Z : {555., 730.})
+					{
+						Kit.Box(EFinish::Steel, {X - 300, Side * 1924, Z}, {64, 66, 54});
+						for (double DX : {-20., 20.})
+						{
+							Kit.Rod(EFinish::Dark, {X - 300 + DX, Side * 1888, Z}, 6, 12, FVector::RightVector);
+						}
+					}
+				}
+			}
+		}
+		for (double Side : {-1., 1.})
+		{
+			for (int32 I = 0; I < 8; ++I)
+			{
+				const double Y = Side * (754. + 165. * I);
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Steel, {3918, Y, 535}, {56, 32, 260}, FRotator(0, Side * 24., 0));
+				}
+				else
+				{
+					for (double Z : {428., 640.})
+					{
+						Kit.Box(EFinish::Light, {3886, Y, Z}, {29, 48, 14});
+					}
+				}
+			}
+		}
+	}
+
+
 	void AddRangeDetail(FKit& Kit, UWorld& World)
 	{
 		// Side walls: relief, plinth and pipes. Inner faces at y = +/-1975.
@@ -635,6 +917,14 @@ namespace
 				On(EFinish::Orange, FVector(0, Edge, 454), FVector(1060, 7, 7));
 				On(EFinish::Steel, FVector(0, Edge, 410), FVector(1060, 4, 4));
 			}
+			// Salt-white leading edges and staggered draft marks face the quay.
+			const double Lip = -Side * 527.;
+			On(EFinish::Light, {Lip, -63, 233}, {30, 8, 232});
+			for (int32 Mark = 0; Mark < 4; ++Mark)
+			{
+				On(EFinish::Orange, {Lip, -69, 150. + Mark * 54.}, {31, 5, 25});
+			}
+			On(EFinish::Light, {0, -64, 331}, {974, 6, 9});
 			// Rack arm that opens the gate.
 			Kit.Link(EFinish::Steel, Gate.TransformPosition(FVector(Side * 120., 0, 372)), FVector(Side * 1400., 2480., 430), 11);
 
@@ -669,6 +959,12 @@ namespace
 			Kit.Rod(EFinish::Dark, FVector(I * 900., 2222., 149), 18, 7);
 		}
 		Kit.Box(EFinish::Orange, FVector(0, 2120, 0.4), FVector(6380, 12, 0.8));
+		// Recessed markers sit entirely on the parapet face.
+		for (int32 I = -4; I <= 4; ++I)
+		{
+			Kit.Box(EFinish::Dark, {I * 640., 2196, 91}, {55, 7, 16});
+			Kit.Box(EFinish::WarmGlow, {I * 640., 2193, 90}, {43, 4, 8});
+		}
 		// Slab joints of the wet quay.
 		for (int32 I = -7; I <= 7; ++I)
 		{
@@ -717,6 +1013,16 @@ namespace
 			Kit.Add(Kit.Sphere, EFinish::Navy, FTransform(FQuat::Identity, FVector(X, 82000. + ((I * 29) % 7) * 900., -500),
 				FVector(130, 60, Height / 50.)));
 		}
+		// A second, broken ridge beyond the east and west camp walls.
+		for (double Side : {-1., 1.})
+		{
+			for (int32 I = 0; I < 12; ++I)
+			{
+				const double Height = 4100. + (I * 1373) % 3100;
+				Kit.Add(Kit.Sphere, EFinish::Navy, FTransform(FRotator(0, 0, (I % 3 - 1) * 12.),
+					FVector(Side * (33500. + I * 410.), -21000. + I * 4800., -1400.), FVector(100, 145, Height / 50.)));
+			}
+		}
 		// Crests on the water.
 		for (int32 I = 0; I < 46; ++I)
 		{
@@ -759,6 +1065,57 @@ namespace
 			Kit.Box(EFinish::Dark, FVector(I * 400., 945, 20), FVector(56, 14, 40));
 		}
 		Kit.Box(EFinish::Orange, FVector(0, 942, 116), FVector(3300, 5, 7));
+
+		// Formwork joints and hooded downlights between the quay pilasters.
+		for (int32 Bay = -3; Bay < 3; ++Bay)
+		{
+			const double X = Bay * 400. + 200.;
+			for (double Z : {229., 437.})
+			{
+				Kit.Box(EFinish::Navy, {X, 940.5, Z}, {354, 2, 1.6});
+			}
+			Kit.Box(EFinish::Dark, {X, 948, 415}, {68, 16, 16});
+			Kit.Box(EFinish::WarmGlow, {X, 950, 407}, {55, 11, 5});
+		}
+		for (double Z : {223., 441.})
+		{
+			Kit.Box(EFinish::Navy, {0, 859, Z}, {3300, 3, 1.8});
+		}
+		for (double X : {-1200., -400., 0., 400., 1200.})
+		{
+			Kit.Box(EFinish::Navy, {X, 859, 383}, {2, 3, 526});
+		}
+
+		// Sealed inspection hatches in the sea wall. The brass rail is continuous below them.
+		for (double Side : {-1., 1.})
+		{
+			const double X = Side * 625.;
+			Kit.Box(EFinish::Dark, {X, 857, 321}, {436, 8, 382});
+			for (double Leaf : {-1., 1.})
+			{
+				const double Centre = X + Leaf * 102.;
+				Kit.Box(EFinish::Brick, {Centre, 851, 320}, {198, 6, 352});
+				Kit.Box(EFinish::Orange, {Centre, 847, 205}, {198, 4, 12});
+				Kit.Box(EFinish::Dark, {Centre, 847, 391}, {145, 5, 65});
+				Kit.Box(EFinish::Steel, {Centre, 844, 391}, {126, 4, 44});
+				Kit.Box(EFinish::Steel, {X + Leaf * 21., 846, 284}, {10, 7, 68});
+			}
+			Kit.Box(EFinish::WarmGlow, {X, 851, 503}, {142, 5, 8});
+			// A contrasting enamel panel breaks the long quay elevation between pilasters.
+			Kit.Box(EFinish::Brick, {Side * 1400., 942, 334}, {344, 6, 390});
+			Kit.Box(EFinish::Orange, {Side * 1400., 946, 167}, {344, 4, 16});
+		}
+
+		// Turned rims on the turbine pedestal and the two edges of the casing.
+		for (double Z : {12., 106.})
+		{
+			Kit.Rod(EFinish::Steel, {0, 0, Z}, 397, 9);
+		}
+		for (double Z : {129., 593.})
+		{
+			Kit.Rod(EFinish::Dark, {0, 0, Z}, 355, 10);
+			Kit.Rod(EFinish::Light, {0, 0, Z + 6.}, 356, 3);
+		}
 
 		// Turbine: bolted flanges, access hatches, pressure gauges and a painted safety ring.
 		for (int32 I = 0; I < 32; ++I)
@@ -809,8 +1166,24 @@ namespace
 			{
 				Kit.Box(EFinish::Dark, FVector(Side * 1150., -240, Z), FVector(288, 358, 14));
 			}
+			Kit.Box(EFinish::Brick, {Side * 1292., -240, 290}, {6, 268, 200});
+			Kit.Box(EFinish::Dark, {Side * 1296., -240, 294}, {5, 216, 131});
+			for (int32 Row = 0; Row < 4; ++Row)
+			{
+				Kit.Box(EFinish::Steel, {Side * 1300., -240, 249. + Row * 30.}, {10, 198, 19}, FRotator(24, 0, 0));
+			}
 			Kit.Box(EFinish::Dark, FVector(Side * 1293., -240, 480), FVector(8, 90, 26));
 			Kit.Box(EFinish::WarmGlow, FVector(Side * 1298., -240, 480), FVector(5, 78, 14));
+
+			// Wrap the grille frame and kick plate around the exposed corner.
+			for (double Edge : {-1., 1.})
+			{
+				Kit.Box(EFinish::Steel, {Side * 1296., -240. + Edge * 143., 290}, {11, 9, 222});
+				Kit.Box(EFinish::Steel, {Side * 1296., -240, 290. + Edge * 109.}, {11, 295, 8});
+			}
+			Kit.Box(EFinish::Steel, {Side * 1293., -240, 58}, {8, 350, 116});
+			Kit.Box(EFinish::Orange, {Side * 1297., -240, 105}, {6, 350, 8});
+			Kit.Box(EFinish::Dark, {Side * 1295., -240, 8}, {12, 350, 16});
 
 			// Pump: bolts and valve wheel on its cap.
 			for (const double PX : {-1., 1.})
@@ -821,9 +1194,33 @@ namespace
 				}
 			}
 
+			// Closed pressure doors sit on the solid baffles. Keep the two open ends clear.
+			const double Centre = Side * 1410.;
+			Kit.Box(EFinish::Dark, {Centre, 473, 207}, {328, 6, 414});
+			for (double Leaf : {-1., 1.})
+			{
+				const double DoorX = Centre + Leaf * 78.;
+				Kit.Box(EFinish::Brick, {DoorX, 469, 199}, {151, 5, 394});
+				Kit.Box(EFinish::Dark, {DoorX, 465, 310}, {108, 4, 56});
+				Kit.Box(EFinish::Steel, {DoorX, 462, 310}, {94, 4, 40});
+				Kit.Box(EFinish::Orange, {DoorX, 465, 89}, {151, 4, 10});
+				Kit.Box(EFinish::Steel, {Centre + Leaf * 16., 464, 158}, {9, 6, 55});
+			}
+			Kit.Box(EFinish::Steel, {Centre, 467, 428}, {354, 16, 24});
+			Kit.Box(EFinish::WarmGlow, {Centre, 458, 424}, {122, 4, 8});
 			// Entrance baffle: painted edge, so that the way round it reads from far.
 			Kit.Box(EFinish::Orange, FVector(Side * 1410., 474, 600), FVector(480, 4, 10));
 			Kit.Box(EFinish::Orange, FVector(Side * 1410., 566, 600), FVector(480, 4, 10));
+		}
+		// Lower flanges and web stiffeners on the seven existing cross beams.
+		for (int32 Beam = -3; Beam <= 3; ++Beam)
+		{
+			const double X = Beam * 600.;
+			Kit.Box(EFinish::Steel, {X, -300, 1017}, {62, 2400, 8});
+			for (double Y : {-1260., -550., 150., 820.})
+			{
+				Kit.Box(EFinish::Steel, {X, Y, 1057}, {56, 9, 74});
+			}
 		}
 		// Purlins and lamp rows of the roof.
 		for (const double Y : {-1250., -900., -550., -200., 150., 500.})
@@ -842,6 +1239,36 @@ namespace
 
 	void AddEstuaireGallery(FKit& Kit)
 	{
+		// Enamel fascia at the bend, above the deck. Carry the ochre rail around the corner.
+		Kit.Box(EFinish::Brick, {0, -1757, 502}, {396, 6, 382});
+		Kit.Box(EFinish::Dark, {0, -1752, 575}, {348, 5, 126});
+		Kit.Box(EFinish::Orange, {0, -1751, 396}, {396, 5, 12});
+		for (double Side : {-1., 1.})
+		{
+			// Ramp-facing grille and segmented brass lintel, clear of the headroom below.
+			Kit.Box(EFinish::Dark, {Side * 202., -1980, 511}, {6, 344, 242});
+			Kit.Box(EFinish::Brick, {Side * 205., -1980, 511}, {5, 318, 218});
+			for (int32 Slat = 0; Slat < 5; ++Slat)
+			{
+				Kit.Box(EFinish::Steel, {Side * 207., -1980, 451. + Slat * 30.}, {4, 272, 13});
+			}
+			for (double Edge : {-1., 1.})
+			{
+				Kit.Box(EFinish::Dark, {Side * 757., -1850. + Edge * 288., 662}, {6, 46, 70});
+				Kit.Box(EFinish::WarmGlow, {Side * 761., -1850. + Edge * 288., 662}, {4, 20, 48});
+			}
+			Kit.Box(EFinish::Steel, {Side * 188., -1750, 501}, {12, 8, 382});
+			Kit.Box(EFinish::Orange, {Side * 197., -1977, 396}, {10, 438, 12});
+			Kit.Box(EFinish::Brick, {Side * 1225., -1503, 573}, {1190, 5, 144});
+			Kit.Box(EFinish::Orange, {Side * 1225., -1507, 494}, {1190, 4, 9});
+		}
+		// Panel returns along the solid bridge cheeks, below the existing rail.
+		for (double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Steel, {Side * 602., -1240, 295}, {5, 520, 10});
+			Kit.Box(EFinish::Navy, {Side * 601., -1240, 148}, {3, 520, 2});
+			Kit.Box(EFinish::Navy, {Side * 601., -1240, 150}, {3, 2, 300});
+		}
 		// Riveted front of the bridge, seen from the hall.
 		for (int32 I = -3; I <= 3; ++I)
 		{
@@ -894,10 +1321,28 @@ namespace
 				Kit.Box(EFinish::Dark, Winch + FVector(136, Y + Face * 2., 150), FVector(8, 6, 40));
 				Kit.Rod(EFinish::Orange, Winch + FVector(70, Y + Face * 2., 200), 20, 5, FVector::RightVector);
 				Kit.Rod(EFinish::Dark, Winch + FVector(70, Y + Face * 3., 200), 13, 6, FVector::RightVector);
-				Kit.Box(EFinish::Dark, Winch + FVector(Face * 201., 0, 160), FVector(5, 200, 200));
-				for (int32 I = 0; I < 5; ++I)
+				Kit.Box(EFinish::Brick, Winch + FVector(Face * 201., 0, 161), FVector(4, 271, 243));
+				Kit.Box(EFinish::Orange, Winch + FVector(Face * 204., 0, 279), FVector(5, 271, 12));
+				for (double Edge : {-1., 1.})
 				{
-					Kit.Box(EFinish::Steel, Winch + FVector(Face * 203., 0, 90 + I * 35.), FVector(6, 190, 9));
+					Kit.Box(EFinish::Light, Winch + FVector(Face * 204., Edge * 119., 161), FVector(6, 9, 199));
+				}
+				Kit.Box(EFinish::Dark, Winch + FVector(Face * 203., 0, 160), FVector(5, 200, 200));
+				// Sloping blades with a projecting lip catch the sky even in shadow.
+				for (int32 I = 0; I < 8; ++I)
+				{
+					const double Z = 77. + I * 24.;
+					Kit.Box(EFinish::Steel, Winch + FVector(Face * 208., 0, Z), {10, 190, 18}, FRotator(30, 0, 0));
+					Kit.Box(EFinish::Navy, Winch + FVector(Face * 214., 0, Z - 5.), {3, 190, 3});
+				}
+				Kit.Box(EFinish::Light, Winch + FVector(Face * 203., 0, 20), {8, 300, 40});
+				for (double Edge : {-1., 1.})
+				{
+					Kit.Box(EFinish::Steel, Winch + FVector(Face * 209., Edge * 101., 160), {9, 6, 208});
+					for (int32 Slot = 0; Slot < 3; ++Slot)
+					{
+						Kit.Box(EFinish::Dark, Winch + FVector(Face * 208., Edge * 95., 12. + Slot * 8.), {3, 54, 4});
+					}
 				}
 			}
 
@@ -932,6 +1377,577 @@ namespace
 		AddEstuaireGallery(Kit);
 		AddEstuaireQuayAndCamps(Kit);
 	}
+	// Flush inlays follow the two 14 m spans of the upper deck. The broken
+	// centre line leaves the pickup and the intersection clear.
+	void ArenaTrack(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			for (double Edge : {-1., 1.})
+			{
+				const double Y = Edge * 128.;
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Steel, {Side * 760., Y, 400.25}, {1240, 27, 0.5});
+					Kit.Box(EFinish::Orange, {Side * 760., Y - Edge * 17., 400.35}, {1240, 4, 0.7});
+					for (int32 I = 0; I < 6; ++I)
+					{
+						const double X = Side * (235. + I * 205.);
+						Kit.Box(EFinish::Dark, {X, Y, 400.6}, {80, 16, 0.4});
+						Kit.Box(EFinish::Dark, {X, Edge * 151., 351}, {170, 3, 60});
+						Kit.Box(EFinish::Steel, {X, Edge * 153., 351}, {156, 2, 48});
+						Kit.Box(EFinish::Orange, {X - Side * 68., Edge * 155., 351}, {8, 2, 44});
+					}
+				}
+				else
+				{
+					for (int32 I = 0; I < 6; ++I)
+					{
+						const double X = Side * (235. + I * 205.);
+						for (int32 Slat = -3; Slat <= 3; ++Slat)
+						{
+							Kit.Box(EFinish::Light, {X + Slat * 10., Y, 400.9}, {3, 15, 0.35});
+						}
+						for (double Z : {341., 351., 361.})
+						{
+							Kit.Box(EFinish::Dark, {X + Side * 28., Edge * 154.5, Z}, {67, 1.5, 4});
+						}
+					}
+				}
+			}
+			// Deep louvres flank the numbered sector on each end wall.
+			for (double Y : {-1040., 1040.})
+			{
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Dark, {Side * 1397., Y, 600}, {8, 470, 158});
+					for (int32 I = -4; I <= 4; ++I)
+					{
+						Kit.Box(EFinish::Steel, {Side * 1390., Y, 600. + I * 15.}, {14, 448, 7}, FRotator(20, 0, 0));
+					}
+				}
+				else
+				{
+					for (int32 I = -2; I <= 2; ++I)
+					{
+						Kit.Box(EFinish::Orange, {Side * 1381., Y + I * 105., 600}, {6, 8, 156});
+					}
+				}
+			}
+		}
+	}
+
+	// Double-sided railway clocks on the outer webs of the overhead travelling crane.
+	void DepotClock(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			const FVector Face(Side, 0, 0);
+			const FVector Centre(Side * 170., -Side * 665., 675.);
+			if (!bUltra)
+			{
+				Kit.Rod(EFinish::Dark, Centre, 96, 46, Face);
+				Kit.Rod(EFinish::Orange, Centre + Face * 24., 89, 6, Face);
+				Kit.Rod(EFinish::Light, Centre + Face * 28., 81, 5, Face);
+				for (int32 I = 0; I < 12; ++I)
+				{
+					const double A = I * UE_DOUBLE_PI / 6.;
+					Kit.Box(EFinish::Dark, Centre + Face * 32. + FVector(0, 67.*FMath::Sin(A), 67.*FMath::Cos(A)),
+						{3, 5, 15}, FRotator(0, 0, I * 30.));
+				}
+				const FVector Hub = Centre + Face * 36.;
+				Kit.Link(EFinish::Dark, Hub, Hub + FVector(0, -Side * 33., 26), 5);
+				Kit.Link(EFinish::Dark, Hub, Hub + FVector(0, Side * 53., 32), 3);
+				Kit.Rod(EFinish::Orange, Hub, 9, 12, Face);
+			}
+			else
+			{
+				for (int32 I = 0; I < 24; ++I)
+				{
+					const double A = I * UE_DOUBLE_PI / 12.;
+					Kit.Rod(EFinish::Light, Centre + Face * 24. + FVector(0, 92.*FMath::Sin(A), 92.*FMath::Cos(A)), 2, 4, Face);
+				}
+			}
+		}
+	}
+
+	// The pump inspection panels sit on the south-facing approach to each
+	// concrete pier. Drain channels and paint are less than 1 cm above the slabs.
+	void EstuaireServices(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			// Recessed gallery louvers and the lock's circular bearing covers.
+			const FTransform Gate(FRotator(0, Side * 13., 0), FVector(Side * 780., 2390., 0));
+			const FVector Axis = Gate.TransformVector(FVector::RightVector);
+			if (!bUltra)
+			{
+				Kit.Rod(EFinish::Dark, Gate.TransformPosition({0, -85, 235}), 65, 16, Axis);
+				Kit.Rod(EFinish::Orange, Gate.TransformPosition({0, -96, 235}), 52, 9, Axis);
+				Kit.Rod(EFinish::Steel, Gate.TransformPosition({0, -104, 235}), 40, 10, Axis);
+				for (int32 I = 0; I < 5; ++I)
+				{
+					Kit.Box(EFinish::Steel, {Side * 83., -1746, 532. + I * 21.}, {150, 6, 10});
+				}
+				// Recessed horizontal joints and brushed thresholds on both pressure leaves.
+				for (double Leaf : {-1., 1.})
+				{
+					const double Centre = Side * 1410. + Leaf * 78.;
+					Kit.Box(EFinish::Steel, {Centre, 464, 18}, {151, 6, 36});
+					for (double Z : {122., 246., 370.})
+					{
+						Kit.Box(EFinish::Dark, {Centre, 466, Z}, {151, 3, 3});
+					}
+				}
+				// Separate the shutter bays with two long hydraulic guide rails.
+				for (double Edge : {-1., 1.})
+				{
+					Kit.Box(EFinish::Steel, {Side * 1410. + Edge * 174., 467, 215}, {16, 12, 430});
+				}
+			}
+			else
+			{
+				for (int32 I = 0; I < 8; ++I)
+				{
+					const double Angle = I * UE_DOUBLE_PI / 4.;
+					Kit.Rod(EFinish::Light, Gate.TransformPosition({46. * FMath::Cos(Angle), -103, 235. + 46. * FMath::Sin(Angle)}), 3, 6, Axis);
+				}
+				for (double Edge : {-1., 1.})
+				{
+					for (double Z : {48., 212., 354.})
+					{
+						Kit.Box(EFinish::Steel, {Side * 1410. + Edge * 145., 461, Z}, {34, 8, 17});
+						Kit.Rod(EFinish::Light, {Side * 1410. + Edge * 145., 455, Z}, 4, 5, FVector::RightVector);
+					}
+				}
+			}
+			const double X = Side * 1150.;
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Dark, {X, -421, 480}, {84, 12, 24});
+				Kit.Box(EFinish::WarmGlow, {X, -427, 480}, {71, 4, 12});
+				Kit.Box(EFinish::Brick, {X, -417, 263}, {230, 5, 246});
+				Kit.Text(Side < 0 ? TEXT("01") : TEXT("02"), {Side * 1400., 949, 355}, 90, 156, FColor(248, 237, 199));
+				Kit.Box(EFinish::Dark, {X, -421, 215}, {186, 4, 93});
+				Kit.Text(Side < 0 ? TEXT("P-01") : TEXT("P-02"), {X, -422, 328}, -90, 72, FColor(248, 237, 199));
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					Kit.Box(EFinish::Steel, {X, -425, 215. + I * 12.}, {175, 6, 6}, FRotator(0, 0, 20));
+				}
+				Kit.Box(EFinish::Dark, {X, -418, 64}, {278, 7, 102});
+				Kit.Box(EFinish::Orange, {X, -423, 105}, {278, 4, 8});
+				for (double Edge : {-1., 1.})
+				{
+					Kit.Box(EFinish::Steel, {X + Edge * 129., -419, 271}, {10, 10, 295});
+				}
+				// Twin sluice bracing follows the actual thirteen-degree leaf angle.
+				const FTransform Leaf(FRotator(0, Side * 13., 0), FVector(Side * 780., 2390., 0));
+				for (int32 I = -3; I < 3; ++I)
+				{
+					const double A = I % 2 == 0 ? 145. : 322.;
+					Kit.Link(EFinish::Steel, Leaf.TransformPosition({I * 170., -68, A}),
+						Leaf.TransformPosition({(I + 1) * 170., -68, 467. - A}), 8);
+				}
+				for (double Y : {-540., 1000.})
+				{
+					Kit.Box(EFinish::Dark, {Side * 1130., Y, 0.2}, {1480, 26, 0.4});
+					Kit.Box(EFinish::Orange, {Side * 1130., Y - 20., 0.25}, {1480, 4, 0.5});
+					for (int32 I = 0; I < 16; ++I)
+					{
+						Kit.Box(EFinish::Steel, {Side * (436. + I * 92.), Y, 0.5}, {87, 20, 0.4});
+					}
+				}
+			}
+			else
+			{
+				for (double Edge : {-1., 1.})
+				{
+					for (int32 I = 0; I < 6; ++I)
+					{
+						Kit.Rod(EFinish::Light, {X + Edge * 105., -421, 155. + I * 43.}, 3.2, 4, FVector::RightVector);
+					}
+				}
+				for (double Y : {-540., 1000.})
+				{
+					for (int32 I = 0; I < 96; ++I)
+					{
+						Kit.Box(EFinish::Dark, {Side * (402. + I * 15.3), Y, 0.8}, {6, 16, 0.3});
+					}
+				}
+			}
+		}
+	}
+
+	// Roof workmanship stays above the playable volume or outside the
+	// perimeter. Nothing adds cover, shadow-casting occluders or navigation.
+	void FinishArenaRoof(FKit& Kit, bool bUltra)
+	{
+		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.34f, 0.39f, 0.46f), bUltra);
+		Kit.PbrMetal(EFinish::Light, FLinearColor(0.63f, 0.66f, 0.68f), bUltra);
+		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.91f, 0.34f, 0.045f), bUltra);
+		ArenaTrack(Kit, bUltra);
+		// Inset acoustic banks on the two long walls. Keep the centre of each cover quiet.
+		for (double Side : {-1., 1.})
+		{
+			for (double X : {-1125., -675., 675., 1125.})
+			{
+				// Leave the roller shutter, tank hatch and sector number 02 exposed.
+				if ((Side < 0. && X < 0.) || (Side > 0. && FMath::Abs(X) < 700.)) { continue; }
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Dark, {X, Side * 1699., 320}, {380, 4, 112});
+					Kit.Box(EFinish::Steel, {X, Side * 1696., 320}, {361, 4, 96});
+					Kit.Box(EFinish::Orange, {X, Side * 1693., 279}, {126, 2, 6});
+				}
+				else
+				{
+					for (int32 I = -4; I <= 4; ++I)
+					{
+						Kit.Box(EFinish::Dark, {X + I * 36., Side * 1693., 325}, {11, 3, 60},
+							FRotator(X * Side > 0 ? 24. : -24., 0, 0));
+					}
+				}
+			}
+			for (double Face : {-1., 1.})
+			{
+				const double X = Side * 250.;
+				Kit.Box(bUltra ? EFinish::Orange : EFinish::Steel, {X, Face * (bUltra ? 102. : 100.), 257},
+					bUltra ? FVector(44, 1, 5) : FVector(82, 3, 24));
+			}
+		}
+		for (const double Side : {-1., 1.})
+		{
+			const double X = Side * 1540.;
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Dark, FVector(X, 0, 940), FVector(190, 3100, 34));
+				Kit.Box(EFinish::Steel, FVector(X, 0, 982), FVector(132, 3100, 16));
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					const double Y = I * 430.;
+					Kit.Box(EFinish::Dark, FVector(X, Y, 1100), FVector(145, 35, 245));
+					Kit.Link(EFinish::Steel, FVector(X, Y - 202, 995), FVector(X, Y + 202, 1220), 9);
+					Kit.Box(EFinish::Steel, FVector(X, Y, 1230), FVector(135, 165, 18));
+				}
+				Kit.Box(EFinish::Dark, FVector(X, 0, 1242), FVector(120, 3100, 14));
+				Kit.Rod(EFinish::Orange, FVector(Side * 1480., 0, 1003), 9, 3060, FVector::RightVector);
+			}
+			else
+			{
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					const double Y = I * 430.;
+					Kit.Box(EFinish::Light, FVector(Side * 1460., Y, 1100), FVector(8, 85, 100));
+					for (const double DZ : {-35., 35.})
+						for (const double DY : {-28., 28.})
+							Kit.Rod(EFinish::Dark, FVector(Side * 1455., Y + DY, 1100 + DZ), 4, 5, FVector::ForwardVector);
+					Kit.Box(EFinish::Light, FVector(Side * 1474., Y, 1003), FVector(24, 16, 24));
+				}
+			}
+		}
+	}
+
+	// Both station ends have a five-bay stone arcade (rixe_hall_models.arcade).
+	// Set the fanlight inside the central opening, behind the inner wall face.
+	void DepotTerminus(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			const FVector Front(-Side, 0, 0);
+			const FVector Boss(Side * 1978., 0, 616.);
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Steel, {Side * 2012., 0, 302}, {14, 488, 13});
+				for (int32 I = -4; I <= 4; ++I)
+				{
+					const double Angle = I * UE_DOUBLE_PI / 10.;
+					Kit.Link(EFinish::Steel, {Side * 2012., 0, 302},
+						{Side * 2012., 242. * FMath::Sin(Angle), 300. + 217. * FMath::Cos(Angle)}, 3.2);
+				}
+				// Winged railway wheel on stepped enamel bands, clear of the arch.
+				Kit.Box(EFinish::Steel, {Side * 1991., 0, 611}, {18, 660, 82});
+				for (double Wing : {-1., 1.})
+				{
+					for (int32 I = 0; I < 3; ++I)
+					{
+						const double Span = 244. - 38. * I;
+						Kit.Box(EFinish::Orange, {Side * 1979., Wing * (60. + Span * .5), 635. - I * 24.}, {8, Span, 12});
+					}
+				}
+				Kit.Rod(EFinish::Orange, Boss, 75, 22, Front);
+				Kit.Rod(EFinish::Steel, Boss + Front * 12., 63, 6, Front);
+				for (int32 I = 0; I < 4; ++I)
+				{
+					Kit.Box(EFinish::Light, Boss + Front * 17., {5, 9, 126}, FRotator(0, 0, I * 45.));
+				}
+				Kit.Rod(EFinish::Orange, Boss + Front * 21., 24, 11, Front);
+			}
+			else
+			{
+				Kit.Rod(EFinish::Light, Boss + Front * 28., 12, 6, Front);
+				for (int32 I = 0; I < 16; ++I)
+				{
+					const double A = I * UE_DOUBLE_PI / 8.;
+					Kit.Rod(EFinish::Light, Boss + Front * 12. + FVector(0, 69.*FMath::Sin(A), 69.*FMath::Cos(A)), 2.4, 5, Front);
+				}
+				Kit.Rod(EFinish::Orange, {Side * 2009., 0, 303}, 39, 20, Front);
+				Kit.Rod(EFinish::Steel, {Side * 1998., 0, 303}, 29, 6, Front);
+			}
+		}
+	}
+
+	// Track sections run from -960 to +960. Only dress the exposed ends
+	// outside the 600 cm shunters. The existing rail head tops out at 1.8 cm.
+	void DepotRails(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			for (double Gauge : {-75., 75.})
+			{
+				const double Y = Side * 280. + Gauge;
+				for (double End : {-1., 1.})
+				{
+					const double Nose = -Side * 150. + End * 300.;
+					const double Stop = End * 960.;
+					if (!bUltra)
+					{
+						Kit.Box(EFinish::Navy, {(Nose + Stop) * .5, Y, 1.88}, {FMath::Abs(Stop - Nose), 5, .24});
+						Kit.Box(EFinish::Steel, {Stop - End * 8., Y, 1.12}, {16, 22, .45});
+					}
+					else
+					{
+						for (int32 X = -920; X <= 920; X += 80)
+						{
+							if ((X - Nose) * End < 10.) { continue; }
+							Kit.Box(EFinish::Orange, {double(X), Y + FMath::Sign(Gauge) * 7., 1.42}, {9, 5, .56});
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// North lights rise from 1016 to 1300 cm. Fit open louvres to the
+	// outer vent bays, keeping the central glass and its sun path clear.
+	void DepotVents(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			for (double Ridge : {700., 1200., 1700.})
+			{
+				const double X = Side * Ridge;
+				for (double Y : {-750., 750.})
+				{
+					if (!bUltra)
+					{
+						for (int32 I = 0; I < 4; ++I)
+						{
+							Kit.Box(EFinish::Steel, {X, Y, 1063. + I * 62.}, {49, 496, 7}, FRotator(Side * 27., 0, 0));
+						}
+						Kit.Box(EFinish::Orange, {X, Y, 1158}, {12, 10, 284});
+					}
+					else
+					{
+						for (double Edge : {-1., 1.})
+						{
+							Kit.Box(EFinish::Steel, {X, Y + Edge * 122., 1158}, {8, 8, 284});
+							Kit.Box(EFinish::Orange, {X, Y + Edge * 122., 1024}, {24, 24, 18});
+						}
+					}
+				}
+			}
+		}
+	}
+
+
+	// Echo the terminal wings on the four faces of each platform fascia.
+	// Keep every return on the existing roof edge, above the 411 cm soffit.
+	void DepotShelters(FKit& Kit, bool bUltra)
+	{
+		for (double Side : {-1., 1.})
+		{
+			const FVector Roof(-Side * 700., Side * 1000., 424.);
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const FRotator Turn(0, I * 90., 0);
+				const FVector Face = Turn.Vector();
+				const FVector Along = FVector::CrossProduct(FVector::UpVector, Face);
+				const FVector Rim = Roof + Face * 235.;
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Orange, Rim + FVector(0, 0, 8), {5, 466, 5}, Turn);
+					Kit.Box(EFinish::Steel, Rim, {7, 92, 26}, Turn);
+					for (double Wing : {-1., 1.})
+					{
+						Kit.Box(EFinish::Orange, Rim + Face * 5. + Along * Wing * 26., {4, 30, 5}, Turn);
+					}
+					Kit.Rod(EFinish::Orange, Rim + Face * 5., 12, 6, Face);
+				}
+				else
+				{
+					Kit.Rod(EFinish::Light, Rim + Face * 8., 6, 4, Face);
+					for (double Offset : {-212., -178., 178., 212.})
+					{
+						Kit.Box(EFinish::Steel, Rim + Along * Offset, {8, 8, 26}, Turn);
+					}
+				}
+			}
+		}
+	}
+
+
+	void FinishDepotRoof(FKit& Kit, int32 Level)
+	{
+		const bool bUltra = Level == 4;
+		// Match the existing railway hall green steel, rust and stone.
+		Kit.Repaint(EFinish::Steel, {0.11f, 0.19f, 0.15f}, {0.06f, 0.10f, 0.08f});
+		Kit.Repaint(EFinish::Light, {0.45f, 0.40f, 0.28f}, {0.20f, 0.15f, 0.08f});
+		Kit.Repaint(EFinish::Orange, {0.50f, 0.20f, 0.025f}, {0.22f, 0.065f, 0.012f});
+		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.35f, 0.27f), bUltra);
+		Kit.PbrMetal(EFinish::Orange, FLinearColor(0.75f, 0.29f, 0.05f), bUltra);
+		if (Level == 2 || bUltra)
+		{
+			DepotTerminus(Kit, bUltra);
+			DepotShelters(Kit, bUltra);
+		}
+		if (Level == 2) { return; }
+		// The running surface is burnished steel, distinct from chipped body paint.
+		if (!bUltra)
+		{
+			Kit.PbrMetal(EFinish::Navy, FLinearColor(0.66f, 0.72f, 0.75f), false, true);
+		}
+		DepotRails(Kit, bUltra);
+		DepotVents(Kit, bUltra);
+		DepotClock(Kit, bUltra);
+		// Mount on the steel column at |Y| 1480. Its front flange reaches 1463.
+		for (double Side : {-1., 1.})
+		{
+			for (double X : {-1200., 1200.})
+			{
+				const FVector Centre(X, Side * 1456., 377.);
+				const FVector Front(0, -Side, 0);
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Steel, Centre, {104, 14, 122});
+					Kit.Box(EFinish::Dark, Centre + Front * 8., {94, 4, 112});
+					if (Side < 0)
+					{
+						Kit.Box(EFinish::Light, Centre + Front * 11., {12, 3, 76});
+					}
+					else
+					{
+						for (int32 I : {-1, 0, 1})
+						{
+							Kit.Box(EFinish::Light, Centre + FVector(0, -11, I * 34.), {48, 3, 10});
+						}
+						for (double End : {-1., 1.})
+						{
+							Kit.Box(EFinish::Light, Centre + FVector(End * 19., -11, End * 17.), {10, 3, 30});
+						}
+					}
+				}
+				else
+				{
+					Kit.Box(EFinish::Orange, Centre + Front * 10. + FVector(0, 0, 59), {110, 14, 6});
+					for (double Edge : {-40., 40.})
+					{
+						Kit.Rod(EFinish::Light, Centre + Front * 11. + FVector(Edge, 0, -47), 3, 4, Front);
+					}
+				}
+			}
+		}
+		for (const double Side : {-1., 1.})
+		{
+			const double Y = Side * 1120.;
+			if (!bUltra)
+			{
+				// Suspended cable tray under the existing 9 m trusses.
+				Kit.Box(EFinish::Dark, FVector(0, Y, 862), FVector(3650, 26, 13));
+				Kit.Rod(EFinish::Steel, FVector(0, Y - Side * 17., 876), 6, 3650, FVector::ForwardVector);
+				Kit.Rod(EFinish::Orange, FVector(0, Y + Side * 16., 876), 4, 3650, FVector::ForwardVector);
+				for (const double X : {-1700., -1200., -700., -250., 250., 700., 1200., 1700.})
+				{
+					Kit.Box(EFinish::Steel, FVector(X, Y, 891), FVector(16, 42, 48));
+					Kit.Box(EFinish::Dark, FVector(X, Y, 870), FVector(36, 44, 9));
+				}
+			}
+			else
+			{
+				for (int32 I = -10; I <= 10; ++I)
+				{
+					const double X = I * 168.;
+					Kit.Box(EFinish::Light, FVector(X, Y, 882), FVector(8, 42, 7));
+					Kit.Box(EFinish::Steel, FVector(X, Y - Side * 17., 871), FVector(9, 12, 14));
+				}
+			}
+		}
+	}
+
+	void FinishEstuaireRoof(FKit& Kit, bool bUltra)
+	{
+		if (!bUltra) { Kit.CloudSky(); }
+		Kit.Repaint(EFinish::Steel, {0.11f, 0.145f, 0.16f}, {0.055f, 0.075f, 0.085f});
+		Kit.Repaint(EFinish::Light, {0.45f, 0.41f, 0.34f}, {0.22f, 0.19f, 0.14f});
+		Kit.Repaint(EFinish::Brick, {0.027f, 0.23f, 0.20f}, {0.015f, 0.13f, 0.12f});
+		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.28f, 0.33f), bUltra);
+		Kit.PbrMetal(EFinish::Brick, FLinearColor(0.04f, 0.38f, 0.34f), bUltra);
+		Kit.Repaint(EFinish::Orange, {0.83f, 0.365f, 0.038f}, {0.46f, 0.19f, 0.021f});
+		EstuaireServices(Kit, bUltra);
+		// Painted team panels remain visible between the hydraulic shutter rails.
+		for (double Side : {-1., 1.})
+		{
+			for (int32 Bay = -3; Bay < 3; ++Bay)
+			{
+				const double Y = Bay * 440. + 220.;
+				if (!bUltra)
+				{
+					Kit.Box(EFinish::Steel, {Side * 2358., Y, 411}, {6, 412, 22});
+					Kit.Box(EFinish::Dark, {Side * 2358., Y, 562}, {6, 346, 149});
+					Kit.Box(EFinish::Brick, {Side * 2354., Y, 562}, {4, 322, 128});
+					Kit.Box(EFinish::Steel, {Side * 2359., Y, 64}, {6, 410, 38});
+				}
+				else
+				{
+					for (int32 I = -2; I <= 2; ++I)
+					{
+						Kit.Box(EFinish::Steel, {Side * 2350., Y, 562 + I * 22.}, {6, 296, 10});
+					}
+				}
+			}
+			if (!bUltra)
+			{
+				Kit.Box(EFinish::Steel, {Side * 1750., 1590., 0.18}, {28, 1070, 0.36});
+				Kit.Box(EFinish::Orange, {Side * 1770., 1590., 0.2}, {5, 1070, 0.4});
+			}
+		}
+		for (const double Side : {-1., 1.})
+		{
+			const double X = Side * 1540.;
+			if (!bUltra)
+			{
+				// Twin service mains below the turbine hall's 10.9 m canopy.
+				Kit.Rod(EFinish::Steel, FVector(X, -340, 981), 13, 1840, FVector::RightVector);
+				Kit.Rod(EFinish::Brick, FVector(X - Side * 48, -340, 981), 9, 1840, FVector::RightVector);
+				for (int32 I = -2; I <= 2; ++I)
+				{
+					const double Y = -340 + I * 360.;
+					Kit.Box(EFinish::Dark, FVector(X - Side * 24, Y, 1003), FVector(86, 24, 28));
+					Kit.Box(EFinish::Steel, FVector(X, Y, 1040), FVector(12, 16, 68));
+				}
+			}
+			else
+			{
+				for (int32 I = -3; I <= 3; ++I)
+				{
+					const double Y = -340 + I * 248.;
+					Kit.Rod(EFinish::Dark, FVector(X, Y, 981), 17, 7, FVector::RightVector);
+					Kit.Rod(EFinish::Light, FVector(X, Y + 7, 981), 18, 8, FVector::RightVector);
+					Kit.Rod(EFinish::Dark, FVector(X - Side * 48., Y, 981), 12, 8, FVector::RightVector);
+				}
+			}
+		}
+	}
+
 }
 
 bool RixeSceneDetail::IsEnabled()
@@ -955,6 +1971,7 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 	}
 	if (bArena)
 	{
+		Kit.PbrMetal(EFinish::Steel, {0.39f, 0.46f, 0.50f}, false);
 		for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
 		{
 			UStaticMeshComponent* Block = It->GetStaticMeshComponent();
@@ -963,9 +1980,18 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 			if (Paint && Paint->GetFName() != TEXT("MI_FirstPersonColorway") && Block->Bounds.SphereRadius < 10000.)
 			{
 				AddTrims(Kit, *Block);
+				DressArenaSpan(Kit, Block->Bounds);
 			}
 		}
 		AddArenaWalls(Kit);
+		AddArenaGalleries(Kit);
+		// Neutral bounce under the two arms and in the west arch. Keep the
+		// radius short so the deck and adjacent lanes retain their sun contrast.
+		for (double Y : {-342., 342.})
+		{
+			Kit.Lamp({0, Y, 267}, 6.f, 465.f, {1.f, 0.93f, 0.84f}, 0.08f);
+		}
+		Kit.Lamp({-950, 0, 184}, 3.f, 310.f, {1.f, 0.93f, 0.84f}, 0.08f);
 		AddArenaLandmarks(Kit);
 		FinishArenaProps(Kit, World);
 	}
@@ -975,8 +2001,46 @@ AActor* RixeSceneDetail::Build(UWorld& World)
 	}
 	else
 	{
+		AddRangeGallery(Kit);
 		AddRangeDetail(Kit, World);
 	}
 	Kit.Finish();
 	return Kit.GetOwner();
+}
+
+TArray<AActor*> RixeSceneDetail::BuildQualityLayers(UWorld& World)
+{
+	TArray<AActor*> Result;
+	const FString Map = World.GetMapName();
+	const bool bArena = Map.EndsWith(TEXT("Lvl_ArenaShooter"));
+	const bool bDepot = Map.EndsWith(TEXT("Lvl_RixeDepot"));
+	const bool bEstuaire = Map.EndsWith(TEXT("Lvl_RixeEstuaire"));
+	const bool bRange = Map.EndsWith(TEXT("Lvl_RixeRange"));
+	if (!bArena && !bDepot && !bEstuaire && !bRange)
+	{
+		return Result;
+	}
+	for (int32 Level = bDepot ? 2 : 3; Level <= 4; ++Level)
+	{
+		FKit Kit(World, Level);
+		if (!Kit.IsValid()) { continue; }
+		if (bArena) { FinishArenaRoof(Kit, Level == 4); }
+		else if (bDepot) { FinishDepotRoof(Kit, Level); }
+		else if (bRange) { FinishRange(Kit, Level == 4); }
+		else { FinishEstuaireRoof(Kit, Level == 4); }
+		Kit.Finish();
+		Result.Add(Kit.GetOwner());
+	}
+	return Result;
+}
+
+void RixeSceneDetail::SetQualityLayersVisible(UWorld& World, int32 AppliedShading)
+{
+	for (TActorIterator<AActor> It(&World); It; ++It)
+	{
+		if (It->ActorHasTag(DetailTag))
+		{
+			RefreshActor(**It, AppliedShading, IsEnabled());
+		}
+	}
 }

@@ -106,13 +106,13 @@ bool URixePrivateCodeSubsystem::CreateConnectCode(int32 ValidMinutes, int32 MaxU
 	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	if (!World || World->GetNetMode() != NM_ListenServer)
 	{
-		LastMessage = TEXT("Hébergez d'abord une partie pour créer un code.");
+		LastMessage = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelHostAMatchFirstToCreateACode561", "Hébergez d'abord une partie pour créer un code.").ToString();
 		return false;
 	}
 	const AGameModeBase* GameMode = World->GetAuthGameMode();
 	if (!GameMode || !Cast<ARixeGameSession>(GameMode->GameSession))
 	{
-		LastMessage = TEXT("Les codes ne sont pas disponibles sur cette carte.");
+		LastMessage = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCodesAreUnavailableOnThisMap562", "Les codes ne sont pas disponibles sur cette carte.").ToString();
 		return false;
 	}
 	const FString Local = HostAddress();
@@ -122,7 +122,7 @@ bool URixePrivateCodeSubsystem::CreateConnectCode(int32 ValidMinutes, int32 MaxU
 	RixeConnect::FInvite Invite;
 	if (!RixeConnect::ParseEndpoint(Wanted.IsEmpty() ? Local : Wanted, FCString::Atoi(*LocalPort), Invite.Address, Invite.Port))
 	{
-		LastMessage = Wanted.IsEmpty() ? TEXT("Adresse de ce PC introuvable : indiquez-la vous-même.")
+		LastMessage = Wanted.IsEmpty() ? NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCannotFindThisPcSAddressEnterItM563", "Adresse de ce PC introuvable : indiquez-la vous-même.").ToString()
 			: TEXT("Adresse invalide : attendu par exemple 203.0.113.5 ou 203.0.113.5:7777.");
 		return false;
 	}
@@ -134,10 +134,10 @@ bool URixePrivateCodeSubsystem::CreateConnectCode(int32 ValidMinutes, int32 MaxU
 	ConnectCode = RixeConnect::Encode(Invite);
 	ConnectExpiry = Invite.Expiry;
 	ConnectGate.Open(Invite.Secret, Invite.Expiry, Uses);
-	LastMessage = FString::Printf(TEXT("Code créé : valable %d min, %d joueur(s)."), Minutes, Uses);
+	LastMessage = FString::Format(*NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCodeValidFor0MinUpTo1Players564", "Code créé : valable {0} min, {1} joueur(s).").ToString(), {FString::FromInt(Minutes), FString::FromInt(Uses)});
 	if (RixeConnect::IsLocalOnly(Invite.Address))
 	{
-		LastMessage += TEXT(" Adresse locale : il marche sur le même réseau ou VPN seulement.");
+		LastMessage += NSLOCTEXT("RixePrivateCodeSubsystem", "LabelLocalAddressOnlyWorksOnTheSameNe565", " Adresse locale : il marche sur le même réseau ou VPN seulement.").ToString();
 	}
 	UE_LOG(LogRixeCode, Log, TEXT("Connection code created (%d min, %d uses)."), Minutes, Uses);	// never the code
 	return true;
@@ -152,7 +152,7 @@ void URixePrivateCodeSubsystem::RevokeConnectCode()
 	{
 		Rejoin->ForgetPlaces();	// absent players no longer hold a place; they can still come back while there is room
 	}
-	LastMessage = TEXT("Code révoqué : plus personne ne peut rejoindre avec. La partie reste privée.");
+	LastMessage = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCodeRevokedTheMatchStaysPrivateN566", "Code révoqué : plus personne ne peut rejoindre avec. La partie reste privée.").ToString();
 }
 
 FString URixePrivateCodeSubsystem::GetConnectCode() const
@@ -240,7 +240,7 @@ bool URixePrivateCodeSubsystem::JoinConnectCode(const FString& Code)
 {
 	if (!AllowJoinAttempt())
 	{
-		LastMessage = TEXT("Trop d'essais de code : attendez une minute.");
+		LastMessage = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelTooManyAttemptsWaitAMinute567", "Trop d'essais de code : attendez une minute.").ToString();
 		return false;
 	}
 	RixeConnect::FInvite Invite;
@@ -254,14 +254,14 @@ bool URixePrivateCodeSubsystem::JoinConnectCode(const FString& Code)
 	RixeConnect::FInvite Own;
 	if (RixeConnect::Decode(GetConnectCode(), Own) == RixeConnect::EDecode::Ok && Own.Secret == Invite.Secret)
 	{
-		LastMessage = TEXT("C'est votre propre code : envoyez-le à vos amis.");
+		LastMessage = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelYourOwnCodeSendItToFriends568", "C'est votre propre code : envoyez-le à vos amis.").ToString();
 		OnJoinResult.Broadcast(false, LastMessage);
 		return false;
 	}
 	APlayerController* PC = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
 	if (!PC)
 	{
-		LastMessage = TEXT("Impossible de rejoindre pour le moment.");
+		LastMessage = NSLOCTEXT("RixeConnection", "Unavailable", "Impossible de rejoindre pour le moment.").ToString();
 		OnJoinResult.Broadcast(false, LastMessage);
 		return false;
 	}
@@ -274,7 +274,7 @@ bool URixePrivateCodeSubsystem::JoinConnectCode(const FString& Code)
 	{
 		Rejoin->StopRetrying();
 	}
-	LastMessage = TEXT("Connexion à l'hôte...");
+	LastMessage = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelConnectingToHost569", "Connexion à l'hôte...").ToString();
 	UE_LOG(LogRixeCode, Log, TEXT("Joining with a connection code."));
 	OnJoinResult.Broadcast(true, LastMessage);
 	// A temporary alias for this match, never the permanent local id (URixeLocalPlayer keeps the PC name out).
@@ -308,51 +308,51 @@ void URixePrivateCodeSubsystem::HandleNetworkFailure(UWorld* /*World*/, UNetDriv
 	FString Note;
 	if (Error.Contains(RixeConnect::RefusedRevoked))
 	{
-		Note = TEXT("Code refusé : l'hôte l'a révoqué ou remplacé. Demandez-lui un nouveau code.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCodeRevokedOrReplacedAskTheHostF570", "Code refusé : l'hôte l'a révoqué ou remplacé. Demandez-lui un nouveau code.").ToString();
 	}
 	else if (Error.Contains(RixeConnect::RefusedExpired))
 	{
-		Note = TEXT("Code expiré : demandez un nouveau code à l'hôte.");
+		Note = NSLOCTEXT("RixeConnection", "Expired", "Code expiré : demandez un nouveau code à l'hôte.").ToString();
 	}
 	else if (Error.Contains(RixeConnect::RefusedFull))
 	{
-		Note = TEXT("Ce code a déjà servi au nombre maximum de joueurs.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCodeHasReachedItsPlayerLimit571", "Ce code a déjà servi au nombre maximum de joueurs.").ToString();
 	}
 	else if (Error.Contains(RixeConnect::RefusedKicked))
 	{
-		Note = TEXT("L'hôte vous a exclu de cette partie.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelTheHostRemovedYouFromThisMatch572", "L'hôte vous a exclu de cette partie.").ToString();
 	}
 	else if (Error.Contains(RixeConnect::RefusedInUse))
 	{
-		Note = TEXT("Ce code est déjà utilisé par un joueur connecté. Réessayez dans un instant.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelAConnectedPlayerIsUsingThisCodeT573", "Ce code est déjà utilisé par un joueur connecté. Réessayez dans un instant.").ToString();
 	}
 	else if (Error.Contains(RixeConnect::RefusedPrivate))
 	{
-		Note = TEXT("Partie privée : demandez un code à l'hôte, l'adresse seule ne suffit pas.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelPrivateMatchAskTheHostForACodeTh574", "Partie privée : demandez un code à l'hôte, l'adresse seule ne suffit pas.").ToString();
 	}
 	else if (Error.Contains(TEXT("Server full"), ESearchCase::IgnoreCase))
 	{
-		Note = TEXT("Partie complète : il n'y a plus de place.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelMatchFull576", "Partie complète : il n'y a plus de place.").ToString();
 	}
 	else if (Type == ENetworkFailure::OutdatedClient || Type == ENetworkFailure::OutdatedServer)
 	{
-		Note = TEXT("Version du jeu différente de celle de l'hôte : mettez le jeu à jour.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelVersionMismatchWithHostUpdateThe577", "Version du jeu différente de celle de l'hôte : mettez le jeu à jour.").ToString();
 	}
 	else if (bConnecting && Type == ENetworkFailure::ConnectionTimeout)
 	{
-		Note = TEXT("L'hôte ne répond pas : il a peut-être quitté, ou son pare-feu bloque la connexion.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelHostNotRespondingTheyMayHaveLeft578", "L'hôte ne répond pas : il a peut-être quitté, ou son pare-feu bloque la connexion.").ToString();
 	}
 	else if (bConnecting)
 	{
-		Note = TEXT("Connexion à l'hôte impossible.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCannotConnectToHost579", "Connexion à l'hôte impossible.").ToString();
 	}
 	else if (Error.Contains(TEXT("Host closed the connection"), ESearchCase::IgnoreCase))
 	{
-		Note = TEXT("L'hôte a quitté la partie.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelTheHostLeftTheMatch581", "L'hôte a quitté la partie.").ToString();
 	}
 	else
 	{
-		Note = TEXT("Connexion à l'hôte perdue.");
+		Note = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelLostConnectionToHost582", "Connexion à l'hôte perdue.").ToString();
 	}
 	URixeRejoinSubsystem* Rejoin = GI->GetSubsystem<URixeRejoinSubsystem>();
 	const bool bGaveUp = Rejoin && Rejoin->HandleFailure(Type, Error, bConnecting, Note);
@@ -492,12 +492,12 @@ void URixePrivateCodeSubsystem::JoinWithCode(const FString& Code, const FString&
 {
 	if (!RixeConnect::LooksLikeConnectCode(Code))
 	{
-		LastMessage = TEXT("Code invalide : un code de connexion commence par RIXE-.");
+		LastMessage = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelInvalidJoinCodeItMustStartWithRi583", "Code invalide : un code de connexion commence par RIXE-.").ToString();
 		OnJoinResult.Broadcast(false, LastMessage);
 		return;
 	}
 	// The screen says the host will see the player's IP address before anything is sent.
-	LastMessage = TEXT("Confirmez dans la fenêtre : l'hôte verra votre adresse IP.");
+	LastMessage = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelConfirmInTheWindowTheHostWillSee584", "Confirmez dans la fenêtre : l'hôte verra votre adresse IP.").ToString();
 	OpenConnectPanel(Code.TrimStartAndEnd());
 }
 
@@ -521,24 +521,25 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 		else if (Sub == TEXT("menu"))
 		{
 			OpenConnectPanel(FString());
-			OutNote = TEXT("Écran Partie privée ouvert (Échap pour fermer).");
+			OutNote = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelPrivateMatchOpenEscToClose585", "Écran Partie privée ouvert (Échap pour fermer).").ToString();
 		}
 		else if (Sub == TEXT("show") || Sub == TEXT("copy"))
 		{
 			// Local only: the code is never sent to other players.
 			if (GetConnectCode().IsEmpty())
 			{
-				OutNote = TEXT("Aucun code actif. /code [minutes] pour en créer un.");
+				OutNote = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelNoActiveCodeUseCodeMinutesToCrea586", "Aucun code actif. /code [minutes] pour en créer un.").ToString();
 			}
 			else if (Sub == TEXT("copy"))
 			{
 				CopyConnectCode();
-				OutNote = TEXT("Code copié dans le presse-papiers.");
+				OutNote = NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCodeCopiedToClipboard587", "Code copié dans le presse-papiers.").ToString();
 			}
 			else
 			{
-				OutNote = FString::Printf(TEXT("Code de partie : %s (encore %d min)."), *GetConnectCode(),
-					(int32)((ConnectExpiry - FDateTime::UtcNow().ToUnixTimestamp() + 59) / 60));
+				OutNote = FString::Format(*NSLOCTEXT("RixePrivateCodeSubsystem", "LabelMatchCode01MinLeft588", "Code de partie : {0} (encore {1} min).").ToString(), {
+			GetConnectCode(),
+			FString::FromInt((int32)((ConnectExpiry - FDateTime::UtcNow().ToUnixTimestamp() + 59) / 60))});
 			}
 		}
 		else
@@ -550,7 +551,7 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 			OutNote = LastMessage;
 			if (bCreated && CopyConnectCode())
 			{
-				OutNote += TEXT(" Copié : envoyez-le à vos amis. Vous verrez leur adresse IP et le code contient la vôtre.");
+				OutNote += NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCopiedSendToYourFriendsYouWillSe589", " Copié : envoyez-le à vos amis. Vous verrez leur adresse IP et le code contient la vôtre.").ToString();
 			}
 		}
 		return true;
@@ -565,7 +566,7 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 		if (Parts.Num() == 2 && Parts[1].Equals(TEXT("stop"), ESearchCase::IgnoreCase))
 		{
 			URixeRejoinSubsystem* Rejoin = GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeRejoinSubsystem>() : nullptr;
-			OutNote = Rejoin && Rejoin->StopRetrying(true) ? TEXT("Reconnexion automatique arrêtée.") : TEXT("Aucune reconnexion en cours.");
+			OutNote = Rejoin && Rejoin->StopRetrying(true) ? NSLOCTEXT("RixePrivateCodeSubsystem", "LabelAutomaticReconnectStopped591", "Reconnexion automatique arrêtée.").ToString() : NSLOCTEXT("RixePrivateCodeSubsystem", "LabelNoReconnectInProgress592", "Aucune reconnexion en cours.").ToString();
 			return true;
 		}
 		JoinWithCode(FString::Join(TArrayView<const FString>(Parts).RightChop(1), TEXT("")), FString());

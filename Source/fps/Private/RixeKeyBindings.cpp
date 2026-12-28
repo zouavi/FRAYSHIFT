@@ -27,71 +27,72 @@ namespace RixeKeyBindings
 	static const TCHAR* const ChangesHeader = TEXT("RIXE-TOUCHES 1");
 	static constexpr int32 MaxChanges = 512;	// far more than every box of every action
 
-	void UseFrenchNames()
+	void RegisterLocalizedNames()
 	{
 		// Key and English text of InputCoreTypes.cpp: an entry whose English text differs is ignored by the engine.
-		static const TCHAR* const Names[][3] = {
-			{ TEXT("SpaceBar"), TEXT("Space Bar"), TEXT("Espace") },
-			{ TEXT("LeftShift"), TEXT("Left Shift"), TEXT("Maj gauche") },
-			{ TEXT("RightShift"), TEXT("Right Shift"), TEXT("Maj droite") },
-			{ TEXT("LeftControl"), TEXT("Left Ctrl"), TEXT("Ctrl gauche") },
-			{ TEXT("RightControl"), TEXT("Right Ctrl"), TEXT("Ctrl droite") },
-			{ TEXT("LeftAlt"), TEXT("Left Alt"), TEXT("Alt gauche") },
-			{ TEXT("RightAlt"), TEXT("Right Alt"), TEXT("Alt droite") },
-			{ TEXT("LeftCommand"), TEXT("Left Cmd"), TEXT("Windows gauche") },
-			{ TEXT("RightCommand"), TEXT("Right Cmd"), TEXT("Windows droite") },
-			{ TEXT("LeftMouseButton"), TEXT("Left Mouse Button"), TEXT("Clic gauche") },
-			{ TEXT("RightMouseButton"), TEXT("Right Mouse Button"), TEXT("Clic droit") },
-			{ TEXT("MiddleMouseButton"), TEXT("Middle Mouse Button"), TEXT("Clic molette") },
-			{ TEXT("ThumbMouseButton"), TEXT("Thumb Mouse Button"), TEXT("Souris 4") },
-			{ TEXT("ThumbMouseButton2"), TEXT("Thumb Mouse Button 2"), TEXT("Souris 5") },
-			{ TEXT("MouseScrollUp"), TEXT("Mouse Wheel Up"), TEXT("Molette haut") },
-			{ TEXT("MouseScrollDown"), TEXT("Mouse Wheel Down"), TEXT("Molette bas") },
-			{ TEXT("Enter"), TEXT("Enter"), TEXT("Entrée") },
-			{ TEXT("CapsLock"), TEXT("Caps Lock"), TEXT("Verr. maj") },
-			{ TEXT("Escape"), TEXT("Escape"), TEXT("Échap") },
-			{ TEXT("PageUp"), TEXT("Page Up"), TEXT("Page préc.") },
-			{ TEXT("PageDown"), TEXT("Page Down"), TEXT("Page suiv.") },
-			{ TEXT("End"), TEXT("End"), TEXT("Fin") },
-			{ TEXT("Home"), TEXT("Home"), TEXT("Début") },
-			{ TEXT("Left"), TEXT("Left"), TEXT("Flèche gauche") },
-			{ TEXT("Up"), TEXT("Up"), TEXT("Flèche haut") },
-			{ TEXT("Right"), TEXT("Right"), TEXT("Flèche droite") },
-			{ TEXT("Down"), TEXT("Down"), TEXT("Flèche bas") },
-			{ TEXT("Insert"), TEXT("Insert"), TEXT("Inser") },
-			{ TEXT("BackSpace"), TEXT("Backspace"), TEXT("Retour arrière") },
-			{ TEXT("Delete"), TEXT("Delete"), TEXT("Suppr") },
-			{ TEXT("NumLock"), TEXT("Num Lock"), TEXT("Verr. num") },
-			{ TEXT("ScrollLock"), TEXT("Scroll Lock"), TEXT("Arrêt défil") },
-			{ TEXT("Semicolon"), TEXT("Semicolon"), TEXT("Point-virgule") },
-			{ TEXT("Equals"), TEXT("Equals"), TEXT("Égal") },
-			{ TEXT("Comma"), TEXT("Comma"), TEXT("Virgule") },
-			{ TEXT("Hyphen"), TEXT("Hyphen"), TEXT("Tiret") },
-			{ TEXT("Underscore"), TEXT("Underscore"), TEXT("Tiret bas") },
-			{ TEXT("Period"), TEXT("Period"), TEXT("Point") },
-			{ TEXT("Slash"), TEXT("Slash"), TEXT("Barre oblique") },
-			{ TEXT("LeftBracket"), TEXT("Left Bracket"), TEXT("Crochet gauche") },
-			{ TEXT("Backslash"), TEXT("Backslash"), TEXT("Barre inverse") },
-			{ TEXT("RightBracket"), TEXT("Right Bracket"), TEXT("Crochet droit") },
-			{ TEXT("Quote"), TEXT("Quote"), TEXT("Guillemet") },
-			{ TEXT("LeftParantheses"), TEXT("Left Parantheses"), TEXT("Parenthèse gauche") },
-			{ TEXT("RightParantheses"), TEXT("Right Parantheses"), TEXT("Parenthèse droite") },
-			{ TEXT("Ampersand"), TEXT("Ampersand"), TEXT("Esperluette") },
-			{ TEXT("Asterix"), TEXT("Asterisk"), TEXT("Astérisque") },
-			{ TEXT("Caret"), TEXT("Caret"), TEXT("Accent circonflexe") },
-			{ TEXT("Exclamation"), TEXT("Exclamation"), TEXT("Point d'exclamation") },
-			{ TEXT("Colon"), TEXT("Colon"), TEXT("Deux-points") },
+		static const TCHAR* const Names[][4] = {
+			{ TEXT("SpaceBar"), TEXT("Space Bar"), TEXT("Espace"), TEXT("空格键") },
+			{ TEXT("LeftShift"), TEXT("Left Shift"), TEXT("Maj gauche"), TEXT("左 Shift") },
+			{ TEXT("RightShift"), TEXT("Right Shift"), TEXT("Maj droite"), TEXT("右 Shift") },
+			{ TEXT("LeftControl"), TEXT("Left Ctrl"), TEXT("Ctrl gauche"), TEXT("左 Ctrl") },
+			{ TEXT("RightControl"), TEXT("Right Ctrl"), TEXT("Ctrl droite"), TEXT("右 Ctrl") },
+			{ TEXT("LeftAlt"), TEXT("Left Alt"), TEXT("Alt gauche"), TEXT("左 Alt") },
+			{ TEXT("RightAlt"), TEXT("Right Alt"), TEXT("Alt droite"), TEXT("右 Alt") },
+			{ TEXT("LeftCommand"), TEXT("Left Cmd"), TEXT("Windows gauche"), TEXT("左 Win") },
+			{ TEXT("RightCommand"), TEXT("Right Cmd"), TEXT("Windows droite"), TEXT("右 Win") },
+			{ TEXT("LeftMouseButton"), TEXT("Left Mouse Button"), TEXT("Clic gauche"), TEXT("鼠标左键") },
+			{ TEXT("RightMouseButton"), TEXT("Right Mouse Button"), TEXT("Clic droit"), TEXT("鼠标右键") },
+			{ TEXT("MiddleMouseButton"), TEXT("Middle Mouse Button"), TEXT("Clic molette"), TEXT("鼠标中键") },
+			{ TEXT("ThumbMouseButton"), TEXT("Thumb Mouse Button"), TEXT("Souris 4"), TEXT("鼠标侧键 4") },
+			{ TEXT("ThumbMouseButton2"), TEXT("Thumb Mouse Button 2"), TEXT("Souris 5"), TEXT("鼠标侧键 5") },
+			{ TEXT("MouseScrollUp"), TEXT("Mouse Wheel Up"), TEXT("Molette haut"), TEXT("滚轮上") },
+			{ TEXT("MouseScrollDown"), TEXT("Mouse Wheel Down"), TEXT("Molette bas"), TEXT("滚轮下") },
+			{ TEXT("Enter"), TEXT("Enter"), TEXT("Entrée"), TEXT("回车键") },
+			{ TEXT("CapsLock"), TEXT("Caps Lock"), TEXT("Verr. maj"), TEXT("大写锁定") },
+			{ TEXT("Escape"), TEXT("Escape"), TEXT("Échap"), TEXT("Esc") },
+			{ TEXT("PageUp"), TEXT("Page Up"), TEXT("Page préc."), TEXT("Page Up") },
+			{ TEXT("PageDown"), TEXT("Page Down"), TEXT("Page suiv."), TEXT("Page Down") },
+			{ TEXT("End"), TEXT("End"), TEXT("Fin"), TEXT("End") },
+			{ TEXT("Home"), TEXT("Home"), TEXT("Début"), TEXT("Home") },
+			{ TEXT("Left"), TEXT("Left"), TEXT("Flèche gauche"), TEXT("左方向键") },
+			{ TEXT("Up"), TEXT("Up"), TEXT("Flèche haut"), TEXT("上方向键") },
+			{ TEXT("Right"), TEXT("Right"), TEXT("Flèche droite"), TEXT("右方向键") },
+			{ TEXT("Down"), TEXT("Down"), TEXT("Flèche bas"), TEXT("下方向键") },
+			{ TEXT("Insert"), TEXT("Insert"), TEXT("Inser"), TEXT("Insert") },
+			{ TEXT("BackSpace"), TEXT("Backspace"), TEXT("Retour arrière"), TEXT("退格键") },
+			{ TEXT("Delete"), TEXT("Delete"), TEXT("Suppr"), TEXT("Delete") },
+			{ TEXT("NumLock"), TEXT("Num Lock"), TEXT("Verr. num"), TEXT("数字锁定") },
+			{ TEXT("ScrollLock"), TEXT("Scroll Lock"), TEXT("Arrêt défil"), TEXT("滚动锁定") },
+			{ TEXT("Semicolon"), TEXT("Semicolon"), TEXT("Point-virgule"), TEXT("分号") },
+			{ TEXT("Equals"), TEXT("Equals"), TEXT("Égal"), TEXT("等号") },
+			{ TEXT("Comma"), TEXT("Comma"), TEXT("Virgule"), TEXT("逗号") },
+			{ TEXT("Hyphen"), TEXT("Hyphen"), TEXT("Tiret"), TEXT("连字符") },
+			{ TEXT("Underscore"), TEXT("Underscore"), TEXT("Tiret bas"), TEXT("下划线") },
+			{ TEXT("Period"), TEXT("Period"), TEXT("Point"), TEXT("句号") },
+			{ TEXT("Slash"), TEXT("Slash"), TEXT("Barre oblique"), TEXT("斜杠") },
+			{ TEXT("LeftBracket"), TEXT("Left Bracket"), TEXT("Crochet gauche"), TEXT("左方括号") },
+			{ TEXT("Backslash"), TEXT("Backslash"), TEXT("Barre inverse"), TEXT("反斜杠") },
+			{ TEXT("RightBracket"), TEXT("Right Bracket"), TEXT("Crochet droit"), TEXT("右方括号") },
+			{ TEXT("Quote"), TEXT("Quote"), TEXT("Guillemet"), TEXT("引号") },
+			{ TEXT("LeftParantheses"), TEXT("Left Parantheses"), TEXT("Parenthèse gauche"), TEXT("左括号") },
+			{ TEXT("RightParantheses"), TEXT("Right Parantheses"), TEXT("Parenthèse droite"), TEXT("右括号") },
+			{ TEXT("Ampersand"), TEXT("Ampersand"), TEXT("Esperluette"), TEXT("和号") },
+			{ TEXT("Asterix"), TEXT("Asterisk"), TEXT("Astérisque"), TEXT("星号") },
+			{ TEXT("Caret"), TEXT("Caret"), TEXT("Accent circonflexe"), TEXT("插入符号") },
+			{ TEXT("Exclamation"), TEXT("Exclamation"), TEXT("Point d'exclamation"), TEXT("感叹号") },
+			{ TEXT("Colon"), TEXT("Colon"), TEXT("Deux-points"), TEXT("冒号") },
 		};
-		const FString Language = FInternationalization::Get().GetCurrentLanguage()->GetName();
 		TArray<FPolyglotTextData> Texts;
-		const auto Add = [&Texts, &Language](const TCHAR* Space, const TCHAR* Key, const TCHAR* English, const TCHAR* French)
+		const auto Add = [&Texts](const TCHAR* Space, const TCHAR* Key, const TCHAR* English, const TCHAR* French, const TCHAR* Chinese)
 		{
 			FPolyglotTextData& Text = Texts.Emplace_GetRef(ELocalizedTextSourceCategory::Engine, Space, Key, English, TEXT("en"));
-			// The whole interface is in French, whatever the language of Windows.
-			Text.AddLocalizedString(Language, French);
+			Text.AddLocalizedString(TEXT("fr"), French);
+			Text.AddLocalizedString(TEXT("zh-Hans"), Chinese);
+			Text.AddLocalizedString(TEXT("zh-CN"), Chinese);
+			Text.AddLocalizedString(TEXT("zh-SG"), Chinese);
 		};
-		for (const auto& Name : Names) Add(TEXT("InputKeys"), Name[0], Name[1], Name[2]);
-		Add(TEXT("InputKeySelector"), TEXT("DefaultEmptyText"), TEXT("Empty"), TEXT("Aucune"));
+		for (const auto& Name : Names) Add(TEXT("InputKeys"), Name[0], Name[1], Name[2], Name[3]);
+		Add(TEXT("InputKeySelector"), TEXT("DefaultEmptyText"), TEXT("Empty"), TEXT("Aucune"), TEXT("无"));
 		FTextLocalizationManager::Get().RegisterPolyglotTextData(Texts, true);
 	}
 

@@ -7,6 +7,9 @@
 #include "Widgets/SCompoundWidget.h"
 #include "RixeGraphicsPresets.h"
 
+/** Retain the text history when a preset appears on the persistent menu. */
+FText RixePresetText(ERixeGraphicsPreset Preset);
+
 class SEditableTextBox;
 class SHorizontalBox;
 class SVerticalBox;
@@ -82,6 +85,7 @@ private:
 	void BuildInterfaceSize(const TSharedRef<SVerticalBox>& Box);
 	int32 InterfaceSize() const;
 	void SetInterfaceSize(int32 Percent);
+	void BuildFramePacing(const TSharedRef<SVerticalBox>& Box);
 	void BuildMotion(const TSharedRef<SVerticalBox>& Box);
 	bool IsMotionReduced() const;
 	void SetMotionReduced(bool bReduced);
@@ -105,6 +109,12 @@ private:
 	FRixeGraphicsValues OpenedChoice;
 	int32 OpenedInterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
 	bool bOpenedMotionReduced = false;
+	int32 OpenedFrameRateLimit = 0;
+	int32 OpenedMenuLimit = 0;
+	bool bOpenedVSync = false;
+	bool bOpenedFrameGeneration = false;
+	ERixeUpscaler OpenedUpscaler = ERixeUpscaler::Unreal;
+	ERixeReflex OpenedReflex = ERixeReflex::Off;
 
 	TOptional<FRixeDisplayMode> DisplayPick;
 	bool bShowAll = false;

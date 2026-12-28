@@ -342,10 +342,10 @@ FString URixeRejoinSubsystem::NoticeText(const FString& Player, int32 Seconds)
 {
 	if (Seconds <= 0)
 	{
-		return FString::Printf(TEXT("%s est de retour."), *Player);
+		return FString::Format(*NSLOCTEXT("RixeRejoin", "Label0IsBack597", "{0} est de retour.").ToString(), {Player});
 	}
-	const FString Time = Seconds % 60 == 0 ? FString::Printf(TEXT("%d min"), Seconds / 60) : FString::Printf(TEXT("%d s"), Seconds);
-	return FString::Printf(TEXT("%s a perdu la connexion : reconnexion possible pendant %s."), *Player, *Time);
+	const FString Time = Seconds % 60 == 0 ? FString::Format(*NSLOCTEXT("RixeRejoin", "Label0Min598", "{0} min").ToString(), {FString::FromInt(Seconds / 60)}) : FString::Printf(TEXT("%d s"), Seconds);
+	return FString::Format(*NSLOCTEXT("RixeRejoin", "Label0DisconnectedRejoinWithin1599", "{0} a perdu la connexion : reconnexion possible pendant {1}.").ToString(), {Player, Time});
 }
 
 bool URixeRejoinSubsystem::HandleFailure(ENetworkFailure::Type Type, const FString& Error, bool bConnecting, FString& Note)
@@ -382,7 +382,7 @@ bool URixeRejoinSubsystem::HandleFailure(ENetworkFailure::Type Type, const FStri
 	{
 		bLeftMatch = false;
 		HomeMap.Reset();
-		Note = TEXT("Connexion perdue : reconnexion automatique en cours (pour rester ici : /join stop dans le chat).");
+		Note = NSLOCTEXT("RixeRejoin", "LabelConnectionLostReconnectingAutoma600", "Connexion perdue : reconnexion automatique en cours (pour rester ici : /join stop dans le chat).").ToString();
 		UE_LOG(LogRixeRejoin, Log, TEXT("Rejoin: connection lost, trying to come back."));
 	}
 	return false;

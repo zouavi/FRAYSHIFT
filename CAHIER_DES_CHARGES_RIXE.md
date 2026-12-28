@@ -1,5 +1,7 @@
 # RIXE — Cahier des charges consolidé
 
+**Contrôle privé du 28 décembre 2026** — Le candidat Windows `335ba73` conserve Arène et Dépôt en rotation. Estuaire reste une carte de comparaison hors rotation. Le contrôle porte sur les six préréglages, le profil personnalisé, le repli sans plugins facultatifs et l’inspection des armes. En partie, la carte 2D reste affichée jusqu’à la demande explicite de vue 3D. Voir [le suivi, §258](SUIVI_PHASES_RIXE.md) pour les résultats et les limites sur un PC. Aucun changement de périmètre ni de droits.
+
 **Mise à jour du 14 décembre 2026** — Les décisions du 6 décembre (`DECISIONS_ZERO_DATA_2026-12-06.md`) et du 12 décembre (`DECISIONS_PC_SCOPE_2026-12-12.md`) précisent respectivement l’architecture sans service central et le périmètre Windows 1.0. Elles prévalent sur les passages antérieurs incompatibles. Les critères de passage figurent en section 12 et les preuves dans `SUIVI_PHASES_RIXE.md`, §3.
 
 **Dépôt :** https://github.com/zouavi/FRAYSHIFT  
@@ -1346,6 +1348,15 @@ Règles obligatoires :
 - Ne pas limiter la qualité maximale du projet à la GTX 1070 du propriétaire : conserver des niveaux évolutifs, tout en fournissant une voie de rendu jouable et stable aux machines plus modestes.
 - Commencer par une carte de référence représentative, mesurer les coûts GPU/CPU et la lisibilité compétitive, puis appliquer les réglages validés aux autres cartes.
 
+### 30.9 Menu graphique PC détaillé (26 décembre 2026)
+
+- Conserver les six préréglages et Personnalisé, les configurations nommées, les onze groupes et le retour au choix initial. Afficher les paramètres réellement actifs et expliquer chaque remplacement. Une valeur absente dans une ancienne sauvegarde reprend le comportement historique. Un changement de profil annule les exceptions du précédent. Ultra conserve sa qualité, sans compensation automatique du débit.
+- Distinguer résolution de l’écran et résolution 3D, fenêtre, plein écran et sans bordure, écran et fréquence quand le moteur sait les sélectionner et les confirmer. Prévoir retour automatique si l’affichage n’est pas confirmé. Distinguer plafonds de FPS du jeu et du menu, synchronisation verticale, champ de vision, taille d’interface et réduction des mouvements.
+- Séparer méthode de reconstruction et qualité du lissage. À 100 % la résolution est native. Proposer TAA, TSR, puis DLSS, FSR et XeSS seulement si intégrés, autorisés et vérifiés sur le matériel. Même exigence pour Reflex (désactivé, activé, activé avec Boost), les solutions de latence équivalentes et la génération d’images. Cette dernière reste désactivée par défaut, avec avertissement sur la latence et distinction entre images calculées et générées.
+- Rendre explicite la coupure des ombres dynamiques, distincte des niveaux actifs. Vérifier la variable moteur à zéro puis sa restauration dans les deux sens, y compris au redémarrage en Personnalisé. Distinguer éclairage, reflets, ray tracing, occlusion ambiante, volumétriques, textures, anisotropie, effets, matériaux, maillages, particules, végétation, terrain et distance. Aucune option ne masque fumées tactiques, objets de jeu ou adversaires.
+- Prévoir flou du monde et de l’arme séparés si le rendu le permet, profondeur de champ, grain, halo lumineux, aberration chromatique et vignettage. Indiquer les dépendances et indisponibilités. Ne proposer aucun bouton sans effet. Préserver la navigation au clavier et la lisibilité à petite résolution.
+- Ces exigences décrivent la cible. Prouver séparément l’affichage et l’effet dans le jeu Windows, la persistance, le retour arrière, les transitions et les mesures de temps d’image sur chacune des cartes.
+
 ### Critères communs et ordre de réalisation
 - Commencer par les préréglages et leur validation sur plusieurs configurations, puis le benchmark reproductible.
 - Prototyper ensuite le mode faible latence et la précompilation/cache, en mesurant les gains réels.
@@ -1360,6 +1371,10 @@ Règles obligatoires :
 Ces deux fonctionnalités sont approuvées. Elles complètent les systèmes de communauté, d'accessibilité, de statistiques et de modération déjà décrits. Elles restent planifiées jusqu'à leur implémentation et validation.
 
 ### 31.1 Internationalisation et localisation complètes
+- Ordre des premières langues décidé par le propriétaire le 28 décembre 2026 : français (`fr`, première langue développée, actuellement disponible et langue de secours), anglais (`en`, deuxième langue développée), puis chinois simplifié (`zh-Hans`, troisième langue). L’anglais devient la langue par défaut des nouvelles installations après validation de ses ressources et de son interface ; le français et le chinois simplifié deviennent sélectionnables après validation, sans réinitialiser une préférence locale existante. Cet ordre de développement ne constitue pas une déclaration de disponibilité.
+- Chaque langue n’est sélectionnable dans le menu qu’après validation de l’interface et persistance du choix après relance, avec retour en français si un texte localisé manque. Vérifier les accents français, la longueur des textes anglais et la lisibilité des glyphes, de la police, de la ponctuation et des retours à la ligne du chinois simplifié, aux résolutions et échelles d’interface supportées.
+- Dans le candidat Windows du 28 décembre 2026, vérifier sur profil vierge le démarrage en anglais, puis le passage au français et au chinois simplifié sans recréer les huit cartes de comparaison de l’arsenal. Contrôler la cadence, le nombre de projectiles et les dégâts dans les trois langues, puis la préférence après chaque redémarrage. La relecture humaine des traductions reste ouverte.
+- L’activation de l’interface ne signifie pas que les voix ou sous-titres ont été intégralement traduits ; ces périmètres se valident séparément.
 - Concevoir RIXE pour être utilisable dans plusieurs langues, avec une architecture de localisation centralisée plutôt que des textes intégrés directement dans les Blueprints ou widgets.
 - Traduire les menus, paramètres, tutoriels, notifications, objectifs, descriptions d'armes/accessoires, aides contextuelles, messages d'erreur et textes d'accessibilité.
 - Prévoir une langue de secours clairement définie lorsqu'une traduction est absente ; ne jamais afficher une clé technique ou un texte vide au joueur.

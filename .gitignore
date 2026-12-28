@@ -17,6 +17,8 @@ Build/
 # Caches et fichiers temporaires
 *.tmp
 *.log
+/Plugins/FSR/
+/Plugins/XeSS/
 Plugins/*/Binaries/
 Plugins/*/Intermediate/
 # Système

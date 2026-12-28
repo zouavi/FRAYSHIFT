@@ -107,6 +107,26 @@ class CollectTest(unittest.TestCase):
         self.write("game.rsp", b"")
         self.assertEqual(self.run_tool()[0], 1)
 
+    def test_gpu_notices(self):
+        components = json.loads(collect.COMPONENTS.read_text(encoding="utf-8"))["components"]
+        present, unknown = collect.select(components, {
+            "Source/D:/repo/Plugins/XeSS/Source/XeSSSDK/lib/libxell.lib",
+            "Source/D:/repo/Plugins/FSR/Source/fidelityfx-sdk/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_dx12.lib",
+        }, {"fps/Plugins/XeSS/Binaries/ThirdParty/Win64/libxess.dll",
+            "fps/Plugins/FSR/Binaries/Win64/amd_fidelityfx_upscaler_dx12.dll"})
+        self.assertEqual(unknown, [])
+        providers = [c for c in present if "plugin_texts" in c]
+        self.assertEqual(len(providers), 2)
+        with mock.patch.object(collect, "COMPONENTS", self.root / "Tools/release/manifest.json"):
+            for provider in providers:
+                with self.assertRaises(ValueError):
+                    collect.render(self.root, provider)
+                for source in provider["plugin_texts"]:
+                    self.write("Plugins/" + source, source.encode())
+                page = collect.render(self.root, provider)
+                for source in provider["plugin_texts"]:
+                    self.assertIn(source, page)
+
     def test_shipped_component_list(self):
         components = json.loads(collect.COMPONENTS.read_text(encoding="utf-8"))["components"]
         names = [c["name"] for c in components]

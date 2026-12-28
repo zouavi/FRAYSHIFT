@@ -12,6 +12,7 @@
 #include "Components/WidgetSwitcher.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Internationalization/Culture.h"
 #include "Engine/LocalPlayer.h"
 #include "GameplayTagContainer.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
@@ -21,7 +22,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeKeyNamesTest, "RIXE.Keys.FrenchNames",
 
 bool FRixeKeyNamesTest::RunTest(const FString& Parameters)
 {
-	RixeKeyBindings::UseFrenchNames();
+	FInternationalization& I18n = FInternationalization::Get();
+	const FString Original = I18n.GetCurrentLanguage()->GetName();
+	RixeKeyBindings::RegisterLocalizedNames();
+	I18n.SetCurrentLanguage(TEXT("fr"));
 	const TPair<FKey, const TCHAR*> Names[] = {
 		{ EKeys::MiddleMouseButton, TEXT("Clic molette") }, { EKeys::LeftMouseButton, TEXT("Clic gauche") },
 		{ EKeys::SpaceBar, TEXT("Espace") }, { EKeys::LeftShift, TEXT("Maj gauche") },
@@ -30,6 +34,11 @@ bool FRixeKeyNamesTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(Name.Key.ToString(), Name.Key.GetDisplayName().ToString(), FString(Name.Value));
 	}
+	I18n.SetCurrentLanguage(TEXT("zh-Hans"));
+	TestEqual(TEXT("Chinese"), EKeys::SpaceBar.GetDisplayName().ToString(), FString(TEXT("空格键")));
+	I18n.SetCurrentLanguage(TEXT("en"));
+	TestEqual(TEXT("English"), EKeys::SpaceBar.GetDisplayName().ToString(), FString(TEXT("Space Bar")));
+	I18n.SetCurrentLanguage(Original);
 	return true;
 }
 

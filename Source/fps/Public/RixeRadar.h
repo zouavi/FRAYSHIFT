@@ -134,6 +134,8 @@ private:
 	FIntPoint Last = FIntPoint::ZeroValue;
 	int32 LastReach = 0;
 	int32 Cursor = 0;
+	/** Consecutive positions checked for the current centre, range and floor. */
+	int32 CheckedPositions = 0;
 	int32 Level = 0;
 	double LevelZ = 0.0;
 	bool bContrast = false;
@@ -234,6 +236,7 @@ public:
 
 	URixeRadarPrefs* GetPrefs();
 	void SavePrefs();
+	void ReloadPrefs();
 	void ResetPrefs();
 	bool HasSaveFailed() const { return bSaveFailed; }
 

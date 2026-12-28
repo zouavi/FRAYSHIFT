@@ -22,4 +22,7 @@ public:
 
 	/** Removes a player whose address the host has banned (URixeModerationSubsystem). */
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+private:
+	friend class FRixeInitialSpawnTest;
+	static void RetryInitialSpawn(AGameModeBase* Mode, APlayerController* Player, int32 Remaining);
 };

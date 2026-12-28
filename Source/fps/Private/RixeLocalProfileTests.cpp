@@ -6,6 +6,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeMenuButtons.h"
+#include "RixeRadar.h"
 #include "RixeCareerSave.h"
 #include "RixeSecureExport.h"
 #include "RixeSaveFile.h"
@@ -547,7 +549,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		URixeLocalProfileSubsystem* Live = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
 		const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
 		const TArray<FString> L = Live->GetManagedDataLocations();
-		TestEqual(TEXT("twenty-nine managed locations besides RixeLocal"), L.Num(), 29);
+		TestEqual(TEXT("managed locations besides RixeLocal"), L.Num(), 33);
 		bool bAllUnder = true;
 		for (const FString& Path : L)
 		{
@@ -580,6 +582,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeChoixMenu.sav")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeRadar.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav.bak")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav.bak")),
 		FPaths::Combine(Root, TEXT("RixeEpic.txt")),
@@ -705,6 +708,12 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	}
 	const TArray<uint8> CrosshairBytes = SaveBytes(URixeCrosshairSave::StaticClass());
 	const TArray<uint8> SettingsBytes = SaveBytes(SettingsClass);
+	const FString Menu = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeChoixMenu.sav"));
+	const FString Radar = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeRadar.sav"));
+	const TArray<uint8> MenuBytes = SaveBytes(URixeMenuChoices::StaticClass());
+	const TArray<uint8> RadarBytes = SaveBytes(URixeRadarPrefs::StaticClass());
+	FFileHelper::SaveArrayToFile(MenuBytes, *Menu);
+	FFileHelper::SaveArrayToFile(RadarBytes, *Radar);
 	FFileHelper::SaveArrayToFile(CrosshairBytes, *Crosshair);
 	FFileHelper::SaveArrayToFile(SettingsBytes, *Settings);
 	FFileHelper::SaveStringToFile(TEXT("{\"v\":1}"), *Graphics);
@@ -717,16 +726,22 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a key is changed"), RixeKeyBindings::ReadChanges(*Keys, ChangedKeys), 0);
 	P->SetKeySettingsForTests(Keys);
 
+	TArray<uint8> Oversized;
+	Oversized.SetNumZeroed(64 * 1024 + 1);
+	TestTrue(TEXT("plant oversized section"), FFileHelper::SaveArrayToFile(Oversized, *Blocks));
+	TestFalse(TEXT("oversized section not exported"), P->ExportCode().Contains(TEXT("@blocages:")));
+	FFileHelper::SaveStringToFile(TEXT("toxique\t\n"), *Blocks);
+
 	const FString Plain = P->ExportCode();
 	TestFalse(TEXT("plain code carries no keys"), Plain.Contains(TEXT("@touches:")));
 	TestTrue(TEXT("plain code carries blocks and servers"), Plain.Contains(TEXT("@blocages:")) && Plain.Contains(TEXT("@serveurs:")));
-	TestFalse(TEXT("plain code carries no settings"), Plain.Contains(TEXT("@viseur:")) || Plain.Contains(TEXT("@reglages:")) || Plain.Contains(TEXT("@graphismes:")));
+	TestFalse(TEXT("plain code carries no settings"), Plain.Contains(TEXT("@viseur:")) || Plain.Contains(TEXT("@reglages:")) || Plain.Contains(TEXT("@graphismes:")) || Plain.Contains(TEXT("@menu:")) || Plain.Contains(TEXT("@radar:")));
 	const FString Secret = P->ExportEncryptedCode(TEXT("motdepasse1"));
 
 	auto Wipe = [&]()
 	{
 		P->ResetAllData();
-		for (const FString& Path : { Blocks, Crosshair, Settings, Graphics })
+		for (const FString& Path : { Blocks, Crosshair, Settings, Graphics, Menu, Radar })
 		{
 			IFileManager::Get().Delete(*Path, false, true, true);
 		}
@@ -753,10 +768,12 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("blocks"), Read(Blocks), FString(TEXT("toxique\t\n")));
 	TestTrue(TEXT("crosshair"), ReadBytes(Crosshair) == CrosshairBytes);
 	TestTrue(TEXT("settings"), ReadBytes(Settings) == SettingsBytes);
+	TestTrue(TEXT("menu choices"), ReadBytes(Menu) == MenuBytes);
+	TestTrue(TEXT("radar preferences"), ReadBytes(Radar) == RadarBytes);
 	TestEqual(TEXT("graphics"), Read(Graphics), FString(TEXT("{\"v\":1}")));
 	TestTrue(TEXT("restart is asked"), Note.Contains(TEXT("Redémarrez")));
 	TestEqual(TEXT("keys"), RixeKeyBindings::WriteChanges(*Keys), ChangedKeys);
-	TestTrue(TEXT("seven files and the keys, nothing refused"), Note.Contains(TEXT("Fichiers restaurés : 7.")) && !Note.Contains(TEXT("ignor")));
+	TestTrue(TEXT("nine files and the keys, nothing refused"), Note.Contains(TEXT("Fichiers restaurés : 9.")) && !Note.Contains(TEXT("ignor")));
 
 	// A replaced file is kept next to the new one.
 	FFileHelper::SaveStringToFile(TEXT("autre\t\n"), *Blocks);

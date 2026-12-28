@@ -29,13 +29,18 @@
 
 namespace RixeLobby
 {
-	static TSharedRef<STextBlock> Label(const FString& Value, int32 Size, FLinearColor Tint = FLinearColor::White)
+	static TSharedRef<STextBlock> Label(const FText& Value, int32 Size, FLinearColor Tint = FLinearColor::White)
 	{
-		return SNew(STextBlock).Text(FText::FromString(Value)).ColorAndOpacity(Tint)
+		return SNew(STextBlock).Text(Value).ColorAndOpacity(Tint)
 			.Font(FCoreStyle::GetDefaultFontStyle("Bold", Size));
 	}
 
-	static TSharedRef<SButton> Action(const FString& Title, TFunction<void()> Callback, bool bAccent = false)
+	static TSharedRef<STextBlock> Label(const FString& Value, int32 Size, FLinearColor Tint = FLinearColor::White)
+	{
+		return Label(FText::FromString(Value), Size, Tint);
+	}
+
+	static TSharedRef<SButton> Action(const FText& Title, TFunction<void()> Callback, bool bAccent = false)
 	{
 		return SNew(SButton).ButtonStyle(&RixePresentation::Button()).HAlign(HAlign_Center)
 			.ContentPadding(FMargin(15, 10))
@@ -60,12 +65,12 @@ namespace RixeLobby
 			Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>();
 			const auto* State = Camera->GetWorld()->GetGameState<ARixeLobbyState>();
 			const FString Package = State->MapPackage();
-			const FString MapTitle = Package.IsEmpty() ? TEXT("CARTE INDISPONIBLE") :
-				Package.EndsWith(TEXT("Lvl_RixeDepot")) ? TEXT("DÉPÔT") : TEXT("ARÈNE");
+			const FText MapTitle = Package.IsEmpty() ? NSLOCTEXT("RixeLobbyPanel", "MapUnavailable", "CARTE INDISPONIBLE") :
+				Package.EndsWith(TEXT("Lvl_RixeDepot")) ? NSLOCTEXT("RixeLobbyPanel", "Depot", "DÉPÔT") : NSLOCTEXT("RixeLobbyPanel", "Arena", "ARÈNE");
 			const auto Nav = SNew(SHorizontalBox);
-			Nav->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(12,0,45,0)[Label(TEXT("FRAYSHIFT"), 23, Signal)];
-			Nav->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(15,0)[Label(TEXT("JOUER"), 14, Signal)];
-			auto AddTab = [&](const TCHAR* Title, FName Name)
+			Nav->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(12,0,45,0)[Label(FText::AsCultureInvariant(TEXT("FRAYSHIFT")), 23, Signal)];
+			Nav->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(15,0)[Label(NSLOCTEXT("RixeLobbyPanel", "Play", "JOUER"), 14, Signal)];
+			auto AddTab = [&](const FText& Title, FName Name)
 			{
 				const TSharedRef<SButton> Tab = Action(Title, [this, Name]()
 				{
@@ -74,20 +79,20 @@ namespace RixeLobby
 				Nav->AddSlot().AutoWidth().Padding(5,0)[Tab];
 				return Tab;
 			};
-			const TSharedRef<SButton> FirstTab = AddTab(TEXT("CLASSES"), TEXT("TabArsenal"));
-			AddTab(TEXT("PARAMÈTRES"), TEXT("TabSettings"));
-			AddTab(TEXT("PROFIL"), TEXT("TabProfile"));
-			AddTab(TEXT("STATISTIQUES"), TEXT("TabStats"));
+			const TSharedRef<SButton> FirstTab = AddTab(NSLOCTEXT("RixeLobbyPanel", "Classes", "CLASSES"), TEXT("TabArsenal"));
+			AddTab(NSLOCTEXT("RixeLobbyPanel", "Settings", "PARAMÈTRES"), TEXT("TabSettings"));
+			AddTab(NSLOCTEXT("RixeLobbyPanel", "Profile", "PROFIL"), TEXT("TabProfile"));
+			AddTab(NSLOCTEXT("RixeLobbyPanel", "Stats", "STATISTIQUES"), TEXT("TabStats"));
 			Nav->AddSlot().FillWidth(1)[SNew(SSpacer)];
 			// Up here: the column on the left has no height to spare under the list of players.
-			Nav->AddSlot().AutoWidth().Padding(0,0,8,0)[Action(TEXT("Signaler un bug"), [this]()
+			Nav->AddSlot().AutoWidth().Padding(0,0,8,0)[Action(NSLOCTEXT("RixeLobbyPanel", "BugReport", "Signaler un bug"), [this]()
 			{
 				if (View.IsValid()) View->OpenBugReport();
 			})];
-			Nav->AddSlot().AutoWidth()[Action(TEXT("AMIS"), [this]() { SetFriends(!bFriends); }, true)];
+			Nav->AddSlot().AutoWidth()[Action(NSLOCTEXT("RixeLobbyPanel", "FriendsHeader", "AMIS"), [this]() { SetFriends(!bFriends); }, true)];
 
 			const auto Left = SNew(SVerticalBox);
-			Left->AddSlot().AutoHeight()[Label(TEXT("SALON PRIVÉ"), 13, Signal)];
+			Left->AddSlot().AutoHeight()[Label(NSLOCTEXT("RixeLobbyPanel", "PrivateLobby", "SALON PRIVÉ"), 13, Signal)];
 			Left->AddSlot().AutoHeight().Padding(0,5,0,0)[Label(MapTitle, 32)];
 			Left->AddSlot().AutoHeight().Padding(0,2,0,16)[SAssignNew(ModeText, STextBlock)
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))];
@@ -95,16 +100,16 @@ namespace RixeLobby
 			{
 				Left->AddSlot().AutoHeight().Padding(0,0,0,6)[SAssignNew(CodeStatus, STextBlock)
 					.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12)).ColorAndOpacity(Signal)];
-				Left->AddSlot().AutoHeight()[Action(TEXT("Copier le code du salon"), [this]()
+				Left->AddSlot().AutoHeight()[Action(NSLOCTEXT("RixeLobbyPanel", "CopyLobbyCode", "Copier le code du salon"), [this]()
 				{
 					if (!Codes.IsValid()) return;
-					if (Codes->CopyConnectCode()) Notice->SetText(FText::FromString(TEXT("Code du salon copié")));
+					if (Codes->CopyConnectCode()) Notice->SetText(NSLOCTEXT("RixeLobbyPanel", "LobbyCodeCopied", "Code du salon copié"));
 					else Codes->OpenConnectPanel(FString());
 				}, true)];
-				auto Warning = Label(TEXT("Le code contient votre IP. Réservez-le à vos amis."), 11);
+				auto Warning = Label(NSLOCTEXT("RixeLobbyPanel", "CodeWarning", "Le code contient votre IP. Réservez-le à vos amis."), 11);
 				Warning->SetAutoWrapText(true);
 				Left->AddSlot().AutoHeight().Padding(0,6)[Warning];
-				Left->AddSlot().AutoHeight()[Action(TEXT("Gérer le code"), [this]()
+				Left->AddSlot().AutoHeight()[Action(NSLOCTEXT("RixeLobbyPanel", "ManageCode", "Gérer le code"), [this]()
 				{
 					if (Codes.IsValid()) Codes->OpenConnectPanel(FString());
 				})];
@@ -121,15 +126,15 @@ namespace RixeLobby
 				})[SAssignNew(ReadyText, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))]];
 			if (PC->HasAuthority())
 			{
-				Launch = Action(TEXT("LANCER LA PARTIE"), [this]()
+				Launch = Action(NSLOCTEXT("RixeLobbyPanel", "Launch", "LANCER LA PARTIE"), [this]()
 				{
 					if (auto* Mode = Host(); Mode && !Mode->Launch())
-						Notice->SetText(FText::FromString(TEXT("Lancement indisponible")));
+						Notice->SetText(NSLOCTEXT("RixeLobbyPanel", "LaunchUnavailable", "Lancement indisponible"));
 				}, true);
-				Launch->SetToolTipText(FText::FromString(TEXT("Tous les joueurs doivent être prêts.")));
+				Launch->SetToolTipText(NSLOCTEXT("RixeLobbyPanel", "ReadyTooltip", "Tous les joueurs doivent être prêts."));
 				Left->AddSlot().AutoHeight().Padding(0,8,0,0)[Launch.ToSharedRef()];
 			}
-			Left->AddSlot().AutoHeight().Padding(0,8,0,0)[Action(TEXT("Quitter le salon"), [this]()
+			Left->AddSlot().AutoHeight().Padding(0,8,0,0)[Action(NSLOCTEXT("RixeLobbyPanel", "LeaveLobby", "Quitter le salon"), [this]()
 			{
 				if (Menu.IsValid()) Menu->LeaveMatch();
 			})];
@@ -226,39 +231,42 @@ namespace RixeLobby
 			const auto* State = PC->GetWorld()->GetGameState<ARixeLobbyState>();
 			const auto* Me = Local();
 			if (!State || !Me) return;
-			ModeText->SetText(FText::FromString(State->bGunGame ? TEXT("JEU D'ARMES") : TEXT("MATCH À MORT PAR ÉQUIPE")));
+			ModeText->SetText(State->bGunGame ? NSLOCTEXT("RixeLobbyPanel", "GunGame", "JEU D'ARMES") : NSLOCTEXT("RixeLobbyPanel", "TeamDeathmatch", "MATCH À MORT PAR ÉQUIPE"));
 			Ready->SetEnabled(!State->bLaunching);
-			if (State->bLaunching) Notice->SetText(FText::FromString(TEXT("Lancement en cours…")));
+			if (State->bLaunching) Notice->SetText(NSLOCTEXT("RixeLobbyPanel", "Launching", "Lancement en cours…"));
 			Pause->SetEnabled(!View->bFixed);
-			PauseText->SetText(FText::FromString(View->bFixed ? TEXT("Vue fixe") :
-				View->Motion.bPaused ? TEXT("Reprendre l’aperçu") : TEXT("Pause aperçu")));
-			ReadyText->SetText(FText::FromString(Me->bLobbyReady ? TEXT("Je ne suis plus prêt") : TEXT("Je suis prêt")));
+			PauseText->SetText(View->bFixed ? NSLOCTEXT("RixeLobbyPanel", "FixedView", "Vue fixe") :
+				View->Motion.bPaused ? NSLOCTEXT("RixeLobbyPanel", "ResumePreview", "Reprendre l’aperçu") : NSLOCTEXT("RixeLobbyPanel", "PausePreview", "Pause aperçu"));
+			ReadyText->SetText(Me->bLobbyReady ? NSLOCTEXT("RixeLobbyPanel", "UnreadyAction", "Je ne suis plus prêt") : NSLOCTEXT("RixeLobbyPanel", "ReadyAction", "Je suis prêt"));
 			if (Launch)
 			{
 				Launch->SetEnabled(Host() && Host()->CanLaunch());
 				const FString Code = Codes.IsValid() ? Codes->GetConnectCode() : FString();
 				// Don't display a complete invitation in screenshots or streams.
-				CodeStatus->SetText(FText::FromString(Code.IsEmpty() ? FString(TEXT("CODE INACTIF")) :
-					TEXT("CODE DU SALON    RIXE-••••-") + Code.Right(4)));
+				CodeStatus->SetText(Code.IsEmpty() ? NSLOCTEXT("RixeLobbyPanel", "CodeInactive", "CODE INACTIF") :
+					FText::Format(NSLOCTEXT("RixeLobbyPanel", "MaskedCode", "CODE DU SALON    RIXE-••••-{0}"), FText::FromString(Code.Right(4))));
 			}
 
 			TArray<FString> Rows;
+			TArray<bool> RowReadiness;
 			int32 Prepared = 0;
 			auto AddMember = [&](const ARixeLobbyMember* Member)
 			{
-				const FString Prefix = Member == Me ? TEXT("VOUS  ·  ") : TEXT("");
-				const FString Badge = Member->bLobbyHost ? TEXT("  ·  HÔTE") : TEXT("");
+				const FString Prefix = Member == Me ? NSLOCTEXT("RixeLobbyPanel", "YouPrefix", "VOUS  ·  ").ToString() : TEXT("");
+				const FString Badge = Member->bLobbyHost ? NSLOCTEXT("RixeLobbyPanel", "HostBadge", "  ·  HÔTE").ToString() : TEXT("");
 				const FString Nick = Member == Me && Profile.IsValid() ? Profile->GetPseudonym() : FString();
 				Rows.Add(Prefix + (Nick.IsEmpty() ? Member->GetPlayerName() : Nick) + Badge);
-				Rows.Add(Member->bLobbyReady ? TEXT("Prêt") : TEXT("Pas prêt"));
+				Rows.Add((Member->bLobbyReady ? NSLOCTEXT("RixeLobbyPanel", "Ready", "Prêt") : NSLOCTEXT("RixeLobbyPanel", "NotReady", "Pas prêt")).ToString());
+				RowReadiness.Add(Member->bLobbyReady);
 				Prepared += Member->bLobbyReady ? 1 : 0;
 			};
 			AddMember(Me);
 			for (const APlayerState* PS : State->PlayerArray)
 				if (const auto* Other = Cast<ARixeLobbyMember>(PS); IsValid(Other) && Other != Me) AddMember(Other);
-			if (Rows == Previous) return;
+			if (Rows == Previous && RowReadiness == PreviousReadiness) return;
 			Previous = Rows;
-			Count->SetText(FText::FromString(FString::Printf(TEXT("JOUEURS   %d     /     PRÊTS   %d"), Rows.Num()/2, Prepared)));
+			PreviousReadiness = RowReadiness;
+			Count->SetText(FText::Format(NSLOCTEXT("RixeLobbyPanel", "RosterCount", "JOUEURS   {0}     /     PRÊTS   {1}"), FText::AsNumber(Rows.Num()/2), FText::AsNumber(Prepared)));
 			Roster->ClearChildren();
 			for (int32 I = 0; I < Rows.Num(); I += 2)
 			{
@@ -266,13 +274,13 @@ namespace RixeLobby
 				{
 					Names[I/2]->SetText(FText::FromString(Rows[I]));
 					States[I/2]->SetText(FText::FromString(Rows[I+1]));
-					States[I/2]->SetColorAndOpacity(Rows[I+1] == TEXT("Prêt")
+					States[I/2]->SetColorAndOpacity(RowReadiness[I/2]
 						? RixePresentation::Signal : FLinearColor(1.f,.63f,.25f));
 				}
 				auto Name = Label(Rows[I], 13);
 				Name->SetAutoWrapText(true);
 				Roster->AddSlot().AutoHeight().Padding(0,6,0,1)[Name];
-				Roster->AddSlot().AutoHeight()[Label(Rows[I+1], 12, Rows[I+1] == TEXT("Prêt")
+				Roster->AddSlot().AutoHeight()[Label(Rows[I+1], 12, RowReadiness[I/2]
 					? RixePresentation::Signal : FLinearColor(1.f,.63f,.25f))];
 			}
 		}
@@ -300,18 +308,18 @@ namespace RixeLobby
 			return SNew(SBorder).BorderImage(RixePresentation::Panel()).Padding(18)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[RixePresentation::Title(FText::FromString(TEXT("Amis")))]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0,18,0,8)[Action(TEXT("Copier mon code ami"), [this]()
+				+ SVerticalBox::Slot().AutoHeight()[RixePresentation::Title(NSLOCTEXT("RixeLobbyPanel", "Friends", "Amis"))]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,18,0,8)[Action(NSLOCTEXT("RixeLobbyPanel", "CopyFriendCode", "Copier mon code ami"), [this]()
 				{
 					if (!Profile.IsValid()) return;
 					const FString Code = Profile->MakeFriendCode(TEXT("Joueur"));
 					if (Code.IsEmpty()) return;
 					FPlatformApplicationMisc::ClipboardCopy(*Code);
-					FriendNote->SetText(FText::FromString(TEXT("Code ami copié")));
+					FriendNote->SetText(NSLOCTEXT("RixeLobbyPanel", "FriendCodeCopied", "Code ami copié"));
 				}, true)]
 				+ SVerticalBox::Slot().AutoHeight()[SAssignNew(Input, SEditableTextBox)
-					.HintText(FText::FromString(TEXT("Coller un code ami"))).Padding(10)]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0,8)[Action(TEXT("Ajouter"), [this]()
+					.HintText(NSLOCTEXT("RixeLobbyPanel", "FriendCodeHint", "Coller un code ami")).Padding(10)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,8)[Action(NSLOCTEXT("RixeLobbyPanel", "AddFriend", "Ajouter"), [this]()
 				{
 					if (!Profile.IsValid()) return;
 					FString Note;
@@ -330,7 +338,7 @@ namespace RixeLobby
 			Friends->ClearChildren();
 			if (!Profile.IsValid()) return;
 			const auto Entries = Profile->GetFriendEntries();
-			if (Entries.IsEmpty()) Friends->AddSlot()[Label(TEXT("Aucun ami enregistré"), 13)];
+			if (Entries.IsEmpty()) Friends->AddSlot()[Label(NSLOCTEXT("RixeLobbyPanel", "NoFriends", "Aucun ami enregistré"), 13)];
 			for (const auto& Entry : Entries)
 			{
 				auto Name = Label(Entry.Key, 13);
@@ -339,7 +347,7 @@ namespace RixeLobby
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[Name]
-					+ SHorizontalBox::Slot().AutoWidth()[Action(TEXT("Retirer"), [this, Id = Entry.Value]()
+					+ SHorizontalBox::Slot().AutoWidth()[Action(NSLOCTEXT("RixeLobbyPanel", "RemoveFriend", "Retirer"), [this, Id = Entry.Value]()
 					{
 						if (!Profile.IsValid()) return;
 						FString Note;
@@ -358,6 +366,7 @@ namespace RixeLobby
 		TWeakObjectPtr<URixePrivateCodeSubsystem> Codes;
 		bool bFriends = false;
 		TArray<FString> Previous;
+		TArray<bool> PreviousReadiness;
 		TSharedPtr<SBorder> Badges[3];
 		TSharedPtr<STextBlock> Names[3], States[3];
 		TSharedPtr<SVerticalBox> Roster;

@@ -5217,3 +5217,50 @@ Order finished, original, original, finished; 10 v 10, 90 s each; times in ms. B
 | Clean Windows, second PC, Internet | **Not run** (set aside by the owner) |
 
 The regression of §253 ran on a Development package of `be3aff5`, which has the same `Source/`, `Content/` and `Config/` as `721ac62`.
+
+
+## 255. Phases 6/7 - Tiered presentation for Arena, Depot, Estuaire and explicit frame pacing (26 December 2026)
+
+Owner request: improve the three maps visually without changing their gameplay, and preserve the actual selected graphics quality. Source code e17215d (base c913e74). See [map quality finish](docs/MAP_QUALITY_FINISH.md).
+
+- Additional High and Ultra architectural finish layers follow the applied shading group; original PBR material variants and an Estuaire cloud sky are reused from existing resources. An explicit lightweight Estuaire material path is selected only at shading 0; existing quality and capability policies are unchanged.
+- Frame limit and VSync controls were added as explicit saved choices independent of presets (spec 30.8).
+- Final code: both Win64 Development targets succeeded, all 129 RIXE automation tests passed, CompileAllBlueprints 0 errors/0 warnings/0 failed to load; 272 portable tests and spec consistency passed. One-PC only. A game-only Nanite API compatibility issue was found and corrected before these final results.
+- No Content, layout, collision, navmesh, rotation or rights changes. No new packaged ZIP or phase acceptance. 24 real editor captures and three exploratory 6-preset sweeps completed. Ultra retains all 11 groups at 4 and 100% resolution; hardware ray tracing fallback is explicit on this GTX 1070. The differences are visible, but Estuaire Balanced shadow readability was not improved in the sampled patch; AAA/owner visual acceptance, packaged A/B cost, and full-match testing remain open. See map quality report for exact sweep values and limitations.
+
+## 256. Windows map surfaces and visibility (26 December 2026)
+
+Code e017a9b on PR #444. See [visual review and measurements](docs/MAP_QUALITY_FINISH.md). No change to map selection, gameplay or Content. Estuaire remains outside the Windows rotation on this branch.
+
+- Win64 Development editor and game built. RIXE 129/129, Blueprints 0 errors, 0 warnings, 0 load failures, 272 portable tests and spec check passed. Generator smoke tests skipped locally.
+- One PC, 24 matched image pairs and three additional angles, 54 short PIE samples across all six presets. Applied groups and scale match the reference, including Ultra at 4 and 100%. Estuaire Balanced shadow sample rose from 67.73 to 79.89. This is a local luminance reading only.
+- Ultra peaks above 50 ms reproduced on Arena and Depot. No packaged comparison, full-match sign-off, human acceptance or phase validation. Prior package results still describe the earlier build.
+
+## 257. PC image controls and private Windows comparison (26 December 2026)
+
+PR #444, game code 1cf7f69. See [measurements and remaining integration work](docs/MAP_QUALITY_FINISH.md) and spec 30.9. No rotation or collision change. Estuaire is privately cooked for comparison.
+
+- Win64 game and editor, RIXE 130/130, Blueprints 0/0/0, 272 portable and 18 additional tests, OBJ / PNG generation and specification checks passed. Verified Custom, undo, all shadow tiers, old-format profiles, restart, FOV, display, motion and local backup / restore (commands and menus). 24 matched image pairs and four rail shots. The editor capture warnings are detailed in the report.
+- Two private packages and 18 matched preset pairs on a GTX 1070. Ultra kept 100% and group levels 4, without DXR. 546/546 measured frames over 50 ms on Arena, 555/559 on Depot, 0/645 on Estuaire. One pass each, no established performance gain. Human visibility, other hardware, cross-PC validation and distribution remain open. No phase sign-off.
+
+## 258. Intégration privée Windows sur un PC (28 décembre 2026)
+
+Candidat local `codex/integration08`, jeu `335ba73e50e63b801d8c745e77d15e66653dac9d`. GitHub au contrôle du 28 décembre, `main` à `d9d1692`, PR #432 et #444 ouvertes. La base inclut #445 et #447 à #449. La branche locale `main` à `3422605` reste intacte. Aucune fusion distante ni publication.
+
+- 01–04 regroupées dans `2343e41`, avec #444 à `bd825b8`, correctifs et finitions Estuaire, Dépôt, Arène et stand. La décision PC du 12 décembre reste applicable. IoStore contient Arène, Dépôt et le stand d’entraînement, sans Estuaire.
+- 05 radar `f8b56be` sur mesures `323157d`. Les 96 mesures précédentes et le gain sur Arène en Ultra performance ne préjugent pas des performances Shipping. Ultra reste coûteux.
+- 06 GPU `606f9cf`. Plugins facultatifs FSR et XeSS absents de ce ZIP. Essais précédents avec plugins en Development seulement. Pas de DLSS ni de validation RTX.
+- 07 arsenal repris sélectivement de #432 dans `49d01cd`, puis inspection séparée et inclinaison du chargeur. Le SHA de #432 `4c98159` ne figure pas dans l’historique du candidat.
+- 08 sur UE 5.8.4, Win64 Development éditeur et jeu réussis, RIXE 137/137 dont 13 graphiques, Blueprints sans erreur, avertissement ni chargement manqué. 273 tests portables, 56 de livraison et 98 Rust réussis (51 Integrity, 29 BugReport, 18 NetCheck). Les tailles et empreintes des 650 assets concordent. 20 messages « Condition failed » au démarrage avant les tests et API obsolète dans RixeAudio.cpp à suivre.
+- ZIP privé `FRAYSHIFT-shipping-335ba73-win64.zip`, 444 220 232 octets, SHA-256 `c8ecf36c642be08e0383bb12390ef0a1115495a174bcacef77c1d118836ae978`. Copie locale du script de livraison limitée au SHA candidat et à la base vérifiée. Le script de publication reste inchangé. Structure Shipping, prérequis x64 sans ARM64, notices de 53 composants, 330 paquets projet et 2 758 chemins contrôlés. Un PAK et deux conteneurs IoStore reliés au ZIP, aucune origine inconnue, entrée bloquée ou notice manquante. Les restrictions non commerciales et les conditions propres aux tiers demeurent.
+- Lancement par fps.exe extrait avec profil isolé, 1280 × 720, GTX 1070. Menu Graphismes, six préréglages et réglages personnalisés visibles. Passage Équilibré → Ultra 100 % avec message de repli vers Lumen logiciel → Performance. Pendant le match, Arsenal affiche la fiche 2D du RX-7 LANCE. Première vue vide après « Regarder l’arme », modèle visible en cliquant sur « Inspecter », puis retour 2D et seconde ouverture 3D correcte. À reproduire à froid.
+- Depuis l’accueil, Multijoueur → Dépôt → Créer un salon privé → Je suis prêt → Lancer la partie. Hôte seul avec bots, manche enregistrée dans Matches.txt sur Lvl_RixeDepot (273 s), retour automatique au même salon, état « Pas prêt », nouvelle confirmation puis seconde manche à 0–0 et 9 min 57 s. Fermeture volontaire après relance, sortie 0. Le raccourci « Jouer en local » associé à l’entraînement Arène n’a pas servi à lancer Dépôt. L’écart signalé à l’étape 03 reste à clarifier. La sauvegarde Ultra contient les onze groupes à 4 et la résolution à 100 %.
+- Paquet Development distinct avec commandes de test, jamais à diffuser. Suite Windows sur un PC, 29/30, code de sortie 1. Seul `respawn` est instable (échec puis deux réussites). Le client a vu le fusil du personnage 36758 quatre relevés de suite, puis arme masquée malgré des PV positifs à 06:37:06.961 UTC, mort au relevé suivant. Aucun diagnostic causal établi. Conserver le seuil actuel et reproduire avec traces synchronisées de mort et de réplication. Score, temps, Jeu d’armes, reconnexion, arrivée tardive, relance, modération, cohérence des vues, historique, sauvegarde et restauration passent.
+- Preuves locales du 28 décembre sous `frayshift-08-integration-validation/outputs/preuves` et journaux détaillés sous `work`. Seules les phases 0–1 sont acceptées. Phase 2 en cours, phases 3–7 non vérifiées et 8–9 différées. Restent notamment deux PC et réseaux, VM propre, autres GPU, manette, dédié, performances, lisibilité humaine et accords visuel et juridique. Aucun feu vert de diffusion ni validation AAA.
+
+## 259. Candidat Windows 11B du 28 décembre 2026
+
+- Base GitHub vérifiée à la reprise `70e5a81`, intégration locale `cddcac2`. Les travaux de #444, les 37 fichiers d’armes de #432 (dont les six finitions de #319) et la reprise documentaire de #347 sont inclus. Le prototype #356 reste distinct. Ce relevé local ne vaut ni fusion ni autorisation de distribuer une archive.
+- Sur `475d5f1`, le premier essai de départ avant la fin échoue. À 16 h 11 min 11 s 602 UTC, le serveur signale une collision de BP_ShooterCharacter_C puis accepte le joueur. Le client sans personnage ne déclenche jamais sa commande après 30 s de possession. L’hôte quitte à 16 h 12 min 47 s 589 UTC. Historique complet 3/4, départ ciblé 5/5. Conserver cet échec séparément de #296, sans modifier les seuils. La nouvelle tentative vise seulement une arrivée distante inactive, avec les règles normales du mode.
+- Sur `2361010`, RIXE.MenuButtons contrôle les huit cartes existantes en anglais, chinois simplifié et français. La vérification inclut les valeurs des profils. Le choix de langue reste local. La relecture linguistique, la lisibilité et la validation humaine des cartes restent ouvertes.
+- Seules les phases 0 et 1 sont validées. Phase 2 en cours. Estuaire hors rotation. Deux PC et deux réseaux, VM propre, dédié, autres GPU dont RTX, manette et performances restent à vérifier.

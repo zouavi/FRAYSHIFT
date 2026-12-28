@@ -23,6 +23,7 @@ PolyForm is not being used here as a blanket licence for artwork, documents, Unr
 
 - Original meshes, models, textures, materials, weapon skins, UI textures, illustrations, animations, sound effects, music and other artistic works, but only where their asset-specific provenance is verified.
 - The first 74 original artwork and map entries marked CC_BY_NC_4_0 in ASSET_PROVENANCE_MANIFEST.json include the 45 entries approved on 1 December 2026 and 29 entries approved by the owner on 14 December 2026. The latter cover Content/Rixe/Maps/Lvl_RixeDepot.umap, the 15 materials under Content/Rixe/Maps/Depot/, the 10 models under Content/Rixe/Weapons/Meshes/Series1/ and M_FrayPanels, M_FrayBrushed and T_FrayBrushed in Content/Rixe/Materials/. Credit FRAYSHIFT by zouavi under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Referenced engine and Epic Example content retains Epic’s terms.
+- The 18 static model portraits under `Content/Slate/Arsenal/` are studio renders of these original FRAYSHIFT weapon meshes and materials by zouavi. They retain the same CC BY-NC 4.0 attribution and noncommercial terms. Their hashes and source meshes are recorded separately under `arsenal_portraits` in the manifest, outside the Unreal package count.
 - On 17 December 2026 the owner approved the original Estuaire level (revised level approved on 20 December 2026) and seven instances in `Content/Rixe/Maps/Estuaire/` under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Credit FRAYSHIFT by zouavi. Epic references keep their own terms. See the hash-pinned entries in the manifest.
 - On 25 December 2026 the owner confirmed that the Depot railway hall is an original RIXE work: the 64 assets in `Content/Rixe/Maps/Depot/Hall/` and the regenerated `Lvl_RixeDepot.umap`, under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Credit FRAYSHIFT by zouavi. Epic references keep their own terms. See the hash-pinned entries in the manifest.
 - Original written documentation in root-level Markdown files and `spec/**`, including the cahier des charges, where copyright is held or controlled by the rights holder.
@@ -53,6 +54,12 @@ The following tracked files are **not expressly assigned** to either RIXE licenc
 - `ASSET_PROVENANCE_MANIFEST.json` (generated asset-inventory metadata).
 
 Some configuration entries may be original RIXE changes, while others may originate from Unreal defaults, templates or third-party tooling. Do not infer ownership or apply PolyForm/CC BY-NC to these files by directory or repository location alone. Classify their origin and rights before declaring a licence; this is a scope gap, not a conclusion that no rights exist.
+
+### Windows candidate of 28 December 2026
+
+The additions to the project descriptor, ignore rules and configuration for Reflex, optional GPU plugins and FRAYSHIFT localization are project settings written for this integration. They contain no GPU SDK or plugin implementation. Existing files retain their separate scope above.
+
+The FRAYSHIFT catalogs in `Content/Localization/FRAYSHIFT` and the review files in `Localization/Draft` contain project UI text, translations and generated localization data. Source references in the PO files identify the originating code and assets. In particular, text from `/Game/Variant_Shooter/` (StateTree, IMC_Weapons and UI_Shooter), including its translations, remains under the Epic Example terms in section 4. The project licences do not extend to those entries. No engine font or translation tool is distributed in these directories.
 
 ## 4. Epic Games and Unreal Engine
 

@@ -110,6 +110,10 @@ def render(engine, component):
     for source in component.get("texts", []):
         for origin, text in licence_texts(engine, source):
             parts += [f"--- from Unreal Engine: {origin} ---", "", text.strip(), ""]
+    for source in component.get("plugin_texts", []):
+        plugins = COMPONENTS.resolve().parents[2] / "Plugins"
+        for origin, text in licence_texts(plugins, source):
+            parts += [f"--- from project plugin: {origin} ---", "", text.strip(), ""]
     return "\n".join(parts)
 
 

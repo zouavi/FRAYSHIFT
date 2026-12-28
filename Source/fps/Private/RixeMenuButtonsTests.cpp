@@ -34,6 +34,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Misc/PackageName.h"
+#include "Internationalization/TextLocalizationManager.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeLobbyContractTest, "RIXE.Lobby.PrivateMode",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
@@ -236,6 +237,8 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("nothing to do without a widget"), Buttons->AddToMenu(nullptr));
 	TestTrue(TEXT("the row is added to the menu"), Buttons->AddToMenu(Menu));
+	const auto* Attachments = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("LblAtt")));
+	TestTrue(TEXT("accessories identify their weapon"), Attachments && Attachments->GetText().ToString().Contains(TEXT("principale")));
 	TestEqual(TEXT("four rows more"), Page->GetChildrenCount(), Before + 4);
 
 	const int32 Row = Page->GetChildIndex(Menu->WidgetTree->FindWidget(TEXT("RixeRowSocial")));
@@ -274,10 +277,10 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	}
 	// Lock the displayed defaults to the live roster, including per-pellet damage.
 	const TArray<FString> Expected = {
-		TEXT("Fusil d'assaut   720/min   22 pts"), TEXT("Mitraillette   900/min   17 pts"),
-		TEXT("Fusil tactique   300/min   40 pts"), TEXT("Mitrailleuse   600/min   24 pts"),
-		TEXT("Pistolet   400/min   20 pts"), TEXT("Revolver   143/min   45 pts"),
-		TEXT("Pompe   71/min   9 × 13 pts"), TEXT("Précision   50/min   90 pts")
+		TEXT("Fusil d'assaut\n720/min   22 pts"), TEXT("Mitraillette\n900/min   17 pts"),
+		TEXT("Fusil tactique\n300/min   40 pts"), TEXT("Mitrailleuse\n600/min   24 pts"),
+		TEXT("Pistolet\n400/min   20 pts"), TEXT("Revolver\n143/min   45 pts"),
+		TEXT("Pompe\n71/min   9 × 13 pts"), TEXT("Précision\n50/min   90 pts")
 	};
 	int32 Profiles = 0, Tables = 0;
 	TSet<FString> Matched;
@@ -293,6 +296,67 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 		}
 	});
 	TestEqual(TEXT("rate and damage for every profile"), Matched.Num(), Expected.Num());
+	// Verify each portrait and its own displayed values against the Blueprint,
+	// independently of the baseline strings above (which cannot catch swapped tiles).
+	for (const TCHAR* Id : {TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"),
+		TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver")})
+	{
+		auto* Image = Menu->WidgetTree->FindWidget(*FString::Printf(TEXT("Portrait%s"), Id));
+		auto* Tile = Image && Image->GetParent() ? Image->GetParent()->GetParent() : nullptr;
+		auto* Caption = Tile ? Cast<UTextBlock>(Tile->GetChildAt(1)) : nullptr;
+		const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"), Id, Id);
+		auto* Type = LoadClass<AActor>(nullptr, *Path);
+		if (!TestNotNull(TEXT("profile caption"), Caption) || !TestNotNull(TEXT("gameplay class"), Type)) return false;
+		auto Number = [Type](FName Name)
+		{
+			auto* Field = FindFProperty<FNumericProperty>(Type, Name);
+			if (!Field) return 0.;
+			FString Value;
+			Field->ExportText_InContainer(0, Value, Type->GetDefaultObject(), nullptr, nullptr, PPF_None);
+			return FCString::Atod(*Value);
+		};
+		const int32 Pellets = FMath::RoundToInt(Number(TEXT("RixePellets")));
+		const FString Prefix = Pellets > 1 ? FString::Printf(TEXT("%d × "), Pellets) : FString();
+		const double Interval = Number(TEXT("Refire Rate"));
+		if (!TestTrue(TEXT("positive refire interval"), Interval > 0)) return false;
+		const FString Values = FString::Printf(TEXT("\n%d/min   %s%d pts"),
+			FMath::RoundToInt(60. / Interval), *Prefix, FMath::RoundToInt(Number(TEXT("RixeDamage"))));
+		TestTrue(FString::Printf(TEXT("%s portrait matches rate and per-projectile damage"), Id),
+			Caption->GetText().ToString().EndsWith(Values));
+	}
+	// The same already-created comparison must update without reopening or changing stats.
+#if WITH_EDITOR
+	auto& Localization = FTextLocalizationManager::Get();
+	const bool bPreview = Localization.IsGameLocalizationPreviewEnabled();
+	const struct { const TCHAR* Id; const TCHAR* Fr; const TCHAR* En; const TCHAR* Zh; } LocalizedProfiles[] = {
+		{ TEXT("AR"), TEXT("Fusil d'assaut\n720/min   22 pts"), TEXT("Assault rifle\n720/min   22 pts"), TEXT("突击步枪\n720/分   22 点") },
+		{ TEXT("SMG"), TEXT("Mitraillette\n900/min   17 pts"), TEXT("SMG\n900/min   17 pts"), TEXT("冲锋枪\n900/分   17 点") },
+		{ TEXT("LMG"), TEXT("Mitrailleuse\n600/min   24 pts"), TEXT("Machine gun\n600/min   24 pts"), TEXT("机枪\n600/分   24 点") },
+		{ TEXT("DMR"), TEXT("Fusil tactique\n300/min   40 pts"), TEXT("Marksman rifle\n300/min   40 pts"), TEXT("精确射手步枪\n300/分   40 点") },
+		{ TEXT("Sniper"), TEXT("Précision\n50/min   90 pts"), TEXT("Sniper rifle\n50/min   90 pts"), TEXT("狙击步枪\n50/分   90 点") },
+		{ TEXT("Shotgun"), TEXT("Pompe\n71/min   9 × 13 pts"), TEXT("Shotgun\n71/min   9 × 13 pts"), TEXT("霰弹枪\n71/分   9 × 13 点") },
+		{ TEXT("Pistol"), TEXT("Pistolet\n400/min   20 pts"), TEXT("Pistol\n400/min   20 pts"), TEXT("手枪\n400/分   20 点") },
+		{ TEXT("Revolver"), TEXT("Revolver\n143/min   45 pts"), TEXT("Revolver\n143/min   45 pts"), TEXT("左轮手枪\n143/分   45 点") }
+	};
+	for (const TCHAR* Language : { TEXT("en"), TEXT("zh-Hans"), TEXT("fr") })
+	{
+		Localization.EnableGameLocalizationPreview(Language);
+		Localization.WaitForAsyncTasks();
+		for (const auto& Profile : LocalizedProfiles)
+		{
+			const UWidget* Image = Menu->WidgetTree->FindWidget(*FString::Printf(TEXT("Portrait%s"), Profile.Id));
+			const auto* Tile = Image && Image->GetParent() ? Image->GetParent()->GetParent() : nullptr;
+			const auto* Caption = Tile ? Cast<UTextBlock>(Tile->GetChildAt(1)) : nullptr;
+			const TCHAR* ExpectedText = FCString::Strcmp(Language, TEXT("fr")) == 0 ? Profile.Fr :
+				FCString::Strcmp(Language, TEXT("en")) == 0 ? Profile.En : Profile.Zh;
+			TestTrue(FString::Printf(TEXT("%s updates to %s without recreating the comparison"), Profile.Id, Language),
+				Caption && Caption->GetText().ToString() == ExpectedText);
+		}
+	}
+	if (bPreview) Localization.EnableGameLocalizationPreview();
+	else Localization.DisableGameLocalizationPreview();
+	Localization.WaitForAsyncTasks();
+#endif
 	TestEqual(TEXT("one comparison after reopening"), Tables, 1);
 	TestEqual(TEXT("eight valid gameplay profiles"), Profiles, 8);
 	const UTextBlock* Title = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("Title")));

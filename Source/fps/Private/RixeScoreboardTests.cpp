@@ -5,6 +5,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeScoreboard.h"
+#include "RixeReflect.h"
 #include "RixePlayerState.h"
 #include "RixeMatchClock.h"
 #include "GameFramework/GameModeBase.h"
@@ -123,6 +124,21 @@ bool FRixeDeathRecapTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("unknown distance is left out"), Lines[2], FString(TEXT("-1.0 s   Bob (Pistol)   -30 PV")));
 		TestEqual(TEXT("each player's share"), Lines[4], FString(TEXT("PV perdus : Ana 70, Bob 30")));
 	}
+
+	UClass* Bullet = LoadClass<AActor>(nullptr, TEXT("/Game/Variant_Shooter/Blueprints/Pickups/Projectiles/BP_ShooterProjectile_Bullet.BP_ShooterProjectile_Bullet_C"));
+	const UObject* Projectile = Bullet ? Bullet->GetDefaultObject() : nullptr;
+	TestNotNull(TEXT("server projectile records the hit actor"), RixeReflect::Find<FObjectPropertyBase>(Projectile, TEXT("RixeHitActorV")));
+	TestNotNull(TEXT("server projectile records the zone"), RixeReflect::Find<FBoolProperty>(Projectile, TEXT("RixeRecapHead")));
+
+	TArray<FRixeRecapHit> Mixed;
+	FRixeRecapHit Shot = Hit(TEXT("Ana"), TEXT("AR"), 20.f, 1.0);
+	Shot.Zone = ERixeHitZone::Body;
+	FRixeDeathRecap::AddHit(Mixed, Dropped, Shot);
+	Shot.Zone = ERixeHitZone::Head;
+	FRixeDeathRecap::AddHit(Mixed, Dropped, Shot);
+	const auto MixedLines = FRixeDeathRecap::Make(Mixed, Dropped, 1.0, FString()).Lines();
+	TestTrue(TEXT("same burst, separate zones and final head shot"), Mixed.Num() == 2 && MixedLines.Num() >= 3
+		&& MixedLines[0].Contains(TEXT("AR, tête")) && MixedLines[1].Contains(TEXT("AR, corps")) && MixedLines[2].Contains(TEXT("AR, tête")));
 
 	// A fall after enemy damage; an explosion with an unknown weapon.
 	TArray<FRixeRecapHit> Fall;

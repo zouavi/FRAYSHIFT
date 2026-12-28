@@ -56,13 +56,23 @@ void SRixeBugReportPanel::Construct(const FArguments& InArgs)
 	OnBack = InArgs._OnBack;
 
 	const TSharedRef<SWrapBox> Kinds = SNew(SWrapBox).UseAllottedSize(true);
-	for (int32 i = 0; i < RixeBugReport::Categories().Num(); ++i)
+	const FText CategoryLabels[] = {
+		NSLOCTEXT("RixeBugCategories", "Crash", "Crash"),
+		NSLOCTEXT("RixeBugCategories", "Visual", "Visuel"),
+		NSLOCTEXT("RixeBugCategories", "Audio", "Audio"),
+		NSLOCTEXT("RixeBugCategories", "Input", "Commandes"),
+		NSLOCTEXT("RixeBugCategories", "Network", "Réseau"),
+		NSLOCTEXT("RixeBugCategories", "UI", "Interface"),
+		NSLOCTEXT("RixeBugCategories", "Gameplay", "Gameplay")
+	};
+	check(UE_ARRAY_COUNT(CategoryLabels) == RixeBugReport::Categories().Num());
+	for (int32 i = 0; i < UE_ARRAY_COUNT(CategoryLabels); ++i)
 	{
 		Kinds->AddSlot().Padding(0.f, 0.f, 4.f, 4.f)
 		[
 			SNew(SButton).ButtonStyle(&RixePresentation::Button())
 			.ButtonColorAndOpacity_Lambda([this, i]() { return Category == i ? FLinearColor(1.f, 0.6f, 0.1f) : FLinearColor::White; })
-			.Text(FText::FromString(RixeBugReport::Categories()[i]))
+			.Text(CategoryLabels[i])
 			.OnClicked_Lambda([this, i]() { SetCategory(i); return FReply::Handled(); })
 		];
 	}
@@ -277,10 +287,10 @@ RixeBugReport::FDraft SRixeBugReportPanel::MakeDraft()
 FString SRixeBugReportPanel::Preview()
 {
 	const RixeBugReport::FDraft Draft = MakeDraft();
-	PreviewText = RixeBugReport::Compose(Draft, CurrentId.IsEmpty() ? TEXT("(nouveau)") : CurrentId, ContextCache, TechnicalCache, KnownNames());
+	PreviewText = RixeBugReport::Compose(Draft, CurrentId.IsEmpty() ? NSLOCTEXT("RixeBugReportPanel", "LabelNew758", "(nouveau)").ToString() : CurrentId, ContextCache, TechnicalCache, KnownNames());
 	bPreviewShown = true;
 	Lower->SetActiveWidgetIndex(1);
-	Status = TEXT("Aperçu : voici exactement ce que contiendra le fichier.");
+	Status = NSLOCTEXT("RixeBugReportPanel", "LabelPreviewOfTheExactFileContents119", "Aperçu : voici exactement ce que contiendra le fichier.").ToString();
 	return PreviewText;
 }
 
@@ -289,7 +299,7 @@ bool SRixeBugReportPanel::Save()
 	if (bTechnicalAllowed && !bPreviewShown && !DescriptionBox->GetText().ToString().TrimStartAndEnd().IsEmpty())
 	{
 		Preview();
-		Status = TEXT("Relisez le rapport technique ci-dessous, puis cliquez de nouveau sur « Enregistrer ».");
+		Status = NSLOCTEXT("RixeBugReportPanel", "LabelReviewTheTechnicalReportBelowThe120", "Relisez le rapport technique ci-dessous, puis cliquez de nouveau sur « Enregistrer ».").ToString();
 		return false;
 	}
 	const RixeBugReport::FDraft Draft = MakeDraft();
@@ -300,24 +310,24 @@ bool SRixeBugReportPanel::Save()
 	{
 	case RixeBugReport::ESave::Saved:
 		CurrentId = Id;
-		Status = FString::Printf(TEXT("Rapport %s %s sur ce PC. Rien n'est envoyé : envoyez le fichier vous-même."), *Id,
-			bCompleting ? TEXT("complété") : TEXT("enregistré"));
+		Status = FString::Format(*NSLOCTEXT("RixeBugReportPanel", "LabelReport01LocallyNothingWasSentSen121", "Rapport {0} {1} sur ce PC. Rien n'est envoyé : envoyez le fichier vous-même.").ToString(), {
+			Id, FString(bCompleting ? *NSLOCTEXT("RixeBugReportPanel", "LabelUpdated122", "complété").ToString() : *NSLOCTEXT("RixeBugReportPanel", "LabelSaved123", "enregistré").ToString())});
 		break;
 	case RixeBugReport::ESave::Duplicate:
 		CurrentId = Id;
-		Status = FString::Printf(TEXT("Déjà enregistré : rapport %s."), *Id);
+		Status = FString::Format(*NSLOCTEXT("RixeBugReportPanel", "LabelAlreadySavedAsReport0124", "Déjà enregistré : rapport {0}.").ToString(), {Id});
 		break;
 	case RixeBugReport::ESave::Empty:
-		Status = TEXT("Décrivez d'abord le problème.");
+		Status = NSLOCTEXT("RixeBugReportPanel", "LabelDescribeTheIssueFirst125", "Décrivez d'abord le problème.").ToString();
 		break;
 	case RixeBugReport::ESave::Full:
-		Status = FString::Printf(TEXT("Déjà %d rapports sur ce PC : supprimez-en un d'abord."), RixeBugReport::MaxReports);
+		Status = FString::Format(*NSLOCTEXT("RixeBugReportPanel", "LabelYouHave0LocalReportsDeleteOneFir126", "Déjà {0} rapports sur ce PC : supprimez-en un d'abord.").ToString(), {FString::FromInt(RixeBugReport::MaxReports)});
 		break;
 	case RixeBugReport::ESave::TooLarge:
-		Status = TEXT("Ce rapport est trop long pour être complété : faites un nouveau rapport.");
+		Status = NSLOCTEXT("RixeBugReportPanel", "LabelReportTooLongToUpdateCreateANewO127", "Ce rapport est trop long pour être complété : faites un nouveau rapport.").ToString();
 		break;
 	default:
-		Status = TEXT("Échec : le fichier n'a pas pu être écrit (disque plein ou protégé ?). Rien n'est enregistré.");
+		Status = NSLOCTEXT("RixeBugReportPanel", "LabelWriteFailedCheckFreeSpaceAndPerm128", "Échec : le fichier n'a pas pu être écrit (disque plein ou protégé ?). Rien n'est enregistré.").ToString();
 		break;
 	}
 	Refresh();
@@ -334,7 +344,7 @@ void SRixeBugReportPanel::NewReport()
 	DescriptionBox->SetText(FText::GetEmpty());
 	ContextCache.Empty();
 	TechnicalCache.Empty();
-	Status = TEXT("Nouveau rapport.");
+	Status = NSLOCTEXT("RixeBugReportPanel", "LabelNewReport129", "Nouveau rapport.").ToString();
 	Changed();
 }
 
@@ -342,14 +352,14 @@ void SRixeBugReportPanel::Complete(const FString& Id)
 {
 	NewReport();
 	CurrentId = Id;
-	Status = FString::Printf(TEXT("Complément du rapport %s : écrivez puis « Enregistrer »."), *Id);
+	Status = FString::Format(*NSLOCTEXT("RixeBugReportPanel", "LabelUpdateReport0ThenSelectSave130", "Complément du rapport {0} : écrivez puis « Enregistrer ».").ToString(), {Id});
 }
 
 bool SRixeBugReportPanel::Remove(FString Id)
 {
 	const bool bRemoved = RixeBugReport::Delete(SavedRoot(), Id);
-	Status = bRemoved ? FString::Printf(TEXT("Rapport %s supprimé."), *Id)
-		: FString::Printf(TEXT("Le rapport %s n'a pas pu être supprimé."), *Id);
+	Status = bRemoved ? FString::Format(*NSLOCTEXT("RixeBugReportPanel", "LabelReport0Deleted131", "Rapport {0} supprimé.").ToString(), {Id})
+		: FString::Format(*NSLOCTEXT("RixeBugReportPanel", "LabelCannotDeleteReport0132", "Le rapport {0} n'a pas pu être supprimé.").ToString(), {Id});
 	if (bRemoved && CurrentId == Id)
 	{
 		CurrentId.Empty();
@@ -366,8 +376,7 @@ void SRixeBugReportPanel::Refresh()
 	for (const FString& Id : RixeBugReport::List(SavedRoot()))
 	{
 		const FString File = RixeBugReport::PathOf(SavedRoot(), Id);
-		const FString Label = FString::Printf(TEXT("Rapport %s - %s"), *Id,
-			*IFileManager::Get().GetTimeStamp(*File).ToString(TEXT("%d/%m/%Y")));
+		const FString Label = FString::Format(*NSLOCTEXT("RixeBugReportPanel", "LabelReport01757", "Rapport {0} - {1}").ToString(), {Id, IFileManager::Get().GetTimeStamp(*File).ToString(TEXT("%d/%m/%Y"))});
 		List->AddSlot().AutoHeight().Padding(0.f, 2.f)
 		[
 			SNew(SHorizontalBox)
@@ -390,7 +399,7 @@ void SRixeBugReportPanel::Refresh()
 					{
 						FPlatformApplicationMisc::ClipboardCopy(*Text);
 					}
-					Status = bRead ? FString::Printf(TEXT("Rapport %s copié."), *Id) : TEXT("Lecture impossible.");
+					Status = bRead ? FString::Format(*NSLOCTEXT("RixeBugReportPanel", "LabelReport0Copied133", "Rapport {0} copié.").ToString(), {Id}) : NSLOCTEXT("RixeBugReportPanel", "LabelCannotReadFile134", "Lecture impossible.").ToString();
 				})
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(4.f, 0.f, 12.f, 0.f)

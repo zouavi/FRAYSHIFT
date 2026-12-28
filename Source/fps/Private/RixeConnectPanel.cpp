@@ -262,7 +262,7 @@ void SRixeConnectPanel::RemoveServer(FString Name)
 	FString Why;
 	if (P && P->TryRemoveServer(Name, Why))
 	{
-		Status = TEXT("Serveur retiré.");
+		Status = NSLOCTEXT("RixeConnectPanel", "LabelServerRemoved141", "Serveur retiré.").ToString();
 		RebuildServers();
 	}
 	else if (!Why.IsEmpty())
@@ -293,7 +293,7 @@ bool SRixeConnectPanel::CreateAndCopy(const FString& Address)
 	Status = C->GetLastMessage();
 	if (bCreated && C->CopyConnectCode())
 	{
-		Status += TEXT(" Copié : collez-le dans le message à votre ami.");
+		Status += NSLOCTEXT("RixeConnectPanel", "LabelCopiedPasteItIntoYourMessage142", " Copié : collez-le dans le message à votre ami.").ToString();
 	}
 	return bCreated;
 }
@@ -316,7 +316,7 @@ bool SRixeConnectPanel::SubmitCode(const FString& Code)
 	}
 	if (Code.TrimStartAndEnd().IsEmpty())
 	{
-		Status = TEXT("Collez d'abord le code reçu.");
+		Status = NSLOCTEXT("RixeConnectPanel", "LabelPasteTheCodeYouReceivedFirst143", "Collez d'abord le code reçu.").ToString();
 		return false;
 	}
 	const bool bJoining = C->JoinConnectCode(Code);

@@ -57,7 +57,7 @@ From the folder that contains the packaged executable:
 ## 5. Firewall and router
 
 - Allow inbound **UDP** on the server port (7777 by default) in the Windows firewall for `fpsServer.exe`.
-- Behind a home router, forward UDP 7777 (or the chosen port) to the server machine's local address, with the permission of the router's owner, and remove the rule when the server stops for good. Carrier-grade NAT (CGNAT) prevents incoming connections; use a host with a public address or a virtual network (ZeroTier, Radmin VPN) shared with the players.
+- Behind a home router, forward UDP 7777 (or the chosen port) to the server machine's local address, with the permission of the router's owner, and remove any temporary rule after testing or when the server stops for good. If the router is behind carrier-grade NAT or another router, its forwarding rule alone may not be enough. A separately authorized virtual-network test is a different case, not evidence of direct Internet reachability.
 - Open only the game port. Never expose other ports (for example editor or tooling ports) on the server machine.
 
 ## 6. How players connect

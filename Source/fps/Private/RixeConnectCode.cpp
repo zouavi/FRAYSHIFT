@@ -228,21 +228,21 @@ namespace RixeConnect
 		switch (Decode(Text, Out))
 		{
 		case EDecode::NotACode:
-			return TEXT("Ce n'est pas un code de partie : il commence par RIXE-.");
+			return NSLOCTEXT("RixeConnectCode", "LabelMatchCodesStartWithRixe136", "Ce n'est pas un code de partie : il commence par RIXE-.").ToString();
 		case EDecode::Damaged:
-			return TEXT("Code incomplet ou mal copié : recopiez-le en entier.");
+			return NSLOCTEXT("RixeConnectCode", "LabelIncompleteOrIncorrectCodeCopyThe137", "Code incomplet ou mal copié : recopiez-le en entier.").ToString();
 		case EDecode::NewerFormat:
-			return TEXT("Ce code vient d'une version plus récente du jeu : mettez le jeu à jour.");
+			return NSLOCTEXT("RixeConnectCode", "LabelCodeFromANewerVersionUpdateYourG138", "Ce code vient d'une version plus récente du jeu : mettez le jeu à jour.").ToString();
 		default:
 			break;
 		}
 		if (Out.Version != VersionTag(MyVersion))
 		{
-			return TEXT("Version du jeu différente de celle de l'hôte.");
+			return NSLOCTEXT("RixeConnectCode", "LabelYourGameVersionDiffersFromTheHos139", "Version du jeu différente de celle de l'hôte.").ToString();
 		}
 		if (Now > Out.Expiry + ClockSkewSeconds)
 		{
-			return TEXT("Code expiré : demandez un nouveau code à l'hôte.");
+			return NSLOCTEXT("RixeConnectCode", "LabelCodeExpiredAskTheHostForANewOne140", "Code expiré : demandez un nouveau code à l'hôte.").ToString();
 		}
 		return FString();
 	}

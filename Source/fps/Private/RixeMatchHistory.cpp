@@ -388,5 +388,5 @@ TArray<FRixeMatchRecord> FRixeMatchHistory::Select(const TArray<FRixeMatchRecord
 
 FString FRixeMatchHistory::MapLabel(const FString& Map)
 {
-	return Map == TEXT("Lvl_ArenaShooter") ? FString(TEXT("Arène")) : Map == TEXT("Lvl_RixeDepot") ? FString(TEXT("Dépôt")) : Map;
+	return Map == TEXT("Lvl_ArenaShooter") ? NSLOCTEXT("RixeMatchHistory", "LabelArena402", "Arène").ToString() : Map == TEXT("Lvl_RixeDepot") ? NSLOCTEXT("RixeMatchHistory", "LabelDepot403", "Dépôt").ToString() : Map;
 }

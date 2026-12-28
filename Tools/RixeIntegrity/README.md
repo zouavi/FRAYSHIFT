@@ -18,7 +18,7 @@ rixe-integrity expand DIR PATCH STAGING --manifest-sha256 HEX    # exit 0 rebuil
 - `Saved/` (player data) is ignored by `verify` and `repair`; add folders with `--local-dir NAME`.
 - Private-file rules are the same as in `check_windows_zip.py`.
 - Manifests are **not signed yet**: pin them with `--manifest-sha256`; `repair --apply` refuses to run without it. The hash must come from a source you trust, not from the same place as the files. The manifest is read once and the pinned hash is checked on those exact bytes.
-- Dependencies: `sha2`, `serde_json`, `rayon`, `zstd` (MIT or Apache-2.0; `zstd` compiles the C library libzstd, BSD-3-Clause) and `zip` (MIT, with `flate2` and `zlib-rs`, the latter under the Zlib licence); dev: `tempfile`. The tool is not distributed. Before it is, its notices must be collected.
+- Dependencies: `sha2`, `serde_json` and `rayon` (MIT or Apache-2.0), `zstd` and `zstd-safe` (BSD-3-Clause), `zstd-sys` (BSD-3-Clause AND BSD-2-Clause, including libzstd), and `zip` (MIT, with `flate2` and `zlib-rs`, the latter under the Zlib licence); dev: `tempfile`. The tool is not distributed. Before it is, its notices must be collected.
 
 ## Repair
 

@@ -32,8 +32,9 @@ HITS = ((6, 30), (9, 5000))         # seconds after the victim's pawn, damage
 HURT = re.compile(r"rixe\.test\.hurt (\S+): (\d+) from (.+) \(team (\d)\)")
 DEATH = re.compile(r"LogRixeScore: Death of (.+) \(team (-?\d+)\) by (.+) \(team (-?\d+)\): outcome (\d+)\.")
 RECAP = re.compile(r"Death recap shown: (.+)")
-LAST = re.compile(r"Dernier coup : (?:(.+) \((.+)\)|(.+))$")
-ROW = re.compile(r"-(\d+\.\d) s   (.+?)(?: \(([^()]+)\))?   -(\d+) PV")
+LAST = re.compile(r"(?:Dernier coup : |Final hit: |最后一击：)(?:(.+?)(?: \(|（)([^()（）]+)[)）]|(.+))$")
+ROW = re.compile(r"-(\d+\.\d) s   (.+?)(?: \(([^()]+)\))?   -(\d+) (?:PV|HP|生命值)")
+UNKNOWN_WEAPONS = {"arme inconnue", "unknown weapon", "未知武器"}
 FULL_HEALTH = 500       # the largest health the game gives today (a known excess at respawn)
 
 
@@ -58,8 +59,8 @@ def victim_recap(host: str, victim: str) -> list[str] | None:
     last = LAST.match(lines[0])
     rows = [m for m in map(ROW.match, lines) if m]
     ok = (killed[0].group(3) == hits[1].group(3) and bool(last)
-          and last.group(1) == hits[1].group(3) and last.group(2) == "arme inconnue")
-    ours = [r for r in rows if r.group(3) == "arme inconnue"]
+          and last.group(1) == hits[1].group(3) and last.group(2) in UNKNOWN_WEAPONS)
+    ours = [r for r in rows if r.group(3) in UNKNOWN_WEAPONS]
     ok = ok and len(ours) == 2 and [r.group(2) for r in ours] == [m.group(3) for m in hits]
     ok = ok and ours[0].group(4) == "30" and 0 < int(ours[1].group(4))
     ok = ok and sum(int(r.group(4)) for r in rows) <= FULL_HEALTH
