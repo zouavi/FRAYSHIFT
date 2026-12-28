@@ -77,7 +77,31 @@ def manifest_entries(data: dict) -> dict[str, tuple[str, str]]:
     return out
 
 
-def path_origin(path: str) -> str:
+def portrait_paths(data: dict) -> set[str]:
+    """Only explicit studio renders of cleared original meshes may ship as Slate PNGs."""
+    if "arsenal_portraits" not in data:  # Older manifests predate the studio.
+        return set()
+    group = data["arsenal_portraits"]
+    if (not isinstance(group, dict) or group.get("license") != "CC_BY_NC_4_0"
+            or not isinstance(group.get("files"), list) or not group["files"]):
+        raise ValueError("invalid arsenal portrait manifest")
+    meshes = {a["path"] for a in data["assets"] if a["path"].endswith(".uasset")
+              and a["redistribution"] == "RIXE_LICENCE" and a.get("license") == group["license"]
+              and a.get("source_classification") == "RIXE_ORIGINAL_OWNER_APPROVED"}
+    expected = set()
+    for item in group["files"]:
+        path = item.get("path") if isinstance(item, dict) else None
+        if (not isinstance(path, str) or not re.fullmatch(r"Content/Slate/Arsenal/[A-Za-z0-9_-]+\.png", path)
+                or not isinstance(item.get("mesh"), str) or item["mesh"] not in meshes):
+            raise ValueError(f"unverified arsenal portrait: {path}")
+        key = "fps/" + path.casefold()
+        if key in expected:
+            raise ValueError(f"colliding arsenal portrait: {path}")
+        expected.add(key)
+    return expected
+
+
+def path_origin(path: str, portraits: set[str] | None = None) -> str:
     """Say where a packaged path comes from: "project", "generated", "engine" or "unknown"."""
     if content_key(path) is not None:
         return "project"
@@ -86,6 +110,8 @@ def path_origin(path: str) -> str:
         del parts[0]
     if len(parts) < 2 or any(part in {"", ".", ".."} for part in parts):
         return "unknown"
+    if portraits and "/".join(parts) in portraits:
+        return "project"
     if GENERATED.fullmatch("/".join(parts)):
         return "generated"
     # Plugins installed from Fab or the marketplace live inside the engine folder.
@@ -278,7 +304,10 @@ def main() -> int:
         parser.error("provide --archive, --pak-list, --iostore-list, or --iostore-csv")
     try:
         archive = archive_inventory(args.archive) if args.archive else None
-        entries = manifest_entries(json.loads(args.manifest.read_text(encoding="utf-8-sig")))
+        manifest = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
+        entries = manifest_entries(manifest)
+        portraits = portrait_paths(manifest)
+        missing = portraits.copy() if archive is not None else set()
         paks, containers, coverage = [], [], None
         if archive is not None:
             paks = bind_listings(set(archive["pak_files"]), args.archive_pak_list, ".pak")
@@ -296,6 +325,11 @@ def main() -> int:
                 raise ValueError(f"{path.name}: no recognizable UnrealPak entries")
             if index >= len(args.pak_list) and listed_total(text) != len(listed):
                 raise ValueError(f"{path.name}: incomplete UnrealPak listing")
+            if index >= len(args.pak_list):
+                for name in listed:
+                    while name.startswith("../"):
+                        name = name[3:]
+                    missing.discard(name.casefold())
             paths += listed
         for member, path in containers:
             expected = toc_chunk_ids(read_member(args.archive, member), member)
@@ -311,7 +345,9 @@ def main() -> int:
         print(f"INCONCLUSIVE: {exc}", file=sys.stderr)
         return 2
     report = audit(entries, packages)
-    origins = [path_origin(path) for path in paths]
+    origins = [path_origin(path, portraits) for path in paths]
+    if archive is not None and portraits:
+        report["missing_portraits"] = sorted(missing)
     report["listed_paths"] = {origin: origins.count(origin) for origin in ("project", "generated", "engine", "unknown")}
     report["unknown_origin"] = sorted({path for path, origin in zip(paths, origins) if origin == "unknown"})
     report["scope"] = ("paths in the supplied listings; unbound IoStore listings are positive evidence only; "
@@ -326,7 +362,7 @@ def main() -> int:
         not archive["pak_files"] or coverage["missing_pak_lists"]
         or coverage["missing_container_lists"] or coverage["unpaired_container_files"]
     )
-    if not packages or report["unlisted"] or report["unknown_origin"] or unbound_iostore or incomplete_zip:
+    if missing or not packages or report["unlisted"] or report["unknown_origin"] or unbound_iostore or incomplete_zip:
         return 2
     return 0
 

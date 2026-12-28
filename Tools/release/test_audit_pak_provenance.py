@@ -235,6 +235,30 @@ class AuditPakTest(unittest.TestCase):
                 code = main()
             return code, out.getvalue()
 
+    def test_only_declared_portraits_in_bound_pak_count(self):
+        mesh = dict(path="Content/Weapons/AR.uasset", redistribution="RIXE_LICENCE",
+                    license="CC_BY_NC_4_0", source_classification="RIXE_ORIGINAL_OWNER_APPROVED")
+        record = dict(path="Content/Slate/Arsenal/AR.png", mesh=mesh["path"])
+        group = dict(license=mesh["license"], files=[record])
+        listing = 'Listing game.pak with mount point "../../../"\n"fps/Content/Slate/Arsenal/AR.png" offset: 0\n1 files (1 bytes)\n'
+        with patch.dict(DATA, assets=[DATA["assets"][0], mesh], arsenal_portraits=group):
+            code, out = self.invoke_containers(pak_list=listing)
+            self.assertEqual(code, 0, out)
+            self.assertEqual(json.loads(out)["project_packages_checked"], 1)
+            code, out = self.invoke_containers()
+            self.assertEqual(code, 2)
+            self.assertEqual(json.loads(out)["missing_portraits"], ["fps/content/slate/arsenal/ar.png"])
+            for other in ("Extra.png", "../AR.png", "AR.png.bak"):
+                code, out = self.invoke_containers(pak_list=listing.replace("AR.png", other))
+                self.assertEqual(code, 2)
+                self.assertTrue(json.loads(out)["unknown_origin"])
+            for field, value in (("redistribution", "BLOCKED_PENDING_VERIFICATION"),
+                                 ("license", "other"), ("source_classification", "UNDETERMINED")):
+                with patch.dict(mesh, {field: value}):
+                    self.assertEqual(self.invoke_containers(pak_list=listing)[0], 2)
+            with patch.dict(group, files=[record, record]):
+                self.assertEqual(self.invoke_containers(pak_list=listing)[0], 2)
+
     def test_bound_container_can_be_cleared(self):
         code, out = self.invoke_containers()
         self.assertEqual(code, 0, out)
