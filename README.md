@@ -35,10 +35,16 @@ Pré-version Windows x64 publiée le **24 décembre 2026**, construite à partir
 
 ### Installation
 
-1. Télécharger l'archive **FRAYSHIFT-shipping-b21a603-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
-2. Lancer **fps.exe**.
+1. Télécharger l'archive **FRAYSHIFT-shipping-b21a603-win64.zip** depuis la release officielle. Avant extraction, ouvrir PowerShell dans le dossier du ZIP et comparer son empreinte avec celle publiée :
+
+   ```powershell
+   Get-FileHash -Algorithm SHA256 -LiteralPath ".\FRAYSHIFT-shipping-b21a603-win64.zip"
+   ```
+
+   Si les valeurs diffèrent, ne pas lancer le jeu : télécharger de nouveau l'archive depuis la release officielle.
+2. Extraire l'intégralité du dossier, puis lancer **fps.exe**.
 3. Le jeu s'ouvre sur l'accueil. « Jouer en local » lance Arène avec des bots. Pour jouer sur Dépôt, même en solo, ouvrez **Multijoueur**, sélectionnez **Dépôt**, puis choisissez **Créer un salon privé** → **Je suis prêt** → **Lancer la partie**. En partie, la touche **M** ouvre le menu.
-4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Ne continuer que si le fichier provient de la release officielle et si son empreinte SHA-256 correspond à celle-ci :
+4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Vérifier la provenance et l'empreinte du ZIP ; une empreinte ne remplace pas une signature. Empreinte officielle :
 
 **4bf4c798672b33c43d9c3ab927c1602bedc91bda688ce49de429167e2d065765**
 
@@ -46,7 +52,7 @@ Pré-version Windows x64 publiée le **24 décembre 2026**, construite à partir
 
 - Une arène et une seconde carte, « Dépôt », avec des bots ; le choix se fait dans le menu (**M**).
 - Des effets sonores originaux synthétisés par le jeu.
-- Jouer à plusieurs : un joueur héberge, les autres le rejoignent avec un code de connexion temporaire (menu **M → Partie privée**) ou son adresse IP. Port **UDP 7777**.
+- Jouer à plusieurs : un joueur héberge, les autres le rejoignent avec un code de connexion temporaire (menu **M → Partie privée**) ou, si l'hôte n'a pas activé la partie privée, son adresse IP. Port **UDP 7777**.
 - Écran des amis, pseudonyme, serveurs favoris ; l'hôte peut exclure ou bannir (`/joueurs`, `/kick`, `/ban`).
 - Sauvegardes locales, export chiffré, restauration et effacement (menu **M → Amis → Mes données**).
 - Tableau des scores (Tab), réglages graphiques sur une page avec annulation.
@@ -69,9 +75,11 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 ## État du développement
 
-**Branche principale au 26 décembre 2026** (`721ac62`). Depuis la [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), le jeu ouvre l’accueil au démarrage et au retour d’une partie réseau. L’arène est en pause pendant l’accueil. Classes donne accès à l’arsenal, Paramètres regroupe les réglages, Profil et Statistiques affichent les données locales. Cet accueil a été testé sur un seul PC. La test.10 téléchargeable contient cet accueil.
+**État du code source au 28 décembre 2026 :** les PR #454, #455 et #456 sont intégrées. Les preuves de jeu les plus récentes concernent le candidat privé `8987d09` (code de jeu équivalent, pas une nouvelle compilation des SHA de fusion). Voir le [suivi §260](SUIVI_PHASES_RIXE.md#260-windows--intégration-github-et-stabilité-sur-un-pc-28-décembre-2026). La release publique test.10 reste inchangée.
 
-[Estuaire a été intégrée hors rotation #362](https://github.com/zouavi/FRAYSHIFT/pull/362). La victoire au Jeu d’armes, les arrivées en cours de partie, les coupures et les relances ont été testées en build Development sur un seul PC (suivi §§216, 251 et 252). Une build Shipping privée plus récente que la test.10 a été contrôlée et démarrée, sans partie jouée à la main (suivi §251). Ces bilans ne valident ni un Windows propre ni le réseau entre deux PC. Le détail, exigence par exigence, est dans le [tableau de la version Windows 1.0](docs/WINDOWS_1_0_REQUIREMENTS.md).
+**Historique au 26 décembre 2026** (`721ac62`). Depuis la [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), le jeu ouvre l’accueil au démarrage et au retour d’une partie réseau. L’arène est en pause pendant l’accueil. Classes donne accès à l’arsenal, Paramètres regroupe les réglages, Profil et Statistiques affichent les données locales. Cet accueil a été testé sur un seul PC. La test.10 téléchargeable contient cet accueil.
+
+[Estuaire a été intégrée hors rotation #362](https://github.com/zouavi/FRAYSHIFT/pull/362). La victoire au Jeu d’armes, les arrivées en cours de partie, les coupures et les relances ont été testées en build Development sur un seul PC (suivi §§216, 251 et 252). Une build Shipping privée plus récente que la test.10 a été contrôlée : trois démarrages, persistance des langues, début de partie avec bots sur Dépôt et retour volontaire à l'accueil (suivi §260). Pas de fin de manche Shipping validée. Ces bilans ne valident ni un Windows propre ni le réseau entre deux PC. Le détail, exigence par exigence, est dans le [tableau de la version Windows 1.0](docs/WINDOWS_1_0_REQUIREMENTS.md).
 
 | Phase | Objectif | État |
 |---|---|---|
@@ -113,7 +121,8 @@ Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La bui
 | Obtenir de l'aide | [SUPPORT.md](SUPPORT.md) |
 | Les règles de conduite | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | L'avancement réellement testé et les blocages | [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md) |
-| Tester le réseau sur deux PC (procédure pas encore exécutée, en anglais) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
+| Reprendre le test réseau sur deux PC (LAN direct partiellement validé sur Arène/test.9, code privé et réseaux distincts à tester) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
+| Contrôles de livraison et critères de publication | [Checklist Windows](docs/PC_ACCEPTANCE_CHECKLIST.md) · [Prévol ZIP](docs/WINDOWS_ZIP_PREFLIGHT.md) |
 | La méthode de travail et les documents développeur | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | Les fonctionnalités approuvées et leurs critères | [spec/INDEX.md](spec/INDEX.md) |
 | L'état technique constaté dans Unreal | [UNREAL.md](UNREAL.md) |
