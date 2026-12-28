@@ -55,6 +55,12 @@ The following tracked files are **not expressly assigned** to either RIXE licenc
 
 Some configuration entries may be original RIXE changes, while others may originate from Unreal defaults, templates or third-party tooling. Do not infer ownership or apply PolyForm/CC BY-NC to these files by directory or repository location alone. Classify their origin and rights before declaring a licence; this is a scope gap, not a conclusion that no rights exist.
 
+### Windows candidate of 28 December 2026
+
+The additions to the project descriptor, ignore rules and configuration for Reflex, optional GPU plugins and FRAYSHIFT localization are project settings written for this integration. They contain no GPU SDK or plugin implementation. Existing files retain their separate scope above.
+
+The FRAYSHIFT catalogs in `Content/Localization/FRAYSHIFT` and the review files in `Localization/Draft` contain project UI text, translations and generated localization data. Source references in the PO files identify the originating code and assets. In particular, text from `/Game/Variant_Shooter/` (StateTree, IMC_Weapons and UI_Shooter), including its translations, remains under the Epic Example terms in section 4. The project licences do not extend to those entries. No engine font or translation tool is distributed in these directories.
+
 ## 4. Epic Games and Unreal Engine
 
 Official terms to check at the time of each release:

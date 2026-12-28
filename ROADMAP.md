@@ -29,6 +29,8 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 
 ## Current priority
 
+The 28 December Windows candidate adds the English default and persistent French and Simplified Chinese settings. Check the [localization plan](docs/LOCALIZATION_PLAN.md) and [phase evidence](SUIVI_PHASES_RIXE.md) before acceptance. Keep Estuaire out of rotation. The blocked initial spawn observed in the history test is tracked separately from #296.
+
 1. Close what needs the owner: the decisions and open pull requests listed in the [requirements table](docs/WINDOWS_1_0_REQUIREMENTS.md#7-what-stays-open), and a match played by hand in the private Shipping ZIP ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)).
 2. Investigate the intermittent early client exit if it comes back ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296); seen on Arena and Depot, already in test.8; SUIVI 165 and 169; not reproduced since). Preserve the logs for each run.
 3. Run [#250](https://github.com/zouavi/FRAYSHIFT/issues/250) on [two physical PCs](docs/TWO_PC_TEST.md), using separate networks for test B. Join by code, finish a match, restart, disconnect, reconnect and record the results in SUIVI. Keep the limitations of each hosting path visible.
