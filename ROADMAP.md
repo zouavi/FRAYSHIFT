@@ -1,5 +1,7 @@
 # FRAYSHIFT — development roadmap
 
+**Latest evidence, 28 December 2026:** [SUIVI §260](SUIVI_PHASES_RIXE.md#260-windows--intégration-github-et-stabilité-sur-un-pc-28-décembre-2026). Source integration is merged through #455; the private Development and Shipping evidence is from runtime-equivalent `8987d09`, not a fresh build of the merge. The initial packaged regression is 29/30 with the unstable Gun Game case successfully retested separately. The public release and formal phase status are unchanged.
+
 **Private integration review, 28 December 2026.** Candidate `335ba73` includes `d9d1692`, the map passes, radar optimization, optional GPU support and weapon inspection. See [section 258](SUIVI_PHASES_RIXE.md) for the one-PC results. Phases 0 and 1 retain owner acceptance. Phase 2 remains in progress, 3–7 await verification and 8–9 are deferred. The public release is unchanged.
 
 **Baseline before the private integration review, 26 December 2026 at `721ac62`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md). The state of each Windows 1.0 requirement is in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md).
