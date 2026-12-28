@@ -5,6 +5,8 @@
 #include "Engine/World.h"
 
 #include "Engine/Texture2D.h"
+#include "Components/Image.h"
+#include "Components/SizeBox.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/HorizontalBox.h"
@@ -167,43 +169,42 @@ namespace RixePresentation
 		Backing->SetVisibility(ESlateVisibility::HitTestInvisible);
 		Backing->SetContent(Grid);
 		Page->AddChildToVerticalBox(Backing)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
-		const TCHAR* Ids[] = { TEXT("AR"), TEXT("DMR"), TEXT("LMG"), TEXT("SMG"),
-			TEXT("Pistol"), TEXT("Revolver"), TEXT("Shotgun"), TEXT("Sniper") };
-		// The words of the choice buttons above the table.
-		const TCHAR* Names[] = { TEXT("Fusil d'assaut"), TEXT("Fusil tactique"), TEXT("Mitrailleuse"), TEXT("Mitraillette"),
-			TEXT("Pistolet"), TEXT("Revolver"), TEXT("Pompe"), TEXT("Précision") };
-		for (int Column=0; Column<4; ++Column)
+		const TCHAR* Ids[] = { TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"),
+			TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver") };
+		const TCHAR* Names[] = { TEXT("Fusil d'assaut"), TEXT("Mitraillette"), TEXT("Mitrailleuse"), TEXT("Fusil tactique"),
+			TEXT("Précision"), TEXT("Pompe"), TEXT("Pistolet"), TEXT("Revolver") };
+		for (int Index = 0; Index < UE_ARRAY_COUNT(Ids); ++Index)
 		{
-			auto* List = Tree.ConstructWidget<UVerticalBox>();
-			Grid->AddChildToHorizontalBox(List)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-			auto Line = [&](const FString& Value)
+			const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"),Ids[Index],Ids[Index]);
+			UClass* Type = LoadClass<UObject>(nullptr,*Path);
+			if (!Type) continue;
+			auto Read = [Type](const TCHAR* Key)
 			{
-				auto* Label = Tree.ConstructWidget<UTextBlock>();
-				Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 13));
-				Label->SetColorAndOpacity(FLinearColor(0.78f,0.88f,0.95f));
-				Label->SetText(FText::FromString(Value));
-				List->AddChildToVerticalBox(Label);
+				auto* Field = FindFProperty<FNumericProperty>(Type,Key);
+				if (!Field) return 0.;
+				const void* Data = Field->ContainerPtrToValuePtr<void>(Type->GetDefaultObject());
+				return Field->IsFloatingPoint() ? Field->GetFloatingPointPropertyValue(Data) : double(Field->GetSignedIntPropertyValue(Data));
 			};
-			for (int Index=Column*2; Index<Column*2+2; ++Index)
-			{
-				const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"),Ids[Index],Ids[Index]);
-				UClass* Type = LoadClass<UObject>(nullptr,*Path);
-				if (!Type) continue;
-				auto Read = [Type](const TCHAR* Key)
-				{
-					auto* Field = FindFProperty<FNumericProperty>(Type,Key);
-					if (!Field) return 0.;
-					const void* Data = Field->ContainerPtrToValuePtr<void>(Type->GetDefaultObject());
-					return Field->IsFloatingPoint() ? Field->GetFloatingPointPropertyValue(Data) : double(Field->GetSignedIntPropertyValue(Data));
-				};
-				const double Interval = Read(TEXT("Refire Rate"));
-				const double Damage = Read(TEXT("RixeDamage"));
-				const int Count = int(Read(TEXT("RixePellets")));
-				if (Interval <= 0 || Damage <= 0 || Count < 1) continue;
-				const FString Prefix = Count > 1 ? FString::Printf(TEXT("%d × "),Count) : FString();
-				Line(FString::Printf(TEXT("%s   %.0f/min   %s%.0f pts"),
-					Names[Index],60./Interval,*Prefix,Damage));
-			}
+			const double Interval = Read(TEXT("Refire Rate"));
+			const double Damage = Read(TEXT("RixeDamage"));
+			const int Count = int(Read(TEXT("RixePellets")));
+			if (Interval <= 0 || Damage <= 0 || Count < 1) continue;
+			const FString Prefix = Count > 1 ? FString::Printf(TEXT("%d × "),Count) : FString();
+			auto* Tile = Tree.ConstructWidget<UVerticalBox>();
+			Grid->AddChildToHorizontalBox(Tile)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			auto* Size = Tree.ConstructWidget<USizeBox>();
+			Size->SetWidthOverride(96);
+			Size->SetHeightOverride(40);
+			auto* Image = Tree.ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("Portrait%s"), Ids[Index]));
+			Size->SetContent(Image);
+			Tile->AddChildToVerticalBox(Size)->SetHorizontalAlignment(HAlign_Center);
+			auto* Label = Tree.ConstructWidget<UTextBlock>();
+			Label->SetJustification(ETextJustify::Center);
+			Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 11));
+			Label->SetColorAndOpacity(FLinearColor(.73f,.86f,.91f));
+			Label->SetText(FText::FromString(FString::Printf(TEXT("%s\n%.0f/min   %s%.0f pts"),
+				Names[Index],60./Interval,*Prefix,Damage)));
+			Tile->AddChildToVerticalBox(Label);
 		}
 	}
 

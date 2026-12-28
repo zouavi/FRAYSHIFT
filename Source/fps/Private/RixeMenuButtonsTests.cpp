@@ -276,10 +276,10 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	}
 	// Lock the displayed defaults to the live roster, including per-pellet damage.
 	const TArray<FString> Expected = {
-		TEXT("Fusil d'assaut   720/min   22 pts"), TEXT("Mitraillette   900/min   17 pts"),
-		TEXT("Fusil tactique   300/min   40 pts"), TEXT("Mitrailleuse   600/min   24 pts"),
-		TEXT("Pistolet   400/min   20 pts"), TEXT("Revolver   143/min   45 pts"),
-		TEXT("Pompe   71/min   9 × 13 pts"), TEXT("Précision   50/min   90 pts")
+		TEXT("Fusil d'assaut\n720/min   22 pts"), TEXT("Mitraillette\n900/min   17 pts"),
+		TEXT("Fusil tactique\n300/min   40 pts"), TEXT("Mitrailleuse\n600/min   24 pts"),
+		TEXT("Pistolet\n400/min   20 pts"), TEXT("Revolver\n143/min   45 pts"),
+		TEXT("Pompe\n71/min   9 × 13 pts"), TEXT("Précision\n50/min   90 pts")
 	};
 	int32 Profiles = 0, Tables = 0;
 	TSet<FString> Matched;
@@ -295,6 +295,34 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 		}
 	});
 	TestEqual(TEXT("rate and damage for every profile"), Matched.Num(), Expected.Num());
+	// Verify each portrait and its own displayed values against the Blueprint,
+	// independently of the baseline strings above (which cannot catch swapped tiles).
+	for (const TCHAR* Id : {TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"),
+		TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver")})
+	{
+		auto* Image = Menu->WidgetTree->FindWidget(*FString::Printf(TEXT("Portrait%s"), Id));
+		auto* Tile = Image && Image->GetParent() ? Image->GetParent()->GetParent() : nullptr;
+		auto* Caption = Tile ? Cast<UTextBlock>(Tile->GetChildAt(1)) : nullptr;
+		const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"), Id, Id);
+		auto* Type = LoadClass<AActor>(nullptr, *Path);
+		if (!TestNotNull(TEXT("profile caption"), Caption) || !TestNotNull(TEXT("gameplay class"), Type)) return false;
+		auto Number = [Type](FName Name)
+		{
+			auto* Field = FindFProperty<FNumericProperty>(Type, Name);
+			if (!Field) return 0.;
+			FString Value;
+			Field->ExportText_InContainer(0, Value, Type->GetDefaultObject(), nullptr, nullptr, PPF_None);
+			return FCString::Atod(*Value);
+		};
+		const int32 Pellets = FMath::RoundToInt(Number(TEXT("RixePellets")));
+		const FString Prefix = Pellets > 1 ? FString::Printf(TEXT("%d × "), Pellets) : FString();
+		const double Interval = Number(TEXT("Refire Rate"));
+		if (!TestTrue(TEXT("positive refire interval"), Interval > 0)) return false;
+		const FString Values = FString::Printf(TEXT("\n%d/min   %s%d pts"),
+			FMath::RoundToInt(60. / Interval), *Prefix, FMath::RoundToInt(Number(TEXT("RixeDamage"))));
+		TestTrue(FString::Printf(TEXT("%s portrait matches rate and per-projectile damage"), Id),
+			Caption->GetText().ToString().EndsWith(Values));
+	}
 	TestEqual(TEXT("one comparison after reopening"), Tables, 1);
 	TestEqual(TEXT("eight valid gameplay profiles"), Profiles, 8);
 	const UTextBlock* Title = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("Title")));

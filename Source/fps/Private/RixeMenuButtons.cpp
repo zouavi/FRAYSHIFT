@@ -23,6 +23,9 @@
 #include "Components/WidgetSwitcher.h"
 #include "Components/NativeWidgetHost.h"
 #include "Components/ScaleBox.h"
+#include "Components/Image.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
 #include "RixeInspection.h"
 #include "RixeCareerStats.h"
 #include "RixePadMenu.h"
@@ -527,7 +530,7 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			Place->SetPadding(FMargin(0.f, 6.f));
 		}
 	}
-	// Keep the Blueprint’s row references and keep the heading on its own line.
+	// Keep the Blueprint choice objects and their original selection callbacks.
 	auto* Arsenal = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageArsenal")));
 	auto* Head = Cast<UTextBlock>(Tree.FindWidget(TEXT("TxtArsenal")));
 	if (auto* Attachments = Cast<UTextBlock>(Tree.FindWidget(TEXT("LblAtt"))))
@@ -556,39 +559,84 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			if (Group == 1) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextCompact);
 			if (Group == 2) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextSidearm);
 		}
+		Head->SetVisibility(ESlateVisibility::Collapsed);
 		auto* Split = Tree.ConstructWidget<UHorizontalBox>();
-		auto* Choices = Tree.ConstructWidget<UVerticalBox>();
-		auto* Fit = Tree.ConstructWidget<UScaleBox>();
-		Fit->SetStretch(EStretch::ScaleToFit);
-		Fit->SetStretchDirection(EStretchDirection::DownOnly);
-		Fit->AddChild(Choices);
-		auto* Left = Split->AddChildToHorizontalBox(Fit);
-		Left->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		Left->SetPadding(FMargin(14,0,24,0));
+		Arsenal->AddChildToVerticalBox(Split)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		auto Column = [&](float Weight)
+		{
+			auto* Frame = Tree.ConstructWidget<UBorder>();
+			Frame->SetBrush(FSlateRoundedBoxBrush(RixePresentation::Ink, 2.f, RixePresentation::Edge, 1.f));
+			Frame->SetPadding(FMargin(9,6));
+			auto* Fit = Tree.ConstructWidget<UScaleBox>();
+			Fit->SetStretch(EStretch::ScaleToFit);
+			Fit->SetStretchDirection(EStretchDirection::DownOnly);
+			Frame->SetContent(Fit);
+			auto* List = Tree.ConstructWidget<UVerticalBox>();
+			Fit->AddChild(List);
+			FSlateChildSize Size(ESlateSizeRule::Fill);
+			Size.Value = Weight;
+			Split->AddChildToHorizontalBox(Frame)->SetSize(Size);
+			return List;
+		};
+		auto* Types = Column(.18f);
+		auto* Center = Tree.ConstructWidget<UVerticalBox>();
+		FSlateChildSize Size(ESlateSizeRule::Fill);
+		Size.Value = .58f;
+		auto* Middle = Split->AddChildToHorizontalBox(Center);
+		Middle->SetSize(Size);
+		Middle->SetPadding(FMargin(7,0));
+		auto* Specs = Column(.24f);
 		auto* Host = Tree.ConstructWidget<UNativeWidgetHost>(UNativeWidgetHost::StaticClass(), TEXT("WeaponInspection"));
 		TSharedRef<SRixeInspection> Panel = SNew(SRixeInspection);
-		Panel->OnGallery = [WeakFit = TWeakObjectPtr<UScaleBox>(Fit)](bool bExpanded)
-		{
-			if (WeakFit.IsValid()) WeakFit->SetVisibility(bExpanded ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-		};
 		Inspection = Panel;
 		Host->SetContent(Panel);
-		auto* Right = Split->AddChildToHorizontalBox(Host);
-		FSlateChildSize Fraction(ESlateSizeRule::Fill);
-		Fraction.Value = .69f;
-		Right->SetSize(Fraction);
-		Arsenal->AddChildToVerticalBox(Split)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-
-		Choices->AddChildToVerticalBox(Bar)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
-		for (const auto& ArsenalRow : Rows)
+		Center->AddChildToVerticalBox(Host)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		auto* Finish = Tree.ConstructWidget<UScaleBox>();
+		Finish->SetStretch(EStretch::ScaleToFit);
+		Finish->SetStretchDirection(EStretchDirection::DownOnly);
+		Center->AddChildToVerticalBox(Finish)->SetPadding(FMargin(0,5));
+		Panel->OnGallery = [Left = TWeakObjectPtr<UWidget>(Types->GetParent()->GetParent()),
+			Right = TWeakObjectPtr<UWidget>(Specs->GetParent()->GetParent()), Skins = TWeakObjectPtr<UWidget>(Finish), MenuTree = TWeakObjectPtr<UWidgetTree>(&Tree)](bool bExpanded)
 		{
-			RixeMenuButtons::Append(Choices, ArsenalRow.Key, ArsenalRow.Value);
-			// Rows closer together: the model row and the weapon table must fit above the buttons at the bottom.
-			auto* Place = CastChecked<UVerticalBoxSlot>(ArsenalRow.Key->Slot);
-			FMargin Space = Place->GetPadding();
-			Space.Top *= 0.5f;
-			Space.Bottom *= 0.5f;
-			Place->SetPadding(Space);
+			if (MenuTree.IsValid())
+				if (auto* Strip = MenuTree->FindWidget(TEXT("BaseComparison")))
+					Strip->SetVisibility(bExpanded ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+			for (auto Side : {Left, Right, Skins})
+				if (Side.IsValid()) Side->SetVisibility(bExpanded ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+		};
+		auto* Header = Tree.ConstructWidget<UTextBlock>();
+		Header->SetText(LOCTEXT("WeaponCharacteristics", "CARACTÉRISTIQUES"));
+		Header->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 15));
+		Header->SetColorAndOpacity(RixePresentation::Signal);
+		Specs->AddChildToVerticalBox(Header)->SetPadding(FMargin(0,5));
+		auto* Data = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("WeaponData"));
+		Data->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 15));
+		Specs->AddChildToVerticalBox(Data)->SetPadding(FMargin(0,4,0,10));
+		for (const auto& Entry : Rows)
+		{
+			auto* Item = Entry.Key;
+			const FName Id = Item->GetFName();
+			if (Id == TEXT("RowSkin")) Finish->AddChild(Item);
+			else if (Id == TEXT("RowPrim") || Id == TEXT("RowSec") || Id == TEXT("RowAtt"))
+			{
+				auto* List = Id == TEXT("RowAtt") ? Specs : Types;
+				List->AddChildToVerticalBox(Item);
+				auto* Stack = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("Stack%s"), *Item->GetName()));
+				List->AddChildToVerticalBox(Stack);
+			}
+			else if (Id == TEXT("LblPrim") || Id == TEXT("LblSec") || Id == TEXT("LblAtt"))
+				(Id == TEXT("LblAtt") ? Specs : Types)->AddChildToVerticalBox(Item)->SetPadding(FMargin(0,4));
+			else
+			{
+				Arsenal->AddChildToVerticalBox(Item);
+				Item->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}
+		while (Bar->GetChildrenCount())
+		{
+			auto* Pick = Bar->GetChildAt(0);
+			Bar->RemoveChildAt(0);
+			Types->AddChildToVerticalBox(Pick)->SetPadding(FMargin(0,2));
 		}
 		RefreshModels();
 	}
@@ -1150,10 +1198,36 @@ void URixeMenuButtonsSubsystem::UpdateInspection()
 	if (!Panel) return;
 	auto* Menu = LobbyMenu.Get();
 	auto* Pages = IsMenuVisible() ? Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages"))) : nullptr;
-	if (!Pages || Pages->GetActiveWidget() != Menu->WidgetTree->FindWidget(TEXT("PageArsenal")))
+	const bool bArsenal = Pages && Pages->GetActiveWidget() == Menu->WidgetTree->FindWidget(TEXT("PageArsenal"));
+	if (Menu && Menu->WidgetTree)
+	{
+		if (auto* Card = Menu->WidgetTree->FindWidget(TEXT("Card")))
+		{
+			const FVector2D Scale = bArsenal ? FVector2D(1.23,1.23) : FVector2D::UnitVector;
+			if (!FVector2D(Card->GetRenderTransform().Scale).Equals(Scale, .0001)) Card->SetRenderScale(Scale);
+		}
+	}
+	if (!bArsenal)
 	{
 		Panel->Close();
 		return;
+	}
+
+	// PopulateArsenal can rebuild the rows. Move the actual choice widgets, keeping
+	// their Blueprint callbacks, selected colours, enabled states and focus targets.
+	for (const TCHAR* Name : {TEXT("RowPrim"), TEXT("RowSec"), TEXT("RowAtt")})
+	{
+		auto* Source = Cast<UHorizontalBox>(Menu->WidgetTree->FindWidget(Name));
+		if (!Source || !Source->GetChildrenCount()) continue;
+		auto* Stack = Cast<UVerticalBox>(Menu->WidgetTree->FindWidget(*FString::Printf(TEXT("Stack%s"), Name)));
+		if (!Stack) continue;
+		Stack->ClearChildren();
+		while (Source->GetChildrenCount())
+		{
+			auto* Pick = Source->GetChildAt(0);
+			Source->RemoveChildAt(0);
+			Stack->AddChildToVerticalBox(Pick)->SetPadding(FMargin(0,1));
+		}
 	}
 
 	// Read the same Blueprint choice that drives the stats and skin rows.
@@ -1187,7 +1261,23 @@ void URixeMenuButtonsSubsystem::UpdateInspection()
 		Choice.Model = Chosen[Group];
 		Choice.Alignment = SeriesModelLooks[Group][Selection[Group]].Align;
 	}
-	Panel->Update(Choice, !IsHomePage() && !Menu->GetWorld()->GetGameState<ARixeLobbyState>());
+	if (const auto* Options = Game->GetSubsystem<URixeGraphicsSubsystem>())
+		Panel->bReduceMotion = Options->IsMotionReduced();
+	if (!Panel->Update(Choice, !IsHomePage() && !Menu->GetWorld()->GetGameState<ARixeLobbyState>())) return;
+	if (auto* Data = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("WeaponData"))))
+		Data->SetText(FText::FromString(Choice.Describe()));
+	// Lazy load only on the arsenal page. The strip shows unmodified profiles.
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Ids); ++i)
+	{
+		auto* Image = Cast<UImage>(Menu->WidgetTree->FindWidget(*FString::Printf(TEXT("Portrait%s"), Ids[i])));
+		if (!Image) continue;
+		if (!Image->GetBrush().GetResourceObject())
+		{
+			const FString Path = FPaths::ProjectContentDir() / TEXT("Slate/Arsenal") / (FString(Ids[i]) + TEXT(".png"));
+			Image->SetBrushFromTexture(FImageUtils::ImportFileAsTexture2D(Path));
+		}
+		Image->SetColorAndOpacity(i == Index ? RixePresentation::Signal : FLinearColor(.57f,.68f,.78f));
+	}
 }
 
 void URixeMenuButtonsSubsystem::NextRifle() { CycleModel(0); }

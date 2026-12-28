@@ -4,6 +4,121 @@
   "generated_from_commit": "602259c89b8e846a689071608b50ada5458ac05d",
   "inventory_verified_against_commit": "5ee68118187b8684e2f7f545b0b51792ca14d1e7",
   "asset_count": 650,
+  "arsenal_portraits": {
+    "license": "CC_BY_NC_4_0",
+    "credit": "FRAYSHIFT by zouavi",
+    "source_evidence": "Studio views captured in UE 5.8.4 on 2026-12-28 from the listed original meshes, their default sights and original weapon finishes at 0e01eee. No reference artwork, external models or third-party textures embedded. Same noncommercial terms as the source artwork. No commercial clearance granted.",
+    "files": [
+      {
+        "path": "Content/Slate/Arsenal/AR.png",
+        "bytes": 388986,
+        "sha256": "34d0749e306021149a185dfd0b434e4ca8237c8af8d6a050c19549488c78463a",
+        "mesh": "Content/Rixe/Weapons/Meshes/SM_Wpn_AR.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/DMR.png",
+        "bytes": 392653,
+        "sha256": "75a0071cac7e47127771bc760e411d317a8511d978a542c7e35eca04fb49338f",
+        "mesh": "Content/Rixe/Weapons/Meshes/SM_Wpn_DMR.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/LMG.png",
+        "bytes": 398803,
+        "sha256": "482a84692e1a174facddd5d09a56c94c795f077d01e7e88df823ce04c1e056fc",
+        "mesh": "Content/Rixe/Weapons/Meshes/SM_Wpn_LMG.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/Pistol.png",
+        "bytes": 364619,
+        "sha256": "8004b0a72193115d6cbfcbb260d39eaabd0132c8c6f118fec026f5e9f17f3f45",
+        "mesh": "Content/Rixe/Weapons/Meshes/SM_Wpn_Pistol.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/Revolver.png",
+        "bytes": 370793,
+        "sha256": "cca8a26483b7bcf29b54d5c79815e431eecdf7b48bed3d8851c7a45268a38a03",
+        "mesh": "Content/Rixe/Weapons/Meshes/SM_Wpn_Revolver.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/Shotgun.png",
+        "bytes": 368328,
+        "sha256": "f89be681ba5b86938d1010c6f9469177e0c39800dc091066689f7a36d8c592b3",
+        "mesh": "Content/Rixe/Weapons/Meshes/SM_Wpn_Shotgun.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_BASTION.png",
+        "bytes": 354651,
+        "sha256": "4458094ee59480364f006c58adceb740f64c5c10f6bc9e9c836121daa1d14bb5",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_BASTION.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_CARREAU.png",
+        "bytes": 373718,
+        "sha256": "054a6d225c0b6e156167ccb5d64eee5bf385b89c7101b6221eeba34bab42e955",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_CARREAU.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_DUET.png",
+        "bytes": 382898,
+        "sha256": "1ed6bfae4464ffbdcbc678626632b1613ea1214e222e258c1f06bc0e7f2c33d0",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_DUET.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_FLAMBERGE.png",
+        "bytes": 391277,
+        "sha256": "daedeae1e81a5bbe5aef9e44862f75f2ed954d3dcbc9144a5b1f89f7988424c4",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_FLAMBERGE.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_KESTREL.png",
+        "bytes": 375792,
+        "sha256": "97c30fd8c611f78c97c6c1437cd45bf160a0a4de3d0c71f8cf0284eae9c2d161",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_KESTREL.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_KORA.png",
+        "bytes": 340916,
+        "sha256": "4860369df49459e1a6e4ab23b01ec0f8e8fe8435b4e691799b909fa69c5cf4d3",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_KORA.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_MOUCHE.png",
+        "bytes": 333858,
+        "sha256": "0de759edb152134e18399ca3356facbdf956d1d7ad812b7445829e763e64bf18",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_MOUCHE.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_ORMEAU.png",
+        "bytes": 376164,
+        "sha256": "3112a70624edc78c8fc8ea53f3d40dcd23a132ec049bbe8910e0c799e6fc1309",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_ORMEAU.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_VAPEUR.png",
+        "bytes": 366874,
+        "sha256": "f184cf8a6e195d97dd8cbb79c6dec422bdc5135d11ec220a2e3b0c42a99c8dc6",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_VAPEUR.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SM_Wpn_VEX3.png",
+        "bytes": 349797,
+        "sha256": "41e618d78432d865ff40972d7cbe8ae85b92dfdcbe6e4ebca0aa704eb6d8fbec",
+        "mesh": "Content/Rixe/Weapons/Meshes/Series1/SM_Wpn_VEX3.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/SMG.png",
+        "bytes": 378479,
+        "sha256": "4e1564a66dfcdb0f73ee63086a2d47fefd9bc18b5a7e126408fd0682079425e0",
+        "mesh": "Content/Rixe/Weapons/Meshes/SM_Wpn_SMG.uasset"
+      },
+      {
+        "path": "Content/Slate/Arsenal/Sniper.png",
+        "bytes": 384707,
+        "sha256": "afe77fb5e01f3a6456ae4551454cff13b16a059d16171b87065fb6dcb3c77714",
+        "mesh": "Content/Rixe/Weapons/Meshes/SM_Wpn_Sniper.uasset"
+      }
+    ]
+  },
   "policy": "Inventory and file-level classification only. Each current entry records source evidence, rights holder, licence and a redistribution category. The 471 EPIC_EULA_TERMS_ONLY entries remain governed by Epic's applicable terms; the 179 RIXE_LICENCE entries are limited to the individually classified RIXE originals (31 PolyForm Noncommercial software assets and 148 CC BY-NC artwork/map assets). This manifest is not legal advice or blanket release clearance. Review the applicable terms, third-party notices and packaged-build requirements before each release; audit every new or changed asset before redistribution.",
   "assets": [
     {

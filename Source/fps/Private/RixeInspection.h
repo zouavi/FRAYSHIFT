@@ -11,6 +11,7 @@ struct FRixeInspectionChoice
 	int32 Bits = 0;
 	UStaticMesh* Model = nullptr;
 	FVector Alignment = FVector::ZeroVector;
+	FString Describe() const;
 	bool operator==(const FRixeInspectionChoice&) const = default;
 };
 
@@ -20,8 +21,9 @@ public:
 	SLATE_BEGIN_ARGS(SRixeInspection) {}
 	SLATE_END_ARGS()
 	TFunction<void(bool)> OnGallery;
+	bool bReduceMotion = false;
 	void Construct(const FArguments&);
-	void Update(const FRixeInspectionChoice& Choice, bool bInMatch);
+	bool Update(const FRixeInspectionChoice& Choice, bool bInMatch);
 	void Close();
 	virtual void Tick(const FGeometry&, double, float Delta) override;
 	virtual bool SupportsKeyboardFocus() const override { return true; }
@@ -43,6 +45,7 @@ private:
 	TSharedPtr<struct FRixeStudio> Studio;
 	bool bMatch = true;
 	bool bOpen = false;
+	bool bExpanded = false;
 	bool bDirty = false;
 	float Spin = 0, Tilt = 0, Zoom = 1, Motion = 0, MagazineMotion = 0;
 	int32 Compare = INDEX_NONE;

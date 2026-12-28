@@ -1,10 +1,14 @@
 #include "RixeInspection.h"
 #include "RixePresentation.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "PreviewScene.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
@@ -13,6 +17,73 @@
 #include "Widgets/Text/STextBlock.h"
 
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+namespace
+{
+	// Project the loadout onto class defaults without spawning gameplay actors in a
+	// menu. RIXE.Menu.ArsenalValues checks this against RixeSetupVisual itself.
+	struct FArsenalValues
+	{
+		int32 Magazine;
+		double Reload, Range, Spread, Recoil, Ads, Damage, Interval, Mobility, Head;
+		int32 Pellets;
+		bool bAutomatic;
+
+		static double Read(UObject* Object, FName Key)
+		{
+			const auto* Field = FindFProperty<FNumericProperty>(Object->GetClass(), Key);
+			if (!Field) return 0.;
+			const void* Data = Field->ContainerPtrToValuePtr<void>(Object);
+			return Field->IsFloatingPoint() ? Field->GetFloatingPointPropertyValue(Data) : double(Field->GetSignedIntPropertyValue(Data));
+		}
+
+		FArsenalValues(UClass* Type, int32 Choice)
+		{
+			auto* Base = Type->GetDefaultObject();
+			const int32 Bits = Choice & int32(Read(Base, TEXT("RixeAllowedAttach")));
+			Magazine = FMath::RoundToInt(Read(Base, TEXT("RixeBaseMag")) * (Bits & 64 ? 1.5 : 1.));
+			Reload = Read(Base, TEXT("RixeBaseReload")) * (Bits & 64 ? 1.15 : 1.);
+			Range = Read(Base, TEXT("RixeBaseRange")) * (Bits & 8 ? 1.15 : 1.);
+			Spread = Read(Base, TEXT("RixeBaseSpread")) * (Bits & 16 ? .9 : Bits & 32 ? .7 : 1.);
+			Recoil = Read(Base, TEXT("RixeBaseRecoil")) * (Bits & 4 ? .75 : 1.) * (Bits & 16 ? .85 : 1.);
+			Ads = Bits & 2 ? .55 : Read(Base, TEXT("RixeBaseAdsFov")) * (Bits & 1 ? .95 : 1.);
+			Damage = Read(Base, TEXT("RixeDamage"));
+			Head = Damage * Read(Base, TEXT("RixeHeadMul"));
+			Pellets = int32(Read(Base, TEXT("RixePellets")));
+			Interval = Read(Base, TEXT("Refire Rate"));
+			Mobility = Read(Base, TEXT("RixeMoveMul"));
+			auto* Auto = FindFProperty<FBoolProperty>(Type, TEXT("Full Auto"));
+			bAutomatic = Auto && Auto->GetPropertyValue_InContainer(Base);
+		}
+
+		FString Describe() const
+		{
+			if (Interval <= 0 || Magazine <= 0 || Pellets <= 0) return TEXT("Données indisponibles");
+			const FString Hit = Pellets > 1 ? FString::Printf(TEXT("%d × %.0f"), Pellets, Damage)
+				: FString::Printf(TEXT("%.0f   /   tête %.0f"), Damage, Head);
+			auto Decimal = [](double Value)
+			{
+				FString Number = FString::Printf(TEXT("%.5f"), Value);
+				while (Number.RemoveFromEnd(TEXT("0"))) {}
+				Number.RemoveFromEnd(TEXT("."));
+				return Number.Replace(TEXT("."), TEXT(","));
+			};
+			return FString::Printf(TEXT("Dégâts    %s\nCadence    %.0f coups/min\n%s    ·    %d coups\nRechargement    %s s\nPortée    %s m\nMobilité    %.0f %%\nDispersion    %s°\nRecul    %s    ·    FOV ×%s"),
+				*Hit, 60. / Interval, bAutomatic ? TEXT("Auto") : TEXT("Semi-auto"), Magazine,
+				*Decimal(Reload), *Decimal(Range / 100.), Mobility * 100., *Decimal(Spread),
+				*Decimal(FMath::Abs(Recoil)), *Decimal(Ads));
+		}
+	};
+}
+
+FString FRixeInspectionChoice::Describe() const
+{
+	const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"), *Weapon, *Weapon);
+	auto* Type = LoadClass<AActor>(nullptr, *Path);
+	return Type ? FArsenalValues(Type, Bits).Describe() : FString(TEXT("Données indisponibles"));
+}
+
+
 // A separate, unplayed world. No player, level geometry or gameplay actors enter the capture.
 struct FRixeStudio
 {
@@ -24,6 +95,21 @@ struct FRixeStudio
 	TArray<UStaticMeshComponent*> Parts;
 	TArray<FVector> Offsets;
 	FBox Bounds{ForceInit};
+	int32 SettlingFrames = 0;
+
+	void Submitted(bool bComplete)
+	{
+		SettlingFrames = bComplete ? FMath::Max(0, SettlingFrames - 1) : 3;
+	}
+
+	bool Ready()
+	{
+		// In a preview world there is no gameplay tick to publish deferred changes.
+		Scene.GetWorld()->SendAllEndOfFrameUpdates();
+		for (auto* Part : Parts)
+			if (!Part->GetSceneProxy()) return false;
+		return true;
+	}
 
 	FRixeStudio()
 	{
@@ -36,9 +122,10 @@ struct FRixeStudio
 			Source->SetCastShadows(false);
 			Scene.AddComponent(Source, FTransform(Angle));
 		};
-		Light({-38, 15, 0}, 6.f, {1.f, .94f, .85f});
-		Light({-24, 155, 0}, 8.f, {.58f, .83f, 1.f});
-		Light({48, -30, 0}, 3.f, {.65f, .8f, 1.f});
+		Light({-38, 15, 0}, 3.2f, {1.f, .89f, .74f});
+		Light({-24, 155, 0}, 14.f, {.38f, .82f, 1.f});
+		Light({48, -30, 0}, 1.15f, {.42f, .68f, 1.f});
+		Light({-74, 82, 0}, 4.f, {.8f, .94f, 1.f});
 		Camera = NewObject<USceneCaptureComponent2D>();
 		Camera->bCaptureEveryFrame = false;
 		Camera->bCaptureOnMovement = false;
@@ -53,9 +140,9 @@ struct FRixeStudio
 		Post.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
 		Post.AutoExposureApplyPhysicalCameraExposure = false;
 		Post.bOverride_AutoExposureBias = true;
-		Post.AutoExposureBias = -1.65f;
+		Post.AutoExposureBias = -3.75f;
 		Post.bOverride_ColorOffset = true;
-		Post.ColorOffset = FVector4(.004f, .008f, .014f, 0.f);
+		Post.ColorOffset = FVector4(.003f, .005f, .007f, 0.f);
 		Post.bOverride_BloomIntensity = true;
 		Post.BloomIntensity = .10f;
 		Scene.AddComponent(Camera, FTransform::Identity);
@@ -74,9 +161,54 @@ struct FRixeStudio
 		Offsets.Add(Offset);
 		Bounds += Mesh->GetBoundingBox().ShiftBy(Offset);
 	}
+	// Raised graphic inlays for the studio only. Local coordinates of the
+	// flat side panels in the eight original meshes (Tools/rixe_base_weapons.py).
+	void AddInsignia(const FString& Weapon)
+	{
+		static const TMap<FString, FVector> Panels = {
+			{TEXT("AR"), {-2.05, 12, 6.4}}, {TEXT("SMG"), {-2.2, 12, 6.2}},
+			{TEXT("LMG"), {-2.9, 12, 5.2}}, {TEXT("DMR"), {-2.3, 10.5, 6.1}},
+			{TEXT("Sniper"), {-2.3, 9.3, 5.7}}, {TEXT("Shotgun"), {-2.5, 5, 7.7}},
+			{TEXT("Pistol"), {-1.5, 9, 9.25}}, {TEXT("Revolver"), {-1.1, 13.5, 9.25}}
+		};
+		const FVector* Center = Panels.Find(Weapon);
+		auto* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!Center || !Cube || !Body[0]) return;
+		auto* Enamel = UMaterialInstanceDynamic::Create(Body[0].Get(), Scene.GetWorld());
+		Enamel->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(.006f,.012f,.02f));
+		Enamel->SetScalarParameterValue(TEXT("Wear"), 0.f);
+		Enamel->SetScalarParameterValue(TEXT("Roughness"), .28f);
+		auto* Cyan = UMaterialInstanceDynamic::Create(Body[0].Get(), Scene.GetWorld());
+		Cyan->SetVectorParameterValue(TEXT("Emissive"), RixePresentation::Signal);
+		Cyan->SetScalarParameterValue(TEXT("EmissiveStrength"), 4.f);
+		const double Unit = Weapon == TEXT("Pistol") || Weapon == TEXT("Revolver") ? .5 : 1.;
+		auto Stroke = [&](double Y, double Z, double Width, double Height, double Angle, bool bLit)
+		{
+			auto* Part = NewObject<UStaticMeshComponent>();
+			Part->SetMobility(EComponentMobility::Movable);
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->SetCanEverAffectNavigation(false);
+			Part->SetStaticMesh(Cube);
+			Part->SetMaterial(0, bLit ? Cyan : Enamel);
+			const FTransform Local(FRotator(0,0,Angle), *Center + Unit * FVector(bLit ? -.11 : -.025, Y, Z),
+				Unit * FVector(bLit ? .04 : .12, Width, Height) / 100.);
+			Scene.AddComponent(Part, Local);
+			Graphics.Emplace(Part, Local);
+		};
+		Stroke(0,0,5.1,1.9,0,false);
+		Stroke(-1.72,0,.32,1.48,-30,true);
+		Stroke(-.98,.52,1.28,.25,0,true);
+		Stroke(-1.04,-.04,.84,.21,0,true);
+		Stroke(1.03,-.52,2.4,.15,0,true);
+	}
+	TArray<TPair<UStaticMeshComponent*, FTransform>> Graphics;
+
+
 	bool Assemble(const FRixeInspectionChoice& Choice)
 	{
 		for (auto* Part : Parts) Scene.RemoveComponent(Part);
+		for (auto& Mark : Graphics) Scene.RemoveComponent(Mark.Key);
+		Graphics.Reset();
 		Parts.Reset();
 		Offsets.Reset();
 		Bounds = FBox(ForceInit);
@@ -103,14 +235,39 @@ struct FRixeStudio
 		{
 			if (!(Bits & (1 << i))) continue;
 			auto* Mount = FindFProperty<FStructProperty>(Class, Mounts[i/2]);
-			if (Mount && Mount->Struct == TBaseStructure<FVector>::Get())
-				Add(Cast<UStaticMesh>(AssetAt(Defaults, TEXT("RixeAttachMeshes"), i)), *Mount->ContainerPtrToValuePtr<FVector>(Defaults));
+			if (!Mount || Mount->Struct != TBaseStructure<FVector>::Get()) continue;
+			FVector Anchor = *Mount->ContainerPtrToValuePtr<FVector>(Defaults);
+			if (Choice.Model)
+			{
+				const FName Sockets[] = { TEXT("Sight"), TEXT("Muzzle"), TEXT("Under") };
+				if (i < 6)
+				{
+					if (const auto* Socket = Base->FindSocket(Sockets[i/2]))
+						Anchor = Choice.Alignment + Socket->RelativeLocation;
+					else if (Base->GetFName() == TEXT("SM_Wpn_MOUCHE") && i >= 4)
+						Anchor = Choice.Alignment + FVector(0, 12, 3);
+				}
+				else
+				{
+					// Series 1 has no magazine socket. Use its own floorplate center
+					// (Tools/rixe_blender_weapons.py) instead of the standard mesh.
+					static const TMap<FName,FVector> Plates = {
+						{TEXT("SM_Wpn_DUET"), {0,14.8,-16.9}}, {TEXT("SM_Wpn_KESTREL"), {0,13.7,-16.8}},
+						{TEXT("SM_Wpn_ORMEAU"), {0,13,-16.5}}, {TEXT("SM_Wpn_CARREAU"), {0,12,-15.4}},
+						{TEXT("SM_Wpn_FLAMBERGE"), {0,19,-15.9}}, {TEXT("SM_Wpn_MOUCHE"), {0,-1.9,-20.2}},
+						{TEXT("SM_Wpn_VAPEUR"), {0,11.4,-14.9}}
+					};
+					if (const auto* Plate = Plates.Find(Base->GetFName())) Anchor = Choice.Alignment + *Plate;
+				}
+			}
+			Add(Cast<UStaticMesh>(AssetAt(Defaults, TEXT("RixeAttachMeshes"), i)), Anchor);
 		}
 		for (int32 i = 0; i < 7; ++i)
 		{
 			Body[i].Reset(Cast<UMaterialInterface>(AssetAt(Defaults, TEXT("RixeSkinBody"), i)));
 			Accent[i].Reset(Cast<UMaterialInterface>(AssetAt(Defaults, TEXT("RixeSkinAccent"), i)));
 		}
+		if (!Choice.Model) AddInsignia(Choice.Weapon);
 		return true;
 	}
 
@@ -131,7 +288,7 @@ struct FRixeStudio
 			Targets[Index].Reset(NewObject<UTextureRenderTarget2D>());
 			auto* Texture = Targets[Index].Get();
 			Texture->ClearColor = FLinearColor::Black;
-			Texture->InitCustomFormat(960, 400, PF_B8G8R8A8, false);
+			Texture->InitCustomFormat(1440, 600, PF_B8G8R8A8, false);
 			Texture->UpdateResourceImmediate(true);
 			Images[Index].SetResourceObject(Texture);
 			Images[Index].ImageSize = FVector2D(960,400);
@@ -146,10 +303,14 @@ struct FRixeStudio
 			if (Part->GetMaterialIndex(TEXT("AccentMat")) != INDEX_NONE && Accent[Finish])
 				Part->SetMaterialByName(TEXT("AccentMat"), Accent[Finish].Get());
 		}
+		const FTransform Orbit(Pose, Pose.RotateVector(-Bounds.GetCenter()));
+		for (auto& Mark : Graphics) Mark.Key->SetWorldTransform(Mark.Value * Orbit);
 		Camera->TextureTarget = Targets[Index].Get();
-		const double Radius = Bounds.GetExtent().Size();
+		// Fit short, tall sidearms as well as long profiles in the 12:5 frame.
+		const FVector Extent = Bounds.GetExtent();
+		const double Radius = FMath::Max(Extent.Size(), 2.45 * (Extent.Z + .18 * Extent.X));
 		Camera->SetWorldLocation(FVector(-4.5 * Radius, 0, 0));
-		Camera->FOVAngle = FMath::RadiansToDegrees(2.f * FMath::Atan(.267f / Scale));
+		Camera->FOVAngle = FMath::RadiansToDegrees(2.f * FMath::Atan(.244f / Scale));
 		Camera->CaptureScene();
 	}
 };
@@ -157,49 +318,31 @@ struct FRixeStudio
 
 namespace
 {
-	// A menu glyph, independent of the model, materials and render target.
-	class SRixeWeaponCard : public SLeafWidget
+	// Static studio portraits staged as Slate resources. A match card owns only
+	// the selected portrait. No preview world or scene capture is needed.
+	class SRixeWeaponCard : public SCompoundWidget
 	{
 	public:
 		SLATE_BEGIN_ARGS(SRixeWeaponCard) {}
 			SLATE_ARGUMENT(FString, Weapon)
 		SLATE_END_ARGS()
-		void Construct(const FArguments& Args) { Id = Args._Weapon; }
-		virtual FVector2D ComputeDesiredSize(float) const override { return {360, 140}; }
-		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& Out,
-			int32 Layer, const FWidgetStyle&, bool) const override
+		void Construct(const FArguments& Args)
 		{
-			const bool bShort = Id == TEXT("Pistol") || Id == TEXT("Revolver");
-			const bool bLong = Id == TEXT("Sniper") || Id == TEXT("DMR");
-			const bool bCompact = Id == TEXT("SMG");
-			const float Length = bShort ? (Id == TEXT("Pistol") ? 136 : 174) : bLong ? 332 : bCompact ? 234 : 298;
-			const float Start = (360 - Length) / 2;
-			const float Body = Start + (bShort ? 0 : bCompact ? 49 : 76);
-			const FLinearColor Steel(.43f,.62f,.72f);
-			auto Stroke = [&](float X, float Y, float U, float V, float Width, FLinearColor Color)
+			const FString Path = FPaths::ProjectContentDir() / TEXT("Slate/Arsenal") / (Args._Weapon + TEXT(".png"));
+			Texture.Reset(FImageUtils::ImportFileAsTexture2D(Path));
+			if (!Texture)
 			{
-				FSlateDrawElement::MakeLines(Out, ++Layer, G.ToPaintGeometry(), TArray<FVector2f>{{X,Y},{U,V}}, ESlateDrawEffect::None, Color, true, Width);
-			};
-			if (!bShort)
-			{
-				Stroke(Start,62,Body,55,18,Steel);
-				Stroke(Start,52,Start,84,8,Steel);
+				ChildSlot[SNew(STextBlock).Text(NSLOCTEXT("Rixe", "MissingPortrait", "Miniature indisponible"))];
+				return;
 			}
-			Stroke(Body+20,62,Body+7,107,bShort ? 27 : 15,Steel);
-			Stroke(Body,54,Start+Length,54,bShort ? 14 : 9,Steel);
-			Stroke(Body,55,Body+(bShort ? 89 : 112),55,29,Steel);
-			Stroke(Body+6,48,Body+63,48,4,RixePresentation::Ink);
-			if (bLong) Stroke(Body+17,30,Body+96,30,15,RixePresentation::Signal);
-			if (!bShort && Id != TEXT("Shotgun"))
-				Stroke(Body+74,70,Body+84,bLong ? 90 : 111,Id == TEXT("LMG") ? 48 : 19,RixePresentation::Signal);
-			if (!bShort) Stroke(Body+113,56,Start+Length-51,56,17,Steel);
-			if (Id == TEXT("Revolver")) Stroke(Body+46,59,Body+80,59,38,RixePresentation::Signal);
-			if (Id == TEXT("Pistol")) Stroke(Body+3,39,Start+Length,39,7,RixePresentation::Signal);
-			if (Id == TEXT("Shotgun")) Stroke(Body+109,68,Start+Length-54,68,12,RixePresentation::Signal);
-			return Layer;
+			Image.SetResourceObject(Texture.Get());
+			Image.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
+			Image.DrawAs = ESlateBrushDrawType::Image;
+			ChildSlot[SNew(SBox).WidthOverride(864).HeightOverride(360)[SNew(SImage).Image(&Image).ColorAndOpacity(FLinearColor(.59f,.69f,.78f))]];
 		}
 	private:
-		FString Id;
+		TStrongObjectPtr<UTexture2D> Texture;
+		FSlateBrush Image;
 	};
 }
 void SRixeInspection::Construct(const FArguments&)
@@ -211,16 +354,17 @@ void SRixeInspection::Close()
 {
 	if (Current.Weapon.IsEmpty()) return;
 	ChildSlot[SNullWidget::NullWidget];
-	if (Compare != INDEX_NONE && OnGallery) OnGallery(false);
+	if ((bExpanded || Compare != INDEX_NONE) && OnGallery) OnGallery(false);
+	bExpanded = false;
 	Compare = INDEX_NONE;
 	Studio.Reset();
 	Current = {};
 	bOpen = false;
 }
 
-void SRixeInspection::Update(const FRixeInspectionChoice& Choice, bool bInMatch)
+bool SRixeInspection::Update(const FRixeInspectionChoice& Choice, bool bInMatch)
 {
-	if (Current == Choice && bMatch == bInMatch) return;
+	if (Current == Choice && bMatch == bInMatch) return false;
 	if (Studio && !bInMatch)
 	{
 		if (Current.Weapon != Choice.Weapon || Current.Model != Choice.Model || Current.Bits != Choice.Bits)
@@ -235,6 +379,7 @@ void SRixeInspection::Update(const FRixeInspectionChoice& Choice, bool bInMatch)
 	bMatch = bInMatch;
 	bOpen = !bMatch;
 	Refresh();
+	return true;
 }
 
 void SRixeInspection::Refresh()
@@ -248,7 +393,7 @@ void SRixeInspection::Refresh()
 		ResetPose();
 	}
 	const bool bGallery = Compare != INDEX_NONE;
-	if (OnGallery) OnGallery(bGallery);
+	if (OnGallery) OnGallery(bExpanded || bGallery);
 	const TCHAR* Names[] = { TEXT("ORIGINE"), TEXT("ONYX"), TEXT("MAGENTA"), TEXT("ARCTIQUE"), TEXT("TOXIQUE"), TEXT("OR"), TEXT("AURORE") };
 	auto Text = [](FString Label, int32 Size, FLinearColor Color)
 	{
@@ -259,26 +404,26 @@ void SRixeInspection::Refresh()
 	ChildSlot
 	[
 		SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(RixePresentation::Ink).Padding(12)[Box]
+		.BorderBackgroundColor(FLinearColor(.002f,.009f,.016f)).Padding(6)[Box]
 	];
 	auto Button = [this](FString Label, TFunction<void()> Action)
 	{
 		return SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center)
-			.ButtonColorAndOpacity(FLinearColor(.07f,.17f,.22f)).ContentPadding(FMargin(8,6))
+			.ButtonColorAndOpacity(FLinearColor(.11f,.36f,.42f)).ContentPadding(FMargin(6,3))
 			.OnClicked_Lambda([this, Action]()
 			{
 				Action();
 				return FReply::Handled().SetUserFocus(AsShared());
 			})
 			[SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(FLinearColor::White)
-				.Font(FCoreStyle::GetDefaultFontStyle("Bold",14))];
+				.Font(FCoreStyle::GetDefaultFontStyle("Bold",13))];
 	};
-	Box->AddSlot().AutoHeight()[Text(Current.Label, 19, RixePresentation::Signal)];
+	Box->AddSlot().AutoHeight()[Text(Current.Label, 24, RixePresentation::Signal)];
 	if (!Studio)
 	{
-		Box->AddSlot().FillHeight(1)[SNew(SScaleBox)[SNew(SRixeWeaponCard).Weapon(Current.Weapon)]];
-		Box->AddSlot().AutoHeight().Padding(0,14)
-		[Text(bOpen ? TEXT("Aperçu indisponible") : FString::Printf(TEXT("%s   /   %s"), Current.Model ? *Current.Model->GetName().RightChop(7) : TEXT("STANDARD"), Names[Current.Skin]), 19, FLinearColor::White)];
+		Box->AddSlot().FillHeight(1)[SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SNew(SRixeWeaponCard).Weapon(Current.Model ? Current.Model->GetName() : Current.Weapon)]];
+		Box->AddSlot().AutoHeight().Padding(0,5)
+		[Text(bOpen ? TEXT("Aperçu indisponible") : FString::Printf(TEXT("%s   /   Aperçu de base     /     Finition choisie %s"), Current.Model ? *Current.Model->GetName().RightChop(7) : TEXT("STANDARD"), Names[Current.Skin]), 14, FLinearColor::White)];
 		if (bMatch) Box->AddSlot().AutoHeight()[Button(bOpen ? TEXT("Retour 2D") : TEXT("Regarder l’arme"), [this](){ bOpen = !bOpen; Refresh(); })];
 		return;
 	}
@@ -290,11 +435,11 @@ void SRixeInspection::Refresh()
 		Views->AddSlot().FillWidth(1).Padding(3)
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().Padding(0,6)[Text(Label,14,i ? RixePresentation::Signal : FLinearColor::White)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0,2)[Text(Label,14,i ? RixePresentation::Signal : FLinearColor::White)]
 			+ SVerticalBox::Slot().FillHeight(1)
 			[
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
-				[SNew(SBox).WidthOverride(960).HeightOverride(400)[SNew(SImage).Image(&Studio->Images[i])]]
+				[SNew(SBox).WidthOverride(960).HeightOverride(400)[SNew(SImage).Image(&Studio->Images[i]).ColorAndOpacity(FLinearColor(.59f,.69f,.78f))]]
 			]
 		];
 	}
@@ -302,7 +447,13 @@ void SRixeInspection::Refresh()
 	[Text(TEXT("Glisser / flèches / stick droit    ·    Zoom  molette / ± / LB RB"), 11, FLinearColor(.62f,.76f,.81f))];
 	auto Bar = SNew(SHorizontalBox);
 	Box->AddSlot().AutoHeight()[Bar];
-	Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Inspecter"), [this](){ MagazineMotion = 0; Motion = 3.f; })];
+	Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Inspecter"), [this]()
+	{
+		MagazineMotion = 0;
+		Motion = bReduceMotion ? 0.f : 3.f;
+		bExpanded = true;
+		Refresh();
+	})];
 	Bar->AddSlot().FillWidth(1).Padding(2)[Button(bGallery ? TEXT("Autre finition") : TEXT("Comparer"), [this]()
 	{
 		Compare = ((Compare == INDEX_NONE ? Current.Skin : Compare) + 1) % 7;
@@ -310,16 +461,18 @@ void SRixeInspection::Refresh()
 		Refresh();
 	})];
 	Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Recentrer"), [this](){ ResetPose(); })];
-	if (bGallery) Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Retour aux classes"), [this](){ Compare = INDEX_NONE; Refresh(); })];
+	if (bGallery || bExpanded) Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Retour aux classes"), [this](){ Compare = INDEX_NONE; bExpanded = false; Refresh(); })];
 	if (Current.Weapon != TEXT("Revolver") && Current.Weapon != TEXT("Shotgun"))
 	{
-		Box->AddSlot().AutoHeight().Padding(2)[Button(TEXT("Voir le chargeur  ·  contenu non visible"), [this]()
+		Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Chargeur"), [this]()
 		{
 			ResetPose();
-			MagazineMotion = .35f;
+			MagazineMotion = bReduceMotion ? 0.f : .35f;
+			if (bReduceMotion) { Tilt = -55.f; Zoom = 1.14f; }
 		})];
 	}
-	if (bMatch) Box->AddSlot().AutoHeight().Padding(2)[Button(TEXT("Retour 2D"), [this](){ Compare = INDEX_NONE; bOpen = false; Refresh(); })];
+	if (bMatch) Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Retour 2D"), [this](){ Compare = INDEX_NONE; bExpanded = false; bOpen = false; Refresh(); })];
+	Studio->SettlingFrames = 3;
 	bDirty = true;
 }
 
@@ -340,7 +493,10 @@ void SRixeInspection::Tick(const FGeometry&, double, float Delta)
 	const FQuat Pose = FRotator(0, Spin + Turn, 0).Quaternion() * FRotator(Tilt + Roll, 0, 0).Quaternion();
 	Studio->Render(0, Current.Skin, Pose, Zoom);
 	if (Compare != INDEX_NONE) Studio->Render(1, Compare, Pose, Zoom);
-	bDirty = false;
+	// The first capture can precede proxy creation (cold pipeline cache).
+	// Keep refreshing until the complete model has been submitted, even at rest.
+	if (Studio->SettlingFrames > 0) Studio->Submitted(Studio->Ready());
+	bDirty = Studio->SettlingFrames > 0;
 }
 
 
@@ -419,6 +575,51 @@ FReply SRixeInspection::OnAnalogValueChanged(const FGeometry&, const FAnalogInpu
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeArsenalValuesTest, "RIXE.Menu.ArsenalValues",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRixeArsenalValuesTest::RunTest(const FString& Parameters)
+{
+	FPreviewScene Sandbox(FPreviewScene::ConstructionValues().SetEditor(false).SetCreatePhysicsScene(true)
+		.SetTransactional(false).SetCreateDefaultLighting(false));
+	for (const TCHAR* Id : {TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"),
+		TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver")})
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"), Id, Id);
+		auto* Type = LoadClass<AActor>(nullptr, *Path);
+		if (!TestNotNull(TEXT("Gameplay class"), Type)) return false;
+		auto* BitsField = FindFProperty<FIntProperty>(Type, TEXT("RixeAttachBits"));
+		auto* Setup = Type->FindFunctionByName(TEXT("RixeSetupVisual"));
+		if (!TestTrue(TEXT("Gameplay setup available"), BitsField && Setup && Setup->NumParms == 0)) return false;
+		for (int32 Bits : {0, 1, 2, 4, 8, 16, 32, 64, 85, 90, 106})
+		{
+			auto* Actor = Sandbox.GetWorld()->SpawnActor<AActor>(Type);
+			if (!TestNotNull(TEXT("Isolated weapon"), Actor)) return false;
+			BitsField->SetPropertyValue_InContainer(Actor, Bits);
+			Actor->ProcessEvent(Setup, nullptr);
+			const FArsenalValues Stats(Type, Bits);
+			auto Check = [&](const TCHAR* Key, double Value)
+			{
+				TestEqual(FString::Printf(TEXT("%s / %d / %s"), Id, Bits, Key),
+					Value, FArsenalValues::Read(Actor, Key), .0001);
+			};
+			Check(TEXT("Mag Size"), Stats.Magazine);
+			Check(TEXT("RixeReloadTime"), Stats.Reload);
+			Check(TEXT("RixeRange"), Stats.Range);
+			Check(TEXT("RixeSpreadDeg"), Stats.Spread);
+			Check(TEXT("Firing Recoil"), Stats.Recoil);
+			Check(TEXT("RixeAdsFov"), Stats.Ads);
+			Check(TEXT("RixeDamage"), Stats.Damage);
+			Check(TEXT("RixePellets"), Stats.Pellets);
+			Check(TEXT("Refire Rate"), Stats.Interval);
+			Check(TEXT("RixeMoveMul"), Stats.Mobility);
+			Actor->Destroy();
+		}
+	}
+	return true;
+}
+
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeInspectionTest, "RIXE.Menu.Inspection",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -429,6 +630,8 @@ bool FRixeInspectionTest::RunTest(const FString& Parameters)
 	for (const TCHAR* Id : {TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"), TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver")})
 	{
 		Choice.Weapon = Id;
+		TestTrue(TEXT("Static portrait for the selected category"),
+			FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Slate/Arsenal") / (Choice.Weapon + TEXT(".png"))));
 		Panel->Update(Choice, true);
 		TestFalse(TEXT("Selecting in a match stays on a card"), Panel->Studio.IsValid());
 	}
@@ -451,6 +654,14 @@ bool FRixeInspectionTest::RunTest(const FString& Parameters)
 	Panel->bOpen = true;
 	Panel->Refresh();
 	TestTrue(TEXT("Explicit view creates the studio"), Panel->Studio.IsValid());
+	if (!Panel->Studio) return false;
+	TestTrue(TEXT("Cold open requests follow-up captures without input"), Panel->bDirty && Panel->Studio->SettlingFrames > 1);
+	Panel->Studio->Submitted(false);
+	Panel->Studio->Submitted(true);
+	TestTrue(TEXT("A delayed proxy still gets a follow-up render"), Panel->Studio->SettlingFrames > 0);
+	Panel->Studio->Submitted(true);
+	Panel->Studio->Submitted(true);
+	TestEqual(TEXT("Idle preview stops capturing"), Panel->Studio->SettlingFrames, 0);
 	Panel->bOpen = false;
 	Panel->Refresh();
 	TestFalse(TEXT("Back releases the studio"), Panel->Studio.IsValid());
