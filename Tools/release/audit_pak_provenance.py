@@ -22,7 +22,9 @@ CHUNK_ID = re.compile(r"[a-fA-F0-9]{24}")
 # Files that the cook and the packaging write for the project itself; they hold no third-party asset.
 GENERATED = re.compile(r"fps/(?:assetregistry\.bin|fps\.uproject|plugins/fps\.upluginmanifest"
                        r"|config/(?:[^/]+/)*[^/]+\.ini"
-                       r"|content/shader(?:archive|typeinfo)-[^/]+\.(?:ushaderbytecode|stinfo))")
+                       r"|content/shader(?:archive|typeinfo)-[^/]+\.(?:ushaderbytecode|stinfo)"
+                       # The three native GatherText/Compile outputs and target metadata.
+                       r"|content/localization/frayshift/(?:frayshift\.locmeta|(?:en|fr|zh-hans)/frayshift\.locres))")
 # Start of a UE 5.8 .utoc file (FIoStoreTocHeader in Engine/Source/Runtime/Core/Internal/IO/IoStore.h).
 TOC_MAGIC = b"-==--==--==--==-"
 TOC_HEADER_SIZE = 144

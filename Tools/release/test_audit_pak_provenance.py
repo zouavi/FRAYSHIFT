@@ -336,6 +336,17 @@ class AuditPakTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(path_origin(path), origin)
 
+    def test_only_exact_frayshift_localization_outputs_are_generated(self):
+        base = "../../../fps/Content/Localization/FRAYSHIFT/"
+        for suffix in ("FRAYSHIFT.locmeta", "en/FRAYSHIFT.locres", "fr/FRAYSHIFT.locres", "zh-Hans/FRAYSHIFT.locres"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(path_origin(base + suffix), "generated")
+        for suffix in ("de/FRAYSHIFT.locres", "en/Other.locres", "en/FRAYSHIFT.po", "en/FRAYSHIFT.locmeta",
+                       "en/extra.ttf", "fr/../en/FRAYSHIFT.locres", "FRAYSHIFT.locres"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(path_origin(base + suffix), "unknown")
+        self.assertEqual(path_origin("../../../fps/Content/Localization/Other/en/FRAYSHIFT.locres"), "unknown")
+
     def test_iostore_positive_findings(self):
         packages = listed_iostore_packages(
             "fps-Windows 2aea669b6d505f3300000001 ExportBundleData ../../../fps/Content/Materials/Pending.uasset\n"
