@@ -343,7 +343,7 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 		[
 			SNew(SBox).HeightOverride(68.f).ToolTipText(PresetHelp(P))
 			[
-				Button(FText::Format(LOCTEXT("Tile", "{0}\n{1} %"), FText::FromString(FRixeGraphicsRules::DisplayName(P)),
+				Button(FText::Format(LOCTEXT("Tile", "{0}\n{1} %"), RixePresetText(P),
 					FText::AsNumber(FRixeGraphicsRules::PresetValues(P).ResolutionScale)), [this, P]() { ChoosePreset(P); }, [this, P]() { return Preset == P; }, nullptr, FMargin(4.f))
 			]
 		];
@@ -415,7 +415,7 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 	[
 		SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(Warning)
-		.Text(FText::FromString(TEXT("Réglages graphiques non enregistrés (écriture impossible).")))
+		.Text(NSLOCTEXT("RixeGraphicsPanel", "LabelGraphicsSettingsCouldNotBeSaved182", "Réglages graphiques non enregistrés (écriture impossible)."))
 		.Visibility_Lambda([this]() { return Graphics.IsValid() && Graphics->IsSaveFailed() ? EVisibility::Visible : EVisibility::Collapsed; })
 	];
 
@@ -746,7 +746,7 @@ void SRixeGraphicsPanel::BuildDisplay(const TSharedRef<SVerticalBox>& Box)
 		{
 			if (Graphics.IsValid() && !Graphics->TryDisplay(PickedDisplay()))
 			{
-				Status = TEXT("Affichage non changé : l'ancien réglage n'a pas pu être mis de côté.");
+				Status = NSLOCTEXT("RixeGraphicsPanel", "LabelDisplayUnchangedCouldNotBackUpPr183", "Affichage non changé : l'ancien réglage n'a pas pu être mis de côté.").ToString();
 			}
 		}, nullptr, [this]() { return IsNewDisplay(); })
 	];
@@ -996,7 +996,7 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 					return LOCTEXT("BenchEnding", "Fin du test…");
 				}
 				return FText::Format(LOCTEXT("BenchRunning", "Mesure : {0} ({1}/6), {2} %"),
-					FText::FromString(FRixeGraphicsRules::DisplayName(P)), FText::AsNumber(static_cast<int32>(P) + 1), FText::AsNumber(FMath::RoundToInt(Done * 100.f)));
+					RixePresetText(P), FText::AsNumber(static_cast<int32>(P) + 1), FText::AsNumber(FMath::RoundToInt(Done * 100.f)));
 			})
 		];
 		Box->AddSlot().AutoHeight().Padding(0.f, 6.f).HAlign(HAlign_Left)
@@ -1046,7 +1046,7 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 				FText::FromString(R.AvgFps >= P->AvgFps ? TEXT("+") : TEXT("")),
 				FText::AsNumber(P->AvgFps > 0.f ? FMath::RoundToInt((R.AvgFps - P->AvgFps) * 100.f / P->AvgFps) : 0));
 		}
-		Row(FText::FromString(FRixeGraphicsRules::DisplayName(R.Preset)), FText::AsNumber(FMath::RoundToInt(R.AvgFps)), FText::AsNumber(FMath::RoundToInt(R.Low1Fps)),
+		Row(RixePresetText(R.Preset), FText::AsNumber(FMath::RoundToInt(R.AvgFps)), FText::AsNumber(FMath::RoundToInt(R.Low1Fps)),
 			FText::Format(LOCTEXT("MsFmt", "{0} ms"), FText::AsNumber(R.WorstFrameMs, &OneDecimal)), PrevText, R.Preset == Rec ? Cyan : FLinearColor::White);
 	}
 	Box->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
@@ -1073,16 +1073,16 @@ void SRixeGraphicsPanel::BuildBenchmark(const TSharedRef<SVerticalBox>& Box)
 	[
 		Line(bMet
 			? FText::Format(LOCTEXT("RecYes", "Conseillé pour {0} images/s : {1}."),
-				FText::AsNumber(FMath::RoundToInt(BenchTarget)), FText::FromString(FRixeGraphicsRules::DisplayName(Rec)))
+				FText::AsNumber(FMath::RoundToInt(BenchTarget)), RixePresetText(Rec))
 			: FText::Format(LOCTEXT("RecNo", "Aucun préréglage n'atteint {0} images/s ici : {1} est le plus fluide."),
-				FText::AsNumber(FMath::RoundToInt(BenchTarget)), FText::FromString(FRixeGraphicsRules::DisplayName(Rec))),
+				FText::AsNumber(FMath::RoundToInt(BenchTarget)), RixePresetText(Rec)),
 			bMet ? Cyan : Warning)
 	];
 	const bool bAlready = Preset == Rec;
 	Box->AddSlot().AutoHeight().Padding(0.f, 4.f).HAlign(HAlign_Left)
 	[
-		Button(bAlready ? FText::Format(LOCTEXT("RecActive", "{0} est déjà actif"), FText::FromString(FRixeGraphicsRules::DisplayName(Rec)))
-			: FText::Format(LOCTEXT("RecApply", "Appliquer {0}"), FText::FromString(FRixeGraphicsRules::DisplayName(Rec))),
+		Button(bAlready ? FText::Format(LOCTEXT("RecActive", "{0} est déjà actif"), RixePresetText(Rec))
+			: FText::Format(LOCTEXT("RecApply", "Appliquer {0}"), RixePresetText(Rec)),
 			[this, Rec]() { ChoosePreset(Rec); }, nullptr, [bAlready]() { return !bAlready; })
 	];
 }
@@ -1224,7 +1224,7 @@ void SRixeGraphicsPanel::SaveCurrent(const FString& Name)
 		{
 			FRixeGraphicsActive A;
 			G->ApplyCustomConfig(Name, A);
-			Status = FString::Printf(TEXT("Configuration « %s » enregistrée."), *A.CustomName);
+			Status = FString::Format(*NSLOCTEXT("RixeGraphicsPanel", "LabelSaved0184", "Configuration « {0} » enregistrée.").ToString(), {A.CustomName});
 		}
 		else
 		{
@@ -1239,7 +1239,7 @@ void SRixeGraphicsPanel::LoadConfig(const FString& Name)
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
 		FRixeGraphicsActive A;
-		Status = G->ApplyCustomConfig(Name, A) ? FString() : FString(TEXT("Configuration introuvable."));
+		Status = G->ApplyCustomConfig(Name, A) ? FString() : NSLOCTEXT("RixeGraphicsPanel", "LabelConfigurationNotFound185", "Configuration introuvable.").ToString();
 	}
 	Sync();
 }
@@ -1249,7 +1249,7 @@ void SRixeGraphicsPanel::RenameConfig(const FString& OldName, const FString& New
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
 		FString Error;
-		Status = G->RenameCustomConfig(OldName, NewName, Error) ? FString::Printf(TEXT("« %s » renommée en « %s »."), *OldName, *NewName.TrimStartAndEnd()) : Error;
+		Status = G->RenameCustomConfig(OldName, NewName, Error) ? FString::Format(*NSLOCTEXT("RixeGraphicsPanel", "LabelRenamed0To1186", "« {0} » renommée en « {1} ».").ToString(), {OldName, NewName.TrimStartAndEnd()}) : Error;
 	}
 	Refresh();
 }
@@ -1258,8 +1258,8 @@ void SRixeGraphicsPanel::DeleteConfig(const FString& Name)
 {
 	if (URixeGraphicsSubsystem* G = Graphics.Get())
 	{
-		Status = G->DeleteCustomConfig(Name) ? FString::Printf(TEXT("« %s » supprimée."), *Name)
-			: FString(G->IsSaveFailed() ? TEXT("Configuration non supprimée (écriture impossible).") : TEXT("Configuration introuvable."));
+		Status = G->DeleteCustomConfig(Name) ? FString::Format(*NSLOCTEXT("RixeGraphicsPanel", "LabelDeleted0187", "« {0} » supprimée.").ToString(), {Name})
+			: FString(G->IsSaveFailed() ? NSLOCTEXT("RixeGraphicsPanel", "LabelCannotDeleteConfigurationWriteFa188", "Configuration non supprimée (écriture impossible).").ToString() : NSLOCTEXT("RixeGraphicsPanel", "LabelConfigurationNotFound185", "Configuration introuvable.").ToString());
 	}
 	Refresh();
 }
@@ -1371,7 +1371,9 @@ void URixeGraphicsSubsystem::RefreshMenuLabel()
 {
 	if (UTextBlock* Label = MenuLabel.Get())
 	{
-		Label->SetText(FText::Format(LOCTEXT("MenuButton", "{0}  ›  modifier"), FText::FromString(GetActive().DisplayName)));
+		const FText Name = State.CustomName.IsEmpty() ? RixePresetText(State.Preset)
+			: FText::Format(LOCTEXT("NamedPreset", "{0} : {1}"), RixePresetText(ERixeGraphicsPreset::Custom), FText::AsCultureInvariant(State.CustomName));
+		Label->SetText(FText::Format(LOCTEXT("MenuButton", "{0}  ›  modifier"), Name));
 	}
 }
 

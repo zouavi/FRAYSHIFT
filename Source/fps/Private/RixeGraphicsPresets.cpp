@@ -364,15 +364,20 @@ int32 FRixeGraphicsRules::GroupIndex(const FString& Option)
 
 FString FRixeGraphicsRules::DisplayName(ERixeGraphicsPreset Preset)
 {
+	return RixePresetText(Preset).ToString();
+}
+
+FText RixePresetText(ERixeGraphicsPreset Preset)
+{
 	switch (Preset)
 	{
-	case ERixeGraphicsPreset::UltraPerformance: return TEXT("Ultra performance");
-	case ERixeGraphicsPreset::Performance: return TEXT("Performance");
-	case ERixeGraphicsPreset::Balanced: return TEXT("Équilibré");
-	case ERixeGraphicsPreset::High: return TEXT("Qualité élevée");
-	case ERixeGraphicsPreset::VeryHigh: return TEXT("Très haute qualité");
-	case ERixeGraphicsPreset::Ultra: return TEXT("Ultra");
-	default: return TEXT("Personnalisé");
+	case ERixeGraphicsPreset::UltraPerformance: return NSLOCTEXT("RixeGraphicsPresets", "LabelUltraPerformance192", "Ultra performance");
+	case ERixeGraphicsPreset::Performance: return NSLOCTEXT("RixeGraphicsPresets", "LabelPerformance744", "Performance");
+	case ERixeGraphicsPreset::Balanced: return NSLOCTEXT("RixeGraphicsPresets", "LabelBalanced193", "Équilibré");
+	case ERixeGraphicsPreset::High: return NSLOCTEXT("RixeGraphicsPresets", "LabelHigh194", "Qualité élevée");
+	case ERixeGraphicsPreset::VeryHigh: return NSLOCTEXT("RixeGraphicsPresets", "LabelVeryHigh195", "Très haute qualité");
+	case ERixeGraphicsPreset::Ultra: return NSLOCTEXT("RixeGraphicsPresets", "LabelUltra745", "Ultra");
+	default: return NSLOCTEXT("RixeGraphicsPresets", "LabelCustom196", "Personnalisé");
 	}
 }
 
@@ -426,7 +431,7 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 		if (Clamped != L)
 		{
 			AddGfxFallback(OutFallbacks, G.Name, FString::FromInt(L), FString::FromInt(Clamped),
-				TEXT("Niveau indisponible sur ce chemin de rendu"));
+				NSLOCTEXT("RixeGraphicsPresets", "LabelLevelUnavailableWithThisRenderer197", "Niveau indisponible sur ce chemin de rendu").ToString());
 			L = Clamped;
 		}
 	}
@@ -438,7 +443,7 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 	}
 	if (V.Fringe && V.PostProcess < 2)
 	{
-		AddGfxFallback(OutFallbacks, TEXT("Fringe"), TEXT("Active"), TEXT("Sans"), TEXT("Filtres au moins élevés requis"));
+		AddGfxFallback(OutFallbacks, TEXT("Fringe"), NSLOCTEXT("RixeGraphicsPresets", "On", "Active").ToString(), NSLOCTEXT("RixeGraphicsPresets", "Off", "Sans").ToString(), NSLOCTEXT("RixeGraphicsPresets", "LabelRequiresHighOrBetterFilters198", "Filtres au moins élevés requis").ToString());
 		V.Fringe = 0;
 	}
 
@@ -446,13 +451,13 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 	if (V.ViewDistance < MinViewDistance && MinViewDistance <= MaxLevel)
 	{
 		AddGfxFallback(OutFallbacks, TEXT("ViewDistance"), FString::FromInt(V.ViewDistance), FString::FromInt(MinViewDistance),
-			TEXT("Relev\u00E9 : adversaires et indices lointains restent affich\u00E9s"));
+			NSLOCTEXT("RixeGraphicsPresets", "LabelRaisedToKeepDistantOpponentsAndC199", "Relevé : adversaires et indices lointains restent affichés").ToString());
 		V.ViewDistance = MinViewDistance;
 	}
 	if (V.Effects < MinEffects && MinEffects <= MaxLevel)
 	{
 		AddGfxFallback(OutFallbacks, TEXT("Effects"), FString::FromInt(V.Effects), FString::FromInt(MinEffects),
-			TEXT("Relev\u00E9 : fum\u00E9es, explosions et tra\u00E7antes restent visibles"));
+			NSLOCTEXT("RixeGraphicsPresets", "LabelRaisedToKeepSmokeExplosionsAndTr200", "Relevé : fumées, explosions et traçantes restent visibles").ToString());
 		V.Effects = MinEffects;
 	}
 
@@ -460,7 +465,7 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 	if (!FMath::IsNearlyEqual(Res, V.ResolutionScale, 0.01f))
 	{
 		AddGfxFallback(OutFallbacks, TEXT("ResolutionScale"), FString::Printf(TEXT("%.0f%%"), V.ResolutionScale),
-			FString::Printf(TEXT("%.0f%%"), Res), TEXT("Hors de la plage prise en charge"));
+			FString::Printf(TEXT("%.0f%%"), Res), NSLOCTEXT("RixeGraphicsPresets", "LabelOutsideSupportedRange201", "Hors de la plage prise en charge").ToString());
 		V.ResolutionScale = Res;
 	}
 
@@ -469,30 +474,30 @@ FRixeGraphicsValues FRixeGraphicsRules::Resolve(const FRixeGraphicsValues& Reque
 	{
 		if (V.GlobalIllumination > 0)
 		{
-			AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen"), TEXT("D\u00E9sactiv\u00E9e (niveau 0)"),
-				TEXT("Lumen non pris en charge par ce GPU ou ce chemin de rendu"));
+			AddGfxFallback(OutFallbacks, TEXT("GlobalIllumination"), TEXT("Lumen"), NSLOCTEXT("RixeGraphicsPresets", "OffLevel", "Désactivée (niveau 0)").ToString(),
+				NSLOCTEXT("RixeGraphicsPresets", "LabelGpuOrRendererDoesNotSupportLumen202", "Lumen non pris en charge par ce GPU ou ce chemin de rendu").ToString());
 			V.GlobalIllumination = 0;
 		}
 		if (V.Reflections > 1)
 		{
-			AddGfxFallback(OutFallbacks, TEXT("Reflections"), TEXT("Lumen"), TEXT("Reflets en espace \u00E9cran (niveau 1)"),
-				TEXT("Lumen non pris en charge par ce GPU ou ce chemin de rendu"));
+			AddGfxFallback(OutFallbacks, TEXT("Reflections"), TEXT("Lumen"), NSLOCTEXT("RixeGraphicsPresets", "LabelScreenSpaceReflectionsLevel1203", "Reflets en espace écran (niveau 1)").ToString(),
+				NSLOCTEXT("RixeGraphicsPresets", "LabelGpuOrRendererDoesNotSupportLumen202", "Lumen non pris en charge par ce GPU ou ce chemin de rendu").ToString());
 			V.Reflections = 1;
 		}
 	}
 	if (V.bHardwareRayTracing && !(Caps.bHardwareRayTracing && Caps.bLumen && (V.GlobalIllumination > 0 || V.Reflections > 1)))
 	{
-		AddGfxFallback(OutFallbacks, TEXT("HardwareRayTracing"), TEXT("Lumen avec ray tracing mat\u00E9riel"),
-			Caps.bLumen && (V.GlobalIllumination > 0 || V.Reflections > 1) ? TEXT("Lumen logiciel") : TEXT("D\u00E9sactiv\u00E9"),
-			!Caps.bHardwareRayTracing ? TEXT("Carte graphique sans ray tracing mat\u00E9riel (DXR) ou pilote trop ancien")
-				: TEXT("Inutile sans \u00E9clairage global ni reflets Lumen"));
+		AddGfxFallback(OutFallbacks, TEXT("HardwareRayTracing"), NSLOCTEXT("RixeGraphicsPresets", "LabelLumenHardwareRayTracing204", "Lumen avec ray tracing matériel").ToString(),
+			Caps.bLumen && (V.GlobalIllumination > 0 || V.Reflections > 1) ? NSLOCTEXT("RixeGraphicsPresets", "LabelSoftwareLumen205", "Lumen logiciel").ToString() : NSLOCTEXT("RixeGraphicsPresets", "Disabled", "Désactivé").ToString(),
+			!Caps.bHardwareRayTracing ? NSLOCTEXT("RixeGraphicsPresets", "LabelGpuLacksDxrSupportOrDriverIsOutd206", "Carte graphique sans ray tracing matériel (DXR) ou pilote trop ancien").ToString()
+				: NSLOCTEXT("RixeGraphicsPresets", "LabelNotNeededWithoutLumenGiOrReflect207", "Inutile sans éclairage global ni reflets Lumen").ToString());
 		V.bHardwareRayTracing = false;
 	}
 
 	if (!Caps.bVirtualShadowMaps && V.Shadows >= 2)
 	{
-		AddGfxFallback(OutFallbacks, TEXT("Shadows"), TEXT("Ombres virtuelles"), TEXT("Ombres classiques"),
-			TEXT("Ombres virtuelles non prises en charge par ce GPU ou ce chemin de rendu"));
+		AddGfxFallback(OutFallbacks, TEXT("Shadows"), NSLOCTEXT("RixeGraphicsPresets", "LabelVirtualShadows208", "Ombres virtuelles").ToString(), NSLOCTEXT("RixeGraphicsPresets", "LabelStandardShadows209", "Ombres classiques").ToString(),
+			NSLOCTEXT("RixeGraphicsPresets", "LabelGpuOrRendererDoesNotSupportVirtu210", "Ombres virtuelles non prises en charge par ce GPU ou ce chemin de rendu").ToString());
 	}
 	return V;
 }
@@ -662,7 +667,7 @@ bool FRixeGraphicsState::SaveCustomConfig(const FString& Name, const FRixeGraphi
 	const FString Clean = FRixeGraphicsRules::CleanCustomName(Name);
 	if (Clean.IsEmpty())
 	{
-		OutError = FString::Printf(TEXT("Nom invalide (1 à %d caractères : lettres, chiffres, espace, - _ ' .)."), FRixeGraphicsRules::MaxCustomNameLength);
+		OutError = FString::Format(*NSLOCTEXT("RixeGraphicsPresets", "LabelInvalidName10CharactersLettersDi211", "Nom invalide (1 à {0} caractères : lettres, chiffres, espace, - _ ' .).").ToString(), {FString::FromInt(FRixeGraphicsRules::MaxCustomNameLength)});
 		return false;
 	}
 	const int32 I = FindCustomConfig(Clean);
@@ -673,7 +678,7 @@ bool FRixeGraphicsState::SaveCustomConfig(const FString& Name, const FRixeGraphi
 	}
 	if (CustomConfigs.Num() >= FRixeGraphicsRules::MaxCustomConfigs)
 	{
-		OutError = FString::Printf(TEXT("%d configurations au maximum."), FRixeGraphicsRules::MaxCustomConfigs);
+		OutError = FString::Format(*NSLOCTEXT("RixeGraphicsPresets", "LabelMaximumOf0Configurations212", "{0} configurations au maximum.").ToString(), {FString::FromInt(FRixeGraphicsRules::MaxCustomConfigs)});
 		return false;
 	}
 	FRixeGraphicsCustomConfig& C = CustomConfigs.AddDefaulted_GetRef();
@@ -693,13 +698,13 @@ bool FRixeGraphicsState::RenameCustomConfig(const FString& OldName, const FStrin
 	const FString Clean = FRixeGraphicsRules::CleanCustomName(NewName);
 	if (Clean.IsEmpty())
 	{
-		OutError = TEXT("Nom invalide.");
+		OutError = NSLOCTEXT("RixeGraphicsPresets", "LabelInvalidName213", "Nom invalide.").ToString();
 		return false;
 	}
 	const int32 Other = FindCustomConfig(Clean);
 	if (Other != INDEX_NONE && Other != I)
 	{
-		OutError = TEXT("Ce nom existe déjà.");
+		OutError = NSLOCTEXT("RixeGraphicsPresets", "LabelNameAlreadyInUse214", "Ce nom existe déjà.").ToString();
 		return false;
 	}
 	if (CustomName.Equals(CustomConfigs[I].Name, ESearchCase::IgnoreCase))
@@ -1747,7 +1752,7 @@ bool URixeGraphicsSubsystem::SaveCustomConfig(const FString& Name, const FRixeGr
 	if (!SaveState())
 	{
 		State = Before;
-		OutError = TEXT("Configuration non enregistrée (écriture impossible).");
+		OutError = NSLOCTEXT("RixeGraphicsPresets", "LabelCouldNotSaveConfiguration220", "Configuration non enregistrée (écriture impossible).").ToString();
 		return false;
 	}
 	return true;
@@ -1763,7 +1768,7 @@ bool URixeGraphicsSubsystem::RenameCustomConfig(const FString& OldName, const FS
 	if (!SaveState())
 	{
 		State = Before;
-		OutError = TEXT("Configuration non renommée (écriture impossible).");
+		OutError = NSLOCTEXT("RixeGraphicsPresets", "LabelCouldNotRenameConfiguration221", "Configuration non renommée (écriture impossible).").ToString();
 		return false;
 	}
 	RefreshMenuLabel();

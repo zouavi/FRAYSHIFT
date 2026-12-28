@@ -31,9 +31,9 @@ namespace RixeSafety
 	}
 
 	/** Added to the player's message when the change only holds in memory. */
-	static const TCHAR* SavedNote(bool bSaved)
+	static FString SavedNote(bool bSaved)
 	{
-		return bSaved ? TEXT("") : TEXT(" Non enregistré (écriture impossible) : valable jusqu'à la fermeture du jeu.");
+		return bSaved ? TEXT("") : NSLOCTEXT("RixeSafetySubsystem", "LabelWriteFailedThisChangeOnlyLastsUn601", " Non enregistré (écriture impossible) : valable jusqu'à la fermeture du jeu.").ToString();
 	}
 }
 
@@ -187,12 +187,12 @@ FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
 	const FString N = CleanName(Name);
 	if (N.IsEmpty())
 	{
-		return TEXT("Blocage : indique un nom (/block nom).");
+		return NSLOCTEXT("RixeSafetySubsystem", "LabelSpecifyANameBlockName602", "Blocage : indique un nom (/block nom).").ToString();
 	}
 	const APlayerState* LocalPS = LocalPlayerState();
 	if (LocalPS && CleanName(LocalPS->GetPlayerName()) == N && !FindPlayer(N))
 	{
-		return TEXT("Blocage : impossible de se bloquer soi-même.");
+		return NSLOCTEXT("RixeSafetySubsystem", "LabelYouCannotBlockYourself603", "Blocage : impossible de se bloquer soi-même.").ToString();
 	}
 	bool bAmbiguous = false;
 	FindPlayer(N, &bAmbiguous);
@@ -201,8 +201,8 @@ FString URixeSafetySubsystem::BlockPlayer(const FString& Name)
 	SyncMutedNames();
 	ApplyVoiceMutes();
 	return (bAmbiguous
-		? FString::Printf(TEXT("Joueur bloqué : %s (plusieurs joueurs portent ce nom : tous sont masqués sur ce PC)."), *N)
-		: FString::Printf(TEXT("Joueur bloqué : %s (chat masqué sur ce PC)."), *N)) + RixeSafety::SavedNote(bSaved);
+		? FString::Format(*NSLOCTEXT("RixeSafetySubsystem", "LabelBlocked0MultiplePlayersUseThisNa604", "Joueur bloqué : {0} (plusieurs joueurs portent ce nom : tous sont masqués sur ce PC).").ToString(), {N})
+		: FString::Format(*NSLOCTEXT("RixeSafetySubsystem", "LabelBlocked0ChatHiddenOnThisPc605", "Joueur bloqué : {0} (chat masqué sur ce PC).").ToString(), {N})) + RixeSafety::SavedNote(bSaved);
 }
 
 FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
@@ -210,7 +210,7 @@ FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
 	const FString N = CleanName(Name);
 	if (Blocked.Remove(N) == 0)
 	{
-		return FString::Printf(TEXT("%s n'est pas bloqué."), *N);
+		return FString::Format(*NSLOCTEXT("RixeSafetySubsystem", "Label0IsNotBlocked606", "{0} n'est pas bloqué.").ToString(), {N});
 	}
 	const bool bSaved = Save();
 	// Remove from the Blueprint mute list too; ApplyVoiceMutes restores voice for players no longer blocked.
@@ -232,7 +232,7 @@ FString URixeSafetySubsystem::UnblockPlayer(const FString& Name)
 	RenamedNames.Reset();
 	SyncMutedNames();
 	ApplyVoiceMutes();
-	return FString::Printf(TEXT("Joueur débloqué : %s."), *N) + RixeSafety::SavedNote(bSaved);
+	return FString::Format(*NSLOCTEXT("RixeSafetySubsystem", "LabelUnblocked0607", "Joueur débloqué : {0}.").ToString(), {N}) + RixeSafety::SavedNote(bSaved);
 }
 
 void URixeSafetySubsystem::SyncMutedNames()
@@ -359,18 +359,18 @@ bool URixeSafetySubsystem::HandleChatCommand(const FString& Msg, FString& OutNot
 	}
 	if (Cmd == TEXT("/unblock"))
 	{
-		OutNote = Parts.Num() > 1 ? UnblockPlayer(Parts[1]) : TEXT("Usage : /unblock nom");
+		OutNote = Parts.Num() > 1 ? UnblockPlayer(Parts[1]) : NSLOCTEXT("RixeSafetySubsystem", "LabelUsageUnblockName609", "Usage : /unblock nom").ToString();
 		return true;
 	}
 	if (Cmd == TEXT("/blocks"))
 	{
 		const TArray<FString> Names = GetBlockedNames();
-		OutNote = Names.Num() ? TEXT("Bloqués : ") + FString::Join(Names, TEXT(", ")) : TEXT("Aucun joueur bloqué.");
+		OutNote = Names.Num() ? NSLOCTEXT("RixeSafetySubsystem", "LabelBlocked610", "Bloqués : ").ToString() + FString::Join(Names, TEXT(", ")) : NSLOCTEXT("RixeSafetySubsystem", "LabelNoBlockedPlayers611", "Aucun joueur bloqué.").ToString();
 		return true;
 	}
 	if (Cmd == TEXT("/report"))
 	{
-		OutNote = TEXT("Il n'y a pas de service de signalement. Bloquez le joueur (/block nom) ; sur un serveur communautaire, contactez son administrateur.");
+		OutNote = NSLOCTEXT("RixeSafetySubsystem", "LabelNoReportingServiceBlockThePlayer612", "Il n'y a pas de service de signalement. Bloquez le joueur (/block nom) ; sur un serveur communautaire, contactez son administrateur.").ToString();
 		return true;
 	}
 	return false;

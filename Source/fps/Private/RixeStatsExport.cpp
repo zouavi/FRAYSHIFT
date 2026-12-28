@@ -344,25 +344,25 @@ bool Write(const FString& Folder, const FSnapshot& Snapshot, FString& OutNote)
 		// The name was free, so these are our own files: no half export is left behind.
 		IFileManager::Get().Delete(*Path(TEXT(".csv")), false, true, true);
 		IFileManager::Get().Delete(*Path(TEXT("-parties.csv")), false, true, true);
-		OutNote = TEXT("Export impossible : le dossier est absent, plein ou protégé en écriture.");
+		OutNote = NSLOCTEXT("RixeStatsExport", "LabelCannotExportFolderMissingFullOrR728", "Export impossible : le dossier est absent, plein ou protégé en écriture.").ToString();
 		return false;
 	}
-	OutNote = FString::Printf(TEXT("Statistiques exportées : %s.csv et %s.json. Ces fichiers ne sont pas chiffrés."), *Name, *Name);
+	OutNote = FString::Format(*NSLOCTEXT("RixeStatsExport", "LabelStatsExportedTo0CsvAnd1JsonFiles729", "Statistiques exportées : {0}.csv et {1}.json. Ces fichiers ne sont pas chiffrés.").ToString(), {Name, Name});
 	if (bMatches)
 	{
-		OutNote += FString::Printf(TEXT(" Parties de l'historique : %s-parties.csv (%d)."), *Name, Snapshot.Matches.Num());
+		OutNote += FString::Format(*NSLOCTEXT("RixeStatsExport", "LabelMatchHistory0PartiesCsv1730", " Parties de l'historique : {0}-parties.csv ({1}).").ToString(), {Name, FString::FromInt(Snapshot.Matches.Num())});
 	}
 	return true;
 }
 
 FString ModesLabel(EModes Modes)
 {
-	return Modes == EModes::TeamDeathmatch ? TEXT("Match à mort par équipe") : Modes == EModes::GunGame ? TEXT("Jeu d'armes") : TEXT("Tous les modes");
+	return Modes == EModes::TeamDeathmatch ? NSLOCTEXT("RixeStatsExport", "LabelTeamDeathmatch731", "Match à mort par équipe").ToString() : Modes == EModes::GunGame ? NSLOCTEXT("RixeStatsExport", "LabelGunGame732", "Jeu d'armes").ToString() : NSLOCTEXT("RixeStatsExport", "LabelAllModes733", "Tous les modes").ToString();
 }
 
 FString DaysLabel(int32 Days)
 {
-	return Days <= 0 ? FString(TEXT("Toutes les dates")) : FString::Printf(TEXT("%d derniers jours"), Days);
+	return Days <= 0 ? NSLOCTEXT("RixeStatsExport", "LabelAllDates734", "Toutes les dates").ToString() : FString::Format(*NSLOCTEXT("RixeStatsExport", "LabelLast0Days735", "{0} derniers jours").ToString(), {FString::FromInt(Days)});
 }
 
 int32 NextDays(int32 Days)

@@ -28,7 +28,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogRixeModeration, Log, All);
 
 namespace RixeModeration
 {
-static const TCHAR* HostOnly = TEXT("Réservé à l'hôte de la partie.");
+static FString HostOnly() { return NSLOCTEXT("RixeModeration", "LabelHostOnly497", "Réservé à l'hôte de la partie.").ToString(); }
 /** The log is cut here; the previous one is kept once. */
 static constexpr int64 MaxLogBytes = 256 * 1024;
 
@@ -77,7 +77,7 @@ static void Remove(APlayerController* Player)
 	// Unpossess before the pawn goes, so that its destruction cannot respawn one for a leaving player.
 	APawn* Pawn = Player->GetPawn();
 	Player->UnPossess();
-	GameMode->GameSession->KickPlayer(Player, FText::FromString(TEXT("Exclu par l'hôte.")));
+	GameMode->GameSession->KickPlayer(Player, NSLOCTEXT("RixeModeration", "LabelKickedByHost498", "Exclu par l'hôte."));
 	if (Pawn)
 	{
 		Pawn->Destroy();
@@ -208,7 +208,7 @@ bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& Ou
 	}
 	if (bNeedsName && Name.IsEmpty())
 	{
-		OutNote = FString::Printf(TEXT("Usage : %s NOM (/joueurs pour la liste)"), *Cmd);
+		OutNote = FString::Format(*NSLOCTEXT("RixeModeration", "LabelUsage0NameJoueursToListPlayers511", "Usage : {0} NOM (/joueurs pour la liste)").ToString(), {Cmd});
 		return true;
 	}
 
@@ -216,13 +216,13 @@ bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& Ou
 	if (!World || !World->GetAuthGameMode())
 	{
 		// Not the server. A moderator may ask it to remove someone; it checks the right itself.
-		OutNote = RixeModeration::HostOnly;
+		OutNote = RixeModeration::HostOnly();
 		const APlayerController* Local = World ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
 		ARixePlayerState* Mine = Local ? Local->GetPlayerState<ARixePlayerState>() : nullptr;
 		if (Cmd == TEXT("/kick") && !Args.IsEmpty() && Mine && Mine->bRixeModerator)
 		{
 			Mine->ServerRixeModeratorKick(Args.Left(64));
-			OutNote = TEXT("Demande d'exclusion envoyée au serveur.");
+			OutNote = NSLOCTEXT("RixeModeration", "LabelKickRequestSentToServer512", "Demande d'exclusion envoyée au serveur.").ToString();
 		}
 		return true;
 	}
@@ -251,7 +251,7 @@ bool URixeModerationSubsystem::HandleChatCommand(const FString& Msg, FString& Ou
 	{
 		const int32 Count = LiftBans(Args);
 		Trace(Actor, TEXT("unban"), Args.IsEmpty() ? FString(TEXT("*")) : Args);
-		OutNote = FString::Printf(TEXT("Bannissements levés : %d."), Count);
+		OutNote = FString::Format(*NSLOCTEXT("RixeModeration", "LabelBansLifted0514", "Bannissements levés : {0}.").ToString(), {FString::FromInt(Count)});
 	}
 	return true;
 }
@@ -291,7 +291,7 @@ FString URixeModerationSubsystem::Kick(const FString& PlayerName, bool bBan, int
 	}
 	else if (!RemoveAbsent(PlayerName, bBan, Days, Found))
 	{
-		return FString::Printf(TEXT("Aucun joueur distant nommé %s (/joueurs pour la liste)."), *PlayerName);
+		return FString::Format(*NSLOCTEXT("RixeModeration", "LabelNoRemotePlayerNamed0UseJoueursTo515", "Aucun joueur distant nommé {0} (/joueurs pour la liste).").ToString(), {PlayerName});
 	}
 	const FString Action = !bBan ? FString(TEXT("kick"))
 		: Days == UntilStop ? FString(TEXT("ban")) : Days == NoEnd ? FString(TEXT("ban toujours")) : FString::Printf(TEXT("ban %dj"), Days);
@@ -299,14 +299,14 @@ FString URixeModerationSubsystem::Kick(const FString& PlayerName, bool bBan, int
 	UE_LOG(LogRixeModeration, Log, TEXT("Removed %s%s."), *Found, bBan ? TEXT(" and banned the address") : TEXT(""));
 	if (!bBan)
 	{
-		return FString::Printf(TEXT("%s est exclu."), *Found);
+		return FString::Format(*NSLOCTEXT("RixeModeration", "Label0WasKicked520", "{0} est exclu.").ToString(), {Found});
 	}
 	if (Days == UntilStop)
 	{
-		return FString::Printf(TEXT("%s est exclu et banni jusqu'à l'arrêt du jeu."), *Found);
+		return FString::Format(*NSLOCTEXT("RixeModeration", "Label0WasKickedAndBannedUntilTheGameC521", "{0} est exclu et banni jusqu'à l'arrêt du jeu.").ToString(), {Found});
 	}
-	return Days == NoEnd ? FString::Printf(TEXT("%s est exclu et banni sans limite de durée."), *Found)
-		: FString::Printf(TEXT("%s est exclu et banni pour %d jour(s)."), *Found, Days);
+	return Days == NoEnd ? FString::Format(*NSLOCTEXT("RixeModeration", "Label0WasKickedAndPermanentlyBanned522", "{0} est exclu et banni sans limite de durée.").ToString(), {Found})
+		: FString::Format(*NSLOCTEXT("RixeModeration", "Label0WasKickedAndBannedFor1Days523", "{0} est exclu et banni pour {1} jour(s).").ToString(), {Found, FString::FromInt(Days)});
 }
 
 FString URixeModerationSubsystem::SetModerator(const FString& PlayerName, bool bModerator, const FString& Actor)
@@ -316,7 +316,7 @@ FString URixeModerationSubsystem::SetModerator(const FString& PlayerName, bool b
 	ARixePlayerState* State = Player ? Player->GetPlayerState<ARixePlayerState>() : nullptr;
 	if (!State)
 	{
-		return FString::Printf(TEXT("Aucun joueur distant nommé %s (/joueurs pour la liste)."), *PlayerName);
+		return FString::Format(*NSLOCTEXT("RixeModeration", "LabelNoRemotePlayerNamed0UseJoueursTo515", "Aucun joueur distant nommé {0} (/joueurs pour la liste).").ToString(), {PlayerName});
 	}
 	if (bModerator)
 	{
@@ -329,7 +329,7 @@ FString URixeModerationSubsystem::SetModerator(const FString& PlayerName, bool b
 	State->bRixeModerator = bModerator;
 	State->ForceNetUpdate();
 	Trace(Actor, bModerator ? TEXT("modo") : TEXT("demodo"), State->GetPlayerName());
-	return State->GetPlayerName() + (bModerator ? TEXT(" peut utiliser /kick.") : TEXT(" n'est plus modérateur."));
+	return State->GetPlayerName() + (bModerator ? NSLOCTEXT("RixeModeration", "LabelCanUseKick526", " peut utiliser /kick.").ToString() : NSLOCTEXT("RixeModeration", "LabelIsNoLongerAModerator527", " n'est plus modérateur.").ToString());
 }
 
 bool URixeModerationSubsystem::IsModerator(const APlayerController* Player) const
@@ -367,9 +367,9 @@ FString URixeModerationSubsystem::ListPlayers() const
 	TArray<FString> Names;
 	for (const APlayerController* Player : RixeModeration::RemotePlayers(World))
 	{
-		Names.Add(Player->PlayerState->GetPlayerName() + (IsModerator(Player) ? TEXT(" (modo)") : TEXT("")));
+		Names.Add(Player->PlayerState->GetPlayerName() + (IsModerator(Player) ? NSLOCTEXT("RixeModeration", "LabelMod529", " (modo)").ToString() : TEXT("")));
 	}
-	return Names.IsEmpty() ? FString(TEXT("Aucun joueur distant.")) : TEXT("Joueurs : ") + FString::Join(Names, TEXT(", "));
+	return Names.IsEmpty() ? NSLOCTEXT("RixeModeration", "LabelNoRemotePlayers530", "Aucun joueur distant.").ToString() : NSLOCTEXT("RixeModeration", "LabelPlayers531", "Joueurs : ").ToString() + FString::Join(Names, TEXT(", "));
 }
 
 void URixeModerationSubsystem::HandlePostLogin(APlayerController* Player)
@@ -536,19 +536,19 @@ FString URixeModerationSubsystem::DescribeBans() const
 	TArray<FString> Entries;	// names and ends only
 	for (const TPair<FString, FString>& Ban : SessionBans)
 	{
-		Entries.Add(Ban.Value + TEXT(" (jusqu'à l'arrêt)"));
+		Entries.Add(Ban.Value + NSLOCTEXT("RixeModeration", "LabelUntilShutdown535", " (jusqu'à l'arrêt)").ToString());
 	}
 	TArray<FStoredBan> Bans;
 	if (!LoadStoredBans(Bans))
 	{
-		Entries.Add(TEXT("liste enregistrée illisible (ServerBans.txt)"));
+		Entries.Add(NSLOCTEXT("RixeModeration", "LabelUnreadableListServerbansTxt536", "liste enregistrée illisible (ServerBans.txt)").ToString());
 	}
 	for (const FStoredBan& Ban : Bans)
 	{
-		Entries.Add(Ban.Name + (Ban.Expiry == 0 ? FString(TEXT(" (sans fin)"))
-			: TEXT(" (jusqu'au ") + FDateTime::FromUnixTimestamp(Ban.Expiry).ToString(TEXT("%Y-%m-%d")) + TEXT(")")));
+		Entries.Add(Ban.Name + (Ban.Expiry == 0 ? NSLOCTEXT("RixeModeration", "LabelPermanent537", " (sans fin)").ToString()
+			: NSLOCTEXT("RixeModeration", "LabelUntil538", " (jusqu'au ").ToString() + FDateTime::FromUnixTimestamp(Ban.Expiry).ToString(TEXT("%Y-%m-%d")) + TEXT(")")));
 	}
-	return Entries.IsEmpty() ? FString(TEXT("Aucun bannissement.")) : TEXT("Bannissements : ") + FString::Join(Entries, TEXT(", "));
+	return Entries.IsEmpty() ? NSLOCTEXT("RixeModeration", "LabelNoBans539", "Aucun bannissement.").ToString() : NSLOCTEXT("RixeModeration", "LabelBans540", "Bannissements : ").ToString() + FString::Join(Entries, TEXT(", "));
 }
 
 void URixeModerationSubsystem::Trace(const FString& Actor, const TCHAR* Action, const FString& Target) const

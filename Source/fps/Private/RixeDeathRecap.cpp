@@ -70,16 +70,16 @@ namespace RixeRecapText
 		switch (Hit.Source)
 		{
 		case ERixeHitSource::Self: return TEXT("toi");
-		case ERixeHitSource::World: return TEXT("chute ou décor");
-		default: return Hit.Attacker.IsEmpty() ? TEXT("joueur inconnu") : Hit.Attacker;
+		case ERixeHitSource::World: return NSLOCTEXT("RixeDeathRecap", "LabelFallOrEnvironment151", "chute ou décor").ToString();
+		default: return Hit.Attacker.IsEmpty() ? NSLOCTEXT("RixeDeathRecap", "LabelUnknownPlayer152", "joueur inconnu").ToString() : Hit.Attacker;
 		}
 	}
 
 	static FString With(const FRixeRecapHit& Hit)
 	{
-		const FString Weapon = Hit.Weapon.IsNone() ? FString(TEXT("arme inconnue")) : Hit.Weapon.ToString();
+		const FString Weapon = Hit.Weapon.IsNone() ? NSLOCTEXT("RixeDeathRecap", "LabelUnknownWeapon153", "arme inconnue").ToString() : Hit.Weapon.ToString();
 		if (Hit.bArea) return Weapon + TEXT(", explosion");
-		if (Hit.Zone == ERixeHitZone::Head) return Weapon + TEXT(", tête");
+		if (Hit.Zone == ERixeHitZone::Head) return Weapon + NSLOCTEXT("RixeDeathRecap", "LabelHeadshot154", ", tête").ToString();
 		if (Hit.Zone == ERixeHitZone::Body) return Weapon + TEXT(", corps");
 		return Weapon;
 	}
@@ -91,10 +91,10 @@ namespace RixeRecapText
 		{
 			Line += FString::Printf(TEXT(" (%s)"), *With(Hit));
 		}
-		Line += FString::Printf(TEXT("   -%d PV"), FMath::RoundToInt(Hit.Lost));
+		Line += FString::Format(*NSLOCTEXT("RixeDeathRecap", "Label0Hp155", "   -{0} PV").ToString(), {FString::FromInt(FMath::RoundToInt(Hit.Lost))});
 		if (Hit.Count > 1)
 		{
-			Line += FString::Printf(TEXT(" en %d impacts"), Hit.Count);
+			Line += FString::Format(*NSLOCTEXT("RixeDeathRecap", "LabelIn0Hits156", " en {0} impacts").ToString(), {FString::FromInt(Hit.Count)});
 		}
 		if (Hit.Metres > 0.f)
 		{
@@ -117,24 +117,26 @@ TArray<FString> FRixeDeathRecap::Lines() const
 	{
 	case ERixeHitSource::Player:
 		// "Last hit", not "eliminated by": other players may have done most of it.
-		Out.Add(FString::Printf(TEXT("Dernier coup : %s (%s)"), *Who(Final), *With(Final)));
+		Out.Add(FString::Format(*NSLOCTEXT("RixeDeathRecap", "LabelFinalHit01157", "Dernier coup : {0} ({1})").ToString(), {Who(Final), With(Final)}));
 		break;
 	case ERixeHitSource::Self:
-		Out.Add(TEXT("Dernier coup : ton propre tir"));
+		Out.Add(NSLOCTEXT("RixeDeathRecap", "LabelFinalHitYourOwnShot158", "Dernier coup : ton propre tir").ToString());
 		break;
 	default:
-		Out.Add(TEXT("Dernier coup : chute ou décor"));
+		Out.Add(NSLOCTEXT("RixeDeathRecap", "LabelFinalHitFallOrEnvironment159", "Dernier coup : chute ou décor").ToString());
 		break;
 	}
 	if (!CreditedTo.IsEmpty())
 	{
-		Out.Add(FString::Printf(TEXT("Élimination comptée pour %s"), *CreditedTo));
+		Out.Add(FString::Format(*NSLOCTEXT("RixeDeathRecap", "LabelEliminationCreditedTo0160", "Élimination comptée pour {0}").ToString(), {CreditedTo}));
 	}
 	const int32 First = FMath::Max(0, Hits.Num() - ShownRows);
 	const int32 Older = First + Dropped;
 	if (Older > 0)
 	{
-		Out.Add(FString::Printf(TEXT("%d plus ancien%s non affiché%s"), Older, Older > 1 ? TEXT("s") : TEXT(""), Older > 1 ? TEXT("s") : TEXT("")));
+		Out.Add(FString::Format(*(Older > 1 ?
+			NSLOCTEXT("RixeDeathRecap", "LabelEarlierHitsHidden0161Plural", "{0} plus anciens non affichés") :
+			NSLOCTEXT("RixeDeathRecap", "LabelEarlierHitsHidden0161", "{0} plus ancien non affiché")).ToString(), {FString::FromInt(Older)}));
 	}
 	for (int32 i = First; i < Hits.Num(); ++i)
 	{
@@ -161,10 +163,10 @@ TArray<FString> FRixeDeathRecap::Lines() const
 		{
 			Parts.Add(FString::Printf(TEXT("%s %d"), *Shares[i].Key, FMath::RoundToInt(Shares[i].Value)));
 		}
-		FString Line = TEXT("PV perdus : ") + FString::Join(Parts, TEXT(", "));
+		FString Line = NSLOCTEXT("RixeDeathRecap", "LabelHpLost162", "PV perdus : ").ToString() + FString::Join(Parts, TEXT(", "));
 		if (Shares.Num() > 4)
 		{
-			Line += FString::Printf(TEXT(", +%d autres"), Shares.Num() - 4);
+			Line += FString::Format(*NSLOCTEXT("RixeDeathRecap", "Label0More163", ", +{0} autres").ToString(), {FString::FromInt(Shares.Num() - 4)});
 		}
 		Out.Add(Line);
 	}
@@ -210,7 +212,7 @@ int32 URixeDeathRecapWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	{
 		return LayerId;
 	}
-	Lines.Add(TEXT("Retour arrière ou B (manette) : fermer"));
+	Lines.Add(NSLOCTEXT("RixeDeathRecap", "LabelBackspaceOrBControllerClose164", "Retour arrière ou B (manette) : fermer").ToString());
 
 	const TSharedRef<FSlateFontMeasure> Measure = Renderer->GetFontMeasureService();
 	const FSlateFontInfo Title = FCoreStyle::GetDefaultFontStyle("Bold", 18), Other = FCoreStyle::GetDefaultFontStyle("Bold", 13);

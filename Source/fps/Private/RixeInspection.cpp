@@ -58,9 +58,9 @@ namespace
 
 		FString Describe() const
 		{
-			if (Interval <= 0 || Magazine <= 0 || Pellets <= 0) return TEXT("Données indisponibles");
+			if (Interval <= 0 || Magazine <= 0 || Pellets <= 0) return NSLOCTEXT("RixeInspection", "LabelDataUnavailable234", "Données indisponibles").ToString();
 			const FString Hit = Pellets > 1 ? FString::Printf(TEXT("%d × %.0f"), Pellets, Damage)
-				: FString::Printf(TEXT("%.0f   /   tête %.0f"), Damage, Head);
+				: FString::Format(*NSLOCTEXT("RixeInspection", "Label0Head1235", "{0}   /   tête {1}").ToString(), {FString::Printf(TEXT("%.0f"), Damage), FString::Printf(TEXT("%.0f"), Head)});
 			auto Decimal = [](double Value)
 			{
 				FString Number = FString::Printf(TEXT("%.5f"), Value);
@@ -68,10 +68,10 @@ namespace
 				Number.RemoveFromEnd(TEXT("."));
 				return Number.Replace(TEXT("."), TEXT(","));
 			};
-			return FString::Printf(TEXT("Dégâts    %s\nCadence    %.0f coups/min\n%s    ·    %d coups\nRechargement    %s s\nPortée    %s m\nMobilité    %.0f %%\nDispersion    %s°\nRecul    %s    ·    FOV ×%s"),
-				*Hit, 60. / Interval, bAutomatic ? TEXT("Auto") : TEXT("Semi-auto"), Magazine,
-				*Decimal(Reload), *Decimal(Range / 100.), Mobility * 100., *Decimal(Spread),
-				*Decimal(FMath::Abs(Recoil)), *Decimal(Ads));
+			return FString::Format(*NSLOCTEXT("RixeInspection", "LabelDamage0FireRate1Rpm23RoundsReloa236", "Dégâts    {0}\nCadence    {1} coups/min\n{2}    ·    {3} coups\nRechargement    {4} s\nPortée    {5} m\nMobilité    {6} %\nDispersion    {7}°\nRecul    {8}    ·    FOV ×{9}").ToString(), {
+			Hit, FString::Printf(TEXT("%.0f"), 60. / Interval), FString(bAutomatic ? *NSLOCTEXT("RixeInspection", "LabelAuto742", "Auto").ToString() : *NSLOCTEXT("RixeInspection", "LabelSemiAuto743", "Semi-auto").ToString()),
+			FString::FromInt(Magazine), Decimal(Reload), Decimal(Range / 100.),
+			FString::Printf(TEXT("%.0f"), Mobility * 100.), Decimal(Spread), Decimal(FMath::Abs(Recoil)), Decimal(Ads)});
 		}
 	};
 }
@@ -80,7 +80,7 @@ FString FRixeInspectionChoice::Describe() const
 {
 	const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"), *Weapon, *Weapon);
 	auto* Type = LoadClass<AActor>(nullptr, *Path);
-	return Type ? FArsenalValues(Type, Bits).Describe() : FString(TEXT("Données indisponibles"));
+	return Type ? FArsenalValues(Type, Bits).Describe() : NSLOCTEXT("RixeInspection", "LabelDataUnavailable234", "Données indisponibles").ToString();
 }
 
 
@@ -394,7 +394,7 @@ void SRixeInspection::Refresh()
 	}
 	const bool bGallery = Compare != INDEX_NONE;
 	if (OnGallery) OnGallery(bExpanded || bGallery);
-	const TCHAR* Names[] = { TEXT("ORIGINE"), TEXT("ONYX"), TEXT("MAGENTA"), TEXT("ARCTIQUE"), TEXT("TOXIQUE"), TEXT("OR"), TEXT("AURORE") };
+	const FString Names[] = { NSLOCTEXT("RixeInspection", "LabelOriginal257", "ORIGINE").ToString(), NSLOCTEXT("RixeInspection", "LabelOnyx258", "ONYX").ToString(), NSLOCTEXT("RixeInspection", "LabelMagenta259", "MAGENTA").ToString(), NSLOCTEXT("RixeInspection", "LabelArctic260", "ARCTIQUE").ToString(), NSLOCTEXT("RixeInspection", "LabelToxic261", "TOXIQUE").ToString(), NSLOCTEXT("RixeInspection", "LabelGold262", "OR").ToString(), NSLOCTEXT("RixeInspection", "LabelAurora263", "AURORE").ToString() };
 	auto Text = [](FString Label, int32 Size, FLinearColor Color)
 	{
 		return SNew(STextBlock).Text(FText::FromString(Label)).ColorAndOpacity(Color)
@@ -423,15 +423,16 @@ void SRixeInspection::Refresh()
 	{
 		Box->AddSlot().FillHeight(1)[SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SNew(SRixeWeaponCard).Weapon(Current.Model ? Current.Model->GetName() : Current.Weapon)]];
 		Box->AddSlot().AutoHeight().Padding(0,5)
-		[Text(bOpen ? TEXT("Aperçu indisponible") : FString::Printf(TEXT("%s   /   Aperçu de base     /     Finition choisie %s"), Current.Model ? *Current.Model->GetName().RightChop(7) : TEXT("STANDARD"), Names[Current.Skin]), 14, FLinearColor::White)];
-		if (bMatch) Box->AddSlot().AutoHeight()[Button(bOpen ? TEXT("Retour 2D") : TEXT("Regarder l’arme"), [this](){ bOpen = !bOpen; Refresh(); })];
+		[Text(bOpen ? NSLOCTEXT("RixeInspection", "LabelPreviewUnavailable264", "Aperçu indisponible").ToString() : FString::Format(*NSLOCTEXT("RixeInspection", "Label0BasePreviewSelectedFinish1265", "{0}   /   Aperçu de base     /     Finition choisie {1}").ToString(), {
+			FString(Current.Model ? *Current.Model->GetName().RightChop(7) : TEXT("STANDARD")), Names[Current.Skin]}), 14, FLinearColor::White)];
+		if (bMatch) Box->AddSlot().AutoHeight()[Button(bOpen ? NSLOCTEXT("RixeInspection", "LabelBackTo2D267", "Retour 2D").ToString() : NSLOCTEXT("RixeInspection", "LabelViewWeapon268", "Regarder l’arme").ToString(), [this](){ bOpen = !bOpen; Refresh(); })];
 		return;
 	}
 	auto Views = SNew(SHorizontalBox);
 	Box->AddSlot().FillHeight(1)[Views];
 	for (int32 i = 0; i < (bGallery ? 2 : 1); ++i)
 	{
-		const FString Label = FString(i ? TEXT("APERÇU   /   ") : TEXT("CLASSE   /   ")) + (Current.Model ? Current.Model->GetName().RightChop(7) + TEXT("   /   ") : FString()) + Names[i ? Compare : Current.Skin];
+		const FString Label = FString(i ? NSLOCTEXT("RixeInspection", "LabelPreview269", "APERÇU   /   ").ToString() : NSLOCTEXT("RixeInspection", "LabelLoadout270", "CLASSE   /   ").ToString()) + (Current.Model ? Current.Model->GetName().RightChop(7) + TEXT("   /   ") : FString()) + Names[i ? Compare : Current.Skin];
 		Views->AddSlot().FillWidth(1).Padding(3)
 		[
 			SNew(SVerticalBox)
@@ -444,34 +445,34 @@ void SRixeInspection::Refresh()
 		];
 	}
 	Box->AddSlot().AutoHeight().Padding(0,6)
-	[Text(TEXT("Glisser / flèches / stick droit    ·    Zoom  molette / ± / LB RB"), 11, FLinearColor(.62f,.76f,.81f))];
+	[Text(NSLOCTEXT("RixeInspection", "LabelDragArrowsRightStickZoomWheelLbR271", "Glisser / flèches / stick droit    ·    Zoom  molette / ± / LB RB").ToString(), 11, FLinearColor(.62f,.76f,.81f))];
 	auto Bar = SNew(SHorizontalBox);
 	Box->AddSlot().AutoHeight()[Bar];
-	Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Inspecter"), [this]()
+	Bar->AddSlot().FillWidth(1).Padding(2)[Button(NSLOCTEXT("RixeInspection", "LabelInspect272", "Inspecter").ToString(), [this]()
 	{
 		MagazineMotion = 0;
 		Motion = bReduceMotion ? 0.f : 3.f;
 		bExpanded = true;
 		Refresh();
 	})];
-	Bar->AddSlot().FillWidth(1).Padding(2)[Button(bGallery ? TEXT("Autre finition") : TEXT("Comparer"), [this]()
+	Bar->AddSlot().FillWidth(1).Padding(2)[Button(bGallery ? NSLOCTEXT("RixeInspection", "LabelNextFinish273", "Autre finition").ToString() : NSLOCTEXT("RixeInspection", "LabelCompare274", "Comparer").ToString(), [this]()
 	{
 		Compare = ((Compare == INDEX_NONE ? Current.Skin : Compare) + 1) % 7;
 		if (Compare == Current.Skin) Compare = (Compare + 1) % 7;
 		Refresh();
 	})];
-	Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Recentrer"), [this](){ ResetPose(); })];
-	if (bGallery || bExpanded) Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Retour aux classes"), [this](){ Compare = INDEX_NONE; bExpanded = false; Refresh(); })];
+	Bar->AddSlot().FillWidth(1).Padding(2)[Button(NSLOCTEXT("RixeInspection", "LabelCenter275", "Recentrer").ToString(), [this](){ ResetPose(); })];
+	if (bGallery || bExpanded) Bar->AddSlot().FillWidth(1).Padding(2)[Button(NSLOCTEXT("RixeInspection", "LabelBackToLoadouts276", "Retour aux classes").ToString(), [this](){ Compare = INDEX_NONE; bExpanded = false; Refresh(); })];
 	if (Current.Weapon != TEXT("Revolver") && Current.Weapon != TEXT("Shotgun"))
 	{
-		Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Chargeur"), [this]()
+		Bar->AddSlot().FillWidth(1).Padding(2)[Button(NSLOCTEXT("RixeInspection", "LabelMagazine277", "Chargeur").ToString(), [this]()
 		{
 			ResetPose();
 			MagazineMotion = bReduceMotion ? 0.f : .35f;
 			if (bReduceMotion) { Tilt = -55.f; Zoom = 1.14f; }
 		})];
 	}
-	if (bMatch) Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Retour 2D"), [this](){ Compare = INDEX_NONE; bExpanded = false; bOpen = false; Refresh(); })];
+	if (bMatch) Bar->AddSlot().FillWidth(1).Padding(2)[Button(NSLOCTEXT("RixeInspection", "LabelBackTo2D267", "Retour 2D").ToString(), [this](){ Compare = INDEX_NONE; bExpanded = false; bOpen = false; Refresh(); })];
 	Studio->SettlingFrames = 3;
 	bDirty = true;
 }

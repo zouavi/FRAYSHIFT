@@ -10,11 +10,388 @@
       ]
     },
     {
+      "namespace": "RixeArsenal",
+      "key": "Arctic",
+      "fr_source": "ARCTIQUE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1248"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Aurora",
+      "fr_source": "AURORE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1251"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Compensator",
+      "fr_source": "COMPENSATEUR",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1240"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "DMR",
+      "fr_source": "FUSIL TACTIQUE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1233"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Gold",
+      "fr_source": "OR",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1250"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Grip",
+      "fr_source": "POIGNÉE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1242"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "LMG",
+      "fr_source": "MITRAILLEUSE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1232"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Laser",
+      "fr_source": "LASER",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1243"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Mag",
+      "fr_source": "CHARGEUR +",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1244"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Magenta",
+      "fr_source": "MAGENTA",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1247"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Onyx",
+      "fr_source": "ONYX",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1246"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Original",
+      "fr_source": "ORIGINE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1245"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Pistol",
+      "fr_source": "PISTOLET",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1236"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "RedDot",
+      "fr_source": "POINT ROUGE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1238"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Revolver",
+      "fr_source": "REVOLVER",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1237"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Rifle",
+      "fr_source": "FUSIL D'ASSAUT",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1230"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "SMG",
+      "fr_source": "MITRAILLETTE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1231"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Scope2x",
+      "fr_source": "LUNETTE ×2",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1239"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Shotgun",
+      "fr_source": "POMPE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1235"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Sniper",
+      "fr_source": "PRÉCISION",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1234"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Suppressor",
+      "fr_source": "SILENCIEUX",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1241"
+      ]
+    },
+    {
+      "namespace": "RixeArsenal",
+      "key": "Toxic",
+      "fr_source": "TOXIQUE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1249"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelCannotUseThisDeviceTryAgainShort39",
+      "fr_source": "Cette sortie n'a pas pu être utilisée. Réessayez dans un instant.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:167"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelDeviceUnavailableUsingTheWindows35",
+      "fr_source": "La sortie choisie n'est plus disponible : retour à la sortie par défaut de Windows.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:129"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelMonoOutputLeftAndRightCannotBeDi31",
+      "fr_source": " Cette sortie n'a qu'un canal : la gauche et la droite ne peuvent pas être distinguées.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:91"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelNoAudioDeviceFoundYouCanPlayWith34",
+      "fr_source": "Aucune sortie audio trouvée. Le jeu reste jouable sans son.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:124",
+        "Source/fps/Private/RixeAudioOutput.cpp:176"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelNoSoundCheckTheOutputAndMasterVo33",
+      "fr_source": " Rien entendu ? Vérifiez la sortie choisie et le volume général du jeu.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:97"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelOneLowToneOnTheLeft28",
+      "fr_source": "Une note grave à gauche.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:87"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelOutput0756",
+      "fr_source": "Sortie : {0}",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:223"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelOutputChangedForThisSessionOnlyR38",
+      "fr_source": "Sortie changée pour le jeu seulement, jusqu'à sa fermeture. Lancez un test.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:160"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelOutputWindowsDefault041",
+      "fr_source": "Sortie : par défaut de Windows ({0})",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:221"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelOutputWindowsDefault42",
+      "fr_source": "Sortie : par défaut de Windows",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:221"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelSwitchingOutput36",
+      "fr_source": "Changement de sortie...",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:143"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelTestUnavailableWhileGameAudioIsO40",
+      "fr_source": "Le test n'a pas pu être joué : le son du jeu est désactivé.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:200"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelThisOutputIsMutedInWindowsUnmute26",
+      "fr_source": "Cette sortie est coupée dans Windows : réactivez le son pour entendre le test.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:81"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelThreeTonesOnBothSides30",
+      "fr_source": "Trois notes des deux côtés.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:88"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelTwoHighTonesOnTheRight29",
+      "fr_source": "Deux notes aiguës à droite.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:88"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelWindowsVolume032",
+      "fr_source": " Volume Windows : {0} %.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:95"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "LabelWindowsVolumeIsZeroForThisOutput27",
+      "fr_source": "Le volume de cette sortie est à zéro dans Windows.",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:85"
+      ]
+    },
+    {
+      "namespace": "RixeAudioOutput",
+      "key": "Unavailable",
+      "fr_source": "indisponible",
+      "references": [
+        "Source/fps/Private/RixeAudioOutput.cpp:223"
+      ]
+    },
+    {
+      "namespace": "RixeBugCategories",
+      "key": "Audio",
+      "fr_source": "Audio",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:62"
+      ]
+    },
+    {
+      "namespace": "RixeBugCategories",
+      "key": "Crash",
+      "fr_source": "Crash",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:60"
+      ]
+    },
+    {
+      "namespace": "RixeBugCategories",
+      "key": "Gameplay",
+      "fr_source": "Gameplay",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:66"
+      ]
+    },
+    {
+      "namespace": "RixeBugCategories",
+      "key": "Input",
+      "fr_source": "Commandes",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:63"
+      ]
+    },
+    {
+      "namespace": "RixeBugCategories",
+      "key": "Network",
+      "fr_source": "Réseau",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:64"
+      ]
+    },
+    {
+      "namespace": "RixeBugCategories",
+      "key": "UI",
+      "fr_source": "Interface",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:65"
+      ]
+    },
+    {
+      "namespace": "RixeBugCategories",
+      "key": "Visual",
+      "fr_source": "Visuel",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:61"
+      ]
+    },
+    {
       "namespace": "RixeBugReportPanel",
       "key": "Back",
       "fr_source": "Retour",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:181"
+        "Source/fps/Private/RixeBugReportPanel.cpp:191"
       ]
     },
     {
@@ -22,7 +399,7 @@
       "key": "Complete",
       "fr_source": "Compléter",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:380"
+        "Source/fps/Private/RixeBugReportPanel.cpp:389"
       ]
     },
     {
@@ -30,7 +407,7 @@
       "key": "Context",
       "fr_source": "Ajouter la version du jeu, la plateforme et la carte",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:119"
+        "Source/fps/Private/RixeBugReportPanel.cpp:129"
       ]
     },
     {
@@ -38,7 +415,7 @@
       "key": "Copy",
       "fr_source": "Copier",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:384"
+        "Source/fps/Private/RixeBugReportPanel.cpp:393"
       ]
     },
     {
@@ -46,7 +423,7 @@
       "key": "Delete",
       "fr_source": "Supprimer",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:398"
+        "Source/fps/Private/RixeBugReportPanel.cpp:407"
       ]
     },
     {
@@ -54,7 +431,7 @@
       "key": "Description",
       "fr_source": "Décrivez le problème (obligatoire)",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:91"
+        "Source/fps/Private/RixeBugReportPanel.cpp:101"
       ]
     },
     {
@@ -62,7 +439,151 @@
       "key": "Expected",
       "fr_source": "Résultat attendu (facultatif)",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:107"
+        "Source/fps/Private/RixeBugReportPanel.cpp:117"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelAlreadySavedAsReport0124",
+      "fr_source": "Déjà enregistré : rapport {0}.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:318"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelCannotDeleteReport0132",
+      "fr_source": "Le rapport {0} n'a pas pu être supprimé.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:362"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelCannotReadFile134",
+      "fr_source": "Lecture impossible.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:402"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelDescribeTheIssueFirst125",
+      "fr_source": "Décrivez d'abord le problème.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:321"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelNew758",
+      "fr_source": "(nouveau)",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:290"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelNewReport129",
+      "fr_source": "Nouveau rapport.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:347"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelPreviewOfTheExactFileContents119",
+      "fr_source": "Aperçu : voici exactement ce que contiendra le fichier.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:293"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelReport01757",
+      "fr_source": "Rapport {0} - {1}",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:379"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelReport01LocallyNothingWasSentSen121",
+      "fr_source": "Rapport {0} {1} sur ce PC. Rien n'est envoyé : envoyez le fichier vous-même.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:313"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelReport0Copied133",
+      "fr_source": "Rapport {0} copié.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:402"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelReport0Deleted131",
+      "fr_source": "Rapport {0} supprimé.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:361"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelReportTooLongToUpdateCreateANewO127",
+      "fr_source": "Ce rapport est trop long pour être complété : faites un nouveau rapport.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:327"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelReviewTheTechnicalReportBelowThe120",
+      "fr_source": "Relisez le rapport technique ci-dessous, puis cliquez de nouveau sur « Enregistrer ».",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:302"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelSaved123",
+      "fr_source": "enregistré",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:314"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelUpdateReport0ThenSelectSave130",
+      "fr_source": "Complément du rapport {0} : écrivez puis « Enregistrer ».",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:355"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelUpdated122",
+      "fr_source": "complété",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:314"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelWriteFailedCheckFreeSpaceAndPerm128",
+      "fr_source": "Échec : le fichier n'a pas pu être écrit (disque plein ou protégé ?). Rien n'est enregistré.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:330"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "LabelYouHave0LocalReportsDeleteOneFir126",
+      "fr_source": "Déjà {0} rapports sur ce PC : supprimez-en un d'abord.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:324"
       ]
     },
     {
@@ -70,7 +591,7 @@
       "key": "New",
       "fr_source": "Nouveau",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:140"
+        "Source/fps/Private/RixeBugReportPanel.cpp:150"
       ]
     },
     {
@@ -78,7 +599,7 @@
       "key": "None",
       "fr_source": "Aucun rapport sur ce PC.",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:407"
+        "Source/fps/Private/RixeBugReportPanel.cpp:416"
       ]
     },
     {
@@ -86,7 +607,7 @@
       "key": "Note",
       "fr_source": "Le jeu n'envoie rien : il écrit un fichier sur ce PC. Relisez-le puis envoyez-le vous-même, par exemple dans un ticket sur github.com/zouavi/FRAYSHIFT/issues (lisible par tous). Vous pouvez y joindre une capture d'écran.",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:80"
+        "Source/fps/Private/RixeBugReportPanel.cpp:90"
       ]
     },
     {
@@ -94,7 +615,7 @@
       "key": "Observed",
       "fr_source": "Résultat observé (facultatif)",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:113"
+        "Source/fps/Private/RixeBugReportPanel.cpp:123"
       ]
     },
     {
@@ -102,7 +623,7 @@
       "key": "Open",
       "fr_source": "Ouvrir le dossier",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:144"
+        "Source/fps/Private/RixeBugReportPanel.cpp:154"
       ]
     },
     {
@@ -110,7 +631,7 @@
       "key": "Preview",
       "fr_source": "Aperçu",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:132"
+        "Source/fps/Private/RixeBugReportPanel.cpp:142"
       ]
     },
     {
@@ -118,7 +639,7 @@
       "key": "SaveReport",
       "fr_source": "Enregistrer",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:136"
+        "Source/fps/Private/RixeBugReportPanel.cpp:146"
       ]
     },
     {
@@ -126,7 +647,7 @@
       "key": "Steps",
       "fr_source": "Étapes pour reproduire (facultatif)",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:98"
+        "Source/fps/Private/RixeBugReportPanel.cpp:108"
       ]
     },
     {
@@ -134,7 +655,7 @@
       "key": "Technical",
       "fr_source": "Ajouter le rapport technique : matériel, connexion, erreurs du journal (sans adresses)",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:124"
+        "Source/fps/Private/RixeBugReportPanel.cpp:134"
       ]
     },
     {
@@ -142,7 +663,47 @@
       "key": "Title",
       "fr_source": "Signaler un bug",
       "references": [
-        "Source/fps/Private/RixeBugReportPanel.cpp:75"
+        "Source/fps/Private/RixeBugReportPanel.cpp:85"
+      ]
+    },
+    {
+      "namespace": "RixeConnectCode",
+      "key": "LabelCodeExpiredAskTheHostForANewOne140",
+      "fr_source": "Code expiré : demandez un nouveau code à l'hôte.",
+      "references": [
+        "Source/fps/Private/RixeConnectCode.cpp:245"
+      ]
+    },
+    {
+      "namespace": "RixeConnectCode",
+      "key": "LabelCodeFromANewerVersionUpdateYourG138",
+      "fr_source": "Ce code vient d'une version plus récente du jeu : mettez le jeu à jour.",
+      "references": [
+        "Source/fps/Private/RixeConnectCode.cpp:235"
+      ]
+    },
+    {
+      "namespace": "RixeConnectCode",
+      "key": "LabelIncompleteOrIncorrectCodeCopyThe137",
+      "fr_source": "Code incomplet ou mal copié : recopiez-le en entier.",
+      "references": [
+        "Source/fps/Private/RixeConnectCode.cpp:233"
+      ]
+    },
+    {
+      "namespace": "RixeConnectCode",
+      "key": "LabelMatchCodesStartWithRixe136",
+      "fr_source": "Ce n'est pas un code de partie : il commence par RIXE-.",
+      "references": [
+        "Source/fps/Private/RixeConnectCode.cpp:231"
+      ]
+    },
+    {
+      "namespace": "RixeConnectCode",
+      "key": "LabelYourGameVersionDiffersFromTheHos139",
+      "fr_source": "Version du jeu différente de celle de l'hôte.",
+      "references": [
+        "Source/fps/Private/RixeConnectCode.cpp:241"
       ]
     },
     {
@@ -235,6 +796,30 @@
     },
     {
       "namespace": "RixeConnectPanel",
+      "key": "LabelCopiedPasteItIntoYourMessage142",
+      "fr_source": " Copié : collez-le dans le message à votre ami.",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:296"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "LabelPasteTheCodeYouReceivedFirst143",
+      "fr_source": "Collez d'abord le code reçu.",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:319"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "LabelServerRemoved141",
+      "fr_source": "Serveur retiré.",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:265"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
       "key": "Revoke",
       "fr_source": "Révoquer",
       "references": [
@@ -303,6 +888,22 @@
       "fr_source": "Partie privée",
       "references": [
         "Source/fps/Private/RixeConnectPanel.cpp:79"
+      ]
+    },
+    {
+      "namespace": "RixeConnection",
+      "key": "Expired",
+      "fr_source": "Code expiré : demandez un nouveau code à l'hôte.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:315"
+      ]
+    },
+    {
+      "namespace": "RixeConnection",
+      "key": "Unavailable",
+      "fr_source": "Impossible de rejoindre pour le moment.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:264"
       ]
     },
     {
@@ -578,6 +1179,230 @@
       ]
     },
     {
+      "namespace": "RixeDeathRecap",
+      "key": "Label0Hp155",
+      "fr_source": "   -{0} PV",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:94"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "Label0More163",
+      "fr_source": ", +{0} autres",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:169"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelBackspaceOrBControllerClose164",
+      "fr_source": "Retour arrière ou B (manette) : fermer",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:215"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelEarlierHitsHidden0161",
+      "fr_source": "{0} plus ancien non affiché",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:139"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelEarlierHitsHidden0161Plural",
+      "fr_source": "{0} plus anciens non affichés",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:138"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelEliminationCreditedTo0160",
+      "fr_source": "Élimination comptée pour {0}",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:131"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelFallOrEnvironment151",
+      "fr_source": "chute ou décor",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:73"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelFinalHit01157",
+      "fr_source": "Dernier coup : {0} ({1})",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:120"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelFinalHitFallOrEnvironment159",
+      "fr_source": "Dernier coup : chute ou décor",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:126"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelFinalHitYourOwnShot158",
+      "fr_source": "Dernier coup : ton propre tir",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:123"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelHeadshot154",
+      "fr_source": ", tête",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:82"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelHpLost162",
+      "fr_source": "PV perdus : ",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:166"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelIn0Hits156",
+      "fr_source": " en {0} impacts",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:97"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelUnknownPlayer152",
+      "fr_source": "joueur inconnu",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:74"
+      ]
+    },
+    {
+      "namespace": "RixeDeathRecap",
+      "key": "LabelUnknownWeapon153",
+      "fr_source": "arme inconnue",
+      "references": [
+        "Source/fps/Private/RixeDeathRecap.cpp:80"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelAwardsUpTo0KillsAnd1AssistsPerOp173",
+      "fr_source": "Distinctions : au plus {0} éliminations et {1} assistances retenues contre un même adversaire ; robots exclus.",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:222"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelAwardsUpTo0KillsPerOpponentBotsA171",
+      "fr_source": "Distinctions : au plus {0} éliminations retenues contre un même adversaire ; ni robots, ni vainqueur.",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:214"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelBlue741",
+      "fr_source": "bleue",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:195"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelCoolHead01CreditedKillsInOneLife166",
+      "fr_source": "SANG-FROID : {0}, {1} éliminations retenues sans mourir",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:185"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelHostCalculatedOneAwardPerPlayerN170",
+      "fr_source": "Calculées par l'hôte de la partie, une par joueur au plus, sans bonus.",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:204"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelMinimum0Kills1AssistsOr2KillsInO174",
+      "fr_source": "Minimum : {0} éliminations, {1} assistances, ou {2} éliminations sans mourir contre {3} adversaires.",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:223"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelMinimum0Kills1OpponentsOr2KillsI172",
+      "fr_source": "Minimum : {0} éliminations, {1} adversaires différents, ou {2} éliminations sans mourir contre {3} adversaires.",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:215"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelRed740",
+      "fr_source": "rouge",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:195"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelTeam0Kills1AssistedBy2DifferentP175",
+      "fr_source": "Équipe : {0} éliminations, dont {1} avec l'aide de {2} joueurs différents.",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:228"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelTeamwork0Team1AssistedKillsOutOf169",
+      "fr_source": "ESPRIT D'ÉQUIPE : équipe {0}, {1} éliminations faites à plusieurs sur {2} retenues",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:194"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelTopAttacker01CreditedKills167",
+      "fr_source": "MEILLEURE ATTAQUE : {0}, {1} éliminations retenues",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:188"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelTopSupport01CreditedAssists165",
+      "fr_source": "MEILLEUR SOUTIEN : {0}, {1} assistances retenues",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:182"
+      ]
+    },
+    {
+      "namespace": "RixeDistinctions",
+      "key": "LabelVersatile01DifferentOpponentsEli168",
+      "fr_source": "ADVERSAIRES VARIÉS : {0}, {1} adversaires différents éliminés",
+      "references": [
+        "Source/fps/Private/RixeDistinctions.cpp:191"
+      ]
+    },
+    {
       "namespace": "RixeFriendsPanel",
       "key": "Add",
       "fr_source": "Ajouter",
@@ -631,6 +1456,30 @@
       "fr_source": "Code d'un ami (Nom~...)",
       "references": [
         "Source/fps/Private/RixeFriendsPanel.cpp:107"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "LabelFriendCodeCopiedOnlyShareItWithP179",
+      "fr_source": "Votre code ami est copié. Envoyez-le seulement aux personnes de votre choix.",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:269"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "LabelFriendRemoved178",
+      "fr_source": "Ami retiré.",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:255"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "LabelPasteAFriendCodeFirst177",
+      "fr_source": "Collez d'abord le code d'un ami.",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:226"
       ]
     },
     {
@@ -1531,6 +2380,63 @@
     },
     {
       "namespace": "RixeGraphicsPanel",
+      "key": "LabelCannotDeleteConfigurationWriteFa188",
+      "fr_source": "Configuration non supprimée (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1262"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "LabelConfigurationNotFound185",
+      "fr_source": "Configuration introuvable.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1242",
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1262"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "LabelDeleted0187",
+      "fr_source": "« {0} » supprimée.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1261"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "LabelDisplayUnchangedCouldNotBackUpPr183",
+      "fr_source": "Affichage non changé : l'ancien réglage n'a pas pu être mis de côté.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:749"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "LabelGraphicsSettingsCouldNotBeSaved182",
+      "fr_source": "Réglages graphiques non enregistrés (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:418"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "LabelRenamed0To1186",
+      "fr_source": "« {0} » renommée en « {1} ».",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1252"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "LabelSaved0184",
+      "fr_source": "Configuration « {0} » enregistrée.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1227"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
       "key": "Less",
       "fr_source": "Moins d'options",
       "references": [
@@ -1550,7 +2456,7 @@
       "key": "MenuButton",
       "fr_source": "{0}  ›  modifier",
       "references": [
-        "Source/fps/Private/RixeGraphicsPanel.cpp:1374"
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1376"
       ]
     },
     {
@@ -1566,7 +2472,7 @@
       "key": "MenuRow",
       "fr_source": "Qualité graphique",
       "references": [
-        "Source/fps/Private/RixeGraphicsPanel.cpp:1420"
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1422"
       ]
     },
     {
@@ -1639,6 +2545,14 @@
       "fr_source": "Nom (ex. : Tournoi, Portable)",
       "references": [
         "Source/fps/Private/RixeGraphicsPanel.cpp:181"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "NamedPreset",
+      "fr_source": "{0} : {1}",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1375"
       ]
     },
     {
@@ -2106,11 +3020,462 @@
       ]
     },
     {
+      "namespace": "RixeGraphicsPresets",
+      "key": "Disabled",
+      "fr_source": "Désactivé",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:491"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelBalanced193",
+      "fr_source": "Équilibré",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:376"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelCouldNotRenameConfiguration221",
+      "fr_source": "Configuration non renommée (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:1771"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelCouldNotSaveConfiguration220",
+      "fr_source": "Configuration non enregistrée (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:1755"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelCustom196",
+      "fr_source": "Personnalisé",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:380"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelGpuLacksDxrSupportOrDriverIsOutd206",
+      "fr_source": "Carte graphique sans ray tracing matériel (DXR) ou pilote trop ancien",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:492"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelGpuOrRendererDoesNotSupportLumen202",
+      "fr_source": "Lumen non pris en charge par ce GPU ou ce chemin de rendu",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:478",
+        "Source/fps/Private/RixeGraphicsPresets.cpp:484"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelGpuOrRendererDoesNotSupportVirtu210",
+      "fr_source": "Ombres virtuelles non prises en charge par ce GPU ou ce chemin de rendu",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:500"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelHigh194",
+      "fr_source": "Qualité élevée",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:377"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelInvalidName10CharactersLettersDi211",
+      "fr_source": "Nom invalide (1 à {0} caractères : lettres, chiffres, espace, - _ ' .).",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:670"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelInvalidName213",
+      "fr_source": "Nom invalide.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:701"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelLevelUnavailableWithThisRenderer197",
+      "fr_source": "Niveau indisponible sur ce chemin de rendu",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:434"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelLumenHardwareRayTracing204",
+      "fr_source": "Lumen avec ray tracing matériel",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:490"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelMaximumOf0Configurations212",
+      "fr_source": "{0} configurations au maximum.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:681"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelNameAlreadyInUse214",
+      "fr_source": "Ce nom existe déjà.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:707"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelNotNeededWithoutLumenGiOrReflect207",
+      "fr_source": "Inutile sans éclairage global ni reflets Lumen",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:493"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelOutsideSupportedRange201",
+      "fr_source": "Hors de la plage prise en charge",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:468"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelPerformance744",
+      "fr_source": "Performance",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:375"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelRaisedToKeepDistantOpponentsAndC199",
+      "fr_source": "Relevé : adversaires et indices lointains restent affichés",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:454"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelRaisedToKeepSmokeExplosionsAndTr200",
+      "fr_source": "Relevé : fumées, explosions et traçantes restent visibles",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:460"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelRequiresHighOrBetterFilters198",
+      "fr_source": "Filtres au moins élevés requis",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:446"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelScreenSpaceReflectionsLevel1203",
+      "fr_source": "Reflets en espace écran (niveau 1)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:483"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelSoftwareLumen205",
+      "fr_source": "Lumen logiciel",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:491"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelStandardShadows209",
+      "fr_source": "Ombres classiques",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:499"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelUltra745",
+      "fr_source": "Ultra",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:379"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelUltraPerformance192",
+      "fr_source": "Ultra performance",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:374"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelVeryHigh195",
+      "fr_source": "Très haute qualité",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:378"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "LabelVirtualShadows208",
+      "fr_source": "Ombres virtuelles",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:499"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "Off",
+      "fr_source": "Sans",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:446"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "OffLevel",
+      "fr_source": "Désactivée (niveau 0)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:477"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPresets",
+      "key": "On",
+      "fr_source": "Active",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPresets.cpp:446"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "Label0BasePreviewSelectedFinish1265",
+      "fr_source": "{0}   /   Aperçu de base     /     Finition choisie {1}",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:426"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "Label0Head1235",
+      "fr_source": "{0}   /   tête {1}",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:63"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelArctic260",
+      "fr_source": "ARCTIQUE",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:397"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelAurora263",
+      "fr_source": "AURORE",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:397"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelAuto742",
+      "fr_source": "Auto",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:72"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelBackTo2D267",
+      "fr_source": "Retour 2D",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:428",
+        "Source/fps/Private/RixeInspection.cpp:475"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelBackToLoadouts276",
+      "fr_source": "Retour aux classes",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:465"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelCenter275",
+      "fr_source": "Recentrer",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:464"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelCompare274",
+      "fr_source": "Comparer",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:458"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelDamage0FireRate1Rpm23RoundsReloa236",
+      "fr_source": "Dégâts    {0}\nCadence    {1} coups/min\n{2}    ·    {3} coups\nRechargement    {4} s\nPortée    {5} m\nMobilité    {6} %\nDispersion    {7}°\nRecul    {8}    ·    FOV ×{9}",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:71"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelDataUnavailable234",
+      "fr_source": "Données indisponibles",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:61",
+        "Source/fps/Private/RixeInspection.cpp:83"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelDragArrowsRightStickZoomWheelLbR271",
+      "fr_source": "Glisser / flèches / stick droit    ·    Zoom  molette / ± / LB RB",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:448"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelGold262",
+      "fr_source": "OR",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:397"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelInspect272",
+      "fr_source": "Inspecter",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:451"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelLoadout270",
+      "fr_source": "CLASSE   /   ",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:435"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelMagazine277",
+      "fr_source": "Chargeur",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:468"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelMagenta259",
+      "fr_source": "MAGENTA",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:397"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelNextFinish273",
+      "fr_source": "Autre finition",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:458"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelOnyx258",
+      "fr_source": "ONYX",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:397"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelOriginal257",
+      "fr_source": "ORIGINE",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:397"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelPreview269",
+      "fr_source": "APERÇU   /   ",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:435"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelPreviewUnavailable264",
+      "fr_source": "Aperçu indisponible",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:426"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelSemiAuto743",
+      "fr_source": "Semi-auto",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:72"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelToxic261",
+      "fr_source": "TOXIQUE",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:397"
+      ]
+    },
+    {
+      "namespace": "RixeInspection",
+      "key": "LabelViewWeapon268",
+      "fr_source": "Regarder l’arme",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:428"
+      ]
+    },
+    {
       "namespace": "RixeKeyBindings",
       "key": "Comma",
       "fr_source": ", ",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:141"
+        "Source/fps/Private/RixeKeyBindings.cpp:142"
       ]
     },
     {
@@ -2118,7 +3483,7 @@
       "key": "More",
       "fr_source": "…",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:143"
+        "Source/fps/Private/RixeKeyBindings.cpp:144"
       ]
     },
     {
@@ -2126,7 +3491,7 @@
       "key": "OneKey",
       "fr_source": "{0} : {1}",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:140"
+        "Source/fps/Private/RixeKeyBindings.cpp:141"
       ]
     },
     {
@@ -2134,7 +3499,7 @@
       "key": "Reset",
       "fr_source": "Défaut",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:275"
+        "Source/fps/Private/RixeKeyBindings.cpp:276"
       ]
     },
     {
@@ -2142,7 +3507,7 @@
       "key": "ResetTip",
       "fr_source": "Remettre les touches par défaut de cette action",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:268"
+        "Source/fps/Private/RixeKeyBindings.cpp:269"
       ]
     },
     {
@@ -2150,7 +3515,7 @@
       "key": "Shared",
       "fr_source": "Même touche pour plusieurs actions :",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:134"
+        "Source/fps/Private/RixeKeyBindings.cpp:135"
       ]
     },
     {
@@ -2158,7 +3523,7 @@
       "key": "UseFullscreen",
       "fr_source": "Plein écran",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:102"
+        "Source/fps/Private/RixeKeyBindings.cpp:103"
       ]
     },
     {
@@ -2166,7 +3531,7 @@
       "key": "UseMenu",
       "fr_source": "Menu",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:100"
+        "Source/fps/Private/RixeKeyBindings.cpp:101"
       ]
     },
     {
@@ -2174,7 +3539,7 @@
       "key": "UsePing",
       "fr_source": "Repère d'équipe",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:103"
+        "Source/fps/Private/RixeKeyBindings.cpp:104"
       ]
     },
     {
@@ -2182,7 +3547,7 @@
       "key": "UseScores",
       "fr_source": "Tableau des scores",
       "references": [
-        "Source/fps/Private/RixeKeyBindings.cpp:101"
+        "Source/fps/Private/RixeKeyBindings.cpp:102"
       ]
     },
     {
@@ -2407,6 +3772,22 @@
       "fr_source": "Fichier introuvable ou illisible.",
       "references": [
         "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:115"
+      ]
+    },
+    {
+      "namespace": "RixeLobby",
+      "key": "LabelLobbyControllerUnavailable300",
+      "fr_source": "Contrôleur du salon indisponible",
+      "references": [
+        "Source/fps/Private/RixeLobby.cpp:102"
+      ]
+    },
+    {
+      "namespace": "RixeLobby",
+      "key": "LabelPrivateSessionUnavailable299",
+      "fr_source": "Session privée indisponible",
+      "references": [
+        "Source/fps/Private/RixeLobby.cpp:94"
       ]
     },
     {
@@ -2738,6 +4119,631 @@
       ]
     },
     {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelAllLocalGameDataErasedIdNameFrie379",
+      "fr_source": "Toutes vos données de jeu sur ce PC ont été effacées (identifiant, pseudonyme, amis, serveurs favoris, progression, blocages, réglages, viseur, journaux, rapports de plantage). Redémarrez le jeu pour revenir aux réglages par défaut. Ne sont pas supprimés : les sauvegardes de votre dossier externe, les codes copiés ailleurs et les copies de Windows ou d'un service de stockage.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1999"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelBackupFailedCheckFreeSpaceAndWri368",
+      "fr_source": "Échec de l'écriture de la sauvegarde (dossier en lecture seule ou plein ?).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1658"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelBackupFileMissingOrUnreadable374",
+      "fr_source": "Fichier de sauvegarde introuvable ou illisible.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1735"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelBackupFolder0BackupsHereAreEncry365",
+      "fr_source": "Dossier de sauvegarde : {0}. Les sauvegardes y sont toujours chiffrées. Si ce dossier est synchronisé par un service, ce service voit le nom, la taille et la date des fichiers et peut garder d'anciennes versions.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1626"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelBackupFolderForgottenExistingFil360",
+      "fr_source": "Dossier de sauvegarde oublié. Les fichiers déjà écrits dans ce dossier ne sont pas supprimés.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1599"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelBackupOrRestoreAlreadyInProgress376",
+      "fr_source": "Une sauvegarde ou une restauration est déjà en cours.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1775"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCannotBackUpTheCurrentProfileNoC328",
+      "fr_source": "Impossible de conserver le profil actuel avant l'import. Rien n'a été changé.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1063"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelChooseAFolderOutsideTheGameDataC363",
+      "fr_source": "Choisissez un dossier hors des données du jeu (elles sont effacées par /profil effacer).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1617"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelConnectingToServer325",
+      "fr_source": "Connexion au serveur...",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:836"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotClearEverythingAFileIsLo359",
+      "fr_source": "Effacement incomplet : un fichier est verrouillé. Réessayez.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1526"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotDelete0LocationsCloseThe378",
+      "fr_source": "Effacement incomplet : {0} emplacement(s) n'ont pas pu être supprimés (fichier ouvert ?). Fermez le jeu puis recommencez.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1997"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotRemoveFriend313",
+      "fr_source": "Ami non retiré (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:584"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotRemoveServer322",
+      "fr_source": "Serveur non retiré (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:812"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotSaveDisplayName315",
+      "fr_source": "Pseudonyme non enregistré (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:714"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotSaveFriend309",
+      "fr_source": "Ami non enregistré (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:528"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotSaveProgress332",
+      "fr_source": " Progression non enregistrée (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1135"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotSaveServer320",
+      "fr_source": "Serveur non enregistré (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:786"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotSaveSettingWriteDenied355",
+      "fr_source": "Réglage non enregistré : écriture refusée.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1509"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelCouldNotSaveTheFolderSelection364",
+      "fr_source": "Impossible d'enregistrer le choix du dossier.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1622"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelDisplayNameSaved0316",
+      "fr_source": "Pseudonyme enregistré : {0}",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:718"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelEmptyOrInvalidDisplayName314",
+      "fr_source": "Pseudonyme vide ou inutilisable.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:703"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelEncryptedBackupSaved0WithoutTheP369",
+      "fr_source": "Sauvegarde chiffrée écrite : {0}. Sans le mot de passe elle est illisible et aucune récupération n'existe.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1663"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelEncryptedExportCodeCopiedKeepYou348",
+      "fr_source": "Code d'export chiffré copié dans le presse-papiers. Sans le mot de passe, il est illisible : ne le perdez pas, il n'existe aucune récupération.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1340"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelEncrypting377",
+      "fr_source": "Chiffrement en cours…",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1778"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelEnterAFullPathEGDBackupsRixe361",
+      "fr_source": "Indiquez un chemin complet, par exemple D:\\Sauvegardes.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1605"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelEnterAServerName317",
+      "fr_source": "Donnez un nom à ce serveur.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:760"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelEnterTheFullBackupFilePath372",
+      "fr_source": "Indiquez le chemin complet du fichier de sauvegarde.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1722"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelExportCodeCopiedProfileFriendsPr344",
+      "fr_source": "Code d'export copié dans le presse-papiers (profil, amis, progression, blocages et serveurs ; non chiffré, sans les réglages : utilisez exporter-chiffre). Ne le partagez pas.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1298"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFileTooLargeForARixeBackupNoChan373",
+      "fr_source": "Fichier de sauvegarde trop gros : ce n'est pas une sauvegarde RIXE. Rien n'a été changé.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1729"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFilesRestored0334",
+      "fr_source": " Fichiers restaurés : {0}.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1142"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFolderDoesNotExistCreateItFirst362",
+      "fr_source": "Ce dossier n'existe pas. Créez-le d'abord.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1610"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFriendAdded0312",
+      "fr_source": "Ami ajouté : {0}.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:554"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFriendCodeCopied0339",
+      "fr_source": "Code ami copié dans le presse-papiers : {0}",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1254"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFriendListFull311",
+      "fr_source": "Liste d'amis pleine.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:546"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFriendUpdated0310",
+      "fr_source": "Ami mis à jour : {0}.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:540"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFriends01759",
+      "fr_source": "Amis ({0}) : {1}",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1291"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelFriendsOpenEscToClose340",
+      "fr_source": "Écran Amis ouvert (Échap pour fermer).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1263"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelHistoryClearedTotalStatsAndXpKep358",
+      "fr_source": "Historique des parties effacé. Vos statistiques totales et votre XP sont conservées.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1525"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelHistoryOffExistingMatchesKeptFut357",
+      "fr_source": "Historique désactivé : les prochaines parties ne seront pas gardées. Celles déjà enregistrées restent.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1511"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelHistoryOnFutureCompletedMatchesW356",
+      "fr_source": "Historique activé : les prochaines parties terminées seront gardées sur ce PC.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1510"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelImportCodeTooLongNoChangesMade326",
+      "fr_source": "Code d'import trop long. Rien n'a été changé.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:943"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelImportFailedWriteDeniedCurrentPr329",
+      "fr_source": "Import impossible : écriture refusée. Le profil actuel est conservé.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1078"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelInvalidAddressExample20301135Or2318",
+      "fr_source": "Adresse invalide : attendu par exemple 203.0.113.5 ou 203.0.113.5:7777.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:765"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelInvalidFriendCode307",
+      "fr_source": "Code ami invalide.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:494",
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:510"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelInvalidImportCodeNoChangesMade327",
+      "fr_source": "Code d'import invalide. Rien n'a été changé.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:953"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelMatchesSkipped0335",
+      "fr_source": " Parties ignorées : {0}.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1146"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelNoBackupFolderSelectedUseProfilD370",
+      "fr_source": "Aucun dossier de sauvegarde choisi. Utilisez /profil dossier CHEMIN ou indiquez le fichier.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1694"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelNoRixeBackupRixeFileInTheBackupF371",
+      "fr_source": "Aucune sauvegarde RIXE-Backup-*.rixe dans le dossier de sauvegarde.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1701"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelNoSavedFriends343",
+      "fr_source": "Aucun ami enregistré.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1291"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelNoSavedProgressYet346",
+      "fr_source": "Aucune progression enregistrée pour l'instant.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1318"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelNoValidBackupFolderSetOneWithPro366",
+      "fr_source": "Aucun dossier de sauvegarde valide. Choisissez-en un avec /profil dossier CHEMIN.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1634"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelPasswordTooShortMinimum0Characte367",
+      "fr_source": "Mot de passe trop court (au moins {0} caractères, sans espace).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1639"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelProfileImported0Friends333",
+      "fr_source": "Profil importé : {0} ami(s).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1139"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelProgress0Counters331",
+      "fr_source": " Progression : {0} compteur(s).",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1130"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelProgressNotImportedLocalSaveIsFr330",
+      "fr_source": " Progression non importée : la sauvegarde locale vient d'un jeu plus récent.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1122"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelReadOnlyProfileAFileIsLockedOrFr306",
+      "fr_source": "Profil en lecture seule : ces données viennent d'une version plus récente du jeu, ou un fichier est verrouillé. Rien n'a été changé.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:128"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelRestartNowToApplySettings336",
+      "fr_source": " Redémarrez le jeu tout de suite pour appliquer les réglages.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1150"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelRestoredFrom0375",
+      "fr_source": "Restauré depuis {0}. ",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1752"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelServerListFull319",
+      "fr_source": "Liste de serveurs pleine.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:776"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelServerSaved0321",
+      "fr_source": "Serveur enregistré : {0}",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:789"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelThisIsYourOwnCode308",
+      "fr_source": "C'est votre propre code.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:515"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelUnableToJoinRightNow324",
+      "fr_source": "Impossible de rejoindre pour le moment.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:829"
+      ]
+    },
+    {
+      "namespace": "RixeLocalProfileSubsystem",
+      "key": "LabelUnknownServer323",
+      "fr_source": "Serveur inconnu.",
+      "references": [
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:823"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "Label01Tier23Kills4400",
+      "fr_source": "{0}. {1} : palier {2}/{3}, {4} élimination",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:464"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "Label01Tier23Kills4400Plural",
+      "fr_source": "{0}. {1} : palier {2}/{3}, {4} éliminations",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:463"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelBlueTeamWins392",
+      "fr_source": "VICTOIRE DE L'ÉQUIPE BLEUE",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:419"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelDraw393",
+      "fr_source": "ÉGALITÉ",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:420"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelFinalWeapon398",
+      "fr_source": "DERNIÈRE ARME",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:447"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelMatchOver394",
+      "fr_source": "FIN DE LA PARTIE",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:421"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelNext397",
+      "fr_source": "ENSUITE : ",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:447"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelRedTeamWins391",
+      "fr_source": "VICTOIRE DE L'ÉQUIPE ROUGE",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:418"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelReturningToLobbyInAFewSeconds384",
+      "fr_source": "Retour au lobby dans quelques secondes",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:154"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelTarget0401",
+      "fr_source": "OBJECTIF {0}",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:599"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelTier012396",
+      "fr_source": "PALIER {0}/{1} : {2}",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:444"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelTopOpponent0Tier1399",
+      "fr_source": "MEILLEUR ADVERSAIRE : {0}, PALIER {1}",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:452"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "key": "LabelWinner395",
+      "fr_source": "VICTOIRE DE ",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:433"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistory",
+      "key": "LabelArena402",
+      "fr_source": "Arène",
+      "references": [
+        "Source/fps/Private/RixeMatchHistory.cpp:391"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistory",
+      "key": "LabelDepot403",
+      "fr_source": "Dépôt",
+      "references": [
+        "Source/fps/Private/RixeMatchHistory.cpp:391"
+      ]
+    },
+    {
       "namespace": "RixeMatchHistoryPanel",
       "key": "Back",
       "fr_source": "Retour à mes données",
@@ -2787,6 +4793,293 @@
     },
     {
       "namespace": "RixeMatchHistoryPanel",
+      "key": "Label0Min1435",
+      "fr_source": " · {0} min · {1}",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:278"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "Label0Wins415",
+      "fr_source": " ({0} % de victoires)",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:39"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelAssist425",
+      "fr_source": "assistance",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:228",
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:276"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelAssists426",
+      "fr_source": "assistances",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:228",
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:276"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelBlueTeam406",
+      "fr_source": "équipe bleue",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:26"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelBot438",
+      "fr_source": "bot",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:282"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelBots439",
+      "fr_source": "bots",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:282"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelClickAgainToPermanentlyClearMatc418",
+      "fr_source": "Cliquez une deuxième fois pour effacer l'historique. C'est définitif.",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:204"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelContribution01PerMatch427",
+      "fr_source": ", contribution {0} ({1} par partie)",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:229"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelContribution0434",
+      "fr_source": ", contribution {0}",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:276"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelDeath423",
+      "fr_source": "mort",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:225",
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:273"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelDeaths424",
+      "fr_source": "morts",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:225",
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:273"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelDraw413",
+      "fr_source": "nul",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:35"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelDraw433",
+      "fr_source": " · nul",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:272"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelDraws414",
+      "fr_source": "nuls",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:35"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelFewerThan0MatchesAPercentageWoul428",
+      "fr_source": "Moins de {0} parties : pas de pourcentage, ce serait trompeur.",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:244"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelGunGame419",
+      "fr_source": "jeu d'armes",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:224",
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:271"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelKill421",
+      "fr_source": "élimination",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:225",
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:273"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelKills422",
+      "fr_source": "éliminations",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:225",
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:273"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelLoss411",
+      "fr_source": "défaite",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:32"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelLoss432",
+      "fr_source": " · défaite",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:272"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelLosses412",
+      "fr_source": "défaites",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:32"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelMatch407",
+      "fr_source": "partie",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:31"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelMatches408",
+      "fr_source": "parties",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:31"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelNoMatchesForTheseFilters416",
+      "fr_source": "Aucune partie avec ces filtres.",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:152"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelNoSavedMatchesYet417",
+      "fr_source": "Aucune partie enregistrée pour l'instant.",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:152"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelPlayer436",
+      "fr_source": "joueur",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:279"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelPlayers437",
+      "fr_source": "joueurs",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:279"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelRedTeam405",
+      "fr_source": "équipe rouge",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:26"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelTeam430",
+      "fr_source": "équipe",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:271"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelTeamDeathmatch420",
+      "fr_source": "match à mort par équipe",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:224"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelTheseMatchesSpanGameVersionsMaps429",
+      "fr_source": "Ces parties viennent de plusieurs versions du jeu : les cartes ont pu changer entre-temps.",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:248"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelWin409",
+      "fr_source": "victoire",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:32"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelWin431",
+      "fr_source": " · victoire",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:272"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "LabelWins410",
+      "fr_source": "victoires",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:32"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
       "key": "Note",
       "fr_source": "Vos 500 dernières parties terminées au plus, gardées seulement sur ce PC. Une partie quittée avant la fin n'y est pas.",
       "references": [
@@ -2822,7 +5115,7 @@
       "key": "Arena",
       "fr_source": "Arène",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:88"
+        "Source/fps/Private/RixeMenuButtons.cpp:89"
       ]
     },
     {
@@ -2830,7 +5123,7 @@
       "key": "BackHome",
       "fr_source": "‹ ACCUEIL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:841"
+        "Source/fps/Private/RixeMenuButtons.cpp:862"
       ]
     },
     {
@@ -2838,7 +5131,7 @@
       "key": "BackLobby",
       "fr_source": "‹ SALON",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:841"
+        "Source/fps/Private/RixeMenuButtons.cpp:862"
       ]
     },
     {
@@ -2846,7 +5139,7 @@
       "key": "Classes",
       "fr_source": "CLASSES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:759"
+        "Source/fps/Private/RixeMenuButtons.cpp:766"
       ]
     },
     {
@@ -2854,7 +5147,7 @@
       "key": "Colours",
       "fr_source": "Couleurs d'équipe",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:448"
+        "Source/fps/Private/RixeMenuButtons.cpp:455"
       ]
     },
     {
@@ -2862,7 +5155,7 @@
       "key": "CreateLobby",
       "fr_source": "CRÉER UN SALON PRIVÉ",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:479"
+        "Source/fps/Private/RixeMenuButtons.cpp:486"
       ]
     },
     {
@@ -2870,7 +5163,7 @@
       "key": "Crosshair",
       "fr_source": "Réticule",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:436"
+        "Source/fps/Private/RixeMenuButtons.cpp:443"
       ]
     },
     {
@@ -2878,7 +5171,7 @@
       "key": "Depot",
       "fr_source": "Dépôt",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:88"
+        "Source/fps/Private/RixeMenuButtons.cpp:89"
       ]
     },
     {
@@ -2886,7 +5179,7 @@
       "key": "EditAttachments",
       "fr_source": "Sélectionnez l’arme principale pour modifier ses accessoires.",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:539"
+        "Source/fps/Private/RixeMenuButtons.cpp:546"
       ]
     },
     {
@@ -2894,7 +5187,7 @@
       "key": "FovNote",
       "fr_source": "Angle horizontal sur un écran 16:9. Une valeur élevée peut réduire les performances.",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:668"
+        "Source/fps/Private/RixeMenuButtons.cpp:675"
       ]
     },
     {
@@ -2902,7 +5195,7 @@
       "key": "FovReset",
       "fr_source": "Réinitialiser",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:662"
+        "Source/fps/Private/RixeMenuButtons.cpp:669"
       ]
     },
     {
@@ -2910,7 +5203,7 @@
       "key": "Friends",
       "fr_source": "Amis",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:341"
+        "Source/fps/Private/RixeMenuButtons.cpp:342"
       ]
     },
     {
@@ -2918,7 +5211,7 @@
       "key": "GunGame",
       "fr_source": "Jeu d'armes",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:93"
+        "Source/fps/Private/RixeMenuButtons.cpp:94"
       ]
     },
     {
@@ -2926,7 +5219,7 @@
       "key": "HomeHint",
       "fr_source": "ACCUEIL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:756"
+        "Source/fps/Private/RixeMenuButtons.cpp:763"
       ]
     },
     {
@@ -2934,7 +5227,199 @@
       "key": "JoinLobby",
       "fr_source": "Rejoindre par code",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:481"
+        "Source/fps/Private/RixeMenuButtons.cpp:488"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Label0XpToNextLevel460",
+      "fr_source": "{0} XP avant le niveau suivant",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:941"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelArena491",
+      "fr_source": "ARÈNE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1533"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelCompletedMatches0451",
+      "fr_source": "Parties terminées    {0}",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:921"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelDepot488",
+      "fr_source": "DÉPÔT",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1532"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelFiringRange490",
+      "fr_source": "STAND DE TIR",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1533"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelFriendCodeDisplayName461",
+      "fr_source": "Pseudonyme du code ami",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:942"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelGunGame0Matches1Wins2Kills3Death458",
+      "fr_source": "Jeu d'armes    {0} parties       {1} victoires       {2} éliminations       {3} morts",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:931"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelGunGame496",
+      "fr_source": "     ·     JEU D'ARMES",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1541"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelHost493",
+      "fr_source": "HÔTE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1535"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelKDRatio0456",
+      "fr_source": "Ratio É/M    {0}",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:929"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelKDRatio457",
+      "fr_source": "Ratio É/M    —",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:930"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelKills0Deaths1455",
+      "fr_source": "Éliminations    {0}       Morts    {1}",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:928"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelLevel01TotalXp459",
+      "fr_source": "Niveau {0}       {1} XP au total",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:940"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelLobby012Players3495",
+      "fr_source": "SALON   /   {0}     ·     {1}{2}     ·     {3} JOUEUR",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1540"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelLobby012Players3495Plural",
+      "fr_source": "SALON   /   {0}     ·     {1}{2}     ·     {3} JOUEURS",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1539"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelLocal492",
+      "fr_source": "LOCAL",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1534"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelLocalProfile449",
+      "fr_source": "PROFIL LOCAL",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:907"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelLocalStats448",
+      "fr_source": "STATISTIQUES LOCALES",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:907"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelOnline494",
+      "fr_source": "EN LIGNE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:1535"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelProfileUnavailable450",
+      "fr_source": "Profil indisponible.",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:910"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelWinRate0453",
+      "fr_source": "Taux de victoire    {0} %",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:926"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelWinRate454",
+      "fr_source": "Taux de victoire    —",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:927"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LabelWins0Losses1Draws2452",
+      "fr_source": "Victoires    {0}       Défaites    {1}       Nuls    {2}",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:922"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Language",
+      "fr_source": "Langue  ·  Français  ›",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:437"
       ]
     },
     {
@@ -2942,7 +5427,7 @@
       "key": "LeaveMatch",
       "fr_source": "QUITTER LA PARTIE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:467"
+        "Source/fps/Private/RixeMenuButtons.cpp:474"
       ]
     },
     {
@@ -2950,7 +5435,7 @@
       "key": "LoadingScreen",
       "fr_source": "Écran de chargement",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:439"
+        "Source/fps/Private/RixeMenuButtons.cpp:446"
       ]
     },
     {
@@ -2958,7 +5443,7 @@
       "key": "MainAttachments",
       "fr_source": "Accessoires de l’arme principale",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:538"
+        "Source/fps/Private/RixeMenuButtons.cpp:545"
       ]
     },
     {
@@ -2966,7 +5451,7 @@
       "key": "MapLabel",
       "fr_source": "Carte",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:373"
+        "Source/fps/Private/RixeMenuButtons.cpp:374"
       ]
     },
     {
@@ -2974,7 +5459,7 @@
       "key": "ModeLabel",
       "fr_source": "Mode",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:383"
+        "Source/fps/Private/RixeMenuButtons.cpp:384"
       ]
     },
     {
@@ -2982,7 +5467,7 @@
       "key": "NameHint",
       "fr_source": "Ton pseudonyme",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:924"
+        "Source/fps/Private/RixeMenuButtons.cpp:949"
       ]
     },
     {
@@ -2990,7 +5475,7 @@
       "key": "NextLook",
       "fr_source": "Parcourir les modèles de cette catégorie. STANDARD rétablit le modèle d’origine.",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:555"
+        "Source/fps/Private/RixeMenuButtons.cpp:562"
       ]
     },
     {
@@ -2998,7 +5483,7 @@
       "key": "Play",
       "fr_source": "JOUER",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:841"
+        "Source/fps/Private/RixeMenuButtons.cpp:862"
       ]
     },
     {
@@ -3006,7 +5491,7 @@
       "key": "Private",
       "fr_source": "Partie privée",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:344"
+        "Source/fps/Private/RixeMenuButtons.cpp:345"
       ]
     },
     {
@@ -3014,7 +5499,7 @@
       "key": "Profile",
       "fr_source": "PROFIL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:765"
+        "Source/fps/Private/RixeMenuButtons.cpp:772"
       ]
     },
     {
@@ -3022,7 +5507,7 @@
       "key": "QuitLobby",
       "fr_source": "QUITTER LE SALON",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:504"
+        "Source/fps/Private/RixeMenuButtons.cpp:511"
       ]
     },
     {
@@ -3030,7 +5515,7 @@
       "key": "Radar",
       "fr_source": "Radar et repères",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:453"
+        "Source/fps/Private/RixeMenuButtons.cpp:460"
       ]
     },
     {
@@ -3038,7 +5523,7 @@
       "key": "ResumeLobby",
       "fr_source": "RETOUR AU SALON",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:502"
+        "Source/fps/Private/RixeMenuButtons.cpp:509"
       ]
     },
     {
@@ -3046,7 +5531,7 @@
       "key": "RowLabel",
       "fr_source": "Entre amis",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:338"
+        "Source/fps/Private/RixeMenuButtons.cpp:339"
       ]
     },
     {
@@ -3054,7 +5539,7 @@
       "key": "SaveName",
       "fr_source": "Enregistrer",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:928"
+        "Source/fps/Private/RixeMenuButtons.cpp:953"
       ]
     },
     {
@@ -3062,7 +5547,7 @@
       "key": "SelectedMap",
       "fr_source": "{0} ✓",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:107"
+        "Source/fps/Private/RixeMenuButtons.cpp:108"
       ]
     },
     {
@@ -3070,7 +5555,7 @@
       "key": "Settings",
       "fr_source": "PARAMÈTRES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:764"
+        "Source/fps/Private/RixeMenuButtons.cpp:771"
       ]
     },
     {
@@ -3078,7 +5563,7 @@
       "key": "Sounds",
       "fr_source": "Sons et indicateur",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:424"
+        "Source/fps/Private/RixeMenuButtons.cpp:425"
       ]
     },
     {
@@ -3086,7 +5571,7 @@
       "key": "SprintHold",
       "fr_source": "MAINTENIR",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:99"
+        "Source/fps/Private/RixeMenuButtons.cpp:100"
       ]
     },
     {
@@ -3094,7 +5579,7 @@
       "key": "SprintMode",
       "fr_source": "Mode de course",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:689"
+        "Source/fps/Private/RixeMenuButtons.cpp:696"
       ]
     },
     {
@@ -3102,7 +5587,7 @@
       "key": "SprintToggle",
       "fr_source": "BASCULER",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:99"
+        "Source/fps/Private/RixeMenuButtons.cpp:100"
       ]
     },
     {
@@ -3110,7 +5595,7 @@
       "key": "Stats",
       "fr_source": "STATISTIQUES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:766"
+        "Source/fps/Private/RixeMenuButtons.cpp:773"
       ]
     },
     {
@@ -3118,7 +5603,7 @@
       "key": "TeamMatch",
       "fr_source": "Match à mort par équipe",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:93"
+        "Source/fps/Private/RixeMenuButtons.cpp:94"
       ]
     },
     {
@@ -3126,7 +5611,7 @@
       "key": "Training",
       "fr_source": "JOUER EN LOCAL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:758"
+        "Source/fps/Private/RixeMenuButtons.cpp:765"
       ]
     },
     {
@@ -3134,7 +5619,208 @@
       "key": "WeaponCharacteristics",
       "fr_source": "CARACTÉRISTIQUES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:608"
+        "Source/fps/Private/RixeMenuButtons.cpp:615"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "Label0WasKicked520",
+      "fr_source": "{0} est exclu.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:302"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "Label0WasKickedAndBannedFor1Days523",
+      "fr_source": "{0} est exclu et banni pour {1} jour(s).",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:309"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "Label0WasKickedAndBannedUntilTheGameC521",
+      "fr_source": "{0} est exclu et banni jusqu'à l'arrêt du jeu.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:306"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "Label0WasKickedAndPermanentlyBanned522",
+      "fr_source": "{0} est exclu et banni sans limite de durée.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:308"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelBans540",
+      "fr_source": "Bannissements : ",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:551"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelBansLifted0514",
+      "fr_source": "Bannissements levés : {0}.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:254"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelCanUseKick526",
+      "fr_source": " peut utiliser /kick.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:332"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelHostOnly497",
+      "fr_source": "Réservé à l'hôte de la partie.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:31"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelIsNoLongerAModerator527",
+      "fr_source": " n'est plus modérateur.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:332"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelKickRequestSentToServer512",
+      "fr_source": "Demande d'exclusion envoyée au serveur.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:225"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelKickedByHost498",
+      "fr_source": "Exclu par l'hôte.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:80"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelMod529",
+      "fr_source": " (modo)",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:370"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelNoBans539",
+      "fr_source": "Aucun bannissement.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:551"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelNoRemotePlayerNamed0UseJoueursTo515",
+      "fr_source": "Aucun joueur distant nommé {0} (/joueurs pour la liste).",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:294",
+        "Source/fps/Private/RixeModeration.cpp:319"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelNoRemotePlayers530",
+      "fr_source": "Aucun joueur distant.",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:372"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelPermanent537",
+      "fr_source": " (sans fin)",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:548"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelPlayers531",
+      "fr_source": "Joueurs : ",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:372"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelUnreadableListServerbansTxt536",
+      "fr_source": "liste enregistrée illisible (ServerBans.txt)",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:544"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelUntil538",
+      "fr_source": " (jusqu'au ",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:549"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelUntilShutdown535",
+      "fr_source": " (jusqu'à l'arrêt)",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:539"
+      ]
+    },
+    {
+      "namespace": "RixeModeration",
+      "key": "LabelUsage0NameJoueursToListPlayers511",
+      "fr_source": "Usage : {0} NOM (/joueurs pour la liste)",
+      "references": [
+        "Source/fps/Private/RixeModeration.cpp:211"
+      ]
+    },
+    {
+      "namespace": "RixeNetStatsSubsystem",
+      "key": "LabelHostNotResponding546",
+      "fr_source": "L'HÔTE NE RÉPOND PLUS",
+      "references": [
+        "Source/fps/Private/RixeNetStatsSubsystem.cpp:83"
+      ]
+    },
+    {
+      "namespace": "RixeNetStatsSubsystem",
+      "key": "LabelSlowConnectionHighPing544",
+      "fr_source": "CONNEXION LENTE : PING ÉLEVÉ",
+      "references": [
+        "Source/fps/Private/RixeNetStatsSubsystem.cpp:81"
+      ]
+    },
+    {
+      "namespace": "RixeNetStatsSubsystem",
+      "key": "LabelUnstableConnectionJitter545",
+      "fr_source": "CONNEXION INSTABLE : PING IRRÉGULIER",
+      "references": [
+        "Source/fps/Private/RixeNetStatsSubsystem.cpp:82"
+      ]
+    },
+    {
+      "namespace": "RixeNetStatsSubsystem",
+      "key": "LabelUnstableConnectionPacketLoss543",
+      "fr_source": "CONNEXION INSTABLE : DONNÉES PERDUES",
+      "references": [
+        "Source/fps/Private/RixeNetStatsSubsystem.cpp:80"
       ]
     },
     {
@@ -3183,6 +5869,310 @@
       "fr_source": "Regroupement",
       "references": [
         "Source/fps/Private/RixePing.cpp:50"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "Label01Min23Pts555",
+      "fr_source": "{0}\n{1}/min   {2}{3} pts",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:205"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "LabelAssaultRifle548",
+      "fr_source": "Fusil d'assaut",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:174"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "LabelMachineGun550",
+      "fr_source": "Mitrailleuse",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:174"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "LabelMarksmanRifle551",
+      "fr_source": "Fusil tactique",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:174"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "LabelPistol554",
+      "fr_source": "Pistolet",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:175"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "LabelRevolver755",
+      "fr_source": "Revolver",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:175"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "LabelShotgun553",
+      "fr_source": "Pompe",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:175"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "LabelSmg549",
+      "fr_source": "Mitraillette",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:174"
+      ]
+    },
+    {
+      "namespace": "RixePresentation",
+      "key": "LabelSniperRifle552",
+      "fr_source": "Précision",
+      "references": [
+        "Source/fps/Private/RixePresentation.cpp:175"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelAConnectedPlayerIsUsingThisCodeT573",
+      "fr_source": "Ce code est déjà utilisé par un joueur connecté. Réessayez dans un instant.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:327"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelAutomaticReconnectStopped591",
+      "fr_source": "Reconnexion automatique arrêtée.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:569"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCannotConnectToHost579",
+      "fr_source": "Connexion à l'hôte impossible.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:347"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCannotFindThisPcSAddressEnterItM563",
+      "fr_source": "Adresse de ce PC introuvable : indiquez-la vous-même.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:125"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCodeCopiedToClipboard587",
+      "fr_source": "Code copié dans le presse-papiers.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:536"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCodeHasReachedItsPlayerLimit571",
+      "fr_source": "Ce code a déjà servi au nombre maximum de joueurs.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:319"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCodeRevokedOrReplacedAskTheHostF570",
+      "fr_source": "Code refusé : l'hôte l'a révoqué ou remplacé. Demandez-lui un nouveau code.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:311"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCodeRevokedTheMatchStaysPrivateN566",
+      "fr_source": "Code révoqué : plus personne ne peut rejoindre avec. La partie reste privée.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:155"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCodeValidFor0MinUpTo1Players564",
+      "fr_source": "Code créé : valable {0} min, {1} joueur(s).",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:137"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCodesAreUnavailableOnThisMap562",
+      "fr_source": "Les codes ne sont pas disponibles sur cette carte.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:115"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelConfirmInTheWindowTheHostWillSee584",
+      "fr_source": "Confirmez dans la fenêtre : l'hôte verra votre adresse IP.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:500"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelConnectingToHost569",
+      "fr_source": "Connexion à l'hôte...",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:277"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelCopiedSendToYourFriendsYouWillSe589",
+      "fr_source": " Copié : envoyez-le à vos amis. Vous verrez leur adresse IP et le code contient la vôtre.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:554"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelHostAMatchFirstToCreateACode561",
+      "fr_source": "Hébergez d'abord une partie pour créer un code.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:109"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelHostNotRespondingTheyMayHaveLeft578",
+      "fr_source": "L'hôte ne répond pas : il a peut-être quitté, ou son pare-feu bloque la connexion.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:343"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelInvalidJoinCodeItMustStartWithRi583",
+      "fr_source": "Code invalide : un code de connexion commence par RIXE-.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:495"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelLocalAddressOnlyWorksOnTheSameNe565",
+      "fr_source": " Adresse locale : il marche sur le même réseau ou VPN seulement.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:140"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelLostConnectionToHost582",
+      "fr_source": "Connexion à l'hôte perdue.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:355"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelMatchCode01MinLeft588",
+      "fr_source": "Code de partie : {0} (encore {1} min).",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:540"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelMatchFull576",
+      "fr_source": "Partie complète : il n'y a plus de place.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:335"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelNoActiveCodeUseCodeMinutesToCrea586",
+      "fr_source": "Aucun code actif. /code [minutes] pour en créer un.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:531"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelNoReconnectInProgress592",
+      "fr_source": "Aucune reconnexion en cours.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:569"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelPrivateMatchAskTheHostForACodeTh574",
+      "fr_source": "Partie privée : demandez un code à l'hôte, l'adresse seule ne suffit pas.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:331"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelPrivateMatchOpenEscToClose585",
+      "fr_source": "Écran Partie privée ouvert (Échap pour fermer).",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:524"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelTheHostLeftTheMatch581",
+      "fr_source": "L'hôte a quitté la partie.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:351"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelTheHostRemovedYouFromThisMatch572",
+      "fr_source": "L'hôte vous a exclu de cette partie.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:323"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelTooManyAttemptsWaitAMinute567",
+      "fr_source": "Trop d'essais de code : attendez une minute.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:243"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelVersionMismatchWithHostUpdateThe577",
+      "fr_source": "Version du jeu différente de celle de l'hôte : mettez le jeu à jour.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:339"
+      ]
+    },
+    {
+      "namespace": "RixePrivateCodeSubsystem",
+      "key": "LabelYourOwnCodeSendItToFriends568",
+      "fr_source": "C'est votre propre code : envoyez-le à vos amis.",
+      "references": [
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:257"
       ]
     },
     {
@@ -3378,6 +6368,126 @@
       ]
     },
     {
+      "namespace": "RixeRejoin",
+      "key": "Label0DisconnectedRejoinWithin1599",
+      "fr_source": "{0} a perdu la connexion : reconnexion possible pendant {1}.",
+      "references": [
+        "Source/fps/Private/RixeRejoin.cpp:348"
+      ]
+    },
+    {
+      "namespace": "RixeRejoin",
+      "key": "Label0IsBack597",
+      "fr_source": "{0} est de retour.",
+      "references": [
+        "Source/fps/Private/RixeRejoin.cpp:345"
+      ]
+    },
+    {
+      "namespace": "RixeRejoin",
+      "key": "Label0Min598",
+      "fr_source": "{0} min",
+      "references": [
+        "Source/fps/Private/RixeRejoin.cpp:347"
+      ]
+    },
+    {
+      "namespace": "RixeRejoin",
+      "key": "LabelConnectionLostReconnectingAutoma600",
+      "fr_source": "Connexion perdue : reconnexion automatique en cours (pour rester ici : /join stop dans le chat).",
+      "references": [
+        "Source/fps/Private/RixeRejoin.cpp:385"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "Label0IsNotBlocked606",
+      "fr_source": "{0} n'est pas bloqué.",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:213"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelBlocked0ChatHiddenOnThisPc605",
+      "fr_source": "Joueur bloqué : {0} (chat masqué sur ce PC).",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:205"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelBlocked0MultiplePlayersUseThisNa604",
+      "fr_source": "Joueur bloqué : {0} (plusieurs joueurs portent ce nom : tous sont masqués sur ce PC).",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:204"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelBlocked610",
+      "fr_source": "Bloqués : ",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:368"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelNoBlockedPlayers611",
+      "fr_source": "Aucun joueur bloqué.",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:368"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelNoReportingServiceBlockThePlayer612",
+      "fr_source": "Il n'y a pas de service de signalement. Bloquez le joueur (/block nom) ; sur un serveur communautaire, contactez son administrateur.",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:373"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelSpecifyANameBlockName602",
+      "fr_source": "Blocage : indique un nom (/block nom).",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:190"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelUnblocked0607",
+      "fr_source": "Joueur débloqué : {0}.",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:235"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelUsageUnblockName609",
+      "fr_source": "Usage : /unblock nom",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:362"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelWriteFailedThisChangeOnlyLastsUn601",
+      "fr_source": " Non enregistré (écriture impossible) : valable jusqu'à la fermeture du jeu.",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:36"
+      ]
+    },
+    {
+      "namespace": "RixeSafetySubsystem",
+      "key": "LabelYouCannotBlockYourself603",
+      "fr_source": "Blocage : impossible de se bloquer soi-même.",
+      "references": [
+        "Source/fps/Private/RixeSafetySubsystem.cpp:195"
+      ]
+    },
+    {
       "namespace": "RixeSavePanel",
       "key": "Back",
       "fr_source": "Retour",
@@ -3452,7 +6562,7 @@
     {
       "namespace": "RixeSavePanel",
       "key": "FolderHint",
-      "fr_source": "D:\\Sauvegardes\\RIXE",
+      "fr_source": "D:\\Sauvegardes",
       "references": [
         "Source/fps/Private/RixeSavePanel.cpp:68"
       ]
@@ -3463,6 +6573,54 @@
       "fr_source": "Historique des parties",
       "references": [
         "Source/fps/Private/RixeSavePanel.cpp:57"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "LabelChooseTheBackupFolderAboveFirst613",
+      "fr_source": "Choisissez d'abord le dossier de sauvegarde ci-dessus.",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:21"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "LabelClickAgainToPermanentlyEraseEver616",
+      "fr_source": "Cliquez une deuxième fois pour tout effacer. C'est définitif.",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:316"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "LabelExportAlreadyInProgress614",
+      "fr_source": "Un export est déjà en cours.",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:263"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "LabelExporting615",
+      "fr_source": "Export en cours...",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:266"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "LabelLevel01Xp2ToNextLevelLocalStatsU617",
+      "fr_source": "Niveau {0} : {1} XP, encore {2} pour le suivant.\nStatistiques de ce PC (non vérifiées) : parties {3}, victoires {4}, défaites {5}, nuls {6}, éliminations {7}, morts {8}.\nJeu d'armes (sans XP) : parties {9}, victoires {10}, éliminations {11}, morts {12}.",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:335"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "LabelSinceTrackingBegan0Assists1Contr620",
+      "fr_source": "\nDepuis que ces nombres sont comptés : assistances {0}, contribution {1}.",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:353"
       ]
     },
     {
@@ -3487,6 +6645,182 @@
       "fr_source": "Mes données",
       "references": [
         "Source/fps/Private/RixeSavePanel.cpp:49"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "Label0More632",
+      "fr_source": "+ {0} autres",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:824"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "Label0Team630",
+      "fr_source": "ÉQUIPE {0}",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:777"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelAst751",
+      "fr_source": "ASSIST.",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:799"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelBlue747",
+      "fr_source": "BLEUE",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:766"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelBot754",
+      "fr_source": "BOT",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:841"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelDeaths752",
+      "fr_source": "MORTS",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:802"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelFreeForAll629",
+      "fr_source": "CHACUN POUR SOI",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:777"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelKills631",
+      "fr_source": "ÉLIM.",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:801"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelMatchOver626",
+      "fr_source": "FIN DE PARTIE",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:741"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelPing753",
+      "fr_source": "PING",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:803"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelPlayer748",
+      "fr_source": "JOUEUR",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:790"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelPointsKill0Assist1TeamWin2628",
+      "fr_source": "Points : élimination {0}, assistance {1}, victoire de l'équipe {2}",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:745"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelPts750",
+      "fr_source": "PTS",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:798"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelRed746",
+      "fr_source": "ROUGE",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:766"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelScoreboard627",
+      "fr_source": "TABLEAU DES SCORES",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:741"
+      ]
+    },
+    {
+      "namespace": "RixeScoreboard",
+      "key": "LabelTier749",
+      "fr_source": "PALIER",
+      "references": [
+        "Source/fps/Private/RixeScoreboard.cpp:794"
+      ]
+    },
+    {
+      "namespace": "RixeSecureExport",
+      "key": "LabelEncryptedExportCodeTooLong634",
+      "fr_source": "Code d'export chiffré trop long.",
+      "references": [
+        "Source/fps/Private/RixeSecureExport.cpp:277"
+      ]
+    },
+    {
+      "namespace": "RixeSecureExport",
+      "key": "LabelEncryptedExportCodeUnreadableOrI636",
+      "fr_source": "Code d'export chiffré illisible ou tronqué.",
+      "references": [
+        "Source/fps/Private/RixeSecureExport.cpp:291"
+      ]
+    },
+    {
+      "namespace": "RixeSecureExport",
+      "key": "LabelExpectedAnEncryptedExportCodeRix635",
+      "fr_source": "Ce n'est pas un code d'export chiffré (RIXE2:).",
+      "references": [
+        "Source/fps/Private/RixeSecureExport.cpp:283"
+      ]
+    },
+    {
+      "namespace": "RixeSecureExport",
+      "key": "LabelInvalidEncryptedExportCode638",
+      "fr_source": "Code d'export chiffré invalide.",
+      "references": [
+        "Source/fps/Private/RixeSecureExport.cpp:302"
+      ]
+    },
+    {
+      "namespace": "RixeSecureExport",
+      "key": "LabelUnknownEncryptedExportFormatChec637",
+      "fr_source": "Format d'export chiffré inconnu (version différente du jeu ?).",
+      "references": [
+        "Source/fps/Private/RixeSecureExport.cpp:296"
+      ]
+    },
+    {
+      "namespace": "RixeSecureExport",
+      "key": "LabelWrongPasswordOrModifiedCode639",
+      "fr_source": "Mot de passe incorrect ou code modifié.",
+      "references": [
+        "Source/fps/Private/RixeSecureExport.cpp:311"
       ]
     },
     {
@@ -3731,6 +7065,70 @@
       ]
     },
     {
+      "namespace": "RixeStatsExport",
+      "key": "LabelAllDates734",
+      "fr_source": "Toutes les dates",
+      "references": [
+        "Source/fps/Private/RixeStatsExport.cpp:365"
+      ]
+    },
+    {
+      "namespace": "RixeStatsExport",
+      "key": "LabelAllModes733",
+      "fr_source": "Tous les modes",
+      "references": [
+        "Source/fps/Private/RixeStatsExport.cpp:360"
+      ]
+    },
+    {
+      "namespace": "RixeStatsExport",
+      "key": "LabelCannotExportFolderMissingFullOrR728",
+      "fr_source": "Export impossible : le dossier est absent, plein ou protégé en écriture.",
+      "references": [
+        "Source/fps/Private/RixeStatsExport.cpp:347"
+      ]
+    },
+    {
+      "namespace": "RixeStatsExport",
+      "key": "LabelGunGame732",
+      "fr_source": "Jeu d'armes",
+      "references": [
+        "Source/fps/Private/RixeStatsExport.cpp:360"
+      ]
+    },
+    {
+      "namespace": "RixeStatsExport",
+      "key": "LabelLast0Days735",
+      "fr_source": "{0} derniers jours",
+      "references": [
+        "Source/fps/Private/RixeStatsExport.cpp:365"
+      ]
+    },
+    {
+      "namespace": "RixeStatsExport",
+      "key": "LabelMatchHistory0PartiesCsv1730",
+      "fr_source": " Parties de l'historique : {0}-parties.csv ({1}).",
+      "references": [
+        "Source/fps/Private/RixeStatsExport.cpp:353"
+      ]
+    },
+    {
+      "namespace": "RixeStatsExport",
+      "key": "LabelStatsExportedTo0CsvAnd1JsonFiles729",
+      "fr_source": "Statistiques exportées : {0}.csv et {1}.json. Ces fichiers ne sont pas chiffrés.",
+      "references": [
+        "Source/fps/Private/RixeStatsExport.cpp:350"
+      ]
+    },
+    {
+      "namespace": "RixeStatsExport",
+      "key": "LabelTeamDeathmatch731",
+      "fr_source": "Match à mort par équipe",
+      "references": [
+        "Source/fps/Private/RixeStatsExport.cpp:360"
+      ]
+    },
+    {
       "namespace": "RixeTeamColourPanel",
       "key": "AllyHue",
       "fr_source": "Teinte alliée",
@@ -3887,7 +7285,7 @@
   "from_string_review": [
     {
       "file": "Source/fps/Private/RixeBugReportPanel.cpp",
-      "from_string_calls": 5,
+      "from_string_calls": 4,
       "literal_text_candidates": []
     },
     {
@@ -3902,12 +7300,8 @@
     },
     {
       "file": "Source/fps/Private/RixeGraphicsPanel.cpp",
-      "from_string_calls": 27,
+      "from_string_calls": 18,
       "literal_text_candidates": [
-        {
-          "line": 418,
-          "text": "Réglages graphiques non enregistrés (écriture impossible)."
-        },
         {
           "line": 586,
           "text": "−"
@@ -3936,7 +7330,7 @@
       "from_string_calls": 1,
       "literal_text_candidates": [
         {
-          "line": 144,
+          "line": 145,
           "text": "\n"
         }
       ]
@@ -3947,16 +7341,6 @@
       "literal_text_candidates": []
     },
     {
-      "file": "Source/fps/Private/RixeMatchClock.cpp",
-      "from_string_calls": 1,
-      "literal_text_candidates": [
-        {
-          "line": 154,
-          "text": "Retour au lobby dans quelques secondes"
-        }
-      ]
-    },
-    {
       "file": "Source/fps/Private/RixeMatchHistoryPanel.cpp",
       "from_string_calls": 5,
       "literal_text_candidates": []
@@ -3965,16 +7349,6 @@
       "file": "Source/fps/Private/RixeMenuButtons.cpp",
       "from_string_calls": 8,
       "literal_text_candidates": []
-    },
-    {
-      "file": "Source/fps/Private/RixeModeration.cpp",
-      "from_string_calls": 1,
-      "literal_text_candidates": [
-        {
-          "line": 80,
-          "text": "Exclu par l'hôte."
-        }
-      ]
     },
     {
       "file": "Source/fps/Private/RixePresentation.cpp",

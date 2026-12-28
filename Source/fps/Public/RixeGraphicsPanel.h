@@ -7,6 +7,9 @@
 #include "Widgets/SCompoundWidget.h"
 #include "RixeGraphicsPresets.h"
 
+/** Retain the text history when a preset appears on the persistent menu. */
+FText RixePresetText(ERixeGraphicsPreset Preset);
+
 class SEditableTextBox;
 class SHorizontalBox;
 class SVerticalBox;

@@ -17,6 +17,7 @@
 #include "Styling/CoreStyle.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameMapsSettings.h"
+#include "Kismet/KismetInternationalizationLibrary.h"
 #include "Misc/PackageName.h"
 #include "RixeAudio.h"
 #include "Components/EditableTextBox.h"
@@ -431,6 +432,12 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	// The crosshair (spec 21) and loading-screen (spec 72) screens sit at the end of the Graphics tab.
 	if (UVerticalBox* GraphicsPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageGfx"))))
 	{
+		auto* Languages = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeLanguages"));
+		auto* Language = RixeMenuButtons::MakeButton(Tree, *Languages, TEXT("RixeLanguage"),
+			LOCTEXT("Language", "Langue  ·  Français  ›"), *JoinButton, *JoinText);
+		Language->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextLanguage);
+		RixeMenuButtons::InsertAt(GraphicsPage, 0, Languages, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+
 		UHorizontalBox* CrosshairRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowCrosshair"));
 		UButton* Crosshair = RixeMenuButtons::MakeButton(Tree, *CrosshairRow, TEXT("RixeBtnCrosshair"),
 			LOCTEXT("Crosshair", "Réticule"), *JoinButton, *JoinText);
@@ -795,6 +802,20 @@ bool URixeMenuButtonsSubsystem::IsHomeComing() const
 		World->URL.HasOption(TEXT("RixeHome"));
 }
 
+void URixeMenuButtonsSubsystem::NextLanguage()
+{
+	const FString Current = UKismetInternationalizationLibrary::GetCurrentLanguage();
+	const FString Next = Current.StartsWith(TEXT("en")) ? TEXT("fr") :
+		Current.StartsWith(TEXT("fr")) ? TEXT("zh-Hans") : TEXT("en");
+	if (!UKismetInternationalizationLibrary::SetCurrentLanguage(Next, true)) return;
+	if (UUserWidget* Menu = LobbyMenu.Get())
+	{
+		if (const auto* Keys = RixeKeyBindings::SettingsOf(*Menu)) RixeKeyBindings::Refresh(*Menu, *Keys);
+		RefreshModels();
+		UpdateLobby();
+	}
+}
+
 void URixeMenuButtonsSubsystem::ShowSettings()
 {
 	if (UUserWidget* Menu = LobbyMenu.Get())
@@ -883,10 +904,10 @@ void URixeMenuButtonsSubsystem::ShowCareer(bool bStats)
 		return Line;
 	};
 	auto* Profile = GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>();
-	AddLine(bStats ? TEXT("STATISTIQUES LOCALES") : TEXT("PROFIL LOCAL"), true);
+	AddLine(bStats ? NSLOCTEXT("RixeMenuButtons", "LabelLocalStats448", "STATISTIQUES LOCALES").ToString() : NSLOCTEXT("RixeMenuButtons", "LabelLocalProfile449", "PROFIL LOCAL").ToString(), true);
 	if (!Profile)
 	{
-		AddLine(TEXT("Profil indisponible."));
+		AddLine(NSLOCTEXT("RixeMenuButtons", "LabelProfileUnavailable450", "Profil indisponible.").ToString());
 		return;
 	}
 
@@ -897,24 +918,28 @@ void URixeMenuButtonsSubsystem::ShowCareer(bool bStats)
 		const int64 Won = Profile->GetCounter(Wins);
 		const int64 Eliminations = Profile->GetCounter(Kills);
 		const int64 Fallen = Profile->GetCounter(Deaths);
-		AddLine(FString::Printf(TEXT("Parties terminées    %lld"), Played));
-		AddLine(FString::Printf(TEXT("Victoires    %lld       Défaites    %lld       Nuls    %lld"),
-			Won, Profile->GetCounter(Losses), Profile->GetCounter(Draws)));
-		AddLine(Played > 0 ? FString::Printf(TEXT("Taux de victoire    %.1f %%"), 100.0 * Won / Played)
-			: FString(TEXT("Taux de victoire    —")));
-		AddLine(FString::Printf(TEXT("Éliminations    %lld       Morts    %lld"), Eliminations, Fallen));
-		AddLine(Fallen > 0 ? FString::Printf(TEXT("Ratio É/M    %.2f"), double(Eliminations) / Fallen)
-			: FString(TEXT("Ratio É/M    —")));
-		AddLine(FString::Printf(TEXT("Jeu d'armes    %lld parties       %lld victoires       %lld éliminations       %lld morts"),
-			Profile->GetCounter(ForGunGame(MatchesPlayed)), Profile->GetCounter(ForGunGame(Wins)),
-			Profile->GetCounter(ForGunGame(Kills)), Profile->GetCounter(ForGunGame(Deaths))));
+		AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelCompletedMatches0451", "Parties terminées    {0}").ToString(), {LexToString(Played)}));
+		AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelWins0Losses1Draws2452", "Victoires    {0}       Défaites    {1}       Nuls    {2}").ToString(), {
+			LexToString(Won),
+			LexToString(Profile->GetCounter(Losses)),
+			LexToString(Profile->GetCounter(Draws))}));
+		AddLine(Played > 0 ? FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelWinRate0453", "Taux de victoire    {0} %").ToString(), {FString::Printf(TEXT("%.1f"), 100.0 * Won / Played)})
+			: NSLOCTEXT("RixeMenuButtons", "LabelWinRate454", "Taux de victoire    —").ToString());
+		AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelKills0Deaths1455", "Éliminations    {0}       Morts    {1}").ToString(), {LexToString(Eliminations), LexToString(Fallen)}));
+		AddLine(Fallen > 0 ? FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelKDRatio0456", "Ratio É/M    {0}").ToString(), {FString::Printf(TEXT("%.2f"), double(Eliminations) / Fallen)})
+			: NSLOCTEXT("RixeMenuButtons", "LabelKDRatio457", "Ratio É/M    —").ToString());
+		AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelGunGame0Matches1Wins2Kills3Death458", "Jeu d'armes    {0} parties       {1} victoires       {2} éliminations       {3} morts").ToString(), {
+			LexToString(Profile->GetCounter(ForGunGame(MatchesPlayed))),
+			LexToString(Profile->GetCounter(ForGunGame(Wins))),
+			LexToString(Profile->GetCounter(ForGunGame(Kills))),
+			LexToString(Profile->GetCounter(ForGunGame(Deaths)))}));
 		return;
 	}
 
 	const int64 Total = Profile->GetCounter(Xp);
-	AddLine(FString::Printf(TEXT("Niveau %lld       %lld XP au total"), Level(Total), Total));
-	AddLine(FString::Printf(TEXT("%lld XP avant le niveau suivant"), XpPerLevel - Total % XpPerLevel));
-	AddLine(TEXT("Pseudonyme du code ami"));
+	AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelLevel01TotalXp459", "Niveau {0}       {1} XP au total").ToString(), {LexToString(Level(Total)), LexToString(Total)}));
+	AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "Label0XpToNextLevel460", "{0} XP avant le niveau suivant").ToString(), {LexToString(XpPerLevel - Total % XpPerLevel)}));
+	AddLine(NSLOCTEXT("RixeMenuButtons", "LabelFriendCodeDisplayName461", "Pseudonyme du code ami").ToString());
 	auto* Row = Tree.ConstructWidget<UHorizontalBox>();
 	Page->AddChildToVerticalBox(Row)->SetPadding(FMargin(0, 8));
 	auto* Input = Tree.ConstructWidget<UEditableTextBox>();
@@ -1192,6 +1217,44 @@ namespace
 	}
 }
 
+// PopulateArsenal builds these labels from FString literals, outside the asset gather.
+static void LocalizeArsenalChoice(UWidget* Pick)
+{
+	UUserWidget* Choice = Cast<UUserWidget>(Pick);
+	if (!Choice || !Choice->WidgetTree) return;
+	Choice->WidgetTree->ForEachWidget([](UWidget* Widget)
+	{
+		auto* Label = Cast<UTextBlock>(Widget);
+		if (!Label) return;
+		static const TMap<FString, FText> Names = {
+			{TEXT("FUSIL D'ASSAUT"), NSLOCTEXT("RixeArsenal", "Rifle", "FUSIL D'ASSAUT")},
+			{TEXT("MITRAILLETTE"), NSLOCTEXT("RixeArsenal", "SMG", "MITRAILLETTE")},
+			{TEXT("MITRAILLEUSE"), NSLOCTEXT("RixeArsenal", "LMG", "MITRAILLEUSE")},
+			{TEXT("FUSIL TACTIQUE"), NSLOCTEXT("RixeArsenal", "DMR", "FUSIL TACTIQUE")},
+			{TEXT("PRÉCISION"), NSLOCTEXT("RixeArsenal", "Sniper", "PRÉCISION")},
+			{TEXT("POMPE"), NSLOCTEXT("RixeArsenal", "Shotgun", "POMPE")},
+			{TEXT("PISTOLET"), NSLOCTEXT("RixeArsenal", "Pistol", "PISTOLET")},
+			{TEXT("REVOLVER"), NSLOCTEXT("RixeArsenal", "Revolver", "REVOLVER")},
+			{TEXT("POINT ROUGE"), NSLOCTEXT("RixeArsenal", "RedDot", "POINT ROUGE")},
+			{TEXT("LUNETTE ×2"), NSLOCTEXT("RixeArsenal", "Scope2x", "LUNETTE ×2")},
+			{TEXT("COMPENSATEUR"), NSLOCTEXT("RixeArsenal", "Compensator", "COMPENSATEUR")},
+			{TEXT("SILENCIEUX"), NSLOCTEXT("RixeArsenal", "Suppressor", "SILENCIEUX")},
+			{TEXT("POIGNÉE"), NSLOCTEXT("RixeArsenal", "Grip", "POIGNÉE")},
+			{TEXT("LASER"), NSLOCTEXT("RixeArsenal", "Laser", "LASER")},
+			{TEXT("CHARGEUR +"), NSLOCTEXT("RixeArsenal", "Mag", "CHARGEUR +")},
+			{TEXT("ORIGINE"), NSLOCTEXT("RixeArsenal", "Original", "ORIGINE")},
+			{TEXT("ONYX"), NSLOCTEXT("RixeArsenal", "Onyx", "ONYX")},
+			{TEXT("MAGENTA"), NSLOCTEXT("RixeArsenal", "Magenta", "MAGENTA")},
+			{TEXT("ARCTIQUE"), NSLOCTEXT("RixeArsenal", "Arctic", "ARCTIQUE")},
+			{TEXT("TOXIQUE"), NSLOCTEXT("RixeArsenal", "Toxic", "TOXIQUE")},
+			{TEXT("OR"), NSLOCTEXT("RixeArsenal", "Gold", "OR")},
+			{TEXT("AURORE"), NSLOCTEXT("RixeArsenal", "Aurora", "AURORE")},
+		};
+		if (const FText* Localized = Names.Find(Label->GetText().ToString()))
+			Label->SetText(*Localized);
+	});
+}
+
 void URixeMenuButtonsSubsystem::UpdateInspection()
 {
 	auto Panel = Inspection.Pin();
@@ -1226,8 +1289,15 @@ void URixeMenuButtonsSubsystem::UpdateInspection()
 		{
 			auto* Pick = Source->GetChildAt(0);
 			Source->RemoveChildAt(0);
+			LocalizeArsenalChoice(Pick);
 			Stack->AddChildToVerticalBox(Pick)->SetPadding(FMargin(0,1));
 		}
+	}
+
+	if (auto* Skins = Cast<UHorizontalBox>(Menu->WidgetTree->FindWidget(TEXT("RowSkin"))))
+	{
+		for (int32 I = 0; I < Skins->GetChildrenCount(); ++I)
+			LocalizeArsenalChoice(Skins->GetChildAt(I));
 	}
 
 	// Read the same Blueprint choice that drives the stats and skin rows.
@@ -1459,15 +1529,17 @@ void URixeMenuButtonsSubsystem::UpdateLobby()
 	const ENetMode NetMode = URixeRejoinSubsystem::ModeOf(World);
 	const bool bHome = NetMode == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"));
 	const FString Map = bHome ? GetHostMap() : World->GetMapName();
-	const TCHAR* Place = Map.EndsWith(TEXT("Lvl_RixeDepot")) ? TEXT("DÉPÔT") :
-		Map.EndsWith(TEXT("Lvl_RixeRange")) ? TEXT("STAND DE TIR") : TEXT("ARÈNE");
-	const TCHAR* Mode = NetMode==NM_Standalone ? TEXT("LOCAL") :
-		NetMode==NM_ListenServer ? TEXT("HÔTE") : TEXT("EN LIGNE");
+	const FString Place = Map.EndsWith(TEXT("Lvl_RixeDepot")) ? NSLOCTEXT("RixeMenuButtons", "LabelDepot488", "DÉPÔT").ToString() :
+		Map.EndsWith(TEXT("Lvl_RixeRange")) ? NSLOCTEXT("RixeMenuButtons", "LabelFiringRange490", "STAND DE TIR").ToString() : NSLOCTEXT("RixeMenuButtons", "LabelArena491", "ARÈNE").ToString();
+	const FString Mode = NetMode==NM_Standalone ? NSLOCTEXT("RixeMenuButtons", "LabelLocal492", "LOCAL").ToString() :
+		NetMode==NM_ListenServer ? NSLOCTEXT("RixeMenuButtons", "LabelHost493", "HÔTE").ToString() : NSLOCTEXT("RixeMenuButtons", "LabelOnline494", "EN LIGNE").ToString();
 	const ARixeGameState* Match = Cast<ARixeGameState>(GS);
 	const bool bGunGame = bHome ? IsGunGameChosen() : Match && Match->bGunGame;
-	FString Summary = FString::Printf(TEXT("SALON   /   %s     ·     %s%s     ·     %d JOUEUR%s"),Mode,Place,
-		bGunGame ? TEXT("     ·     JEU D'ARMES") : TEXT(""),Players.Num(),
-		Players.Num()>1 ? TEXT("S") : TEXT(""));
+	FString Summary = FString::Format(*(Players.Num() > 1 ?
+			NSLOCTEXT("RixeMenuButtons", "LabelLobby012Players3495Plural", "SALON   /   {0}     ·     {1}{2}     ·     {3} JOUEURS") :
+			NSLOCTEXT("RixeMenuButtons", "LabelLobby012Players3495", "SALON   /   {0}     ·     {1}{2}     ·     {3} JOUEUR")).ToString(), {
+			Mode, Place, FString(bGunGame ? *NSLOCTEXT("RixeMenuButtons", "LabelGunGame496", "     ·     JEU D'ARMES").ToString() : TEXT("")),
+			FString::FromInt(Players.Num())});
 	const int32 More = Players.Num()-3;
 	if (More>0) Players.SetNum(3);
 	if (Players.Num()) Summary += TEXT("     /     ") + FString::Join(Players,TEXT("    "));

@@ -84,6 +84,8 @@ public:
 
 private:
 	UFUNCTION()
+	void NextLanguage();
+	UFUNCTION()
 	void ShowSettings();
 	UFUNCTION()
 	void ShowHomeTabs();

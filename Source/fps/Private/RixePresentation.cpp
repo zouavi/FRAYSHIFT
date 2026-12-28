@@ -171,8 +171,8 @@ namespace RixePresentation
 		Page->AddChildToVerticalBox(Backing)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
 		const TCHAR* Ids[] = { TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"),
 			TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver") };
-		const TCHAR* Names[] = { TEXT("Fusil d'assaut"), TEXT("Mitraillette"), TEXT("Mitrailleuse"), TEXT("Fusil tactique"),
-			TEXT("Précision"), TEXT("Pompe"), TEXT("Pistolet"), TEXT("Revolver") };
+		const FString Names[] = { NSLOCTEXT("RixePresentation", "LabelAssaultRifle548", "Fusil d'assaut").ToString(), NSLOCTEXT("RixePresentation", "LabelSmg549", "Mitraillette").ToString(), NSLOCTEXT("RixePresentation", "LabelMachineGun550", "Mitrailleuse").ToString(), NSLOCTEXT("RixePresentation", "LabelMarksmanRifle551", "Fusil tactique").ToString(),
+			NSLOCTEXT("RixePresentation", "LabelSniperRifle552", "Précision").ToString(), NSLOCTEXT("RixePresentation", "LabelShotgun553", "Pompe").ToString(), NSLOCTEXT("RixePresentation", "LabelPistol554", "Pistolet").ToString(), NSLOCTEXT("RixePresentation", "LabelRevolver755", "Revolver").ToString() };
 		for (int Index = 0; Index < UE_ARRAY_COUNT(Ids); ++Index)
 		{
 			const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"),Ids[Index],Ids[Index]);
@@ -202,8 +202,8 @@ namespace RixePresentation
 			Label->SetJustification(ETextJustify::Center);
 			Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 11));
 			Label->SetColorAndOpacity(FLinearColor(.73f,.86f,.91f));
-			Label->SetText(FText::FromString(FString::Printf(TEXT("%s\n%.0f/min   %s%.0f pts"),
-				Names[Index],60./Interval,*Prefix,Damage)));
+			Label->SetText(FText::FromString(FString::Format(*NSLOCTEXT("RixePresentation", "Label01Min23Pts555", "{0}\n{1}/min   {2}{3} pts").ToString(), {
+			Names[Index], FString::Printf(TEXT("%.0f"), 60./Interval), Prefix, FString::Printf(TEXT("%.0f"), Damage)})));
 			Tile->AddChildToVerticalBox(Label);
 		}
 	}
