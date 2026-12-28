@@ -242,8 +242,12 @@ bool FRixeCareerSave::Save(const FString& Dir)
 		{
 			return false;
 		}
-		// The previous main file becomes the backup, but only while it is itself valid.
-		RixeSaveFile::Copy(BackupPath(Dir), MainPath(Dir));
+		// Keep the previous valid main before replacing it. If the backup cannot be written (for example
+		// while another program holds it), fail without overwriting the main; callers retain pending XP.
+		if (!RixeSaveFile::Copy(BackupPath(Dir), MainPath(Dir)))
+		{
+			return false;
+		}
 	}
 	else if (bExists)
 	{
