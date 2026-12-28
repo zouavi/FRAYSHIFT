@@ -12,10 +12,10 @@ Status: the steps below match the current source. The owner reported a direct-IP
 
 ## 2. Host and invite
 
-1. In the game menu (M), choose "Héberger une partie".
+1. In test.9, press M from the arena and choose "Héberger une partie". Newer builds start on the home screen: choose Jouer to access hosting. The menus differ between builds.
 2. Allow the Windows firewall prompt for **private networks**. If no prompt appears and friends cannot connect, check that inbound **UDP 7777** is allowed for the game.
 3. Wait until the hosted map has loaded: a code cannot be created before. Then open "Partie privée" and choose "Créer et copier le code". The code is valid for 60 minutes. Send it privately to the friends you want to invite.
-4. "Révoquer" stops new players from using the code. It does not remove connected players (see section 6), and a player who was already in the match can still come back while there is room.
+4. "Révoquer" stops new players from using the code. It does not remove connected players (see section 6), and a player whose running client still holds its previously admitted slot may reconnect while there is room.
 
 From the first code you create until you stop hosting, the game is private: joining needs a code, your address alone is refused. This stays true once the code has expired or been revoked; create a new one to invite someone else.
 
@@ -23,7 +23,7 @@ Your friends paste the code in "Partie privée" and choose "Rejoindre". If you n
 
 ## 3. Same network or Internet
 
-**Same home network:** leave the address field empty; the code uses your local address. If that address is wrong (several network adapters, VPN or virtual machine), type the local IPv4 address of your Ethernet or Wi-Fi adapter (`ipconfig` shows it) before creating the code.
+**Same home network:** use the host PC's local IPv4 address on the active Ethernet or Wi-Fi adapter (`ipconfig` shows it). If the automatically suggested address is wrong (several network adapters, VPN or virtual machine), enter the local IPv4 before creating the code. Do not use localhost or the public address for this test.
 
 **Over the Internet:**
 
@@ -31,7 +31,7 @@ Your friends paste the code in "Partie privée" and choose "Rejoindre". If you n
 2. Type your **public** address in the address field before creating the code.
 3. Remove the forwarding rule when you stop hosting.
 
-If your router's Internet address differs from the address websites see, there is another router or your provider's carrier-grade NAT in front of it: a rule on your router alone is not enough. Let another player host, or use a virtual network that all players install (ZeroTier, Radmin VPN). Never open ports other than the game port, and never put your PC in the router's DMZ.
+If your router's Internet address differs from the address websites see, there is another router or your provider's carrier-grade NAT in front of it: a rule on your router alone is not enough. Let another player host, or use a separately authorized virtual network as a different case, not as evidence of direct Internet reachability. Never open ports other than the game port, and never put your PC in the router's DMZ.
 
 ## 4. What others can see
 
