@@ -3,6 +3,9 @@
 Ces deux fonctionnalités sont approuvées. Elles complètent les systèmes de communauté, d'accessibilité, de statistiques et de modération déjà décrits. Elles restent planifiées jusqu'à leur implémentation et validation.
 
 ### 31.1 Internationalisation et localisation complètes
+- Ordre des premières langues décidé par le propriétaire le 28 décembre 2026 : français (`fr`, première langue développée, actuellement disponible et langue de secours), anglais (`en`, deuxième langue développée), puis chinois simplifié (`zh-Hans`, troisième langue). L’anglais devient la langue par défaut des nouvelles installations après validation de ses ressources et de son interface ; le français et le chinois simplifié deviennent sélectionnables après validation, sans réinitialiser une préférence locale existante. Cet ordre de développement ne constitue pas une déclaration de disponibilité.
+- Chaque langue n’est sélectionnable dans le menu qu’après validation de l’interface et persistance du choix après relance, avec retour en français si un texte localisé manque. Vérifier les accents français, la longueur des textes anglais et la lisibilité des glyphes, de la police, de la ponctuation et des retours à la ligne du chinois simplifié, aux résolutions et échelles d’interface supportées.
+- L’activation de l’interface ne signifie pas que les voix ou sous-titres ont été intégralement traduits ; ces périmètres se valident séparément.
 - Concevoir RIXE pour être utilisable dans plusieurs langues, avec une architecture de localisation centralisée plutôt que des textes intégrés directement dans les Blueprints ou widgets.
 - Traduire les menus, paramètres, tutoriels, notifications, objectifs, descriptions d'armes/accessoires, aides contextuelles, messages d'erreur et textes d'accessibilité.
 - Prévoir une langue de secours clairement définie lorsqu'une traduction est absente ; ne jamais afficher une clé technique ou un texte vide au joueur.
