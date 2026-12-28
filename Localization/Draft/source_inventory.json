@@ -1,0 +1,3711 @@
+{
+  "scope": "Literal C++ UE text macros in Source/fps, excluding *Tests.cpp and Tests directories; Blueprint text and dynamic strings not extracted.",
+  "keys": [
+    {
+      "namespace": "Rixe",
+      "key": "MissingPortrait",
+      "fr_source": "Miniature indisponible",
+      "references": [
+        "Source/fps/Private/RixeInspection.cpp:335"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Back",
+      "fr_source": "Retour",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:181"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Complete",
+      "fr_source": "Compléter",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:380"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Context",
+      "fr_source": "Ajouter la version du jeu, la plateforme et la carte",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:119"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Copy",
+      "fr_source": "Copier",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:384"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Delete",
+      "fr_source": "Supprimer",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:398"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Description",
+      "fr_source": "Décrivez le problème (obligatoire)",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:91"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Expected",
+      "fr_source": "Résultat attendu (facultatif)",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:107"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "New",
+      "fr_source": "Nouveau",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:140"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "None",
+      "fr_source": "Aucun rapport sur ce PC.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:407"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Note",
+      "fr_source": "Le jeu n'envoie rien : il écrit un fichier sur ce PC. Relisez-le puis envoyez-le vous-même, par exemple dans un ticket sur github.com/zouavi/FRAYSHIFT/issues (lisible par tous). Vous pouvez y joindre une capture d'écran.",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:80"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Observed",
+      "fr_source": "Résultat observé (facultatif)",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:113"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Open",
+      "fr_source": "Ouvrir le dossier",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:144"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Preview",
+      "fr_source": "Aperçu",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:132"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "SaveReport",
+      "fr_source": "Enregistrer",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:136"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Steps",
+      "fr_source": "Étapes pour reproduire (facultatif)",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:98"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Technical",
+      "fr_source": "Ajouter le rapport technique : matériel, connexion, erreurs du journal (sans adresses)",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:124"
+      ]
+    },
+    {
+      "namespace": "RixeBugReportPanel",
+      "key": "Title",
+      "fr_source": "Signaler un bug",
+      "references": [
+        "Source/fps/Private/RixeBugReportPanel.cpp:75"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "AddressHint",
+      "fr_source": "Votre IP publique (laisser vide : même réseau local)",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:129"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "Close",
+      "fr_source": "Fermer (Échap)",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:201"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "CodeHint",
+      "fr_source": "Collez le code reçu (RIXE-...)",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:99"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "Create",
+      "fr_source": "Créer et copier le code",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:142"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "HostTitle",
+      "fr_source": "Inviter (vous hébergez)",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:120"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "HostWarning",
+      "fr_source": "En hébergeant, vous voyez l'adresse IP de ceux qui vous rejoignent, et votre code contient la vôtre : envoyez-le seulement à des amis. Dès le premier code, la partie est privée : il faut un code pour la rejoindre, l'adresse seule ne suffit plus.",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:124"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "Internet",
+      "fr_source": "Par Internet, indiquez votre IP publique et redirigez le port UDP 7777 de votre box vers ce PC.",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:133"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "Intro",
+      "fr_source": "Aucun serveur central ni compte : l'hôte crée un code temporaire et l'envoie par le moyen de son choix, son ami le colle ici. Pas d'invitation automatique.",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:83"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "Join",
+      "fr_source": "Rejoindre",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:114"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "JoinTitle",
+      "fr_source": "Rejoindre un ami",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:87"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "JoinWarning",
+      "fr_source": "En rejoignant, l'hôte (et les intermédiaires réseau) voient votre adresse IP. Ne rejoignez que des personnes de confiance.",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:91"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "Revoke",
+      "fr_source": "Révoquer",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:148"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "ServerAdd",
+      "fr_source": "Ajouter",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:179"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "ServerAddress",
+      "fr_source": "Adresse (IP ou IP:port)",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:173"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "ServerJoin",
+      "fr_source": "Rejoindre",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:231"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "ServerName",
+      "fr_source": "Nom",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:169"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "ServerRemove",
+      "fr_source": "Retirer",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:237"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "ServersIntro",
+      "fr_source": "Ajoutez à la main l'adresse d'un serveur de confiance. Aucune liste n'est téléchargée.",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:162"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "ServersTitle",
+      "fr_source": "Serveurs favoris",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:158"
+      ]
+    },
+    {
+      "namespace": "RixeConnectPanel",
+      "key": "Title",
+      "fr_source": "Partie privée",
+      "references": [
+        "Source/fps/Private/RixeConnectPanel.cpp:79"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Arm",
+      "fr_source": "Longueur (croix)",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:138"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Back",
+      "fr_source": "Retour",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:185"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Classic",
+      "fr_source": "Classique",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:167"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Colour",
+      "fr_source": "Couleur",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:148"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Cross",
+      "fr_source": "Croix",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:114"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Cyan",
+      "fr_source": "Cyan",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:149"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Diameter",
+      "fr_source": "Diamètre (rond)",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:139"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Dot",
+      "fr_source": "Point central",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:154"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "DotPreset",
+      "fr_source": "Point",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:168"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Dynamic",
+      "fr_source": "Réticule dynamique (déplacement et saut)",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:160"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Enabled",
+      "fr_source": "Afficher le réticule",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:110"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Gap",
+      "fr_source": "Écartement (croix)",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:137"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Green",
+      "fr_source": "Vert",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:151"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Halo",
+      "fr_source": "Halo de contraste",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:158"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "LoadProfile",
+      "fr_source": "Charger",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:175"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Magenta",
+      "fr_source": "Magenta",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:150"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "NotSaved",
+      "fr_source": "Réglages non enregistrés (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:180"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Opacity",
+      "fr_source": "Opacité",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:140"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Orange",
+      "fr_source": "Orange",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:152"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Outline",
+      "fr_source": "Contour",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:156"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Precise",
+      "fr_source": "Précis",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:169"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Presets",
+      "fr_source": "Préréglages",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:167"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Profile",
+      "fr_source": "Profil {0}",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:173"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Red",
+      "fr_source": "Rouge",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:151"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Reset",
+      "fr_source": "Réinitialiser",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:184"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Round",
+      "fr_source": "Rond",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:115"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "RoundPreset",
+      "fr_source": "Rond",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:168"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "SaveProfile",
+      "fr_source": "Enregistrer",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:174"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Shape",
+      "fr_source": "Forme",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:113"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Size",
+      "fr_source": "Taille",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:135"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Thickness",
+      "fr_source": "Épaisseur",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:136"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Title",
+      "fr_source": "Réticule",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:97"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "White",
+      "fr_source": "Blanc",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:150"
+      ]
+    },
+    {
+      "namespace": "RixeCrosshairPanel",
+      "key": "Yellow",
+      "fr_source": "Jaune",
+      "references": [
+        "Source/fps/Private/RixeCrosshairPanel.cpp:149"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Add",
+      "fr_source": "Ajouter",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:121"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Bug",
+      "fr_source": "Signaler un bug",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:156"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Close",
+      "fr_source": "Fermer (Échap)",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:162"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Copy",
+      "fr_source": "Copier mon code ami",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:98"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Data",
+      "fr_source": "Mes données (sauvegarde, effacement)",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:150"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Empty",
+      "fr_source": "Aucun ami enregistré.",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:303"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Hint",
+      "fr_source": "Code d'un ami (Nom~...)",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:107"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Limits",
+      "fr_source": "La liste reste sur ce PC. Pas de statut en ligne ni d'invitation automatique : envoyez votre code à vos amis par le moyen de votre choix et collez le leur ici.",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:67"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "PseudonymHint",
+      "fr_source": "Mon pseudonyme (dans mon code ami)",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:75"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Remove",
+      "fr_source": "Retirer",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:292"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Save",
+      "fr_source": "Enregistrer",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:90"
+      ]
+    },
+    {
+      "namespace": "RixeFriendsPanel",
+      "key": "Title",
+      "fr_source": "Amis",
+      "references": [
+        "Source/fps/Private/RixeFriendsPanel.cpp:60"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Anisotropy0",
+      "fr_source": "Auto",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:846"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Anisotropy1",
+      "fr_source": "2×",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:846"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Anisotropy2",
+      "fr_source": "4×",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:846"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Anisotropy3",
+      "fr_source": "8×",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:846"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Anisotropy4",
+      "fr_source": "16×",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:846"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchAdvice",
+      "fr_source": "CONSEIL",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1059"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchAgain",
+      "fr_source": "Relancer le test",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1013"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchBack",
+      "fr_source": "‹ Retour aux réglages",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:976"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchBtn",
+      "fr_source": "Tester mon PC (45 s)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:491"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchCancel",
+      "fr_source": "Annuler le test",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1004"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchEnding",
+      "fr_source": "Fin du test…",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:996"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchHelp",
+      "fr_source": "Essaie les six préréglages sur la vue actuelle (environ 45 s), puis en conseille un. Votre réglage est rétabli à la fin. Ne touchez à rien pendant le test ; le stand de tir est idéal.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:981"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchMeta",
+      "fr_source": "Test du {0}, carte {1}, {2} × {3}, {4} s par préréglage, images réellement calculées. Vue fixe : pas une garantie en partie.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1054"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchRunning",
+      "fr_source": "Mesure : {0} ({1}/6), {2} %",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:998"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchStart",
+      "fr_source": "Lancer le test",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1013"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "BenchTitle",
+      "fr_source": "TESTER MON PC",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:978"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Bloom0",
+      "fr_source": "Auto",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:847"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Bloom1",
+      "fr_source": "Sans",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:847"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Bloom2",
+      "fr_source": "Léger",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:847"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Bloom3",
+      "fr_source": "Normal",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:847"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Blur0",
+      "fr_source": "Sans",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:852"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Blur1",
+      "fr_source": "Léger",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:852"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Blur2",
+      "fr_source": "Modéré",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:852"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Close",
+      "fr_source": "Fermer (Échap)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:296"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ColAvg",
+      "fr_source": "Images/s",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1034"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ColLow",
+      "fr_source": "1 % bas",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1034"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ColPreset",
+      "fr_source": "Préréglage",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1034"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ColPrev",
+      "fr_source": "Avant (écart)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1035"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ColWorst",
+      "fr_source": "Pire image",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1034"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Custom",
+      "fr_source": "PERSONNALISÉ",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:368"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "CustomNamed",
+      "fr_source": "PERSONNALISÉ (actif : {0})",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:371"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "CustomOn",
+      "fr_source": "PERSONNALISÉ (actif)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:370"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Delete",
+      "fr_source": "Supprimer",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:925"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "DisplayBack",
+      "fr_source": "Revenir (Échap)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:777"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "DisplayHelp",
+      "fr_source": "Essai de {0} secondes : sans réponse, l'ancien affichage revient tout seul.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:758"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "DisplayKeep",
+      "fr_source": "Conserver",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:791"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "DisplayTitle",
+      "fr_source": "Affichage",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:754"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FallbackFmt",
+      "fr_source": "Adapté à ce PC, {0} : {1} remplacé par {2} ({3}).",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:267"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FixedControls",
+      "fr_source": "Écran et fréquence gérés par Windows. Profondeur de champ sans mise au point dédiée. Volumétriques et particules liés aux groupes pour préserver la visibilité tactique.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:389"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FrameGenHint",
+      "fr_source": "Les images intermédiaires ne rendent pas les commandes plus réactives. La latence peut augmenter.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:461"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FrameGenOff",
+      "fr_source": "OFF",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:454"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FrameGenOn",
+      "fr_source": "ON",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:457"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FrameGenTitle",
+      "fr_source": "AMD FSR · Génération d’images",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:449"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FramePacingActive",
+      "fr_source": "Limite moteur : {0} • VSync : {1}. Le préréglage visuel reste inchangé. La VSync peut augmenter la latence.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:663"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FramePacingNoLimit",
+      "fr_source": "illimitée",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:664"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FramePacingTitle",
+      "fr_source": "Limite d'images par seconde",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:617"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "FramePacingUnlimited",
+      "fr_source": "Illimitée",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:623"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Fringe0",
+      "fr_source": "Sans",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:851"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Fringe1",
+      "fr_source": "Légère",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:851"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Fringe2",
+      "fr_source": "Modérée",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:851"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G0",
+      "fr_source": "Distance d'affichage",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:98"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G1",
+      "fr_source": "Lissage des bords",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:99"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G10",
+      "fr_source": "Terrain",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:108"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G11",
+      "fr_source": "Résolution 3D",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:118"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G12",
+      "fr_source": "Ray tracing",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:117"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G2",
+      "fr_source": "Ombres dynamiques",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:100"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G3",
+      "fr_source": "Éclairage",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:101"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G4",
+      "fr_source": "Reflets",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:102"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G5",
+      "fr_source": "Filtres d'image",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:103"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G6",
+      "fr_source": "Textures",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:104"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G7",
+      "fr_source": "Effets",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:105"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G8",
+      "fr_source": "Végétation",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:106"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "G9",
+      "fr_source": "Matériaux et armes",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:107"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GAnisotropy",
+      "fr_source": "Filtrage anisotrope",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:110"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GBloom",
+      "fr_source": "Halo lumineux",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:111"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GBlur",
+      "fr_source": "Flou de mouvement",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:116"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GFringe",
+      "fr_source": "Aberration chromatique",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:115"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GGrain",
+      "fr_source": "Grain de film",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:114"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GOcclusion",
+      "fr_source": "Occlusion ambiante",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:113"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GReconstruction",
+      "fr_source": "Reconstruction",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:109"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GVignette",
+      "fr_source": "Vignettage",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:112"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "GpuOptionsHint",
+      "fr_source": "Seules les options GPU disponibles sur cette configuration sont affichées. DLSS reste indisponible dans cette version.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:390"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Grain0",
+      "fr_source": "Sans",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:850"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Grain1",
+      "fr_source": "Léger",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:850"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Grain2",
+      "fr_source": "Modéré",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:850"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H0",
+      "fr_source": "Détail des objets éloignés. Jamais sous Moyen : les adversaires lointains restent affichés.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:126"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H1",
+      "fr_source": "Finesse du lissage. En mode Auto, le niveau choisit la méthode : TAA pour Bas et Moyen, TSR au-dessus.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:127"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H10",
+      "fr_source": "Détail du sol extérieur.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:136"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H11",
+      "fr_source": "Résolution de la scène 3D (l'interface reste nette). Moins = plus fluide, plus flou.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:146"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H12",
+      "fr_source": "Éclairage et reflets calculés par ray tracing matériel : le plus beau et le plus exigeant. Cartes DXR seulement.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:145"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H2",
+      "fr_source": "Ombres des objets et des joueurs. Parmi les options les plus coûteuses.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:128"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H3",
+      "fr_source": "Lumière qui rebondit sur les surfaces (Lumen). Très coûteux ; Bas le désactive.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:129"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H4",
+      "fr_source": "Reflets sur le sol, les vitres et le métal.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:130"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H5",
+      "fr_source": "Qualité des filtres. Le flou et le halo se règlent dans Plus d’options.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:131"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H6",
+      "fr_source": "Netteté des surfaces. Utilise surtout la mémoire de la carte graphique.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:132"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H7",
+      "fr_source": "Fumées, explosions, traçantes. Jamais sous Moyen : les effets de jeu restent visibles.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:133"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H8",
+      "fr_source": "Densité et distance de l'herbe et des plantes.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:134"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "H9",
+      "fr_source": "Précision des matériaux.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:135"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HAnisotropy",
+      "fr_source": "Netteté des textures vues en biais. Auto suit la qualité des textures.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:138"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HBloom",
+      "fr_source": "Intensité autour des sources lumineuses.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:139"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HBlur",
+      "fr_source": "Flou global pendant les déplacements. Affecte aussi l’arme. Désactivé par défaut.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:144"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HFringe",
+      "fr_source": "Décalage des couleurs aux bords de l’image. Requiert les filtres Élevé ou plus.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:143"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HGrain",
+      "fr_source": "Texture de film sur toute l’image. Absent par défaut.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:142"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HOcclusion",
+      "fr_source": "Ombres de contact en espace écran. Sans effet sur l’éclairage indirect Lumen.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:141"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HReconstruction",
+      "fr_source": "Auto suit le niveau de lissage. À 100 % la scène est rendue à la résolution native.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:137"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HVignette",
+      "fr_source": "Assombrissement des bords de l’image.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:140"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "HideSaved",
+      "fr_source": "Masquer mes configurations",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:402"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "InterfaceLobby",
+      "fr_source": "Le salon remplit toujours l’écran : ce réglage ne le change pas.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:610"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "InterfaceNormal",
+      "fr_source": "100 % (conseillé)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:603"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "InterfaceTitle",
+      "fr_source": "Taille des menus et du HUD",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:580"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "KeepCountdown",
+      "fr_source": "Retour à l'ancien affichage dans {0} s",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:772"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "KeepTitle",
+      "fr_source": "Garder cet affichage ?",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:766"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "L0",
+      "fr_source": "Bas",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:168"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "L1",
+      "fr_source": "Moyen",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:169"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "L2",
+      "fr_source": "Élevé",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:170"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "L3",
+      "fr_source": "Épique",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:171"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "L4",
+      "fr_source": "Cinématique",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:172"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Less",
+      "fr_source": "Moins d'options",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:398"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "MatchGame",
+      "fr_source": "Comme en jeu",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:636"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "MenuButton",
+      "fr_source": "{0}  ›  modifier",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1374"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "MenuFPS",
+      "fr_source": "Menu principal et pause • limite supplémentaire",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:630"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "MenuRow",
+      "fr_source": "Qualité graphique",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1420"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ModeBorderless",
+      "fr_source": "Plein écran sans bordure",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:720"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ModeFull",
+      "fr_source": "Plein écran",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:721"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ModeWindow",
+      "fr_source": "Fenêtré",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:719"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "More",
+      "fr_source": "Plus d'options",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:398"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "MotionNormal",
+      "fr_source": "Normal",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:692"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "MotionReduced",
+      "fr_source": "Réduit",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:696"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "MotionTitle",
+      "fr_source": "Mouvement de l'arme et cadre des dégâts",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:686"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "MsFmt",
+      "fr_source": "{0} ms",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1050"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "NameHint",
+      "fr_source": "Nom (ex. : Tournoi, Portable)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:181"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Native",
+      "fr_source": "100 % = résolution native. Auto suit les groupes de qualité. Le flou de l’arme ne peut pas être séparé du monde.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:388"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "NoConfig",
+      "fr_source": "Aucune configuration : tapez un nom puis « Enregistrer » (20 au maximum).",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:903"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "NoRT",
+      "fr_source": "Non pris en charge",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:866"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Occlusion0",
+      "fr_source": "Auto",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:849"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Occlusion1",
+      "fr_source": "Sans",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:849"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Off",
+      "fr_source": "Désactivé",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:865"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "On",
+      "fr_source": "Activé",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:866"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "P0",
+      "fr_source": "Fluidité maximale : sans ombres, reflets ni éclairage avancé, résolution 75 %.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:154"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "P1",
+      "fr_source": "Priorité à la fluidité, effets simples conservés, résolution 75 %.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:155"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "P2",
+      "fr_source": "Conseillé · Image à 75 %, textures filtrées et contours renforcés.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:156"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "P3",
+      "fr_source": "Textures, ombres et effets améliorés.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:157"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "P4",
+      "fr_source": "Détails et éclairage poussés.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:158"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "P5",
+      "fr_source": "Rendu cinématique à 100 %, ray tracing si compatible.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:159"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "P6",
+      "fr_source": "Vos propres réglages.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:160"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Percent",
+      "fr_source": "{0} %",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:835"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Presets",
+      "fr_source": "PRÉRÉGLAGE  /  RÉSOLUTION 3D",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:335"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "PrevFmt",
+      "fr_source": "{0} ({1}{2} %)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1045"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Promise",
+      "fr_source": "Appliqué tout de suite. Sans effet sur le gameplay.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:499"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "RecActive",
+      "fr_source": "{0} est déjà actif",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1084"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "RecApply",
+      "fr_source": "Appliquer {0}",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1085"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "RecNo",
+      "fr_source": "Aucun préréglage n'atteint {0} images/s ici : {1} est le plus fluide.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1077"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "RecYes",
+      "fr_source": "Conseillé pour {0} images/s : {1}.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1075"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Reconstruction0",
+      "fr_source": "Auto",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:845"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Reconstruction1",
+      "fr_source": "TAA",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:845"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Reconstruction2",
+      "fr_source": "TSR",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:845"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ReflexBoost",
+      "fr_source": "ON + Boost",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:478"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ReflexHint",
+      "fr_source": "Boost peut augmenter la consommation et la chauffe du GPU.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:481"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ReflexOff",
+      "fr_source": "OFF",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:476"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ReflexOn",
+      "fr_source": "ON",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:477"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ReflexTitle",
+      "fr_source": "NVIDIA Reflex · Réduction de la latence",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:466"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Rename",
+      "fr_source": "Renommer",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:920"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "RenameHelp",
+      "fr_source": "Tapez le nouveau nom dans le champ, puis cliquez ici.",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:918"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Save",
+      "fr_source": "Enregistrer les réglages actuels",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:896"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Saved",
+      "fr_source": "Mes configurations",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:402"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Scale",
+      "fr_source": "FLUIDITÉ    →    DÉTAILS",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:336"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ShadowCine",
+      "fr_source": "Cinématiques",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:875"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ShadowHigh",
+      "fr_source": "Élevées",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:875"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ShadowLow",
+      "fr_source": "Basses",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:874"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ShadowMedium",
+      "fr_source": "Moyennes",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:875"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "ShadowOff",
+      "fr_source": "Désactivées",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:874"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Target",
+      "fr_source": "Images par seconde voulues :",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1061"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Tile",
+      "fr_source": "{0}\n{1} %",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:346"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Title",
+      "fr_source": "Graphismes",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:307"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "TryDisplay",
+      "fr_source": "Essayer",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:745"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Undo",
+      "fr_source": "Annuler mes changements",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:495"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "UpscaleDefault",
+      "fr_source": "Unreal",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:441"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "UpscaleFSR",
+      "fr_source": "AMD FSR · Qualité",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:442"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "UpscaleTitle",
+      "fr_source": "Mise à l’échelle · Le mode Qualité remplace le % du préréglage",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:431"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "UpscaleXeSS",
+      "fr_source": "Intel XeSS · Qualité",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:443"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "VSyncActive",
+      "fr_source": "active",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:665"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "VSyncInactive",
+      "fr_source": "inactive",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:665"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "VSyncOff",
+      "fr_source": "Désactivée",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:648"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "VSyncOn",
+      "fr_source": "Activée",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:648"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "VSyncTitle",
+      "fr_source": "Synchronisation verticale (VSync)",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:642"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Vignette0",
+      "fr_source": "Auto",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:848"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Vignette1",
+      "fr_source": "Sans",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:848"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Vignette2",
+      "fr_source": "Léger",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:848"
+      ]
+    },
+    {
+      "namespace": "RixeGraphicsPanel",
+      "key": "Vignette3",
+      "fr_source": "Normal",
+      "references": [
+        "Source/fps/Private/RixeGraphicsPanel.cpp:848"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "Comma",
+      "fr_source": ", ",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:141"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "More",
+      "fr_source": "…",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:143"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "OneKey",
+      "fr_source": "{0} : {1}",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:140"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "Reset",
+      "fr_source": "Défaut",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:275"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "ResetTip",
+      "fr_source": "Remettre les touches par défaut de cette action",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:268"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "Shared",
+      "fr_source": "Même touche pour plusieurs actions :",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:134"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "UseFullscreen",
+      "fr_source": "Plein écran",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:102"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "UseMenu",
+      "fr_source": "Menu",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:100"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "UsePing",
+      "fr_source": "Repère d'équipe",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:103"
+      ]
+    },
+    {
+      "namespace": "RixeKeyBindings",
+      "key": "UseScores",
+      "fr_source": "Tableau des scores",
+      "references": [
+        "Source/fps/Private/RixeKeyBindings.cpp:101"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingImage",
+      "key": "Dimensions",
+      "fr_source": "Image refusée : chaque côté doit faire entre 64 et 8192 pixels.",
+      "references": [
+        "Source/fps/Private/RixeLoadingImage.cpp:90"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingImage",
+      "key": "Format",
+      "fr_source": "Image refusée : seuls les fichiers PNG et JPEG valides sont acceptés.",
+      "references": [
+        "Source/fps/Private/RixeLoadingImage.cpp:89"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingImage",
+      "key": "TooBig",
+      "fr_source": "Image refusée : plus de 20 Mo.",
+      "references": [
+        "Source/fps/Private/RixeLoadingImage.cpp:88"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Arena",
+      "fr_source": "ARÈNE",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:96"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Back",
+      "fr_source": "Retour",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:208"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Brand",
+      "fr_source": "FRAYSHIFT",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:89"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Cancel",
+      "fr_source": "Annuler",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:151"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Choose",
+      "fr_source": "Choisir une image",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:137"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Confirm",
+      "fr_source": "Valider",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:150"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Default",
+      "fr_source": "Fond par défaut",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:160"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Depot",
+      "fr_source": "DÉPÔT",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:92"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Loading",
+      "fr_source": "Chargement de la partie",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:113"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "PanX",
+      "fr_source": "Position horizontale",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:194"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "PanY",
+      "fr_source": "Position verticale",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:195"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Privacy",
+      "fr_source": "L'image reste sur ce PC : elle n'est jamais envoyée ni incluse dans les sauvegardes exportées.",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:209"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Range",
+      "fr_source": "STAND DE TIR",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:100"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Recentre",
+      "fr_source": "Recentrer",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:199"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Title",
+      "fr_source": "Écran de chargement",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:141"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Veil",
+      "fr_source": "Assombrissement",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:192"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingPanel",
+      "key": "Zoom",
+      "fr_source": "Zoom",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenPanel.cpp:193"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingScreen",
+      "key": "Choosing",
+      "fr_source": "Choisissez un fichier PNG ou JPEG…",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:227"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingScreen",
+      "key": "FramingNotSaved",
+      "fr_source": "Cadrage non enregistré (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:209"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingScreen",
+      "key": "NotRemoved",
+      "fr_source": "L'image n'a pas pu être supprimée.",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:300"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingScreen",
+      "key": "NotSaved",
+      "fr_source": "L'image n'a pas pu être enregistrée.",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:271"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingScreen",
+      "key": "Preview",
+      "fr_source": "Aperçu : « Valider » pour garder cette image.",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:258"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingScreen",
+      "key": "Removed",
+      "fr_source": "Fond par défaut rétabli.",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:300"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingScreen",
+      "key": "Saved",
+      "fr_source": "Image enregistrée sur ce PC.",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:279"
+      ]
+    },
+    {
+      "namespace": "RixeLoadingScreen",
+      "key": "Unreadable",
+      "fr_source": "Fichier introuvable ou illisible.",
+      "references": [
+        "Source/fps/Private/RixeLoadingScreenSubsystem.cpp:115"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "Back",
+      "fr_source": "Retour à mes données",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:136"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "BotsAll",
+      "fr_source": "Avec ou sans bots",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:90"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "BotsWith",
+      "fr_source": "Avec des bots",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:90"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "BotsWithout",
+      "fr_source": "Sans bots",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:89"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "Erase",
+      "fr_source": "Effacer l'historique",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:127"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "EraseConfirm",
+      "fr_source": "Confirmer l'effacement",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:127"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "Note",
+      "fr_source": "Vos 500 dernières parties terminées au plus, gardées seulement sur ce PC. Une partie quittée avant la fin n'y est pas.",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:72"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "Off",
+      "fr_source": "Historique : désactivé",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:123"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "On",
+      "fr_source": "Historique : activé",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:123"
+      ]
+    },
+    {
+      "namespace": "RixeMatchHistoryPanel",
+      "key": "Title",
+      "fr_source": "Historique des parties",
+      "references": [
+        "Source/fps/Private/RixeMatchHistoryPanel.cpp:67"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Arena",
+      "fr_source": "Arène",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:88"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "BackHome",
+      "fr_source": "‹ ACCUEIL",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:841"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "BackLobby",
+      "fr_source": "‹ SALON",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:841"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Classes",
+      "fr_source": "CLASSES",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:759"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Colours",
+      "fr_source": "Couleurs d'équipe",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:448"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "CreateLobby",
+      "fr_source": "CRÉER UN SALON PRIVÉ",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:479"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Crosshair",
+      "fr_source": "Réticule",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:436"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Depot",
+      "fr_source": "Dépôt",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:88"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "EditAttachments",
+      "fr_source": "Sélectionnez l’arme principale pour modifier ses accessoires.",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:539"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "FovNote",
+      "fr_source": "Angle horizontal sur un écran 16:9. Une valeur élevée peut réduire les performances.",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:668"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "FovReset",
+      "fr_source": "Réinitialiser",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:662"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Friends",
+      "fr_source": "Amis",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:341"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "GunGame",
+      "fr_source": "Jeu d'armes",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:93"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "HomeHint",
+      "fr_source": "ACCUEIL",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:756"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "JoinLobby",
+      "fr_source": "Rejoindre par code",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:481"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LeaveMatch",
+      "fr_source": "QUITTER LA PARTIE",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:467"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "LoadingScreen",
+      "fr_source": "Écran de chargement",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:439"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "MainAttachments",
+      "fr_source": "Accessoires de l’arme principale",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:538"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "MapLabel",
+      "fr_source": "Carte",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:373"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "ModeLabel",
+      "fr_source": "Mode",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:383"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "NameHint",
+      "fr_source": "Ton pseudonyme",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:924"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "NextLook",
+      "fr_source": "Parcourir les modèles de cette catégorie. STANDARD rétablit le modèle d’origine.",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:555"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Play",
+      "fr_source": "JOUER",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:841"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Private",
+      "fr_source": "Partie privée",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:344"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Profile",
+      "fr_source": "PROFIL",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:765"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "QuitLobby",
+      "fr_source": "QUITTER LE SALON",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:504"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Radar",
+      "fr_source": "Radar et repères",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:453"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "ResumeLobby",
+      "fr_source": "RETOUR AU SALON",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:502"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "RowLabel",
+      "fr_source": "Entre amis",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:338"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "SaveName",
+      "fr_source": "Enregistrer",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:928"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "SelectedMap",
+      "fr_source": "{0} ✓",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:107"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Settings",
+      "fr_source": "PARAMÈTRES",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:764"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Sounds",
+      "fr_source": "Sons et indicateur",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:424"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "SprintHold",
+      "fr_source": "MAINTENIR",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:99"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "SprintMode",
+      "fr_source": "Mode de course",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:689"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "SprintToggle",
+      "fr_source": "BASCULER",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:99"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Stats",
+      "fr_source": "STATISTIQUES",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:766"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "TeamMatch",
+      "fr_source": "Match à mort par équipe",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:93"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "Training",
+      "fr_source": "JOUER EN LOCAL",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:758"
+      ]
+    },
+    {
+      "namespace": "RixeMenuButtons",
+      "key": "WeaponCharacteristics",
+      "fr_source": "CARACTÉRISTIQUES",
+      "references": [
+        "Source/fps/Private/RixeMenuButtons.cpp:608"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "key": "Danger",
+      "fr_source": "Danger possible",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:48"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "key": "Defend",
+      "fr_source": "À défendre",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:51"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "key": "Enemy",
+      "fr_source": "Ennemi vu",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:47"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "key": "Help",
+      "fr_source": "Besoin d'aide",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:49"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "key": "Here",
+      "fr_source": "Aller ici",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:52"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "key": "Regroup",
+      "fr_source": "Regroupement",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:50"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Back",
+      "fr_source": "Retour",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:116"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Cancel",
+      "fr_source": "Au centre : annuler",
+      "references": [
+        "Source/fps/Private/RixeRadar.cpp:896"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Contrast",
+      "fr_source": "Contraste renforcé (blanc sur noir)",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:109"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Key",
+      "fr_source": "Touche : {0}",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:104"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Left",
+      "fr_source": "Position : en haut à gauche",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:97"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Marker",
+      "fr_source": "{0} · {1} m",
+      "references": [
+        "Source/fps/Private/RixeRadar.cpp:865"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "MarkerSize",
+      "fr_source": "Taille des repères",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:108"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Near",
+      "fr_source": "Portée : 20 m",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:93"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Opacity",
+      "fr_source": "Opacité",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:90"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "PingHeading",
+      "fr_source": "Repères d'équipe",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:100"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "PingHelp",
+      "fr_source": "Appui court : endroit visé. Appui maintenu : choisir le message.\nManette : croix vers le haut, puis stick droit.",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:101"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "PingSound",
+      "fr_source": "Son à la réception",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:107"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "RadarHeading",
+      "fr_source": "Radar",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:87"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Release",
+      "fr_source": "Relâcher : envoyer",
+      "references": [
+        "Source/fps/Private/RixeRadar.cpp:896"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Reset",
+      "fr_source": "Réinitialiser",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:115"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Right",
+      "fr_source": "Position : en haut à droite",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:97"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "SaveFailed",
+      "fr_source": "Réglages non enregistrés (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:112"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "ShowPings",
+      "fr_source": "Afficher les repères de l'équipe",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:106"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "ShowRadar",
+      "fr_source": "Afficher le radar (murs, alliés, repères)",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:88"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Size",
+      "fr_source": "Taille",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:89"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Title",
+      "fr_source": "Radar et repères",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:86"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "TooMany",
+      "fr_source": "Trop de repères : patientez",
+      "references": [
+        "Source/fps/Private/RixeRadar.cpp:881"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "Wide",
+      "fr_source": "Portée : 30 m",
+      "references": [
+        "Source/fps/Private/RixeRadarPanel.cpp:93"
+      ]
+    },
+    {
+      "namespace": "RixeRadar",
+      "key": "You",
+      "fr_source": "Vous",
+      "references": [
+        "Source/fps/Private/RixeRadar.cpp:867"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Back",
+      "fr_source": "Retour",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:145"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Backup",
+      "fr_source": "Sauvegarder",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:88"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Choose",
+      "fr_source": "Choisir",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:72"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Erase",
+      "fr_source": "Effacer toutes mes données",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:135"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "EraseConfirm",
+      "fr_source": "Confirmer : effacer définitivement",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:135"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "EraseNote",
+      "fr_source": "Effacer : identifiant, pseudonyme, amis, serveurs, progression, historique des parties, blocages, réglages et journaux de ce PC. Vos sauvegardes externes ne sont pas supprimées.",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:125"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Export",
+      "fr_source": "Exporter (CSV et JSON)",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:120"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "ExportNote",
+      "fr_source": "Exporter mes statistiques dans ce dossier, pour un tableur ou un script : fichiers CSV et JSON lisibles par tous, sans vos amis ni votre identifiant.",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:97"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Folder",
+      "fr_source": "Dossier de sauvegarde (chemin complet d'un dossier existant, à vous) :",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:61"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "FolderHint",
+      "fr_source": "D:\\Sauvegardes\\RIXE",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:68"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "History",
+      "fr_source": "Historique des parties",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:57"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Passphrase",
+      "fr_source": "Mot de passe de la sauvegarde (8 caractères au moins, sans espace). Sans lui, elle est illisible et rien ne permet de le retrouver.",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:77"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Restore",
+      "fr_source": "Restaurer la dernière",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:92"
+      ]
+    },
+    {
+      "namespace": "RixeSavePanel",
+      "key": "Title",
+      "fr_source": "Mes données",
+      "references": [
+        "Source/fps/Private/RixeSavePanel.cpp:49"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Back",
+      "fr_source": "Retour",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:190"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Body",
+      "fr_source": "Touche",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:74"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Choice",
+      "fr_source": "Son {0}",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:98"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Damage",
+      "fr_source": "Dégâts subis",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:74"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Elim",
+      "fr_source": "Élimination",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:74"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Explosions",
+      "fr_source": "Explosions (étoile)",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:175"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Head",
+      "fr_source": "Touche à la tête",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:74"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Indicator",
+      "fr_source": "Indicateur visuel des sons (accessibilité)",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:160"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "IndicatorOn",
+      "fr_source": "Activer",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:161"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Interactions",
+      "fr_source": "Portes et objets (losange)",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:175"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Listen",
+      "fr_source": "Écouter",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:114",
+        "Source/fps/Private/RixeSoundPanel.cpp:143"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "NotSaved",
+      "fr_source": "Réglages non enregistrés (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:185"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Opacity",
+      "fr_source": "Opacité",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:170"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "OutputTitle",
+      "fr_source": "Vérifier le casque ou les haut-parleurs",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:146"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Radius",
+      "fr_source": "Distance du centre",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:172"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Reloads",
+      "fr_source": "Rechargements (carré)",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:174"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Reset",
+      "fr_source": "Réinitialiser",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:189"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Shots",
+      "fr_source": "Tirs (triangle)",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:174"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Size",
+      "fr_source": "Taille",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:171"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Steps",
+      "fr_source": "Pas (zigzag)",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:174"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "TestBoth",
+      "fr_source": "Tester les deux",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:153"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "TestLeft",
+      "fr_source": "Tester à gauche",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:151"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "TestRight",
+      "fr_source": "Tester à droite",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:152"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Title",
+      "fr_source": "Sons",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:73"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "VolExplosions",
+      "fr_source": "Explosions",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:119"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "VolInterface",
+      "fr_source": "Interface et touches",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:120"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "VolMessages",
+      "fr_source": "Messages",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:120"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "VolSteps",
+      "fr_source": "Pas et mouvements",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:119"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "VolWeapons",
+      "fr_source": "Armes",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:119"
+      ]
+    },
+    {
+      "namespace": "RixeSoundPanel",
+      "key": "Volumes",
+      "fr_source": "Volumes par type de son",
+      "references": [
+        "Source/fps/Private/RixeSoundPanel.cpp:118"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "AllyHue",
+      "fr_source": "Teinte alliée",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:113"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "AllySide",
+      "fr_source": "ALLIÉ",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:126"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Back",
+      "fr_source": "Retour",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:155"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Chosen",
+      "fr_source": "> {0} <",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:90"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Custom",
+      "fr_source": "Personnalisées",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:83"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Deutan",
+      "fr_source": "Deutéranopie",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:82"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "EnemyHue",
+      "fr_source": "Teinte ennemie",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:114"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "EnemySide",
+      "fr_source": "ENNEMI",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:127"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "NotSaved",
+      "fr_source": "Réglages non enregistrés (écriture impossible).",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:150"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Official",
+      "fr_source": "Officielles (rouge / bleu)",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:82"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Ok",
+      "fr_source": "Contraste suffisant.",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:144"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Protan",
+      "fr_source": "Protanopie",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:82"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Refused",
+      "fr_source": "Refusé : contraste insuffisant. Les couleurs officielles restent en jeu.",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:142"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Reset",
+      "fr_source": "Réinitialiser",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:154"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Scope",
+      "fr_source": "Visibles sur ce PC seulement.",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:80"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Title",
+      "fr_source": "Couleurs d'équipe",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:79"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Tritan",
+      "fr_source": "Tritanopie",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:83"
+      ]
+    },
+    {
+      "namespace": "RixeTeamColourPanel",
+      "key": "Warning",
+      "fr_source": "Attention : peu lisible avec certains daltonismes.",
+      "references": [
+        "Source/fps/Private/RixeTeamColourPanel.cpp:143"
+      ]
+    },
+    {
+      "namespace": "RixeVoice",
+      "key": "HudHelp",
+      "fr_source": "Entrée : discuter    M : menu",
+      "references": [
+        "Source/fps/Private/RixeVoice.cpp:60"
+      ]
+    }
+  ],
+  "unresolved_macro_calls": [],
+  "from_string_review": [
+    {
+      "file": "Source/fps/Private/RixeBugReportPanel.cpp",
+      "from_string_calls": 5,
+      "literal_text_candidates": []
+    },
+    {
+      "file": "Source/fps/Private/RixeConnectPanel.cpp",
+      "from_string_calls": 3,
+      "literal_text_candidates": []
+    },
+    {
+      "file": "Source/fps/Private/RixeFriendsPanel.cpp",
+      "from_string_calls": 5,
+      "literal_text_candidates": []
+    },
+    {
+      "file": "Source/fps/Private/RixeGraphicsPanel.cpp",
+      "from_string_calls": 27,
+      "literal_text_candidates": [
+        {
+          "line": 418,
+          "text": "Réglages graphiques non enregistrés (écriture impossible)."
+        },
+        {
+          "line": 586,
+          "text": "−"
+        },
+        {
+          "line": 598,
+          "text": "+"
+        },
+        {
+          "line": 726,
+          "text": "−"
+        },
+        {
+          "line": 741,
+          "text": "+"
+        }
+      ]
+    },
+    {
+      "file": "Source/fps/Private/RixeInspection.cpp",
+      "from_string_calls": 2,
+      "literal_text_candidates": []
+    },
+    {
+      "file": "Source/fps/Private/RixeKeyBindings.cpp",
+      "from_string_calls": 1,
+      "literal_text_candidates": [
+        {
+          "line": 144,
+          "text": "\n"
+        }
+      ]
+    },
+    {
+      "file": "Source/fps/Private/RixeLobbyPanel.cpp",
+      "from_string_calls": 17,
+      "literal_text_candidates": [
+        {
+          "line": 101,
+          "text": "Code du salon copié"
+        },
+        {
+          "line": 127,
+          "text": "Lancement indisponible"
+        },
+        {
+          "line": 129,
+          "text": "Tous les joueurs doivent être prêts."
+        },
+        {
+          "line": 231,
+          "text": "Lancement en cours…"
+        },
+        {
+          "line": 303,
+          "text": "Amis"
+        },
+        {
+          "line": 310,
+          "text": "Code ami copié"
+        },
+        {
+          "line": 313,
+          "text": "Coller un code ami"
+        }
+      ]
+    },
+    {
+      "file": "Source/fps/Private/RixeMatchClock.cpp",
+      "from_string_calls": 1,
+      "literal_text_candidates": [
+        {
+          "line": 154,
+          "text": "Retour au lobby dans quelques secondes"
+        }
+      ]
+    },
+    {
+      "file": "Source/fps/Private/RixeMatchHistoryPanel.cpp",
+      "from_string_calls": 5,
+      "literal_text_candidates": []
+    },
+    {
+      "file": "Source/fps/Private/RixeMenuButtons.cpp",
+      "from_string_calls": 8,
+      "literal_text_candidates": []
+    },
+    {
+      "file": "Source/fps/Private/RixeModeration.cpp",
+      "from_string_calls": 1,
+      "literal_text_candidates": [
+        {
+          "line": 80,
+          "text": "Exclu par l'hôte."
+        }
+      ]
+    },
+    {
+      "file": "Source/fps/Private/RixePresentation.cpp",
+      "from_string_calls": 2,
+      "literal_text_candidates": [
+        {
+          "line": 316,
+          "text": "FRAYSHIFT"
+        }
+      ]
+    },
+    {
+      "file": "Source/fps/Private/RixeSavePanel.cpp",
+      "from_string_calls": 6,
+      "literal_text_candidates": []
+    },
+    {
+      "file": "Source/fps/Private/RixeSoundPanel.cpp",
+      "from_string_calls": 2,
+      "literal_text_candidates": []
+    }
+  ],
+  "ui_assets_for_gather": [
+    "Content/Rixe/UI/T_RixeHPSeg.uasset",
+    "Content/Rixe/UI/T_RixeScope.uasset",
+    "Content/Rixe/UI/WBP_RixeChoice.uasset",
+    "Content/Rixe/UI/WBP_RixeHUD.uasset",
+    "Content/Rixe/UI/WBP_RixeHealthBar.uasset",
+    "Content/Rixe/UI/WBP_RixeKeyRow.uasset",
+    "Content/Rixe/UI/WBP_RixeMenu.uasset",
+    "Content/Rixe/UI/WBP_RixeScope.uasset"
+  ]
+}

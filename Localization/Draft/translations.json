@@ -1,0 +1,1778 @@
+{
+  "Rixe,MissingPortrait": {
+    "en": "Preview unavailable",
+    "zh-Hans": "预览不可用"
+  },
+  "RixeBugReportPanel,Back": {
+    "en": "Back",
+    "zh-Hans": "返回"
+  },
+  "RixeBugReportPanel,Complete": {
+    "en": "Add details",
+    "zh-Hans": "补充信息"
+  },
+  "RixeBugReportPanel,Context": {
+    "en": "Include game version, platform and map",
+    "zh-Hans": "附上游戏版本、平台和地图"
+  },
+  "RixeBugReportPanel,Copy": {
+    "en": "Copy",
+    "zh-Hans": "复制"
+  },
+  "RixeBugReportPanel,Delete": {
+    "en": "Delete",
+    "zh-Hans": "删除"
+  },
+  "RixeBugReportPanel,Description": {
+    "en": "Describe the issue (required)",
+    "zh-Hans": "描述问题（必填）"
+  },
+  "RixeBugReportPanel,Expected": {
+    "en": "Expected result (optional)",
+    "zh-Hans": "预期结果（选填）"
+  },
+  "RixeBugReportPanel,New": {
+    "en": "New",
+    "zh-Hans": "新建"
+  },
+  "RixeBugReportPanel,None": {
+    "en": "No reports on this PC.",
+    "zh-Hans": "本机没有报告。"
+  },
+  "RixeBugReportPanel,Note": {
+    "en": "The game sends nothing: it writes a file on this PC. Review it, then send it yourself, for example in an issue at github.com/zouavi/FRAYSHIFT/issues (publicly visible). You can attach a screenshot.",
+    "zh-Hans": "游戏不会发送任何内容，只在本机写入文件。请查看后自行发送，例如提交至 github.com/zouavi/FRAYSHIFT/issues（公开可见）。你可以附上截图。"
+  },
+  "RixeBugReportPanel,Observed": {
+    "en": "Observed result (optional)",
+    "zh-Hans": "实际结果（选填）"
+  },
+  "RixeBugReportPanel,Open": {
+    "en": "Open folder",
+    "zh-Hans": "打开文件夹"
+  },
+  "RixeBugReportPanel,Preview": {
+    "en": "Preview",
+    "zh-Hans": "预览"
+  },
+  "RixeBugReportPanel,SaveReport": {
+    "en": "Save",
+    "zh-Hans": "保存"
+  },
+  "RixeBugReportPanel,Steps": {
+    "en": "Steps to reproduce (optional)",
+    "zh-Hans": "复现步骤（选填）"
+  },
+  "RixeBugReportPanel,Technical": {
+    "en": "Include technical report: hardware, connection and log errors (no addresses)",
+    "zh-Hans": "附上技术报告：硬件、网络连接和日志错误（不含地址）"
+  },
+  "RixeBugReportPanel,Title": {
+    "en": "Report a bug",
+    "zh-Hans": "报告错误"
+  },
+  "RixeConnectPanel,AddressHint": {
+    "en": "Your public IP (leave blank for the same local network)",
+    "zh-Hans": "你的公网 IP（同一局域网留空）"
+  },
+  "RixeConnectPanel,Close": {
+    "en": "Close (Esc)",
+    "zh-Hans": "关闭（Esc）"
+  },
+  "RixeConnectPanel,CodeHint": {
+    "en": "Paste the code you received (RIXE-...)",
+    "zh-Hans": "粘贴收到的代码（RIXE-...）"
+  },
+  "RixeConnectPanel,Create": {
+    "en": "Create and copy code",
+    "zh-Hans": "创建并复制代码"
+  },
+  "RixeConnectPanel,HostTitle": {
+    "en": "Invite (you are hosting)",
+    "zh-Hans": "邀请（你是房主）"
+  },
+  "RixeConnectPanel,HostWarning": {
+    "en": "As host, you see the IP addresses of those who join, and your code contains yours. Only send it to friends. Creating the first code makes the match private: a code is required to join, and the address alone is no longer enough.",
+    "zh-Hans": "作为房主，你可以看到加入者的 IP 地址，代码也包含你的地址。请只发送给好友。创建第一个代码后，对局变为私人对局：必须使用代码才能加入，仅凭地址无法加入。"
+  },
+  "RixeConnectPanel,Internet": {
+    "en": "For internet play, enter your public IP and forward UDP port 7777 from your router to this PC.",
+    "zh-Hans": "通过互联网游戏时，输入公网 IP，并将路由器的 UDP 7777 端口转发至本机。"
+  },
+  "RixeConnectPanel,Intro": {
+    "en": "No central server or account: the host creates a temporary code and sends it however they choose. Their friend pastes it here. No automatic invitations.",
+    "zh-Hans": "无需中心服务器或账号：房主生成临时代码并自行发送，好友在此粘贴代码。没有自动邀请。"
+  },
+  "RixeConnectPanel,Join": {
+    "en": "Join",
+    "zh-Hans": "加入"
+  },
+  "RixeConnectPanel,JoinTitle": {
+    "en": "Join a friend",
+    "zh-Hans": "加入好友"
+  },
+  "RixeConnectPanel,JoinWarning": {
+    "en": "When you join, the host and network intermediaries see your IP address. Only join people you trust.",
+    "zh-Hans": "加入时，房主和网络中间服务可以看到你的 IP 地址。请仅加入可信任的好友。"
+  },
+  "RixeConnectPanel,Revoke": {
+    "en": "Revoke",
+    "zh-Hans": "撤销"
+  },
+  "RixeConnectPanel,ServerAdd": {
+    "en": "Add",
+    "zh-Hans": "添加"
+  },
+  "RixeConnectPanel,ServerAddress": {
+    "en": "Address (IP or IP:port)",
+    "zh-Hans": "地址（IP 或 IP:端口）"
+  },
+  "RixeConnectPanel,ServerJoin": {
+    "en": "Join",
+    "zh-Hans": "加入"
+  },
+  "RixeConnectPanel,ServerName": {
+    "en": "Name",
+    "zh-Hans": "名称"
+  },
+  "RixeConnectPanel,ServerRemove": {
+    "en": "Remove",
+    "zh-Hans": "移除"
+  },
+  "RixeConnectPanel,ServersIntro": {
+    "en": "Manually add the address of a trusted server. No list is downloaded.",
+    "zh-Hans": "手动添加可信服务器的地址。不会下载服务器列表。"
+  },
+  "RixeConnectPanel,ServersTitle": {
+    "en": "Favourite servers",
+    "zh-Hans": "收藏的服务器"
+  },
+  "RixeConnectPanel,Title": {
+    "en": "Private match",
+    "zh-Hans": "私人对局"
+  },
+  "RixeCrosshairPanel,Arm": {
+    "en": "Length (cross)",
+    "zh-Hans": "长度（十字）"
+  },
+  "RixeCrosshairPanel,Back": {
+    "en": "Back",
+    "zh-Hans": "返回"
+  },
+  "RixeCrosshairPanel,Classic": {
+    "en": "Classic",
+    "zh-Hans": "经典"
+  },
+  "RixeCrosshairPanel,Colour": {
+    "en": "Colour",
+    "zh-Hans": "颜色"
+  },
+  "RixeCrosshairPanel,Cross": {
+    "en": "Cross",
+    "zh-Hans": "十字"
+  },
+  "RixeCrosshairPanel,Cyan": {
+    "en": "Cyan",
+    "zh-Hans": "青色"
+  },
+  "RixeCrosshairPanel,Diameter": {
+    "en": "Diameter (circle)",
+    "zh-Hans": "直径（圆形）"
+  },
+  "RixeCrosshairPanel,Dot": {
+    "en": "Centre dot",
+    "zh-Hans": "中心点"
+  },
+  "RixeCrosshairPanel,DotPreset": {
+    "en": "Dot",
+    "zh-Hans": "点"
+  },
+  "RixeCrosshairPanel,Dynamic": {
+    "en": "Dynamic crosshair (movement and jumping)",
+    "zh-Hans": "动态准星（移动和跳跃）"
+  },
+  "RixeCrosshairPanel,Enabled": {
+    "en": "Show crosshair",
+    "zh-Hans": "显示准星"
+  },
+  "RixeCrosshairPanel,Gap": {
+    "en": "Gap (cross)",
+    "zh-Hans": "间距（十字）"
+  },
+  "RixeCrosshairPanel,Green": {
+    "en": "Green",
+    "zh-Hans": "绿色"
+  },
+  "RixeCrosshairPanel,Halo": {
+    "en": "Contrast halo",
+    "zh-Hans": "对比光晕"
+  },
+  "RixeCrosshairPanel,LoadProfile": {
+    "en": "Load",
+    "zh-Hans": "加载"
+  },
+  "RixeCrosshairPanel,Magenta": {
+    "en": "Magenta",
+    "zh-Hans": "品红"
+  },
+  "RixeCrosshairPanel,NotSaved": {
+    "en": "Settings not saved (write failed).",
+    "zh-Hans": "未保存设置（无法写入）。"
+  },
+  "RixeCrosshairPanel,Opacity": {
+    "en": "Opacity",
+    "zh-Hans": "不透明度"
+  },
+  "RixeCrosshairPanel,Orange": {
+    "en": "Orange",
+    "zh-Hans": "橙色"
+  },
+  "RixeCrosshairPanel,Outline": {
+    "en": "Outline",
+    "zh-Hans": "描边"
+  },
+  "RixeCrosshairPanel,Precise": {
+    "en": "Precise",
+    "zh-Hans": "精准"
+  },
+  "RixeCrosshairPanel,Presets": {
+    "en": "Presets",
+    "zh-Hans": "预设"
+  },
+  "RixeCrosshairPanel,Profile": {
+    "en": "Profile {0}",
+    "zh-Hans": "配置 {0}"
+  },
+  "RixeCrosshairPanel,Red": {
+    "en": "Red",
+    "zh-Hans": "红色"
+  },
+  "RixeCrosshairPanel,Reset": {
+    "en": "Reset",
+    "zh-Hans": "重置"
+  },
+  "RixeCrosshairPanel,Round": {
+    "en": "Circle",
+    "zh-Hans": "圆形"
+  },
+  "RixeCrosshairPanel,RoundPreset": {
+    "en": "Circle",
+    "zh-Hans": "圆形"
+  },
+  "RixeCrosshairPanel,SaveProfile": {
+    "en": "Save",
+    "zh-Hans": "保存"
+  },
+  "RixeCrosshairPanel,Shape": {
+    "en": "Shape",
+    "zh-Hans": "形状"
+  },
+  "RixeCrosshairPanel,Size": {
+    "en": "Size",
+    "zh-Hans": "大小"
+  },
+  "RixeCrosshairPanel,Thickness": {
+    "en": "Thickness",
+    "zh-Hans": "粗细"
+  },
+  "RixeCrosshairPanel,Title": {
+    "en": "Crosshair",
+    "zh-Hans": "准星"
+  },
+  "RixeCrosshairPanel,White": {
+    "en": "White",
+    "zh-Hans": "白色"
+  },
+  "RixeCrosshairPanel,Yellow": {
+    "en": "Yellow",
+    "zh-Hans": "黄色"
+  },
+  "RixeFriendsPanel,Add": {
+    "en": "Add",
+    "zh-Hans": "添加"
+  },
+  "RixeFriendsPanel,Bug": {
+    "en": "Report a bug",
+    "zh-Hans": "报告错误"
+  },
+  "RixeFriendsPanel,Close": {
+    "en": "Close (Esc)",
+    "zh-Hans": "关闭（Esc）"
+  },
+  "RixeFriendsPanel,Copy": {
+    "en": "Copy my friend code",
+    "zh-Hans": "复制我的好友代码"
+  },
+  "RixeFriendsPanel,Data": {
+    "en": "My data (backup, deletion)",
+    "zh-Hans": "我的数据（备份、删除）"
+  },
+  "RixeFriendsPanel,Empty": {
+    "en": "No friends saved.",
+    "zh-Hans": "尚未添加好友。"
+  },
+  "RixeFriendsPanel,Hint": {
+    "en": "Friend code (Name~...)",
+    "zh-Hans": "好友代码（名称~...）"
+  },
+  "RixeFriendsPanel,Limits": {
+    "en": "Your list stays on this PC. No online status or automatic invitations: send your code to friends however you choose and paste theirs here.",
+    "zh-Hans": "好友列表仅保存在本机。没有在线状态或自动邀请：自行将代码发给好友，并在此粘贴他们的代码。"
+  },
+  "RixeFriendsPanel,PseudonymHint": {
+    "en": "My nickname (in my friend code)",
+    "zh-Hans": "我的昵称（包含在好友代码中）"
+  },
+  "RixeFriendsPanel,Remove": {
+    "en": "Remove",
+    "zh-Hans": "移除"
+  },
+  "RixeFriendsPanel,Save": {
+    "en": "Save",
+    "zh-Hans": "保存"
+  },
+  "RixeFriendsPanel,Title": {
+    "en": "Friends",
+    "zh-Hans": "好友"
+  },
+  "RixeGraphicsPanel,Anisotropy0": {
+    "en": "Auto",
+    "zh-Hans": "自动"
+  },
+  "RixeGraphicsPanel,Anisotropy1": {
+    "en": "2×",
+    "zh-Hans": "2×"
+  },
+  "RixeGraphicsPanel,Anisotropy2": {
+    "en": "4×",
+    "zh-Hans": "4×"
+  },
+  "RixeGraphicsPanel,Anisotropy3": {
+    "en": "8×",
+    "zh-Hans": "8×"
+  },
+  "RixeGraphicsPanel,Anisotropy4": {
+    "en": "16×",
+    "zh-Hans": "16×"
+  },
+  "RixeGraphicsPanel,BenchAdvice": {
+    "en": "RECOMMENDATION",
+    "zh-Hans": "推荐"
+  },
+  "RixeGraphicsPanel,BenchAgain": {
+    "en": "Run test again",
+    "zh-Hans": "重新测试"
+  },
+  "RixeGraphicsPanel,BenchBack": {
+    "en": "‹ Back to settings",
+    "zh-Hans": "‹ 返回设置"
+  },
+  "RixeGraphicsPanel,BenchBtn": {
+    "en": "Test my PC (45 s)",
+    "zh-Hans": "测试本机（45 秒）"
+  },
+  "RixeGraphicsPanel,BenchCancel": {
+    "en": "Cancel test",
+    "zh-Hans": "取消测试"
+  },
+  "RixeGraphicsPanel,BenchEnding": {
+    "en": "Finishing test…",
+    "zh-Hans": "即将结束测试…"
+  },
+  "RixeGraphicsPanel,BenchHelp": {
+    "en": "Tests all six presets in the current view (about 45 seconds) and recommends one. Your settings are restored afterwards. Do not touch anything during the test; the firing range is ideal.",
+    "zh-Hans": "在当前视角测试全部六个预设（约 45 秒），并给出推荐。测试结束后自动恢复设置。测试期间不要操作；靶场最适合测试。"
+  },
+  "RixeGraphicsPanel,BenchMeta": {
+    "en": "Test on {0}, map {1}, {2} × {3}, {4} s per preset, actual rendered frames. Fixed view: not a guarantee in a match.",
+    "zh-Hans": "测试时间 {0}，地图 {1}，{2} × {3}，每个预设测量 {4} 秒，统计实际渲染帧数。固定视角：不保证实战表现。"
+  },
+  "RixeGraphicsPanel,BenchRunning": {
+    "en": "Measuring: {0} ({1}/6), {2} %",
+    "zh-Hans": "正在测量：{0}（{1}/6），{2} %"
+  },
+  "RixeGraphicsPanel,BenchStart": {
+    "en": "Start test",
+    "zh-Hans": "开始测试"
+  },
+  "RixeGraphicsPanel,BenchTitle": {
+    "en": "TEST MY PC",
+    "zh-Hans": "测试本机"
+  },
+  "RixeGraphicsPanel,Bloom0": {
+    "en": "Auto",
+    "zh-Hans": "自动"
+  },
+  "RixeGraphicsPanel,Bloom1": {
+    "en": "Off",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,Bloom2": {
+    "en": "Light",
+    "zh-Hans": "轻微"
+  },
+  "RixeGraphicsPanel,Bloom3": {
+    "en": "Normal",
+    "zh-Hans": "正常"
+  },
+  "RixeGraphicsPanel,Blur0": {
+    "en": "Off",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,Blur1": {
+    "en": "Light",
+    "zh-Hans": "轻微"
+  },
+  "RixeGraphicsPanel,Blur2": {
+    "en": "Moderate",
+    "zh-Hans": "适中"
+  },
+  "RixeGraphicsPanel,Close": {
+    "en": "Close (Esc)",
+    "zh-Hans": "关闭（Esc）"
+  },
+  "RixeGraphicsPanel,ColAvg": {
+    "en": "FPS",
+    "zh-Hans": "帧/秒"
+  },
+  "RixeGraphicsPanel,ColLow": {
+    "en": "1% low",
+    "zh-Hans": "1% 低帧"
+  },
+  "RixeGraphicsPanel,ColPreset": {
+    "en": "Preset",
+    "zh-Hans": "预设"
+  },
+  "RixeGraphicsPanel,ColPrev": {
+    "en": "Previous (change)",
+    "zh-Hans": "上次（差值）"
+  },
+  "RixeGraphicsPanel,ColWorst": {
+    "en": "Worst frame",
+    "zh-Hans": "最差帧"
+  },
+  "RixeGraphicsPanel,Custom": {
+    "en": "CUSTOM",
+    "zh-Hans": "自定义"
+  },
+  "RixeGraphicsPanel,CustomNamed": {
+    "en": "CUSTOM (active: {0})",
+    "zh-Hans": "自定义（已启用：{0}）"
+  },
+  "RixeGraphicsPanel,CustomOn": {
+    "en": "CUSTOM (active)",
+    "zh-Hans": "自定义（已启用）"
+  },
+  "RixeGraphicsPanel,Delete": {
+    "en": "Delete",
+    "zh-Hans": "删除"
+  },
+  "RixeGraphicsPanel,DisplayBack": {
+    "en": "Revert (Esc)",
+    "zh-Hans": "恢复（Esc）"
+  },
+  "RixeGraphicsPanel,DisplayHelp": {
+    "en": "Test for {0} seconds: without confirmation, the previous display settings return automatically.",
+    "zh-Hans": "试用 {0} 秒：如果未确认，将自动恢复之前的显示设置。"
+  },
+  "RixeGraphicsPanel,DisplayKeep": {
+    "en": "Keep",
+    "zh-Hans": "保留"
+  },
+  "RixeGraphicsPanel,DisplayTitle": {
+    "en": "Display",
+    "zh-Hans": "显示"
+  },
+  "RixeGraphicsPanel,FallbackFmt": {
+    "en": "Adjusted for this PC, {0}: {1} replaced with {2} ({3}).",
+    "zh-Hans": "已针对本机调整，{0}：{1} 替换为 {2}（{3}）。"
+  },
+  "RixeGraphicsPanel,FixedControls": {
+    "en": "Display and refresh rate are managed by Windows. Depth of field has no dedicated focus control. Volumetrics and particles follow quality groups to preserve tactical visibility.",
+    "zh-Hans": "显示器和刷新率由 Windows 管理。景深没有单独的焦点控制。体积效果和粒子随质量组调整，以保持游戏可见性。"
+  },
+  "RixeGraphicsPanel,FrameGenHint": {
+    "en": "Generated frames do not make controls more responsive. Latency may increase.",
+    "zh-Hans": "生成的插帧不会提高操控响应速度，延迟可能增加。"
+  },
+  "RixeGraphicsPanel,FrameGenOff": {
+    "en": "OFF",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,FrameGenOn": {
+    "en": "ON",
+    "zh-Hans": "开启"
+  },
+  "RixeGraphicsPanel,FrameGenTitle": {
+    "en": "AMD FSR · Frame generation",
+    "zh-Hans": "AMD FSR · 帧生成"
+  },
+  "RixeGraphicsPanel,FramePacingActive": {
+    "en": "Engine limit: {0} · VSync: {1}. The visual preset remains unchanged. VSync may increase latency.",
+    "zh-Hans": "引擎帧率上限：{0} · 垂直同步：{1}。画面预设保持不变。垂直同步可能增加延迟。"
+  },
+  "RixeGraphicsPanel,FramePacingNoLimit": {
+    "en": "unlimited",
+    "zh-Hans": "无限制"
+  },
+  "RixeGraphicsPanel,FramePacingTitle": {
+    "en": "Frame rate limit",
+    "zh-Hans": "帧率上限"
+  },
+  "RixeGraphicsPanel,FramePacingUnlimited": {
+    "en": "Unlimited",
+    "zh-Hans": "无限制"
+  },
+  "RixeGraphicsPanel,Fringe0": {
+    "en": "Off",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,Fringe1": {
+    "en": "Light",
+    "zh-Hans": "轻微"
+  },
+  "RixeGraphicsPanel,Fringe2": {
+    "en": "Moderate",
+    "zh-Hans": "适中"
+  },
+  "RixeGraphicsPanel,G0": {
+    "en": "View distance",
+    "zh-Hans": "视距"
+  },
+  "RixeGraphicsPanel,G1": {
+    "en": "Anti-aliasing",
+    "zh-Hans": "抗锯齿"
+  },
+  "RixeGraphicsPanel,G10": {
+    "en": "Terrain",
+    "zh-Hans": "地形"
+  },
+  "RixeGraphicsPanel,G11": {
+    "en": "3D resolution",
+    "zh-Hans": "3D 分辨率"
+  },
+  "RixeGraphicsPanel,G12": {
+    "en": "Ray tracing",
+    "zh-Hans": "光线追踪"
+  },
+  "RixeGraphicsPanel,G2": {
+    "en": "Dynamic shadows",
+    "zh-Hans": "动态阴影"
+  },
+  "RixeGraphicsPanel,G3": {
+    "en": "Lighting",
+    "zh-Hans": "光照"
+  },
+  "RixeGraphicsPanel,G4": {
+    "en": "Reflections",
+    "zh-Hans": "反射"
+  },
+  "RixeGraphicsPanel,G5": {
+    "en": "Image filters",
+    "zh-Hans": "图像滤镜"
+  },
+  "RixeGraphicsPanel,G6": {
+    "en": "Textures",
+    "zh-Hans": "纹理"
+  },
+  "RixeGraphicsPanel,G7": {
+    "en": "Effects",
+    "zh-Hans": "特效"
+  },
+  "RixeGraphicsPanel,G8": {
+    "en": "Vegetation",
+    "zh-Hans": "植被"
+  },
+  "RixeGraphicsPanel,G9": {
+    "en": "Materials and weapons",
+    "zh-Hans": "材质和武器"
+  },
+  "RixeGraphicsPanel,GAnisotropy": {
+    "en": "Anisotropic filtering",
+    "zh-Hans": "各向异性过滤"
+  },
+  "RixeGraphicsPanel,GBloom": {
+    "en": "Bloom",
+    "zh-Hans": "泛光"
+  },
+  "RixeGraphicsPanel,GBlur": {
+    "en": "Motion blur",
+    "zh-Hans": "动态模糊"
+  },
+  "RixeGraphicsPanel,GFringe": {
+    "en": "Chromatic aberration",
+    "zh-Hans": "色差"
+  },
+  "RixeGraphicsPanel,GGrain": {
+    "en": "Film grain",
+    "zh-Hans": "胶片颗粒"
+  },
+  "RixeGraphicsPanel,GOcclusion": {
+    "en": "Ambient occlusion",
+    "zh-Hans": "环境光遮蔽"
+  },
+  "RixeGraphicsPanel,GReconstruction": {
+    "en": "Image reconstruction",
+    "zh-Hans": "图像重建"
+  },
+  "RixeGraphicsPanel,GVignette": {
+    "en": "Vignette",
+    "zh-Hans": "暗角"
+  },
+  "RixeGraphicsPanel,GpuOptionsHint": {
+    "en": "Only GPU options supported by this PC are shown. DLSS is unavailable in this version.",
+    "zh-Hans": "仅显示本机支持的 GPU 选项。此版本暂不支持 DLSS。"
+  },
+  "RixeGraphicsPanel,Grain0": {
+    "en": "Off",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,Grain1": {
+    "en": "Light",
+    "zh-Hans": "轻微"
+  },
+  "RixeGraphicsPanel,Grain2": {
+    "en": "Moderate",
+    "zh-Hans": "适中"
+  },
+  "RixeGraphicsPanel,H0": {
+    "en": "Detail of distant objects. Never below Medium: distant opponents stay visible.",
+    "zh-Hans": "远处物体的细节。不低于中等：远处的对手始终可见。"
+  },
+  "RixeGraphicsPanel,H1": {
+    "en": "Anti-aliasing quality. In Auto, the level selects the method: TAA at Low and Medium, TSR above.",
+    "zh-Hans": "抗锯齿质量。自动模式下，低和中使用 TAA，更高等级使用 TSR。"
+  },
+  "RixeGraphicsPanel,H10": {
+    "en": "Outdoor ground detail.",
+    "zh-Hans": "室外地面细节。"
+  },
+  "RixeGraphicsPanel,H11": {
+    "en": "3D scene resolution (the interface stays sharp). Lower = smoother and blurrier.",
+    "zh-Hans": "3D 场景渲染分辨率（界面仍保持清晰）。越低越流畅，但画面越模糊。"
+  },
+  "RixeGraphicsPanel,H12": {
+    "en": "Hardware ray-traced lighting and reflections: best-looking and most demanding. DXR cards only.",
+    "zh-Hans": "硬件光线追踪光照和反射：画质最佳，性能开销最大。仅支持 DXR 显卡。"
+  },
+  "RixeGraphicsPanel,H2": {
+    "en": "Shadows from objects and players. One of the most demanding settings.",
+    "zh-Hans": "物体和玩家的阴影。最耗费性能的选项之一。"
+  },
+  "RixeGraphicsPanel,H3": {
+    "en": "Light bouncing off surfaces (Lumen). Very demanding; Low disables it.",
+    "zh-Hans": "表面间的反弹光照（Lumen）。非常耗费性能，低档会关闭此功能。"
+  },
+  "RixeGraphicsPanel,H4": {
+    "en": "Reflections on floors, glass and metal.",
+    "zh-Hans": "地面、玻璃和金属表面的反射。"
+  },
+  "RixeGraphicsPanel,H5": {
+    "en": "Filter quality. Motion blur and bloom can be adjusted under More options.",
+    "zh-Hans": "滤镜质量。动态模糊和泛光可在更多选项中单独调整。"
+  },
+  "RixeGraphicsPanel,H6": {
+    "en": "Surface sharpness. Mainly uses graphics card memory.",
+    "zh-Hans": "表面清晰度。主要消耗显卡显存。"
+  },
+  "RixeGraphicsPanel,H7": {
+    "en": "Smoke, explosions and tracers. Never below Medium: gameplay effects stay visible.",
+    "zh-Hans": "烟雾、爆炸和弹道曳光。不低于中等：游戏特效保持可见。"
+  },
+  "RixeGraphicsPanel,H8": {
+    "en": "Density and draw distance of grass and plants.",
+    "zh-Hans": "草木的密度与显示距离。"
+  },
+  "RixeGraphicsPanel,H9": {
+    "en": "Material detail.",
+    "zh-Hans": "材质细节。"
+  },
+  "RixeGraphicsPanel,HAnisotropy": {
+    "en": "Texture sharpness at oblique angles. Auto follows texture quality.",
+    "zh-Hans": "提高斜角观看时的纹理清晰度。自动模式跟随纹理质量。"
+  },
+  "RixeGraphicsPanel,HBloom": {
+    "en": "Glow intensity around light sources.",
+    "zh-Hans": "光源周围的光晕强度。"
+  },
+  "RixeGraphicsPanel,HBlur": {
+    "en": "Motion blur while moving, including the weapon. Off by default.",
+    "zh-Hans": "移动时对整个画面（包括武器）添加模糊。默认关闭。"
+  },
+  "RixeGraphicsPanel,HFringe": {
+    "en": "Colour shift at the image edges. Requires High filters or higher.",
+    "zh-Hans": "画面边缘的颜色偏移。需要高或更高级别的滤镜。"
+  },
+  "RixeGraphicsPanel,HGrain": {
+    "en": "Film-like grain across the image. Off by default.",
+    "zh-Hans": "在整个画面上添加胶片颗粒。默认关闭。"
+  },
+  "RixeGraphicsPanel,HOcclusion": {
+    "en": "Screen-space contact shadows. Does not affect Lumen indirect lighting.",
+    "zh-Hans": "屏幕空间接触阴影。不影响 Lumen 间接光照。"
+  },
+  "RixeGraphicsPanel,HReconstruction": {
+    "en": "Auto follows the anti-aliasing level. At 100%, the scene is rendered at native resolution.",
+    "zh-Hans": "自动模式跟随抗锯齿等级。100% 时场景以原生分辨率渲染。"
+  },
+  "RixeGraphicsPanel,HVignette": {
+    "en": "Darkens the edges of the image.",
+    "zh-Hans": "使画面边缘变暗。"
+  },
+  "RixeGraphicsPanel,HideSaved": {
+    "en": "Hide my configurations",
+    "zh-Hans": "隐藏我的配置"
+  },
+  "RixeGraphicsPanel,InterfaceLobby": {
+    "en": "The lobby always fills the screen: this setting does not affect it.",
+    "zh-Hans": "大厅始终占满屏幕，此设置不会改变大厅大小。"
+  },
+  "RixeGraphicsPanel,InterfaceNormal": {
+    "en": "100% (recommended)",
+    "zh-Hans": "100%（推荐）"
+  },
+  "RixeGraphicsPanel,InterfaceTitle": {
+    "en": "Menu and HUD size",
+    "zh-Hans": "菜单与 HUD 大小"
+  },
+  "RixeGraphicsPanel,KeepCountdown": {
+    "en": "Reverting display settings in {0} s",
+    "zh-Hans": "将在 {0} 秒后恢复之前的显示设置"
+  },
+  "RixeGraphicsPanel,KeepTitle": {
+    "en": "Keep these display settings?",
+    "zh-Hans": "保留当前显示设置？"
+  },
+  "RixeGraphicsPanel,L0": {
+    "en": "Low",
+    "zh-Hans": "低"
+  },
+  "RixeGraphicsPanel,L1": {
+    "en": "Medium",
+    "zh-Hans": "中"
+  },
+  "RixeGraphicsPanel,L2": {
+    "en": "High",
+    "zh-Hans": "高"
+  },
+  "RixeGraphicsPanel,L3": {
+    "en": "Epic",
+    "zh-Hans": "史诗"
+  },
+  "RixeGraphicsPanel,L4": {
+    "en": "Cinematic",
+    "zh-Hans": "电影级"
+  },
+  "RixeGraphicsPanel,Less": {
+    "en": "Fewer options",
+    "zh-Hans": "收起选项"
+  },
+  "RixeGraphicsPanel,MatchGame": {
+    "en": "Same as in game",
+    "zh-Hans": "与游戏内相同"
+  },
+  "RixeGraphicsPanel,MenuButton": {
+    "en": "{0}  ›  edit",
+    "zh-Hans": "{0}  ›  修改"
+  },
+  "RixeGraphicsPanel,MenuFPS": {
+    "en": "Main menu and pause · additional limit",
+    "zh-Hans": "主菜单和暂停 · 额外帧率限制"
+  },
+  "RixeGraphicsPanel,MenuRow": {
+    "en": "Graphics quality",
+    "zh-Hans": "画面质量"
+  },
+  "RixeGraphicsPanel,ModeBorderless": {
+    "en": "Borderless fullscreen",
+    "zh-Hans": "无边框全屏"
+  },
+  "RixeGraphicsPanel,ModeFull": {
+    "en": "Fullscreen",
+    "zh-Hans": "全屏"
+  },
+  "RixeGraphicsPanel,ModeWindow": {
+    "en": "Windowed",
+    "zh-Hans": "窗口模式"
+  },
+  "RixeGraphicsPanel,More": {
+    "en": "More options",
+    "zh-Hans": "更多选项"
+  },
+  "RixeGraphicsPanel,MotionNormal": {
+    "en": "Normal",
+    "zh-Hans": "正常"
+  },
+  "RixeGraphicsPanel,MotionReduced": {
+    "en": "Reduced",
+    "zh-Hans": "减少"
+  },
+  "RixeGraphicsPanel,MotionTitle": {
+    "en": "Weapon motion and damage vignette",
+    "zh-Hans": "武器晃动与受伤暗角"
+  },
+  "RixeGraphicsPanel,MsFmt": {
+    "en": "{0} ms",
+    "zh-Hans": "{0} ms"
+  },
+  "RixeGraphicsPanel,NameHint": {
+    "en": "Name (e.g. Tournament, Laptop)",
+    "zh-Hans": "名称（例如：比赛、笔记本）"
+  },
+  "RixeGraphicsPanel,Native": {
+    "en": "100% = native resolution. Auto follows the quality groups. Weapon blur cannot be separated from world blur.",
+    "zh-Hans": "100% = 原生分辨率。自动模式跟随质量设置。武器模糊无法与场景模糊分开。"
+  },
+  "RixeGraphicsPanel,NoConfig": {
+    "en": "No configurations: enter a name then select Save (20 maximum).",
+    "zh-Hans": "没有配置：输入名称后点击“保存”（最多 20 个）。"
+  },
+  "RixeGraphicsPanel,NoRT": {
+    "en": "Not supported",
+    "zh-Hans": "不支持"
+  },
+  "RixeGraphicsPanel,Occlusion0": {
+    "en": "Auto",
+    "zh-Hans": "自动"
+  },
+  "RixeGraphicsPanel,Occlusion1": {
+    "en": "Off",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,Off": {
+    "en": "Disabled",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,On": {
+    "en": "Enabled",
+    "zh-Hans": "开启"
+  },
+  "RixeGraphicsPanel,P0": {
+    "en": "Maximum performance: no shadows, reflections or advanced lighting, 75% resolution.",
+    "zh-Hans": "性能优先：关闭阴影、反射和高级光照，分辨率 75%。"
+  },
+  "RixeGraphicsPanel,P1": {
+    "en": "Prioritises performance, keeps simple effects, 75% resolution.",
+    "zh-Hans": "优先保证流畅度，保留简单特效，分辨率 75%。"
+  },
+  "RixeGraphicsPanel,P2": {
+    "en": "Recommended · 75% image, filtered textures and sharper edges.",
+    "zh-Hans": "推荐 · 75% 分辨率、纹理过滤及边缘增强。"
+  },
+  "RixeGraphicsPanel,P3": {
+    "en": "Improved textures, shadows and effects.",
+    "zh-Hans": "提升纹理、阴影和特效质量。"
+  },
+  "RixeGraphicsPanel,P4": {
+    "en": "Enhanced detail and lighting.",
+    "zh-Hans": "更精细的细节和光照。"
+  },
+  "RixeGraphicsPanel,P5": {
+    "en": "Cinematic rendering at 100%, ray tracing if supported.",
+    "zh-Hans": "100% 分辨率的电影级渲染，支持时启用光线追踪。"
+  },
+  "RixeGraphicsPanel,P6": {
+    "en": "Your own settings.",
+    "zh-Hans": "你的自定义设置。"
+  },
+  "RixeGraphicsPanel,Percent": {
+    "en": "{0} %",
+    "zh-Hans": "{0} %"
+  },
+  "RixeGraphicsPanel,Presets": {
+    "en": "PRESET  /  3D RESOLUTION",
+    "zh-Hans": "预设 / 3D 分辨率"
+  },
+  "RixeGraphicsPanel,PrevFmt": {
+    "en": "{0} ({1}{2} %)",
+    "zh-Hans": "{0} ({1}{2} %)"
+  },
+  "RixeGraphicsPanel,Promise": {
+    "en": "Applied immediately. No effect on gameplay.",
+    "zh-Hans": "立即应用。不影响游戏规则。"
+  },
+  "RixeGraphicsPanel,RecActive": {
+    "en": "{0} is already active",
+    "zh-Hans": "{0} 已启用"
+  },
+  "RixeGraphicsPanel,RecApply": {
+    "en": "Apply {0}",
+    "zh-Hans": "应用 {0}"
+  },
+  "RixeGraphicsPanel,RecNo": {
+    "en": "No preset reaches {0} FPS here: {1} is the smoothest.",
+    "zh-Hans": "这里没有预设达到 {0} 帧/秒：{1} 最流畅。"
+  },
+  "RixeGraphicsPanel,RecYes": {
+    "en": "Recommended for {0} FPS: {1}.",
+    "zh-Hans": "针对 {0} 帧/秒，推荐：{1}。"
+  },
+  "RixeGraphicsPanel,Reconstruction0": {
+    "en": "Auto",
+    "zh-Hans": "自动"
+  },
+  "RixeGraphicsPanel,Reconstruction1": {
+    "en": "TAA",
+    "zh-Hans": "TAA"
+  },
+  "RixeGraphicsPanel,Reconstruction2": {
+    "en": "TSR",
+    "zh-Hans": "TSR"
+  },
+  "RixeGraphicsPanel,ReflexBoost": {
+    "en": "ON + Boost",
+    "zh-Hans": "开启 + Boost"
+  },
+  "RixeGraphicsPanel,ReflexHint": {
+    "en": "Boost may increase GPU power consumption and heat.",
+    "zh-Hans": "Boost 可能增加 GPU 功耗和发热。"
+  },
+  "RixeGraphicsPanel,ReflexOff": {
+    "en": "OFF",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,ReflexOn": {
+    "en": "ON",
+    "zh-Hans": "开启"
+  },
+  "RixeGraphicsPanel,ReflexTitle": {
+    "en": "NVIDIA Reflex · Latency reduction",
+    "zh-Hans": "NVIDIA Reflex · 降低延迟"
+  },
+  "RixeGraphicsPanel,Rename": {
+    "en": "Rename",
+    "zh-Hans": "重命名"
+  },
+  "RixeGraphicsPanel,RenameHelp": {
+    "en": "Enter the new name in the field, then click here.",
+    "zh-Hans": "在输入框输入新名称，然后点击这里。"
+  },
+  "RixeGraphicsPanel,Save": {
+    "en": "Save current settings",
+    "zh-Hans": "保存当前设置"
+  },
+  "RixeGraphicsPanel,Saved": {
+    "en": "My configurations",
+    "zh-Hans": "我的配置"
+  },
+  "RixeGraphicsPanel,Scale": {
+    "en": "PERFORMANCE    →    DETAIL",
+    "zh-Hans": "流畅度    →    画质"
+  },
+  "RixeGraphicsPanel,ShadowCine": {
+    "en": "Cinematic",
+    "zh-Hans": "电影级"
+  },
+  "RixeGraphicsPanel,ShadowHigh": {
+    "en": "High",
+    "zh-Hans": "高"
+  },
+  "RixeGraphicsPanel,ShadowLow": {
+    "en": "Low",
+    "zh-Hans": "低"
+  },
+  "RixeGraphicsPanel,ShadowMedium": {
+    "en": "Medium",
+    "zh-Hans": "中"
+  },
+  "RixeGraphicsPanel,ShadowOff": {
+    "en": "Off",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,Target": {
+    "en": "Target FPS:",
+    "zh-Hans": "目标帧率："
+  },
+  "RixeGraphicsPanel,Tile": {
+    "en": "{0}\n{1} %",
+    "zh-Hans": "{0}\n{1} %"
+  },
+  "RixeGraphicsPanel,Title": {
+    "en": "Graphics",
+    "zh-Hans": "画面设置"
+  },
+  "RixeGraphicsPanel,TryDisplay": {
+    "en": "Try",
+    "zh-Hans": "试用"
+  },
+  "RixeGraphicsPanel,Undo": {
+    "en": "Undo my changes",
+    "zh-Hans": "撤销我的更改"
+  },
+  "RixeGraphicsPanel,UpscaleDefault": {
+    "en": "Unreal",
+    "zh-Hans": "Unreal"
+  },
+  "RixeGraphicsPanel,UpscaleFSR": {
+    "en": "AMD FSR · Quality",
+    "zh-Hans": "AMD FSR · 质量"
+  },
+  "RixeGraphicsPanel,UpscaleTitle": {
+    "en": "Upscaling · Quality mode overrides the preset percentage",
+    "zh-Hans": "超分辨率 · 质量模式覆盖预设的分辨率百分比"
+  },
+  "RixeGraphicsPanel,UpscaleXeSS": {
+    "en": "Intel XeSS · Quality",
+    "zh-Hans": "Intel XeSS · 质量"
+  },
+  "RixeGraphicsPanel,VSyncActive": {
+    "en": "on",
+    "zh-Hans": "开启"
+  },
+  "RixeGraphicsPanel,VSyncInactive": {
+    "en": "off",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,VSyncOff": {
+    "en": "Disabled",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,VSyncOn": {
+    "en": "Enabled",
+    "zh-Hans": "开启"
+  },
+  "RixeGraphicsPanel,VSyncTitle": {
+    "en": "Vertical sync (VSync)",
+    "zh-Hans": "垂直同步（VSync）"
+  },
+  "RixeGraphicsPanel,Vignette0": {
+    "en": "Auto",
+    "zh-Hans": "自动"
+  },
+  "RixeGraphicsPanel,Vignette1": {
+    "en": "Off",
+    "zh-Hans": "关闭"
+  },
+  "RixeGraphicsPanel,Vignette2": {
+    "en": "Light",
+    "zh-Hans": "轻微"
+  },
+  "RixeGraphicsPanel,Vignette3": {
+    "en": "Normal",
+    "zh-Hans": "正常"
+  },
+  "RixeKeyBindings,Comma": {
+    "en": ", ",
+    "zh-Hans": "、"
+  },
+  "RixeKeyBindings,More": {
+    "en": "…",
+    "zh-Hans": "…"
+  },
+  "RixeKeyBindings,OneKey": {
+    "en": "{0}: {1}",
+    "zh-Hans": "{0}：{1}"
+  },
+  "RixeKeyBindings,Reset": {
+    "en": "Default",
+    "zh-Hans": "默认"
+  },
+  "RixeKeyBindings,ResetTip": {
+    "en": "Restore default key bindings for this action",
+    "zh-Hans": "恢复此操作的默认按键"
+  },
+  "RixeKeyBindings,Shared": {
+    "en": "Same key used for multiple actions:",
+    "zh-Hans": "多个操作使用同一个按键："
+  },
+  "RixeKeyBindings,UseFullscreen": {
+    "en": "Fullscreen",
+    "zh-Hans": "全屏"
+  },
+  "RixeKeyBindings,UseMenu": {
+    "en": "Menu",
+    "zh-Hans": "菜单"
+  },
+  "RixeKeyBindings,UsePing": {
+    "en": "Team marker",
+    "zh-Hans": "队伍标记"
+  },
+  "RixeKeyBindings,UseScores": {
+    "en": "Scoreboard",
+    "zh-Hans": "计分板"
+  },
+  "RixeLoadingImage,Dimensions": {
+    "en": "Image rejected: each side must be between 64 and 8192 pixels.",
+    "zh-Hans": "图片被拒绝：每条边必须在 64 至 8192 像素之间。"
+  },
+  "RixeLoadingImage,Format": {
+    "en": "Image rejected: only valid PNG and JPEG files are accepted.",
+    "zh-Hans": "图片被拒绝：仅接受有效的 PNG 和 JPEG 文件。"
+  },
+  "RixeLoadingImage,TooBig": {
+    "en": "Image rejected: larger than 20 MB.",
+    "zh-Hans": "图片被拒绝：超过 20 MB。"
+  },
+  "RixeLoadingPanel,Arena": {
+    "en": "ARENA",
+    "zh-Hans": "竞技场"
+  },
+  "RixeLoadingPanel,Back": {
+    "en": "Back",
+    "zh-Hans": "返回"
+  },
+  "RixeLoadingPanel,Brand": {
+    "en": "FRAYSHIFT",
+    "zh-Hans": "FRAYSHIFT"
+  },
+  "RixeLoadingPanel,Cancel": {
+    "en": "Cancel",
+    "zh-Hans": "取消"
+  },
+  "RixeLoadingPanel,Choose": {
+    "en": "Choose an image",
+    "zh-Hans": "选择图片"
+  },
+  "RixeLoadingPanel,Confirm": {
+    "en": "Confirm",
+    "zh-Hans": "确认"
+  },
+  "RixeLoadingPanel,Default": {
+    "en": "Default background",
+    "zh-Hans": "默认背景"
+  },
+  "RixeLoadingPanel,Depot": {
+    "en": "DEPOT",
+    "zh-Hans": "车站"
+  },
+  "RixeLoadingPanel,Loading": {
+    "en": "Loading the match",
+    "zh-Hans": "正在加载对局"
+  },
+  "RixeLoadingPanel,PanX": {
+    "en": "Horizontal position",
+    "zh-Hans": "水平位置"
+  },
+  "RixeLoadingPanel,PanY": {
+    "en": "Vertical position",
+    "zh-Hans": "垂直位置"
+  },
+  "RixeLoadingPanel,Privacy": {
+    "en": "The image stays on this PC. It is never sent or included in exported backups.",
+    "zh-Hans": "图片仅保存在本机，不会发送，也不会包含在导出的备份中。"
+  },
+  "RixeLoadingPanel,Range": {
+    "en": "FIRING RANGE",
+    "zh-Hans": "靶场"
+  },
+  "RixeLoadingPanel,Recentre": {
+    "en": "Recentre",
+    "zh-Hans": "重新居中"
+  },
+  "RixeLoadingPanel,Title": {
+    "en": "Loading screen",
+    "zh-Hans": "加载界面"
+  },
+  "RixeLoadingPanel,Veil": {
+    "en": "Darkening",
+    "zh-Hans": "暗化"
+  },
+  "RixeLoadingPanel,Zoom": {
+    "en": "Zoom",
+    "zh-Hans": "缩放"
+  },
+  "RixeLoadingScreen,Choosing": {
+    "en": "Choose a PNG or JPEG file…",
+    "zh-Hans": "选择 PNG 或 JPEG 文件…"
+  },
+  "RixeLoadingScreen,FramingNotSaved": {
+    "en": "Framing not saved (write failed).",
+    "zh-Hans": "未保存构图（无法写入）。"
+  },
+  "RixeLoadingScreen,NotRemoved": {
+    "en": "The image could not be removed.",
+    "zh-Hans": "无法移除图片。"
+  },
+  "RixeLoadingScreen,NotSaved": {
+    "en": "The image could not be saved.",
+    "zh-Hans": "无法保存图片。"
+  },
+  "RixeLoadingScreen,Preview": {
+    "en": "Preview: select Confirm to keep this image.",
+    "zh-Hans": "预览：点击“确认”保留此图片。"
+  },
+  "RixeLoadingScreen,Removed": {
+    "en": "Default background restored.",
+    "zh-Hans": "已恢复默认背景。"
+  },
+  "RixeLoadingScreen,Saved": {
+    "en": "Image saved on this PC.",
+    "zh-Hans": "图片已保存至本机。"
+  },
+  "RixeLoadingScreen,Unreadable": {
+    "en": "File missing or unreadable.",
+    "zh-Hans": "文件不存在或无法读取。"
+  },
+  "RixeMatchHistoryPanel,Back": {
+    "en": "Back to my data",
+    "zh-Hans": "返回我的数据"
+  },
+  "RixeMatchHistoryPanel,BotsAll": {
+    "en": "With or without bots",
+    "zh-Hans": "有无机器人皆可"
+  },
+  "RixeMatchHistoryPanel,BotsWith": {
+    "en": "With bots",
+    "zh-Hans": "有机器人"
+  },
+  "RixeMatchHistoryPanel,BotsWithout": {
+    "en": "Without bots",
+    "zh-Hans": "无机器人"
+  },
+  "RixeMatchHistoryPanel,Erase": {
+    "en": "Clear match history",
+    "zh-Hans": "清除对局记录"
+  },
+  "RixeMatchHistoryPanel,EraseConfirm": {
+    "en": "Confirm deletion",
+    "zh-Hans": "确认删除"
+  },
+  "RixeMatchHistoryPanel,Note": {
+    "en": "Up to your last 500 completed matches, stored only on this PC. Matches you leave before the end are not included.",
+    "zh-Hans": "最多保存最近 500 场已完成的对局，仅存储在本机。提前退出的对局不计入。"
+  },
+  "RixeMatchHistoryPanel,Off": {
+    "en": "History: disabled",
+    "zh-Hans": "记录：关闭"
+  },
+  "RixeMatchHistoryPanel,On": {
+    "en": "History: enabled",
+    "zh-Hans": "记录：开启"
+  },
+  "RixeMatchHistoryPanel,Title": {
+    "en": "Match history",
+    "zh-Hans": "对局记录"
+  },
+  "RixeMenuButtons,Arena": {
+    "en": "Arena",
+    "zh-Hans": "竞技场"
+  },
+  "RixeMenuButtons,BackHome": {
+    "en": "‹ HOME",
+    "zh-Hans": "‹ 主页"
+  },
+  "RixeMenuButtons,BackLobby": {
+    "en": "‹ LOBBY",
+    "zh-Hans": "‹ 大厅"
+  },
+  "RixeMenuButtons,Classes": {
+    "en": "LOADOUTS",
+    "zh-Hans": "装备配置"
+  },
+  "RixeMenuButtons,Colours": {
+    "en": "Team colours",
+    "zh-Hans": "队伍颜色"
+  },
+  "RixeMenuButtons,CreateLobby": {
+    "en": "CREATE PRIVATE LOBBY",
+    "zh-Hans": "创建私人大厅"
+  },
+  "RixeMenuButtons,Crosshair": {
+    "en": "Crosshair",
+    "zh-Hans": "准星"
+  },
+  "RixeMenuButtons,Depot": {
+    "en": "Depot",
+    "zh-Hans": "车站"
+  },
+  "RixeMenuButtons,EditAttachments": {
+    "en": "Select the primary weapon to edit its attachments.",
+    "zh-Hans": "选择主武器以修改配件。"
+  },
+  "RixeMenuButtons,FovNote": {
+    "en": "Horizontal field of view on a 16:9 screen. A higher value may reduce performance.",
+    "zh-Hans": "16:9 屏幕上的水平视野角度。较高的数值可能降低性能。"
+  },
+  "RixeMenuButtons,FovReset": {
+    "en": "Reset",
+    "zh-Hans": "重置"
+  },
+  "RixeMenuButtons,Friends": {
+    "en": "Friends",
+    "zh-Hans": "好友"
+  },
+  "RixeMenuButtons,GunGame": {
+    "en": "Gun Game",
+    "zh-Hans": "枪王模式"
+  },
+  "RixeMenuButtons,HomeHint": {
+    "en": "HOME",
+    "zh-Hans": "主页"
+  },
+  "RixeMenuButtons,JoinLobby": {
+    "en": "Join with code",
+    "zh-Hans": "通过代码加入"
+  },
+  "RixeMenuButtons,LeaveMatch": {
+    "en": "LEAVE MATCH",
+    "zh-Hans": "退出对局"
+  },
+  "RixeMenuButtons,LoadingScreen": {
+    "en": "Loading screen",
+    "zh-Hans": "加载界面"
+  },
+  "RixeMenuButtons,MainAttachments": {
+    "en": "Primary weapon attachments",
+    "zh-Hans": "主武器配件"
+  },
+  "RixeMenuButtons,MapLabel": {
+    "en": "Map",
+    "zh-Hans": "地图"
+  },
+  "RixeMenuButtons,ModeLabel": {
+    "en": "Mode",
+    "zh-Hans": "模式"
+  },
+  "RixeMenuButtons,NameHint": {
+    "en": "Your username",
+    "zh-Hans": "你的昵称"
+  },
+  "RixeMenuButtons,NextLook": {
+    "en": "Browse models in this category. STANDARD restores the original model.",
+    "zh-Hans": "浏览此类别中的模型。选择“标准”恢复原始模型。"
+  },
+  "RixeMenuButtons,Play": {
+    "en": "PLAY",
+    "zh-Hans": "开始游戏"
+  },
+  "RixeMenuButtons,Private": {
+    "en": "Private match",
+    "zh-Hans": "私人对局"
+  },
+  "RixeMenuButtons,Profile": {
+    "en": "PROFILE",
+    "zh-Hans": "个人资料"
+  },
+  "RixeMenuButtons,QuitLobby": {
+    "en": "LEAVE LOBBY",
+    "zh-Hans": "退出大厅"
+  },
+  "RixeMenuButtons,Radar": {
+    "en": "Radar and markers",
+    "zh-Hans": "雷达和标记"
+  },
+  "RixeMenuButtons,ResumeLobby": {
+    "en": "RETURN TO LOBBY",
+    "zh-Hans": "返回大厅"
+  },
+  "RixeMenuButtons,RowLabel": {
+    "en": "With friends",
+    "zh-Hans": "与好友同玩"
+  },
+  "RixeMenuButtons,SaveName": {
+    "en": "Save",
+    "zh-Hans": "保存"
+  },
+  "RixeMenuButtons,SelectedMap": {
+    "en": "{0} ✓",
+    "zh-Hans": "{0} ✓"
+  },
+  "RixeMenuButtons,Settings": {
+    "en": "SETTINGS",
+    "zh-Hans": "设置"
+  },
+  "RixeMenuButtons,Sounds": {
+    "en": "Audio and indicator",
+    "zh-Hans": "音效和指示器"
+  },
+  "RixeMenuButtons,SprintHold": {
+    "en": "HOLD",
+    "zh-Hans": "按住"
+  },
+  "RixeMenuButtons,SprintMode": {
+    "en": "Sprint mode",
+    "zh-Hans": "冲刺模式"
+  },
+  "RixeMenuButtons,SprintToggle": {
+    "en": "TOGGLE",
+    "zh-Hans": "切换"
+  },
+  "RixeMenuButtons,Stats": {
+    "en": "STATISTICS",
+    "zh-Hans": "统计"
+  },
+  "RixeMenuButtons,TeamMatch": {
+    "en": "Team Deathmatch",
+    "zh-Hans": "团队死斗"
+  },
+  "RixeMenuButtons,Training": {
+    "en": "PLAY LOCALLY",
+    "zh-Hans": "本地游戏"
+  },
+  "RixeMenuButtons,WeaponCharacteristics": {
+    "en": "STATS",
+    "zh-Hans": "武器属性"
+  },
+  "RixePing,Danger": {
+    "en": "Possible danger",
+    "zh-Hans": "可能有危险"
+  },
+  "RixePing,Defend": {
+    "en": "Defend",
+    "zh-Hans": "防守"
+  },
+  "RixePing,Enemy": {
+    "en": "Enemy spotted",
+    "zh-Hans": "发现敌人"
+  },
+  "RixePing,Help": {
+    "en": "Need help",
+    "zh-Hans": "需要支援"
+  },
+  "RixePing,Here": {
+    "en": "Go here",
+    "zh-Hans": "前往此处"
+  },
+  "RixePing,Regroup": {
+    "en": "Regroup",
+    "zh-Hans": "集合"
+  },
+  "RixeRadar,Back": {
+    "en": "Back",
+    "zh-Hans": "返回"
+  },
+  "RixeRadar,Cancel": {
+    "en": "Centre: cancel",
+    "zh-Hans": "回到中心：取消"
+  },
+  "RixeRadar,Contrast": {
+    "en": "High contrast (white on black)",
+    "zh-Hans": "高对比度（黑底白字）"
+  },
+  "RixeRadar,Key": {
+    "en": "Key: {0}",
+    "zh-Hans": "按键：{0}"
+  },
+  "RixeRadar,Left": {
+    "en": "Position: top left",
+    "zh-Hans": "位置：左上角"
+  },
+  "RixeRadar,Marker": {
+    "en": "{0} · {1} m",
+    "zh-Hans": "{0} · {1} 米"
+  },
+  "RixeRadar,MarkerSize": {
+    "en": "Marker size",
+    "zh-Hans": "标记大小"
+  },
+  "RixeRadar,Near": {
+    "en": "Range: 20 m",
+    "zh-Hans": "范围：20 米"
+  },
+  "RixeRadar,Opacity": {
+    "en": "Opacity",
+    "zh-Hans": "不透明度"
+  },
+  "RixeRadar,PingHeading": {
+    "en": "Team markers",
+    "zh-Hans": "队伍标记"
+  },
+  "RixeRadar,PingHelp": {
+    "en": "Tap: targeted location. Hold: choose the message.\nController: D-pad up, then right stick.",
+    "zh-Hans": "短按：标记瞄准位置。长按：选择消息。\n手柄：方向键上，然后使用右摇杆。"
+  },
+  "RixeRadar,PingSound": {
+    "en": "Sound when receiving markers",
+    "zh-Hans": "收到标记时播放提示音"
+  },
+  "RixeRadar,RadarHeading": {
+    "en": "Radar",
+    "zh-Hans": "雷达"
+  },
+  "RixeRadar,Release": {
+    "en": "Release: send",
+    "zh-Hans": "松开：发送"
+  },
+  "RixeRadar,Reset": {
+    "en": "Reset",
+    "zh-Hans": "重置"
+  },
+  "RixeRadar,Right": {
+    "en": "Position: top right",
+    "zh-Hans": "位置：右上角"
+  },
+  "RixeRadar,SaveFailed": {
+    "en": "Settings not saved (write failed).",
+    "zh-Hans": "未保存设置（无法写入）。"
+  },
+  "RixeRadar,ShowPings": {
+    "en": "Show team markers",
+    "zh-Hans": "显示队伍标记"
+  },
+  "RixeRadar,ShowRadar": {
+    "en": "Show radar (walls, allies, markers)",
+    "zh-Hans": "显示雷达（墙体、队友、标记）"
+  },
+  "RixeRadar,Size": {
+    "en": "Size",
+    "zh-Hans": "大小"
+  },
+  "RixeRadar,Title": {
+    "en": "Radar and markers",
+    "zh-Hans": "雷达和标记"
+  },
+  "RixeRadar,TooMany": {
+    "en": "Too many markers: please wait",
+    "zh-Hans": "标记过多，请稍候"
+  },
+  "RixeRadar,Wide": {
+    "en": "Range: 30 m",
+    "zh-Hans": "范围：30 米"
+  },
+  "RixeRadar,You": {
+    "en": "You",
+    "zh-Hans": "你"
+  },
+  "RixeSavePanel,Back": {
+    "en": "Back",
+    "zh-Hans": "返回"
+  },
+  "RixeSavePanel,Backup": {
+    "en": "Back up",
+    "zh-Hans": "备份"
+  },
+  "RixeSavePanel,Choose": {
+    "en": "Choose",
+    "zh-Hans": "选择"
+  },
+  "RixeSavePanel,Erase": {
+    "en": "Erase all my data",
+    "zh-Hans": "删除我的所有数据"
+  },
+  "RixeSavePanel,EraseConfirm": {
+    "en": "Confirm: permanently erase",
+    "zh-Hans": "确认：永久删除"
+  },
+  "RixeSavePanel,EraseNote": {
+    "en": "Erase: identifier, nickname, friends, servers, progression, match history, blocks, settings and logs on this PC. Your external backups are not deleted.",
+    "zh-Hans": "删除本机上的标识符、昵称、好友、服务器、进度、对局记录、屏蔽列表、设置和日志。不会删除外部备份。"
+  },
+  "RixeSavePanel,Export": {
+    "en": "Export (CSV and JSON)",
+    "zh-Hans": "导出（CSV 和 JSON）"
+  },
+  "RixeSavePanel,ExportNote": {
+    "en": "Export my statistics to this folder for a spreadsheet or script: readable CSV and JSON files, without your friends or identifier.",
+    "zh-Hans": "将我的统计数据导出至此文件夹，以便在表格或脚本中使用：可读取的 CSV 和 JSON 文件，不包含好友或标识符。"
+  },
+  "RixeSavePanel,Folder": {
+    "en": "Backup folder (full path to an existing folder you own):",
+    "zh-Hans": "备份文件夹（你拥有的现有文件夹完整路径）："
+  },
+  "RixeSavePanel,FolderHint": {
+    "en": "D:\\Backups\\RIXE",
+    "zh-Hans": "D:\\备份\\RIXE"
+  },
+  "RixeSavePanel,History": {
+    "en": "Match history",
+    "zh-Hans": "对局记录"
+  },
+  "RixeSavePanel,Passphrase": {
+    "en": "Backup password (at least 8 characters, no spaces). Without it, the backup cannot be read and the password cannot be recovered.",
+    "zh-Hans": "备份密码（至少 8 个字符，不含空格）。没有密码就无法读取备份，也无法找回密码。"
+  },
+  "RixeSavePanel,Restore": {
+    "en": "Restore latest backup",
+    "zh-Hans": "恢复最新备份"
+  },
+  "RixeSavePanel,Title": {
+    "en": "My data",
+    "zh-Hans": "我的数据"
+  },
+  "RixeSoundPanel,Back": {
+    "en": "Back",
+    "zh-Hans": "返回"
+  },
+  "RixeSoundPanel,Body": {
+    "en": "Hit",
+    "zh-Hans": "命中"
+  },
+  "RixeSoundPanel,Choice": {
+    "en": "Sound {0}",
+    "zh-Hans": "音效 {0}"
+  },
+  "RixeSoundPanel,Damage": {
+    "en": "Damage taken",
+    "zh-Hans": "受到伤害"
+  },
+  "RixeSoundPanel,Elim": {
+    "en": "Elimination",
+    "zh-Hans": "击杀"
+  },
+  "RixeSoundPanel,Explosions": {
+    "en": "Explosions (star)",
+    "zh-Hans": "爆炸（星形）"
+  },
+  "RixeSoundPanel,Head": {
+    "en": "Headshot",
+    "zh-Hans": "爆头"
+  },
+  "RixeSoundPanel,Indicator": {
+    "en": "Visual sound indicator (accessibility)",
+    "zh-Hans": "声音可视化指示器（无障碍）"
+  },
+  "RixeSoundPanel,IndicatorOn": {
+    "en": "Enable",
+    "zh-Hans": "启用"
+  },
+  "RixeSoundPanel,Interactions": {
+    "en": "Doors and objects (diamond)",
+    "zh-Hans": "门和物体（菱形）"
+  },
+  "RixeSoundPanel,Listen": {
+    "en": "Preview",
+    "zh-Hans": "试听"
+  },
+  "RixeSoundPanel,NotSaved": {
+    "en": "Settings not saved (write failed).",
+    "zh-Hans": "未保存设置（无法写入）。"
+  },
+  "RixeSoundPanel,Opacity": {
+    "en": "Opacity",
+    "zh-Hans": "不透明度"
+  },
+  "RixeSoundPanel,OutputTitle": {
+    "en": "Test headphones or speakers",
+    "zh-Hans": "测试耳机或扬声器"
+  },
+  "RixeSoundPanel,Radius": {
+    "en": "Distance from centre",
+    "zh-Hans": "与中心的距离"
+  },
+  "RixeSoundPanel,Reloads": {
+    "en": "Reloads (square)",
+    "zh-Hans": "换弹（正方形）"
+  },
+  "RixeSoundPanel,Reset": {
+    "en": "Reset",
+    "zh-Hans": "重置"
+  },
+  "RixeSoundPanel,Shots": {
+    "en": "Gunfire (triangle)",
+    "zh-Hans": "枪声（三角形）"
+  },
+  "RixeSoundPanel,Size": {
+    "en": "Size",
+    "zh-Hans": "大小"
+  },
+  "RixeSoundPanel,Steps": {
+    "en": "Footsteps (zigzag)",
+    "zh-Hans": "脚步（锯齿形）"
+  },
+  "RixeSoundPanel,TestBoth": {
+    "en": "Test both",
+    "zh-Hans": "测试双声道"
+  },
+  "RixeSoundPanel,TestLeft": {
+    "en": "Test left",
+    "zh-Hans": "测试左声道"
+  },
+  "RixeSoundPanel,TestRight": {
+    "en": "Test right",
+    "zh-Hans": "测试右声道"
+  },
+  "RixeSoundPanel,Title": {
+    "en": "Audio",
+    "zh-Hans": "音频"
+  },
+  "RixeSoundPanel,VolExplosions": {
+    "en": "Explosions",
+    "zh-Hans": "爆炸"
+  },
+  "RixeSoundPanel,VolInterface": {
+    "en": "UI and keys",
+    "zh-Hans": "界面和按键"
+  },
+  "RixeSoundPanel,VolMessages": {
+    "en": "Messages",
+    "zh-Hans": "消息"
+  },
+  "RixeSoundPanel,VolSteps": {
+    "en": "Footsteps and movement",
+    "zh-Hans": "脚步和移动"
+  },
+  "RixeSoundPanel,VolWeapons": {
+    "en": "Weapons",
+    "zh-Hans": "武器"
+  },
+  "RixeSoundPanel,Volumes": {
+    "en": "Volume by sound type",
+    "zh-Hans": "各类音效音量"
+  },
+  "RixeTeamColourPanel,AllyHue": {
+    "en": "Ally colour",
+    "zh-Hans": "队友色调"
+  },
+  "RixeTeamColourPanel,AllySide": {
+    "en": "ALLY",
+    "zh-Hans": "队友"
+  },
+  "RixeTeamColourPanel,Back": {
+    "en": "Back",
+    "zh-Hans": "返回"
+  },
+  "RixeTeamColourPanel,Chosen": {
+    "en": "> {0} <",
+    "zh-Hans": "> {0} <"
+  },
+  "RixeTeamColourPanel,Custom": {
+    "en": "Custom",
+    "zh-Hans": "自定义"
+  },
+  "RixeTeamColourPanel,Deutan": {
+    "en": "Deuteranopia",
+    "zh-Hans": "绿色盲"
+  },
+  "RixeTeamColourPanel,EnemyHue": {
+    "en": "Enemy colour",
+    "zh-Hans": "敌方色调"
+  },
+  "RixeTeamColourPanel,EnemySide": {
+    "en": "ENEMY",
+    "zh-Hans": "敌人"
+  },
+  "RixeTeamColourPanel,NotSaved": {
+    "en": "Settings not saved (write failed).",
+    "zh-Hans": "未保存设置（无法写入）。"
+  },
+  "RixeTeamColourPanel,Official": {
+    "en": "Default (red / blue)",
+    "zh-Hans": "默认（红 / 蓝）"
+  },
+  "RixeTeamColourPanel,Ok": {
+    "en": "Sufficient contrast.",
+    "zh-Hans": "对比度足够。"
+  },
+  "RixeTeamColourPanel,Protan": {
+    "en": "Protanopia",
+    "zh-Hans": "红色盲"
+  },
+  "RixeTeamColourPanel,Refused": {
+    "en": "Rejected: insufficient contrast. Default colours remain active in game.",
+    "zh-Hans": "已拒绝：对比度不足。游戏中仍使用默认颜色。"
+  },
+  "RixeTeamColourPanel,Reset": {
+    "en": "Reset",
+    "zh-Hans": "重置"
+  },
+  "RixeTeamColourPanel,Scope": {
+    "en": "Visible on this PC only.",
+    "zh-Hans": "仅在本机可见。"
+  },
+  "RixeTeamColourPanel,Title": {
+    "en": "Team colours",
+    "zh-Hans": "队伍颜色"
+  },
+  "RixeTeamColourPanel,Tritan": {
+    "en": "Tritanopia",
+    "zh-Hans": "蓝黄色盲"
+  },
+  "RixeTeamColourPanel,Warning": {
+    "en": "Warning: may be difficult to distinguish with some types of colour blindness.",
+    "zh-Hans": "注意：部分色觉障碍可能难以区分这些颜色。"
+  },
+  "RixeVoice,HudHelp": {
+    "en": "Enter: chat    M: menu",
+    "zh-Hans": "Enter：聊天    M：菜单"
+  }
+}
