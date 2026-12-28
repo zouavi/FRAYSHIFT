@@ -5900,7 +5900,7 @@
       "key": "Label01Min23Pts555",
       "fr_source": "{0}\n{1}/min   {2}{3} pts",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:205"
+        "Source/fps/Private/RixePresentation.cpp:206"
       ]
     },
     {
@@ -7378,10 +7378,10 @@
     },
     {
       "file": "Source/fps/Private/RixePresentation.cpp",
-      "from_string_calls": 2,
+      "from_string_calls": 1,
       "literal_text_candidates": [
         {
-          "line": 316,
+          "line": 318,
           "text": "FRAYSHIFT"
         }
       ]
