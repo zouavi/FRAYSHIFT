@@ -303,7 +303,11 @@ bool FRixeMatchHistory::Save(const FString& Dir)
 		{
 			return false;
 		}
-		RixeSaveFile::Copy(RixeMatchFile::BackupOf(Dir), Main);
+		// Do not replace the valid history if its previous snapshot cannot be kept.
+		if (!RixeSaveFile::Copy(RixeMatchFile::BackupOf(Dir), Main))
+		{
+			return false;
+		}
 	}
 	else if (bExists)
 	{
