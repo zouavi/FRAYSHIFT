@@ -21,6 +21,9 @@
 #include "RixeAudio.h"
 #include "Components/EditableTextBox.h"
 #include "Components/WidgetSwitcher.h"
+#include "Components/NativeWidgetHost.h"
+#include "Components/ScaleBox.h"
+#include "RixeInspection.h"
 #include "RixeCareerStats.h"
 #include "RixePadMenu.h"
 #include "RixePresentation.h"
@@ -236,6 +239,7 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 				}
 			}
 			ApplyModels();
+			UpdateInspection();
 			if (const UUserWidget* Menu = LobbyMenu.Get();
 				Menu && Menu->IsInViewport() && Menu->IsVisible() && ++LobbyTicks >= 10)
 			{
@@ -268,6 +272,7 @@ void URixeMenuButtonsSubsystem::Deinitialize()
 	{
 		Viewport->OnWidgetAdded.Remove(WidgetAddedHandle);
 	}
+	if (auto Panel = Inspection.Pin()) Panel->Close();
 	FTSTicker::GetCoreTicker().RemoveTicker(ModelTicker);
 	if (PadMenu && FSlateApplication::IsInitialized())
 	{
@@ -551,10 +556,33 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			if (Group == 1) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextCompact);
 			if (Group == 2) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextSidearm);
 		}
-		Arsenal->AddChildToVerticalBox(Bar)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+		auto* Split = Tree.ConstructWidget<UHorizontalBox>();
+		auto* Choices = Tree.ConstructWidget<UVerticalBox>();
+		auto* Fit = Tree.ConstructWidget<UScaleBox>();
+		Fit->SetStretch(EStretch::ScaleToFit);
+		Fit->SetStretchDirection(EStretchDirection::DownOnly);
+		Fit->AddChild(Choices);
+		auto* Left = Split->AddChildToHorizontalBox(Fit);
+		Left->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		Left->SetPadding(FMargin(14,0,24,0));
+		auto* Host = Tree.ConstructWidget<UNativeWidgetHost>(UNativeWidgetHost::StaticClass(), TEXT("WeaponInspection"));
+		TSharedRef<SRixeInspection> Panel = SNew(SRixeInspection);
+		Panel->OnGallery = [WeakFit = TWeakObjectPtr<UScaleBox>(Fit)](bool bExpanded)
+		{
+			if (WeakFit.IsValid()) WeakFit->SetVisibility(bExpanded ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+		};
+		Inspection = Panel;
+		Host->SetContent(Panel);
+		auto* Right = Split->AddChildToHorizontalBox(Host);
+		FSlateChildSize Fraction(ESlateSizeRule::Fill);
+		Fraction.Value = .69f;
+		Right->SetSize(Fraction);
+		Arsenal->AddChildToVerticalBox(Split)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+		Choices->AddChildToVerticalBox(Bar)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
 		for (const auto& ArsenalRow : Rows)
 		{
-			RixeMenuButtons::Append(Arsenal, ArsenalRow.Key, ArsenalRow.Value);
+			RixeMenuButtons::Append(Choices, ArsenalRow.Key, ArsenalRow.Value);
 			// Rows closer together: the model row and the weapon table must fit above the buttons at the bottom.
 			auto* Place = CastChecked<UVerticalBoxSlot>(ArsenalRow.Key->Slot);
 			FMargin Space = Place->GetPadding();
@@ -1114,6 +1142,52 @@ namespace
 		if (Body) Component.SetMaterialByName(TEXT("BodyMat"),Body);
 		if (Accent) Component.SetMaterialByName(TEXT("AccentMat"),Accent);
 	}
+}
+
+void URixeMenuButtonsSubsystem::UpdateInspection()
+{
+	auto Panel = Inspection.Pin();
+	if (!Panel) return;
+	auto* Menu = LobbyMenu.Get();
+	auto* Pages = IsMenuVisible() ? Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages"))) : nullptr;
+	if (!Pages || Pages->GetActiveWidget() != Menu->WidgetTree->FindWidget(TEXT("PageArsenal")))
+	{
+		Panel->Close();
+		return;
+	}
+
+	// Read the same Blueprint choice that drives the stats and skin rows.
+	auto* Game = GetGameInstance();
+	const auto* Focus = FindFProperty<FIntProperty>(Menu->GetClass(), TEXT("ArsenalFocus"));
+	if (!Focus) return;
+	const int32 Index = Focus->GetPropertyValue_InContainer(Menu);
+	auto Value = [Game, Index](FName Name)
+	{
+		const auto* Array = FindFProperty<FArrayProperty>(Game->GetClass(), Name);
+		if (!Array || !Array->Inner->IsA<FIntProperty>()) return 0;
+		FScriptArrayHelper Values(Array, Array->ContainerPtrToValuePtr<void>(Game));
+		return Values.IsValidIndex(Index) ? *reinterpret_cast<const int32*>(Values.GetRawPtr(Index)) : 0;
+	};
+	const TCHAR* Ids[] = {TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"), TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver")};
+	if (Index < 0 || Index >= UE_ARRAY_COUNT(Ids)) return;
+	FRixeInspectionChoice Choice;
+	Choice.Weapon = Ids[Index];
+	if (auto* Stats = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("TxtStats"))))
+	{
+		Choice.Label = Stats->GetText().ToString();
+		int32 End;
+		if (Choice.Label.FindChar(TEXT('·'), End)) Choice.Label.LeftInline(End);
+		Choice.Label.TrimEndInline();
+	}
+	Choice.Skin = FMath::Clamp(Value(TEXT("RixeSkins")), 0, 6);
+	Choice.Bits = Value(TEXT("RixeAttach"));
+	const int32 Group = Index == 6 ? 2 : Index;
+	if (Index == 0 || Index == 1 || Index == 6)
+	{
+		Choice.Model = Chosen[Group];
+		Choice.Alignment = SeriesModelLooks[Group][Selection[Group]].Align;
+	}
+	Panel->Update(Choice, !IsHomePage() && !Menu->GetWorld()->GetGameState<ARixeLobbyState>());
 }
 
 void URixeMenuButtonsSubsystem::NextRifle() { CycleModel(0); }
