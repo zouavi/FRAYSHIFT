@@ -37,7 +37,7 @@ Pré-version Windows x64 publiée le **24 décembre 2026**, construite à partir
 
 1. Télécharger l'archive **FRAYSHIFT-shipping-b21a603-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
 2. Lancer **fps.exe**.
-3. Le jeu s'ouvre sur l'accueil. « Jouer en local » lance l'arène avec des bots ; pendant une partie, la touche **M** ouvre le menu.
+3. Le jeu s'ouvre sur l'accueil. « Jouer en local » lance Arène avec des bots. Pour jouer sur Dépôt, même en solo, ouvrez **Multijoueur**, sélectionnez **Dépôt**, puis choisissez **Créer un salon privé** → **Je suis prêt** → **Lancer la partie**. En partie, la touche **M** ouvre le menu.
 4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Ne continuer que si le fichier provient de la release officielle et si son empreinte SHA-256 correspond à celle-ci :
 
 **4bf4c798672b33c43d9c3ab927c1602bedc91bda688ce49de429167e2d065765**

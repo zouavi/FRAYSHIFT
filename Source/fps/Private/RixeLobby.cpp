@@ -91,7 +91,7 @@ void ARixeLobbyMode::InitGame(const FString& MapName, const FString& Options, FS
 	Super::InitGame(MapName, Options, Error);
 	if (!Cast<ARixeGameSession>(GameSession))
 	{
-		Error = TEXT("Session privée indisponible");
+		Error = NSLOCTEXT("RixeLobby", "LabelPrivateSessionUnavailable299", "Session privée indisponible").ToString();
 		return;
 	}
 	// The existing controller owns the menu, including loadout and settings.
@@ -99,7 +99,7 @@ void ARixeLobbyMode::InitGame(const FString& MapName, const FString& Options, FS
 		TEXT("/Game/Variant_Shooter/Blueprints/BP_ShooterPlayerController.BP_ShooterPlayerController_C")))
 		PlayerControllerClass = Controller;
 	else
-		Error = TEXT("Contrôleur du salon indisponible");
+		Error = NSLOCTEXT("RixeLobby", "LabelLobbyControllerUnavailable300", "Contrôleur du salon indisponible").ToString();
 	if (!UGameplayStatics::HasOption(Options, TEXT("RixeLobbyReturn")))
 		GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>()->BeginPrivateLobby();
 }

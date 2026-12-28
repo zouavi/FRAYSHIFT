@@ -16,7 +16,15 @@ enum class ERixeHitSource : uint8
 	World		// a fall or the scenery: no attacker known
 };
 
-/** One or more hits in a row from the same attacker with the same weapon. */
+UENUM()
+enum class ERixeHitZone : uint8
+{
+	Unknown,
+	Body,
+	Head
+};
+
+/** Consecutive hits from one attacker with the same weapon and hit zone. */
 USTRUCT()
 struct FPS_API FRixeRecapHit
 {
@@ -40,6 +48,9 @@ struct FPS_API FRixeRecapHit
 	/** An explosion, not a direct shot. */
 	UPROPERTY()
 	bool bArea = false;
+
+	UPROPERTY()
+	ERixeHitZone Zone = ERixeHitZone::Unknown;
 
 	/** Health really lost, not the weapon's damage value. */
 	UPROPERTY()

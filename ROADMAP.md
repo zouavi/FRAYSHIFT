@@ -1,6 +1,8 @@
 # FRAYSHIFT — development roadmap
 
-**Last reconciled with implementation evidence on 26 December 2026 at `721ac62`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md). The state of each Windows 1.0 requirement is in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md).
+**Private integration review, 28 December 2026.** Candidate `335ba73` includes `d9d1692`, the map passes, radar optimization, optional GPU support and weapon inspection. See [section 258](SUIVI_PHASES_RIXE.md) for the one-PC results. Phases 0 and 1 retain owner acceptance. Phase 2 remains in progress, 3–7 await verification and 8–9 are deferred. The public release is unchanged.
+
+**Baseline before the private integration review, 26 December 2026 at `721ac62`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md). The state of each Windows 1.0 requirement is in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md).
 
 FRAYSHIFT is a free team-based arena FPS. All official content and updates are free. The approved online direction is local-first and service-free: no publisher-operated player accounts, game servers, matchmaking, relays, cloud saves, player databases or telemetry. Players and communities operate any servers they choose to use. See [DECISIONS_ZERO_DATA_2026-12-06.md](DECISIONS_ZERO_DATA_2026-12-06.md).
 
@@ -26,6 +28,8 @@ See the [README](README.md#télécharger-et-essayer-le-jeu) for the public Windo
 **Only phases 0 and 1 are formally validated.** The [PC plan](docs/PC_COMPLETION_PLAN.md) links the remaining work to GitHub issues. The [specification](spec/012-chronologie-maitresse-et-ordre-obligatoire-de-re.md) defines the exit criteria. A check on one machine, including a virtual machine, cannot establish cross-network play or restoration on another physical PC.
 
 ## Current priority
+
+The 28 December Windows candidate adds the English default and persistent French and Simplified Chinese settings. Check the [localization plan](docs/LOCALIZATION_PLAN.md) and [phase evidence](SUIVI_PHASES_RIXE.md) before acceptance. Keep Estuaire out of rotation. The blocked initial spawn observed in the history test is tracked separately from #296.
 
 1. Close what needs the owner: the decisions and open pull requests listed in the [requirements table](docs/WINDOWS_1_0_REQUIREMENTS.md#7-what-stays-open), and a match played by hand in the private Shipping ZIP ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)).
 2. Investigate the intermittent early client exit if it comes back ([#296](https://github.com/zouavi/FRAYSHIFT/issues/296); seen on Arena and Depot, already in test.8; SUIVI 165 and 169; not reproduced since). Preserve the logs for each run.

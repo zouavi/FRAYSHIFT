@@ -27,6 +27,16 @@ public class fps : ModuleRules
 
 		if (Target.Platform == UnrealTargetPlatform.Win64)
 		{
+			if (Target.Type != TargetType.Server && Target.Architecture == UnrealArch.X64)
+			{
+				PrivateDependencyModuleNames.Add("Reflex");
+				PrivateDefinitions.Add("RIXE_WITH_REFLEX=1");
+				if (System.IO.File.Exists(System.IO.Path.Combine(ModuleDirectory, "../../Plugins/FSR/FSR.uplugin")))
+				{
+					PrivateDependencyModuleNames.AddRange(new string[] { "FFXFSRTemporalUpscaling", "FFXFrameInterpolation", "Renderer" });
+					PrivateDefinitions.Add("RIXE_WITH_FSR=1");
+				}
+			}
 			PublicSystemLibraries.Add("comdlg32.lib"); // "choose a file" dialog
 		}
 	}

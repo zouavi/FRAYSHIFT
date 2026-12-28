@@ -15,8 +15,11 @@ public:
 		GetMutableDefault<UInputSettings>()->ConsoleKeys.Empty();
 		// Nor the engine's debug keys: F1 (wireframe) works offline and the view mode stays when joining a match.
 		FCommandLine::Append(TEXT(" -NoDebugExecBindings"));
-		RixeKeyBindings::UseFrenchNames();
 #endif
+		if (IsRunningGame())
+		{
+			RixeKeyBindings::RegisterLocalizedNames();
+		}
 	}
 };
 

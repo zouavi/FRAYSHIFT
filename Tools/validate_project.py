@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib.util
 import json
 import math
@@ -290,6 +291,21 @@ def validate_asset_provenance_manifest() -> None:
         require(isinstance(path_text, str) and path_text, "asset manifest entry has no path")
         require(path_text not in recorded, f"duplicate asset manifest path: {path_text}")
         recorded[path_text] = entry
+
+    # Slate portraits are staged as loose UFS resources, outside the Unreal package inventory.
+    portraits = manifest["arsenal_portraits"]
+    require(portraits["license"] == "CC_BY_NC_4_0", "weapon portrait licence changed")
+    files = portraits["files"]
+    paths = {p.relative_to(ROOT).as_posix() for p in (ROOT / "Content/Slate/Arsenal").rglob("*") if p.is_file()}
+    require(len(paths) == len(files) == 18 and paths == {x["path"] for x in files},
+            "arsenal portrait coverage mismatch")
+    for item in files:
+        data = (ROOT / item["path"]).read_bytes()
+        source = recorded[item["mesh"]]
+        require(source["license"] == portraits["license"] and source["redistribution"] == "RIXE_LICENCE",
+                f"unverified portrait source: {item['mesh']}")
+        require(len(data) == item["bytes"] and hashlib.sha256(data).hexdigest() == item["sha256"],
+                f"weapon portrait changed: {item['path']}")
 
     actual_paths = {
         path.relative_to(ROOT).as_posix()

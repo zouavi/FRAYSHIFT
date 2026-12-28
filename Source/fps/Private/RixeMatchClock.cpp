@@ -151,7 +151,7 @@ void ARixeGameState::ApplyToHud(UUserWidget& Hud) const
 	{
 		if (auto* Subtitle = Cast<UTextBlock>(Hud.WidgetTree->FindWidget(TEXT("TxtBannerSub"))))
 		{
-			Subtitle->SetText(FText::FromString(TEXT("Retour au lobby dans quelques secondes")));
+			Subtitle->SetText(NSLOCTEXT("RixeMatchClock", "LabelReturningToLobbyInAFewSeconds384", "Retour au lobby dans quelques secondes"));
 		}
 	}
 }
@@ -415,10 +415,10 @@ FString URixeMatchLibrary::EndBannerText(int32 WinningTeam)
 {
 	switch (WinningTeam)
 	{
-	case 1: return TEXT("VICTOIRE DE L'ÉQUIPE ROUGE");
-	case 2: return TEXT("VICTOIRE DE L'ÉQUIPE BLEUE");
-	case 3: return TEXT("ÉGALITÉ");
-	case ARixeGameState::FreeForAllWin: return TEXT("FIN DE LA PARTIE");
+	case 1: return NSLOCTEXT("RixeMatchClock", "LabelRedTeamWins391", "VICTOIRE DE L'ÉQUIPE ROUGE").ToString();
+	case 2: return NSLOCTEXT("RixeMatchClock", "LabelBlueTeamWins392", "VICTOIRE DE L'ÉQUIPE BLEUE").ToString();
+	case 3: return NSLOCTEXT("RixeMatchClock", "LabelDraw393", "ÉGALITÉ").ToString();
+	case ARixeGameState::FreeForAllWin: return NSLOCTEXT("RixeMatchClock", "LabelMatchOver394", "FIN DE LA PARTIE").ToString();
 	default: return FString();
 	}
 }
@@ -430,7 +430,7 @@ FString URixeMatchLibrary::GunGameEndText(const TArray<FString>& Winners)
 		return FString();
 	}
 	// The name stays as the player wrote it: upper-casing could make two different names look alike (#172).
-	return Winners.Num() == 1 ? TEXT("VICTOIRE DE ") + Winners[0] : EndBannerText(3);
+	return Winners.Num() == 1 ? NSLOCTEXT("RixeMatchClock", "LabelWinner395", "VICTOIRE DE ").ToString() + Winners[0] : EndBannerText(3);
 }
 
 TArray<FString> URixeMatchLibrary::GunGameHudLines(const TArray<FRixeGunGameStanding>& Standings, const TArray<FName>& Ladder, const FString& Player)
@@ -441,13 +441,15 @@ TArray<FString> URixeMatchLibrary::GunGameHudLines(const TArray<FRixeGunGameStan
 	{
 		return Lines;
 	}
-	Lines.Add(FString::Printf(TEXT("PALIER %d/%d : %s"), Own->Step, Ladder.Num(), *Ladder[Own->Step - 1].ToString().ToUpper()));
-	Lines.Add(Ladder.IsValidIndex(Own->Step) ? TEXT("ENSUITE : ") + Ladder[Own->Step].ToString().ToUpper() : FString(TEXT("DERNIÈRE ARME")));
+	Lines.Add(FString::Format(*NSLOCTEXT("RixeMatchClock", "LabelTier012396", "PALIER {0}/{1} : {2}").ToString(), {
+			FString::FromInt(Own->Step),
+			FString::FromInt(Ladder.Num()), Ladder[Own->Step - 1].ToString().ToUpper()}));
+	Lines.Add(Ladder.IsValidIndex(Own->Step) ? NSLOCTEXT("RixeMatchClock", "LabelNext397", "ENSUITE : ").ToString() + Ladder[Own->Step].ToString().ToUpper() : NSLOCTEXT("RixeMatchClock", "LabelFinalWeapon398", "DERNIÈRE ARME").ToString());
 	// Best first, so the first other connected player is the one to catch or to hold off.
 	const FRixeGunGameStanding* Rival = Standings.FindByPredicate([Own](const FRixeGunGameStanding& Row) { return &Row != Own && Row.bConnected; });
 	if (Rival)
 	{
-		Lines.Add(FString::Printf(TEXT("MEILLEUR ADVERSAIRE : %s, PALIER %d"), *Rival->Player, Rival->Step));
+		Lines.Add(FString::Format(*NSLOCTEXT("RixeMatchClock", "LabelTopOpponent0Tier1399", "MEILLEUR ADVERSAIRE : {0}, PALIER {1}").ToString(), {Rival->Player, FString::FromInt(Rival->Step)}));
 	}
 	return Lines;
 }
@@ -457,8 +459,12 @@ TArray<FString> URixeMatchLibrary::GunGameResultLines(const TArray<FRixeGunGameS
 	TArray<FString> Lines;
 	for (const FRixeGunGameStanding& Row : Standings)
 	{
-		Lines.Add(FString::Printf(TEXT("%d. %s : palier %d/%d, %d élimination%s"), Lines.Num() + 1, *Row.Player, Row.Step, Steps,
-			Row.Eliminations, Row.Eliminations > 1 ? TEXT("s") : TEXT("")));
+		Lines.Add(FString::Format(*(Row.Eliminations > 1 ?
+			NSLOCTEXT("RixeMatchClock", "Label01Tier23Kills4400Plural", "{0}. {1} : palier {2}/{3}, {4} éliminations") :
+			NSLOCTEXT("RixeMatchClock", "Label01Tier23Kills4400", "{0}. {1} : palier {2}/{3}, {4} élimination")).ToString(), {
+			FString::FromInt(Lines.Num() + 1), Row.Player, FString::FromInt(Row.Step),
+			FString::FromInt(Steps),
+			FString::FromInt(Row.Eliminations)}));
 	}
 	return Lines;
 }
@@ -590,7 +596,7 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	if (GS->MatchScoreLimit > 0)
 	{
 		RixeMatchClock::DrawCentredText(OutDrawElements, LayerId + 1, AllottedGeometry,
-			FString::Printf(TEXT("OBJECTIF %d"), GS->MatchScoreLimit), FCoreStyle::GetDefaultFontStyle("Bold", 11), CentreX, Top,
+			FString::Format(*NSLOCTEXT("RixeMatchClock", "LabelTarget0401", "OBJECTIF {0}").ToString(), {FString::FromInt(GS->MatchScoreLimit)}), FCoreStyle::GetDefaultFontStyle("Bold", 11), CentreX, Top,
 			FLinearColor(0.75f, 0.9f, 1.f, 0.85f));
 		Top += 22.f;
 	}

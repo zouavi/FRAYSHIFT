@@ -1,5 +1,6 @@
 // Radar, team markers and contextual pings of the player's own HUD (sections 26, 45, 46.1 and 88).
 #include "RixeRadar.h"
+#include "RixeSaveFile.h"
 #include "RixeAudio.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
@@ -173,6 +174,7 @@ FColor FRixeMapGrid::Colour(ERixeMapCell Kind, int32 Above, bool bEdge, bool bCo
 
 void FRixeMapGrid::Reset()
 {
+	CheckedPositions = 0;
 	Cells.Init(FCell(), Side * Side);
 	Pixels.Init(FColor(0, 0, 0, 0), Side * Side);
 	bChanged = true;
@@ -244,12 +246,17 @@ int32 FRixeMapGrid::Update(const UWorld& World, const FVector& Feet, bool bGroun
 		LevelZ = Feet.Z;
 		LastReach = Reach;
 	}
+	if (Last != FIntPoint(MeX, MeY))
+	{
+		CheckedPositions = 0;
+	}
 	Last = FIntPoint(MeX, MeY);
 	// A new floor: the old picture stays until each cell is looked at again. Not during a jump.
 	if (bGrounded && FMath::Abs(Feet.Z - LevelZ) > 100.0)
 	{
 		LevelZ = Feet.Z;
 		++Level;
+		CheckedPositions = 0;
 	}
 	if (bContrast != bInContrast)
 	{
@@ -263,6 +270,17 @@ int32 FRixeMapGrid::Update(const UWorld& World, const FVector& Feet, bool bGroun
 		}
 	}
 
+	const int32 Width = 2 * Reach + 1;
+	const int32 Area = Width * Width;
+	const int32 Steps = FMath::Min(Area, StepsPerFrame);
+	// The square fits in the ring without aliasing. Once visited, every in-range cell
+	// would hit the cache. Advance exactly as before so moving resumes in the same order.
+	if (CheckedPositions >= Area)
+	{
+		Cursor = (Cursor + Steps) % Area;
+		return 0;
+	}
+
 	FCollisionResponseContainer Only(ECR_Ignore);
 	Only.SetResponse(ECC_WorldStatic, ECR_Block);
 	const FCollisionResponseParams Response(Only);
@@ -271,10 +289,10 @@ int32 FRixeMapGrid::Update(const UWorld& World, const FVector& Feet, bool bGroun
 	const FCollisionShape Box = FCollisionShape::MakeBox(FVector(Cell * 0.45, Cell * 0.45, 30.0));
 
 	int32 Looked = 0;
-	const int32 Width = 2 * Reach + 1;
-	for (int32 Step = 0; Step < FMath::Min(Width * Width, StepsPerFrame) && Looked < PerFrame; ++Step)
+	for (int32 Step = 0; Step < Steps && Looked < PerFrame; ++Step)
 	{
-		Cursor = (Cursor + 1) % (Width * Width);
+		++CheckedPositions;
+		Cursor = (Cursor + 1) % Area;
 		const int32 DX = Cursor % Width - Reach;
 		const int32 DY = Cursor / Width - Reach;
 		if (DX * DX + DY * DY > (Reach + 1) * (Reach + 1))
@@ -561,7 +579,8 @@ void URixeRadarWidget::SendMap(double Now)
 	constexpr int32 Side = FRixeMapGrid::Side;
 	if (!Map)
 	{
-		Map = UTexture2D::CreateTransient(Side, Side, PF_B8G8R8A8, TEXT("RixeRadarMap"));
+		// A new HUD can start while the renderer still owns the previous round’s texture.
+		Map = UTexture2D::CreateTransient(Side, Side, PF_B8G8R8A8);
 		if (!Map)
 		{
 			return;
@@ -924,10 +943,7 @@ URixeRadarPrefs* URixeRadarSubsystem::GetPrefs()
 {
 	if (!Prefs)
 	{
-		if (UGameplayStatics::DoesSaveGameExist(URixeRadarPrefs::SlotName, 0))
-		{
-			Prefs = Cast<URixeRadarPrefs>(UGameplayStatics::LoadGameFromSlot(URixeRadarPrefs::SlotName, 0));
-		}
+		Prefs = Cast<URixeRadarPrefs>(RixeSaveFile::LoadSlot(URixeRadarPrefs::SlotName));
 		if (!Prefs)
 		{
 			Prefs = NewObject<URixeRadarPrefs>(this);
@@ -936,6 +952,13 @@ URixeRadarPrefs* URixeRadarSubsystem::GetPrefs()
 		RixeRadar::CurrentKey() = FKey(Prefs->PingKey);
 	}
 	return Prefs;
+}
+
+void URixeRadarSubsystem::ReloadPrefs()
+{
+	Prefs = nullptr;
+	bSaveFailed = false;
+	GetPrefs();
 }
 
 void URixeRadarSubsystem::SavePrefs()

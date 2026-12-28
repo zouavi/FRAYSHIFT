@@ -18,7 +18,7 @@
 namespace
 {
 	// The chat notes of the subsystem name /profil commands; this screen has a field for the folder.
-	const TCHAR* const RixeSaveNoFolder = TEXT("Choisissez d'abord le dossier de sauvegarde ci-dessus.");
+	FString RixeSaveNoFolder() { return NSLOCTEXT("RixeSavePanel", "LabelChooseTheBackupFolderAboveFirst613", "Choisissez d'abord le dossier de sauvegarde ci-dessus.").ToString(); }
 
 	TSharedRef<STextBlock> RixeSaveNote(const FText& Text)
 	{
@@ -65,7 +65,7 @@ void SRixeSavePanel::Construct(const FArguments& InArgs)
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 			[
-				SAssignNew(FolderBox, SEditableTextBox).HintText(LOCTEXT("FolderHint", "D:\\Sauvegardes\\RIXE")).ClearKeyboardFocusOnCommit(false)
+				SAssignNew(FolderBox, SEditableTextBox).HintText(LOCTEXT("FolderHint", "D:\\Sauvegardes")).ClearKeyboardFocusOnCommit(false)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8.f, 0.f, 0.f, 0.f)
 			[
@@ -184,7 +184,7 @@ bool SRixeSavePanel::Backup(const FString& Passphrase)
 	URixeLocalProfileSubsystem* P = Profile.Get();
 	if (P && P->GetBackupFolder().IsEmpty())
 	{
-		Status = RixeSaveNoFolder;
+		Status = RixeSaveNoFolder();
 		return false;
 	}
 	return P && P->BackupInBackground(Passphrase, Status, [Page = TWeakPtr<SRixeSavePanel>(SharedThis(this))](bool bOk, const FString& Note)
@@ -202,7 +202,7 @@ bool SRixeSavePanel::RestoreLatest(const FString& Passphrase)
 	URixeLocalProfileSubsystem* P = Profile.Get();
 	if (P && P->GetBackupFolder().IsEmpty())
 	{
-		Status = RixeSaveNoFolder;
+		Status = RixeSaveNoFolder();
 		return false;
 	}
 	return P && P->RestoreInBackground(Passphrase, FString(), Status, [Page = TWeakPtr<SRixeSavePanel>(SharedThis(this))](bool bOk, const FString& Note)
@@ -255,15 +255,15 @@ bool SRixeSavePanel::ExportStats()
 	}
 	if (P->GetBackupFolder().IsEmpty())
 	{
-		Status = RixeSaveNoFolder;
+		Status = RixeSaveNoFolder();
 		return false;
 	}
 	if (ExportResult.IsValid())
 	{
-		Status = TEXT("Un export est déjà en cours.");
+		Status = NSLOCTEXT("RixeSavePanel", "LabelExportAlreadyInProgress614", "Un export est déjà en cours.").ToString();
 		return false;
 	}
-	Status = TEXT("Export en cours...");
+	Status = NSLOCTEXT("RixeSavePanel", "LabelExporting615", "Export en cours...").ToString();
 	// The folder can be a slow or absent drive: the menu must not wait for it.
 	ExportResult = Async(EAsyncExecution::ThreadPool, [Folder = P->GetBackupFolder(), Snapshot = RixeStatsExport::Take(*P, ExportModes, ExportDays)]()
 	{
@@ -313,7 +313,7 @@ bool SRixeSavePanel::Erase()
 	if (!bEraseArmed)
 	{
 		bEraseArmed = true;
-		Status = TEXT("Cliquez une deuxième fois pour tout effacer. C'est définitif.");
+		Status = NSLOCTEXT("RixeSavePanel", "LabelClickAgainToPermanentlyEraseEver616", "Cliquez une deuxième fois pour tout effacer. C'est définitif.").ToString();
 		return false;
 	}
 	bEraseArmed = false;
@@ -332,20 +332,27 @@ FString SRixeSavePanel::StatsText() const
 		return FString();
 	}
 	const int64 Xp = P->GetCounter(RixeCareerCounters::Xp);
-	FString Text = FString::Printf(TEXT("Niveau %lld : %lld XP, encore %lld pour le suivant.\n")
-		TEXT("Statistiques de ce PC (non vérifiées) : parties %lld, victoires %lld, défaites %lld, nuls %lld, éliminations %lld, morts %lld.\n")
-		TEXT("Jeu d'armes (sans XP) : parties %lld, victoires %lld, éliminations %lld, morts %lld."),
-		RixeCareerCounters::Level(Xp), Xp, RixeCareerCounters::XpPerLevel - Xp % RixeCareerCounters::XpPerLevel,
-		P->GetCounter(RixeCareerCounters::MatchesPlayed), P->GetCounter(RixeCareerCounters::Wins), P->GetCounter(RixeCareerCounters::Losses),
-		P->GetCounter(RixeCareerCounters::Draws), P->GetCounter(RixeCareerCounters::Kills), P->GetCounter(RixeCareerCounters::Deaths),
-		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::MatchesPlayed)), P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Wins)),
-		P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Kills)), P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Deaths)));
+	FString Text = FString::Format(*NSLOCTEXT("RixeSavePanel", "LabelLevel01Xp2ToNextLevelLocalStatsU617", "Niveau {0} : {1} XP, encore {2} pour le suivant.\nStatistiques de ce PC (non vérifiées) : parties {3}, victoires {4}, défaites {5}, nuls {6}, éliminations {7}, morts {8}.\nJeu d'armes (sans XP) : parties {9}, victoires {10}, éliminations {11}, morts {12}.").ToString(), {
+			LexToString(RixeCareerCounters::Level(Xp)),
+			LexToString(Xp),
+			LexToString(RixeCareerCounters::XpPerLevel - Xp % RixeCareerCounters::XpPerLevel),
+			LexToString(P->GetCounter(RixeCareerCounters::MatchesPlayed)),
+			LexToString(P->GetCounter(RixeCareerCounters::Wins)),
+			LexToString(P->GetCounter(RixeCareerCounters::Losses)),
+			LexToString(P->GetCounter(RixeCareerCounters::Draws)),
+			LexToString(P->GetCounter(RixeCareerCounters::Kills)),
+			LexToString(P->GetCounter(RixeCareerCounters::Deaths)),
+			LexToString(P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::MatchesPlayed))),
+			LexToString(P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Wins))),
+			LexToString(P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Kills))),
+			LexToString(P->GetCounter(RixeCareerCounters::ForGunGame(RixeCareerCounters::Deaths)))});
 	// Counted since a later version than the rest: a career without them says nothing instead of a false zero.
 	const TArray<FString> Known = P->GetCounterNames();
 	if (Known.Contains(RixeCareerCounters::Assists) || Known.Contains(RixeCareerCounters::Contribution))
 	{
-		Text += FString::Printf(TEXT("\nDepuis que ces nombres sont comptés : assistances %lld, contribution %lld."),
-			P->GetCounter(RixeCareerCounters::Assists), P->GetCounter(RixeCareerCounters::Contribution));
+		Text += FString::Format(*NSLOCTEXT("RixeSavePanel", "LabelSinceTrackingBegan0Assists1Contr620", "\nDepuis que ces nombres sont comptés : assistances {0}, contribution {1}.").ToString(), {
+			LexToString(P->GetCounter(RixeCareerCounters::Assists)),
+			LexToString(P->GetCounter(RixeCareerCounters::Contribution))});
 	}
 	return Text;
 }

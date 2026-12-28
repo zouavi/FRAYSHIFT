@@ -32,6 +32,7 @@ from match_rules_test import CAP_FPS
 
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
 LIGHT = ["-nullrhi", CAP_FPS, "-nosound", "-unattended"]
+MATCH_FULL_MESSAGE = r"Network error shown to the player: (?:Partie complète : il n'y a plus de place\.|Match full\.|对局已满。)(?=[ \t]*\r?\n|[ \t]*$)"
 
 
 def text(path: Path) -> str:
@@ -80,7 +81,7 @@ def run(exe: Path, logs: Path, tag: str, cap: int | None, clients: int, expect_r
                     fails.append(f"client {i} was not refused with 'Server full'")
                 if count(log, r"Welcomed by server"):
                     fails.append(f"client {i} was welcomed past the cap")
-                if not wait_for(lambda: count(log, r"Network error shown to the player: Partie complète") >= 1, 30, host):
+                if not wait_for(lambda: count(log, MATCH_FULL_MESSAGE) >= 1, 30, host):
                     fails.append(f"client {i} was not shown the 'match full' message")
             elif not wait_for(lambda: count(log, r"Welcomed by server") >= 1, timeout, host, procs[-1]):
                 fails.append(f"client {i} was not welcomed")

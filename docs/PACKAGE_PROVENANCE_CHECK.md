@@ -1,5 +1,7 @@
 # Check provenance in a Windows package
 
+Use the manifest from the build's source revision. When it declares Arsenal portraits, every declared Slate PNG must appear in a PAK listing associated with the ZIP. Exit 2 and `missing_portraits` identify absent paths. An undeclared game PNG has unknown origin. Only renders linked to owner-approved original meshes under CC BY-NC 4.0 qualify. This checks paths in the listings. The separate source check verifies PNG hashes. Inspect the packaged images in game as well.
+
 `Tools/validate_project.py` checks the source inventory and hashes. `Tools/release/make_release.ps1` lists every `.pak` and `.utoc` of the ZIP it has just made, compares the cooked content with the redistribution manifest, and stops unless the result below is 0. It keeps the listings and `report.json` in the `provenance` folder of its work directory. The procedure on this page does the same check by hand on an existing ZIP. It is read-only and does not change licence decisions or publish a build.
 
 Start in the repository checkout for the exact source SHA of the candidate. Replace the three placeholders below. Use the SHA-256 from the candidate's trusted build record, not from the copy you are checking. This PowerShell example checks the ZIP before extraction, inventories every `.pak` from a new extraction of that ZIP, and passes each exact ZIP-relative path to the auditor. Allow space for the extracted build.

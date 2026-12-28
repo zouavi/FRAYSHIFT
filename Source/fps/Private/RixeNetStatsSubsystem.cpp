@@ -77,10 +77,10 @@ FString FRixeLinkQuality::TextFor(ERixeLinkWarning Warning)
 {
 	switch (Warning)
 	{
-	case ERixeLinkWarning::Loss: return TEXT("CONNEXION INSTABLE : DONNÉES PERDUES");
-	case ERixeLinkWarning::Delay: return TEXT("CONNEXION LENTE : PING ÉLEVÉ");
-	case ERixeLinkWarning::Variation: return TEXT("CONNEXION INSTABLE : PING IRRÉGULIER");
-	case ERixeLinkWarning::Silent: return TEXT("L'HÔTE NE RÉPOND PLUS");
+	case ERixeLinkWarning::Loss: return NSLOCTEXT("RixeNetStatsSubsystem", "LabelUnstableConnectionPacketLoss543", "CONNEXION INSTABLE : DONNÉES PERDUES").ToString();
+	case ERixeLinkWarning::Delay: return NSLOCTEXT("RixeNetStatsSubsystem", "LabelSlowConnectionHighPing544", "CONNEXION LENTE : PING ÉLEVÉ").ToString();
+	case ERixeLinkWarning::Variation: return NSLOCTEXT("RixeNetStatsSubsystem", "LabelUnstableConnectionJitter545", "CONNEXION INSTABLE : PING IRRÉGULIER").ToString();
+	case ERixeLinkWarning::Silent: return NSLOCTEXT("RixeNetStatsSubsystem", "LabelHostNotResponding546", "L'HÔTE NE RÉPOND PLUS").ToString();
 	default: return FString();
 	}
 }

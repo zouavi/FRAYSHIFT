@@ -425,6 +425,16 @@ void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const U
 		if (Hit.Source != ERixeHitSource::World)
 		{
 			Hit.Weapon = WeaponOf(DamageCauser);
+			// RixeApplyHit saves the same result used for damage before calling ApplyDamage.
+			if (!bArea)
+			{
+				const auto* Target = RixeReflect::Find<FObjectPropertyBase>(DamageCauser, TEXT("RixeHitActorV"));
+				const auto* Head = RixeReflect::Find<FBoolProperty>(DamageCauser, TEXT("RixeRecapHead"));
+				if (Target && Head && Target->GetObjectPropertyValue_InContainer(DamageCauser) == Victim)
+				{
+					Hit.Zone = Head->GetPropertyValue_InContainer(DamageCauser) ? ERixeHitZone::Head : ERixeHitZone::Body;
+				}
+			}
 		}
 		if (Hit.Source == ERixeHitSource::Player)
 		{
@@ -728,12 +738,14 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	const FLinearColor Dim(0.75f, 0.8f, 0.85f, 0.9f);
 
 	const int32 L = LayerId + 1;
-	Text(OutDrawElements, L + 2, AllottedGeometry, bMatchOver ? TEXT("FIN DE PARTIE") : TEXT("TABLEAU DES SCORES"), TitleFont,
+	Text(OutDrawElements, L + 2, AllottedGeometry, bMatchOver ? NSLOCTEXT("RixeScoreboard", "LabelMatchOver626", "FIN DE PARTIE").ToString() : NSLOCTEXT("RixeScoreboard", "LabelScoreboard627", "TABLEAU DES SCORES").ToString(), TitleFont,
 		Screen.X * 0.5f, Top - 26.f, EAlign::Centre, FLinearColor::White);
 	if (!bFreeForAll)
 	{
-		Text(OutDrawElements, L + 2, AllottedGeometry, FString::Printf(TEXT("Points : élimination %d, assistance %d, victoire de l'équipe %d"),
-			FRixeContribution::PerKill, FRixeContribution::PerAssist, FRixeContribution::ForVictory), ColumnFont, Screen.X * 0.5f, Top + PanelH + 6.f,
+		Text(OutDrawElements, L + 2, AllottedGeometry, FString::Format(*NSLOCTEXT("RixeScoreboard", "LabelPointsKill0Assist1TeamWin2628", "Points : élimination {0}, assistance {1}, victoire de l'équipe {2}").ToString(), {
+			FString::FromInt(FRixeContribution::PerKill),
+			FString::FromInt(FRixeContribution::PerAssist),
+			FString::FromInt(FRixeContribution::ForVictory)}), ColumnFont, Screen.X * 0.5f, Top + PanelH + 6.f,
 			EAlign::Centre, Dim);
 	}
 	float NoteY = Top + PanelH + LegendH + FRixeDistinctionRule::Padding;
@@ -751,7 +763,7 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		NoteY += bTitle ? FRixeDistinctionRule::TitleH : (bSmall ? FRixeDistinctionRule::NoteH : FRixeDistinctionRule::LineH);
 	}
 
-	static const TCHAR* const TeamNames[2] = { TEXT("ROUGE"), TEXT("BLEUE") };
+	const FString TeamNames[2] = { NSLOCTEXT("RixeScoreboard", "LabelRed746", "ROUGE").ToString(), NSLOCTEXT("RixeScoreboard", "LabelBlue747", "BLEUE").ToString() };
 	static const TCHAR* const ScoreVars[2] = { TEXT("RedScore"), TEXT("BlueScore") };
 	const FLinearColor TeamColors[2] = { FLinearColor(0.85f, 0.18f, 0.16f), FLinearColor(0.2f, 0.5f, 1.f) };
 	for (int32 T = 0; T < NumPanels; ++T)
@@ -762,7 +774,7 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, HeaderH,
 			PanelColour * FLinearColor(0.36f, 0.36f, 0.36f, 1.f));
 		Box(OutDrawElements, L + 1, AllottedGeometry, X, Top, PanelW, 3.f, PanelColour);
-		Text(OutDrawElements, L + 2, AllottedGeometry, bFreeForAll ? FString(TEXT("CHACUN POUR SOI")) : FString::Printf(TEXT("ÉQUIPE %s"), TeamNames[T]),
+		Text(OutDrawElements, L + 2, AllottedGeometry, bFreeForAll ? NSLOCTEXT("RixeScoreboard", "LabelFreeForAll629", "CHACUN POUR SOI").ToString() : FString::Format(*NSLOCTEXT("RixeScoreboard", "Label0Team630", "ÉQUIPE {0}").ToString(), {TeamNames[T]}),
 			HeaderFont, X + 14.f, Top + 9.f, EAlign::Left, FLinearColor::White);
 		const int32 Score = bFreeForAll ? -1 : RixeScore::ReadGameStateInt(GS, ScoreVars[T]);
 		if (Score >= 0)
@@ -775,20 +787,20 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 		const float ColKills = X + PanelW - (bFreeForAll ? 150.f : 190.f);
 		const float ColAssists = X + PanelW - 130.f, ColPoints = X + PanelW - 238.f;
 		const float ColTop = Top + HeaderH + 6.f;
-		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("JOUEUR"), ColumnFont, X + 14.f, ColTop, EAlign::Left, Dim);
+		Text(OutDrawElements, L + 2, AllottedGeometry, NSLOCTEXT("RixeScoreboard", "LabelPlayer748", "JOUEUR").ToString(), ColumnFont, X + 14.f, ColTop, EAlign::Left, Dim);
 		const float ColStep = X + PanelW - 210.f;
 		if (bFreeForAll)
 		{
-			Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("PALIER"), ColumnFont, ColStep, ColTop, EAlign::Right, Dim);
+			Text(OutDrawElements, L + 2, AllottedGeometry, NSLOCTEXT("RixeScoreboard", "LabelTier749", "PALIER").ToString(), ColumnFont, ColStep, ColTop, EAlign::Right, Dim);
 		}
 		else
 		{
-			Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("PTS"), ColumnFont, ColPoints, ColTop, EAlign::Right, Dim);
-			Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("ASSIST."), ColumnFont, ColAssists, ColTop, EAlign::Right, Dim);
+			Text(OutDrawElements, L + 2, AllottedGeometry, NSLOCTEXT("RixeScoreboard", "LabelPts750", "PTS").ToString(), ColumnFont, ColPoints, ColTop, EAlign::Right, Dim);
+			Text(OutDrawElements, L + 2, AllottedGeometry, NSLOCTEXT("RixeScoreboard", "LabelAst751", "ASSIST.").ToString(), ColumnFont, ColAssists, ColTop, EAlign::Right, Dim);
 		}
-		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("ÉLIM."), ColumnFont, ColKills, ColTop, EAlign::Right, Dim);
-		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("MORTS"), ColumnFont, ColDeaths, ColTop, EAlign::Right, Dim);
-		Text(OutDrawElements, L + 2, AllottedGeometry, TEXT("PING"), ColumnFont, ColPing, ColTop, EAlign::Right, Dim);
+		Text(OutDrawElements, L + 2, AllottedGeometry, NSLOCTEXT("RixeScoreboard", "LabelKills631", "ÉLIM.").ToString(), ColumnFont, ColKills, ColTop, EAlign::Right, Dim);
+		Text(OutDrawElements, L + 2, AllottedGeometry, NSLOCTEXT("RixeScoreboard", "LabelDeaths752", "MORTS").ToString(), ColumnFont, ColDeaths, ColTop, EAlign::Right, Dim);
+		Text(OutDrawElements, L + 2, AllottedGeometry, NSLOCTEXT("RixeScoreboard", "LabelPing753", "PING").ToString(), ColumnFont, ColPing, ColTop, EAlign::Right, Dim);
 
 		const TArray<FRixeScoreRow>& Rows = Teams[T];
 		for (int32 I = 0; I < Rows.Num() && I < MaxRows; ++I)
@@ -809,7 +821,7 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 			FString Name = Row.Name;
 			if (Rows.Num() > MaxRows && I == MaxRows - 1)
 			{
-				Name = FString::Printf(TEXT("+ %d autres"), Rows.Num() - (MaxRows - 1));
+				Name = FString::Format(*NSLOCTEXT("RixeScoreboard", "Label0More632", "+ {0} autres").ToString(), {FString::FromInt(Rows.Num() - (MaxRows - 1))});
 				Text(OutDrawElements, L + 2, AllottedGeometry, Name, RowFont, X + 14.f, TextY, EAlign::Left, Dim);
 				continue;
 			}
@@ -826,7 +838,7 @@ int32 URixeScoreboardWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 			}
 			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Kills), Font, ColKills, TextY, EAlign::Right, FLinearColor::White);
 			Text(OutDrawElements, L + 2, AllottedGeometry, FString::FromInt(Row.Deaths), Font, ColDeaths, TextY, EAlign::Right, FLinearColor::White);
-			Text(OutDrawElements, L + 2, AllottedGeometry, Row.bBot ? FString(TEXT("BOT")) : FString::FromInt(Row.PingMs), Font, ColPing, TextY,
+			Text(OutDrawElements, L + 2, AllottedGeometry, Row.bBot ? NSLOCTEXT("RixeScoreboard", "LabelBot754", "BOT").ToString() : FString::FromInt(Row.PingMs), Font, ColPing, TextY,
 				EAlign::Right, Dim);
 		}
 	}

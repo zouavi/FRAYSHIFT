@@ -179,27 +179,29 @@ TArray<FString> FRixeDistinctionRule::Lines(const TArray<FRixeDistinction>& Dist
 		switch (D.Kind)
 		{
 		case ERixeDistinction::Support:
-			Out.Add(FString::Printf(TEXT("MEILLEUR SOUTIEN : %s, %d assistances retenues"), *D.Player, D.Value));
+			Out.Add(FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelTopSupport01CreditedAssists165", "MEILLEUR SOUTIEN : {0}, {1} assistances retenues").ToString(), {D.Player, FString::FromInt(D.Value)}));
 			break;
 		case ERixeDistinction::CoolHead:
-			Out.Add(FString::Printf(TEXT("SANG-FROID : %s, %d éliminations retenues sans mourir"), *D.Player, D.Value));
+			Out.Add(FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelCoolHead01CreditedKillsInOneLife166", "SANG-FROID : {0}, {1} éliminations retenues sans mourir").ToString(), {D.Player, FString::FromInt(D.Value)}));
 			break;
 		case ERixeDistinction::Attack:
-			Out.Add(FString::Printf(TEXT("MEILLEURE ATTAQUE : %s, %d éliminations retenues"), *D.Player, D.Value));
+			Out.Add(FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelTopAttacker01CreditedKills167", "MEILLEURE ATTAQUE : {0}, {1} éliminations retenues").ToString(), {D.Player, FString::FromInt(D.Value)}));
 			break;
 		case ERixeDistinction::Varied:
-			Out.Add(FString::Printf(TEXT("ADVERSAIRES VARIÉS : %s, %d adversaires différents éliminés"), *D.Player, D.Value));
+			Out.Add(FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelVersatile01DifferentOpponentsEli168", "ADVERSAIRES VARIÉS : {0}, {1} adversaires différents éliminés").ToString(), {D.Player, FString::FromInt(D.Value)}));
 			break;
 		case ERixeDistinction::TeamSpirit:
-			Out.Add(FString::Printf(TEXT("ESPRIT D'ÉQUIPE : équipe %s, %d éliminations faites à plusieurs sur %d retenues"),
-				D.Team == 0 ? TEXT("rouge") : TEXT("bleue"), D.Value, D.Total));
+			Out.Add(FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelTeamwork0Team1AssistedKillsOutOf169", "ESPRIT D'ÉQUIPE : équipe {0}, {1} éliminations faites à plusieurs sur {2} retenues").ToString(), {
+			FString(D.Team == 0 ? *NSLOCTEXT("RixeDistinctions", "LabelRed740", "rouge").ToString() : *NSLOCTEXT("RixeDistinctions", "LabelBlue741", "bleue").ToString()),
+			FString::FromInt(D.Value),
+			FString::FromInt(D.Total)}));
 			break;
 		}
 	}
 	if (!Out.IsEmpty())
 	{
 		Out.Insert(TEXT("DISTINCTIONS"), 0);
-		Out.Add(TEXT("Calculées par l'hôte de la partie, une par joueur au plus, sans bonus."));
+		Out.Add(NSLOCTEXT("RixeDistinctions", "LabelHostCalculatedOneAwardPerPlayerN170", "Calculées par l'hôte de la partie, une par joueur au plus, sans bonus.").ToString());
 	}
 	return Out;
 }
@@ -209,14 +211,22 @@ TArray<FString> FRixeDistinctionRule::CriteriaLines(bool bGunGame)
 	if (bGunGame)
 	{
 		return {
-			FString::Printf(TEXT("Distinctions : au plus %d éliminations retenues contre un même adversaire ; ni robots, ni vainqueur."), MaxKillsPerOpponent),
-			FString::Printf(TEXT("Minimum : %d éliminations, %d adversaires différents, ou %d éliminations sans mourir contre %d adversaires."),
-				MinKills, MinOpponents, MinSeries, MinSeriesOpponents) };
+			FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelAwardsUpTo0KillsPerOpponentBotsA171", "Distinctions : au plus {0} éliminations retenues contre un même adversaire ; ni robots, ni vainqueur.").ToString(), {FString::FromInt(MaxKillsPerOpponent)}),
+			FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelMinimum0Kills1OpponentsOr2KillsI172", "Minimum : {0} éliminations, {1} adversaires différents, ou {2} éliminations sans mourir contre {3} adversaires.").ToString(), {
+			FString::FromInt(MinKills),
+			FString::FromInt(MinOpponents),
+			FString::FromInt(MinSeries),
+			FString::FromInt(MinSeriesOpponents)}) };
 	}
 	return {
-		FString::Printf(TEXT("Distinctions : au plus %d éliminations et %d assistances retenues contre un même adversaire ; robots exclus."),
-			MaxKillsPerOpponent, MaxAssistsPerOpponent),
-		FString::Printf(TEXT("Minimum : %d éliminations, %d assistances, ou %d éliminations sans mourir contre %d adversaires."),
-			MinKills, MinAssists, MinSeries, MinSeriesOpponents),
-		FString::Printf(TEXT("Équipe : %d éliminations, dont %d avec l'aide de %d joueurs différents."), MinTeamKills, MinTeamAssisted, MinTeamHelpers) };
+		FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelAwardsUpTo0KillsAnd1AssistsPerOp173", "Distinctions : au plus {0} éliminations et {1} assistances retenues contre un même adversaire ; robots exclus.").ToString(), {FString::FromInt(MaxKillsPerOpponent), FString::FromInt(MaxAssistsPerOpponent)}),
+		FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelMinimum0Kills1AssistsOr2KillsInO174", "Minimum : {0} éliminations, {1} assistances, ou {2} éliminations sans mourir contre {3} adversaires.").ToString(), {
+			FString::FromInt(MinKills),
+			FString::FromInt(MinAssists),
+			FString::FromInt(MinSeries),
+			FString::FromInt(MinSeriesOpponents)}),
+		FString::Format(*NSLOCTEXT("RixeDistinctions", "LabelTeam0Kills1AssistedBy2DifferentP175", "Équipe : {0} éliminations, dont {1} avec l'aide de {2} joueurs différents.").ToString(), {
+			FString::FromInt(MinTeamKills),
+			FString::FromInt(MinTeamAssisted),
+			FString::FromInt(MinTeamHelpers)}) };
 }

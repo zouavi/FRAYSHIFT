@@ -217,7 +217,7 @@ def main() -> int:
     host_user, host_log, host_options = role_options(root, "host", args.matches)
     client_user, client_log, client_options = role_options(root, "client", args.matches)
     host = subprocess.Popen(f'"{exe}" fps {MAPS[args.map]}?listen -windowed -ResX=640 -ResY=360 -WinX=0 -WinY=0 '
-                            f'{SHORT_MATCH} {host_options}')
+                            f'-language=fr {SHORT_MATCH} {host_options}')
     client = None
     finished = False
     cleanup_ok = True
@@ -229,7 +229,7 @@ def main() -> int:
                 return 1
             time.sleep(2)
         client = subprocess.Popen(f'"{exe}" fps 127.0.0.1 -windowed -ResX=640 -ResY=360 -WinX=660 -WinY=0 '
-                                  f'{client_options}')
+                                  f'-language=fr {client_options}')
         while (remaining := deadline - time.monotonic()) > 0:
             if host.poll() is not None or client.poll() is not None:
                 break

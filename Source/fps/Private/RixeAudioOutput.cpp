@@ -78,23 +78,23 @@ FString URixeAudioOutput::Describe(ERixeOutputSide Side, int32 Channels, float L
 {
 	if (bMuted)
 	{
-		return TEXT("Cette sortie est coupée dans Windows : réactivez le son pour entendre le test.");
+		return NSLOCTEXT("RixeAudioOutput", "LabelThisOutputIsMutedInWindowsUnmute26", "Cette sortie est coupée dans Windows : réactivez le son pour entendre le test.").ToString();
 	}
 	if (Level >= 0.f && Level < 0.005f)
 	{
-		return TEXT("Le volume de cette sortie est à zéro dans Windows.");
+		return NSLOCTEXT("RixeAudioOutput", "LabelWindowsVolumeIsZeroForThisOutput27", "Le volume de cette sortie est à zéro dans Windows.").ToString();
 	}
-	FString Text = Side == ERixeOutputSide::Left ? TEXT("Une note grave à gauche.")
-		: Side == ERixeOutputSide::Right ? TEXT("Deux notes aiguës à droite.") : TEXT("Trois notes des deux côtés.");
+	FString Text = Side == ERixeOutputSide::Left ? NSLOCTEXT("RixeAudioOutput", "LabelOneLowToneOnTheLeft28", "Une note grave à gauche.").ToString()
+		: Side == ERixeOutputSide::Right ? NSLOCTEXT("RixeAudioOutput", "LabelTwoHighTonesOnTheRight29", "Deux notes aiguës à droite.").ToString() : NSLOCTEXT("RixeAudioOutput", "LabelThreeTonesOnBothSides30", "Trois notes des deux côtés.").ToString();
 	if (Channels == 1)
 	{
-		Text += TEXT(" Cette sortie n'a qu'un canal : la gauche et la droite ne peuvent pas être distinguées.");
+		Text += NSLOCTEXT("RixeAudioOutput", "LabelMonoOutputLeftAndRightCannotBeDi31", " Cette sortie n'a qu'un canal : la gauche et la droite ne peuvent pas être distinguées.").ToString();
 	}
 	if (Level >= 0.f)
 	{
-		Text += FString::Printf(TEXT(" Volume Windows : %d %%."), FMath::RoundToInt(Level * 100.f));
+		Text += FString::Format(*NSLOCTEXT("RixeAudioOutput", "LabelWindowsVolume032", " Volume Windows : {0} %.").ToString(), {FString::FromInt(FMath::RoundToInt(Level * 100.f))});
 	}
-	return Text + TEXT(" Rien entendu ? Vérifiez la sortie choisie et le volume général du jeu.");
+	return Text + NSLOCTEXT("RixeAudioOutput", "LabelNoSoundCheckTheOutputAndMasterVo33", " Rien entendu ? Vérifiez la sortie choisie et le volume général du jeu.").ToString();
 }
 
 FString URixeAudioOutput::NextId(const TArray<FAudioOutputDeviceInfo>& Known, const FString& Current)
@@ -121,12 +121,12 @@ void URixeAudioOutput::OnDevices(const TArray<FAudioOutputDeviceInfo>& Found)
 	UE_LOG(LogRixeAudioOutput, Log, TEXT("[RIXE Audio] output devices: %d"), Devices.Num());
 	if (Devices.IsEmpty())
 	{
-		Status = TEXT("Aucune sortie audio trouvée. Le jeu reste jouable sans son.");
+		Status = NSLOCTEXT("RixeAudioOutput", "LabelNoAudioDeviceFoundYouCanPlayWith34", "Aucune sortie audio trouvée. Le jeu reste jouable sans son.").ToString();
 	}
 	else if (!ChosenId.IsEmpty() && !Devices.ContainsByPredicate([this](const FAudioOutputDeviceInfo& D) { return D.DeviceId == ChosenId; }))
 	{
 		Swap(FString());
-		Status = TEXT("La sortie choisie n'est plus disponible : retour à la sortie par défaut de Windows.");
+		Status = NSLOCTEXT("RixeAudioOutput", "LabelDeviceUnavailableUsingTheWindows35", "La sortie choisie n'est plus disponible : retour à la sortie par défaut de Windows.").ToString();
 	}
 }
 
@@ -140,7 +140,7 @@ void URixeAudioOutput::Swap(const FString& Id)
 {
 	Stop();
 	ChosenId = Id;
-	Status = TEXT("Changement de sortie...");
+	Status = NSLOCTEXT("RixeAudioOutput", "LabelSwitchingOutput36", "Changement de sortie...").ToString();
 	FOnCompletedDeviceSwap Done;
 	Done.BindDynamic(this, &URixeAudioOutput::OnSwapped);
 	UAudioMixerBlueprintLibrary::SwapAudioOutputDevice(this, Id, Done);
@@ -157,14 +157,14 @@ void URixeAudioOutput::OnSwapped(const FSwapAudioOutputResult& Result)
 	}
 	if (bOk)
 	{
-		Status = TEXT("Sortie changée pour le jeu seulement, jusqu'à sa fermeture. Lancez un test.");
+		Status = NSLOCTEXT("RixeAudioOutput", "LabelOutputChangedForThisSessionOnlyR38", "Sortie changée pour le jeu seulement, jusqu'à sa fermeture. Lancez un test.").ToString();
 	}
 	else
 	{
 		// The label would name a device that does not play.
 		ChosenId = Devices.ContainsByPredicate([&Result](const FAudioOutputDeviceInfo& D) { return D.DeviceId == Result.CurrentDeviceId && !D.bIsSystemDefault; })
 			? Result.CurrentDeviceId : FString();
-		Status = TEXT("Cette sortie n'a pas pu être utilisée. Réessayez dans un instant.");
+		Status = NSLOCTEXT("RixeAudioOutput", "LabelCannotUseThisDeviceTryAgainShort39", "Cette sortie n'a pas pu être utilisée. Réessayez dans un instant.").ToString();
 	}
 }
 
@@ -173,7 +173,7 @@ void URixeAudioOutput::PlayTest(ERixeOutputSide Side)
 	Stop();
 	if (bAsked && Devices.IsEmpty())
 	{
-		Status = TEXT("Aucune sortie audio trouvée. Le jeu reste jouable sans son.");
+		Status = NSLOCTEXT("RixeAudioOutput", "LabelNoAudioDeviceFoundYouCanPlayWith34", "Aucune sortie audio trouvée. Le jeu reste jouable sans son.").ToString();
 		Refresh();
 		return;
 	}
@@ -197,7 +197,7 @@ void URixeAudioOutput::PlayTest(ERixeOutputSide Side)
 		static_cast<int32>(Side), Voice != nullptr, Device ? Device->NumChannels : 0, Level, bMuted);
 	if (!Voice)
 	{
-		Status = TEXT("Le test n'a pas pu être joué : le son du jeu est désactivé.");
+		Status = NSLOCTEXT("RixeAudioOutput", "LabelTestUnavailableWhileGameAudioIsO40", "Le test n'a pas pu être joué : le son du jeu est désactivé.").ToString();
 	}
 	Refresh();	// says so if the device was unplugged
 }
@@ -218,7 +218,7 @@ FString URixeAudioOutput::GetDeviceLabel() const
 		{ return ChosenId.IsEmpty() ? D.bIsSystemDefault != 0 : D.DeviceId == ChosenId; });
 	if (ChosenId.IsEmpty())
 	{
-		return Device ? FString::Printf(TEXT("Sortie : par défaut de Windows (%s)"), *Device->Name) : FString(TEXT("Sortie : par défaut de Windows"));
+		return Device ? FString::Format(*NSLOCTEXT("RixeAudioOutput", "LabelOutputWindowsDefault041", "Sortie : par défaut de Windows ({0})").ToString(), {Device->Name}) : NSLOCTEXT("RixeAudioOutput", "LabelOutputWindowsDefault42", "Sortie : par défaut de Windows").ToString();
 	}
-	return FString::Printf(TEXT("Sortie : %s"), Device ? *Device->Name : TEXT("indisponible"));
+	return FString::Format(*NSLOCTEXT("RixeAudioOutput", "LabelOutput0756", "Sortie : {0}").ToString(), {FString(Device ? *Device->Name : *NSLOCTEXT("RixeAudioOutput", "Unavailable", "indisponible").ToString())});
 }

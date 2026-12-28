@@ -1,4 +1,5 @@
 #include "RixeMenuButtons.h"
+#include "RixeSaveFile.h"
 #include "RixeLobby.h"
 #include "RixeRejoin.h"
 #include "Engine/Engine.h"
@@ -16,10 +17,17 @@
 #include "Styling/CoreStyle.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameMapsSettings.h"
+#include "Kismet/KismetInternationalizationLibrary.h"
 #include "Misc/PackageName.h"
 #include "RixeAudio.h"
 #include "Components/EditableTextBox.h"
 #include "Components/WidgetSwitcher.h"
+#include "Components/NativeWidgetHost.h"
+#include "Components/ScaleBox.h"
+#include "Components/Image.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
+#include "RixeInspection.h"
 #include "RixeCareerStats.h"
 #include "RixePadMenu.h"
 #include "RixePresentation.h"
@@ -235,6 +243,7 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 				}
 			}
 			ApplyModels();
+			UpdateInspection();
 			if (const UUserWidget* Menu = LobbyMenu.Get();
 				Menu && Menu->IsInViewport() && Menu->IsVisible() && ++LobbyTicks >= 10)
 			{
@@ -267,6 +276,7 @@ void URixeMenuButtonsSubsystem::Deinitialize()
 	{
 		Viewport->OnWidgetAdded.Remove(WidgetAddedHandle);
 	}
+	if (auto Panel = Inspection.Pin()) Panel->Close();
 	FTSTicker::GetCoreTicker().RemoveTicker(ModelTicker);
 	if (PadMenu && FSlateApplication::IsInitialized())
 	{
@@ -422,6 +432,12 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	// The crosshair (spec 21) and loading-screen (spec 72) screens sit at the end of the Graphics tab.
 	if (UVerticalBox* GraphicsPage = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageGfx"))))
 	{
+		auto* Languages = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeLanguages"));
+		auto* Language = RixeMenuButtons::MakeButton(Tree, *Languages, TEXT("RixeLanguage"),
+			LOCTEXT("Language", "Langue  ·  Français  ›"), *JoinButton, *JoinText);
+		Language->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextLanguage);
+		RixeMenuButtons::InsertAt(GraphicsPage, 0, Languages, Cast<UVerticalBoxSlot>(JoinRow->Slot));
+
 		UHorizontalBox* CrosshairRow = Tree.ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RixeRowCrosshair"));
 		UButton* Crosshair = RixeMenuButtons::MakeButton(Tree, *CrosshairRow, TEXT("RixeBtnCrosshair"),
 			LOCTEXT("Crosshair", "Réticule"), *JoinButton, *JoinText);
@@ -521,9 +537,14 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			Place->SetPadding(FMargin(0.f, 6.f));
 		}
 	}
-	// Keep the Blueprint’s row references and keep the heading on its own line.
+	// Keep the Blueprint choice objects and their original selection callbacks.
 	auto* Arsenal = Cast<UVerticalBox>(Tree.FindWidget(TEXT("PageArsenal")));
 	auto* Head = Cast<UTextBlock>(Tree.FindWidget(TEXT("TxtArsenal")));
+	if (auto* Attachments = Cast<UTextBlock>(Tree.FindWidget(TEXT("LblAtt"))))
+	{
+		Attachments->SetText(LOCTEXT("MainAttachments", "Accessoires de l’arme principale"));
+		Attachments->SetToolTipText(LOCTEXT("EditAttachments", "Sélectionnez l’arme principale pour modifier ses accessoires."));
+	}
 	if (Arsenal && Head && Arsenal->GetChildIndex(Head) == 0)
 	{
 		TArray<TPair<UWidget*,const UVerticalBoxSlot*>> Rows;
@@ -545,16 +566,84 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 			if (Group == 1) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextCompact);
 			if (Group == 2) Pick->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::NextSidearm);
 		}
-		Arsenal->AddChildToVerticalBox(Bar)->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
-		for (const auto& ArsenalRow : Rows)
+		Head->SetVisibility(ESlateVisibility::Collapsed);
+		auto* Split = Tree.ConstructWidget<UHorizontalBox>();
+		Arsenal->AddChildToVerticalBox(Split)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		auto Column = [&](float Weight)
 		{
-			RixeMenuButtons::Append(Arsenal, ArsenalRow.Key, ArsenalRow.Value);
-			// Rows closer together: the model row and the weapon table must fit above the buttons at the bottom.
-			auto* Place = CastChecked<UVerticalBoxSlot>(ArsenalRow.Key->Slot);
-			FMargin Space = Place->GetPadding();
-			Space.Top *= 0.5f;
-			Space.Bottom *= 0.5f;
-			Place->SetPadding(Space);
+			auto* Frame = Tree.ConstructWidget<UBorder>();
+			Frame->SetBrush(FSlateRoundedBoxBrush(RixePresentation::Ink, 2.f, RixePresentation::Edge, 1.f));
+			Frame->SetPadding(FMargin(9,6));
+			auto* Fit = Tree.ConstructWidget<UScaleBox>();
+			Fit->SetStretch(EStretch::ScaleToFit);
+			Fit->SetStretchDirection(EStretchDirection::DownOnly);
+			Frame->SetContent(Fit);
+			auto* List = Tree.ConstructWidget<UVerticalBox>();
+			Fit->AddChild(List);
+			FSlateChildSize Size(ESlateSizeRule::Fill);
+			Size.Value = Weight;
+			Split->AddChildToHorizontalBox(Frame)->SetSize(Size);
+			return List;
+		};
+		auto* Types = Column(.18f);
+		auto* Center = Tree.ConstructWidget<UVerticalBox>();
+		FSlateChildSize Size(ESlateSizeRule::Fill);
+		Size.Value = .58f;
+		auto* Middle = Split->AddChildToHorizontalBox(Center);
+		Middle->SetSize(Size);
+		Middle->SetPadding(FMargin(7,0));
+		auto* Specs = Column(.24f);
+		auto* Host = Tree.ConstructWidget<UNativeWidgetHost>(UNativeWidgetHost::StaticClass(), TEXT("WeaponInspection"));
+		TSharedRef<SRixeInspection> Panel = SNew(SRixeInspection);
+		Inspection = Panel;
+		Host->SetContent(Panel);
+		Center->AddChildToVerticalBox(Host)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		auto* Finish = Tree.ConstructWidget<UScaleBox>();
+		Finish->SetStretch(EStretch::ScaleToFit);
+		Finish->SetStretchDirection(EStretchDirection::DownOnly);
+		Center->AddChildToVerticalBox(Finish)->SetPadding(FMargin(0,5));
+		Panel->OnGallery = [Left = TWeakObjectPtr<UWidget>(Types->GetParent()->GetParent()),
+			Right = TWeakObjectPtr<UWidget>(Specs->GetParent()->GetParent()), Skins = TWeakObjectPtr<UWidget>(Finish), MenuTree = TWeakObjectPtr<UWidgetTree>(&Tree)](bool bExpanded)
+		{
+			if (MenuTree.IsValid())
+				if (auto* Strip = MenuTree->FindWidget(TEXT("BaseComparison")))
+					Strip->SetVisibility(bExpanded ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+			for (auto Side : {Left, Right, Skins})
+				if (Side.IsValid()) Side->SetVisibility(bExpanded ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+		};
+		auto* Header = Tree.ConstructWidget<UTextBlock>();
+		Header->SetText(LOCTEXT("WeaponCharacteristics", "CARACTÉRISTIQUES"));
+		Header->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 15));
+		Header->SetColorAndOpacity(RixePresentation::Signal);
+		Specs->AddChildToVerticalBox(Header)->SetPadding(FMargin(0,5));
+		auto* Data = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(),TEXT("WeaponData"));
+		Data->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 15));
+		Specs->AddChildToVerticalBox(Data)->SetPadding(FMargin(0,4,0,10));
+		for (const auto& Entry : Rows)
+		{
+			auto* Item = Entry.Key;
+			const FName Id = Item->GetFName();
+			if (Id == TEXT("RowSkin")) Finish->AddChild(Item);
+			else if (Id == TEXT("RowPrim") || Id == TEXT("RowSec") || Id == TEXT("RowAtt"))
+			{
+				auto* List = Id == TEXT("RowAtt") ? Specs : Types;
+				List->AddChildToVerticalBox(Item);
+				auto* Stack = Tree.ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("Stack%s"), *Item->GetName()));
+				List->AddChildToVerticalBox(Stack);
+			}
+			else if (Id == TEXT("LblPrim") || Id == TEXT("LblSec") || Id == TEXT("LblAtt"))
+				(Id == TEXT("LblAtt") ? Specs : Types)->AddChildToVerticalBox(Item)->SetPadding(FMargin(0,4));
+			else
+			{
+				Arsenal->AddChildToVerticalBox(Item);
+				Item->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}
+		while (Bar->GetChildrenCount())
+		{
+			auto* Pick = Bar->GetChildAt(0);
+			Bar->RemoveChildAt(0);
+			Types->AddChildToVerticalBox(Pick)->SetPadding(FMargin(0,2));
 		}
 		RefreshModels();
 	}
@@ -713,6 +802,20 @@ bool URixeMenuButtonsSubsystem::IsHomeComing() const
 		World->URL.HasOption(TEXT("RixeHome"));
 }
 
+void URixeMenuButtonsSubsystem::NextLanguage()
+{
+	const FString Current = UKismetInternationalizationLibrary::GetCurrentLanguage();
+	const FString Next = Current.StartsWith(TEXT("en")) ? TEXT("fr") :
+		Current.StartsWith(TEXT("fr")) ? TEXT("zh-Hans") : TEXT("en");
+	if (!UKismetInternationalizationLibrary::SetCurrentLanguage(Next, true)) return;
+	if (UUserWidget* Menu = LobbyMenu.Get())
+	{
+		if (const auto* Keys = RixeKeyBindings::SettingsOf(*Menu)) RixeKeyBindings::Refresh(*Menu, *Keys);
+		RefreshModels();
+		UpdateLobby();
+	}
+}
+
 void URixeMenuButtonsSubsystem::ShowSettings()
 {
 	if (UUserWidget* Menu = LobbyMenu.Get())
@@ -801,10 +904,10 @@ void URixeMenuButtonsSubsystem::ShowCareer(bool bStats)
 		return Line;
 	};
 	auto* Profile = GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>();
-	AddLine(bStats ? TEXT("STATISTIQUES LOCALES") : TEXT("PROFIL LOCAL"), true);
+	AddLine(bStats ? NSLOCTEXT("RixeMenuButtons", "LabelLocalStats448", "STATISTIQUES LOCALES").ToString() : NSLOCTEXT("RixeMenuButtons", "LabelLocalProfile449", "PROFIL LOCAL").ToString(), true);
 	if (!Profile)
 	{
-		AddLine(TEXT("Profil indisponible."));
+		AddLine(NSLOCTEXT("RixeMenuButtons", "LabelProfileUnavailable450", "Profil indisponible.").ToString());
 		return;
 	}
 
@@ -815,24 +918,28 @@ void URixeMenuButtonsSubsystem::ShowCareer(bool bStats)
 		const int64 Won = Profile->GetCounter(Wins);
 		const int64 Eliminations = Profile->GetCounter(Kills);
 		const int64 Fallen = Profile->GetCounter(Deaths);
-		AddLine(FString::Printf(TEXT("Parties terminées    %lld"), Played));
-		AddLine(FString::Printf(TEXT("Victoires    %lld       Défaites    %lld       Nuls    %lld"),
-			Won, Profile->GetCounter(Losses), Profile->GetCounter(Draws)));
-		AddLine(Played > 0 ? FString::Printf(TEXT("Taux de victoire    %.1f %%"), 100.0 * Won / Played)
-			: FString(TEXT("Taux de victoire    —")));
-		AddLine(FString::Printf(TEXT("Éliminations    %lld       Morts    %lld"), Eliminations, Fallen));
-		AddLine(Fallen > 0 ? FString::Printf(TEXT("Ratio É/M    %.2f"), double(Eliminations) / Fallen)
-			: FString(TEXT("Ratio É/M    —")));
-		AddLine(FString::Printf(TEXT("Jeu d'armes    %lld parties       %lld victoires       %lld éliminations       %lld morts"),
-			Profile->GetCounter(ForGunGame(MatchesPlayed)), Profile->GetCounter(ForGunGame(Wins)),
-			Profile->GetCounter(ForGunGame(Kills)), Profile->GetCounter(ForGunGame(Deaths))));
+		AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelCompletedMatches0451", "Parties terminées    {0}").ToString(), {LexToString(Played)}));
+		AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelWins0Losses1Draws2452", "Victoires    {0}       Défaites    {1}       Nuls    {2}").ToString(), {
+			LexToString(Won),
+			LexToString(Profile->GetCounter(Losses)),
+			LexToString(Profile->GetCounter(Draws))}));
+		AddLine(Played > 0 ? FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelWinRate0453", "Taux de victoire    {0} %").ToString(), {FString::Printf(TEXT("%.1f"), 100.0 * Won / Played)})
+			: NSLOCTEXT("RixeMenuButtons", "LabelWinRate454", "Taux de victoire    —").ToString());
+		AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelKills0Deaths1455", "Éliminations    {0}       Morts    {1}").ToString(), {LexToString(Eliminations), LexToString(Fallen)}));
+		AddLine(Fallen > 0 ? FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelKDRatio0456", "Ratio É/M    {0}").ToString(), {FString::Printf(TEXT("%.2f"), double(Eliminations) / Fallen)})
+			: NSLOCTEXT("RixeMenuButtons", "LabelKDRatio457", "Ratio É/M    —").ToString());
+		AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelGunGame0Matches1Wins2Kills3Death458", "Jeu d'armes    {0} parties       {1} victoires       {2} éliminations       {3} morts").ToString(), {
+			LexToString(Profile->GetCounter(ForGunGame(MatchesPlayed))),
+			LexToString(Profile->GetCounter(ForGunGame(Wins))),
+			LexToString(Profile->GetCounter(ForGunGame(Kills))),
+			LexToString(Profile->GetCounter(ForGunGame(Deaths)))}));
 		return;
 	}
 
 	const int64 Total = Profile->GetCounter(Xp);
-	AddLine(FString::Printf(TEXT("Niveau %lld       %lld XP au total"), Level(Total), Total));
-	AddLine(FString::Printf(TEXT("%lld XP avant le niveau suivant"), XpPerLevel - Total % XpPerLevel));
-	AddLine(TEXT("Pseudonyme du code ami"));
+	AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "LabelLevel01TotalXp459", "Niveau {0}       {1} XP au total").ToString(), {LexToString(Level(Total)), LexToString(Total)}));
+	AddLine(FString::Format(*NSLOCTEXT("RixeMenuButtons", "Label0XpToNextLevel460", "{0} XP avant le niveau suivant").ToString(), {LexToString(XpPerLevel - Total % XpPerLevel)}));
+	AddLine(NSLOCTEXT("RixeMenuButtons", "LabelFriendCodeDisplayName461", "Pseudonyme du code ami").ToString());
 	auto* Row = Tree.ConstructWidget<UHorizontalBox>();
 	Page->AddChildToVerticalBox(Row)->SetPadding(FMargin(0, 8));
 	auto* Input = Tree.ConstructWidget<UEditableTextBox>();
@@ -1110,6 +1217,139 @@ namespace
 	}
 }
 
+// PopulateArsenal builds these labels from FString literals, outside the asset gather.
+static void LocalizeArsenalChoice(UWidget* Pick)
+{
+	UUserWidget* Choice = Cast<UUserWidget>(Pick);
+	if (!Choice || !Choice->WidgetTree) return;
+	Choice->WidgetTree->ForEachWidget([](UWidget* Widget)
+	{
+		auto* Label = Cast<UTextBlock>(Widget);
+		if (!Label) return;
+		static const TMap<FString, FText> Names = {
+			{TEXT("FUSIL D'ASSAUT"), NSLOCTEXT("RixeArsenal", "Rifle", "FUSIL D'ASSAUT")},
+			{TEXT("MITRAILLETTE"), NSLOCTEXT("RixeArsenal", "SMG", "MITRAILLETTE")},
+			{TEXT("MITRAILLEUSE"), NSLOCTEXT("RixeArsenal", "LMG", "MITRAILLEUSE")},
+			{TEXT("FUSIL TACTIQUE"), NSLOCTEXT("RixeArsenal", "DMR", "FUSIL TACTIQUE")},
+			{TEXT("PRÉCISION"), NSLOCTEXT("RixeArsenal", "Sniper", "PRÉCISION")},
+			{TEXT("POMPE"), NSLOCTEXT("RixeArsenal", "Shotgun", "POMPE")},
+			{TEXT("PISTOLET"), NSLOCTEXT("RixeArsenal", "Pistol", "PISTOLET")},
+			{TEXT("REVOLVER"), NSLOCTEXT("RixeArsenal", "Revolver", "REVOLVER")},
+			{TEXT("POINT ROUGE"), NSLOCTEXT("RixeArsenal", "RedDot", "POINT ROUGE")},
+			{TEXT("LUNETTE ×2"), NSLOCTEXT("RixeArsenal", "Scope2x", "LUNETTE ×2")},
+			{TEXT("COMPENSATEUR"), NSLOCTEXT("RixeArsenal", "Compensator", "COMPENSATEUR")},
+			{TEXT("SILENCIEUX"), NSLOCTEXT("RixeArsenal", "Suppressor", "SILENCIEUX")},
+			{TEXT("POIGNÉE"), NSLOCTEXT("RixeArsenal", "Grip", "POIGNÉE")},
+			{TEXT("LASER"), NSLOCTEXT("RixeArsenal", "Laser", "LASER")},
+			{TEXT("CHARGEUR +"), NSLOCTEXT("RixeArsenal", "Mag", "CHARGEUR +")},
+			{TEXT("ORIGINE"), NSLOCTEXT("RixeArsenal", "Original", "ORIGINE")},
+			{TEXT("ONYX"), NSLOCTEXT("RixeArsenal", "Onyx", "ONYX")},
+			{TEXT("MAGENTA"), NSLOCTEXT("RixeArsenal", "Magenta", "MAGENTA")},
+			{TEXT("ARCTIQUE"), NSLOCTEXT("RixeArsenal", "Arctic", "ARCTIQUE")},
+			{TEXT("TOXIQUE"), NSLOCTEXT("RixeArsenal", "Toxic", "TOXIQUE")},
+			{TEXT("OR"), NSLOCTEXT("RixeArsenal", "Gold", "OR")},
+			{TEXT("AURORE"), NSLOCTEXT("RixeArsenal", "Aurora", "AURORE")},
+		};
+		if (const FText* Localized = Names.Find(Label->GetText().ToString()))
+			Label->SetText(*Localized);
+	});
+}
+
+void URixeMenuButtonsSubsystem::UpdateInspection()
+{
+	auto Panel = Inspection.Pin();
+	if (!Panel) return;
+	auto* Menu = LobbyMenu.Get();
+	auto* Pages = IsMenuVisible() ? Cast<UWidgetSwitcher>(Menu->WidgetTree->FindWidget(TEXT("Pages"))) : nullptr;
+	const bool bArsenal = Pages && Pages->GetActiveWidget() == Menu->WidgetTree->FindWidget(TEXT("PageArsenal"));
+	if (Menu && Menu->WidgetTree)
+	{
+		if (auto* Card = Menu->WidgetTree->FindWidget(TEXT("Card")))
+		{
+			const FVector2D Scale = bArsenal ? FVector2D(1.23,1.23) : FVector2D::UnitVector;
+			if (!FVector2D(Card->GetRenderTransform().Scale).Equals(Scale, .0001)) Card->SetRenderScale(Scale);
+		}
+	}
+	if (!bArsenal)
+	{
+		Panel->Close();
+		return;
+	}
+
+	// PopulateArsenal can rebuild the rows. Move the actual choice widgets, keeping
+	// their Blueprint callbacks, selected colours, enabled states and focus targets.
+	for (const TCHAR* Name : {TEXT("RowPrim"), TEXT("RowSec"), TEXT("RowAtt")})
+	{
+		auto* Source = Cast<UHorizontalBox>(Menu->WidgetTree->FindWidget(Name));
+		if (!Source || !Source->GetChildrenCount()) continue;
+		auto* Stack = Cast<UVerticalBox>(Menu->WidgetTree->FindWidget(*FString::Printf(TEXT("Stack%s"), Name)));
+		if (!Stack) continue;
+		Stack->ClearChildren();
+		while (Source->GetChildrenCount())
+		{
+			auto* Pick = Source->GetChildAt(0);
+			Source->RemoveChildAt(0);
+			LocalizeArsenalChoice(Pick);
+			Stack->AddChildToVerticalBox(Pick)->SetPadding(FMargin(0,1));
+		}
+	}
+
+	if (auto* Skins = Cast<UHorizontalBox>(Menu->WidgetTree->FindWidget(TEXT("RowSkin"))))
+	{
+		for (int32 I = 0; I < Skins->GetChildrenCount(); ++I)
+			LocalizeArsenalChoice(Skins->GetChildAt(I));
+	}
+
+	// Read the same Blueprint choice that drives the stats and skin rows.
+	auto* Game = GetGameInstance();
+	const auto* Focus = FindFProperty<FIntProperty>(Menu->GetClass(), TEXT("ArsenalFocus"));
+	if (!Focus) return;
+	const int32 Index = Focus->GetPropertyValue_InContainer(Menu);
+	auto Value = [Game, Index](FName Name)
+	{
+		const auto* Array = FindFProperty<FArrayProperty>(Game->GetClass(), Name);
+		if (!Array || !Array->Inner->IsA<FIntProperty>()) return 0;
+		FScriptArrayHelper Values(Array, Array->ContainerPtrToValuePtr<void>(Game));
+		return Values.IsValidIndex(Index) ? *reinterpret_cast<const int32*>(Values.GetRawPtr(Index)) : 0;
+	};
+	const TCHAR* Ids[] = {TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"), TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver")};
+	if (Index < 0 || Index >= UE_ARRAY_COUNT(Ids)) return;
+	FRixeInspectionChoice Choice;
+	Choice.Weapon = Ids[Index];
+	if (auto* Stats = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("TxtStats"))))
+	{
+		Choice.Label = Stats->GetText().ToString();
+		int32 End;
+		if (Choice.Label.FindChar(TEXT('·'), End)) Choice.Label.LeftInline(End);
+		Choice.Label.TrimEndInline();
+	}
+	Choice.Skin = FMath::Clamp(Value(TEXT("RixeSkins")), 0, 6);
+	Choice.Bits = Value(TEXT("RixeAttach"));
+	const int32 Group = Index == 6 ? 2 : Index;
+	if (Index == 0 || Index == 1 || Index == 6)
+	{
+		Choice.Model = Chosen[Group];
+		Choice.Alignment = SeriesModelLooks[Group][Selection[Group]].Align;
+	}
+	if (const auto* Options = Game->GetSubsystem<URixeGraphicsSubsystem>())
+		Panel->bReduceMotion = Options->IsMotionReduced();
+	if (!Panel->Update(Choice, !IsHomePage() && !Menu->GetWorld()->GetGameState<ARixeLobbyState>())) return;
+	if (auto* Data = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("WeaponData"))))
+		Data->SetText(FText::FromString(Choice.Describe()));
+	// Lazy load only on the arsenal page. The strip shows unmodified profiles.
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Ids); ++i)
+	{
+		auto* Image = Cast<UImage>(Menu->WidgetTree->FindWidget(*FString::Printf(TEXT("Portrait%s"), Ids[i])));
+		if (!Image) continue;
+		if (!Image->GetBrush().GetResourceObject())
+		{
+			const FString Path = FPaths::ProjectContentDir() / TEXT("Slate/Arsenal") / (FString(Ids[i]) + TEXT(".png"));
+			Image->SetBrushFromTexture(FImageUtils::ImportFileAsTexture2D(Path));
+		}
+		Image->SetColorAndOpacity(i == Index ? RixePresentation::Signal : FLinearColor(.57f,.68f,.78f));
+	}
+}
+
 void URixeMenuButtonsSubsystem::NextRifle() { CycleModel(0); }
 void URixeMenuButtonsSubsystem::NextCompact() { CycleModel(1); }
 void URixeMenuButtonsSubsystem::NextSidearm() { CycleModel(2); }
@@ -1117,8 +1357,7 @@ void URixeMenuButtonsSubsystem::NextSidearm() { CycleModel(2); }
 void URixeMenuButtonsSubsystem::KeepChoices(const FString& SlotName)
 {
 	ChoiceSlot = SlotName;
-	const URixeMenuChoices* Saved = UGameplayStatics::DoesSaveGameExist(SlotName, 0)
-		? Cast<URixeMenuChoices>(UGameplayStatics::LoadGameFromSlot(SlotName, 0)) : nullptr;
+	const URixeMenuChoices* Saved = Cast<URixeMenuChoices>(RixeSaveFile::LoadSlot(*SlotName));
 	if (!Saved) return;
 	HostMapIndex = Saved->bDepot ? 1 : 0;
 	HostModeIndex = Saved->bGunGame ? 1 : 0;
@@ -1131,6 +1370,13 @@ void URixeMenuButtonsSubsystem::KeepChoices(const FString& SlotName)
 		{
 			if (Saved->Models[Group] == SeriesModelLooks[Group][i].Id) Selection[Group] = i;
 		}
+	}
+	if (ModelTicker.IsValid())
+	{
+		ShowChoices();
+		UpdateLobby();
+		RefreshModels();
+		ApplyModels();
 	}
 }
 
@@ -1283,15 +1529,17 @@ void URixeMenuButtonsSubsystem::UpdateLobby()
 	const ENetMode NetMode = URixeRejoinSubsystem::ModeOf(World);
 	const bool bHome = NetMode == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"));
 	const FString Map = bHome ? GetHostMap() : World->GetMapName();
-	const TCHAR* Place = Map.EndsWith(TEXT("Lvl_RixeDepot")) ? TEXT("DÉPÔT") :
-		Map.EndsWith(TEXT("Lvl_RixeRange")) ? TEXT("STAND DE TIR") : TEXT("ARÈNE");
-	const TCHAR* Mode = NetMode==NM_Standalone ? TEXT("LOCAL") :
-		NetMode==NM_ListenServer ? TEXT("HÔTE") : TEXT("EN LIGNE");
+	const FString Place = Map.EndsWith(TEXT("Lvl_RixeDepot")) ? NSLOCTEXT("RixeMenuButtons", "LabelDepot488", "DÉPÔT").ToString() :
+		Map.EndsWith(TEXT("Lvl_RixeRange")) ? NSLOCTEXT("RixeMenuButtons", "LabelFiringRange490", "STAND DE TIR").ToString() : NSLOCTEXT("RixeMenuButtons", "LabelArena491", "ARÈNE").ToString();
+	const FString Mode = NetMode==NM_Standalone ? NSLOCTEXT("RixeMenuButtons", "LabelLocal492", "LOCAL").ToString() :
+		NetMode==NM_ListenServer ? NSLOCTEXT("RixeMenuButtons", "LabelHost493", "HÔTE").ToString() : NSLOCTEXT("RixeMenuButtons", "LabelOnline494", "EN LIGNE").ToString();
 	const ARixeGameState* Match = Cast<ARixeGameState>(GS);
 	const bool bGunGame = bHome ? IsGunGameChosen() : Match && Match->bGunGame;
-	FString Summary = FString::Printf(TEXT("SALON   /   %s     ·     %s%s     ·     %d JOUEUR%s"),Mode,Place,
-		bGunGame ? TEXT("     ·     JEU D'ARMES") : TEXT(""),Players.Num(),
-		Players.Num()>1 ? TEXT("S") : TEXT(""));
+	FString Summary = FString::Format(*(Players.Num() > 1 ?
+			NSLOCTEXT("RixeMenuButtons", "LabelLobby012Players3495Plural", "SALON   /   {0}     ·     {1}{2}     ·     {3} JOUEURS") :
+			NSLOCTEXT("RixeMenuButtons", "LabelLobby012Players3495", "SALON   /   {0}     ·     {1}{2}     ·     {3} JOUEUR")).ToString(), {
+			Mode, Place, FString(bGunGame ? *NSLOCTEXT("RixeMenuButtons", "LabelGunGame496", "     ·     JEU D'ARMES").ToString() : TEXT("")),
+			FString::FromInt(Players.Num())});
 	const int32 More = Players.Num()-3;
 	if (More>0) Players.SetNum(3);
 	if (Players.Num()) Summary += TEXT("     /     ") + FString::Join(Players,TEXT("    "));
