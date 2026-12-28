@@ -921,7 +921,10 @@ bool FRixeGraphicsState::Save(const FString& Path) const
 	FRixeGraphicsState Check;
 	if (FFileHelper::LoadFileToString(Old, *Path, FFileHelper::EHashOptions::None, FILEREAD_Silent) && Check.FromJson(Old))
 	{
-		RixeSaveFile::Copy(GraphicsBackupPath(Path), Path);
+		if (!RixeSaveFile::Copy(GraphicsBackupPath(Path), Path))
+		{
+			return false;
+		}
 	}
 	return RixeSaveFile::WriteText(Path, ToJson());
 }
