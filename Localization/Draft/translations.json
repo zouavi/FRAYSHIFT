@@ -1203,6 +1203,170 @@
     "en": "File missing or unreadable.",
     "zh-Hans": "文件不存在或无法读取。"
   },
+  "RixeLobbyPanel,AddFriend": {
+    "en": "Add",
+    "zh-Hans": "添加"
+  },
+  "RixeLobbyPanel,Arena": {
+    "en": "ARENA",
+    "zh-Hans": "竞技场"
+  },
+  "RixeLobbyPanel,BugReport": {
+    "en": "Report a bug",
+    "zh-Hans": "报告错误"
+  },
+  "RixeLobbyPanel,Classes": {
+    "en": "LOADOUTS",
+    "zh-Hans": "装备配置"
+  },
+  "RixeLobbyPanel,CodeInactive": {
+    "en": "CODE INACTIVE",
+    "zh-Hans": "代码未启用"
+  },
+  "RixeLobbyPanel,CodeWarning": {
+    "en": "The code contains your IP address. Only share it with friends.",
+    "zh-Hans": "代码包含你的 IP 地址。请仅与好友分享。"
+  },
+  "RixeLobbyPanel,CopyFriendCode": {
+    "en": "Copy my friend code",
+    "zh-Hans": "复制我的好友代码"
+  },
+  "RixeLobbyPanel,CopyLobbyCode": {
+    "en": "Copy lobby code",
+    "zh-Hans": "复制大厅代码"
+  },
+  "RixeLobbyPanel,Depot": {
+    "en": "DEPOT",
+    "zh-Hans": "车站"
+  },
+  "RixeLobbyPanel,FixedView": {
+    "en": "Fixed view",
+    "zh-Hans": "固定视角"
+  },
+  "RixeLobbyPanel,FriendCodeCopied": {
+    "en": "Friend code copied",
+    "zh-Hans": "已复制好友代码"
+  },
+  "RixeLobbyPanel,FriendCodeHint": {
+    "en": "Paste a friend code",
+    "zh-Hans": "粘贴好友代码"
+  },
+  "RixeLobbyPanel,Friends": {
+    "en": "Friends",
+    "zh-Hans": "好友"
+  },
+  "RixeLobbyPanel,FriendsHeader": {
+    "en": "FRIENDS",
+    "zh-Hans": "好友"
+  },
+  "RixeLobbyPanel,GunGame": {
+    "en": "GUN GAME",
+    "zh-Hans": "枪王模式"
+  },
+  "RixeLobbyPanel,HostBadge": {
+    "en": "  ·  HOST",
+    "zh-Hans": "  ·  房主"
+  },
+  "RixeLobbyPanel,Launch": {
+    "en": "START MATCH",
+    "zh-Hans": "开始对局"
+  },
+  "RixeLobbyPanel,LaunchUnavailable": {
+    "en": "Cannot start match",
+    "zh-Hans": "无法开始对局"
+  },
+  "RixeLobbyPanel,Launching": {
+    "en": "Starting match…",
+    "zh-Hans": "正在开始对局…"
+  },
+  "RixeLobbyPanel,LeaveLobby": {
+    "en": "Leave lobby",
+    "zh-Hans": "退出大厅"
+  },
+  "RixeLobbyPanel,LobbyCodeCopied": {
+    "en": "Lobby code copied",
+    "zh-Hans": "已复制大厅代码"
+  },
+  "RixeLobbyPanel,ManageCode": {
+    "en": "Manage code",
+    "zh-Hans": "管理代码"
+  },
+  "RixeLobbyPanel,MapUnavailable": {
+    "en": "MAP UNAVAILABLE",
+    "zh-Hans": "地图不可用"
+  },
+  "RixeLobbyPanel,MaskedCode": {
+    "en": "LOBBY CODE    RIXE-••••-{0}",
+    "zh-Hans": "大厅代码    RIXE-••••-{0}"
+  },
+  "RixeLobbyPanel,NoFriends": {
+    "en": "No friends saved",
+    "zh-Hans": "尚未添加好友"
+  },
+  "RixeLobbyPanel,NotReady": {
+    "en": "Not ready",
+    "zh-Hans": "未准备"
+  },
+  "RixeLobbyPanel,PausePreview": {
+    "en": "Pause preview",
+    "zh-Hans": "暂停预览"
+  },
+  "RixeLobbyPanel,Play": {
+    "en": "PLAY",
+    "zh-Hans": "开始游戏"
+  },
+  "RixeLobbyPanel,PrivateLobby": {
+    "en": "PRIVATE LOBBY",
+    "zh-Hans": "私人大厅"
+  },
+  "RixeLobbyPanel,Profile": {
+    "en": "PROFILE",
+    "zh-Hans": "个人资料"
+  },
+  "RixeLobbyPanel,Ready": {
+    "en": "Ready",
+    "zh-Hans": "已准备"
+  },
+  "RixeLobbyPanel,ReadyAction": {
+    "en": "Ready",
+    "zh-Hans": "准备就绪"
+  },
+  "RixeLobbyPanel,ReadyTooltip": {
+    "en": "All players must be ready.",
+    "zh-Hans": "所有玩家必须准备就绪。"
+  },
+  "RixeLobbyPanel,RemoveFriend": {
+    "en": "Remove",
+    "zh-Hans": "移除"
+  },
+  "RixeLobbyPanel,ResumePreview": {
+    "en": "Resume preview",
+    "zh-Hans": "继续预览"
+  },
+  "RixeLobbyPanel,RosterCount": {
+    "en": "PLAYERS   {0}     /     READY   {1}",
+    "zh-Hans": "玩家   {0}     /     已准备   {1}"
+  },
+  "RixeLobbyPanel,Settings": {
+    "en": "SETTINGS",
+    "zh-Hans": "设置"
+  },
+  "RixeLobbyPanel,Stats": {
+    "en": "STATISTICS",
+    "zh-Hans": "统计"
+  },
+  "RixeLobbyPanel,TeamDeathmatch": {
+    "en": "TEAM DEATHMATCH",
+    "zh-Hans": "团队死斗"
+  },
+  "RixeLobbyPanel,UnreadyAction": {
+    "en": "Not ready",
+    "zh-Hans": "取消准备"
+  },
+  "RixeLobbyPanel,YouPrefix": {
+    "en": "YOU  ·  ",
+    "zh-Hans": "你  ·  "
+  },
   "RixeMatchHistoryPanel,Back": {
     "en": "Back to my data",
     "zh-Hans": "返回我的数据"

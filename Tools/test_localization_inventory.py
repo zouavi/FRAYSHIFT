@@ -55,6 +55,12 @@ c = FText::FromString(TEXT("Prêt")); d = FText::FromString(variable);
             self.assertIn("SourcePath=Content/Localization/FRAYSHIFT", lines)
             self.assertIn("DestinationPath=Content/Localization/FRAYSHIFT", lines)
 
+    def test_lobby_drafts_keep_mask_and_distinct_readiness(self):
+        drafts = json.loads((loc.ROOT / loc.DRAFT).read_text(encoding="utf-8"))
+        for culture in ("en", "zh-Hans"):
+            self.assertIn("RIXE-••••-{0}", drafts["RixeLobbyPanel,MaskedCode"][culture])
+            self.assertNotEqual(drafts["RixeLobbyPanel,Ready"][culture], drafts["RixeLobbyPanel,NotReady"][culture])
+
     def test_repository_snapshot_and_drafts(self):
         inventory = loc.build(loc.ROOT)
         self.assertEqual(inventory, json.loads((loc.ROOT / loc.INVENTORY).read_text(encoding='utf-8')))
