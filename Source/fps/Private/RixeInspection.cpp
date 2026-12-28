@@ -302,7 +302,7 @@ void SRixeInspection::Refresh()
 	[Text(TEXT("Glisser / flèches / stick droit    ·    Zoom  molette / ± / LB RB"), 11, FLinearColor(.62f,.76f,.81f))];
 	auto Bar = SNew(SHorizontalBox);
 	Box->AddSlot().AutoHeight()[Bar];
-	Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Inspecter"), [this](){ Motion = 3.f; })];
+	Bar->AddSlot().FillWidth(1).Padding(2)[Button(TEXT("Inspecter"), [this](){ MagazineMotion = 0; Motion = 3.f; })];
 	Bar->AddSlot().FillWidth(1).Padding(2)[Button(bGallery ? TEXT("Autre finition") : TEXT("Comparer"), [this]()
 	{
 		Compare = ((Compare == INDEX_NONE ? Current.Skin : Compare) + 1) % 7;
@@ -316,8 +316,7 @@ void SRixeInspection::Refresh()
 		Box->AddSlot().AutoHeight().Padding(2)[Button(TEXT("Voir le chargeur  ·  contenu non visible"), [this]()
 		{
 			ResetPose();
-			Tilt = 62;
-			Zoom = 1.15f;
+			MagazineMotion = .35f;
 		})];
 	}
 	if (bMatch) Box->AddSlot().AutoHeight().Padding(2)[Button(TEXT("Retour 2D"), [this](){ Compare = INDEX_NONE; bOpen = false; Refresh(); })];
@@ -326,7 +325,14 @@ void SRixeInspection::Refresh()
 
 void SRixeInspection::Tick(const FGeometry&, double, float Delta)
 {
-	if (!Studio || (!bDirty && Motion <= 0)) return;
+	if (!Studio || (!bDirty && Motion <= 0 && MagazineMotion <= 0)) return;
+	if (MagazineMotion > 0)
+	{
+		MagazineMotion = FMath::Max(0.f, MagazineMotion - Delta);
+		const float Amount = FMath::SmoothStep(0.f, 1.f, 1.f - MagazineMotion / .35f);
+		Tilt = FMath::Lerp(-12.f, -55.f, Amount);
+		Zoom = 1.f + .14f * Amount;
+	}
 	Motion = FMath::Max(0.f, Motion - Delta);
 	const float Phase = Motion / 3.f;
 	const float Turn = 360.f * FMath::SmoothStep(0.f, 1.f, Phase);
@@ -343,12 +349,14 @@ void SRixeInspection::ResetPose()
 	Spin = -8;
 	Tilt = -12;
 	Zoom = 1;
+	MagazineMotion = 0;
 	Motion = 0;
 	bDirty = true;
 }
 
 void SRixeInspection::Move(float X, float Y, float Z)
 {
+	MagazineMotion = 0;
 	Motion = 0;
 	Spin = FRotator::NormalizeAxis(Spin + X);
 	Tilt = FRotator::NormalizeAxis(Tilt + Y);

@@ -44,6 +44,6 @@ private:
 	bool bMatch = true;
 	bool bOpen = false;
 	bool bDirty = false;
-	float Spin = 0, Tilt = 0, Zoom = 1, Motion = 0;
+	float Spin = 0, Tilt = 0, Zoom = 1, Motion = 0, MagazineMotion = 0;
 	int32 Compare = INDEX_NONE;
 };
