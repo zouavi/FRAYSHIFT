@@ -200,7 +200,7 @@ class Game:
         place = 0 if user.name == "host" else 660
         size = (1280, 720) if sound else (640, 360)
         self.process = subprocess.Popen(
-            f'"{exe}" fps {target} -windowed -ResX={size[0]} -ResY={size[1]} -WinX={place} -WinY=0 -port={PORT} -unattended {CAP_FPS} '
+            f'"{exe}" fps {target} -windowed -ResX={size[0]} -ResY={size[1]} -WinX={place} -WinY=0 -port={PORT} -unattended -language=fr {CAP_FPS} '
             f'{"" if sound else "-nosound "}{OVERRIDE.format("ScoreLimit", 20 if stage in ("arena", "depot") else 1000)} '
             f'-ini:Engine:[ConsoleVariables]:rixe.scoreboard.LogEvery=1 {" ".join(options)} '
             f'-UserDir="{user.as_posix()}" -abslog="{self.log.as_posix()}" -ExecCmds="{", ".join(commands)}"')

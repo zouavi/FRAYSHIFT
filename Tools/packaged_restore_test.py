@@ -170,7 +170,7 @@ class Game:
         self.log = log
         # Inside the user directory it is the log that the game keeps by itself: that one must go too when all is erased.
         file = "" if user in log.parents else f'-abslog="{log.as_posix()}" '
-        self.proc = subprocess.Popen(f'"{exe}" fps {" ".join(before)}{"" if windowed else f" -nullrhi {CAP_FPS}"} -nosound -unattended '
+        self.proc = subprocess.Popen(f'"{exe}" fps {" ".join(before)}{"" if windowed else f" -nullrhi {CAP_FPS}"} -nosound -unattended -language=fr '
                                      f'-UserDir="{user.as_posix()}" {file}-ExecCmds="{", ".join(commands)}"')
 
     def __enter__(self) -> "Game":

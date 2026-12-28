@@ -587,6 +587,18 @@
     "en": "Yellow",
     "zh-Hans": "黄色"
   },
+  "RixeDeathRecap,HitArea": {
+    "en": ", explosion",
+    "zh-Hans": "，爆炸"
+  },
+  "RixeDeathRecap,HitBody": {
+    "en": ", body",
+    "zh-Hans": "，身体"
+  },
+  "RixeDeathRecap,HitSelf": {
+    "en": "you",
+    "zh-Hans": "你"
+  },
   "RixeDeathRecap,Label0Hp155": {
     "en": "   -{0} HP",
     "zh-Hans": "   -{0} 生命值"

@@ -69,7 +69,7 @@ namespace RixeRecapText
 	{
 		switch (Hit.Source)
 		{
-		case ERixeHitSource::Self: return TEXT("toi");
+		case ERixeHitSource::Self: return NSLOCTEXT("RixeDeathRecap", "HitSelf", "toi").ToString();
 		case ERixeHitSource::World: return NSLOCTEXT("RixeDeathRecap", "LabelFallOrEnvironment151", "chute ou décor").ToString();
 		default: return Hit.Attacker.IsEmpty() ? NSLOCTEXT("RixeDeathRecap", "LabelUnknownPlayer152", "joueur inconnu").ToString() : Hit.Attacker;
 		}
@@ -78,9 +78,9 @@ namespace RixeRecapText
 	static FString With(const FRixeRecapHit& Hit)
 	{
 		const FString Weapon = Hit.Weapon.IsNone() ? NSLOCTEXT("RixeDeathRecap", "LabelUnknownWeapon153", "arme inconnue").ToString() : Hit.Weapon.ToString();
-		if (Hit.bArea) return Weapon + TEXT(", explosion");
+		if (Hit.bArea) return Weapon + NSLOCTEXT("RixeDeathRecap", "HitArea", ", explosion").ToString();
 		if (Hit.Zone == ERixeHitZone::Head) return Weapon + NSLOCTEXT("RixeDeathRecap", "LabelHeadshot154", ", tête").ToString();
-		if (Hit.Zone == ERixeHitZone::Body) return Weapon + TEXT(", corps");
+		if (Hit.Zone == ERixeHitZone::Body) return Weapon + NSLOCTEXT("RixeDeathRecap", "HitBody", ", corps").ToString();
 		return Weapon;
 	}
 

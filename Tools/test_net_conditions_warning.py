@@ -17,6 +17,12 @@ class ConnectionWarning(unittest.TestCase):
     def test_expected_run(self):
         self.assertEqual(warning_problems("bad", ["x"], [], ["L'HÔTE NE RÉPOND PLUS"]), [])
 
+    def test_localized_silent_host(self):
+        for warning in ("HOST NOT RESPONDING", "房主无响应"):
+            with self.subTest(warning=warning):
+                self.assertEqual(warning_problems("bad", ["x"], [], [warning]), [])
+                self.assertTrue(warning_problems("bad", ["x"], [], [warning + "? "]))
+
     def test_missing_or_wrong_warnings(self):
         self.assertEqual(len(warning_problems("bad", [], ["x"], [])), 3)
 

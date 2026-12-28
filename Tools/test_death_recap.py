@@ -32,6 +32,15 @@ class DeathRecap(unittest.TestCase):
         self.assertFalse(self.ok(host=HITS + DEATH.replace("by Bot_3", "by Bot_2")))
         self.assertFalse(self.ok(host=HITS))
 
+    def test_localized_recaps_preserve_semantics(self):
+        en = SHOWN.replace("Dernier coup : ", "Final hit: ").replace("arme inconnue", "unknown weapon").replace(" PV", " HP").replace("PV perdus", "HP lost")
+        zh = SHOWN.replace("Dernier coup : Bot_3 (arme inconnue)", "最后一击：Bot_3（未知武器）").replace("arme inconnue", "未知武器").replace(" PV", " 生命值").replace("PV perdus", "损失生命值")
+        for shown in (en, zh):
+            with self.subTest(shown=shown):
+                self.assertTrue(self.ok(shown))
+                self.assertFalse(self.ok(shown.replace("-30", "-31")))
+                self.assertFalse(self.ok(shown.replace("Bot_3", "Bot_X")))
+
     def test_one_recap_per_death(self):
         self.assertTrue(runner.one_recap_per_death(DEATH, SHOWN, "Victim1"))
         self.assertTrue(runner.one_recap_per_death(DEATH, "", "Witness1"))
@@ -54,6 +63,14 @@ class RecapWeapons(unittest.TestCase):
                 client = self.CLIENT.replace("Bob (AR)", f"Bob (AR, {suffix})")
                 self.assertTrue(rules.recaps_agree(self.MATCH, [client]))
                 self.assertFalse(rules.recaps_agree(self.MATCH, [client.replace("AR,", "SMG,")]))
+
+    def test_localized_zones_preserve_weapon_check(self):
+        en = self.CLIENT.replace("Dernier coup : ", "Final hit: ")
+        zh = self.CLIENT.replace("Dernier coup : Bob (AR)", "最后一击：Bob（AR）").replace("Dernier coup : Bot_1 (SMG)", "最后一击：Bot_1（SMG）")
+        for client, before, after in ((en,"Bob (AR)","Bob (AR, body)"),(en,"Bob (AR)","Bob (AR, headshot)"),(zh,"Bob（AR）","Bob（AR，身体）"),(zh,"Bob（AR）","Bob（AR，爆头）")):
+            with self.subTest(after=after):
+                self.assertTrue(rules.recaps_agree(self.MATCH,[client.replace(before,after)]))
+                self.assertFalse(rules.recaps_agree(self.MATCH,[client.replace(before,after.replace("AR","SMG"))]))
 
     def test_wrong_weapon_missing_recap_or_no_kill(self):
         self.assertFalse(rules.recaps_agree(self.MATCH, [self.CLIENT.replace("Bob (AR)", "Bob (SMG)")]))

@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: FRAYSHIFT\n"
-"POT-Creation-Date: 2026-12-28 13:26\n"
-"PO-Revision-Date: 2026-12-28 13:26\n"
+"POT-Creation-Date: 2026-12-28 15:47\n"
+"PO-Revision-Date: 2026-12-28 15:47\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -2134,6 +2134,13 @@ msgctxt "RixeDeathRecap,LabelBackspaceOrBControllerClose164"
 msgid "Retour arrière ou B (manette) : fermer"
 msgstr "Backspace or B (controller): close"
 
+#. Key:	HitSelf
+#. SourceLocation:	Source/fps/Private/RixeDeathRecap.cpp(72)
+#: Source/fps/Private/RixeDeathRecap.cpp(72)
+msgctxt "RixeDeathRecap,HitSelf"
+msgid "toi"
+msgstr "you"
+
 #. Key:	LabelFallOrEnvironment151
 #. SourceLocation:	Source/fps/Private/RixeDeathRecap.cpp(73)
 #: Source/fps/Private/RixeDeathRecap.cpp(73)
@@ -2155,12 +2162,26 @@ msgctxt "RixeDeathRecap,LabelUnknownWeapon153"
 msgid "arme inconnue"
 msgstr "unknown weapon"
 
+#. Key:	HitArea
+#. SourceLocation:	Source/fps/Private/RixeDeathRecap.cpp(81)
+#: Source/fps/Private/RixeDeathRecap.cpp(81)
+msgctxt "RixeDeathRecap,HitArea"
+msgid ", explosion"
+msgstr ", explosion"
+
 #. Key:	LabelHeadshot154
 #. SourceLocation:	Source/fps/Private/RixeDeathRecap.cpp(82)
 #: Source/fps/Private/RixeDeathRecap.cpp(82)
 msgctxt "RixeDeathRecap,LabelHeadshot154"
 msgid ", tête"
 msgstr ", headshot"
+
+#. Key:	HitBody
+#. SourceLocation:	Source/fps/Private/RixeDeathRecap.cpp(83)
+#: Source/fps/Private/RixeDeathRecap.cpp(83)
+msgctxt "RixeDeathRecap,HitBody"
+msgid ", corps"
+msgstr ", body"
 
 #. Key:	Label0Hp155
 #. SourceLocation:	Source/fps/Private/RixeDeathRecap.cpp(94)

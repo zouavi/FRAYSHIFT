@@ -59,7 +59,7 @@ STATS = re.compile(r"NetStats role=(\w+) conn=(\d+) rtt_ms=([\d.]+) jitter_ms=([
                    r"in_loss_pct=([\d.]+) out_loss_pct=([\d.]+) in_lost=(\d+) out_lost=(\d+) "
                    r"in_pkts=(\d+) out_pkts=(\d+)")
 WARNING = re.compile(r"Connection warning: (?!none)(.+)")
-SILENT_HOST = "NE RÉPOND PLUS"
+SILENT_HOST = {"L'HÔTE NE RÉPOND PLUS", "HOST NOT RESPONDING", "房主无响应"}
 TIMED_OUT = re.compile(r"Connection TIMED OUT")
 PROFILES = {
     # Engine presets (BaseEngine.ini [PacketSimulationProfile.*]), applied in and out.
@@ -146,7 +146,7 @@ def warning_problems(profile: str, warn_a: list[str], warn_b: list[str], warn_b_
         problems.append("client A played on a bad network without any warning")
     if warn_b:
         problems.append(f"client B was warned on a clean network: {warn_b}")
-    if not any(SILENT_HOST in w for w in warn_b_after):
+    if not any(w in SILENT_HOST for w in warn_b_after):
         problems.append("client B was not told that the host stopped answering")
     return problems
 
