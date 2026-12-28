@@ -959,6 +959,12 @@ namespace
 			Kit.Rod(EFinish::Dark, FVector(I * 900., 2222., 149), 18, 7);
 		}
 		Kit.Box(EFinish::Orange, FVector(0, 2120, 0.4), FVector(6380, 12, 0.8));
+		// Recessed markers sit entirely on the parapet face.
+		for (int32 I = -4; I <= 4; ++I)
+		{
+			Kit.Box(EFinish::Dark, {I * 640., 2196, 91}, {55, 7, 16});
+			Kit.Box(EFinish::WarmGlow, {I * 640., 2193, 90}, {43, 4, 8});
+		}
 		// Slab joints of the wet quay.
 		for (int32 I = -7; I <= 7; ++I)
 		{
@@ -1007,6 +1013,16 @@ namespace
 			Kit.Add(Kit.Sphere, EFinish::Navy, FTransform(FQuat::Identity, FVector(X, 82000. + ((I * 29) % 7) * 900., -500),
 				FVector(130, 60, Height / 50.)));
 		}
+		// A second, broken ridge beyond the east and west camp walls.
+		for (double Side : {-1., 1.})
+		{
+			for (int32 I = 0; I < 12; ++I)
+			{
+				const double Height = 4100. + (I * 1373) % 3100;
+				Kit.Add(Kit.Sphere, EFinish::Navy, FTransform(FRotator(0, 0, (I % 3 - 1) * 12.),
+					FVector(Side * (33500. + I * 410.), -21000. + I * 4800., -1400.), FVector(100, 145, Height / 50.)));
+			}
+		}
 		// Crests on the water.
 		for (int32 I = 0; I < 46; ++I)
 		{
@@ -1050,6 +1066,26 @@ namespace
 		}
 		Kit.Box(EFinish::Orange, FVector(0, 942, 116), FVector(3300, 5, 7));
 
+		// Formwork joints and hooded downlights between the quay pilasters.
+		for (int32 Bay = -3; Bay < 3; ++Bay)
+		{
+			const double X = Bay * 400. + 200.;
+			for (double Z : {229., 437.})
+			{
+				Kit.Box(EFinish::Navy, {X, 940.5, Z}, {354, 2, 1.6});
+			}
+			Kit.Box(EFinish::Dark, {X, 948, 415}, {68, 16, 16});
+			Kit.Box(EFinish::WarmGlow, {X, 950, 407}, {55, 11, 5});
+		}
+		for (double Z : {223., 441.})
+		{
+			Kit.Box(EFinish::Navy, {0, 859, Z}, {3300, 3, 1.8});
+		}
+		for (double X : {-1200., -400., 0., 400., 1200.})
+		{
+			Kit.Box(EFinish::Navy, {X, 859, 383}, {2, 3, 526});
+		}
+
 		// Sealed inspection hatches in the sea wall. The brass rail is continuous below them.
 		for (double Side : {-1., 1.})
 		{
@@ -1068,6 +1104,17 @@ namespace
 			// A contrasting enamel panel breaks the long quay elevation between pilasters.
 			Kit.Box(EFinish::Brick, {Side * 1400., 942, 334}, {344, 6, 390});
 			Kit.Box(EFinish::Orange, {Side * 1400., 946, 167}, {344, 4, 16});
+		}
+
+		// Turned rims on the turbine pedestal and the two edges of the casing.
+		for (double Z : {12., 106.})
+		{
+			Kit.Rod(EFinish::Steel, {0, 0, Z}, 397, 9);
+		}
+		for (double Z : {129., 593.})
+		{
+			Kit.Rod(EFinish::Dark, {0, 0, Z}, 355, 10);
+			Kit.Rod(EFinish::Light, {0, 0, Z + 6.}, 356, 3);
 		}
 
 		// Turbine: bolted flanges, access hatches, pressure gauges and a painted safety ring.
@@ -1123,10 +1170,20 @@ namespace
 			Kit.Box(EFinish::Dark, {Side * 1296., -240, 294}, {5, 216, 131});
 			for (int32 Row = 0; Row < 4; ++Row)
 			{
-				Kit.Box(EFinish::Steel, {Side * 1300., -240, 249. + Row * 30.}, {6, 198, 14});
+				Kit.Box(EFinish::Steel, {Side * 1300., -240, 249. + Row * 30.}, {10, 198, 19}, FRotator(24, 0, 0));
 			}
 			Kit.Box(EFinish::Dark, FVector(Side * 1293., -240, 480), FVector(8, 90, 26));
 			Kit.Box(EFinish::WarmGlow, FVector(Side * 1298., -240, 480), FVector(5, 78, 14));
+
+			// Wrap the grille frame and kick plate around the exposed corner.
+			for (double Edge : {-1., 1.})
+			{
+				Kit.Box(EFinish::Steel, {Side * 1296., -240. + Edge * 143., 290}, {11, 9, 222});
+				Kit.Box(EFinish::Steel, {Side * 1296., -240, 290. + Edge * 109.}, {11, 295, 8});
+			}
+			Kit.Box(EFinish::Steel, {Side * 1293., -240, 58}, {8, 350, 116});
+			Kit.Box(EFinish::Orange, {Side * 1297., -240, 105}, {6, 350, 8});
+			Kit.Box(EFinish::Dark, {Side * 1295., -240, 8}, {12, 350, 16});
 
 			// Pump: bolts and valve wheel on its cap.
 			for (const double PX : {-1., 1.})
@@ -1154,6 +1211,16 @@ namespace
 			// Entrance baffle: painted edge, so that the way round it reads from far.
 			Kit.Box(EFinish::Orange, FVector(Side * 1410., 474, 600), FVector(480, 4, 10));
 			Kit.Box(EFinish::Orange, FVector(Side * 1410., 566, 600), FVector(480, 4, 10));
+		}
+		// Lower flanges and web stiffeners on the seven existing cross beams.
+		for (int32 Beam = -3; Beam <= 3; ++Beam)
+		{
+			const double X = Beam * 600.;
+			Kit.Box(EFinish::Steel, {X, -300, 1017}, {62, 2400, 8});
+			for (double Y : {-1260., -550., 150., 820.})
+			{
+				Kit.Box(EFinish::Steel, {X, Y, 1057}, {56, 9, 74});
+			}
 		}
 		// Purlins and lamp rows of the roof.
 		for (const double Y : {-1250., -900., -550., -200., 150., 500.})
@@ -1194,6 +1261,13 @@ namespace
 			Kit.Box(EFinish::Orange, {Side * 197., -1977, 396}, {10, 438, 12});
 			Kit.Box(EFinish::Brick, {Side * 1225., -1503, 573}, {1190, 5, 144});
 			Kit.Box(EFinish::Orange, {Side * 1225., -1507, 494}, {1190, 4, 9});
+		}
+		// Panel returns along the solid bridge cheeks, below the existing rail.
+		for (double Side : {-1., 1.})
+		{
+			Kit.Box(EFinish::Steel, {Side * 602., -1240, 295}, {5, 520, 10});
+			Kit.Box(EFinish::Navy, {Side * 601., -1240, 148}, {3, 520, 2});
+			Kit.Box(EFinish::Navy, {Side * 601., -1240, 150}, {3, 2, 300});
 		}
 		// Riveted front of the bridge, seen from the hall.
 		for (int32 I = -3; I <= 3; ++I)
@@ -1254,9 +1328,21 @@ namespace
 					Kit.Box(EFinish::Light, Winch + FVector(Face * 204., Edge * 119., 161), FVector(6, 9, 199));
 				}
 				Kit.Box(EFinish::Dark, Winch + FVector(Face * 203., 0, 160), FVector(5, 200, 200));
-				for (int32 I = 0; I < 5; ++I)
+				// Sloping blades with a projecting lip catch the sky even in shadow.
+				for (int32 I = 0; I < 8; ++I)
 				{
-					Kit.Box(EFinish::Steel, Winch + FVector(Face * 205., 0, 90 + I * 35.), FVector(6, 190, 9));
+					const double Z = 77. + I * 24.;
+					Kit.Box(EFinish::Steel, Winch + FVector(Face * 208., 0, Z), {10, 190, 18}, FRotator(30, 0, 0));
+					Kit.Box(EFinish::Navy, Winch + FVector(Face * 214., 0, Z - 5.), {3, 190, 3});
+				}
+				Kit.Box(EFinish::Light, Winch + FVector(Face * 203., 0, 20), {8, 300, 40});
+				for (double Edge : {-1., 1.})
+				{
+					Kit.Box(EFinish::Steel, Winch + FVector(Face * 209., Edge * 101., 160), {9, 6, 208});
+					for (int32 Slot = 0; Slot < 3; ++Slot)
+					{
+						Kit.Box(EFinish::Dark, Winch + FVector(Face * 208., Edge * 95., 12. + Slot * 8.), {3, 54, 4});
+					}
 				}
 			}
 
@@ -1403,6 +1489,16 @@ namespace
 				{
 					Kit.Box(EFinish::Steel, {Side * 83., -1746, 532. + I * 21.}, {150, 6, 10});
 				}
+				// Recessed horizontal joints and brushed thresholds on both pressure leaves.
+				for (double Leaf : {-1., 1.})
+				{
+					const double Centre = Side * 1410. + Leaf * 78.;
+					Kit.Box(EFinish::Steel, {Centre, 464, 18}, {151, 6, 36});
+					for (double Z : {122., 246., 370.})
+					{
+						Kit.Box(EFinish::Dark, {Centre, 466, Z}, {151, 3, 3});
+					}
+				}
 				// Separate the shutter bays with two long hydraulic guide rails.
 				for (double Edge : {-1., 1.})
 				{
@@ -1428,6 +1524,8 @@ namespace
 			const double X = Side * 1150.;
 			if (!bUltra)
 			{
+				Kit.Box(EFinish::Dark, {X, -421, 480}, {84, 12, 24});
+				Kit.Box(EFinish::WarmGlow, {X, -427, 480}, {71, 4, 12});
 				Kit.Box(EFinish::Brick, {X, -417, 263}, {230, 5, 246});
 				Kit.Text(Side < 0 ? TEXT("01") : TEXT("02"), {Side * 1400., 949, 355}, 90, 156, FColor(248, 237, 199));
 				Kit.Box(EFinish::Dark, {X, -421, 215}, {186, 4, 93});
@@ -1793,6 +1891,7 @@ namespace
 		Kit.Repaint(EFinish::Brick, {0.027f, 0.23f, 0.20f}, {0.015f, 0.13f, 0.12f});
 		Kit.PbrMetal(EFinish::Steel, FLinearColor(0.22f, 0.28f, 0.33f), bUltra);
 		Kit.PbrMetal(EFinish::Brick, FLinearColor(0.04f, 0.38f, 0.34f), bUltra);
+		Kit.Repaint(EFinish::Orange, {0.83f, 0.365f, 0.038f}, {0.46f, 0.19f, 0.021f});
 		EstuaireServices(Kit, bUltra);
 		// Painted team panels remain visible between the hydraulic shutter rails.
 		for (double Side : {-1., 1.})

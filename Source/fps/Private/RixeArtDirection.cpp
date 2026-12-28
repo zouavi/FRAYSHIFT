@@ -5,6 +5,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -70,7 +71,7 @@ namespace
 	// maps. Reuse them without altering or importing any asset. The primitive UVs are
 	// normalized; a geometric-mean face size limits excessive stretching along either axis.
 	void AddFloorPbr(URixeArtDirection& Art, UWorld& World, UStaticMeshComponent& Mesh,
-		int32 Slot, UMaterialInterface& Base, const FLinearColor& Tint, bool bDamp)
+		int32 Slot, UMaterialInterface& Base, const FLinearColor& Tint, bool bDamp, UTexture2D* SealedColour = nullptr)
 	{
 		// Hall material was authored for standard static meshes, not a new Nanite permutation.
 		if (!CanUseStandardFinish(Mesh.GetStaticMesh())) { return; }
@@ -85,6 +86,16 @@ namespace
 		Detail->SetScalarParameterValue(TEXT("Macro"), bDamp ? 0.58f : 0.42f);
 		Detail->SetScalarParameterValue(TEXT("Wet"), bDamp ? 0.68f : 0.f);
 		Detail->SetScalarParameterValue(TEXT("Damp"), bDamp ? 0.32f : 0.f);
+		if (SealedColour)
+		{
+			// Retain the slab joints, normal and water mask. The sealed finish has no oil stains.
+			Detail->SetTextureParameterValue(TEXT("Colour"), SealedColour);
+			Detail->SetScalarParameterValue(TEXT("Macro"), 0.19f);
+			Detail->SetScalarParameterValue(TEXT("Roughness"), bDamp ? 0.54f : 0.63f);
+			Detail->SetScalarParameterValue(TEXT("WaterLevel"), bDamp ? 0.56f : 0.65f);
+			Detail->SetScalarParameterValue(TEXT("Wet"), bDamp ? 0.74f : 0.28f);
+			Detail->SetScalarParameterValue(TEXT("Damp"), bDamp ? 0.28f : 0.10f);
+		}
 		Art.AddQualitySurface(Mesh, Slot, Base, *Detail, 3, 0.50f, 0.82f);
 	}
 
@@ -120,8 +131,8 @@ namespace
 		// Splash zone facing the sea, drier formwork under the turbine roof.
 		const bool bMarine = Bounds.Origin.Y >= 890.;
 		Detail->SetScalarParameterValue(TEXT("Tile"), float(FMath::Clamp(200. / FMath::Max(Height, 100.), 0.05, 2.)));
-		Detail->SetVectorParameterValue(TEXT("Tint"), bMarine ? FLinearColor(0.94f, 1.01f, 1.04f) : FLinearColor(1.08f, 1.04f, 0.94f));
-		Detail->SetScalarParameterValue(TEXT("Grime"), bMarine ? 0.64f : 0.32f);
+		Detail->SetVectorParameterValue(TEXT("Tint"), bMarine ? FLinearColor(1.14f, 1.22f, 1.30f) : FLinearColor(1.16f, 1.14f, 1.12f));
+		Detail->SetScalarParameterValue(TEXT("Grime"), bMarine ? 0.24f : 0.12f);
 		Art.AddQualitySurface(Mesh, 0, Base, *Detail, 3, 0.62f, 0.98f);
 	}
 
@@ -559,9 +570,10 @@ namespace
 				FastLibrary.Add(Name, Low);
 			}
 		}
+		auto* SealedColour = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Rixe/Maps/Depot/Hall/T_Hall_Metal_C.T_Hall_Metal_C"));
 		auto* Sea = UMaterialInstanceDynamic::Create(Plain, &World);
-		Sea->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(0.014f, 0.062f, 0.070f));
-		Sea->SetScalarParameterValue(TEXT("Roughness"), 0.34f);
+		Sea->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(0.018f, 0.126f, 0.165f));
+		Sea->SetScalarParameterValue(TEXT("Roughness"), 0.19f);
 		Sea->SetScalarParameterValue(TEXT("Metallic"), 0.f);
 		Sea->SetScalarParameterValue(TEXT("EmissiveStrength"), 0.f);
 
@@ -585,7 +597,7 @@ namespace
 			}
 			else if (Name == TEXT("MI_Estuaire_Wet") && Top < 10. && FMath::Min(Mesh->Bounds.BoxExtent.X, Mesh->Bounds.BoxExtent.Y) > 400.)
 			{
-				AddFloorPbr(Art, World, *Mesh, 0, *Mesh->GetMaterial(0), FLinearColor(0.73f, 1.02f, 1.24f), true);
+				AddFloorPbr(Art, World, *Mesh, 0, *Mesh->GetMaterial(0), SealedColour ? FLinearColor(0.24f, 0.265f, 0.30f) : FLinearColor(0.73f, 1.02f, 1.24f), true, SealedColour);
 			}
 			else if (auto* Finish = Library.FindRef(Name))
 			{
@@ -593,7 +605,7 @@ namespace
 				const auto& B = Mesh->Bounds;
 				if (Name == TEXT("Hall_Floor") && FMath::Min(B.BoxExtent.X, B.BoxExtent.Y) > 400.)
 				{
-					AddFloorPbr(Art, World, *Mesh, 0, *Finish, FLinearColor(1.16f, 1.12f, 1.04f), false);
+					AddFloorPbr(Art, World, *Mesh, 0, *Finish, SealedColour ? FLinearColor(0.21f, 0.21f, 0.205f) : FLinearColor(1.16f, 1.12f, 1.04f), false, SealedColour);
 				}
 				else if (Name == TEXT("MI_Estuaire_Salt") && B.BoxExtent.Z >= 250.
 					&& FMath::Max(B.BoxExtent.X, B.BoxExtent.Y) >= 100.)
@@ -604,11 +616,11 @@ namespace
 				{
 					const bool bGate = B.Origin.Y > 2200.;
 					AddPaintedMetal(Art, World, *Mesh, 0, *Finish,
-						bGate ? FLinearColor(0.06f, 0.47f, 0.41f) : FLinearColor(0.036f, 0.39f, 0.34f), bGate ? 0.76f : 0.42f);
+						bGate ? FLinearColor(0.04f, 0.43f, 0.40f) : FLinearColor(0.018f, 0.30f, 0.255f), bGate ? 0.15f : 0.045f);
 				}
 				else if (Name == TEXT("MI_Estuaire_Iron") && B.BoxExtent.Z >= 140.)
 				{
-					AddPaintedMetal(Art, World, *Mesh, 0, *Finish, {0.16f, 0.23f, 0.28f}, 0.42f);
+					AddPaintedMetal(Art, World, *Mesh, 0, *Finish, {0.22f, 0.265f, 0.30f}, 0.08f);
 				}
 				if (CanUseStandardFinish(Mesh->GetStaticMesh())
 					&& Mesh->GetStaticMesh()->GetPathName().StartsWith(TEXT("/Engine/BasicShapes/")))
@@ -632,13 +644,13 @@ namespace
 				Sun->SetDynamicShadowDistanceMovableLight(9000.f);
 				Sun->SetCascadeDistributionExponent(2.2f);
 				Sun->SetCascadeTransitionFraction(0.15f);
-				Sun->SetLightSourceAngle(0.9f);
-				Sun->SetLightColor(FLinearColor(1.f, 0.80f, 0.58f));
+				Sun->SetLightSourceAngle(0.68f);
+				Sun->SetLightColor(FLinearColor(1.f, 0.875f, 0.72f));
 			}
 		}
 		for (TActorIterator<ASkyLight> It(&World); It; ++It)
 		{
-			It->GetLightComponent()->SetIntensity(1.96f);
+			It->GetLightComponent()->SetIntensity(2.32f);
 			It->GetLightComponent()->SetLightColor(FLinearColor(0.93f, 0.97f, 1.f));
 		}
 		FActorSpawnParameters Params;
@@ -648,7 +660,7 @@ namespace
 			// Haze on the horizon only: it starts beyond the longest sight line of the map.
 			UExponentialHeightFogComponent* Fog = Haze->GetComponent();
 			Fog->SetStartDistance(9000.f);
-			Fog->SetFogDensity(0.016f);
+			Fog->SetFogDensity(0.011f);
 			Fog->SetFogHeightFalloff(0.12f);
 			Fog->SetFogMaxOpacity(0.85f);
 			Fog->SetFogInscatteringColor(FLinearColor(0.44f, 0.56f, 0.65f));
@@ -767,7 +779,8 @@ void URixeArtDirection::OnWorldBeginPlay(UWorld& World)
 		S.bOverride_ColorContrast = true;
 		S.ColorContrast = FVector4(1,1,1,1.045);
 		S.bOverride_ColorGainHighlights = true;
-		S.ColorGainHighlights = bDepot || bEstuaire ? FVector4(1.055, 1.005, 0.94, 1.0)
+		S.ColorGainHighlights = bEstuaire ? FVector4(1.015, 1.005, 0.995, 1.0)
+			: bDepot ? FVector4(1.055, 1.005, 0.94, 1.0)
 			: bArena ? FVector4(0.94,1.0,1.045,1.0) : FVector4(0.96,0.975,1.0,0.94);
 		S.bOverride_MotionBlurAmount = true;
 		S.MotionBlurAmount = 0.f;
