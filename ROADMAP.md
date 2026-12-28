@@ -2,7 +2,7 @@
 
 **Private integration review, 28 December 2026.** Candidate `335ba73` includes `d9d1692`, the map passes, radar optimization, optional GPU support and weapon inspection. See [section 258](SUIVI_PHASES_RIXE.md) for the one-PC results. Phases 0 and 1 retain owner acceptance. Phase 2 remains in progress, 3–7 await verification and 8–9 are deferred. The public release is unchanged.
 
-**Last reconciled with implementation evidence on 26 December 2026 at `721ac62`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md). The state of each Windows 1.0 requirement is in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md).
+**Baseline before the private integration review, 26 December 2026 at `721ac62`.** This is a phase summary, not the functional specification. Approved requirements are in [spec/](spec/); verified implementation evidence is in [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md). The state of each Windows 1.0 requirement is in [docs/WINDOWS_1_0_REQUIREMENTS.md](docs/WINDOWS_1_0_REQUIREMENTS.md).
 
 FRAYSHIFT is a free team-based arena FPS. All official content and updates are free. The approved online direction is local-first and service-free: no publisher-operated player accounts, game servers, matchmaking, relays, cloud saves, player databases or telemetry. Players and communities operate any servers they choose to use. See [DECISIONS_ZERO_DATA_2026-12-06.md](DECISIONS_ZERO_DATA_2026-12-06.md).
 
