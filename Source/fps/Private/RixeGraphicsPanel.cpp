@@ -387,7 +387,7 @@ void SRixeGraphicsPanel::BuildMain(const TSharedRef<SVerticalBox>& Box)
 		}
 		Box->AddSlot().AutoHeight().Padding(0, 6)[Line(LOCTEXT("Native", "100 % = résolution native. Auto suit les groupes de qualité. Le flou de l’arme ne peut pas être séparé du monde."), FLinearColor::White)];
 		Box->AddSlot().AutoHeight()[Line(LOCTEXT("FixedControls", "Écran et fréquence gérés par Windows. Profondeur de champ sans mise au point dédiée. Volumétriques et particules liés aux groupes pour préserver la visibilité tactique."), FLinearColor::White)];
-		Box->AddSlot().AutoHeight()[Line(LOCTEXT("Providers", "DLSS, FSR, XeSS et génération d’images indisponibles (modules absents). Reflex et Boost nécessitent le module NVIDIA Reflex, inactif (droits à confirmer)."), FLinearColor::White)];
+		Box->AddSlot().AutoHeight()[Line(LOCTEXT("GpuOptionsHint", "Seules les options GPU disponibles sur cette configuration sont affichées. DLSS reste indisponible dans cette version."), FLinearColor::White)];
 	}
 
 	Box->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
