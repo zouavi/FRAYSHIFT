@@ -140,7 +140,7 @@ The shared default in `Config/DefaultEditorPerProjectUserSettings.ini` sets `bAu
 
 ## 7. Python tool dependencies
 
-`Tools/requirements.txt` currently lists `numpy`, `scipy`, and `Pillow`. They are installed by the user and are not intentionally vendored by this repository. Record exact versions and licences before bundling any of them into a distributed tool.
+`Tools/requirements.txt` currently lists `numpy` and `scipy`. They are installed by the user and are not intentionally vendored by this repository. Record exact versions and licences before bundling any of them into a distributed tool.
 
 ### Microsoft Visual C++ Redistributable (Shipping package)
 

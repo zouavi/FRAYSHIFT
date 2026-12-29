@@ -5,7 +5,8 @@ Utilisé par WBP_RixeScope (ScaleBox en "Scale To Fill") : le cercle garde son
 rapport quel que soit le format d'écran. Importer le PNG dans /Game/Rixe/UI
 sans changer la compression.
 """
-from PIL import Image
+from pathlib import Path
+from rixe_png import write_rgba_png
 import numpy as np
 
 W, H = 4096, 1024
@@ -41,4 +42,4 @@ img[..., 0] = np.where(dot > 0, 1.0, img[..., 0])
 img[..., 1] = np.where(dot > 0, 0.12, img[..., 1])
 img[..., 2] = np.where(dot > 0, 0.08, img[..., 2])
 img[..., 3] = np.maximum(img[..., 3], dot)
-Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save("T_RixeScope.png", optimize=True)
+write_rgba_png(Path("T_RixeScope.png"), W, H, (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8).tobytes())
