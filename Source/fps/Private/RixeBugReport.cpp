@@ -9,6 +9,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformMemory.h"
+#include "HAL/PlatformProcess.h"
 #include "Misc/App.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
@@ -233,6 +234,43 @@ namespace RixeBugReport
 		return List;
 	}
 
+	TArray<FString> AccountNames(const FString& Account, const FString& HomeFolder)
+	{
+		TArray<FString> Names;
+		if (!Account.IsEmpty())
+		{
+			Names.Add(Account);
+			// The engine also writes the account without its spaces, dots and dashes.
+			FString Short;
+			for (const TCHAR C : Account)
+			{
+				if (FChar::IsAlnum(C))
+				{
+					Short.AppendChar(C);
+				}
+			}
+			Names.AddUnique(Short);
+		}
+		// The folder keeps its first name when the account is renamed.
+		FString Home = HomeFolder;
+		FPaths::NormalizeDirectoryName(Home);
+		const FString Leaf = FPaths::GetCleanFilename(Home);
+		if (!Leaf.IsEmpty())
+		{
+			Names.AddUnique(Leaf);
+		}
+		return Names;
+	}
+
+	TArray<FString> ComputerNames()
+	{
+		// UserName() without "false" drops spaces, dots and dashes: "Jean Dupont" would never be found in a text.
+		TArray<FString> Names = AccountNames(FPlatformProcess::UserName(false), FPlatformMisc::GetEnvironmentVariable(TEXT("USERPROFILE")));
+		Names.AddUnique(FPlatformProcess::UserName());
+		Names.AddUnique(FPlatformProcess::ComputerName());
+		return Names;
+	}
+
 	FString Sanitize(const FString& Text, const TArray<FString>& Names)
 	{
 		FString Known = Text;
@@ -313,7 +351,8 @@ namespace RixeBugReport
 				}
 				Start = End + 1;
 			}
-			Kept.Add(Sanitize(Line.Mid(Start, RixeBugLineChars), Names));
+			// Cut after the cleaning: half a name or half a code would not be recognised.
+			Kept.Add(Sanitize(Line.Mid(Start), Names).Left(RixeBugLineChars));
 		}
 		if (Kept.Num() > MaxLogLines)
 		{

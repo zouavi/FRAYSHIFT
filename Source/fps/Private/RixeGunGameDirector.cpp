@@ -320,7 +320,7 @@ void URixeGunGameDirector::ApplyTeam(const APlayerController* PC)
 	UFunction* SetTeam = FRixeGunGameNames::FindSetTeam(Pawn->GetClass(), Param);
 	if (!SetTeam)
 	{
-		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game: %s has no Set Team(byte), %s stays on team %d."), *Pawn->GetClass()->GetName(), *Player, Before);
+		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game: %s has no Set Team(byte), the player stays on team %d."), *Pawn->GetClass()->GetName(), Before);
 		return;
 	}
 	uint8* Params = static_cast<uint8*>(FMemory_Alloca(SetTeam->ParmsSize));
@@ -383,7 +383,7 @@ void URixeGunGameDirector::EnsureWeapon(const APlayerController* PC)
 	const int32 SpawnIndex = FRixeGunGameNames::SpawnIndexOf(Weapon);
 	if (SpawnIndex == INDEX_NONE || !FRixeGunGameNames::CanHoldLadderWeapon(Pawn->GetClass()))
 	{
-		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game: %s cannot be given %s, %s keeps their weapons."), *Pawn->GetClass()->GetName(), *Weapon.ToString(), *Player);
+		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game: %s cannot be given %s, the player keeps their weapons."), *Pawn->GetClass()->GetName(), *Weapon.ToString());
 		return;
 	}
 	TArray<AActor*> Old;
@@ -401,7 +401,7 @@ void URixeGunGameDirector::EnsureWeapon(const APlayerController* PC)
 	AActor* Given = List.Num() == Before + 1 ? WeaponAt(Before) : nullptr;
 	if (!IsLadderWeapon(Given))
 	{
-		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game: %s was not spawned for %s."), *Weapon.ToString(), *Player);
+		UE_LOG(LogRixeGunGameDirector, Error, TEXT("Gun Game: %s was not spawned for %s."), *Weapon.ToString(), *Pawn->GetClass()->GetName());
 		return;
 	}
 	CallIntFunction(Pawn, TEXT("RixeApplyWeaponIdx"), { Before });	// puts the old weapon down and takes the new one

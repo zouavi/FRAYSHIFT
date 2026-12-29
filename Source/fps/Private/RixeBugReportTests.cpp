@@ -11,6 +11,7 @@
 #include "RixeLocalProfileSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -75,6 +76,41 @@ bool FRixeBugSanitizeTest::RunTest(const FString& Parameters)
 	RixeBugReport::ErrorLines(Long, Names).ParseIntoArrayLines(Lines);
 	TestEqual(TEXT("bounded"), Lines.Num(), RixeBugReport::MaxLogLines);
 	TestTrue(TEXT("the latest are kept"), Lines.Num() > 0 && Lines.Last().Contains(FString::Printf(TEXT("line %d."), RixeBugReport::MaxLogLines + 9)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugAccountTest, "RIXE.BugReport.AccountName",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeBugAccountTest::RunTest(const FString& Parameters)
+{
+	const TArray<FString> Names = RixeBugReport::AccountNames(TEXT("Marc-Henri Du Pont"), TEXT("C:\\Users\\Ancien Nom\\"));
+	for (const TCHAR* Text : { TEXT("compte Marc-Henri Du Pont ici"), TEXT("compte marc-henri du pont ici"), TEXT("compte MarcHenriDuPont ici"),
+		TEXT("compte Ancien Nom ici") })
+	{
+		TestEqual(Text, RixeBugReport::Sanitize(Text, Names), FString(TEXT("compte [nom] ici")));
+	}
+	const FString Folder = RixeBugReport::Sanitize(TEXT("ouvrir C:\\Users\\Ancien Nom\\fps.log ici"), Names);
+	TestEqual(TEXT("no piece of a folder with spaces"), Folder, FString(TEXT("ouvrir [retiré] ici")));
+	TestEqual(TEXT("nothing known, nothing removed"), RixeBugReport::AccountNames(FString(), FString()).Num(), 0);
+
+	// The account that runs this test, without writing its name in the log.
+	const FString Account = FPlatformProcess::UserName(false);
+	TestTrue(TEXT("this account is known as typed"), Account.IsEmpty() || RixeBugReport::ComputerNames().Contains(Account));
+
+	// A name or a code on the limit of a long line.
+	for (const TCHAR* Secret : { TEXT("Marc-Henri Du Pont"), TEXT("RIXE-ABCDE-FGHJK-LMNPQ") })
+	{
+		for (int32 Pad = 270; Pad < 300; ++Pad)
+		{
+			const FString Line = TEXT("LogX: Warning: ") + FString::ChrN(Pad - 16, TEXT('.')) + TEXT(" ") + Secret + TEXT(" fin");
+			const FString Kept = RixeBugReport::ErrorLines(Line, Names);
+			if (Kept.Contains(TEXT("Marc")) || Kept.Contains(TEXT("ABC")) || Kept.Contains(TEXT("RIXE")) || Kept.Len() > 300)
+			{
+				AddError(FString::Printf(TEXT("line cut at %d keeps a piece of %s"), Pad, Secret));
+			}
+		}
+	}
 	return true;
 }
 
