@@ -5440,3 +5440,15 @@ Indice déjà connu (§181) : un arrêt forcé par le test laisse le même code 
 Le 29 décembre, au commit `86fbe6f` de la branche `dot/rust-career-validator-pilot` (non fusionnée), l'outil Rust séparé lit aussi les formes anciennes ou non canoniques que le C++ accepte et reproduit son choix entre fichier principal et secours. Compilation éditeur et jeu réussie, `RIXE.Save` 12/12, `CompileAllBlueprints` 0 erreur et 0 avertissement, 26 tests Rust réussis. Les fichiers écrits et relus par le vrai code C++ donnent les mêmes verdicts et compteurs : 5 cas canoniques et 23 dossiers principal/secours. Les 8 divergences notées le 28 décembre sont traitées par le lecteur compatible.
 
 Mesure indicative, cache chaud : lecture et analyse 130,8 µs (C++) contre 103,3 µs (Rust), soit environ 0,03 ms par chargement, imperceptible. Le lecteur C++ reste le seul utilisé par le jeu. Profils fictifs uniquement. Non vérifié : mémoire, pont Rust/Unreal, deux processus simultanés, parité au-delà de ces cas. La PR ajoute un workflow : sa fusion revient au propriétaire.
+
+## 279. CPU et RAM : relevés du 29 décembre, aucun changement retenu
+
+Même paquet Development `561abeb5` (Source, Content et Config identiques à main `ff7e3de`), Arène, 10 contre 10, un PC. Aucun code modifié, donc aucun gain annoncé.
+
+**RAM**, `memreport -full` 60 s puis 380 s après le départ : mémoire physique 1305,5 puis 1309,0 Mo (pic 1341,3), allocateur 408,3 puis 413,3 Mo, 29 451 puis 29 460 UObjects, ressources 115,8 Mo aux deux relevés. Pas de croissance notable sur 5 min 20 s ; cela n'exclut pas une fuite lente sur plusieurs heures ou plusieurs matchs. Les gros postes sont des maillages (48,7 Mo), textures (28,5 Mo), corps de collision (23,4 Mo) et tampons de rendu : hors du périmètre autorisé. Cette session a servi à la mémoire, ses images par seconde ne sont pas une référence.
+
+**CPU**, trace Insights existante de 30 s (1909 images), relue : os cinématiques vers la physique 2,66 ms par image, déplacement des personnages 2,07 ms, contrôleurs des bots 1,11 ms dont StateTree 1,07 ms, ticks de maillages animés 0,86 ms, perception visuelle 0,11 ms, radar 0,09 ms. Les postes importants touchent aux collisions, à la précision des animations ou à la logique des bots contenue dans les assets : déjà mesurés et écartés aux §222 et §236 à 238. La seule piste C++ restante (limites des armes cachées héritées du parent) est estimée à 0,05 ms, au niveau du bruit de la meilleure méthode appariée (±0,03 à 0,1 ms) : non réalisée.
+
+**Réseau** : relevés déjà acquis, 3,7 à 4,3 Ko/s par client pour un budget de 32, `ServerReplicateActors` 0,5 à 0,66 ms pour un budget de 2 ms ; portes et objets déjà à 10 Hz. Pas de réduction utile identifiée.
+
+Non vérifié : autre processeur, Dépôt en mémoire, session de plusieurs heures, paquet Shipping.
