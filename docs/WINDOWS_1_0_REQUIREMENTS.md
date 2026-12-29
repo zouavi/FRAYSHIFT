@@ -2,6 +2,8 @@
 
 **Windows evidence, 29 December 2026.** [Development §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d`. [Shipping §262](../SUIVI_PHASES_RIXE.md#262-shipping-windows) covers `f10f6a4`. Only phases 0 and 1 have formal acceptance. [Test-harness diagnostic §263](../SUIVI_PHASES_RIXE.md#263-diagnostic-views) distinguishes a teardown accounting defect from remaining intermittent observations. [Transition-counting diagnostic §264](../SUIVI_PHASES_RIXE.md#264-contrôle-réseau-et-comptage-des-transitions) records the further correction in PR #463, with an unsuccessful and a successful controlled run; the intermittent runtime symptoms remain unresolved.
 
+**Later one-PC evidence (29 December, §§265–269):** source `561abeb5` passed 146/146 Unreal tests and both Win64 Development builds; the private Development package passed a packaged XP smoke test. The additional protected Arena spawn destinations passed a full Gun Game test and team matches; bot early-hit results were mixed. The latest instrumented network run passed, but earlier intermittent issues remain unresolved. The isolated Rust diagnostic agreed with the native oracle on 69 synthetic cases (not a general compatibility proof or runtime integration). The latest graphics sweeps and CPU profile locate bottlenecks without claiming a speed-up. Estuaire was not cooked in the Windows 1.0 package. No new Shipping ZIP, multi-hardware validation, publication clearance or formal phase acceptance is implied.
+
 See the [27 December Windows regression report](QA_WINDOWS_2026-12-27.md) for subsequent local tests and remaining gaps.
 
 **State on 26 December 2026.** This table compares the approved Windows 1.0 scope with the evidence that exists. It validates no
@@ -83,7 +85,7 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Keys and movement settings | **Current** | `keys`, `sprint`, `motion` (§251); §§206–208, 242 | Physical keyboard by a person |
 | Field of view, display, interface size | **Current** | `fov`, `display` (§251); §§193, 203, 204 | Other screens |
-| Graphics presets and frame pacing | **Private Development, one PC** | §261, six presets, custom shadows off, FSR, XeSS, Reflex and fallback. GTX 1070 at 1080p averaged 74 FPS Balanced and 14.3 Ultra in one sweep. | Sustained performance, other hardware, visual review and distribution terms |
+| Graphics presets and frame pacing | **Private Development, one PC** | §261, six presets, custom shadows off, FSR, XeSS, Reflex and fallback. §269 adds paired reference/current 1080p Arena sweeps and Depot measurements; Ultra is GPU-limited at approximately 73 ms GPU time. The Arena CPU profile identifies animation and movement as slow-frame contributors. | Like-for-like optimization, sustained performance, real multi-hardware validation per [benchmark procedure](PHASE2_BENCHMARK.md#extend-validation-to-different-pc-classes-29-december-2026), visual review and distribution terms |
 | Volumes and sound indicator | **Earlier** | §§143, 198, 242; automation of the current code | Listening by a person ([#258](https://github.com/zouavi/FRAYSHIFT/issues/258)) |
 | Crosshair | **Earlier** | §153; restored with a backup in `restore` (§251) | |
 | Team colours (spec 88) | **Current** for the settings and their effect | `colours` (§251, one of its runs inconclusive); §§154, 214, 241 | Every palette on both maps under varied light; a colour-blind person ([#263](https://github.com/zouavi/FRAYSHIFT/issues/263)) |
