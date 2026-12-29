@@ -4,6 +4,8 @@
 
 **Later one-PC evidence (29 December, §§265–269):** source `561abeb5` passed 146/146 Unreal tests and both Win64 Development builds; the private Development package passed a packaged XP smoke test. The additional protected Arena spawn destinations passed a full Gun Game test and team matches; bot early-hit results were mixed. The latest instrumented network run passed, but earlier intermittent issues remain unresolved. The isolated Rust diagnostic agreed with the native oracle on 69 synthetic cases (not a general compatibility proof or runtime integration). The latest graphics sweeps and CPU profile locate bottlenecks without claiming a speed-up. Estuaire was not cooked in the Windows 1.0 package. No new Shipping ZIP, multi-hardware validation, publication clearance or formal phase acceptance is implied.
 
+**Cloud tools, 29 December (§270):** #470–472 improve the network log analyser, reproducibility of headless test launchers and six-preset performance comparison. 316 portable and 60 release tests passed; no new Windows runtime results or Shipping publication.
+
 See the [27 December Windows regression report](QA_WINDOWS_2026-12-27.md) for subsequent local tests and remaining gaps.
 
 **State on 26 December 2026.** This table compares the approved Windows 1.0 scope with the evidence that exists. It validates no
@@ -92,7 +94,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | HUD, radar, team pings, death summary | **Current** | `pings`, `recap` (§251); §§227, 239–241. Head/body labels are implemented since the 11B integration (`17adee6`); one-PC Development `a2a8f7d` native client logs contain both labels, including mixed zones. | Visual HUD review in the three languages; no finer body-zone granularity claimed |
 | Gamepad in the menus | **One PC cannot** without the device | Simulated input only (§§239, 243) | A real gamepad (#263) |
 | Local bug report (spec 69) | **Source verified** | #360 closed. Its README, redact.rs and report.rs match main. #452 provides Rust CI. | No fresh end-to-end privacy review of a real report |
-| Showcase website (spec 83) | **Current** | Online, names test.10 as a test version | Review of the current text by the owner |
+| Showcase website (spec 83) | **Current** for the public test.10 showcase | The former test.8 ZIP returned 404. After owner approval, gh-pages `ca7fb700` deploys the existing test.10 page; live site, release, ZIP and SHA-256 links returned HTTP 200 (§270). | Future content changes require owner review; download integrity was not rerun |
 
 ## 6. Package, rights and publication (phases 6 and 7)
 
