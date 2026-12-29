@@ -5493,3 +5493,13 @@ Contrôles du 29 décembre, code `f3e5fb2`, un PC.
 - `Tools/verify.ps1` : éditeur et jeu compilés, 147 tests `RIXE` sur 147, CompileAllBlueprints 0 erreur et 0 avertissement.
 
 Limite connue : un nom de compte inconnu du jeu et contenant des espaces, dans un chemin, laisse sa partie centrale. Non vérifié : paquet reconstruit avec ce code, compte Windows réel avec espaces.
+
+## 283. Rust et réparation : interruption à tout moment
+
+Contrôles du 29 décembre, `Tools/RixeIntegrity`, un PC, dossiers fictifs seulement. Aucun changement du programme lui-même.
+
+- Nouveau test : une réparation de 12 fichiers est tuée après 0, 1, 2… 11 fichiers remplacés, puis relancée. À chaque arrêt, chaque fichier est entier (ancien ou nouveau) ; la relance termine tout, ne laisse aucun fichier temporaire et ne touche pas `Saved`. Le test échoue si moins de 4 arrêts tombent vraiment au milieu.
+- `cargo test` : 46 tests unitaires et 6 tests de commande réussis ; les tests de commande ont passé 3 fois de suite. `clippy` et `fmt` sans remarque.
+- README complété avec la mise à jour `f10f6a4` vers `765e261` (§276).
+
+Non fait : le téléchargement (reprise, limite de débit) et les manifestes signés. Ils attendent trois décisions du propriétaire : qui garde la clé de signature, la page des versions GitHub est-elle la source officielle, et quelle bibliothèque réseau et de signature accepter. Non vérifié : coupure de courant, disque plein pendant une réparation, autre PC.
