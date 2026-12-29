@@ -36,6 +36,12 @@ namespace RixeBugReport
 	 */
 	FPS_API FString Sanitize(const FString& Text, const TArray<FString>& Names);
 
+	/** Every form of a Windows account name that a text can hold: as typed, letters and digits only, profile folder. */
+	FPS_API TArray<FString> AccountNames(const FString& Account, const FString& HomeFolder);
+
+	/** The names of this PC and of its Windows account. */
+	FPS_API TArray<FString> ComputerNames();
+
 	/** The Warning, Error and Fatal lines of a log, sanitized, the last MaxLogLines of them. Secret lines are dropped. */
 	FPS_API FString ErrorLines(const FString& Log, const TArray<FString>& Names);
 
