@@ -1,5 +1,9 @@
 # Windows 1.0 requirements: what is proven, what is not
 
+**Integration audit, 29 December 2026 (§284).** Both remote branches were at `d73e8da` when checked. PRs #480–486 merged with 21 successful push workflows. On the earlier `561abeb5` package, the lobby suite passed 8/8. The modes suite passed 6/7 initially, then the corrected history check passed separately (§§280–281). The latest Depot run completed two transitions without an early exit (§277). Its cause remains unknown. The private Shipping ZIP at `765e261` started for 75 seconds. No match is proven on that ZIP.
+
+**Local candidate `cb45e955`.** Arsenal, lobby, HUD, radar and the translated rename error passed both Win64 Development builds and the tests recorded in §284. Three packaged UI runs covered FR team play on Depot and Gun Game on Depot (EN) and Arena (zh-Hans), including the 2D/3D round trip. Only EN reached match end by timeout and returned to the lobby. The raw Development package includes the debug DLL excluded by the release script. Shipping and remote CI remain unverified for this revision. The older table uses the reference revisions stated below. Only phases 0 and 1 have formal acceptance.
+
 **Windows evidence, 29 December 2026.** [Development §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d`. [Shipping §262](../SUIVI_PHASES_RIXE.md#262-shipping-windows) covers `f10f6a4`. Only phases 0 and 1 have formal acceptance. [Test-harness diagnostic §263](../SUIVI_PHASES_RIXE.md#263-diagnostic-views) distinguishes a teardown accounting defect from remaining intermittent observations. [Transition-counting diagnostic §264](../SUIVI_PHASES_RIXE.md#264-contrôle-réseau-et-comptage-des-transitions) records the further correction in PR #463, with an unsuccessful and a successful controlled run; the intermittent runtime symptoms remain unresolved.
 
 **Later one-PC evidence (29 December, §§265–269):** source `561abeb5` passed 146/146 Unreal tests and both Win64 Development builds; the private Development package passed a packaged XP smoke test. The additional protected Arena spawn destinations passed a full Gun Game test and team matches; bot early-hit results were mixed. The latest instrumented network run passed, but earlier intermittent issues remain unresolved. The isolated Rust diagnostic agreed with the native oracle on 69 synthetic cases (not a general compatibility proof or runtime integration). The latest graphics sweeps and CPU profile locate bottlenecks without claiming a speed-up. Estuaire was not cooked in the Windows 1.0 package. No new Shipping ZIP, multi-hardware validation, publication clearance or formal phase acceptance is implied.
@@ -100,6 +104,7 @@ A row can hold two states: the part that is proven and the part that is not.
 
 | Requirement | State | Evidence | Missing |
 |---|---|---|---|
+| Integrated Development checks | **Local** | `cb45e955`, §284, 327 portable and 60 release tests | Shipping, CI for this revision and human acceptance |
 | Build and automation | **Private Development** | `a2a8f7d`, Win64 Editor and Game, 143/143 RIXE, 366 Blueprints clean, 293 portable and 58 release tests (§261) | 20 startup condition errors before automation |
 | Packaged regression | **Private Development, one PC** | `a2a8f7d`, 29/30 stable, `views` failed, inconclusive, passed (§261). Gun Game passed this time. | §263 separates terminal teardown accounting from an internal gap on a degraded network and a separate movement-correction count. Both later runs failed; keep earlier instability (§260). Two PCs and human checks pending |
 | Shipping package | **Private**, one PC | Latest ZIP of `765e261`, verified extraction and 75-second startup (§276); earlier Arena and Depot play on `f10f6a4` (§262) | Hand-played host/client matches on both maps on the latest ZIP, clean Windows |
@@ -107,21 +112,21 @@ A row can hold two states: the part that is proven and the part that is not.
 | No secret, no private file | **Current** | §254 | |
 | Licences and provenance | **Private candidate**, with limits | Latest `765e261`, 55 components, 330 project packages and 3,226 listed paths, no unknown origin or missing notices (§276) | Noncommercial restrictions remain. No distribution or commercial clearance |
 | Rollback | **Private one-PC rehearsal** | [Procedure](WINDOWS_ROLLBACK.md), §272: private Shipping 8987d09 → f10f6a4 → 8987d09, three 75 s starts, 8 synthetic profile files restored prelaunch and 177 payload files unchanged | Actual career progression, forward-save downgrade compatibility, new Shipping and clean Windows; older public test.10 rejected by current layout preflight |
-| Known defects closed or accepted by the owner | **Not done** | Ten open issues, listed below | |
+| Known defects closed or accepted by the owner | **Not done** | Eight open issues, listed below | |
 | Formal acceptance of the Windows version | **Not done** | | Owner, after all the rows above |
 
 ## 7. What stays open
 
-**Issues.** [#250](https://github.com/zouavi/FRAYSHIFT/issues/250) two PCs and two networks;
+**Open issues at the audit.** [#250](https://github.com/zouavi/FRAYSHIFT/issues/250) two PCs and two networks;
 [#253](https://github.com/zouavi/FRAYSHIFT/issues/253) dedicated executable;
 [#254](https://github.com/zouavi/FRAYSHIFT/issues/254) restore on a second PC;
 [#255](https://github.com/zouavi/FRAYSHIFT/issues/255) XP on two machines;
 [#257](https://github.com/zouavi/FRAYSHIFT/issues/257) clean Windows and publication;
-[#258](https://github.com/zouavi/FRAYSHIFT/issues/258) listening and feel;
 [#262](https://github.com/zouavi/FRAYSHIFT/issues/262) melee elimination and Gun Game on two machines;
-[#263](https://github.com/zouavi/FRAYSHIFT/issues/263) gamepad and colours;
 [#293](https://github.com/zouavi/FRAYSHIFT/issues/293) visual acceptance;
 [#296](https://github.com/zouavi/FRAYSHIFT/issues/296) early client exit.
+
+**Closed as deferred, still untested by people.** #258 covers listening and input feel. #263 covers physical gamepad use and team colour visibility. Both were closed as `not_planned`.
 
 **Set aside by the owner for later:** tests on two physical PCs and on distinct networks, virtual machine or clean Windows, other
 hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-screen keyboard.
@@ -130,7 +135,7 @@ hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-s
 
 1. Dedicated server and multi-machine validation have been deferred by the owner for now (#253); retain the requirement, not a phase acceptance.
 2. Melee attack for Gun Game rule 7: before or after 1.0 (#262).
-3. [#356](https://github.com/zouavi/FRAYSHIFT/pull/356) remains an isolated strict validator. Eight decisions differed from the C++ reader in 23 synthetic cases (§261). #347 was superseded by #455–457 and closed.
+3. [#356](https://github.com/zouavi/FRAYSHIFT/pull/356) is a draft at `86fbe6f`. The compatible reader addresses the eight earlier differences (§261). The 69-case comparison found zero differences and preserved all 75 fixture hashes. Five canonical cases and 23 primary/backup folders also matched (§278). Strict validation remains separate. Only C++ reads saves in the game. Owner review is required before merging the prototype and workflow. #347 was superseded by #455–457 and closed.
 4. Ban by a hash of the address (§172); health at a respawn and numbers of the distinctions (§210).
 5. Visual finish of the maps (#293), sounds and feel (#258), text of the website.
 6. A match by hand in the exact private ZIP, then its publication or not (#257).
