@@ -5452,3 +5452,18 @@ Même paquet Development `561abeb5` (Source, Content et Config identiques à mai
 **Réseau** : relevés déjà acquis, 3,7 à 4,3 Ko/s par client pour un budget de 32, `ServerReplicateActors` 0,5 à 0,66 ms pour un budget de 2 ms ; portes et objets déjà à 10 Hz. Pas de réduction utile identifiée.
 
 Non vérifié : autre processeur, Dépôt en mémoire, session de plusieurs heures, paquet Shipping.
+
+## 280. Lobby et multijoueur sur un PC : huit contrôles repassés le 29 décembre
+
+Paquet Development `561abeb5` (Source, Content et Config identiques à main `d098736`), plusieurs processus sur le même PC. Dernière série complète sur un paquet antérieur (§261) ; depuis, les apparitions d'Arène et la protection des sauvegardes ont changé. **8 contrôles sur 8 réussis du premier coup**, 1047 s, aucun code modifié.
+
+- `private` : adresse seule refusée, code d'invitation accepté, code révoqué refusé.
+- `lobby` : salon avec invités, passage en Gun Game, fermeture par l'hôte signalée aux invités.
+- `rejoin` : retour automatique après coupure ; pas d'insistance après une expulsion ni si le joueur ouvre une autre carte.
+- `latejoin` : arrivées 37,9 s et 18,8 s après le début, l'hôte reste debout après l'arrêt forcé.
+- `joinrestart` : 10 arrivées dont 8 pendant le changement de partie, un seul pion, un seul contrôleur, 0 erreur.
+- `quit` : départ volontaire et coupure muette crédités au dernier tireur.
+- `moderation` : expulsion et bannissement par un modérateur, bannissement conservé après redémarrage de l'hôte.
+- `capacity` : hôte limité à 2 places, client en trop refusé ; limite par défaut, 3 clients acceptés.
+
+Non vérifié : deux PC, box et pare-feu réels, serveur dédié (reportés par le propriétaire), paquet Shipping (sans commandes de test).
