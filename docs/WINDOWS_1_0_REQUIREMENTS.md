@@ -1,6 +1,6 @@
 # Windows 1.0 requirements: what is proven, what is not
 
-**Latest evidence, 28 December 2026:** [SUIVI §260](../SUIVI_PHASES_RIXE.md#260-windows--intégration-github-et-stabilité-sur-un-pc-28-décembre-2026) records the integrated source, runtime-equivalent private build, regression limits and Shipping ZIP. The older evidence columns below remain dated; section 6 is updated for the candidate. No phase is newly accepted.
+**Development evidence, 29 December 2026.** [SUIVI §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d` on one Windows PC. Shipping results in §260 apply only to `8987d09`. Only phases 0 and 1 have formal acceptance.
 
 See the [27 December Windows regression report](QA_WINDOWS_2026-12-27.md) for subsequent local tests and remaining gaps.
 
@@ -74,7 +74,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | Local saves: restart, damaged file, oversized file, older version | **Current** | Automation; `menubackup` (§251) | Interruption by a real power cut |
 | XP and levels | **Current** | `xp` on Arena (§251) and Depot (§252) | Two machines ([#255](https://github.com/zouavi/FRAYSHIFT/issues/255)) |
 | Match history and career statistics | **Current** | `history` (§253); §244; file limited to 64 KB (§253) | 500 matches played one after the other; the limit itself is covered by the automation |
-| Encrypted backup restored in another profile | **Current** | `restore` (§251); §225 | A second PC ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254)) |
+| Encrypted backup restored in another profile | **Private Development** | `restore` and `menubackup` on `a2a8f7d` (§261) | Second PC (#254). Keep #356 separate from recovery |
 | Readable export, full reset | **Earlier** | §§202, 224; the automation of the current code covers both | |
 
 ## 5. Settings, interface, information
@@ -83,21 +83,21 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Keys and movement settings | **Current** | `keys`, `sprint`, `motion` (§251); §§206–208, 242 | Physical keyboard by a person |
 | Field of view, display, interface size | **Current** | `fov`, `display` (§251); §§193, 203, 204 | Other screens |
-| Graphics presets and frame pacing | **Private Development, one PC** | §257, [settings, limits and 18 paired samples](MAP_QUALITY_FINISH.md), 1cf7f69 | Sustained performance, visual review, other GPUs and displays, provider licences and integration |
+| Graphics presets and frame pacing | **Private Development, one PC** | §261, six presets, custom shadows off, FSR, XeSS, Reflex and fallback. GTX 1070 at 1080p averaged 74 FPS Balanced and 14.3 Ultra in one sweep. | Sustained performance, other hardware, visual review and distribution terms |
 | Volumes and sound indicator | **Earlier** | §§143, 198, 242; automation of the current code | Listening by a person ([#258](https://github.com/zouavi/FRAYSHIFT/issues/258)) |
 | Crosshair | **Earlier** | §153; restored with a backup in `restore` (§251) | |
 | Team colours (spec 88) | **Current** for the settings and their effect | `colours` (§251, one of its runs inconclusive); §§154, 214, 241 | Every palette on both maps under varied light; a colour-blind person ([#263](https://github.com/zouavi/FRAYSHIFT/issues/263)) |
 | HUD, radar, team pings, death summary | **Current** | `pings`, `recap` (§251); §§227, 239–241 | The hit zone of the death summary is not shown (§199) |
 | Gamepad in the menus | **One PC cannot** without the device | Simulated input only (§§239, 243) | A real gamepad (#263) |
-| Local bug report (spec 69) | **Earlier** | §§123, 205; automation of the current code | [#360](https://github.com/zouavi/FRAYSHIFT/pull/360) would remove more private data from its log extract: owner decision |
+| Local bug report (spec 69) | **Source verified** | #360 closed. Its README, redact.rs and report.rs match main. #452 provides Rust CI. | No fresh end-to-end privacy review of a real report |
 | Showcase website (spec 83) | **Current** | Online, names test.10 as a test version | Review of the current text by the owner |
 
 ## 6. Package, rights and publication (phases 6 and 7)
 
 | Requirement | State | Evidence | Missing |
 |---|---|---|---|
-| Build and automation | **Private runtime-equivalent source** | `8987d09`: 139/139 RIXE, 366 Blueprints without error or warning; Rust CI is integrated and green on #455 (§260) | No fresh UE build of the merge SHA |
-| Packaged regression | **Private Development, one PC** | 29/30 initial, Gun Game separate strict retest passed, 2/2 additional Depot runs (§260) | Instability retained; two PCs/networks and human checks |
+| Build and automation | **Private Development** | `a2a8f7d`, Win64 Editor and Game, 143/143 RIXE, 366 Blueprints clean, 293 portable and 58 release tests (§261) | 20 startup condition errors before automation |
+| Packaged regression | **Private Development, one PC** | `a2a8f7d`, 29/30 stable, `views` failed, inconclusive, passed (§261). Gun Game passed this time. | Investigate sampling gaps, retain earlier instability (§260). Two PCs and human checks pending |
 | Shipping package | **Private**, one PC | ZIP of `8987d09`: content, notices, three starts, language persistence, Depot lobby and bot-match start (§260) | Full hand-played host/client match on both maps, clean Windows |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §254 | |
@@ -126,7 +126,7 @@ hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-s
 
 1. Dedicated server: engine source now, or after 1.0 (#253).
 2. Melee attack for Gun Game rule 7: before or after 1.0 (#262).
-3. Remaining historical pull requests: [#347](https://github.com/zouavi/FRAYSHIFT/pull/347) (release test discovery delivered by #455; review any remaining historical documentation), [#356](https://github.com/zouavi/FRAYSHIFT/pull/356) (isolated Rust prototype; current save-recovery parity unproven). Previous PRs were integrated or closed as superseded; their branches and history remain.
+3. [#356](https://github.com/zouavi/FRAYSHIFT/pull/356) remains an isolated strict validator. Eight decisions differed from the C++ reader in 23 synthetic cases (§261). #347 was superseded by #455–457 and closed.
 4. Ban by a hash of the address (§172); health at a respawn and numbers of the distinctions (§210).
 5. Visual finish of the maps (#293), sounds and feel (#258), text of the website.
 6. A match by hand in the exact private ZIP, then its publication or not (#257).

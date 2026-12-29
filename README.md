@@ -75,7 +75,7 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 ## État du développement
 
-**État du code source au 28 décembre 2026 :** les PR #454, #455 et #456 sont intégrées. Les preuves de jeu les plus récentes concernent le candidat privé `8987d09` (code de jeu équivalent, pas une nouvelle compilation des SHA de fusion). Voir le [suivi §260](SUIVI_PHASES_RIXE.md#260-windows--intégration-github-et-stabilité-sur-un-pc-28-décembre-2026). La release publique test.10 reste inchangée.
+**Windows, 29 décembre 2026.** Le candidat privé Development `a2a8f7d` corrige l’onglet Classes, la position des PV au stand et la sauvegarde graphique. Sur un PC, 143 tests Unreal ont réussi et 29 des 30 scénarios ont été stables. Le [suivi §261](SUIVI_PHASES_RIXE.md#261-windows-p6) détaille les essais réseau. La version publique test.10 reste inchangée.
 
 **Historique au 26 décembre 2026** (`721ac62`). Depuis la [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), le jeu ouvre l’accueil au démarrage et au retour d’une partie réseau. L’arène est en pause pendant l’accueil. Classes donne accès à l’arsenal, Paramètres regroupe les réglages, Profil et Statistiques affichent les données locales. Cet accueil a été testé sur un seul PC. La test.10 téléchargeable contient cet accueil.
 
