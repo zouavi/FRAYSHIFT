@@ -151,6 +151,42 @@ namespace
 		return Path + TEXT(".bak");
 	}
 
+	// At most 20 named configurations and two small benchmark summaries. Bound both the
+	// primary and its backup, including writes that would rotate or overwrite either file.
+	constexpr int32 MaxGraphicsStateBytes = 256 * 1024;
+	bool SupportsGraphicsVersion(const TSharedPtr<FJsonObject>& Root)
+	{
+		// Old files without an explicit version keep their existing compatibility path.
+		double Version = 0.0;
+		return !Root->HasField(TEXT("Version"))
+			|| (Root->HasTypedField<EJson::Number>(TEXT("Version"))
+				&& Root->TryGetNumberField(TEXT("Version"), Version) && Version == 1.0);
+	}
+
+	enum class EGfxFileRead : uint8 { Missing, Protected, Readable };
+	EGfxFileRead ReadGraphicsFile(const FString& Path, FString& Json, TArray<uint8>* RawBytes = nullptr)
+	{
+		Json.Reset();
+		if (RawBytes) { RawBytes->Reset(); }
+		if (!IFileManager::Get().FileExists(*Path))
+		{
+			return EGfxFileRead::Missing;
+		}
+		bool bTooLarge = false;
+		if (!RixeSaveFile::ReadText(Path, MaxGraphicsStateBytes, Json, bTooLarge, RawBytes))
+		{
+			// A size limit cannot prove corruption: the header might be a newer format.
+			return EGfxFileRead::Protected;
+		}
+		TSharedPtr<FJsonObject> Root;
+		if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root)
+			&& Root.IsValid() && !SupportsGraphicsVersion(Root))
+		{
+			return EGfxFileRead::Protected;
+		}
+		return EGfxFileRead::Readable;
+	}
+
 	TSharedRef<FJsonObject> ValuesToJson(const FRixeGraphicsValues& V)
 	{
 		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
@@ -781,7 +817,7 @@ FString FRixeGraphicsState::ToJson() const
 bool FRixeGraphicsState::FromJson(const FString& Json)
 {
 	TSharedPtr<FJsonObject> Root;
-	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root) || !Root.IsValid())
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root) || !Root.IsValid() || !SupportsGraphicsVersion(Root))
 	{
 		return false;
 	}
@@ -882,29 +918,33 @@ bool FRixeGraphicsState::Load(const FString& Path)
 {
 	bKeepFile = false;
 	FString Json;
-	if (IFileManager::Get().FileExists(*Path))
+	const EGfxFileRead MainRead = ReadGraphicsFile(Path, Json);
+	if (MainRead == EGfxFileRead::Protected)
 	{
-		if (!FFileHelper::LoadFileToString(Json, *Path))
-		{
-			// Locked, not damaged: the player's configurations are still in it.
-			UE_LOG(LogRixeGraphics, Warning, TEXT("The graphics settings file cannot be opened: it is left alone for this session."));
-			ResetToDefault();
-			bKeepFile = true;
-			return false;
-		}
+		// Never move or replace a file that cannot be read safely or belongs to an unsupported version.
+		UE_LOG(LogRixeGraphics, Warning, TEXT("Graphics settings cannot be read safely: file preserved for this session."));
+		ResetToDefault();
+		bKeepFile = true;
+		return false;
+	}
+	if (MainRead == EGfxFileRead::Readable)
+	{
 		if (FromJson(Json))
 		{
 			return true;
 		}
-		const FString Kept = RixeLocalFiles::SetAsideDamaged(Path, true);
+		// Rename damaged data, rather than doing another unbounded read to keep a copy.
+		const FString Kept = RixeSaveFile::MoveAside(Path, TEXT("corrupt"));
 		UE_LOG(LogRixeGraphics, Warning, TEXT("Damaged graphics settings file, kept as '%s'."), *FPaths::GetCleanFilename(Kept));
 		bKeepFile = Kept.IsEmpty();
 	}
-	if (FFileHelper::LoadFileToString(Json, *GraphicsBackupPath(Path), FFileHelper::EHashOptions::None, FILEREAD_Silent) && FromJson(Json))
+	const EGfxFileRead BackupRead = ReadGraphicsFile(GraphicsBackupPath(Path), Json);
+	if (BackupRead == EGfxFileRead::Readable && FromJson(Json))
 	{
 		UE_LOG(LogRixeGraphics, Warning, TEXT("Graphics settings restored from the last valid copy."));
 		return true;
 	}
+	bKeepFile |= BackupRead == EGfxFileRead::Protected;
 	ResetToDefault();
 	return false;
 }
@@ -915,18 +955,30 @@ bool FRixeGraphicsState::Save(const FString& Path) const
 	{
 		return false;
 	}
-	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
-	// The previous file becomes the backup, but only while it is itself valid.
-	FString Old;
-	FRixeGraphicsState Check;
-	if (FFileHelper::LoadFileToString(Old, *Path, FFileHelper::EHashOptions::None, FILEREAD_Silent) && Check.FromJson(Old))
+	const FString NewJson = ToJson();
+	if (FTCHARToUTF8(*NewJson).Length() > MaxGraphicsStateBytes)
 	{
-		if (!RixeSaveFile::Copy(GraphicsBackupPath(Path), Path))
-		{
-			return false;
-		}
+		return false;
 	}
-	return RixeSaveFile::WriteText(Path, ToJson());
+	// A caller can create a state and save without loading first, or a file may have changed.
+	// Recheck both destinations to guard against downgrading an unsupported format or
+	// rotating a file too large to read. Reuse the exact bounded bytes, not a second file read.
+	FString Old, BackupJson;
+	TArray<uint8> OldBytes;
+	const EGfxFileRead MainRead = ReadGraphicsFile(Path, Old, &OldBytes);
+	const EGfxFileRead BackupRead = ReadGraphicsFile(GraphicsBackupPath(Path), BackupJson);
+	if (MainRead == EGfxFileRead::Protected || BackupRead == EGfxFileRead::Protected)
+	{
+		return false;
+	}
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+	FRixeGraphicsState Check;
+	if (MainRead == EGfxFileRead::Readable && Check.FromJson(Old)
+		&& !RixeSaveFile::Write(GraphicsBackupPath(Path), OldBytes))
+	{
+		return false;
+	}
+	return RixeSaveFile::WriteText(Path, NewJson);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
