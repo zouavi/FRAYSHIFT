@@ -5503,3 +5503,24 @@ Contrôles du 29 décembre, `Tools/RixeIntegrity`, un PC, dossiers fictifs seule
 - README complété avec la mise à jour `f10f6a4` vers `765e261` (§276).
 
 Non fait : le téléchargement (reprise, limite de débit) et les manifestes signés. Ils attendent trois décisions du propriétaire : qui garde la clé de signature, la page des versions GitHub est-elle la source officielle, et quelle bibliothèque réseau et de signature accepter. Non vérifié : coupure de courant, disque plein pendant une réparation, autre PC.
+
+## 284. Ultra GPU timings on Arena and Depot (29 December 2026)
+
+Keep the existing presets. Neither Lumen change showed a repeatable improvement across both maps. Related to #251.
+
+Private Development package `561abeb5-aim`, UE 5.8, Windows 10, i5-4670K, GTX 1070 (582.78), D3D12, 1920×1080 at 100%, Ultra, software Lumen, uncapped, VSync off. Same executable throughout. The source comparison against `d73e8dae` showed no changes to Config, Content or rendering code. This was a packaged diagnostic on the earlier build.
+
+A used the logged defaults. B changed only `r.Lumen.RadianceCache.SortTraceTiles` from 0 to 1. C changed only `r.Lumen.DiffuseIndirect.CullGridPixelSize` from 64 to 32. Each long run used one uninterrupted listen match with a stationary player and a median of 20 moving pawns in each window. Starting 20 seconds after possession, each 36-second block excluded the first five seconds and the last second. Timings below pool two windows per setting, about 60 seconds total. Percentiles use nearest rank. All times are milliseconds.
+
+| Map and order | Setting | FPS | GPU mean | GPU p95 | GPU p99 | Frame p95 | Frame p99 | LumenScreenProbeGather mean |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| arena CBAABC | A | 14.034 | 70.462 | 71.486 | 71.864 | 72.458 | 73.038 | 37.398 |
+| arena CBAABC | B | 14.054 | 70.36 | 71.464 | 71.997 | 72.485 | 73.548 | 37.269 |
+| arena CBAABC | C | 14.323 | 69.031 | 71.289 | 71.56 | 72.261 | 72.974 | 36.168 |
+| depot ABCCBA | A | 14.547 | 67.998 | 70.475 | 71.175 | 71.42 | 72.418 | 43.706 |
+| depot ABCCBA | B | 14.597 | 67.755 | 68.884 | 69.534 | 70.075 | 71.166 | 43.263 |
+| depot ABCCBA | C | 14.44 | 68.504 | 69.81 | 70.624 | 70.969 | 72.429 | 43.824 |
+
+B saved 0.102 ms on Arena and 0.243 ms on Depot on average, while Arena GPU p99 rose by 0.133 ms. C saved 1.431 ms on Arena but cost 0.506 ms on Depot. The two Arena C windows averaged 67.429 and 70.710 ms against 70.181 and 70.745 ms for A. Window variation limits attribution. The shorter screening runs reversed the B mean on Arena and the C mean on Depot. One short window per map failed the moving pawn criterion and was excluded.
+
+All four host logs passed the map, preset and match checks. Six private player-view captures show matching viewpoints per map. Bot activity varied and periodic position logging increased during the long runs. One PC, no deterministic replay, independent package repetitions or human visual acceptance. No runtime change.
