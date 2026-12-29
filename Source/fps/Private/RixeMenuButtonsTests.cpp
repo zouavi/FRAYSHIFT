@@ -329,17 +329,17 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 #if WITH_EDITOR
 	auto& Localization = FTextLocalizationManager::Get();
 	const bool bPreview = Localization.IsGameLocalizationPreviewEnabled();
-	const struct { const TCHAR* Id; const TCHAR* Fr; const TCHAR* En; const TCHAR* Zh; } LocalizedProfiles[] = {
-		{ TEXT("AR"), TEXT("Fusil d'assaut\n720/min   22 pts"), TEXT("Assault rifle\n720/min   22 pts"), TEXT("突击步枪\n720/分   22 点") },
-		{ TEXT("SMG"), TEXT("Mitraillette\n900/min   17 pts"), TEXT("SMG\n900/min   17 pts"), TEXT("冲锋枪\n900/分   17 点") },
-		{ TEXT("LMG"), TEXT("Mitrailleuse\n600/min   24 pts"), TEXT("Machine gun\n600/min   24 pts"), TEXT("机枪\n600/分   24 点") },
-		{ TEXT("DMR"), TEXT("Fusil tactique\n300/min   40 pts"), TEXT("Marksman rifle\n300/min   40 pts"), TEXT("精确射手步枪\n300/分   40 点") },
-		{ TEXT("Sniper"), TEXT("Précision\n50/min   90 pts"), TEXT("Sniper rifle\n50/min   90 pts"), TEXT("狙击步枪\n50/分   90 点") },
-		{ TEXT("Shotgun"), TEXT("Pompe\n71/min   9 × 13 pts"), TEXT("Shotgun\n71/min   9 × 13 pts"), TEXT("霰弹枪\n71/分   9 × 13 点") },
-		{ TEXT("Pistol"), TEXT("Pistolet\n400/min   20 pts"), TEXT("Pistol\n400/min   20 pts"), TEXT("手枪\n400/分   20 点") },
-		{ TEXT("Revolver"), TEXT("Revolver\n143/min   45 pts"), TEXT("Revolver\n143/min   45 pts"), TEXT("左轮手枪\n143/分   45 点") }
+	const struct { const TCHAR* Id; const TCHAR* Fr; const TCHAR* En; const TCHAR* Zh; const TCHAR* Ja; } LocalizedProfiles[] = {
+		{ TEXT("AR"), TEXT("Fusil d'assaut\n720/min   22 pts"), TEXT("Assault rifle\n720/min   22 pts"), TEXT("突击步枪\n720/分   22 点"), TEXT("アサルトライフル\n720/分   22 pts") },
+		{ TEXT("SMG"), TEXT("Mitraillette\n900/min   17 pts"), TEXT("SMG\n900/min   17 pts"), TEXT("冲锋枪\n900/分   17 点"), TEXT("サブマシンガン\n900/分   17 pts") },
+		{ TEXT("LMG"), TEXT("Mitrailleuse\n600/min   24 pts"), TEXT("Machine gun\n600/min   24 pts"), TEXT("机枪\n600/分   24 点"), TEXT("マシンガン\n600/分   24 pts") },
+		{ TEXT("DMR"), TEXT("Fusil tactique\n300/min   40 pts"), TEXT("Marksman rifle\n300/min   40 pts"), TEXT("精确射手步枪\n300/分   40 点"), TEXT("マークスマンライフル\n300/分   40 pts") },
+		{ TEXT("Sniper"), TEXT("Précision\n50/min   90 pts"), TEXT("Sniper rifle\n50/min   90 pts"), TEXT("狙击步枪\n50/分   90 点"), TEXT("スナイパーライフル\n50/分   90 pts") },
+		{ TEXT("Shotgun"), TEXT("Pompe\n71/min   9 × 13 pts"), TEXT("Shotgun\n71/min   9 × 13 pts"), TEXT("霰弹枪\n71/分   9 × 13 点"), TEXT("ショットガン\n71/分   9 × 13 pts") },
+		{ TEXT("Pistol"), TEXT("Pistolet\n400/min   20 pts"), TEXT("Pistol\n400/min   20 pts"), TEXT("手枪\n400/分   20 点"), TEXT("ピストル\n400/分   20 pts") },
+		{ TEXT("Revolver"), TEXT("Revolver\n143/min   45 pts"), TEXT("Revolver\n143/min   45 pts"), TEXT("左轮手枪\n143/分   45 点"), TEXT("リボルバー\n143/分   45 pts") }
 	};
-	for (const TCHAR* Language : { TEXT("en"), TEXT("zh-Hans"), TEXT("fr") })
+	for (const TCHAR* Language : { TEXT("en"), TEXT("zh-Hans"), TEXT("fr"), TEXT("ja") })
 	{
 		Localization.EnableGameLocalizationPreview(Language);
 		Localization.WaitForAsyncTasks();
@@ -349,7 +349,8 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 			const auto* Tile = Image && Image->GetParent() ? Image->GetParent()->GetParent() : nullptr;
 			const auto* Caption = Tile ? Cast<UTextBlock>(Tile->GetChildAt(1)) : nullptr;
 			const TCHAR* ExpectedText = FCString::Strcmp(Language, TEXT("fr")) == 0 ? Profile.Fr :
-				FCString::Strcmp(Language, TEXT("en")) == 0 ? Profile.En : Profile.Zh;
+				FCString::Strcmp(Language, TEXT("en")) == 0 ? Profile.En :
+				FCString::Strcmp(Language, TEXT("ja")) == 0 ? Profile.Ja : Profile.Zh;
 			TestTrue(FString::Printf(TEXT("%s updates to %s without recreating the comparison"), Profile.Id, Language),
 				Caption && Caption->GetText().ToString() == ExpectedText);
 		}
