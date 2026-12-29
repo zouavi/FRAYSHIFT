@@ -87,7 +87,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | Volumes and sound indicator | **Earlier** | §§143, 198, 242; automation of the current code | Listening by a person ([#258](https://github.com/zouavi/FRAYSHIFT/issues/258)) |
 | Crosshair | **Earlier** | §153; restored with a backup in `restore` (§251) | |
 | Team colours (spec 88) | **Current** for the settings and their effect | `colours` (§251, one of its runs inconclusive); §§154, 214, 241 | Every palette on both maps under varied light; a colour-blind person ([#263](https://github.com/zouavi/FRAYSHIFT/issues/263)) |
-| HUD, radar, team pings, death summary | **Current** | `pings`, `recap` (§251); §§227, 239–241 | The hit zone of the death summary is not shown (§199) |
+| HUD, radar, team pings, death summary | **Current** | `pings`, `recap` (§251); §§227, 239–241. Head/body labels are implemented since the 11B integration (`17adee6`); one-PC Development `a2a8f7d` native client logs contain both labels, including mixed zones. | Visual HUD review in the three languages; no finer body-zone granularity claimed |
 | Gamepad in the menus | **One PC cannot** without the device | Simulated input only (§§239, 243) | A real gamepad (#263) |
 | Local bug report (spec 69) | **Source verified** | #360 closed. Its README, redact.rs and report.rs match main. #452 provides Rust CI. | No fresh end-to-end privacy review of a real report |
 | Showcase website (spec 83) | **Current** | Online, names test.10 as a test version | Review of the current text by the owner |
