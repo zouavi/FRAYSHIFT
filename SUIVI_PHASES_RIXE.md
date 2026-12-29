@@ -5480,3 +5480,16 @@ Paquet Development `561abeb5` (Source, Content et Config identiques à main `8ef
 - Règles du Gun Game relues en entier : suicide, bots, égalité au dernier palier ; aucun défaut trouvé. La mêlée n'est pas ajoutée, elle attend une décision du propriétaire.
 
 Non vérifié : deux PC, paquet Shipping.
+
+## 282. Sécurité et confidentialité : nom de compte dans les rapports de bug
+
+Contrôles du 29 décembre, code `f3e5fb2`, un PC.
+
+- Défaut trouvé à la lecture : `FPlatformProcess::UserName()` rend le compte Windows sans espaces, points ni tirets. « Jean Dupont » n'était donc pas reconnu dans un texte, et restait dans le rapport. Corrigé : le nom tel qu'il est écrit, sa forme courte et le nom du dossier du profil sont tous masqués.
+- Second défaut : une ligne longue était coupée avant le nettoyage ; un nom ou un code de connexion à cheval sur la limite gardait un morceau. Le nettoyage passe maintenant avant la coupe.
+- Trois lignes `Error` du Gun Game, reprises par les rapports, n'écrivent plus le pseudonyme du joueur.
+- Nouveau test `RIXE.BugReport.AccountName`, avec 60 positions de coupe.
+- Relu sans défaut : codes de connexion absents des journaux, bannissements journalisés sans adresse, rapport borné et montré avant envoi. Dépendances : §274.
+- `Tools/verify.ps1` : éditeur et jeu compilés, 147 tests `RIXE` sur 147, CompileAllBlueprints 0 erreur et 0 avertissement.
+
+Limite connue : un nom de compte inconnu du jeu et contenant des espaces, dans un chemin, laisse sa partie centrale. Non vérifié : paquet reconstruit avec ce code, compte Windows réel avec espaces.
