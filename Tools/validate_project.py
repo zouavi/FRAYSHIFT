@@ -13,12 +13,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
-
-try:
-    from PIL import Image
-except ImportError:  # UE's bundled Python has no Pillow; only the generator smoke tests need it.
-    Image = None
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
@@ -701,7 +697,7 @@ def main() -> None:
     validate_web_prototype_syntax()
 
     # CI installs every dependency and must run the generators; a local Python may lack them.
-    missing = [name for name in ("numpy", "PIL") if importlib.util.find_spec(name) is None]
+    missing = [name for name in ("numpy",) if importlib.util.find_spec(name) is None]
     if missing and not os.environ.get("CI"):
         print(f"OK: static checks passed; generator smoke tests SKIPPED (no {', '.join(missing)}; CI runs them).")
         return
@@ -774,17 +770,16 @@ def main() -> None:
         require(result.returncode == 0, f"scope texture generator failed: {result.stderr[-2000:]}")
         texture_path = output_dir / "T_RixeScope.png"
         require(texture_path.is_file() and texture_path.stat().st_size > 0, "scope texture PNG was not generated")
+        from rixe_png import read_generated_rgba_png
         try:
-            with Image.open(texture_path) as texture:
-                require(texture.format == "PNG", "scope texture output is not PNG")
-                require(texture.size == (4096, 1024), f"unexpected scope texture size: {texture.size}")
-                require(texture.mode == "RGBA", f"unexpected scope texture mode: {texture.mode}")
-                center = texture.getpixel((2048, 512))
-                transparent_area = texture.getpixel((2248, 712))
-                require(center[0] >= 240 and center[3] >= 240, "scope reticle center dot is missing")
-                require(transparent_area[3] == 0, "scope lens interior should retain transparency")
-        except OSError as exc:
+            rgba = read_generated_rgba_png(texture_path, 4096, 1024)
+        except (OSError, ValueError, zlib.error) as exc:
             raise SystemExit(f"FAILED: cannot read generated scope texture: {exc}") from exc
+        center_index = (512 * 4096 + 2048) * 4
+        transparent_index = (712 * 4096 + 2248) * 4
+        center = rgba[center_index:center_index + 4]
+        require(center[0] >= 240 and center[3] >= 240, "scope reticle center dot is missing")
+        require(rgba[transparent_index + 3] == 0, "scope lens interior should retain transparency")
 
     print(
         f"OK: UE {project['EngineAssociation']}; {len(python_files)} Python tools; "
