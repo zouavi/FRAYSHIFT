@@ -10,7 +10,6 @@
 class AActor;
 class AController;
 class APawn;
-class APlayerStart;
 class UDamageType;
 struct FRixeDeathEvent;
 
@@ -118,7 +117,8 @@ private:
 
 	struct FBirth
 	{
-		TWeakObjectPtr<const APlayerStart> Start;
+		FName Start;
+		FVector Location;
 		double Time = 0.0;
 		int32 Team = -1;
 	};
@@ -139,15 +139,15 @@ private:
 	};
 
 	/** Everything about a start but its sight, which costs line traces: see IsInSight. */
-	FRixeSpawnCandidate Evaluate(const APlayerStart* Start, const TArray<FOther>& Others, int32 Team, bool bFreeForAll) const;
+	FRixeSpawnCandidate Evaluate(FName Start, const FVector& Place, const TArray<FOther>& Others, int32 Team, bool bFreeForAll) const;
 	/** An enemy would have a clear line to Pawn standing on this start. */
-	bool IsInSight(const APlayerStart* Start, const TArray<FOther>& Others, const APawn* Pawn) const;
+	bool IsInSight(const FVector& Place, const TArray<FOther>& Others, const APawn* Pawn) const;
 	void HandleDeath(const FRixeDeathEvent& Death);
 
 	UFUNCTION()
 	void HandleDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser);
 
-	TMap<TWeakObjectPtr<const APlayerStart>, double> LastUse;
+	TMap<FName, double> LastUse;
 	TArray<FDeathSpot> Deaths;
 	/** Pawns not hit yet, with their spawn time. */
 	TMap<TWeakObjectPtr<const AActor>, double> Fresh;
