@@ -11,8 +11,9 @@ fills (or trims) each team to N, so N=1 gives 2 pawns, N=5 gives 10 and N=10 giv
 the local player included. The player stays idle at spawn; bots fight each other.
 
 The first --warmup seconds of each capture (loading, bot spawning) are discarded.
-Live runs measure at most the final --seconds of the remaining capture, so the
-launcher start-up allowance does not extend the reported window.
+Live runs measure the final --seconds of the remaining capture, keeping the
+whole frame that crosses the left boundary if the excess is small. A large
+boundary stall invalidates the run instead of disappearing from the report.
 Frame rate is uncapped (t.MaxFPS 0, r.VSync 0).
 
 It only measures one machine, one scene, an idle local player and a listen host with
@@ -162,16 +163,25 @@ def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise:
         captured_ms = math.fsum(ft[start:])
         if captured_ms < budget_ms:
             raise SystemExit(f"{path}: only {captured_ms / 1000:.2f}s after warmup; need {seconds}s")
-        # Work back from the end: keep the launch allowance out of the report.
-        # Keep whole frames, and use the same starting row for every CSV column.
+        # Work back from the end. Every counter uses the same whole frames.
+        # A slow machine can have a normal frame longer than the hitch threshold.
+        # Include the crossing frame rather than silently dropping a hitch or
+        # rejecting an otherwise valid Ultra capture due to boundary alignment.
         i, remaining = len(ft), budget_ms
-        while i > start and ft[i - 1] <= remaining:
+        epsilon_ms = 1e-6
+        while i > start and ft[i - 1] <= remaining + epsilon_ms:
             i -= 1
             remaining -= ft[i]
-        # A long stall on the left boundary could otherwise turn a requested
-        # minute into a few seconds of apparently smooth frames.
-        if remaining > SPIKE_MS:
-            raise SystemExit(f"{path}: measurement window cut short by a frame over {SPIKE_MS:g} ms")
+        if remaining > epsilon_ms:
+            if i == start:
+                raise SystemExit(f"{path}: measurement window cut short")
+            # A large stall spanning the boundary cannot be compared fairly.
+            # Allow the larger of the existing spike threshold and ordinary
+            # measured frame duration, not a hardware-specific FPS threshold.
+            tolerance_ms = max(SPIKE_MS, statistics.median(ft[i:]) if i < len(ft) else 0)
+            if ft[i - 1] - remaining > tolerance_ms:
+                raise SystemExit(f"{path}: measurement window cut short by a boundary stall")
+            i -= 1
         start = i
     ft = ft[start:]
     if len(ft) < 100:

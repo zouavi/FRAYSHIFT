@@ -84,6 +84,34 @@ class MeasurementWindowTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "window cut short"):
                 perf_baseline.summarise(csv, 0, 5)
 
+    def test_slow_constant_capture_does_not_depend_on_boundary_alignment(self):
+        for frame_ms in (72, 73, 74, 75, 96, 123):
+            with self.subTest(frame_ms=frame_ms), tempfile.TemporaryDirectory() as root:
+                csv = Path(root) / "capture.csv"
+                csv.write_text("FrameTime,GPUTime\n" + f"{frame_ms},70\n" * 1000, encoding="utf-8")
+                result = perf_baseline.summarise(csv, 0, 60, precise=True)
+                self.assertGreaterEqual(result["seconds"], 60)
+                self.assertLess(result["seconds"], 60 + frame_ms / 1000 + 1e-8)
+                self.assertAlmostEqual(result["avg_fps"], 1000 / frame_ms)
+                self.assertEqual(result["spikes_over_50ms"], result["frames"])
+                self.assertEqual(result["GPUTime_avg"], 70)
+
+    def test_boundary_hitch_is_not_silently_removed(self):
+        with tempfile.TemporaryDirectory() as root:
+            csv = Path(root) / "capture.csv"
+            csv.write_text("FrameTime,GPUTime\n60,45\n" + "16,10\n" * 124, encoding="utf-8")
+            result = perf_baseline.summarise(csv, 0, 2, precise=True)
+            self.assertEqual(result["frames"], 125)
+            self.assertEqual(result["spikes_over_50ms"], 1)
+            self.assertAlmostEqual(result["seconds"], 2.044)
+
+    def test_unrepresentative_boundary_hitch_is_rejected_not_hidden(self):
+        with tempfile.TemporaryDirectory() as root:
+            csv = Path(root) / "capture.csv"
+            csv.write_text("FrameTime\n200\n" + "16\n" * 124, encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "window cut short"):
+                perf_baseline.summarise(csv, 0, 2)
+
     def test_short_capture_does_not_report_a_full_measurement(self):
         with tempfile.TemporaryDirectory() as root:
             csv = Path(root) / "capture.csv"

@@ -56,7 +56,8 @@ class ComparisonTest(unittest.TestCase):
         self.assertIn(f"{baseline.MAPS[map_name]}?listen", argv)
         self.assertIn("-ini:Engine:[ConsoleVariables]:rixe.match.ScoreLimit=1000", argv)
         cmd = next(arg for arg in argv if arg.startswith("-ExecCmds="))
-        self.assertIn("rixe.gfx.Show" if preset == "balanced" else "rixe.gfx.Preset perf", cmd)
+        self.assertIn("rixe.gfx.Show" if preset == "balanced" else
+                      "rixe.gfx.Preset " + ("perf" if preset == "performance" else preset), cmd)
         self.assertIn("rixe.test.report 30", cmd)
         self.assertIn("TeamSize 10", cmd)
         self.assertTrue(cmd.endswith(", csv.ForceExit 1, rixe.test.after 85 csvprofile stop"))
@@ -94,6 +95,35 @@ class ComparisonTest(unittest.TestCase):
                             "depot", "performance")
         report = json.loads((self.out / "comparison.json").read_text())
         self.assertEqual(report["medians"]["GameThreadTime_avg"], {"reference": 9, "candidate": 9, "delta": 0})
+
+    def test_all_fixed_presets_have_a_comparable_launch(self):
+        for preset in ("ultraperf", "high", "veryhigh", "ultra"):
+            with self.subTest(preset=preset):
+                self.out = self.root / ("output-" + preset)
+                self.run_comparison(lambda args: self.write_capture(args, 9, preset=preset), preset=preset)
+                report = json.loads((self.out / "comparison.json").read_text())
+                self.assertEqual(report["preset"], preset)
+                self.assertNotIn("target", report["medians"]["GameThreadTime_avg"])
+                self.assertEqual(report["medians"]["frame_ms_p99"]["candidate"], 16)
+
+    def test_active_label_can_use_any_supported_game_locale(self):
+        path = self.root / "host.log"
+        for preset, names in {
+            "ultraperf": ("Ultra performance", "超高性能"),
+            "performance": ("Performance", "性能"),
+            "balanced": ("Équilibré", "Balanced", "均衡"),
+            "high": ("Qualité élevée", "High", "高画质"),
+            "veryhigh": ("Très haute qualité", "Very high", "超高画质"),
+            "ultra": ("Ultra", "极致"),
+        }.items():
+            for name in names:
+                with self.subTest(preset=preset, label=name):
+                    log = host_log().replace("Active: Équilibré", f"Active: {name}")
+                    path.write_text(log, encoding="utf-8")
+                    self.assertEqual(compare.check_log(path, "arena", preset)["active"], name)
+        path.write_text(host_log().replace("Active: Équilibré", "Active: High"), encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            compare.check_log(path, "arena", "balanced")
 
     def test_reject_incomplete_or_wrong_log(self):
         path = self.root / "host.log"

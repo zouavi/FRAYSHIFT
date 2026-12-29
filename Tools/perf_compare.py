@@ -16,7 +16,19 @@ from pathlib import Path
 
 import perf_baseline as baseline
 
-PRESETS = {"balanced": "Équilibré", "performance": "Performance"}
+# Fixed presets and labels from RixeGraphicsPresets.cpp and the cooked
+# FRAYSHIFT French, English and Simplified Chinese localization catalogs.
+PRESETS = {"ultraperf": "Ultra performance", "performance": "Performance",
+           "balanced": "Équilibré", "high": "Qualité élevée",
+           "veryhigh": "Très haute qualité", "ultra": "Ultra"}
+PRESET_LABELS = {
+    "ultraperf": ("Ultra performance", "超高性能"),
+    "performance": ("Performance", "性能"),
+    "balanced": ("Équilibré", "Balanced", "均衡"),
+    "high": ("Qualité élevée", "High", "高画质"),
+    "veryhigh": ("Très haute qualité", "Very high", "超高画质"),
+    "ultra": ("Ultra", "极致"),
+}
 WARMUP, SECONDS, TEAM = 25, 60, 10
 RESOLUTION = "1920x1080"
 # Provisional Balanced targets, SUIVI section 53. One measured minute per run.
@@ -45,9 +57,9 @@ def check_log(path: Path, map_name: str, preset: str) -> dict[str, str]:
         "weapon models": r"level -?\d+ of \d+",
         "ray tracing": r"r\.RayTracing\.Enable=-?\d+ r\.Lumen\.HardwareRayTracing=-?\d+ IsRayTracingEnabled=[01]",
     }
-    settings = {}
-    if "(first start, default preset)" not in log or active != [PRESETS[preset]]:
+    if "(first start, default preset)" not in log or len(active) != 1 or active[0] not in PRESET_LABELS[preset]:
         raise SystemExit(f"{path}: could not confirm {preset}")
+    settings = {"active": active[0]}
     for label, pattern in diagnostics.items():
         lines = re.findall(rf"LogRixeGraphics: Display:[ \t]+{re.escape(label)}:[ \t]+(.+)", log)
         if len(lines) != 1 or re.fullmatch(pattern, lines[0]) is None:
@@ -59,9 +71,10 @@ def check_log(path: Path, map_name: str, preset: str) -> dict[str, str]:
 def capture(exe: Path, folder: Path, map_name: str, preset: str) -> dict:
     baseline.check_idle()
     folder.mkdir()
-    # Check Balanced on first launch without forcing it. Select Performance
-    # only in this run's private profile. Both commands log the engine values.
-    graphics = "rixe.gfx.Show" if preset == "balanced" else "rixe.gfx.Preset perf"
+    # Check Balanced on first launch without forcing it. Select other fixed
+    # presets only in this run's private profile. Both commands log engine values.
+    command = "perf" if preset == "performance" else preset
+    graphics = "rixe.gfx.Show" if preset == "balanced" else f"rixe.gfx.Preset {command}"
     extra = f"{graphics}, r.GPUCsvStatsEnabled 1, rixe.test.report 30"
     path = baseline.run(exe, TEAM, SECONDS, WARMUP, RESOLUTION, False, extra, 7791, folder,
                         map_name=map_name, single_match=True)
@@ -77,7 +90,9 @@ def compare(runs: dict[str, list[dict]], preset: str, map_name: str) -> dict:
     """Compare equal-weight run medians. Never average away an absent metric."""
     limits = LIMITS | MAP_LIMITS[map_name]
     metrics = {}
-    for key in ("avg_fps", *limits):
+    for key in ("avg_fps", *limits, "frame_ms_avg", "frame_ms_p50", "frame_ms_p99",
+                "frame_ms_max", "RenderThreadTime_avg", "RHIThreadTime_avg", "GPUTime_p95",
+                "PhysicalUsedMB_max", "VirtualUsedMB_max"):
         row = {}
         for role, samples in runs.items():
             values = [sample.get(key) for sample in samples]
