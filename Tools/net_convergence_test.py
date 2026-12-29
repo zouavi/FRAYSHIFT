@@ -45,7 +45,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import NamedTuple
 
-from match_rules_test import CAP_FPS
+from match_rules_test import CAP_FPS, NULL_RHI_ARGS
 from net_conditions_test import LOST, MAPS, PROFILES, SCRIPT_ERRORS, SHORT_MATCH, count, kill, lines, stats, text
 from net_moderation_test import all_names, last_names, wait_for
 
@@ -423,7 +423,7 @@ def play(exe: Path, logs: Path, map_name: str, timeout: int, *options: str) -> N
     def launch(name: str, target: str, cmds: str, *extra: str) -> subprocess.Popen:
         user = logs / f"user_{name}"
         user.mkdir()
-        procs.append(subprocess.Popen([str(exe), "fps", target, "-nullrhi", CAP_FPS, "-nosound", "-unattended", "-nosteam",
+        procs.append(subprocess.Popen([str(exe), "fps", target, *NULL_RHI_ARGS, CAP_FPS, "-nosound", "-unattended", "-nosteam",
                                        f"-ExecCmds=rixe.test.where, {cmds}", f"-abslog={logs / name}.log", f"-UserDir={user}", *options, *extra]))
         return procs[-1]
 

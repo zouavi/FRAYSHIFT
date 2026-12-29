@@ -36,7 +36,7 @@ from pathlib import Path
 
 from net_conditions_test import SCRIPT_ERRORS, SHORT_MATCH, count, kill, lines, text
 from net_moderation_test import MAPS, all_names, last_names, wait_for
-from match_rules_test import CAP_FPS
+from match_rules_test import CAP_FPS, NULL_RHI_ARGS
 
 ROOT = Path(__file__).resolve().parents[1]
 PORT = 7793
@@ -162,7 +162,7 @@ def main() -> int:
     def launch(name: str, target: str, cmds: str, *extra: str) -> subprocess.Popen:
         user = logs / name
         user.mkdir()
-        procs.append(subprocess.Popen([str(exe), "fps", target, "-nullrhi", CAP_FPS, "-nosound", "-unattended", "-nosteam",
+        procs.append(subprocess.Popen([str(exe), "fps", target, *NULL_RHI_ARGS, CAP_FPS, "-nosound", "-unattended", "-nosteam",
                                        f"-ExecCmds={cmds}", f"-abslog={log(name)}", f"-UserDir={user}", *extra]))
         return procs[-1]
 

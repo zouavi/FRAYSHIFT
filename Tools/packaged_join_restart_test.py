@@ -28,7 +28,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from match_rules_test import CAP_FPS, OVERRIDE
+from match_rules_test import CAP_FPS, OVERRIDE, NULL_RHI_ARGS
 from packaged_late_join_test import MAPS, NET_ERRORS, SCRIPT_ERRORS, count, stop, text, wait_for
 
 LOGIN = re.compile(r"rixe\.test\.restartonjoin: login (\d+), restart after (-?[\d.]+) s")
@@ -162,7 +162,7 @@ def main() -> int:
         log = logs / f"{role}.log"
         user = logs / f"{role}_user"
         user.mkdir()
-        return subprocess.Popen([str(exe), "fps", where, "-nullrhi", CAP_FPS, "-nosound", "-unattended", *network, *more,
+        return subprocess.Popen([str(exe), "fps", where, *NULL_RHI_ARGS, CAP_FPS, "-nosound", "-unattended", *network, *more,
                                  f"-ExecCmds={','.join(commands)}", f"-UserDir={user.as_posix()}",
                                  f"-abslog={log.as_posix()}"]), log
 

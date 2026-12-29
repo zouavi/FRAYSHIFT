@@ -32,7 +32,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from match_rules_test import CAP_FPS, LOG_EVERY, last_board
+from match_rules_test import CAP_FPS, LOG_EVERY, last_board, NULL_RHI
 from net_conditions_test import TIMEOUT_INI, suspend
 from net_name_test import BAD, MAP, REPORT, text, wait_for
 
@@ -151,7 +151,7 @@ def main() -> int:
     codes = {role: root / role / "Saved/Logs/rixe_code.txt" for role in paths}
     settings = " ".join(f"-ini:Game:[/Script/fps.RixeRejoinSettings]:{key}={RETRY_FOR}"
                         for key in ("GraceSeconds", "GunGameGraceSeconds"))
-    quiet = f"-nullrhi {CAP_FPS} {TIMEOUT_INI.format(TIMEOUT)} {settings} -nosound -unattended {LOG_EVERY}"
+    quiet = f"{NULL_RHI} {CAP_FPS} {TIMEOUT_INI.format(TIMEOUT)} {settings} -nosound -unattended {LOG_EVERY}"
     procs: dict[str, subprocess.Popen] = {}
     steps: list[str] = []
     frozen = ""

@@ -45,7 +45,7 @@ import zlib
 from pathlib import Path
 
 from keys_test import LINE as KEYS
-from match_rules_test import CAP_FPS, MAP, OVERRIDE, text, wait_for
+from match_rules_test import CAP_FPS, MAP, OVERRIDE, text, wait_for, NULL_RHI
 
 NAME, FRIEND, SERVER, BLOCKED = "ProfilUn", "AmiCommun", "203.0.113.5:7777\tServeur favori\n", "nombloque\n"
 ERASE = "/profil effacer confirmer"
@@ -171,7 +171,7 @@ class Game:
         # Inside the user directory it is the log that the game keeps by itself: that one must go too when all is erased.
         file = "" if user in log.parents else f'-abslog="{log.as_posix()}" '
         # FSR frame interpolation requires a real viewport even when disabled in the graphics menu.
-        self.proc = subprocess.Popen(f'"{exe}" fps {" ".join(before)}{"" if windowed else f" -nullrhi -DisablePlugins=FSR {CAP_FPS}"} -nosound -unattended -language=fr '
+        self.proc = subprocess.Popen(f'"{exe}" fps {" ".join(before)}{"" if windowed else f" {NULL_RHI} {CAP_FPS}"} -nosound -unattended -language=fr '
                                      f'-UserDir="{user.as_posix()}" {file}-ExecCmds="{", ".join(commands)}"')
 
     def __enter__(self) -> "Game":

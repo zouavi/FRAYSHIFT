@@ -28,10 +28,10 @@ import sys
 import time
 from pathlib import Path
 
-from match_rules_test import CAP_FPS
+from match_rules_test import CAP_FPS, NULL_RHI_ARGS
 
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
-LIGHT = ["-nullrhi", CAP_FPS, "-nosound", "-unattended"]
+LIGHT = [*NULL_RHI_ARGS, CAP_FPS, "-nosound", "-unattended"]
 MATCH_FULL_MESSAGE = r"Network error shown to the player: (?:Partie complète : il n'y a plus de place\.|Match full\.|对局已满。)(?=[ \t]*\r?\n|[ \t]*$)"
 
 

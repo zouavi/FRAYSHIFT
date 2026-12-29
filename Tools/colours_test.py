@@ -28,7 +28,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from match_rules_test import CAP_FPS, MAP, text, wait_for
+from match_rules_test import CAP_FPS, MAP, text, wait_for, NULL_RHI_ARGS
 
 LINE = re.compile(r"rixe\.test\.colours: (alone|host|client), preset (\d+), active ([01]), team ([01]); "
                   r"ally bodies \[(.*?)\] bars \[(.*?)\] hidden \[(.*?)\]; "
@@ -148,7 +148,7 @@ def main() -> int:
         log.unlink(missing_ok=True)
 
     def start(name: str, place: str, user: Path, commands: list[str], *more: str) -> subprocess.Popen:
-        return subprocess.Popen([str(exe), "fps", place, *more, CAP_FPS, "-nullrhi", "-nosound", "-unattended",
+        return subprocess.Popen([str(exe), "fps", place, *more, CAP_FPS, *NULL_RHI_ARGS, "-nosound", "-unattended",
                                  f"-abslog={logs[name]}", f"-UserDir={user}", "-ExecCmds=" + ",".join(commands)])
 
     def seen(name: str) -> list[dict]:

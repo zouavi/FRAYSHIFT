@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from match_rules_test import BAD, CAP_FPS, GUN_DEATH, GUN_ON, GUN_OVER, GUN_RULES, LOG_EVERY, OVERRIDE, RULES, ladder, text, wait_for
+from match_rules_test import BAD, CAP_FPS, GUN_DEATH, GUN_ON, GUN_OVER, GUN_RULES, LOG_EVERY, OVERRIDE, RULES, ladder, text, wait_for, NULL_RHI
 
 ROLES = ("host", "guest1", "guest2")
 IN_LOBBY = re.compile(r"rixe\.test\.lobby: in lobby, gungame (\d), map (\S+)")
@@ -104,7 +104,7 @@ def main() -> int:
         codes[role].parent.mkdir(parents=True)
         if role != "host":
             codes[role].write_bytes(codes["host"].read_bytes())
-        view = "-windowed -ResX=960 -ResY=600 -WinX=40 -WinY=40" if args.windowed and role == "host" else "-nullrhi"
+        view = "-windowed -ResX=960 -ResY=600 -WinX=40 -WinY=40" if args.windowed and role == "host" else NULL_RHI
         procs[role] = subprocess.Popen(
             f'"{exe}" -ExecCmds="{commands}{aim}" {view} {CAP_FPS} -nosound -unattended {LOG_EVERY} '
             f'{OVERRIDE.format("TimeLimit", args.time_limit)} {OVERRIDE.format("ScoreLimit", 1000)} '

@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from match_rules_test import CAP_FPS
+from match_rules_test import CAP_FPS, NULL_RHI
 from net_name_test import BAD, MAP, text, wait_for
 
 PLAYER = "Victim1"
@@ -93,7 +93,7 @@ def main() -> int:
 
     def start(role: str, commands: str) -> None:
         options = f'-UserDir="{(root / role).as_posix()}" -abslog="{paths[role].as_posix()}"'
-        procs[role] = subprocess.Popen(f'"{exe}" {MAP} -ExecCmds="{commands}" -nullrhi {CAP_FPS} -nosound -unattended {options}')
+        procs[role] = subprocess.Popen(f'"{exe}" {MAP} -ExecCmds="{commands}" {NULL_RHI} {CAP_FPS} -nosound -unattended {options}')
 
     def step(name: str, cond, seconds: int) -> None:
         if not wait_for(cond, seconds, *procs.values()):

@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from match_rules_test import BOARD, CAP_FPS, LOG_EVERY, ROW
+from match_rules_test import BOARD, CAP_FPS, LOG_EVERY, ROW, NULL_RHI
 from net_conditions_test import TIMEOUT_INI, suspend
 from net_name_test import BAD, MAP, REPORT, text, wait_for
 
@@ -118,7 +118,7 @@ def main() -> int:
     roles = ("host", QUITTER, DROPPER, LATE)
     paths = {role: root / role / "game.log" for role in roles}
     codes = {role: root / role / "Saved/Logs/rixe_code.txt" for role in roles}
-    quiet = f"-nullrhi {CAP_FPS} {TIMEOUT_INI.format(TIMEOUT)} -nosound -unattended {LOG_EVERY}"
+    quiet = f"{NULL_RHI} {CAP_FPS} {TIMEOUT_INI.format(TIMEOUT)} -nosound -unattended {LOG_EVERY}"
     procs: dict[str, subprocess.Popen] = {}
     steps: list[str] = []
 

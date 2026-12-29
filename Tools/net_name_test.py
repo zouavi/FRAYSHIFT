@@ -27,7 +27,7 @@ import sys
 import time
 from pathlib import Path
 
-from match_rules_test import CAP_FPS
+from match_rules_test import CAP_FPS, NULL_RHI
 
 MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
 FORBIDDEN = (":", "\u00a6", "\u3164")
@@ -70,7 +70,7 @@ def main() -> int:
     host_log, a_log, b_log, c_log = (logs / f"{args.tag}_{n}.log" for n in ("host", "clientA", "clientB", "clientC"))
     for old in (host_log, a_log, b_log, c_log):
         old.unlink(missing_ok=True)
-    quiet = f"-nullrhi {CAP_FPS} -nosound -unattended"
+    quiet = f"{NULL_RHI} {CAP_FPS} -nosound -unattended"
 
     def client(log: Path, rename: str) -> subprocess.Popen:
         return subprocess.Popen(f'"{exe}" 127.0.0.1 {quiet} -ExecCmds="rixe.test.rename {rename}" -log={log.name}')

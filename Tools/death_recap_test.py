@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from match_rules_test import CAP_FPS, LOG_EVERY
+from match_rules_test import CAP_FPS, LOG_EVERY, NULL_RHI
 from net_name_test import BAD, MAP, text, wait_for
 
 VICTIM, WITNESS = "Victim1", "Witness1"
@@ -94,7 +94,7 @@ def main() -> int:
     roles = ("host", WITNESS, VICTIM)
     paths = {role: root / role / "game.log" for role in roles}
     codes = {role: root / role / "Saved/Logs/rixe_code.txt" for role in roles}
-    quiet = f"-nullrhi {CAP_FPS} -nosound -unattended {LOG_EVERY}"
+    quiet = f"{NULL_RHI} {CAP_FPS} -nosound -unattended {LOG_EVERY}"
     procs: dict[str, subprocess.Popen] = {}
     steps: list[str] = []
 

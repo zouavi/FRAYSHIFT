@@ -77,6 +77,10 @@ DEATH = re.compile(r"LogRixeScore: Death of .* \(team (-?\d+)\) by .* \(team -?\
 # Several uncapped processes on one PC starve the engine's low-priority loading threads, and a level change
 # then never ends. The game resets t.MaxFPS from its settings, so the cap must go through the setting itself.
 CAP_FPS = "-ini:GameUserSettings:[/Script/Engine.GameUserSettings]:FrameRateLimit=60"
+# FSR frame interpolation requires a real viewport even when disabled in the graphics menu.
+# Keep this test-only workaround paired with NullRHI, never with a rendered process.
+NULL_RHI_ARGS = ("-nullrhi", "-DisablePlugins=FSR")
+NULL_RHI = " ".join(NULL_RHI_ARGS)
 LOG_EVERY = "-ini:Engine:[ConsoleVariables]:rixe.scoreboard.LogEvery=1"
 SPAWN = re.compile(r"Spawn: (player|bot) team (-?\d+), (\S+) -> (\S+), score (-?\d+), enemy (-?\d+) cm, seen ([01]), "
                    r"hidden starts (\d+) of (\d+), at \((-?\d+) (-?\d+)\) yaw (-?\d+)\.")
@@ -479,7 +483,7 @@ def main() -> int:
     mode = [] if args.build else ["-game"]
     gun_game = args.case == "gungame"
     rules_line, end_line = (GUN_RULES, GUN_OVER) if gun_game else (RULES, TIME_UP)
-    host_args = [*launch, f"{MAP}?listen{'?GunGame' if gun_game else ''}", *mode, f"-port={args.port}", CAP_FPS, "-nullrhi", "-nosound", "-unattended", f"-log={host_log.name}"]
+    host_args = [*launch, f"{MAP}?listen{'?GunGame' if gun_game else ''}", *mode, f"-port={args.port}", CAP_FPS, *NULL_RHI_ARGS, "-nosound", "-unattended", f"-log={host_log.name}"]
     if args.case == "time":
         host_args += [OVERRIDE.format("ScoreLimit", 1000), OVERRIDE.format("TimeLimit", args.time_limit), LOG_EVERY]
     elif gun_game:
@@ -487,7 +491,7 @@ def main() -> int:
     elif args.case == "score":
         host_args += [OVERRIDE.format("ScoreLimit", args.score_limit), LOG_EVERY]
     client_view = (["-windowed", "-ResX=960", "-ResY=540", "-WinX=40", "-WinY=40"] if args.windowed
-                   else ["-nullrhi"])
+                   else list(NULL_RHI_ARGS))
     client_args = [*launch, f"127.0.0.1:{args.port}", *mode, *client_view, CAP_FPS, "-nosound", "-unattended", f"-log={client_log.name}"]
     if args.case != "standard":
         client_args.append(LOG_EVERY)
