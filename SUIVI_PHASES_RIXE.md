@@ -5434,3 +5434,9 @@ Le 29 décembre, `Tools/packaged_listen_restart_test.py --map depot` sur le paqu
 Trois dumps locaux de Dépôt, encore jamais décrits ici, ont été examinés : un assert `Array.h:1339` au démarrage avec le réglage expérimental `p.Chaos.AccelerationStructureIsolateQueryOnlyObjects 1` (16 décembre), et deux `ensure` de `MTAccessDetector.h` pendant une mesure à un seul processus (14 décembre), sans sortie du jeu. Aucun ne correspond à #296, qui concerne un client connecté, sans dump.
 
 Indice déjà connu (§181) : un arrêt forcé par le test laisse le même code 1 et aucun dump. Cela reste compatible avec l'arrêt externe envisagé dans #296 le 17 décembre, sans l'établir. Aucun code du jeu n'a été changé ; #296 reste ouvert, preuves conservées. Limites : un PC, un seul essai, Windows non redémarré juste avant (caches système possibles), pas de second PC.
+
+## 278. Lecteur de carrière Rust : anciennes formes et récupération comparées au C++ (PR 356, ouverte)
+
+Le 29 décembre, au commit `86fbe6f` de la branche `dot/rust-career-validator-pilot` (non fusionnée), l'outil Rust séparé lit aussi les formes anciennes ou non canoniques que le C++ accepte et reproduit son choix entre fichier principal et secours. Compilation éditeur et jeu réussie, `RIXE.Save` 12/12, `CompileAllBlueprints` 0 erreur et 0 avertissement, 26 tests Rust réussis. Les fichiers écrits et relus par le vrai code C++ donnent les mêmes verdicts et compteurs : 5 cas canoniques et 23 dossiers principal/secours. Les 8 divergences notées le 28 décembre sont traitées par le lecteur compatible.
+
+Mesure indicative, cache chaud : lecture et analyse 130,8 µs (C++) contre 103,3 µs (Rust), soit environ 0,03 ms par chargement, imperceptible. Le lecteur C++ reste le seul utilisé par le jeu. Profils fictifs uniquement. Non vérifié : mémoire, pont Rust/Unreal, deux processus simultanés, parité au-delà de ces cas. La PR ajoute un workflow : sa fusion revient au propriétaire.
