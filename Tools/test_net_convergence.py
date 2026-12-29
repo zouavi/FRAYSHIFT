@@ -304,6 +304,7 @@ class JudgeTest(unittest.TestCase):
 
 
 class ReadAgainTest(unittest.TestCase):
+    COMMAND = f'Command Line: -ExecCmds="rixe.test.where, {conv.SHOW_CORRECTIONS}, rixe.net.LogStats 2"\n'
     NETWORK = "LogRixeNet: NetStats role=client conn=1 rtt_ms={} jitter_ms=1 in_loss_pct=0 out_loss_pct=0 in_lost=0 out_lost=0 in_pkts=99 out_pkts=99\n"
     PUT_BACK = "LogNetPlayerMovement: Warning: *** Client: Error for BP_ShooterCharacter_C_1 at 1.0 is 90.0\n"
 
@@ -311,8 +312,8 @@ class ReadAgainTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)
             for player, log in (("host", game()), ("Axolotl", game(0.2)), ("Quetzal", game(0.02)), ("Ocelot", game(0.1, start=12))):
-                network = self.NETWORK.format(300 if player == "Axolotl" else 20) * 5
-                (folder / f"{player}.log").write_text(network + log + "\n", encoding="utf-8")
+                header = "" if player == "host" else self.COMMAND + self.NETWORK.format(300 if player == "Axolotl" else 20) * 5
+                (folder / f"{player}.log").write_text(header + log + "\n", encoding="utf-8")
             change(folder)
             shown = io.StringIO()
             with patch("sys.argv", ["x", "--read", name]), contextlib.redirect_stdout(shown), contextlib.redirect_stderr(shown):
@@ -325,9 +326,55 @@ class ReadAgainTest(unittest.TestCase):
                 log.write(content)
         return change
 
+    def replace(self, player: str, old: str, new: str):
+        def change(folder: Path) -> None:
+            path = folder / f"{player}.log"
+            log = path.read_text(encoding="utf-8")
+            self.assertIn(old, log)
+            path.write_text(log.replace(old, new), encoding="utf-8")
+        return change
+
     def test_good_run(self):
         code, shown = self.read()
         self.assertEqual(0, code, shown)
+
+    def test_missing_log(self):
+        for player in ("host", *conv.EVERYONE):
+            with self.subTest(player=player):
+                code, shown = self.read(lambda folder: (folder / f"{player}.log").unlink())
+                self.assertEqual(conv.INCONCLUSIVE, code, shown)
+                self.assertIn(f"{player} wrote no line", shown)
+
+    def test_missing_perfect_network_correction_count(self):
+        for command in ("", "p.NetShowCorrections 0", "p.NetShowCorrections 10"):
+            with self.subTest(command=command):
+                code, shown = self.read(self.replace("Quetzal", conv.SHOW_CORRECTIONS, command))
+                self.assertEqual(conv.INCONCLUSIVE, code, shown)
+                self.assertIn("Quetzal: corrections not recorded", shown)
+
+    def test_every_player_needs_client_stats(self):
+        for player in conv.EVERYONE:
+            with self.subTest(player=player):
+                code, shown = self.read(self.replace(player, "role=client", "role=server"))
+                self.assertEqual(conv.INCONCLUSIVE, code, shown)
+                self.assertIn(f"{player}: no usable client NetStats", shown)
+
+    def test_missing_warmup_only_or_invalid_stats_are_inconclusive(self):
+        row = self.NETWORK.format(20)
+        for bad in ("", row * 3, self.NETWORK.format("1..2") * 5, self.NETWORK.format("9" * 400) * 5):
+            with self.subTest(sample=bad[:65]):
+                code, shown = self.read(self.replace("Ocelot", row * 5, bad))
+                self.assertEqual(conv.INCONCLUSIVE, code, shown)
+                self.assertIn("Ocelot: no usable client NetStats", shown)
+
+    def test_invalid_stats_do_not_hide_a_failure(self):
+        def change(folder: Path) -> None:
+            self.replace("Ocelot", "jitter_ms=1", "jitter_ms=.")(folder)
+            self.append("Quetzal.log", self.PUT_BACK * 101)(folder)
+        code, shown = self.read(change)
+        self.assertEqual(1, code, shown)
+        self.assertIn("Quetzal: put back at another place by the host 101 times", shown)
+        self.assertIn("Ocelot: no usable client NetStats", shown)
 
     def test_line_cut_when_the_game_was_closed(self):
         code, shown = self.read(self.append("Quetzal.log", "LogRixeTest: Where: clock=1064.900 time=29.90 c1,0,60,Ri"))
@@ -345,11 +392,12 @@ class ReadAgainTest(unittest.TestCase):
 
     def test_corrected_places_are_counted_only_when_the_game_wrote_them(self):
         self.assertIsNone(conv.corrections(self.PUT_BACK))
+        self.assertEqual(0, conv.corrections(self.COMMAND))
         self.assertEqual(2, conv.corrections(f"Command Line: -ExecCmds={conv.SHOW_CORRECTIONS}\n" + 2 * self.PUT_BACK))
 
     def test_player_with_a_perfect_network_put_back_too_often(self):
         def often(name: str, times: int) -> tuple[int, str]:
-            return self.read(self.append(f"{name}.log", f"-ExecCmds={conv.SHOW_CORRECTIONS}\n" + times * self.PUT_BACK))
+            return self.read(self.append(f"{name}.log", times * self.PUT_BACK))
         code, shown = often("Quetzal", conv.MAX_CORRECTIONS + 1)
         self.assertEqual(1, code, shown)
         self.assertIn("Quetzal: put back at another place", shown)

@@ -24,6 +24,7 @@ Each difference that lasts less than GRACE seconds is a delay and is only measur
 
 It says nothing about the picture on the screen, the direction characters look in, or a real network.
 Exit code 3: nothing was wrong, but something needed to judge did not happen (no door used, player who did not move...).
+Each client needs usable NetStats after warm-up. A perfect network also requires a recorded correction count, even for zero.
 
 Example:
   python Tools/net_convergence_test.py --build D:/RIXE_Builds/dev-<sha>-aim/Windows
@@ -60,6 +61,7 @@ TOOK = re.compile(r"LogRixeWeapon: \S+ took \S+: index")     # the host: a chara
 TRAVELLED = "----SeamlessTravel finished"         # a game is in the next match
 WHERE = re.compile(r"Where: clock=([\d.]+) time=([\d.]+) (.*)")
 SHOW_CORRECTIONS = "p.NetShowCorrections 1"
+CORRECTIONS_ENABLED = re.compile(rf'(?<!\w){re.escape(SHOW_CORRECTIONS)}(?=[\s,"]|$)')
 CORRECTION = re.compile(r"\*\*\* Client: Error for ")    # the host put this player back at another place
 MAX_CORRECTIONS = 100   # in a run, for a player with a perfect network: 21 and 27 measured, 229 and 264 when the
                         # bullets of a player stood in their own way
@@ -402,7 +404,16 @@ def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] 
 
 def corrections(log: str) -> int | None:
     """How often the host put the player of this log back. None: not recorded, the game ran without SHOW_CORRECTIONS."""
-    return len(CORRECTION.findall(log)) if SHOW_CORRECTIONS in log else None
+    return len(CORRECTION.findall(log)) if CORRECTIONS_ENABLED.search(log) else None
+
+
+def client_stats(path: Path) -> dict | None:
+    """Malformed numbers must neither widen the path tolerance nor stop the other checks."""
+    try:
+        network = stats(path, "client")
+    except (ValueError, OverflowError):
+        return None
+    return network if network and all(math.isfinite(value) for value in network.values()) else None
 
 
 def play(exe: Path, logs: Path, map_name: str, timeout: int, *options: str) -> None:
@@ -484,7 +495,7 @@ def main() -> int:
             (logs / FAILURE).write_text(str(e), encoding="utf-8")
     if (logs / FAILURE).is_file():      # also when an earlier run is judged again
         problems.append((logs / FAILURE).read_text(encoding="utf-8"))
-    networks = {n: stats(logs / f"{n}.log", "client") for n in EVERYONE}
+    networks = {n: client_stats(logs / f"{n}.log") for n in EVERYONE}
     found, unsure = judge({n: whole_lines(logs / f"{n}.log") for n in ("host", *EVERYONE)}, late=tuple(LATE),
                           round_trips={n: s["rtt_med"] / 1000 for n, s in networks.items() if s},
                           stop_at=read_stop_at(logs))
@@ -500,10 +511,15 @@ def main() -> int:
         put_back = corrections(text(logs / f"{name}.log"))
         print(f"{name}, network {profile}: {network}, put back at another place by the host: "
               + ("not recorded" if put_back is None else f"{put_back} times"))
-        if profile == "none" and put_back is not None and put_back > MAX_CORRECTIONS:
-            problems.append(f"{name}: put back at another place by the host {put_back} times, "
-                            f"at most {MAX_CORRECTIONS} expected on a perfect network")
-        if profile == "bad" and (not network or network["rtt_med"] < 200):
+        if profile == "none":
+            if put_back is None:
+                unsure.append(f"{name}: corrections not recorded")
+            elif put_back > MAX_CORRECTIONS:
+                problems.append(f"{name}: put back at another place by the host {put_back} times, "
+                                f"at most {MAX_CORRECTIONS} expected on a perfect network")
+        if not network:
+            unsure.append(f"{name}: no usable client NetStats")
+        elif profile == "bad" and network["rtt_med"] < 200:
             unsure.append(f"{name} did not have the bad network")
     for problem in problems:
         print("  - " + problem, file=sys.stderr)
