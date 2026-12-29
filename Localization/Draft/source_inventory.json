@@ -2416,7 +2416,8 @@
       "fr_source": "Configuration introuvable.",
       "references": [
         "Source/fps/Private/RixeGraphicsPanel.cpp:1242",
-        "Source/fps/Private/RixeGraphicsPanel.cpp:1262"
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1262",
+        "Source/fps/Private/RixeGraphicsPresets.cpp:731"
       ]
     },
     {
