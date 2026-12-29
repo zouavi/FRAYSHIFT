@@ -5467,3 +5467,16 @@ Paquet Development `561abeb5` (Source, Content et Config identiques à main `d09
 - `capacity` : hôte limité à 2 places, client en trop refusé ; limite par défaut, 3 clients acceptés.
 
 Non vérifié : deux PC, box et pare-feu réels, serveur dédié (reportés par le propriétaire), paquet Shipping (sans commandes de test).
+
+## 281. Progression et modes : contrôles du 29 décembre, un test corrigé
+
+Paquet Development `561abeb5` (Source, Content et Config identiques à main `8ef5b9a`), un PC. Aucun code du jeu modifié.
+
+- Réussis du premier coup : `score`, `time`, `gungame`, `recap`, `restart` et `restore`.
+- `history` : 1 échec sur 3 passages, `host_depot_career_grew_by_the_rows` (13 éliminations ajoutées à la carrière, 12 dans la partie enregistrée).
+- Cause, lue dans le journal de l'hôte : la partie suivante avait déjà commencé quand le test a fermé le client ; l'hôte venait de le toucher, donc « Quit of Joueur11 credited to Joueur43 ». Ce crédit est la règle voulue. La carrière était juste, la comparaison du test trop stricte.
+- Correction du test seul : les éliminations et morts que l'hôte journalise après le départ vers la partie suivante sont admises, pas une de plus. Appliquée aux journaux gardés, elle trouve 1 élimination pour l'hôte dans le passage en échec et 0 ailleurs. Rejoué en entier avec le test corrigé : réussi (365 s), 1 passage ; la course elle-même ne s'y est pas reproduite, elle est couverte par le test unitaire et le journal gardé.
+- XP : non rejouée, déjà validée sur ce même paquet (§268).
+- Règles du Gun Game relues en entier : suicide, bots, égalité au dernier palier ; aucun défaut trouvé. La mêlée n'est pas ajoutée, elle attend une décision du propriétaire.
+
+Non vérifié : deux PC, paquet Shipping.
