@@ -58,6 +58,8 @@ The saving comes from the reference, not from compression alone: in an earlier t
 
 After both updates, every file of the new package was identical to the original package (`diff -r`). In the second one, 18.2 MB is the VC++ x64 installer and 11.5 MB the ARM64 one, which later packages do not contain.
 
+On 29 December 2026, the current Windows Rust executable (offline locked release build, 1.100.1) updated a separate copy of private Shipping `8987d09` to `f10f6a4`. 77 unchanged files, 16 reconstructed, patch folder 74,031,547 bytes versus the 586,768,446-byte target ZIP (87.4% smaller); one run: diff 29.28 s, expand 5.32 s, repair 27.36 s, verify 1.94 s. Expand left the old copy unchanged; repair and pinned verification returned exit 0. Independent SHA-256 comparison matched all 93 target payload files, with no unknown or private file; a synthetic Saved marker and both original directories (84 + 93 files) remained intact. The updated Windows Shipping process stayed alive for 75 seconds with a separate fresh synthetic profile, and all 93 payload hashes still matched after exit. This is a startup smoke test, not a played match, download, signed-manifest test, or validation of current live-player saves.
+
 This does not make checking faster than the scripts the project already has for a folder: `verify` takes 1.6 s on the 85 files, and a plain Python SHA-256 loop takes 1.6 s too (probably because this processor has no SHA instructions and one 328 MB file cannot be split). `verify-zip` takes 2.1 s where Python's `zipfile` with `hashlib` takes 3.8 s (three runs each).
 
 Not implemented: download from an official source, resumable or rate-limited downloads (spec 66.1), signed manifests, moving unknown files to a quarantine folder, a check at start-up, and running from the launcher. See [the design note](../../docs/REPAIR_AND_CONNECTION_TOOLS.md).
@@ -70,6 +72,6 @@ Run on a full copy of a real package (48 files, 1.1 GB): a changed byte in a 329
 
 The first version was checked on Linux (Rust 1.97.1), where each safety rule was broken on purpose in a throwaway copy and made at least one test fail. This was not repeated for the rules added later.
 
-**Not run / not verified:** a patch on a slow or cold disk; starting the game after a patch; a patch between two published releases; power loss during a copy; a disk that fills up during a repair; antivirus locks; an install under `Program Files` or on another file system than NTFS; starting the game after a repair (the files are compared by hash only); an official release manifest; any other PC. The required CI check does not run these tests.
+**Not run / not verified:** a patch on a slow or cold disk; playing a full match after a patch; a patch between two published releases; power loss during a copy; a disk that fills up during a repair; antivirus locks; an install under `Program Files` or on another file system than NTFS; starting the game after repairing a deliberately damaged install (the earlier damage test compared files by hash only); an official release manifest; any other PC. The required CI check does not run these tests.
 
 Checks: `cargo test`, `cargo clippy --all-targets -- -D warnings`.
