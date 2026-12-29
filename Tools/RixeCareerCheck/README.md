@@ -26,6 +26,19 @@ parsers on saves emitted by the Windows build and on malformed inputs, agree
 on compatibility differences, and measure costs including the integration
 boundary; keep Unreal's current load, recovery and write behavior until then.
 
+## Experimental library modules
+
+The command above only uses the strict reader. Two library modules reproduce
+what the native reader does, for comparison only; neither writes, renames or
+repairs a file, and neither is linked to the game:
+
+- `compatibility`: reads the older or non-canonical forms that the C++ reader
+  still loads (byte order marks, UTF-16, CRLF, spaces after the hash, missing
+  final line break, version `01`) and keeps the same refusals.
+- `recovery`: given the bytes of the main file and of the backup, says which
+  one the C++ reader would load, or whether it starts empty or stays read-only
+  because a newer version is present. Moving a damaged file aside is not modelled.
+
 Voir [où Rust peut compléter Unreal/C++](INTEGRATION.md) et les critères de validation.
 
 The draft also runs Rust tests on GitHub Actions for Windows. The separate
