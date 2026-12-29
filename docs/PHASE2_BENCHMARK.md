@@ -41,6 +41,8 @@ Use `--map arena` for Arena. The tool discards warm-up, then measures the reques
 
 Reanalyse the same window offline with `python Tools/perf_baseline.py --summarise capture.csv --warmup 25 --seconds 60`. Invalid frame times stop the analysis. Missing, invalid or zero timing or memory samples in the window suppress that counter and appear in `missing_samples`. A column absent from the capture has no summary field. A missing metric in any repeat leaves its package median unavailable (`null`). Do not substitute zero or infer a cause from the remaining counters.
 
+For GPU profiling, add `--gpu-passes` to the CLI summary (capture with `--exec "r.GPUCsvStatsEnabled 1"`); the paired comparator includes this report automatically. Each complete non-zero `GPU/` pass has its average, p95 and active-frame count over the same whole-frame window. Missing/non-finite/negative pass samples mark that pass unavailable; an all-zero pass is omitted as inactive. Pass scopes can overlap; do not sum them or infer missing timings as zero.
+
 Add `--game-thread` to see where the game thread spends its time: for every scope of the profiler, its average over the window and its average on the slowest 5 % of the frames, the most expensive first. A scope does not include the ones inside it. `EventWait` scopes are waiting time, not work.
 
 ## Report and decide

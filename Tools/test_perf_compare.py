@@ -68,8 +68,8 @@ class ComparisonTest(unittest.TestCase):
         log.write_text(host_log(map_name, preset), encoding="utf-8")
         csv = folder / "Saved/Profiling/CSV/capture.csv"
         csv.parent.mkdir(parents=True)
-        csv.write_text("FrameTime,GameThreadTime,GPUTime,Ticks/RixeCharacterMovement\n"
-                       + "25,24,24,2\n" * 1000 + f"16,{gt},12,{pawns}\n" * 3750, encoding="utf-8")
+        csv.write_text("FrameTime,GameThreadTime,GPUTime,Ticks/RixeCharacterMovement,GPU/Lights\n"
+                       + "25,24,24,2,20\n" * 1000 + f"16,{gt},12,{pawns},2\n" * 3750, encoding="utf-8")
         return Mock(pid=1, **{"poll.return_value": None, "wait.return_value": 0})
 
     def test_six_isolated_runs_and_paired_medians(self):
@@ -88,6 +88,8 @@ class ComparisonTest(unittest.TestCase):
                          {"reference": 12, "candidate": 8, "delta": -4, "target": 13, "median_within_target": True})
         self.assertEqual(report["runs"]["candidate"][1]["GameThreadTime_avg"], 18)
         self.assertEqual(report["runs"]["reference"][0]["frames"], 3750)
+        self.assertEqual(report["runs"]["reference"][0]["gpu_passes"]["passes"]["Lights"],
+                         {"avg_ms": 2, "p95_ms": 2, "active_frames": 3750})
         self.assertEqual(report["medians"]["frame_ms_p95"]["candidate"], 16)
 
     def test_performance_on_depot_has_no_balanced_target(self):

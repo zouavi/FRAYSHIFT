@@ -80,7 +80,7 @@ def capture(exe: Path, folder: Path, map_name: str, preset: str) -> dict:
                         map_name=map_name, single_match=True)
     log = folder / "Saved" / "Logs" / f"perf_{map_name}_team{TEAM}.log"
     settings = check_log(log, map_name, preset)
-    result = baseline.summarise(path, WARMUP, SECONDS, precise=True)
+    result = baseline.summarise(path, WARMUP, SECONDS, precise=True, gpu_passes=True)
     if result.get("pawns_moving_median") != TEAM * 2:
         raise SystemExit(f"{path}: expected a median of {TEAM * 2} moving pawns")
     return {"run": folder.name, "engine": settings["engine"], "runtime_graphics": settings, **result}
