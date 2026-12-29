@@ -50,3 +50,29 @@ Add `--game-thread` to see where the game thread spends its time: for every scop
 | | | | | | | | | | | |
 
 For the default Balanced preset, the current targets are frame p95 ≤ 16.7 ms, 1% low ≥ 45 FPS, game thread average / p95 ≤ 13 / 17 ms on Arena and ≤ 12 / 15 ms on Depot with 20 pawns (≤ 8 / 10 ms with 10 pawns), GPU average ≤ 14 ms, and no more than one frame above 50 ms per minute outside loading and match restarts. The game-thread targets with 20 pawns are owner decisions of 24 December 2026: bullet hits stay as they are, so they were raised from 8 / 10 ms (SUIVI §237 and §238). Report individual runs and their median per case. Document any residual misses; a higher average FPS is not a pass by itself. Check for lighting and visibility regressions in both maps separately from the performance results. Do not close #251 on a static check or treat this test alone as Phase 2 sign-off.
+
+
+## Extend validation to different PC classes (29 December 2026)
+
+The development PC (i5-4670K / GTX 1070 / 16 GB) is one measured reference, **not** a universal performance target or a declared minimum specification. The owner wants improvements accessible to modest, mid-range and high-end PCs. Keep the existing preset definitions, gameplay, visibility and phase acceptance criteria unchanged.
+
+### Work that can proceed on the existing PC
+
+- Profile before changing code. SUIVI §269 records the latest private Development evidence: the Ultra sweep on Arena and Depot is GPU-limited (about 73 ms GPU time); the Arena Ultra Performance listen-host profile rises from 3.41 ms to 6.99 ms game-thread average when moving pawns rise from 2 to 8–10. Animation and movement are measured slow-frame contributors. The long capture does not establish an actor leak; counts fell at garbage collection. Do not patch a hypothetical leak.
+- Start with a single measured bottleneck, e.g. redundant work, animation evaluation for irrelevant non-visible actors (without changing simulation, visibility, hit validation or network behavior), or rendering work that does not alter image quality. Treat each proposed change as a hypothesis. Confirm frame time improvement with paired captures and verify behavior and visual parity separately. Do not reduce bot or player counts, resolution, shadows, lighting, reflections, effects or detail behind an unchanged preset label to improve a result.
+- Keep the current Balanced targets and owner-approved counts above. For other presets report the measurements, not an invented threshold. Use both maps, and repeat the same route/camera/scene in the same resolution and rendering mode. Estuaire is outside the Windows 1.0 rotation and was not cooked in the §269 package; its missing measurement is not a zero or pass. Test it separately only in a package that actually includes it.
+
+### Later hardware validation (not yet run)
+
+Use the same reference/candidate pair and matched settings within each machine; absolute FPS across different systems is descriptive, not a causal comparison of source changes. The rows below are coverage categories, not promised minimum specifications or purchased equipment.
+
+| Coverage category | Representative capabilities to record | Main checks |
+| --- | --- | --- |
+| Modest PC | Older CPU, limited VRAM, GPU without hardware ray tracing; existing GTX 1070 reference | CPU-limited and GPU-limited cases, low presets, correct software fallback |
+| Mid-range PC | More recent multi-core CPU, mainstream GPU, hardware capabilities recorded | Balanced/High, memory usage, sustained frame pacing |
+| High-end PC | Modern CPU/GPU, hardware ray tracing where supported | Ultra visual parity, higher resolution/refresh, GPU headroom |
+| Vendor and capability coverage | NVIDIA / AMD / Intel, supported drivers and actual enabled techniques; include unsupported-path tests | Reflex/Boost, DLSS, FSR, XeSS and frame generation only when genuinely integrated, supported and licensed; safe fallback, no fake toggles |
+
+For each available device record CPU, GPU and VRAM, RAM, Windows/driver/UE versions, output resolution, rendering backend, exact preset and actual runtime graphics values, renderer/upscaler mode, hardware ray tracing and frame-generation state. Use a fresh synthetic profile. Report average FPS, frame-time p95/p99, 1% lows, game/render/GPU timings, peak memory and slow-frame counts; record unavailable counters as unknown. Compare generated-frame output separately from native application frames and report input latency only if measured. Test the same content and modes with comparable settings. Preserve raw results and same-view captures; no real user profile or private logs in public evidence.
+
+A change may be accepted as an improvement **on the hardware actually tested** only after like-for-like checks show a gain without gameplay or visual regression. Across other GPU/CPU classes it remains a candidate until measured. No new hardware, cloud GPU rental, second PC, or VM is required for the initial source-level optimization pass; physical multi-hardware validation remains deferred until the owner has access to suitable devices.
