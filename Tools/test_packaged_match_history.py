@@ -73,6 +73,22 @@ class MatchHistoryTest(unittest.TestCase):
         self.assertTrue(grew({}, {"kills": 8, "deaths": 3}, [self.team], exact=False))
         self.assertTrue(grew({"deaths": 9}, {"deaths": 9, "gungame_kills": 4, "gungame_deaths": 5}, [self.gun], exact=True))
 
+    def test_career_grew_with_the_next_match(self):
+        host = "\n".join([
+            "LogRixeScore: Death of Foe (team 1) by Me (team 0): outcome 0.", said(ROW), "LogWorld: SeamlessTravel to: /Game/X",
+            "LogRixeScore: Scoreboard (host, red 0, blue 0): [R Me K0 D0 local] assists 0 points 0 [B Foe K0 D0] assists 0 points 0"])
+        quit_line = "\nLogRixeScore: Quit of Foe credited to Me (hit 0.0 s before, silent for 0.0 s)."
+        self.assertEqual(runner.next_match_counts(host, host), {"kills": 0, "deaths": 0})  # the kill of the recorded match
+        later = runner.next_match_counts(host + quit_line, host)
+        self.assertEqual(later, {"kills": 1, "deaths": 0})
+        self.assertEqual(runner.next_match_counts(host + quit_line, host.replace("Me K0", "Foe K0")), {"kills": 0, "deaths": 0})
+        grew = lambda kills, later: quiet(lambda: runner.career_grew({}, {"kills": kills, "deaths": 3}, [self.team], True, later))  # noqa: E731
+        self.assertTrue(grew(8, later))
+        self.assertTrue(grew(7, later))
+        self.assertFalse(grew(9, later))
+        self.assertFalse(grew(6, later))
+        self.assertFalse(grew(8, runner.next_match_counts(host, host)))
+
     def test_export(self):
         rows = [self.team, self.gun]
         columns = ("mode", "map", "side", "result", "kills", "deaths", "assists", "contribution")
