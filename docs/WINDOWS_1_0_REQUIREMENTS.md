@@ -1,6 +1,6 @@
 # Windows 1.0 requirements: what is proven, what is not
 
-**Windows evidence, 29 December 2026.** [Development §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d`. [Shipping §262](../SUIVI_PHASES_RIXE.md#262-shipping-windows) covers `f10f6a4`. Only phases 0 and 1 have formal acceptance. [Test-harness diagnostic §263](../SUIVI_PHASES_RIXE.md#263-diagnostic-views) distinguishes a teardown accounting defect from remaining intermittent observations.
+**Windows evidence, 29 December 2026.** [Development §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d`. [Shipping §262](../SUIVI_PHASES_RIXE.md#262-shipping-windows) covers `f10f6a4`. Only phases 0 and 1 have formal acceptance. [Test-harness diagnostic §263](../SUIVI_PHASES_RIXE.md#263-diagnostic-views) distinguishes a teardown accounting defect from remaining intermittent observations. [Transition-counting diagnostic §264](../SUIVI_PHASES_RIXE.md#264-contrôle-réseau-et-comptage-des-transitions) records the further correction in PR #463, with an unsuccessful and a successful controlled run; the intermittent runtime symptoms remain unresolved.
 
 See the [27 December Windows regression report](QA_WINDOWS_2026-12-27.md) for subsequent local tests and remaining gaps.
 
