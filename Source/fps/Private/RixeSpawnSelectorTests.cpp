@@ -58,7 +58,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSpawnArenaTest, "RIXE.Spawn.Arena",
 
 bool FRixeSpawnArenaTest::RunTest(const FString& Parameters)
 {
-	using namespace RixeSpawn;
+	using RixeSpawn::FStart;
+	using RixeSpawn::AppendArenaStarts;
 	TArray<FStart> Red, Blue, All, Other;
 	AppendArenaStarts(Red, TEXT("Lvl_ArenaShooter"), 0, false);
 	AppendArenaStarts(Blue, TEXT("Lvl_ArenaShooter"), 1, false);
