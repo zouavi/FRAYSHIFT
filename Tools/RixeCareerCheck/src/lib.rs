@@ -94,3 +94,9 @@ pub fn validate(input: &[u8]) -> Result<BTreeMap<&str, u64>, SaveError> {
     }
     Ok(counters)
 }
+
+/// Experimental compatibility diagnostic, never used by the strict CLI.
+pub mod compatibility;
+
+/// Experimental model of the main/backup choice, never used by the strict CLI.
+pub mod recovery;

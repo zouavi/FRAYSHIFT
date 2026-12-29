@@ -1,7 +1,7 @@
 //! Compare synthetic Unreal-generated fixtures, never a live profile.
 #![forbid(unsafe_code)]
 
-use rixe_career_check::{MAX_BYTES, SaveError, validate};
+use rixe_career_check::{MAX_BYTES, SaveError, recovery::decide, validate};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::hint::black_box;
@@ -80,6 +80,82 @@ fn check_cases(root: &Path) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     Ok(populated)
 }
 
+/// Like `read_file`, but a missing file is a normal case and an oversized one is kept, cut
+/// at the bound the diagnostic expects.
+fn read_snapshot(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let mut bytes = Vec::new();
+    file.take((MAX_BYTES + 1) as u64).read_to_end(&mut bytes)?;
+    Ok(Some(bytes))
+}
+
+type NativeLoad = (String, u8, BTreeMap<String, u64>);
+
+/// Results of `FRixeCareerSave::Load(Dir, false)` recorded by the Unreal test.
+fn parse_loads(report: &str) -> Result<Vec<NativeLoad>, String> {
+    let mut lines = report.lines();
+    if lines.next() != Some("schema=1") {
+        return Err("missing or unsupported C++ load results".into());
+    }
+    let mut loads: Vec<NativeLoad> = Vec::new();
+    let mut announced = 0_usize;
+    for line in &mut lines {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let complete = loads.last().is_none_or(|load| load.2.len() == announced);
+        match fields[..] {
+            ["end"] if complete && !loads.is_empty() => {
+                return match lines.next() {
+                    None => Ok(loads),
+                    Some(_) => Err("text after the end of the C++ load results".into()),
+                };
+            }
+            ["case", name, code, count]
+                if complete
+                    && !name.is_empty()
+                    && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                    && loads.iter().all(|load| load.0 != name) =>
+            {
+                let code = code.parse().map_err(|_| format!("{name}: bad code"))?;
+                announced = count.parse().map_err(|_| format!("{name}: bad count"))?;
+                loads.push((name.to_owned(), code, BTreeMap::new()));
+            }
+            ["value", name, key, value] => {
+                let value = value.parse().map_err(|_| format!("{name}: bad value"))?;
+                let load = loads.last_mut().filter(|load| load.0 == name);
+                if load.is_none_or(|load| load.2.insert(key.to_owned(), value).is_some()) {
+                    return Err(format!("{name}: misplaced or repeated value"));
+                }
+            }
+            _ => return Err(format!("unexpected C++ load result: {line:?}")),
+        }
+    }
+    Err("the C++ load results are cut".into())
+}
+
+fn check_loads(root: &Path) -> Result<usize, Box<dyn std::error::Error>> {
+    let report = read_file(&root.join("cpp-loads.tsv"))?;
+    let loads = parse_loads(std::str::from_utf8(&report)?)?;
+    for (name, code, counters) in &loads {
+        let dir = root.join("compat").join(name);
+        if !dir.is_dir() {
+            return Err(format!("{name}: missing case folder").into());
+        }
+        let main = read_snapshot(&dir.join("Career.txt"))?;
+        let backup = read_snapshot(&dir.join("Career.bak"))?;
+        let decision = decide(main.as_deref(), backup.as_deref());
+        if decision.native_code() != *code
+            || decision.counters().unwrap_or(&BTreeMap::new()) != counters
+        {
+            return Err(format!("{name}: C++ gave {code} {counters:?}, Rust {decision:?}").into());
+        }
+    }
+    Ok(loads.len())
+}
+
 fn median_micros(
     path: &Path,
     bytes: &[u8],
@@ -123,10 +199,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let report = read_file(&root.join("cpp-result.txt"))?;
     let (cpp_parse, cpp_read_parse) = check_report(std::str::from_utf8(&report)?)?;
     let bytes = check_cases(root)?;
+    let loads = check_loads(root)?;
     let path = root.join(POPULATED);
     let rust_parse = median_micros(&path, &bytes, false)?;
     let rust_read_parse = median_micros(&path, &bytes, true)?;
     println!("5 synthetic cases passed; counters and rejection status agree.");
+    println!("{loads} main/backup folders passed; load result and counter values agree.");
     println!("Median wall time in us/call, 5 batches of 2000 (warm cache):");
     println!("  Parse only:       C++ {cpp_parse:.3} / Rust {rust_parse:.3}");
     println!("  Read then parse:  C++ {cpp_read_parse:.3} / Rust {rust_read_parse:.3}");
@@ -147,5 +225,24 @@ mod tests {
         assert!(check_report("schema=1\ncases=5\nparse_us=NaN\nread_parse_us=1\n").is_err());
         assert!(check_report("schema=1\ncases=4\nparse_us=1\nread_parse_us=2\n").is_err());
         assert!(check_report("schema=1\ncases=5\nparse_us=1\n").is_err());
+    }
+
+    #[test]
+    fn load_results_must_be_complete() {
+        let good = "schema=1\ncase\ta\t1\t1\nvalue\ta\txp\t5\ncase\tb\t0\t0\nend\n";
+        let loads = parse_loads(good).unwrap();
+        assert_eq!(loads.len(), 2);
+        assert_eq!(loads[0].2, BTreeMap::from([("xp".to_owned(), 5)]));
+        for bad in [
+            "schema=1\nend\n",
+            "schema=1\ncase\ta\t1\t1\nend\n",
+            "schema=1\ncase\ta\t1\t0\n",
+            "schema=1\ncase\t../a\t1\t0\nend\n",
+            "schema=1\ncase\ta\t1\t0\ncase\ta\t1\t0\nend\n",
+            "schema=1\ncase\ta\t1\t1\nvalue\tb\txp\t5\nend\n",
+            "schema=1\ncase\ta\t1\t0\nend\nmore\n",
+        ] {
+            assert!(parse_loads(bad).is_err(), "{bad:?}");
+        }
     }
 }
