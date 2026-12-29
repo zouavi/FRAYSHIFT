@@ -44,6 +44,48 @@ namespace
 	FString MainPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.txt")); }
 	FString BackupPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.bak")); }
 
+	// The backup is another snapshot, possibly written by a newer build. The current
+	// main may still be readable after a downgrade, so check the backup at rotation
+	// time, not just at Load. Unknown-size or unreadable files cannot safely be replaced.
+	bool CanRotateCareerBackup(const FString& Path)
+	{
+		if (!IFileManager::Get().FileExists(*Path))
+		{
+			return true;
+		}
+		FString Text;
+		bool bTooLarge = false;
+		if (!RixeSaveFile::ReadText(Path, FRixeCareerSave::MaxFileBytes, Text, bTooLarge))
+		{
+			return false;
+		}
+		// Protect a recognizable future header even if that format no longer has the
+		// v1 SHA256 marker. Do not change the reader or its historical parsing rules.
+		if (Text.StartsWith(CareerHeader))
+		{
+			int32 LineEnd;
+			if (!Text.FindChar(TEXT('\n'), LineEnd))
+			{
+				LineEnd = Text.Len();
+			}
+			const int32 HeaderLength = FCString::Strlen(CareerHeader);
+			const FString Number = Text.Mid(HeaderLength, LineEnd - HeaderLength).TrimStartAndEnd();
+			if (Number.IsNumeric())
+			{
+				// Avoid narrowing an arbitrarily large numeric header to int32. The
+				// historical reader uses the integer part of a numeric version.
+				const double Value = FCString::Atod(*Number);
+				if (!FMath::IsFinite(Value) || Value >= double(FRixeCareerSave::CurrentVersion) + 1.0)
+				{
+					return false;
+				}
+			}
+		}
+		// An ordinary damaged, bounded backup can still be replaced by a valid main,
+		// preserving the existing recovery behavior.
+		return true;
+	}
+
 	// Never more than MaxFileBytes are read. The writer emits fewer than 20 KiB, so a larger file is not a career of
 	// version 1: only its first line is read, to tell a newer version (left alone) from damage (set aside).
 	bool ReadParsed(const FString& Path, TMap<FString, int64>& Out, int32& Version, bool& bExists, bool& bTooLarge, FString& Text)
@@ -237,6 +279,12 @@ bool FRixeCareerSave::Save(const FString& Dir)
 	FString OldText;
 	if (ReadParsed(MainPath(Dir), Old, V, bExists, bTooLarge, OldText))
 	{
+		if (!CanRotateCareerBackup(BackupPath(Dir)))
+		{
+			// Leave both snapshots unchanged, and let the caller retain pending XP.
+			// Like a locked backup, this may be retried after the obstruction is resolved.
+			return false;
+		}
 		// Written by someone else since it was read: keep that version too.
 		if (!OldText.Equals(SeenText, ESearchCase::CaseSensitive) && RixeSaveFile::KeepCopy(MainPath(Dir), TEXT("conflict")).IsEmpty())
 		{
