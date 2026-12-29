@@ -1,6 +1,6 @@
 # PC completion plan — working directive
 
-**Latest one-PC evidence, 28 December:** see [SUIVI §260](../SUIVI_PHASES_RIXE.md#260-windows--intégration-github-et-stabilité-sur-un-pc-28-décembre-2026). The new private Shipping ZIP is from `8987d09` (not `721ac62`); three launches and a Depot lobby/bot-match start were observed. A full hand-played match, clean Windows and physical network evidence remain open. The 30 Development scenarios each have passing evidence, but the original suite verdict remains 29/30 with one independently retested unstable case. This supersedes older candidate references below, not the approved scope or owner decisions.
+**One-PC evidence, 29 December 2026.** [SUIVI §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) records Development `a2a8f7d`, including 143 Unreal tests and 29 stable scenarios out of 30. The intermittent case was `views`. The earlier Gun Game instability and Shipping ZIP in §260 refer to `8987d09`. Owner acceptance, clean Windows and physical network tests remain open.
 
 **Evidence reconciled 26 December 2026 (`main` at `721ac62`).** The state of each requirement is in the
 [Windows 1.0 requirements table](WINDOWS_1_0_REQUIREMENTS.md). The 12 December work order and approved scope are unchanged:
