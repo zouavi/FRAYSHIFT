@@ -27,6 +27,7 @@ namespace RixePresentation
 	inline constexpr float SoftHitFrame = 0.35f;
 
 	const FButtonStyle& Button();
+	const FButtonStyle& PrimaryButton();
 	const FSlateBrush* Panel();
 	TSharedRef<SWidget> Title(const FText& Label);
 	UTexture2D* MenuArt();

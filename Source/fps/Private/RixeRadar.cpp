@@ -67,6 +67,17 @@ namespace RixeRadar
 		return Keys;
 	}
 
+	static constexpr double SectorSize = 2000.0;
+
+	FString Sector(const FVector2D& Position)
+	{
+		// X points north. Centre the origin in M13 so the spawn area's centre is not a boundary.
+		const int32 Column = FMath::FloorToInt32(Position.Y / SectorSize + 0.5) + 12;
+		const int32 Row = 13 - FMath::FloorToInt32(Position.X / SectorSize + 0.5);
+		return Column >= 0 && Column < 26 && Row > 0 && Row <= 26
+			? FString::Printf(TEXT("%c%d"), 'A' + Column, Row) : FString();
+	}
+
 	FVector2D ToRadar(const FVector2D& Offset, double Yaw, double Range)
 	{
 		double Sin, Cos;
@@ -152,7 +163,7 @@ FColor FRixeMapGrid::Colour(ERixeMapCell Kind, int32 Above, bool bEdge, bool bCo
 		{
 			return bEdge ? FColor::White : FColor(120, 120, 120);
 		}
-		return bEdge ? FColor(208, 226, 234) : FColor(104, 120, 132);
+		return bEdge ? FColor(228, 245, 250) : FColor(105, 139, 158);
 	case ERixeMapCell::Floor:
 	{
 		if (bContrast)
@@ -762,8 +773,25 @@ void URixeRadarWidget::PaintRadar(const FGeometry& Geometry, FSlateWindowElement
 		FSlateDrawElement::MakeCustomVerts(Out, Layer + 1, FSlateApplication::Get().GetRenderer()->GetResourceHandle(MapBrush), Vertices, Indices,
 			nullptr, 0, 0, ESlateDrawEffect::None, ESlateBatchDrawFlag::TileU | ESlateBatchDrawFlag::TileV);
 	}
+	// Clip world-aligned sector boundaries to the disc, behind the cone and all markers.
+	for (int32 Axis = 0; Axis < 2; ++Axis)
+	{
+		const double Mid = Axis == 0 ? Centre.X : Centre.Y;
+		const double Cell = RixeRadar::SectorSize;
+		const double First = (FMath::CeilToDouble((Mid - Range) / Cell - 0.5) + 0.5) * Cell;
+		for (double D = First - Mid; D < Range; D += Cell)
+		{
+			const double Span = FMath::Sqrt(FMath::Max(0., Range * Range - D * D));
+			const auto End = [&](double T)
+			{
+				return At(RixeRadar::ToRadar(Axis == 0 ? FVector2D(D, T) : FVector2D(T, D), Yaw, Range));
+			};
+			FSlateDrawElement::MakeLines(Out, Layer + 2, Geometry.ToPaintGeometry(), { End(-Span), End(Span) },
+				ESlateDrawEffect::None, Faded(FLinearColor::White, P.bContrast ? 0.35f : 0.22f * P.Opacity), true, 1.f);
+		}
+	}
 	FRadarMesh View(Geometry.GetAccumulatedRenderTransform());
-	View.AddCone(Middle, R, FMath::Min(HalfView, 1.2), FLinearColor(1.f, 1.f, 1.f, 0.3f));
+	View.AddCone(Middle, R, FMath::Min(HalfView, 1.2), FLinearColor(1.f, 1.f, 1.f, 0.48f));
 	View.Draw(Out, Layer + 2);
 
 	FStroke Ring;
@@ -777,7 +805,13 @@ void URixeRadarWidget::PaintRadar(const FGeometry& Geometry, FSlateWindowElement
 
 	// North, so that players can tell each other a direction.
 	const FVector2D North = RixeRadar::ToRadar(FVector2D(1.0, 0.0), Yaw, 1.0);
-	DrawLabel(Geometry, Out, Layer + 4, TEXT("N"), At(North * 0.9) - FVector2f(0.f, 8.f), 9, FLinearColor::White, FLinearColor::Transparent);
+	DrawLabel(Geometry, Out, Layer + 4, TEXT("N"), At(North) - FVector2f(0.f, 11.f), 12, FLinearColor::White, RadarInk);
+	const FString Sector = RixeRadar::Sector(FVector2D(Centre));
+	if (!Sector.IsEmpty())
+	{
+		DrawLabel(Geometry, Out, Layer + 4, Sector, Middle + FVector2f(0.f, R + 14.f), 12,
+			P.bContrast ? FLinearColor::White : RixePresentation::Signal, RadarInk);
+	}
 
 	FRadarMesh Marks(Geometry.GetAccumulatedRenderTransform());
 	const FLinearColor Mine = PingColour(this, ERixePing::Here, Team, P.bContrast);

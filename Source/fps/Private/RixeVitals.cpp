@@ -89,24 +89,34 @@ int32 URixeVitalsWidget::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 		return Corner;
 	};
 
+	const FLinearColor Backing(0.004f, 0.01f, 0.02f, 0.86f);
 	if (Now.bHealth)
 	{
 		const double Fraction = FMath::Clamp(Now.Hp / Now.MaxHp, 0.0, 1.0);
-		const FVector2f Size(320.f, 14.f);
+		const FVector2f Size(320.f, 16.f);
 		const FVector2f Corner((Screen.X - Size.X) * 0.5f, Screen.Y - 44.f);
 		Box(Layer, Corner - FVector2f(3.f, 3.f), Size + FVector2f(6.f, 6.f), FLinearColor(0.005f, 0.008f, 0.012f, 0.8f));
-		Box(Layer + 1, Corner, FVector2f(FMath::Max(Size.X * static_cast<float>(Fraction), 2.f), Size.Y), RixeVitals::HealthColour(Fraction));
-		// The number says the same as the colour, for a player who does not tell green from red.
-		Text(Layer + 2, FString::FromInt(FMath::CeilToInt32(Now.Hp)), 13, [&](const FVector2f& Extent)
+		Box(Layer + 1, Corner, FVector2f(Size.X * static_cast<float>(Fraction), Size.Y), RixeVitals::HealthColour(Fraction));
+		// Quarter marks stay fixed as health drains through the warning thresholds.
+		for (int32 I = 1; I < 4; ++I)
 		{
-			return FVector2f(Corner.X - Extent.X - 12.f, Corner.Y + (Size.Y - Extent.Y) * 0.5f);
+			Box(Layer + 2, Corner + FVector2f(Size.X * I * 0.25f - 1.f, 0.f), FVector2f(2.f, Size.Y), Backing);
+		}
+		// The number says the same as the colour, for a player who does not tell green from red.
+		Text(Layer + 2, FString::FromInt(FMath::CeilToInt32(Now.Hp)), 17, [&](const FVector2f& Extent)
+		{
+			const FVector2f At(Corner.X - Extent.X - 12.f, Corner.Y + (Size.Y - Extent.Y) * 0.5f);
+			Box(Layer, At - FVector2f(7.f, 0.f), Extent + FVector2f(14.f, 0.f), Backing);
+			return At;
 		});
 	}
 	if (Now.bAmmo)
 	{
 		Text(Layer + 2, RixeVitals::AmmoText(Now.Rounds, Now.Capacity), 26, [&](const FVector2f& Extent)
 		{
-			return FVector2f(Screen.X - Extent.X - 40.f, Screen.Y - Extent.Y - 28.f);
+			const FVector2f At(Screen.X - Extent.X - 40.f, Screen.Y - Extent.Y - 28.f);
+			Box(Layer, At - FVector2f(12.f, 1.f), Extent + FVector2f(24.f, 2.f), Backing);
+			return At;
 		});
 	}
 	return Layer + 2;

@@ -86,6 +86,10 @@ bool FRixeRadarPlacesTest::RunTest(const FString&)
 	{
 		TestTrue(FString::Printf(TEXT("%s: %s"), What, *Got.ToString()), Got.Equals(Want, 0.001));
 	};
+	TestEqual(TEXT("central sector"), RixeRadar::Sector(FVector2D::ZeroVector), FString(TEXT("M13")));
+	TestEqual(TEXT("north east"), RixeRadar::Sector(FVector2D(1000, 1000)), FString(TEXT("N12")));
+	TestEqual(TEXT("south west"), RixeRadar::Sector(FVector2D(-1001, -1001)), FString(TEXT("L14")));
+	TestTrue(TEXT("no wrapped sector"), RixeRadar::Sector(FVector2D(0, 30000)).IsEmpty());
 	Near(TEXT("ahead is up"), RixeRadar::ToRadar(FVector2D(1000, 0), 0, 2000), FVector2D(0, -0.5));
 	Near(TEXT("on the right"), RixeRadar::ToRadar(FVector2D(0, 1000), 0, 2000), FVector2D(0.5, 0));
 	Near(TEXT("ahead once turned"), RixeRadar::ToRadar(FVector2D(0, 1000), 90, 2000), FVector2D(0, -0.5));

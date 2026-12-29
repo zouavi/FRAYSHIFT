@@ -3819,7 +3819,7 @@
       "text_id": "AddFriend",
       "fr_source": "Ajouter",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:322"
+        "Source/fps/Private/RixeLobbyPanel.cpp:324"
       ]
     },
     {
@@ -3851,7 +3851,7 @@
       "text_id": "CodeInactive",
       "fr_source": "CODE INACTIF",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:246"
+        "Source/fps/Private/RixeLobbyPanel.cpp:248"
       ]
     },
     {
@@ -3867,7 +3867,7 @@
       "text_id": "CopyFriendCode",
       "fr_source": "Copier mon code ami",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:312"
+        "Source/fps/Private/RixeLobbyPanel.cpp:314"
       ]
     },
     {
@@ -3891,7 +3891,7 @@
       "text_id": "FixedView",
       "fr_source": "Vue fixe",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:238"
+        "Source/fps/Private/RixeLobbyPanel.cpp:240"
       ]
     },
     {
@@ -3899,7 +3899,7 @@
       "text_id": "FriendCodeCopied",
       "fr_source": "Code ami copié",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:318"
+        "Source/fps/Private/RixeLobbyPanel.cpp:320"
       ]
     },
     {
@@ -3907,7 +3907,7 @@
       "text_id": "FriendCodeHint",
       "fr_source": "Coller un code ami",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:321"
+        "Source/fps/Private/RixeLobbyPanel.cpp:323"
       ]
     },
     {
@@ -3915,7 +3915,7 @@
       "text_id": "Friends",
       "fr_source": "Amis",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:311"
+        "Source/fps/Private/RixeLobbyPanel.cpp:313"
       ]
     },
     {
@@ -3931,7 +3931,7 @@
       "text_id": "GunGame",
       "fr_source": "JEU D'ARMES",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:234"
+        "Source/fps/Private/RixeLobbyPanel.cpp:235"
       ]
     },
     {
@@ -3939,7 +3939,7 @@
       "text_id": "HostBadge",
       "fr_source": "  ·  HÔTE",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:256"
+        "Source/fps/Private/RixeLobbyPanel.cpp:258"
       ]
     },
     {
@@ -3963,7 +3963,7 @@
       "text_id": "Launching",
       "fr_source": "Lancement en cours…",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:236"
+        "Source/fps/Private/RixeLobbyPanel.cpp:238"
       ]
     },
     {
@@ -3971,7 +3971,7 @@
       "text_id": "LeaveLobby",
       "fr_source": "Quitter le salon",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:137"
+        "Source/fps/Private/RixeLobbyPanel.cpp:138"
       ]
     },
     {
@@ -4003,7 +4003,7 @@
       "text_id": "MaskedCode",
       "fr_source": "CODE DU SALON    RIXE-••••-{0}",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:247"
+        "Source/fps/Private/RixeLobbyPanel.cpp:249"
       ]
     },
     {
@@ -4011,7 +4011,7 @@
       "text_id": "NoFriends",
       "fr_source": "Aucun ami enregistré",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:341"
+        "Source/fps/Private/RixeLobbyPanel.cpp:343"
       ]
     },
     {
@@ -4019,7 +4019,7 @@
       "text_id": "NotReady",
       "fr_source": "Pas prêt",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:259"
+        "Source/fps/Private/RixeLobbyPanel.cpp:261"
       ]
     },
     {
@@ -4027,7 +4027,7 @@
       "text_id": "PausePreview",
       "fr_source": "Pause aperçu",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:239"
+        "Source/fps/Private/RixeLobbyPanel.cpp:241"
       ]
     },
     {
@@ -4059,7 +4059,7 @@
       "text_id": "Ready",
       "fr_source": "Prêt",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:259"
+        "Source/fps/Private/RixeLobbyPanel.cpp:261"
       ]
     },
     {
@@ -4067,7 +4067,7 @@
       "text_id": "ReadyAction",
       "fr_source": "Je suis prêt",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:240"
+        "Source/fps/Private/RixeLobbyPanel.cpp:242"
       ]
     },
     {
@@ -4075,7 +4075,7 @@
       "text_id": "ReadyTooltip",
       "fr_source": "Tous les joueurs doivent être prêts.",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:134"
+        "Source/fps/Private/RixeLobbyPanel.cpp:135"
       ]
     },
     {
@@ -4083,7 +4083,7 @@
       "text_id": "RemoveFriend",
       "fr_source": "Retirer",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:350"
+        "Source/fps/Private/RixeLobbyPanel.cpp:352"
       ]
     },
     {
@@ -4091,7 +4091,7 @@
       "text_id": "ResumePreview",
       "fr_source": "Reprendre l’aperçu",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:239"
+        "Source/fps/Private/RixeLobbyPanel.cpp:241"
       ]
     },
     {
@@ -4099,7 +4099,7 @@
       "text_id": "RosterCount",
       "fr_source": "JOUEURS   {0}     /     PRÊTS   {1}",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:269"
+        "Source/fps/Private/RixeLobbyPanel.cpp:271"
       ]
     },
     {
@@ -4123,7 +4123,7 @@
       "text_id": "TeamDeathmatch",
       "fr_source": "MATCH À MORT PAR ÉQUIPE",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:234"
+        "Source/fps/Private/RixeLobbyPanel.cpp:235"
       ]
     },
     {
@@ -4131,7 +4131,7 @@
       "text_id": "UnreadyAction",
       "fr_source": "Je ne suis plus prêt",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:240"
+        "Source/fps/Private/RixeLobbyPanel.cpp:242"
       ]
     },
     {
@@ -4139,7 +4139,7 @@
       "text_id": "YouPrefix",
       "fr_source": "VOUS  ·  ",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:255"
+        "Source/fps/Private/RixeLobbyPanel.cpp:257"
       ]
     },
     {
@@ -5900,7 +5900,7 @@
       "text_id": "Label01Min23Pts555",
       "fr_source": "{0}\n{1}/min   {2}{3} pts",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:206"
+        "Source/fps/Private/RixePresentation.cpp:214"
       ]
     },
     {
@@ -5908,7 +5908,7 @@
       "text_id": "LabelAssaultRifle548",
       "fr_source": "Fusil d'assaut",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:174"
+        "Source/fps/Private/RixePresentation.cpp:182"
       ]
     },
     {
@@ -5916,7 +5916,7 @@
       "text_id": "LabelMachineGun550",
       "fr_source": "Mitrailleuse",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:174"
+        "Source/fps/Private/RixePresentation.cpp:182"
       ]
     },
     {
@@ -5924,7 +5924,7 @@
       "text_id": "LabelMarksmanRifle551",
       "fr_source": "Fusil tactique",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:174"
+        "Source/fps/Private/RixePresentation.cpp:182"
       ]
     },
     {
@@ -5932,7 +5932,7 @@
       "text_id": "LabelPistol554",
       "fr_source": "Pistolet",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:175"
+        "Source/fps/Private/RixePresentation.cpp:183"
       ]
     },
     {
@@ -5940,7 +5940,7 @@
       "text_id": "LabelRevolver755",
       "fr_source": "Revolver",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:175"
+        "Source/fps/Private/RixePresentation.cpp:183"
       ]
     },
     {
@@ -5948,7 +5948,7 @@
       "text_id": "LabelShotgun553",
       "fr_source": "Pompe",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:175"
+        "Source/fps/Private/RixePresentation.cpp:183"
       ]
     },
     {
@@ -5956,7 +5956,7 @@
       "text_id": "LabelSmg549",
       "fr_source": "Mitraillette",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:174"
+        "Source/fps/Private/RixePresentation.cpp:182"
       ]
     },
     {
@@ -5964,7 +5964,7 @@
       "text_id": "LabelSniperRifle552",
       "fr_source": "Précision",
       "references": [
-        "Source/fps/Private/RixePresentation.cpp:175"
+        "Source/fps/Private/RixePresentation.cpp:183"
       ]
     },
     {
@@ -6212,7 +6212,7 @@
       "text_id": "Cancel",
       "fr_source": "Au centre : annuler",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:896"
+        "Source/fps/Private/RixeRadar.cpp:930"
       ]
     },
     {
@@ -6244,7 +6244,7 @@
       "text_id": "Marker",
       "fr_source": "{0} · {1} m",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:865"
+        "Source/fps/Private/RixeRadar.cpp:899"
       ]
     },
     {
@@ -6308,7 +6308,7 @@
       "text_id": "Release",
       "fr_source": "Relâcher : envoyer",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:896"
+        "Source/fps/Private/RixeRadar.cpp:930"
       ]
     },
     {
@@ -6372,7 +6372,7 @@
       "text_id": "TooMany",
       "fr_source": "Trop de repères : patientez",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:881"
+        "Source/fps/Private/RixeRadar.cpp:915"
       ]
     },
     {
@@ -6388,7 +6388,7 @@
       "text_id": "You",
       "fr_source": "Vous",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:867"
+        "Source/fps/Private/RixeRadar.cpp:901"
       ]
     },
     {
@@ -7381,7 +7381,7 @@
       "from_string_calls": 1,
       "literal_text_candidates": [
         {
-          "line": 318,
+          "line": 332,
           "text": "FRAYSHIFT"
         }
       ]
