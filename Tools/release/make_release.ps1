@@ -114,7 +114,7 @@ if ($zipExit -ne 0) { Fail "Windows ZIP preflight failed (exit $zipExit)" }
 # made from the staged files; the audit compares the containers with those of the ZIP.
 $lists = Join-Path $work "provenance"
 New-Item -ItemType Directory -Force $lists | Out-Null
-$auditArguments = @()
+$auditArguments = @("--unrealpak", "$Engine\Engine\Binaries\Win64\UnrealPak.exe")
 $packages = @(Get-ChildItem $pack -Recurse -File | Where-Object { $_.Extension -in ".pak", ".utoc" })
 for ($i = 0; $i -lt $packages.Count; $i++) {
     $file = $packages[$i]

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
 import struct
+import subprocess
 import sys
+import tempfile
 import zipfile
 
 ASSET_EXTENSIONS = {".uasset", ".umap"}
@@ -281,10 +284,52 @@ def read_member(path: Path, member: str) -> bytes:
         return archive.read(found[0])
 
 
+# Shipping f10f6a4. Decompressed bytes matched the local FSR 4.1.2 and XeSS
+# 3.2.2 distributions. A new plugin version or notice requires a fresh review.
+GPU_METADATA = {
+    "fps/Plugins/FSR/FSR.uplugin": "fbb4967f41da3e20f9bf62ea50aa36b298d99a6a05c490a9c4ad28d843be4cde",
+    "fps/Plugins/XeSS/XeSS.uplugin": "86848d9a8875367e29e4a36df880570c11ee64cdabec7c415c1a057bcd6ac90b",
+    "fps/Plugins/XeSS/Content/Localization/XeSS/XeSS.locmeta":
+        "2a561ce8791477bf1d7d9948aa81e1673132ed77c3824efbee433c5e258c96ce",
+    "fps/Plugins/XeSS/Content/Localization/XeSS/en/XeSS.locres":
+        "8b28e5095f7789fe9c3beccbbf9182ce7948fe153961178834802bd41dc5529e",
+    "fps/Plugins/XeSS/Content/Localization/XeSS/zh-Hans/XeSS.locres":
+        "28a7baa2a68dc3de9a0d7d849cd0a6589f9b5caf24e611e8a43b7a1c719f1794",
+}
+GPU_NOTICES = {
+    "FSR": ("amd-fsr-ue-4-1-2.txt", "6b4bb8840d7b81f7ac28989038fde417b5c731ddd4f9fb969c77c6dd1e8da6e2"),
+    "XeSS": ("intel-xess-ue-3-2-2.txt", "acc0fe8837dccf85ebd6b8a4b54ec038900f4906d7ec060d38b5eb5e2816789b"),
+}
+
+
+def verify_gpu_metadata(archive: Path, member: str, listed: list[str], unrealpak: Path) -> set[str]:
+    """Check only reviewed metadata from this particular ZIP member. DLLs have a separate licence check."""
+    names = GPU_METADATA.keys() & set(listed)
+    if not names:
+        return set()
+    for plugin in {name.split("/")[2] for name in names}:
+        notice, digest = GPU_NOTICES[plugin]
+        if hashlib.sha256(read_member(archive, "licences/third-party/" + notice)).hexdigest() != digest:
+            raise ValueError(f"{plugin}: unverified third-party notice")
+    with tempfile.TemporaryDirectory() as tmp:
+        pak = Path(tmp) / "source.pak"
+        pak.write_bytes(read_member(archive, member))
+        target = Path(tmp) / "extracted"
+        for name in sorted(names):
+            if listed.count(name) != 1:
+                raise ValueError(f"{member}: duplicate {name}")
+            result = subprocess.run([str(unrealpak), str(pak), "-Extract", str(target), "-Filter=" + name],
+                                    stdout=subprocess.DEVNULL)
+            if result.returncode or hashlib.sha256((target / name).read_bytes()).hexdigest() != GPU_METADATA[name]:
+                raise ValueError(f"{member}: unverified GPU metadata {name}")
+    return names
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=Path("ASSET_PROVENANCE_MANIFEST.json"))
     parser.add_argument("--archive", type=Path, help="Optional Windows ZIP for outer inventory and IoStore detection")
+    parser.add_argument("--unrealpak", type=Path, help="Local UE executable to verify reviewed GPU metadata in bound paks")
     parser.add_argument("--pak-list", type=Path, action="append", default=[],
                         help="Unbound UnrealPak -List output for diagnostics")
     parser.add_argument("--archive-pak-list", action="append", nargs=2, default=[],
@@ -317,6 +362,7 @@ def main() -> int:
                                        args.archive_iostore_csv, ".utoc")
             coverage = coverage_report(archive, paks, containers)
         paths = []
+        verified_gpu = set()
         supplied_lists = [*args.pak_list, *(listing for _, listing in paks)]
         for index, path in enumerate(supplied_lists):
             raw = path.read_bytes()
@@ -328,6 +374,10 @@ def main() -> int:
             if index >= len(args.pak_list) and listed_total(text) != len(listed):
                 raise ValueError(f"{path.name}: incomplete UnrealPak listing")
             if index >= len(args.pak_list):
+                if args.unrealpak:
+                    member, _ = paks[index - len(args.pak_list)]
+                    verified_names = verify_gpu_metadata(args.archive, member, listed, args.unrealpak)
+                    verified_gpu.update(len(paths) + i for i, name in enumerate(listed) if name in verified_names)
                 for name in listed:
                     while name.startswith("../"):
                         name = name[3:]
@@ -347,10 +397,12 @@ def main() -> int:
         print(f"INCONCLUSIVE: {exc}", file=sys.stderr)
         return 2
     report = audit(entries, packages)
-    origins = [path_origin(path, portraits) for path in paths]
+    origins = ["gpu_metadata" if i in verified_gpu else path_origin(path, portraits) for i, path in enumerate(paths)]
     if archive is not None and portraits:
         report["missing_portraits"] = sorted(missing)
     report["listed_paths"] = {origin: origins.count(origin) for origin in ("project", "generated", "engine", "unknown")}
+    if verified_gpu:
+        report["listed_paths"]["gpu_metadata"] = len(verified_gpu)
     report["unknown_origin"] = sorted({path for path, origin in zip(paths, origins) if origin == "unknown"})
     report["scope"] = ("paths in the supplied listings; unbound IoStore listings are positive evidence only; "
                        "not an approval to distribute")
