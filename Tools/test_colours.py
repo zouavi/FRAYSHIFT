@@ -3,7 +3,7 @@ import copy
 import unittest
 
 from colours_test import (ASKED, BAR_ALLY, BAR_ENEMY, BLUE, CUSTOM, PALETTES, RED, SAVED, check, custom, readings,
-                          verdict)
+                          verdict, map_verified)
 
 WHITE = (1.0, 1.0, 1.0)
 DESIGN = (1.0, 0.2, 0.12)  # a bar that was never shown
@@ -100,6 +100,18 @@ class ColourRulesTest(unittest.TestCase):
             runs = good()
             runs[run] = runs[run][:-1] if run == "alone" else []
             self.assertEqual(check(**runs), {"every_reading_made": False})
+
+    def test_map_proof_is_required_per_role(self):
+        def report(mode, level, pawn="BP_ShooterCharacter_C"):
+            return f"Report: world=1 mode={mode} map={level} time=6 pawn={pawn} team=0"
+        depot = report("host", "Lvl_RixeDepot")
+        self.assertTrue(map_verified(depot, "host", "depot"))
+        self.assertFalse(map_verified(depot, "client", "depot"))
+        self.assertFalse(map_verified(depot, "host", "arena"))
+        self.assertFalse(map_verified("", "host", "depot"))
+        self.assertFalse(map_verified(report("host", "Lvl_RixeDepot", "none"), "host", "depot"))
+        self.assertFalse(map_verified(depot + "\n" + report("host", "Lvl_ArenaShooter"), "host", "depot"))
+        self.assertTrue(map_verified(report("alone", "Lvl_ArenaShooter"), "alone", "arena"))
 
     def test_reads_the_log_line(self):
         line = ("LogRixeTest: rixe.test.colours: client, preset 3, active 1, team 1; ally bodies [0.00/0.60/0.65 x8] bars "

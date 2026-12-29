@@ -36,6 +36,13 @@ class PackagedSuiteTest(unittest.TestCase):
                 if re.search(r'"--logs"[^\n]*default=ROOT / "Saved"', source):
                     self.assertEqual(options[options.index("--logs") + 1] if "--logs" in options else None, suite.NEW_FOLDER)
 
+    def test_colours_runs_both_maps_with_own_logs(self):
+        for case, map_name in (("colours", "arena"), ("colours_depot", "depot")):
+            script, *options = suite.SUITE[case]
+            self.assertEqual(script, "colours_test.py")
+            self.assertEqual(options[options.index("--map") + 1], map_name)
+            self.assertEqual(options[options.index("--out") + 1], suite.NEW_FOLDER)
+
     def test_choice(self):
         self.assertEqual(suite.chosen(""), list(suite.SUITE))
         self.assertEqual(suite.chosen("sprint, score"), ["score", "sprint"])
