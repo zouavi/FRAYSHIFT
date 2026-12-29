@@ -1,6 +1,6 @@
 # Windows 1.0 requirements: what is proven, what is not
 
-**Windows evidence, 29 December 2026.** [Development §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d`. [Shipping §262](../SUIVI_PHASES_RIXE.md#262-shipping-windows) covers `f10f6a4`. Only phases 0 and 1 have formal acceptance.
+**Windows evidence, 29 December 2026.** [Development §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d`. [Shipping §262](../SUIVI_PHASES_RIXE.md#262-shipping-windows) covers `f10f6a4`. Only phases 0 and 1 have formal acceptance. [Test-harness diagnostic §263](../SUIVI_PHASES_RIXE.md#263-diagnostic-views) distinguishes a teardown accounting defect from remaining intermittent observations.
 
 See the [27 December Windows regression report](QA_WINDOWS_2026-12-27.md) for subsequent local tests and remaining gaps.
 
@@ -41,7 +41,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | Gun Game: melee elimination takes one level from the victim (rule 7) | **Not done** | The rule exists in the match code and its automation; the game has no melee attack | A melee attack and its animation (#262) |
 | Gun Game statistics kept apart, no XP | **Current** | Automation; §189 | |
 | Maps Arena and Depot, chosen by the host | **Current** | §§152, 185, 251, 252 | Balance judged by players (spec 15) |
-| Visual finish of both maps | **Current source**, owner acceptance not done | Arena and range §245, Depot hall §246, quality tiers on e17215d (§255), eye-level pass on e017a9b (§256) | Estuaire Balanced shadow sample improved. Ultra spikes on Arena and Depot, packaged performance and owner visual acceptance remain open ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)) |
+| Visual finish of both maps | **Current source**, owner acceptance not done | Arena and range §245, Depot hall §246, quality tiers on e17215d (§255), eye-level pass on e017a9b (§256) | Estuaire Balanced shadow sample improved. Ultra frame pacing remains limited, with one measured 1080p Arena sweep in §261; sustained measurements on both maps and owner visual acceptance remain open ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)) |
 | Bots fill the teams and play | **Current** | §§157, 217, 219; every packaged match | Bot movement judged by a player |
 
 ## 2. Combat and network (phase 2)
@@ -97,7 +97,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | Requirement | State | Evidence | Missing |
 |---|---|---|---|
 | Build and automation | **Private Development** | `a2a8f7d`, Win64 Editor and Game, 143/143 RIXE, 366 Blueprints clean, 293 portable and 58 release tests (§261) | 20 startup condition errors before automation |
-| Packaged regression | **Private Development, one PC** | `a2a8f7d`, 29/30 stable, `views` failed, inconclusive, passed (§261). Gun Game passed this time. | Investigate sampling gaps, retain earlier instability (§260). Two PCs and human checks pending |
+| Packaged regression | **Private Development, one PC** | `a2a8f7d`, 29/30 stable, `views` failed, inconclusive, passed (§261). Gun Game passed this time. | §263 separates terminal teardown accounting from an internal gap on a degraded network and a separate movement-correction count. Both later runs failed; keep earlier instability (§260). Two PCs and human checks pending |
 | Shipping package | **Private**, one PC | ZIP of `f10f6a4`, verified extraction, startup, Arena locally and Depot in a private lobby (§262) | Hand-played host/client matches on both maps, clean Windows |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §254 | |
@@ -124,7 +124,7 @@ hardware, Steam Deck, consoles, the modes after 1.0, extra gamepad buttons, on-s
 
 **Decisions of the owner:**
 
-1. Dedicated server: engine source now, or after 1.0 (#253).
+1. Dedicated server and multi-machine validation have been deferred by the owner for now (#253); retain the requirement, not a phase acceptance.
 2. Melee attack for Gun Game rule 7: before or after 1.0 (#262).
 3. [#356](https://github.com/zouavi/FRAYSHIFT/pull/356) remains an isolated strict validator. Eight decisions differed from the C++ reader in 23 synthetic cases (§261). #347 was superseded by #455–457 and closed.
 4. Ban by a hash of the address (§172); health at a respawn and numbers of the distinctions (§210).

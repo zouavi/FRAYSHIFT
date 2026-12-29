@@ -52,6 +52,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PORT = 7794
 INCONCLUSIVE = 3
 FAILURE = "failure.txt"     # in the evidence folder: what stopped the run
+STOP_AT = "intentional_stop.txt"  # common wall clock immediately before intentional sequential cleanup
 PLAYERS = {"Axolotl": "bad", "Quetzal": "none"}     # name: network profile
 LATE = {"Ocelot": "average"}                        # same, for the player who joins a match that is going on
 EVERYONE = {**PLAYERS, **LATE}
@@ -322,19 +323,35 @@ def nothing_to_miss(host: list[Sample]) -> list[str]:
     return out
 
 
+def read_stop_at(logs: Path) -> float | None:
+    """Only a successful play() may attest an intentional stop. Old or malformed evidence remains conservative."""
+    if (logs / FAILURE).exists():
+        return None
+    try:
+        value = float((logs / STOP_AT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
 def judge(logs: dict[str, str], matches: int = 2, round_trips: dict[str, float] | None = None,
-          late: tuple[str, ...] = ()) -> tuple[list[str], list[str]]:
+          late: tuple[str, ...] = (), stop_at: float | None = None) -> tuple[list[str], list[str]]:
     """(problems, reasons to say nothing) from the logs of the host ("host") and of the players, and their round trips (s).
     "late": the players who join a match that is going on. One whole match is enough for them."""
     problems: list[str] = []
     unsure: list[str] = []
     read = {n: samples(log) for n, log in logs.items()}
+    if stop_at is not None:
+        # Do not count staggered teardown as lost character samples. Earlier gaps remain judged.
+        read = {n: [s for s in game if s.clock <= stop_at] for n, game in read.items()}
     host = read["host"]
     if not host:
         return [], ["the host wrote no line"]
     door_uses = hits = 0
     # The players are closed first: the end is the last line of a game of a player, even one without characters.
     end = max((float(m.group(1)) for name, log in logs.items() if name != "host" for m in WHERE.finditer(log)), default=math.inf)
+    if stop_at is not None:
+        end = stop_at  # the intended end also detects loss of all client logs before teardown
     people = {s.own for game in read.values() for s in game if s.own}
     for name in (n for n in logs if n != "host"):
         player = read[name]
@@ -420,8 +437,10 @@ def play(exe: Path, logs: Path, map_name: str, timeout: int, *options: str) -> N
                                                          and len(last_names(logs / "host.log")) == 1 + len(EVERYONE)))
         restart(EVERYONE, "the three players followed a restart")
         time.sleep(35)
+        stop_at = time.time()  # common clock, before the final liveness check and the intentional teardown
         if any(p.poll() is not None for p in procs):
             raise RuntimeError("a game closed before the end")
+        (logs / STOP_AT).write_text(f"{stop_at:.6f}\n", encoding="utf-8")
     finally:
         for proc in reversed(procs):
             kill(proc)
@@ -460,7 +479,8 @@ def main() -> int:
         problems.append((logs / FAILURE).read_text(encoding="utf-8"))
     networks = {n: stats(logs / f"{n}.log", "client") for n in EVERYONE}
     found, unsure = judge({n: whole_lines(logs / f"{n}.log") for n in ("host", *EVERYONE)}, late=tuple(LATE),
-                          round_trips={n: s["rtt_med"] / 1000 for n, s in networks.items() if s})
+                          round_trips={n: s["rtt_med"] / 1000 for n, s in networks.items() if s},
+                          stop_at=read_stop_at(logs))
     problems += found
     problems += [f"script error in {p.name}: {ln}" for p in sorted(logs.glob("*.log")) for ln in lines(p, SCRIPT_ERRORS)[:3]]
     problems += [f"{n} lost the connection: {ln}" for n in EVERYONE for ln in lines(logs / f"{n}.log", LOST)[:2]]
