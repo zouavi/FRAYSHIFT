@@ -1,6 +1,7 @@
 // RIXE adaptive spawn choice.
 #include "RixeSpawnSelector.h"
 
+#include "RixeArenaStarts.h"
 #include "RixeGunGameDirector.h"
 #include "RixeMatchClock.h"
 #include "RixeReflect.h"
@@ -208,10 +209,9 @@ void URixeSpawnSelector::Deinitialize()
 	Super::Deinitialize();
 }
 
-FRixeSpawnCandidate URixeSpawnSelector::Evaluate(const APlayerStart* Start, const TArray<FOther>& Others, int32 Team, bool bFreeForAll) const
+FRixeSpawnCandidate URixeSpawnSelector::Evaluate(FName Start, const FVector& Place, const TArray<FOther>& Others, int32 Team, bool bFreeForAll) const
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	const FVector Place = Start->GetActorLocation();
 	FRixeSpawnCandidate Result;
 	for (const FOther& Other : Others)
 	{
@@ -238,10 +238,9 @@ FRixeSpawnCandidate URixeSpawnSelector::Evaluate(const APlayerStart* Start, cons
 	return Result;
 }
 
-bool URixeSpawnSelector::IsInSight(const APlayerStart* Start, const TArray<FOther>& Others, const APawn* Pawn) const
+bool URixeSpawnSelector::IsInSight(const FVector& Place, const TArray<FOther>& Others, const APawn* Pawn) const
 {
 	const UWorld* World = GetWorld();
-	const FVector Place = Start->GetActorLocation();
 	for (const FOther& Other : Others)
 	{
 		if (!Other.bEnemy)
@@ -279,12 +278,12 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 		return;	// an older pawn changing hands, or not a match character
 	}
 	CSV_SCOPED_TIMING_STAT(RixeSpawn, Place);
-	TArray<APlayerStart*> Starts;
+	TArray<APlayerStart*> Placed;
 	const APlayerStart* From = nullptr;
 	double FromDistance = 400.0;	// bots are created up to 255 cm away from their start
 	for (APlayerStart* Start : TActorRange<APlayerStart>(World))
 	{
-		Starts.Add(Start);
+		Placed.Add(Start);
 		const double Distance = FVector::Dist2D(Start->GetActorLocation(), Pawn->GetActorLocation());
 		if (Distance < FromDistance)
 		{
@@ -301,8 +300,16 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	EarlyDeaths.RemoveAll([Now](const FEarlyDeath& Death) { return Now - Death.Time > FRixeSpawnRules::TrapMemorySeconds; });
 	const bool bFreeForAll = FRixeGunGameNames::IsRequested(Mode->OptionsString);
 	const int32 Team = RixeSpawn::TeamOfStart(From);
-	Starts.RemoveAll([Team, bFreeForAll](const APlayerStart* Start) { return !bFreeForAll && RixeSpawn::TeamOfStart(Start) != Team; });
-	Starts.Sort([](const APlayerStart& A, const APlayerStart& B) { return A.GetFName().LexicalLess(B.GetFName()); });
+	Placed.RemoveAll([Team, bFreeForAll](const APlayerStart* Start) { return !bFreeForAll && RixeSpawn::TeamOfStart(Start) != Team; });
+	Placed.Sort([](const APlayerStart& A, const APlayerStart& B) { return A.GetFName().LexicalLess(B.GetFName()); });
+	const int32 Original = Placed.IndexOfByKey(From);
+	TArray<RixeSpawn::FStart> Starts;
+	for (const APlayerStart* Start : Placed)
+	{
+		Starts.Add({ Start->GetFName(), Start->GetActorLocation(), Start->GetActorRotation() });
+	}
+	// Keep the level starts first on ties. Only these can be the source of a Blueprint spawn.
+	RixeSpawn::AppendArenaStarts(Starts, World->GetMapName(), Team, bFreeForAll);
 
 	TArray<FOther> Others;
 	for (const APawn* Other : TActorRange<APawn>(World))
@@ -314,9 +321,9 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 		}
 	}
 	TArray<FRixeSpawnCandidate> Candidates;
-	for (const APlayerStart* Start : Starts)
+	for (const RixeSpawn::FStart& Start : Starts)
 	{
-		Candidates.Add(Evaluate(Start, Others, Team, bFreeForAll));
+		Candidates.Add(Evaluate(Start.Name, Start.Location, Others, Team, bFreeForAll));
 	}
 	TArray<TOptional<bool>> Sights;	// by start; unset while nobody asked
 	Sights.SetNum(Starts.Num());
@@ -324,7 +331,7 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	{
 		if (!Sights[Index].IsSet())
 		{
-			Sights[Index] = IsInSight(Starts[Index], Others, Pawn);
+			Sights[Index] = IsInSight(Starts[Index].Location, Others, Pawn);
 		}
 		return Sights[Index].GetValue();
 	};
@@ -342,18 +349,25 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	const int32 Best = FRixeSpawnRules::Choose(Candidates, IsSeen, [&](int32 Index)
 	{
 		CSV_SCOPED_TIMING_STAT(RixeSpawn, Move);
-		const APlayerStart* Start = Starts[Index];
-		return Start == From || Pawn->TeleportTo(Start->GetActorLocation() + Offset, Start->GetActorRotation());
+		const RixeSpawn::FStart& Start = Starts[Index];
+		if (Index < Placed.Num())
+		{
+			return Index == Original || Pawn->TeleportTo(Start.Location + Offset, Start.Rotation);
+		}
+		// The Blueprint's random bot offset can cross cover. Use the exact point we traced,
+		// and try the next candidate if a collision would force an adjustment.
+		return !World->EncroachingBlockingGeometry(Pawn, Start.Location, Start.Rotation)
+			&& Pawn->TeleportTo(Start.Location, Start.Rotation);
 	});
-	const int32 Used = Best != INDEX_NONE ? Best : Starts.IndexOfByKey(From);
-	const APlayerStart* Chosen = Starts[Used];
+	const int32 Used = Best != INDEX_NONE ? Best : Original;
+	const RixeSpawn::FStart& Chosen = Starts[Used];
 	if (Usual != INDEX_NONE && Usual != Used && FRixeSpawnRules::IsTrapped(Candidates[Usual]) && !FRixeSpawnRules::IsTrapped(Candidates[Used]))
 	{
 		++NumTrapsAvoided;
 		UE_LOG(LogRixeSpawn, Log, TEXT("Spawn trap avoided: %s (%d early deaths in %.0f s), %s instead."),
-			*Starts[Usual]->GetName(), Candidates[Usual].RecentEarlyDeaths, FRixeSpawnRules::TrapMemorySeconds, *Chosen->GetName());
+			*Starts[Usual].Name.ToString(), Candidates[Usual].RecentEarlyDeaths, FRixeSpawnRules::TrapMemorySeconds, *Chosen.Name.ToString());
 	}
-	LastUse.Add(Chosen, Now);
+	LastUse.Add(Chosen.Name, Now);
 	for (auto It = Fresh.CreateIterator(); It; ++It)
 	{
 		if (!It.Key().IsValid())
@@ -369,15 +383,15 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 			It.RemoveCurrent();
 		}
 	}
-	Births.Add(Pawn, { Chosen, Now, Team });
+	Births.Add(Pawn, { Chosen.Name, Chosen.Location, Now, Team });
 	++NumSpawns;
 	Pawn->OnTakeAnyDamage.AddUniqueDynamic(this, &URixeSpawnSelector::HandleDamage);
 
 	APlayerController* PC = Cast<APlayerController>(NewController);
-	if (PC && PC->IsLocalController() && Chosen != From)
+	if (PC && PC->IsLocalController() && Used != Original)
 	{
 		// First spawn of the host: the game mode turns the view to the start it had chosen, after the possession.
-		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(PC, [PC, Pawn = TWeakObjectPtr<APawn>(Pawn), View = Chosen->GetActorRotation()]()
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(PC, [PC, Pawn = TWeakObjectPtr<APawn>(Pawn), View = Chosen.Rotation]()
 		{
 			if (Pawn.IsValid() && PC->GetPawn() == Pawn.Get())
 			{
@@ -389,7 +403,7 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	{
 		// Possessing a new character does not turn a remote player's view: after a death it would keep the old one.
 		// Sent before the engine's own restart message, so the new character looks the right way from its first image.
-		const FRotator View = Chosen->GetActorRotation();
+		const FRotator View = Chosen.Rotation;
 		PC->ClientSetRotation(FRotator(View.Pitch, View.Yaw, 0.0));
 	}
 	// "hidden starts N of M": M starts were looked at, N of them are out of sight and free. The sight of the others could not
@@ -406,9 +420,9 @@ void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 	}
 	const FRixeSpawnCandidate& Picked = Candidates[Used];
 	UE_LOG(LogRixeSpawn, Log, TEXT("Spawn: %s team %d, %s -> %s, score %.0f, enemy %.0f cm, seen %d, hidden starts %d of %d, at (%.0f %.0f) yaw %.0f."),
-		PC ? TEXT("player") : TEXT("bot"), bFreeForAll ? -1 : Team, *From->GetName(), *Chosen->GetName(), FRixeSpawnRules::Score(Picked),
+		PC ? TEXT("player") : TEXT("bot"), bFreeForAll ? -1 : Team, *From->GetName(), *Chosen.Name.ToString(), FRixeSpawnRules::Score(Picked),
 		Picked.NearestEnemy, Picked.bSeenByEnemy ? 1 : 0, Hidden, Looked,
-		Pawn->GetActorLocation().X, Pawn->GetActorLocation().Y, FRotator::NormalizeAxis(Chosen->GetActorRotation().Yaw));
+		Pawn->GetActorLocation().X, Pawn->GetActorLocation().Y, FRotator::NormalizeAxis(Chosen.Rotation.Yaw));
 }
 
 void URixeSpawnSelector::HandleDeath(const FRixeDeathEvent& Death)
@@ -420,7 +434,7 @@ void URixeSpawnSelector::HandleDeath(const FRixeDeathEvent& Death)
 	const double Now = GetWorld()->GetTimeSeconds();
 	Deaths.Add({ Death.Victim->GetActorLocation(), Now });
 	FBirth Birth;
-	if (!Births.RemoveAndCopyValue(Death.Victim, Birth) || !Birth.Start.IsValid())
+	if (!Births.RemoveAndCopyValue(Death.Victim, Birth))
 	{
 		return;
 	}
@@ -433,14 +447,14 @@ void URixeSpawnSelector::HandleDeath(const FRixeDeathEvent& Death)
 	{
 		return;
 	}
-	EarlyDeaths.Add({ Birth.Start->GetActorLocation(), Now, Birth.Team });
+	EarlyDeaths.Add({ Birth.Location, Now, Birth.Team });
 	++NumEarlyDeaths;
-	++EarlyDeathsByStart.FindOrAdd(Birth.Start->GetName());
+	++EarlyDeathsByStart.FindOrAdd(Birth.Start.ToString());
 	if (!bFreeForAll && (Birth.Team == 0 || Birth.Team == 1))
 	{
 		++EarlyDeathsByTeam[Birth.Team];
 	}
-	UE_LOG(LogRixeSpawn, Log, TEXT("Early death: %s, %.1f s after its spawn on %s."), *GetNameSafe(Death.Victim), Now - Birth.Time, *Birth.Start->GetName());
+	UE_LOG(LogRixeSpawn, Log, TEXT("Early death: %s, %.1f s after its spawn on %s."), *GetNameSafe(Death.Victim), Now - Birth.Time, *Birth.Start.ToString());
 }
 
 void URixeSpawnSelector::HandleDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser)

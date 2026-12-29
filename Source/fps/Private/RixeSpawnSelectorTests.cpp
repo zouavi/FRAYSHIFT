@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Math/RandomStream.h"
+#include "RixeArenaStarts.h"
 #include "RixeSpawnSelector.h"
 
 namespace RixeSpawnTest
@@ -50,6 +51,37 @@ namespace RixeSpawnTest
 		Result.Index = FRixeSpawnRules::Choose(Result.Candidates, IsSeen, Take);
 		return Result;
 	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSpawnArenaTest, "RIXE.Spawn.Arena",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeSpawnArenaTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSpawn;
+	TArray<FStart> Red, Blue, All, Other;
+	AppendArenaStarts(Red, TEXT("Lvl_ArenaShooter"), 0, false);
+	AppendArenaStarts(Blue, TEXT("Lvl_ArenaShooter"), 1, false);
+	AppendArenaStarts(All, TEXT("UEDPIE_0_Lvl_ArenaShooter"), 0, true);
+	AppendArenaStarts(Other, TEXT("Lvl_RixeDepot"), 0, true);
+	AppendArenaStarts(Other, TEXT("Lvl_RixeEstuaire"), 1, false);
+	AppendArenaStarts(Other, TEXT("Test_Lvl_ArenaShooter"), 0, true);
+	AppendArenaStarts(Other, TEXT("Lvl_ArenaShooter"), -1, false);
+	TestTrue(TEXT("No additions on other maps or for an unknown team"), Other.IsEmpty());
+	TestTrue(TEXT("At least six starts per side including the three in the level"), Red.Num() >= 3);
+	TestEqual(TEXT("Equal team pools"), Blue.Num(), Red.Num());
+	TestEqual(TEXT("Free for all includes both sides"), All.Num(), Red.Num() + Blue.Num());
+	for (const FStart& Start : All)
+	{
+		const auto Same = [&Start](const FStart& S) { return S.Name == Start.Name; };
+		TestEqual(TEXT("Unique history key"), All.FilterByPredicate(Same).Num(), 1);
+		TestTrue(TEXT("One side per start"), Red.ContainsByPredicate(Same) != Blue.ContainsByPredicate(Same));
+		TestFalse(TEXT("No shared location"), All.ContainsByPredicate([&Start](const FStart& S)
+		{
+			return S.Name != Start.Name && FVector::Dist(S.Location, Start.Location) < 100.0;
+		}));
+	}
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSpawnRankTest, "RIXE.Spawn.Rank",
