@@ -27,6 +27,8 @@ namespace RixeBugReport
 	constexpr int32 MaxFieldChars = 2000;
 	constexpr int32 MaxReports = 20;
 	constexpr int32 MaxLogLines = 40;
+	/** Largest report file that is read or written: several complements of the longest report. */
+	constexpr int32 MaxFileBytes = 512 * 1024;
 
 	/**
 	 * Replaces every word that looks like an address, a link, a file path, an e-mail or a secret, and every known
@@ -55,11 +57,12 @@ namespace RixeBugReport
 	/** Eight hexadecimal digits, drawn at random: it says nothing about the player. */
 	FPS_API FString NewId();
 
-	enum class ESave : uint8 { Saved, Empty, Duplicate, Full, Failed };
+	enum class ESave : uint8 { Saved, Empty, Duplicate, Full, TooLarge, Failed };
 
 	/**
 	 * Writes a new report, or completes report Id when it exists (the new text is appended, nothing is lost).
 	 * Empty Id on entry: a new one is returned. Duplicate: the same text is already in a report, Id names it.
+	 * TooLarge: the completed report would pass MaxFileBytes, or already does; it is left as it is.
 	 */
 	FPS_API ESave Save(const FString& SavedRoot, const FDraft& Draft, const FString& Context, const FString& Technical,
 		const TArray<FString>& Names, FString& Id);

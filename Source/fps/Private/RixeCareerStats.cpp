@@ -2,6 +2,9 @@
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
+#include "RixeScoreboard.h"
+#include "Misc/ConfigCacheIni.h"
+#include "EngineUtils.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -17,7 +20,14 @@ namespace RixeCareerCounters
 	const TCHAR* const Draws = TEXT("draws");
 	const TCHAR* const Deaths = TEXT("deaths");
 	const TCHAR* const Kills = TEXT("kills");
+	const TCHAR* const Assists = TEXT("assists");
+	const TCHAR* const Contribution = TEXT("contribution");
 	const TCHAR* const Xp = TEXT("xp");
+
+	FString ForGunGame(const FString& Counter)
+	{
+		return TEXT("gungame_") + Counter;
+	}
 
 	int64 XpFor(const FString& Counter)
 	{
@@ -102,6 +112,7 @@ void FRixeCareerStatsTracker::Observe(int32 WinningTeam, uint32 PawnKey, int32 T
 		else if (bAliveSeen && !bDeathCounted && bRunning)
 		{
 			bDeathCounted = true;
+			++DeathsCounted;
 			OutCounters.Add(RixeCareerCounters::Deaths);
 		}
 	}
@@ -137,6 +148,43 @@ void FRixeCareerStatsTracker::ObserveKills(uint32 PlayerStateKey, int32 Kills, T
 	LastKills = Kills;
 }
 
+void FRixeCareerStatsTracker::ObserveAssists(uint32 PlayerStateKey, int32 Assists, TArray<FString>& OutCounters)
+{
+	if (PlayerStateKey == 0)
+	{
+		return;
+	}
+	if (PlayerStateKey == AssistsStateKey)
+	{
+		for (int32 i = LastAssists; i < Assists; ++i)
+		{
+			OutCounters.Add(RixeCareerCounters::Assists);
+		}
+	}
+	AssistsStateKey = PlayerStateKey;
+	LastAssists = Assists;
+}
+
+void FRixeCareerStatsTracker::ObserveDeaths(uint32 PlayerStateKey, int32 BoardDeaths, bool bRunning, TArray<FString>& OutCounters)
+{
+	if (PlayerStateKey == 0)
+	{
+		return;
+	}
+	if (PlayerStateKey != DeathsStateKey)
+	{
+		DeathsStateKey = PlayerStateKey;
+		DeathsBaseline = BoardDeaths;
+		DeathsCounted = 0;
+		return;
+	}
+	if (!bRunning && bParticipated && !bDecidingDeathCounted && BoardDeaths > DeathsBaseline + DeathsCounted)
+	{
+		bDecidingDeathCounted = true;
+		OutCounters.Add(RixeCareerCounters::Deaths);
+	}
+}
+
 void URixeCareerStatsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -147,6 +195,11 @@ void URixeCareerStatsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 void URixeCareerStatsSubsystem::Deinitialize()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
+	CommitMatch();
+	if (const URixeLocalProfileSubsystem* Profile = GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>())
+	{
+		Profile->GetMatches();	// waits for the write
+	}
 	Super::Deinitialize();
 }
 
@@ -173,6 +226,45 @@ namespace
 	}
 }
 
+void URixeCareerStatsSubsystem::SampleBots(const UWorld& World, double Now)
+{
+	const APawn* Mine = LastPawn.Get();
+	if (Now < NextBotSample || !Mine)
+	{
+		return;
+	}
+	NextBotSample = Now + 1.0;
+	// Every player has the same pawn class and every bot another one. A dead bot is replaced only once its body is gone.
+	int32 Bots = 0;
+	for (TActorIterator<APawn> It(&World); It; ++It)
+	{
+		Bots += ReadPawnTeam(*It) >= 0 && !It->IsA(Mine->GetClass()) && !It->GetPlayerState();
+	}
+	if (RecentBots.Num() == BotSamples)
+	{
+		RecentBots.RemoveAt(0);
+	}
+	RecentBots.Add(Bots);
+}
+
+void URixeCareerStatsSubsystem::CommitMatch()
+{
+	URixeLocalProfileSubsystem* Profile = PendingMatch.IsSet() ? GetGameInstance()->GetSubsystem<URixeLocalProfileSubsystem>() : nullptr;
+	if (Profile)
+	{
+		FRixeMatchRecord& Match = PendingMatch.GetValue();
+		if (!Match.bGunGame)
+		{
+			Match.Contribution = FRixeContribution::Points(Match.Kills, Match.Assists, Match.Result == TEXT('w'));
+			Profile->AddToCountersInBackground({ { RixeCareerCounters::Contribution, Match.Contribution } });
+		}
+		Match.Sanitize();
+		UE_LOG(LogTemp, Log, TEXT("[RIXE Matches] finished: %s"), *Match.ToLine().Replace(TEXT("\t"), TEXT(" ")));
+		Profile->AddMatchInBackground(Match);
+	}
+	PendingMatch.Reset();
+}
+
 bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 {
 	UGameInstance* GI = GetGameInstance();
@@ -181,19 +273,17 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 	ARixeGameState* GS = World ? World->GetGameState<ARixeGameState>() : nullptr;
 	if (!GS)
 	{
+		CommitMatch();
 		return true;
 	}
 	if (TrackedGameState.Get() != GS)
 	{
+		CommitMatch();
 		TrackedGameState = GS;
 		Tracker.Reset();
+		MatchSeenFrom = 0.0;
+		RecentBots.Reset();
 	}
-	// Gun Game stats are kept apart from career stats, kills and XP (DECISIONS_GUN_GAME_2026-12-15).
-	if (GS->bGunGame)
-	{
-		return true;
-	}
-
 	const APlayerController* PC = LP->GetPlayerController(World);
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	if (Pawn)
@@ -207,11 +297,83 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 	double Hp = 0.0;
 	const bool bHpKnown = ReadPawnHealth(Pawn, Hp);
 
+	const ARixePlayerState* PS = PC ? Cast<ARixePlayerState>(PC->PlayerState) : nullptr;
+	int32 Result = GS->GetWinningTeam();
+	int32 Team = ReadPawnTeam(Pawn);
+	if (GS->bGunGame)
+	{
+		// Free-for-all: this player is "team 0", so a win of theirs reads 1 and a win of anyone else 2.
+		Team = 0;
+		if (Result != 0)
+		{
+			if (!PS)
+			{
+				return true;	// without the player's name the result is unknown: look again on the next tick
+			}
+			Result = URixeMatchLibrary::FreeForAllResultFor(GS->GunGameWinners, PS->GetPlayerName());
+		}
+	}
+
 	TArray<FString> ToAdd;
-	Tracker.Observe(GS->GetWinningTeam(), Pawn ? Pawn->GetUniqueID() : 0, ReadPawnTeam(Pawn), bHpKnown, Hp, ToAdd);
-	if (const ARixePlayerState* PS = PC ? Cast<ARixePlayerState>(PC->PlayerState) : nullptr)
+	Tracker.Observe(Result, Pawn ? Pawn->GetUniqueID() : 0, Team, bHpKnown, Hp, ToAdd);
+	if (PS)
 	{
 		Tracker.ObserveKills(PS->GetUniqueID(), PS->RixeKills, ToAdd);
+		Tracker.ObserveAssists(PS->GetUniqueID(), PS->RixeAssists, ToAdd);
+		Tracker.ObserveDeaths(PS->GetUniqueID(), PS->RixeDeaths, Result == 0, ToAdd);
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (Result == 0)
+	{
+		SampleBots(*World, Now);
+	}
+	if (MatchSeenFrom == 0.0 && Tracker.HasParticipated())
+	{
+		MatchSeenFrom = Now;
+	}
+	if (ToAdd.Contains(RixeCareerCounters::MatchesPlayed))
+	{
+		FRixeMatchRecord Match;
+		Match.EndedUtc = FDateTime::UtcNow();
+		GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Match.GameVersion, GGameIni);
+		Match.Map = UWorld::RemovePIEPrefix(World->GetMapName());
+		Match.bGunGame = GS->bGunGame;
+		Match.Side = Tracker.GetLastTeam();
+		Match.Result = ToAdd.Contains(RixeCareerCounters::Wins) ? TEXT('w') : ToAdd.Contains(RixeCareerCounters::Losses) ? TEXT('l') : TEXT('d');
+		Match.Seconds = FMath::RoundToInt32(Now - MatchSeenFrom);
+		Match.Humans = 0;
+		for (const APlayerState* Other : GS->PlayerArray)
+		{
+			Match.Humans += Other && !Other->IsABot();
+		}
+		for (const int32 Bots : RecentBots)
+		{
+			Match.Bots = FMath::Max(Match.Bots, Bots);
+		}
+		Match.bHosted = World->GetNetMode() != NM_Client;
+		PendingMatch = Match;
+		CommitMatchAt = Now + 1.5;	// the last elimination may arrive after the result
+	}
+	if (PendingMatch.IsSet())
+	{
+		if (PS)
+		{
+			PendingMatch->Kills = FMath::Max(PendingMatch->Kills, PS->RixeKills);
+			PendingMatch->Deaths = FMath::Max(PendingMatch->Deaths, PS->RixeDeaths);
+			PendingMatch->Assists = FMath::Max(PendingMatch->Assists, PS->RixeAssists);
+		}
+		if (Now >= CommitMatchAt)
+		{
+			CommitMatch();
+		}
+	}
+	if (GS->bGunGame)
+	{
+		// Kept apart from career stats, kills and XP (DECISIONS_GUN_GAME_2026-12-15).
+		for (FString& Counter : ToAdd)
+		{
+			Counter = RixeCareerCounters::ForGunGame(Counter);
+		}
 	}
 	if (ToAdd.Num() > 0)
 	{

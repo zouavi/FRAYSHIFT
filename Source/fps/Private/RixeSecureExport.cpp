@@ -274,13 +274,13 @@ namespace RixeSecureExport
 		// A real code is under 1.5 MB of text (eight 64 KB sections plus lists); refuse more before decoding it.
 		if (Code.Len() > 3 * 1024 * 1024)
 		{
-			OutNote = TEXT("Code d'export chiffre trop long.");
+			OutNote = NSLOCTEXT("RixeSecureExport", "LabelEncryptedExportCodeTooLong634", "Code d'export chiffré trop long.").ToString();
 			return false;
 		}
 		FString Body = Code.TrimStartAndEnd();
 		if (!Body.StartsWith(TEXT("RIXE2:")))
 		{
-			OutNote = TEXT("Ce n'est pas un code d'export chiffre (RIXE2:).");
+			OutNote = NSLOCTEXT("RixeSecureExport", "LabelExpectedAnEncryptedExportCodeRix635", "Ce n'est pas un code d'export chiffré (RIXE2:).").ToString();
 			return false;
 		}
 		Body.RightChopInline(6);
@@ -288,18 +288,18 @@ namespace RixeSecureExport
 		TArray<uint8> In;
 		if (!FBase64::Decode(Body, In) || In.Num() < HeaderSize + TagSize)
 		{
-			OutNote = TEXT("Code d'export chiffre illisible ou tronque.");
+			OutNote = NSLOCTEXT("RixeSecureExport", "LabelEncryptedExportCodeUnreadableOrI636", "Code d'export chiffré illisible ou tronqué.").ToString();
 			return false;
 		}
 		if (FMemory::Memcmp(In.GetData(), Magic, 3) != 0 || In[3] != FormatVersion)
 		{
-			OutNote = TEXT("Format d'export chiffre inconnu (version differente du jeu ?).");
+			OutNote = NSLOCTEXT("RixeSecureExport", "LabelUnknownEncryptedExportFormatChec637", "Format d'export chiffré inconnu (version différente du jeu ?).").ToString();
 			return false;
 		}
 		const int32 Iterations = (int32(In[4]) << 24) | (int32(In[5]) << 16) | (int32(In[6]) << 8) | int32(In[7]);
 		if (Iterations < MinIterations || Iterations > MaxIterations)
 		{
-			OutNote = TEXT("Code d'export chiffre invalide.");
+			OutNote = NSLOCTEXT("RixeSecureExport", "LabelInvalidEncryptedExportCode638", "Code d'export chiffré invalide.").ToString();
 			return false;
 		}
 		const FKeys Keys = DeriveKeys(Passphrase, In.GetData() + 8, Iterations);
@@ -308,7 +308,7 @@ namespace RixeSecureExport
 		Tag(Keys, In.GetData(), BodyLen, Expected);
 		if (!ConstantTimeEqual(Expected, In.GetData() + BodyLen, TagSize))
 		{
-			OutNote = TEXT("Mot de passe incorrect ou code modifie.");
+			OutNote = NSLOCTEXT("RixeSecureExport", "LabelWrongPasswordOrModifiedCode639", "Mot de passe incorrect ou code modifié.").ToString();
 			return false;
 		}
 		TArray<uint8> Cipher;

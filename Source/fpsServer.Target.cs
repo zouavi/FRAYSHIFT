@@ -11,5 +11,8 @@ public class fpsServerTarget : TargetRules
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
 		ExtraModuleNames.Add("fps");
+
+		// Local GPU plugins auto-enable in the project, but never belong on a server.
+		DisablePlugins.AddRange(new[] { "FSR", "XeSS" });
 	}
 }

@@ -4,6 +4,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "HAL/PlatformProcess.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -59,15 +60,13 @@ bool RixeSaveFile::Write(const FString& Path, const TArray<uint8>& Bytes)
 {
 	const FString Temp = Path + TEXT(".tmp");
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+	bool bWritten = false;
 	{
 		TUniquePtr<IFileHandle> Handle(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*Temp));
-		if (!Handle || (Bytes.Num() > 0 && !Handle->Write(Bytes.GetData(), Bytes.Num())) || !Handle->Flush(true))
-		{
-			return false;
-		}
+		bWritten = Handle && (Bytes.Num() == 0 || Handle->Write(Bytes.GetData(), Bytes.Num())) && Handle->Flush(true);
 	}
 	TArray<uint8> Check;
-	if (!FFileHelper::LoadFileToArray(Check, *Temp) || Check != Bytes || !ReplaceAtomic(Path, Temp))
+	if (!bWritten || !FFileHelper::LoadFileToArray(Check, *Temp) || Check != Bytes || !ReplaceAtomic(Path, Temp))
 	{
 		IFileManager::Get().Delete(*Temp, false, true, true);
 		return false;
@@ -87,21 +86,73 @@ bool RixeSaveFile::Copy(const FString& Dest, const FString& Src)
 	return IFileManager::Get().FileExists(*Src) && FFileHelper::LoadFileToArray(Bytes, *Src) && Write(Dest, Bytes);
 }
 
+namespace
+{
+	/** First free name of the form <name>.<reason>-<time><extension> next to Path. */
+	FString FreeKeptPath(const FString& Path, const TCHAR* Reason)
+	{
+		const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
+		const FString Base = FPaths::Combine(FPaths::GetPath(Path), FPaths::GetBaseFilename(Path));
+		const FString Ext = FPaths::GetExtension(Path, true);
+		FString Kept = FString::Printf(TEXT("%s.%s-%s%s"), *Base, Reason, *Stamp, *Ext);
+		for (int32 N = 2; IFileManager::Get().FileExists(*Kept); ++N)
+		{
+			Kept = FString::Printf(TEXT("%s.%s-%s-%d%s"), *Base, Reason, *Stamp, N, *Ext);
+		}
+		return Kept;
+	}
+}
+
 FString RixeSaveFile::KeepCopy(const FString& Path, const TCHAR* Reason)
 {
 	if (!IFileManager::Get().FileExists(*Path))
 	{
 		return FString();
 	}
-	const FString Stamp = FDateTime::UtcNow().ToString(TEXT("%Y%m%d-%H%M%S"));
-	const FString Base = FPaths::Combine(FPaths::GetPath(Path), FPaths::GetBaseFilename(Path));
-	const FString Ext = FPaths::GetExtension(Path, true);
-	FString Kept = FString::Printf(TEXT("%s.%s-%s%s"), *Base, Reason, *Stamp, *Ext);
-	for (int32 N = 2; IFileManager::Get().FileExists(*Kept); ++N)
-	{
-		Kept = FString::Printf(TEXT("%s.%s-%s-%d%s"), *Base, Reason, *Stamp, N, *Ext);
-	}
+	const FString Kept = FreeKeptPath(Path, Reason);
 	return Copy(Kept, Path) ? Kept : FString();
+}
+
+bool RixeSaveFile::ReadText(const FString& Path, int32 MaxBytes, FString& Text, bool& bTooLarge, TArray<uint8>* RawBytes)
+{
+	Text.Empty();
+	if (RawBytes) { RawBytes->Reset(); }
+	bTooLarge = false;
+	TUniquePtr<FArchive> Reader(IFileManager::Get().CreateFileReader(*Path, FILEREAD_Silent));
+	if (!Reader)
+	{
+		return false;
+	}
+	const int64 Size = Reader->TotalSize();
+	bTooLarge = Size > MaxBytes;
+	TArray<uint8> Bytes;
+	Bytes.SetNumUninitialized(static_cast<int32>(FMath::Clamp<int64>(Size, 0, bTooLarge ? 64 : MaxBytes)));
+	Reader->Serialize(Bytes.GetData(), Bytes.Num());
+	if (Reader->IsError())
+	{
+		return false;
+	}
+	FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
+	if (RawBytes && !bTooLarge) { *RawBytes = MoveTemp(Bytes); }
+	return !bTooLarge;
+}
+
+USaveGame* RixeSaveFile::LoadSlot(const TCHAR* Slot)
+{
+	// Same path as the engine's save system on Windows (FGenericSaveGameSystem).
+	const FString Path = FString::Printf(TEXT("%sSaveGames/%s.sav"), *FPaths::ProjectSavedDir(), Slot);
+	const int64 Size = IFileManager::Get().FileSize(*Path);
+	return Size > 0 && Size <= MaxSlotBytes ? UGameplayStatics::LoadGameFromSlot(Slot, 0) : nullptr;
+}
+
+FString RixeSaveFile::MoveAside(const FString& Path, const TCHAR* Reason)
+{
+	if (!IFileManager::Get().FileExists(*Path))
+	{
+		return FString();
+	}
+	const FString Kept = FreeKeptPath(Path, Reason);
+	return ReplaceAtomic(Kept, Path) ? Kept : FString();
 }
 
 bool RixeSaveFile::ReadSaveClassName(const TArray<uint8>& Bytes, FString& OutClass)

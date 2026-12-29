@@ -146,6 +146,6 @@ void URixeSoundIndicatorSubsystem::PlayerControllerChanged(APlayerController* Ne
 	Widget = CreateWidget<URixeSoundIndicatorWidget>(NewPlayerController, URixeSoundIndicatorWidget::StaticClass(), TEXT("RixeSoundIndicator"));
 	if (Widget)
 	{
-		Widget->AddToPlayerScreen(-5);
+		Widget->AddToPlayerScreen(3);
 	}
 }

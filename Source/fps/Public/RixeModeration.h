@@ -28,6 +28,8 @@ public:
 	static constexpr int32 UntilStop = 0;
 	static constexpr int32 NoEnd = -1;
 	static constexpr int32 MaxDays = 3650;
+	/** Largest ban list that is read or written: several thousand bans. The list is read at every login. */
+	static constexpr int32 MaxBanFileBytes = 1024 * 1024;
 
 	/** Returns true when Msg is a moderation command; OutNote is the text to show. Actor is written to the log. */
 	bool HandleChatCommand(const FString& Msg, FString& OutNote, const FString& Actor = TEXT("hote"));
@@ -67,12 +69,17 @@ private:
 	static FString AddressDigest(const FString& Salt, const FString& Address);
 
 	FString Kick(const FString& PlayerName, bool bBan, int32 Days, const FString& Actor);
+	/** The same for a player who lost the connection and whose place is kept. False when there is none of that name. */
+	bool RemoveAbsent(const FString& PlayerName, bool bBan, int32 Days, FString& OutName);
 	FString SetModerator(const FString& PlayerName, bool bModerator, const FString& Actor);
 	FString ListPlayers() const;
 	bool IsModerator(const APlayerController* Player) const;
 	FString DataDir() const;
-	/** The bans on disk that have not expired; read each time, so a data reset is never undone. */
-	TArray<FStoredBan> LoadStoredBans() const;
+	/**
+	 * The bans on disk that have not expired; read each time, so a data reset is never undone. False when the file
+	 * exists but cannot be read or is too large: it must then not be written, that would lift the bans it holds.
+	 */
+	bool LoadStoredBans(TArray<FStoredBan>& Bans) const;
 	bool SaveStoredBans(const TArray<FStoredBan>& Bans) const;
 
 	/** Bans until the process stops: address -> name at the time of the ban. */

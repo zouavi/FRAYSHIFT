@@ -6,10 +6,13 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeMenuButtons.h"
+#include "RixeRadar.h"
 #include "RixeCareerSave.h"
 #include "RixeSecureExport.h"
 #include "RixeSaveFile.h"
 #include "RixeCrosshair.h"
+#include "RixeKeyBindings.h"
 #include "RixeSoundPrefs.h"
 #include "GameFramework/SaveGame.h"
 #include "Kismet/GameplayStatics.h"
@@ -17,10 +20,14 @@
 #include "RixeConnectPanel.h"
 #include "InputCoreTypes.h"
 #include "HAL/FileManager.h"
+#include "Misc/Base64.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "UObject/Package.h"
+#include "UserSettings/EnhancedInputUserSettings.h"
 
 /** A test that resets everything must never run on the profile of the project it runs in. */
 static FString RixeProfileTestRoot()
@@ -283,6 +290,41 @@ bool FRixeCareerSaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("newer file untouched"), After, Newer);
 	TestEqual(TEXT("nothing moved aside"), CorruptFiles(), 0);
 
+	// A file above MaxFileBytes is never read whole. It counts as damaged: kept under another name, backup recovered.
+	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	const FString Huge = FString::ChrN(FRixeCareerSave::MaxFileBytes + 1, TEXT('x'));
+	const FString Good = FRixeCareerSave::Serialize(C2.Counters);
+	TestTrue(TEXT("largest possible career fits the limit"), FRixeCareerSave::MaxCounters * (FRixeCareerSave::MaxNameLength + 22) + 100 < FRixeCareerSave::MaxFileBytes);
+	TestTrue(TEXT("write oversized main"), RixeSaveFile::WriteText(Main, Huge));
+	TestTrue(TEXT("write valid backup"), RixeSaveFile::WriteText(Bak, Good));
+	FRixeCareerSave LargeMain;
+	TestTrue(TEXT("oversized main counts as changed"), LargeMain.ChangedOnDisk(Dir));
+	TestEqual(TEXT("oversized main recovered from backup"), (int32)LargeMain.Load(Dir), (int32)ER::RecoveredFromBackup);
+	TestEqual(TEXT("backup counters loaded"), LargeMain.Get(TEXT("xp")), (int64)200);
+	TArray<FString> KeptNames;
+	IFileManager::Get().FindFiles(KeptNames, *FPaths::Combine(Dir, TEXT("Career.corrupt-*.txt")), true, false);
+	TestEqual(TEXT("oversized main kept once"), KeptNames.Num(), 1);
+	TestTrue(TEXT("oversized main kept unchanged"), KeptNames.Num() == 1 && FFileHelper::LoadFileToString(After, *FPaths::Combine(Dir, KeptNames[0])) && After == Huge);
+	TestTrue(TEXT("career still counts after the recovery"), LargeMain.Add(TEXT("xp"), 1) && LargeMain.Save(Dir));
+
+	// Main grew after the load: Save keeps it aside too.
+	TestTrue(TEXT("write oversized main again"), RixeSaveFile::WriteText(Main, Huge));
+	TestTrue(TEXT("save over an oversized main"), LargeMain.Save(Dir));
+	TestEqual(TEXT("both oversized files kept"), CorruptFiles(), 2);
+
+	// An oversized backup does not stop a valid main; an oversized newer save is left alone.
+	TestTrue(TEXT("write oversized backup"), RixeSaveFile::WriteText(Bak, Huge));
+	FRixeCareerSave LargeBackup;
+	TestEqual(TEXT("valid main loads beside an oversized backup"), (int32)LargeBackup.Load(Dir), (int32)ER::Loaded);
+	TestEqual(TEXT("its counters are right"), LargeBackup.Get(TEXT("xp")), (int64)201);
+	const FString HugeNewer = TEXT("RIXE-CAREER 2\n") + Huge;
+	TestTrue(TEXT("write oversized newer save"), RixeSaveFile::WriteText(Main, HugeNewer));
+	TestFalse(TEXT("save refuses to replace an oversized newer save"), LargeBackup.Save(Dir));
+	FRixeCareerSave LargeNewer;
+	TestEqual(TEXT("oversized newer save is read-only"), (int32)LargeNewer.Load(Dir), (int32)ER::NewerVersionReadOnly);
+	TestTrue(TEXT("oversized newer save untouched"), FFileHelper::LoadFileToString(After, *Main) && After == HugeNewer);
+	TestEqual(TEXT("nothing more set aside"), CorruptFiles(), 2);
+
 	// Limits and parser strictness.
 	FRixeCareerSave G;
 	for (int32 i = 0; i < FRixeCareerSave::MaxCounters; ++i)
@@ -444,7 +486,7 @@ bool FRixeProfileBackupFolderTest::RunTest(const FString& Parameters)
 	// Chat command keeps the spaces of the path and accepts quotes.
 	TestTrue(TEXT("/profil dossier handled"), P->HandleChatCommand(FString::Printf(TEXT("/profil dossier \"%s\""), *Ext), Note));
 	TestEqual(TEXT("folder set from chat"), P->GetBackupFolder(), Ext);
-	TestTrue(TEXT("the note warns about sync services"), Note.Contains(TEXT("synchronise")));
+	TestTrue(TEXT("the note warns about sync services"), Note.Contains(TEXT("synchronisé")));
 	P->ReloadFromDisk();
 	TestEqual(TEXT("folder remembered after reload"), P->GetBackupFolder(), Ext);
 
@@ -507,7 +549,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		URixeLocalProfileSubsystem* Live = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
 		const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
 		const TArray<FString> L = Live->GetManagedDataLocations();
-		TestEqual(TEXT("twenty-five managed locations besides RixeLocal"), L.Num(), 25);
+		TestEqual(TEXT("managed locations besides RixeLocal"), L.Num(), 33);
 		bool bAllUnder = true;
 		for (const FString& Path : L)
 		{
@@ -539,6 +581,8 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		FPaths::Combine(Root, TEXT("RixeSafety"), TEXT("Blocked.txt")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeChoixMenu.sav")),
+		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeRadar.sav")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeReglages.sav.bak")),
 		FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeCrosshair.sav.bak")),
 		FPaths::Combine(Root, TEXT("RixeEpic.txt")),
@@ -561,7 +605,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 	}
 
 	TestTrue(TEXT("confirmed chat reset handled"), P->HandleChatCommand(TEXT("/profil effacer confirmer"), Note));
-	TestTrue(TEXT("note says everything was erased"), Note.Contains(TEXT("Toutes vos donnees")));
+	TestTrue(TEXT("note says everything was erased"), Note.Contains(TEXT("Toutes vos données")));
 	TestTrue(TEXT("note names what is not erased"), Note.Contains(TEXT("dossier externe")));
 	for (const FString& Path : Planted)
 	{
@@ -664,22 +708,44 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	}
 	const TArray<uint8> CrosshairBytes = SaveBytes(URixeCrosshairSave::StaticClass());
 	const TArray<uint8> SettingsBytes = SaveBytes(SettingsClass);
+	const FString Menu = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeChoixMenu.sav"));
+	const FString Radar = FPaths::Combine(Root, TEXT("SaveGames"), TEXT("RixeRadar.sav"));
+	const TArray<uint8> MenuBytes = SaveBytes(URixeMenuChoices::StaticClass());
+	const TArray<uint8> RadarBytes = SaveBytes(URixeRadarPrefs::StaticClass());
+	FFileHelper::SaveArrayToFile(MenuBytes, *Menu);
+	FFileHelper::SaveArrayToFile(RadarBytes, *Radar);
 	FFileHelper::SaveArrayToFile(CrosshairBytes, *Crosshair);
 	FFileHelper::SaveArrayToFile(SettingsBytes, *Settings);
 	FFileHelper::SaveStringToFile(TEXT("{\"v\":1}"), *Graphics);
 
+	// The keys the player changed: live settings, not a file.
+	UEnhancedInputUserSettings* Keys = NewObject<UEnhancedInputUserSettings>();
+	Keys->Initialize(NewObject<ULocalPlayer>(GEngine));
+	const FString DefaultKeys = RixeKeyBindings::WriteChanges(*Keys);
+	const FString ChangedKeys = DefaultKeys + TEXT("\nJump\t0\tP");
+	TestEqual(TEXT("a key is changed"), RixeKeyBindings::ReadChanges(*Keys, ChangedKeys), 0);
+	P->SetKeySettingsForTests(Keys);
+
+	TArray<uint8> Oversized;
+	Oversized.SetNumZeroed(64 * 1024 + 1);
+	TestTrue(TEXT("plant oversized section"), FFileHelper::SaveArrayToFile(Oversized, *Blocks));
+	TestFalse(TEXT("oversized section not exported"), P->ExportCode().Contains(TEXT("@blocages:")));
+	FFileHelper::SaveStringToFile(TEXT("toxique\t\n"), *Blocks);
+
 	const FString Plain = P->ExportCode();
+	TestFalse(TEXT("plain code carries no keys"), Plain.Contains(TEXT("@touches:")));
 	TestTrue(TEXT("plain code carries blocks and servers"), Plain.Contains(TEXT("@blocages:")) && Plain.Contains(TEXT("@serveurs:")));
-	TestFalse(TEXT("plain code carries no settings"), Plain.Contains(TEXT("@viseur:")) || Plain.Contains(TEXT("@reglages:")) || Plain.Contains(TEXT("@graphismes:")));
+	TestFalse(TEXT("plain code carries no settings"), Plain.Contains(TEXT("@viseur:")) || Plain.Contains(TEXT("@reglages:")) || Plain.Contains(TEXT("@graphismes:")) || Plain.Contains(TEXT("@menu:")) || Plain.Contains(TEXT("@radar:")));
 	const FString Secret = P->ExportEncryptedCode(TEXT("motdepasse1"));
 
 	auto Wipe = [&]()
 	{
 		P->ResetAllData();
-		for (const FString& Path : { Blocks, Crosshair, Settings, Graphics })
+		for (const FString& Path : { Blocks, Crosshair, Settings, Graphics, Menu, Radar })
 		{
 			IFileManager::Get().Delete(*Path, false, true, true);
 		}
+		RixeKeyBindings::ResetAll(*Keys);
 	};
 	auto Read = [](const FString& Path)
 	{
@@ -702,8 +768,12 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("blocks"), Read(Blocks), FString(TEXT("toxique\t\n")));
 	TestTrue(TEXT("crosshair"), ReadBytes(Crosshair) == CrosshairBytes);
 	TestTrue(TEXT("settings"), ReadBytes(Settings) == SettingsBytes);
+	TestTrue(TEXT("menu choices"), ReadBytes(Menu) == MenuBytes);
+	TestTrue(TEXT("radar preferences"), ReadBytes(Radar) == RadarBytes);
 	TestEqual(TEXT("graphics"), Read(Graphics), FString(TEXT("{\"v\":1}")));
 	TestTrue(TEXT("restart is asked"), Note.Contains(TEXT("Redémarrez")));
+	TestEqual(TEXT("keys"), RixeKeyBindings::WriteChanges(*Keys), ChangedKeys);
+	TestTrue(TEXT("nine files and the keys, nothing refused"), Note.Contains(TEXT("Fichiers restaurés : 9.")) && !Note.Contains(TEXT("ignor")));
 
 	// A replaced file is kept next to the new one.
 	FFileHelper::SaveStringToFile(TEXT("autre\t\n"), *Blocks);
@@ -729,6 +799,26 @@ bool FRixeCompleteExportTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("truncated section ignored"), IFileManager::Get().FileExists(*Blocks));
 	TestTrue(TEXT("ignored parts reported"), Note.Contains(TEXT("ignor")));
 	TestEqual(TEXT("sections are not friends"), P->GetFriendNames().Num(), 0);
+	const auto KeysPart = [](const FString& Text)
+	{
+		const FTCHARToUTF8 Utf8(*Text);
+		return FString::Printf(TEXT(";@touches:%d=%s"), Utf8.Length(), *FBase64::Encode(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length()));
+	};
+	TestTrue(TEXT("a plain code with keys is imported"), P->ImportCode(TEXT("RIXE1;") + Id + KeysPart(ChangedKeys), Note));
+	TestTrue(TEXT("without its keys, and says so"), RixeKeyBindings::WriteChanges(*Keys) == DefaultKeys && Note.Contains(TEXT("ignor")));
+	FString Encrypted = RixeSecureExport::Encrypt(TEXT("RIXE1;") + Id + KeysPart(TEXT("autre chose")), TEXT("motdepasse1"));
+	RixeKeyBindings::ReadChanges(*Keys, ChangedKeys);
+	TestTrue(TEXT("a backup whose keys are damaged is imported"), P->ImportEncryptedCode(Encrypted, TEXT("motdepasse1"), Note));
+	TestTrue(TEXT("the keys of the player stay, and it says so"), RixeKeyBindings::WriteChanges(*Keys) == ChangedKeys && Note.Contains(TEXT("ignor")));
+	Encrypted = RixeSecureExport::Encrypt(TEXT("RIXE1;") + Id + TEXT(";#v1"), TEXT("motdepasse1"));
+	TestTrue(TEXT("a backup made before the keys were in it is imported"), P->ImportEncryptedCode(Encrypted, TEXT("motdepasse1"), Note));
+	TestTrue(TEXT("and leaves the keys alone"), RixeKeyBindings::WriteChanges(*Keys) == ChangedKeys && !Note.Contains(TEXT("ignor")));
+	Encrypted = RixeSecureExport::Encrypt(TEXT("RIXE1;") + Id + KeysPart(DefaultKeys), TEXT("motdepasse1"));
+	TestTrue(TEXT("the backup of a player with the default keys"), P->ImportEncryptedCode(Encrypted, TEXT("motdepasse1"), Note));
+	TestEqual(TEXT("gives them back"), RixeKeyBindings::WriteChanges(*Keys), DefaultKeys);
+	RixeKeyBindings::ReadChanges(*Keys, ChangedKeys);
+	P->ResetAllGameData();
+	TestEqual(TEXT("so does erasing everything"), RixeKeyBindings::WriteChanges(*Keys), DefaultKeys);
 
 	// The local reset also removes the copies an import kept.
 	FFileHelper::SaveStringToFile(TEXT("vieux"), *(Settings + TEXT(".bak")));

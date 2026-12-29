@@ -21,7 +21,7 @@ Every subcommand accepts `--queue <dir>`. Default queue: `%LOCALAPPDATA%\RIXE\Bu
 - Nothing is ever sent. No network code, no upload, no server.
 - Always included: category, description, optional steps / expected / observed (trimmed, capped at 4000 / 2000 characters).
 - Only with `--with-system-info`: game version and build (as given), OS family, CPU architecture, logical CPU count.
-- Only with `--log`: the last N lines (default 400) of the files you name, redacted: email addresses, IPv4/IPv6 addresses, user names in profile paths, values after `password`, `passwd`, `pwd`, `token`, `secret`, `apikey`, `api_key`, `auth`, `authorization`, `session`, `code`. Lines mentioning chat or voice are dropped entirely.
+- Only with `--log`: the last N lines (default 400) of the files you name, redacted: email addresses, IPv4/IPv6 addresses, user names in profile paths, values after `password`, `passwd`, `pwd`, `token`, `secret`, `apikey`, `api_key`, `auth`, `authorization`, `session`, `code`, `RixeKey`, `RixeSeat`, and `RIXE2:`, plus standalone game invites. Log headings use neutral numbers instead of filenames. Lines mentioning chat or voice are dropped entirely.
 - Only with `--attach`: PNG or JPEG files you name (checked by content, max 3, 8 MiB each), copied under neutral names.
 - Never collected: user name, machine name, IP, MAC, serial numbers, environment variables. Your free-text fields are not redacted: read them in `preview` before sending.
 - A report with identical content is not created twice; `delete` and `purge` remove reports from the queue.

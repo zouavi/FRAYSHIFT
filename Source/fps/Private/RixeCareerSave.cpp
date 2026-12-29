@@ -44,15 +44,71 @@ namespace
 	FString MainPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.txt")); }
 	FString BackupPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.bak")); }
 
-	bool ReadParsed(const FString& Path, TMap<FString, int64>& Out, int32& Version, bool& bExists, FString& Text)
+	// The backup is another snapshot, possibly written by a newer build. The current
+	// main may still be readable after a downgrade, so check the backup at rotation
+	// time, not just at Load. Unknown-size or unreadable files cannot safely be replaced.
+	bool CanRotateCareerBackup(const FString& Path)
 	{
-		Text.Empty();
-		bExists = IFileManager::Get().FileExists(*Path);
-		if (!bExists || !FFileHelper::LoadFileToString(Text, *Path))
+		if (!IFileManager::Get().FileExists(*Path))
+		{
+			return true;
+		}
+		FString Text;
+		bool bTooLarge = false;
+		if (!RixeSaveFile::ReadText(Path, FRixeCareerSave::MaxFileBytes, Text, bTooLarge))
 		{
 			return false;
 		}
-		return FRixeCareerSave::Parse(Text, Out, Version);
+		// Protect a recognizable future header even if that format no longer has the
+		// v1 SHA256 marker. Do not change the reader or its historical parsing rules.
+		if (Text.StartsWith(CareerHeader))
+		{
+			int32 LineEnd;
+			if (!Text.FindChar(TEXT('\n'), LineEnd))
+			{
+				LineEnd = Text.Len();
+			}
+			const int32 HeaderLength = FCString::Strlen(CareerHeader);
+			const FString Number = Text.Mid(HeaderLength, LineEnd - HeaderLength).TrimStartAndEnd();
+			if (Number.IsNumeric())
+			{
+				// Avoid narrowing an arbitrarily large numeric header to int32. The
+				// historical reader uses the integer part of a numeric version.
+				const double Value = FCString::Atod(*Number);
+				if (!FMath::IsFinite(Value) || Value >= double(FRixeCareerSave::CurrentVersion) + 1.0)
+				{
+					return false;
+				}
+			}
+		}
+		// An ordinary damaged, bounded backup can still be replaced by a valid main,
+		// preserving the existing recovery behavior.
+		return true;
+	}
+
+	// Never more than MaxFileBytes are read. The writer emits fewer than 20 KiB, so a larger file is not a career of
+	// version 1: only its first line is read, to tell a newer version (left alone) from damage (set aside).
+	bool ReadParsed(const FString& Path, TMap<FString, int64>& Out, int32& Version, bool& bExists, bool& bTooLarge, FString& Text)
+	{
+		Version = 0;
+		bExists = IFileManager::Get().FileExists(*Path);
+		if (RixeSaveFile::ReadText(Path, FRixeCareerSave::MaxFileBytes, Text, bTooLarge))
+		{
+			return FRixeCareerSave::Parse(Text, Out, Version);
+		}
+		int32 LineEnd = INDEX_NONE;
+		if (bTooLarge && Text.StartsWith(CareerHeader) && Text.FindChar(TEXT('\n'), LineEnd))
+		{
+			const FString Number = Text.Mid(FCString::Strlen(CareerHeader), LineEnd - FCString::Strlen(CareerHeader)).TrimEnd();
+			Version = Number.IsNumeric() ? FCString::Atoi(*Number) : 0;
+		}
+		return false;
+	}
+
+	// An oversized file is renamed, not copied: a copy would load all of it.
+	bool SetAside(const FString& Path, bool bTooLarge)
+	{
+		return !(bTooLarge ? RixeSaveFile::MoveAside(Path, TEXT("corrupt")) : RixeLocalFiles::SetAsideDamaged(Path, true)).IsEmpty();
 	}
 }
 
@@ -164,8 +220,9 @@ FRixeCareerSave::ELoadResult FRixeCareerSave::Load(const FString& Dir, bool bMay
 	TMap<FString, int64> Parsed;
 	int32 Version = 0;
 	bool bMainExists = false;
+	bool bMainTooLarge = false;
 	FString Text;
-	if (ReadParsed(MainPath(Dir), Parsed, Version, bMainExists, Text))
+	if (ReadParsed(MainPath(Dir), Parsed, Version, bMainExists, bMainTooLarge, Text))
 	{
 		Counters = MoveTemp(Parsed);
 		SeenText = Text;
@@ -178,11 +235,12 @@ FRixeCareerSave::ELoadResult FRixeCareerSave::Load(const FString& Dir, bool bMay
 	}
 
 	bool bBackupExists = false;
-	if (bMainExists && bMayWrite && RixeLocalFiles::SetAsideDamaged(MainPath(Dir), true).IsEmpty())
+	bool bBackupTooLarge = false;
+	if (bMainExists && bMayWrite && !SetAside(MainPath(Dir), bMainTooLarge))
 	{
 		bReadOnly = true;	// damaged and impossible to keep: never overwrite it
 	}
-	if (ReadParsed(BackupPath(Dir), Parsed, Version, bBackupExists, Text))
+	if (ReadParsed(BackupPath(Dir), Parsed, Version, bBackupExists, bBackupTooLarge, Text))
 	{
 		Counters = MoveTemp(Parsed);
 		Save(Dir);	// put the recovered data back as the main file (refused when read-only)
@@ -203,7 +261,8 @@ bool FRixeCareerSave::ChangedOnDisk(const FString& Dir) const
 		return !SeenText.IsEmpty();
 	}
 	FString Text;
-	return !FFileHelper::LoadFileToString(Text, *MainPath(Dir)) || !Text.Equals(SeenText, ESearchCase::CaseSensitive);
+	bool bTooLarge = false;
+	return !RixeSaveFile::ReadText(MainPath(Dir), MaxFileBytes, Text, bTooLarge) || !Text.Equals(SeenText, ESearchCase::CaseSensitive);
 }
 
 bool FRixeCareerSave::Save(const FString& Dir)
@@ -216,16 +275,27 @@ bool FRixeCareerSave::Save(const FString& Dir)
 	TMap<FString, int64> Old;
 	int32 V = 0;
 	bool bExists = false;
+	bool bTooLarge = false;
 	FString OldText;
-	if (ReadParsed(MainPath(Dir), Old, V, bExists, OldText))
+	if (ReadParsed(MainPath(Dir), Old, V, bExists, bTooLarge, OldText))
 	{
+		if (!CanRotateCareerBackup(BackupPath(Dir)))
+		{
+			// Leave both snapshots unchanged, and let the caller retain pending XP.
+			// Like a locked backup, this may be retried after the obstruction is resolved.
+			return false;
+		}
 		// Written by someone else since it was read: keep that version too.
 		if (!OldText.Equals(SeenText, ESearchCase::CaseSensitive) && RixeSaveFile::KeepCopy(MainPath(Dir), TEXT("conflict")).IsEmpty())
 		{
 			return false;
 		}
-		// The previous main file becomes the backup, but only while it is itself valid.
-		RixeSaveFile::Copy(BackupPath(Dir), MainPath(Dir));
+		// Keep the previous valid main before replacing it. If the backup cannot be written (for example
+		// while another program holds it), fail without overwriting the main; callers retain pending XP.
+		if (!RixeSaveFile::Copy(BackupPath(Dir), MainPath(Dir)))
+		{
+			return false;
+		}
 	}
 	else if (bExists)
 	{
@@ -235,7 +305,7 @@ bool FRixeCareerSave::Save(const FString& Dir)
 			bReadOnly = true;
 			return false;
 		}
-		if (RixeLocalFiles::SetAsideDamaged(MainPath(Dir), true).IsEmpty())
+		if (!SetAside(MainPath(Dir), bTooLarge))
 		{
 			return false;
 		}

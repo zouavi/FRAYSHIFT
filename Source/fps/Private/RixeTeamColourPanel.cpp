@@ -38,11 +38,11 @@ namespace
 		];
 	}
 
-	/** A player as seen in game: health bar, head and body in the team colour, with the side written under it. */
-	TSharedRef<SWidget> RixeColourFigure(const FText& Side, TFunction<FLinearColor()> Colour)
+	/** A player as seen in game: health bar, then head and body in the team colour, with the side written under it. */
+	TSharedRef<SWidget> RixeColourFigure(const FText& Side, TFunction<FLinearColor()> Colour, TFunction<FLinearColor()> Bar)
 	{
 		return SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ RixeColourBlock(54.f, 6.f, Colour) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ RixeColourBlock(54.f, 6.f, MoveTemp(Bar)) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 2.f)[ RixeColourBlock(20.f, 20.f, Colour) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ RixeColourBlock(34.f, 58.f, Colour) ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f, 0.f, 0.f)
@@ -65,6 +65,13 @@ void SRixeTeamColourPanel::Construct(const FArguments& InArgs)
 	auto Save = [C]() { if (C.IsValid()) { C->SavePrefs(); } };
 	auto Ally = [Prefs]() { return RixeColours::PairOf(*Prefs()).Ally; };
 	auto Enemy = [Prefs]() { return RixeColours::PairOf(*Prefs()).Enemy; };
+	// The official choice keeps red and blue on the players, with green and red health bars.
+	auto Bars = [Prefs]()
+	{
+		return Prefs()->GetPreset() == ERixeColourPreset::Official ? RixeColours::MarkerPair() : RixeColours::PairOf(*Prefs());
+	};
+	auto AllyBar = [Bars]() { return Bars().Ally; };
+	auto EnemyBar = [Bars]() { return Bars().Enemy; };
 
 	TSharedRef<SVerticalBox> Page = SNew(SVerticalBox);
 	auto Line = [&Page](const TSharedRef<SWidget>& Widget) { Page->AddSlot().AutoHeight().Padding(0.f, 4.f)[ Widget ]; };
@@ -116,8 +123,8 @@ void SRixeTeamColourPanel::Construct(const FArguments& InArgs)
 			.Padding(16.f, 12.f)
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f)[ RixeColourFigure(LOCTEXT("AllySide", "ALLIÉ"), Ally) ]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f)[ RixeColourFigure(LOCTEXT("EnemySide", "ENNEMI"), Enemy) ]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f)[ RixeColourFigure(LOCTEXT("AllySide", "ALLIÉ"), Ally, AllyBar) ]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(6.f, 0.f)[ RixeColourFigure(LOCTEXT("EnemySide", "ENNEMI"), Enemy, EnemyBar) ]
 			]
 		];
 	}

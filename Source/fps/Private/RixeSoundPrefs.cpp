@@ -21,6 +21,7 @@ namespace
 URixeSoundPrefs::URixeSoundPrefs()
 {
 	Choices.SetNum(static_cast<int32>(ERixeSoundCategory::Count));
+	GroupVolumes.Init(1.f, static_cast<int32>(ERixeVolumeGroup::Count));
 }
 
 void URixeSoundPrefs::Sanitize()
@@ -30,6 +31,15 @@ void URixeSoundPrefs::Sanitize()
 	{
 		C.Choice = FMath::Clamp(C.Choice, 0, NumChoices - 1);
 		C.Volume = RixeSafeClamp(C.Volume, 0.f, 1.f, 1.f);
+	}
+	GroupVolumes.SetNum(FMath::Min(GroupVolumes.Num(), static_cast<int32>(ERixeVolumeGroup::Count)));
+	while (GroupVolumes.Num() < static_cast<int32>(ERixeVolumeGroup::Count))
+	{
+		GroupVolumes.Add(1.f);	// a save from before this setting
+	}
+	for (float& Volume : GroupVolumes)
+	{
+		Volume = RixeSafeClamp(Volume, 0.f, 1.f, 1.f);
 	}
 	Opacity = RixeSafeClamp(Opacity, 0.2f, 1.f, 0.8f);
 	Size = RixeSafeClamp(Size, 0.5f, 2.f, 1.f);
@@ -56,6 +66,53 @@ ERixeSoundCategory URixeSoundPrefs::CategoryOf(ERixeSound Sound)
 		}
 	}
 	return ERixeSoundCategory::Count;
+}
+
+ERixeVolumeGroup URixeSoundPrefs::GroupOf(ERixeSound Sound)
+{
+	switch (Sound)
+	{
+	case ERixeSound::ShotPistol:
+	case ERixeSound::ShotRevolver:
+	case ERixeSound::ShotAR:
+	case ERixeSound::ShotSMG:
+	case ERixeSound::ShotLMG:
+	case ERixeSound::ShotDMR:
+	case ERixeSound::ShotSniper:
+	case ERixeSound::ShotShotgun:
+	case ERixeSound::ShotLauncher:
+	case ERixeSound::ReloadStart:
+	case ERixeSound::ReloadEnd:
+	case ERixeSound::EmptyClick:
+	case ERixeSound::WeaponSwap:
+	case ERixeSound::Impact:
+		return ERixeVolumeGroup::Weapons;
+	case ERixeSound::Footstep:
+	case ERixeSound::Jump:
+	case ERixeSound::Land:
+	case ERixeSound::Slide:
+	case ERixeSound::Mantle:
+		return ERixeVolumeGroup::Steps;
+	case ERixeSound::Explosion:
+		return ERixeVolumeGroup::Explosions;
+	case ERixeSound::ChatMessage:
+		return ERixeVolumeGroup::Messages;
+	case ERixeSound::None:
+	case ERixeSound::Pickup:
+	case ERixeSound::Death:
+	case ERixeSound::OtherDeath:
+	case ERixeSound::DoorOpen:
+	case ERixeSound::DoorClose:
+		return ERixeVolumeGroup::Count;
+	default:	// hit and kill feedback with its variants, respawn, match start and end, menu clicks
+		return ERixeVolumeGroup::Interface;
+	}
+}
+
+float URixeSoundPrefs::VolumeOf(ERixeSound Sound) const
+{
+	const int32 Group = static_cast<int32>(GroupOf(Sound));
+	return GroupVolumes.IsValidIndex(Group) ? GroupVolumes[Group] : 1.f;
 }
 
 bool URixeSoundPrefs::Apply(FRixeAudioEvent& Event) const

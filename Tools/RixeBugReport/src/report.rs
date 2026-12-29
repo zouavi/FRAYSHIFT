@@ -126,7 +126,7 @@ pub fn load_attachment(path: &Path, index: usize) -> Result<(String, Vec<u8>)> {
     Ok((format!("attachment-{index}.{ext}"), bytes))
 }
 
-fn read_log(path: &Path, keep: usize) -> Result<String> {
+fn read_log(path: &Path, keep: usize, index: usize) -> Result<String> {
     let size = fs::metadata(path)
         .map_err(|e| Error::Failure(format!("cannot read log {}: {e}", path.display())))?
         .len();
@@ -137,11 +137,8 @@ fn read_log(path: &Path, keep: usize) -> Result<String> {
         )));
     }
     let text = String::from_utf8_lossy(&fs::read(path)?).into_owned();
-    let name = path
-        .file_name()
-        .map_or_else(|| "log".into(), |n| n.to_string_lossy().into_owned());
     Ok(format!(
-        "== {name} ==\n{}",
+        "== log-{index} ==\n{}",
         redact::redact_logs(&text, keep)
     ))
 }
@@ -197,7 +194,8 @@ pub fn create(queue: &Path, input: &NewInput, now_secs: u64) -> Result<Created> 
     let logs = input
         .logs
         .iter()
-        .map(|p| read_log(p, keep))
+        .enumerate()
+        .map(|(index, p)| read_log(p, keep, index + 1))
         .collect::<Result<Vec<_>>>()?
         .join("\n");
     let files = input
@@ -510,20 +508,23 @@ mod tests {
     #[test]
     fn logs_are_opt_in_and_redacted() {
         let q = tempfile::tempdir().unwrap();
-        let log = q.path().join("game.log");
+        let log = q.path().join("private-name@example.org.log");
         fs::write(
             &log,
-            "old\nLogNet: bob@x.org at 10.1.2.3\n[Chat] hi\npassword=abc\n",
+            "old\nLogNet: bob@x.org at 10.1.2.3\n[Chat] hi\npassword=abc\n/Game/Demo?RixeKey=sample-key?RixeSeat=sample-seat?game=Demo\n",
         )
         .unwrap();
         let mut i = input("net");
         i.logs = vec![log.clone()];
-        i.log_lines = Some(3);
+        i.log_lines = Some(4);
         let queue_dir = q.path().join("queue");
         let id = create(&queue_dir, &i, NOW).unwrap().id;
         let logs = fs::read_to_string(queue_dir.join(&id).join("logs-redacted.txt")).unwrap();
         assert!(logs.contains("LogNet: <email> at <ip>"));
         assert!(logs.contains("password=<redacted>"));
+        assert!(logs.starts_with("== log-1 ==\n"));
+        assert!(!logs.contains("private-name"));
+        assert!(logs.contains("?RixeKey=<redacted>?RixeSeat=<redacted>?game=Demo"));
         assert!(!logs.contains("old") && !logs.contains("Chat") && !logs.contains("bob"));
         let mut missing = input("net");
         missing.logs = vec![q.path().join("nope.log")];

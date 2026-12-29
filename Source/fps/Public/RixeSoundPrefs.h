@@ -9,6 +9,9 @@
 /** The sounds a player may choose. No assist: the game does not track assists yet. */
 enum class ERixeSoundCategory : uint8 { HitBody, HitHead, Elimination, DamageTaken, Count };
 
+/** The groups of sounds with their own volume (spec 22.3). Doors, objects and deaths only follow the general volume. */
+enum class ERixeVolumeGroup : uint8 { Weapons, Steps, Explosions, Interface, Messages, Count };
+
 /** The kinds of sound the visual indicator can show (spec 76.1). */
 enum class ERixeIndicatorCategory : uint8 { Steps, Shots, Reloads, Explosions, Interactions, Count };
 
@@ -42,6 +45,10 @@ public:
 	UPROPERTY()
 	TArray<FRixeSoundChoice> Choices;
 
+	/** One volume per ERixeVolumeGroup, 0..1 of the default level: never louder than the default, for nobody. */
+	UPROPERTY()
+	TArray<float> GroupVolumes;
+
 	/** Indicator: off by default. */
 	UPROPERTY()
 	bool bIndicator = false;
@@ -69,6 +76,14 @@ public:
 	{
 		return bIndicator && Category < ERixeIndicatorCategory::Count && (Categories & (1 << static_cast<int32>(Category))) != 0;
 	}
+
+	float& GroupVolume(ERixeVolumeGroup Group) { return GroupVolumes[static_cast<int32>(Group)]; }
+
+	/** The player's volume for the group of this sound, 1 for a sound without a group. */
+	float VolumeOf(ERixeSound Sound) const;
+
+	/** Count when the sound only follows the general volume. */
+	static ERixeVolumeGroup GroupOf(ERixeSound Sound);
 
 	/** Replaces a choosable sound by the player's pick and volume. False: the player turned it off. */
 	bool Apply(FRixeAudioEvent& Event) const;

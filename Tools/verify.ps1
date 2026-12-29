@@ -2,12 +2,14 @@
 # editor build, RIXE automation tests, CompileAllBlueprints. Takes the shared
 # Unreal lock so parallel sessions never run two Unreal processes at once, and
 # prints a block to paste into the PR body. Exit code 0 only if every step passed.
-# Usage: powershell -ExecutionPolicy Bypass -File Tools\verify.ps1 [-Tests RIXE] [-SkipBlueprints]
+# Usage: powershell -ExecutionPolicy Bypass -File Tools\verify.ps1 [-Tests RIXE] [-SkipBlueprints] [-NoUBA]
 param([string]$Engine = "D:\UE_5.8", [string]$Tests = "RIXE", [switch]$SkipBlueprints,
-      [int]$LockTimeoutMin = 90)
+      [int]$LockTimeoutMin = 90,
+      [switch]$NoUBA)  # NoUBA: compile without Unreal Build Accelerator
 
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
+$ubt = @(if ($NoUBA) { "-NoUBA" })
 $project = Join-Path $repo "fps.uproject"
 # The lock lives in the main checkout, shared by every worktree.
 $common = (git -C $repo rev-parse --path-format=absolute --git-common-dir).Trim()
@@ -32,7 +34,7 @@ $ErrorActionPreference = "Continue"
 $results = [ordered]@{}
 try {
     $build = Join-Path $logs "build.log"
-    & "$Engine\Engine\Build\BatchFiles\Build.bat" fpsEditor Win64 Development "-Project=$project" -WaitMutex *> $build
+    & "$Engine\Engine\Build\BatchFiles\Build.bat" fpsEditor Win64 Development "-Project=$project" -WaitMutex @ubt *> $build
     if ($LASTEXITCODE -ne 0) {
         $results["Build fpsEditor"] = "FAILED (see $build)"
         Select-String -Path $build -Pattern "error [A-Z]*\d+|: error:|fatal error" | Select-Object -First 15 | ForEach-Object { Write-Output $_.Line }
@@ -41,7 +43,7 @@ try {
         $results["Build fpsEditor"] = "Succeeded"
         # The packaged game is a second target: editor-only code compiles above and fails here.
         $gameBuild = Join-Path $logs "build-game.log"
-        & "$Engine\Engine\Build\BatchFiles\Build.bat" fps Win64 Development "-Project=$project" -WaitMutex *> $gameBuild
+        & "$Engine\Engine\Build\BatchFiles\Build.bat" fps Win64 Development "-Project=$project" -WaitMutex @ubt *> $gameBuild
         if ($LASTEXITCODE -ne 0) {
             $results["Build fps (game)"] = "FAILED (see $gameBuild)"
             Select-String -Path $gameBuild -Pattern "error [A-Z]*\d+|: error:|fatal error" | Select-Object -First 15 | ForEach-Object { Write-Output $_.Line }

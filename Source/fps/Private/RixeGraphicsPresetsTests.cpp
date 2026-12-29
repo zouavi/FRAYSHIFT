@@ -4,13 +4,83 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "RixeCharacter.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeGraphicsPanel.h"
+#include "Engine/UserInterfaceSettings.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Guid.h"
 #include "Misc/Paths.h"
+
+#if defined(RIXE_WITH_FSR)
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "SceneViewExtension.h"
+#include "Rendering/SlateRenderer.h"
+#include "TemporalUpscaler.h"
+
+namespace
+{
+	// Inspect the game's actual view after the two providers have registered their upscalers.
+	class FRixeGpuProbe final : public FSceneViewExtensionBase
+	{
+	public:
+		explicit FRixeGpuProbe(const FAutoRegister& Register) : FSceneViewExtensionBase(Register) {}
+		int32 GetPriority() const override { return -10000; }
+		void BeginRenderViewFamily(FSceneViewFamily& Family) override
+		{
+			if (Family.Views.IsEmpty() || !Family.Views[0]->bIsGameView || Family.Views[0]->bIsSceneCapture) return;
+			const auto* Interface = Family.GetTemporalUpscalerInterface();
+			Provider = Interface ? Interface->GetDebugName() : TEXT("Unreal");
+			++Views;
+		}
+		FString Provider;
+		int32 Views = 0;
+		int32 Draws = 0;
+	};
+
+	FAutoConsoleCommandWithWorld GpuCheck(TEXT("rixe.gfx.GpuCheck"),
+		TEXT("Standalone, disposable profile only. Cycles GPU settings, logs rendered views and restores the initial modes."),
+		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+		{
+			auto* G = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+			if (!G || GIsEditor || !FParse::Param(FCommandLine::Get(), TEXT("RixeGpuTest"))) return;
+			using E = ERixeUpscaler;
+			using R = ERixeReflex;
+			const E Initial = G->CurrentUpscaler();
+			const R Original = G->CurrentReflex();
+			auto Probe = FSceneViewExtensions::NewExtension<FRixeGpuProbe>();
+			FSlateApplication::Get().GetRenderer()->OnSlateWindowRendered().AddSPLambda(&Probe.Get(), [P = &Probe.Get()](SWindow&) { ++P->Draws; });
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(G,
+				[G, Probe, Initial, Original, bOriginalFI = false, Step = 0](float) mutable
+			{
+				if (Probe->Views < 12) return true;
+				if (Step == 0) bOriginalFI = G->FrameGenerationEnabled();
+				const float Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->GetFloat();
+				UE_LOG(LogTemp, Display, TEXT("GPU check %d: view=%s scale=%.2f Reflex=%d available=%d FSR=%d XeSS=%d"),
+					Step, *Probe->Provider, Scale, int32(G->CurrentReflex()), G->HasReflex(),
+					G->SupportsUpscaler(E::FSR), G->SupportsUpscaler(E::XeSS));
+				UE_LOG(LogTemp, Display, TEXT("GPU check FI=%d available=%d views=%d draws=%d"),
+					G->FrameGenerationEnabled(), G->HasFrameGeneration(), Probe->Views, Probe->Draws);
+				Probe->Draws = 0;
+				Probe->Views = 0;
+				switch (Step++)
+				{
+				case 0: G->SetReflex(R::On); G->SetUpscaler(E::FSR); break;
+				case 1: G->SetReflex(R::Boost); G->SetUpscaler(E::XeSS); break;
+				case 2: G->SetReflex(R::Off); G->SetUpscaler(E::Unreal); break;
+				case 3: G->SetFrameGeneration(true); break;
+				case 4: G->SetFrameGeneration(false); break;
+				case 5: G->SetFrameGeneration(bOriginalFI); G->SetReflex(Original); G->SetUpscaler(Initial); break;
+				default: return false;
+				}
+				return true;
+			}));
+		}));
+}
+#endif
 
 namespace
 {
@@ -176,6 +246,177 @@ bool FRixeGraphicsDamagedFileTest::RunTest(const FString& Parameters)
 	IFileManager::Get().MakeDirectory(*Path, true);
 	TestFalse(TEXT("failed write reported"), L.Save(Path));
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeSprintToggleSavedTest, "RIXE.GraphicsPresets.SprintToggle", GfxTestFlags)
+bool FRixeSprintToggleSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S;
+	TestFalse(TEXT("held key at first start"), S.bSprintToggle);
+	S.bSprintToggle = true;
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("a preset leaves it alone"), S.bSprintToggle);
+	FString Json = S.ToJson();
+	FRixeGraphicsState L;
+	TestTrue(TEXT("read back"), L.FromJson(Json) && L.bSprintToggle);
+	TestEqual(TEXT("the test removes the option"), Json.ReplaceInline(TEXT("\"SprintToggle\""), TEXT("\"Other\"")), 1);
+	TestTrue(TEXT("a file from an older version"), L.FromJson(Json) && !L.bSprintToggle);
+	L.bSprintToggle = true;
+	L.ResetToDefault();
+	TestFalse(TEXT("local data reset"), L.bSprintToggle);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeReflexSavedTest, "RIXE.GraphicsPresets.Reflex", GfxTestFlags)
+bool FRixeReflexSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S, L;
+	for (auto Mode : { ERixeUpscaler::XeSS, ERixeUpscaler::FSR, ERixeUpscaler::Unreal })
+	{
+		S.Upscaler = Mode;
+		TestTrue(TEXT("provider round trip"), L.FromJson(S.ToJson()) && L.Upscaler == Mode);
+	}
+	S.bFrameGeneration = true;
+	TestTrue(TEXT("frame generation saved"), L.FromJson(S.ToJson()) && L.bFrameGeneration);
+	TestTrue(TEXT("legacy generation off"), L.FromJson(S.ToJson().Replace(TEXT("FrameGeneration"), TEXT("other"))) && !L.bFrameGeneration);
+	S.Upscaler = ERixeUpscaler::FSR;
+	TestTrue(TEXT("unknown provider"), L.FromJson(S.ToJson().Replace(TEXT("FSR"), TEXT("invalid"))) && L.Upscaler == ERixeUpscaler::Unreal);
+	TestTrue(TEXT("default off"), S.Reflex == ERixeReflex::Off);
+	for (auto Mode : { ERixeReflex::On, ERixeReflex::Boost, ERixeReflex::Off })
+	{
+		S.Reflex = Mode;
+		S.SelectPreset(ERixeGraphicsPreset::Ultra);
+		TestTrue(TEXT("independent of quality"), L.FromJson(S.ToJson()) && L.Reflex == Mode);
+	}
+	S.Reflex = ERixeReflex::Boost;
+	TestTrue(TEXT("unknown mode"), L.FromJson(S.ToJson().Replace(TEXT("Boost"), TEXT("invalid"))) && L.Reflex == ERixeReflex::Off);
+	TestTrue(TEXT("legacy file"), L.FromJson(S.ToJson().Replace(TEXT("Reflex"), TEXT("other"))) && L.Reflex == ERixeReflex::Off);
+	S.ResetToDefault();
+	TestFalse(TEXT("generation reset"), S.bFrameGeneration);
+	TestTrue(TEXT("native reset"), S.Upscaler == ERixeUpscaler::Unreal);
+	TestTrue(TEXT("reset"), S.Reflex == ERixeReflex::Off);
+	if (GIsEditor || IsRunningCommandlet())
+	{
+		TestFalse(TEXT("hidden outside the game"), URixeGraphicsSubsystem::HasReflex());
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeReducedMotionSavedTest, "RIXE.GraphicsPresets.ReducedMotion", GfxTestFlags)
+bool FRixeReducedMotionSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S;
+	TestFalse(TEXT("normal at first start"), S.bReducedMotion);
+	S.bReducedMotion = true;
+	S.SelectPreset(ERixeGraphicsPreset::UltraPerformance);
+	TestTrue(TEXT("a preset leaves it alone"), S.bReducedMotion);
+	FString Json = S.ToJson();
+	FRixeGraphicsState L;
+	TestTrue(TEXT("read back"), L.FromJson(Json) && L.bReducedMotion);
+	TestEqual(TEXT("the test removes the option"), Json.ReplaceInline(TEXT("\"ReducedMotion\""), TEXT("\"Other\"")), 1);
+	TestTrue(TEXT("a file from an older version"), L.FromJson(Json) && !L.bReducedMotion);
+	L.bReducedMotion = true;
+	L.ResetToDefault();
+	TestFalse(TEXT("local data reset"), L.bReducedMotion);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeFramePacingSavedTest, "RIXE.GraphicsPresets.FramePacing", GfxTestFlags)
+bool FRixeFramePacingSavedTest::RunTest(const FString&)
+{
+	FRixeGraphicsState S;
+	TestFalse(TEXT("old or new profiles without an explicit choice keep engine pacing"), S.bFramePacingConfigured);
+	TestEqual(TEXT("uncapped"), FRixeGraphicsRules::CleanFrameRateLimit(0), 0);
+	TestEqual(TEXT("clamp low"), FRixeGraphicsRules::CleanFrameRateLimit(1), 30);
+	TestEqual(TEXT("clamp high"), FRixeGraphicsRules::CleanFrameRateLimit(999), 360);
+	FRixeGraphicsState L;
+	TestTrue(TEXT("unconfigured round trip"), L.FromJson(S.ToJson()) && !L.bFramePacingConfigured);
+	S.bFramePacingConfigured = true;
+	S.FrameRateLimit = 144;
+	S.bVSync = true;
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("Ultra preserves pacing"), S.bFramePacingConfigured && S.FrameRateLimit == 144 && S.bVSync);
+	S.SelectPreset(ERixeGraphicsPreset::UltraPerformance);
+	TestTrue(TEXT("Ultra Performance preserves pacing"), S.FrameRateLimit == 144 && S.bVSync);
+	TestTrue(TEXT("round trip"), L.FromJson(S.ToJson()) && L.bFramePacingConfigured && L.FrameRateLimit == 144 && L.bVSync);
+	FString Legacy = S.ToJson();
+	Legacy.ReplaceInline(TEXT("\"FrameRateLimit\""), TEXT("\"Other\""));
+	TestTrue(TEXT("old state never applies stale pacing"), L.FromJson(Legacy) && !L.bFramePacingConfigured && L.FrameRateLimit == 0 && !L.bVSync);
+	L.ResetToDefault();
+	TestFalse(TEXT("state reset clears choice"), L.bFramePacingConfigured);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeViewMotionTest, "RIXE.Movement.ViewMotion", GfxTestFlags)
+bool FRixeViewMotionTest::RunTest(const FString&)
+{
+	FRixeViewState Walking;
+	Walking.Sway = Walking.Rise = 1.f;
+	const FRixeViewMotion Walk = FRixeViewMotion::At(Walking, false);
+	TestTrue(TEXT("walking moves the weapon"), Walk.Offset.Equals(FVector(0.f, 0.65f, 0.4f), 0.001f)
+		&& Walk.Rotation.Equals(FRotator(0.f, 0.55f, 0.f), 0.001f));
+	Walking.Breath = Walking.Land = 1.f;
+	const FRixeViewMotion Still = FRixeViewMotion::At(Walking, true);
+	TestTrue(TEXT("not when reduced"), Still.Offset.IsNearlyZero() && Still.Rotation.IsNearlyZero());
+	FRixeViewState Reloading;
+	Reloading.Tilt = 1.f;
+	const FRixeViewMotion Reload = FRixeViewMotion::At(Reloading, false);
+	const FRixeViewMotion Less = FRixeViewMotion::At(Reloading, true);
+	TestTrue(TEXT("a reload still shows, smaller"), Less.Offset.Equals(Reload.Offset * FRixeViewMotion::ReducedShare, 0.001f)
+		&& Less.Rotation.Equals(Reload.Rotation * FRixeViewMotion::ReducedShare, 0.001f) && !Less.Rotation.IsNearlyZero());
+
+	FRixeViewState Sprinting;
+	Sprinting.Carry = 1.f;
+	const FRixeViewMotion Carry = FRixeViewMotion::At(Sprinting, false);
+	const FRixeViewMotion CarryLess = FRixeViewMotion::At(Sprinting, true);
+	TestTrue(TEXT("a sprint lowers the weapon"), Carry.Offset.Z < -1.f);
+	TestTrue(TEXT("less when reduced"), CarryLess.Offset.Equals(Carry.Offset * FRixeViewMotion::ReducedShare, 0.001f)
+		&& CarryLess.Rotation.Equals(Carry.Rotation * FRixeViewMotion::ReducedShare, 0.001f));
+	TestTrue(TEXT("back before the shortest sprint-out delay"), FRixeViewMotion::CarryOut < 0.15f);
+
+	TestTrue(TEXT("nothing to draw at rest"), FRixeViewState().IsRest() && !Walking.IsRest() && !Sprinting.IsRest());
+	TestTrue(TEXT("no bend before and after a landing"), FRixeViewMotion::LandAt(0.f) == 0.f
+		&& FRixeViewMotion::LandAt(FRixeViewMotion::LandTime) == 0.f && FRixeViewMotion::LandAt(10.f) == 0.f);
+	TestTrue(TEXT("lowest in the first half"), FRixeViewMotion::LandAt(FRixeViewMotion::LandTime * 0.25f) > 0.99f
+		&& FRixeViewMotion::LandAt(FRixeViewMotion::LandTime * 0.75f) < 0.5f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeInterfaceSizeTest, "RIXE.GraphicsPresets.InterfaceSize", GfxTestFlags)
+bool FRixeInterfaceSizeTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("under the range"), FRixeGraphicsRules::CleanInterfaceSize(10), 80);
+	TestEqual(TEXT("over the range"), FRixeGraphicsRules::CleanInterfaceSize(500), 120);
+	TestEqual(TEXT("nearest step"), FRixeGraphicsRules::CleanInterfaceSize(94), 90);
+
+	FRixeGraphicsState S;
+	TestEqual(TEXT("first start"), S.InterfaceSize, 100);
+	S.InterfaceSize = 120;
+	S.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestEqual(TEXT("a preset leaves it alone"), S.InterfaceSize, 120);
+	FRixeGraphicsState L;
+	TestTrue(TEXT("json read back"), L.FromJson(S.ToJson()));
+	TestEqual(TEXT("saved"), L.InterfaceSize, 120);
+
+	FString Json = S.ToJson();
+	TestEqual(TEXT("the test changes the size"), Json.ReplaceInline(TEXT("\"InterfaceSize\": 120"), TEXT("\"InterfaceSize\": 5000")), 1);
+	TestTrue(TEXT("a size out of range does not lose the file"), L.FromJson(Json));
+	TestEqual(TEXT("brought back into the range"), L.InterfaceSize, 120);
+	TestEqual(TEXT("the test removes the size"), Json.ReplaceInline(TEXT("\"InterfaceSize\""), TEXT("\"Other\"")), 1);
+	TestTrue(TEXT("a file from an older version"), L.FromJson(Json));
+	TestEqual(TEXT("reads as the normal size"), L.InterfaceSize, 100);
+	L.InterfaceSize = 80;
+	L.ResetToDefault();
+	TestEqual(TEXT("local data reset"), L.InterfaceSize, 100);
+
+	// What the game viewport asks the engine, for one window size.
+	UUserInterfaceSettings* Settings = GetMutableDefault<UUserInterfaceSettings>();
+	TGuardValue<float> Restore(Settings->ApplicationScale, Settings->ApplicationScale);
+	URixeGraphicsSubsystem::ShowInterfaceSize(100);
+	const float Normal = Settings->GetDPIScaleBasedOnSize(FIntPoint(1920, 1080));
+	URixeGraphicsSubsystem::ShowInterfaceSize(120);
+	TestEqual(TEXT("everything is drawn 1.2 times larger"), Settings->GetDPIScaleBasedOnSize(FIntPoint(1920, 1080)), Normal * 1.2f, 0.001f);
 	return true;
 }
 
@@ -365,6 +606,35 @@ bool FRixeGraphicsPanelTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("index of an option"), FRixeGraphicsRules::GroupIndex(TEXT("GlobalIllumination")), 3);
 	TestEqual(TEXT("index of resolution"), FRixeGraphicsRules::GroupIndex(TEXT("ResolutionScale")), FRixeGraphicsRules::NumGroups);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeImageOptionsTest, "RIXE.GraphicsPresets.ImageOptions", GfxTestFlags)
+bool FRixeImageOptionsTest::RunTest(const FString& Parameters)
+{
+	FRixeGraphicsState State, Loaded;
+	State.ResetToDefault();
+	FRixeGraphicsValues Values = FRixeGraphicsRules::PresetValues(ERixeGraphicsPreset::Ultra);
+	Values.Shadows = 0;
+	for (int32 I = FRixeGraphicsRules::ReconstructionIndex; I < FRixeGraphicsRules::OptionCount; ++I)
+	{
+		const auto Before = Values;
+		FRixeGraphicsRules::ImageChoice(Values, I) = FRixeGraphicsRules::MaxImageChoice(I);
+		TestTrue(TEXT("image edit creates a distinct custom choice"), !(Before == Values));
+	}
+	FString Error;
+	State.MenuFrameRateLimit = 60;
+	TestTrue(TEXT("save"), State.SaveCustomConfig(TEXT("Test"), Values, Error));
+	TestTrue(TEXT("select"), State.SelectCustomConfig(TEXT("Test")));
+	TestTrue(TEXT("restore"), Loaded.FromJson(State.ToJson()) && Loaded.Values == Values && Loaded.MenuFrameRateLimit == 60);
+	Loaded.SelectPreset(ERixeGraphicsPreset::Ultra);
+	TestTrue(TEXT("restore full shadows and clear overrides"), Loaded.Values.Shadows == 4 && Loaded.Values.Blur == 0);
+	TestTrue(TEXT("return to named values"), Loaded.SelectCustomConfig(TEXT("Test")) && Loaded.Values == Values);
+	FString Legacy = State.ToJson();
+	Legacy.ReplaceInline(TEXT("\"Reconstruction\""), TEXT("\"Unknown\""));
+	Legacy.ReplaceInline(TEXT("\"MenuFrameRateLimit\""), TEXT("\"Other\""));
+	TestTrue(TEXT("absent fields reset even after another profile"), Loaded.FromJson(Legacy) && Loaded.Values.Reconstruction == 0
+		&& Loaded.MenuFrameRateLimit == 0 && Loaded.Values.Shadows == 0 && Loaded.Values.Bloom == Values.Bloom);
 	return true;
 }
 

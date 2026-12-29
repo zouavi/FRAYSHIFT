@@ -94,6 +94,22 @@ bool FRixeModerationCommandTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the one kept ban still lifts"), Restarted->LiftBans(FString()), 1);
 	TestEqual(TEXT("nothing left to lift"), Restarted->LiftBans(FString()), 0);
 
+	// A list that cannot be read keeps its content: writing it again would lift the bans it holds.
+	AddExpectedMessage(TEXT("The ban list is too large"), ELogVerbosity::Warning, EAutomationExpectedErrorFlags::Contains, 0);
+	AddExpectedMessage(TEXT("Could not write the ban list"), ELogVerbosity::Warning);
+	const FString BanFile = FPaths::Combine(Dir, TEXT("ServerBans.txt"));
+	const int64 Oversize = URixeModerationSubsystem::MaxBanFileBytes + 1;
+	FFileHelper::SaveStringToFile(FString::ChrN(static_cast<int32>(Oversize), TEXT('x')), *BanFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	TestFalse(TEXT("oversized list: nobody is banned by it"), Restarted->IsBanned(TEXT("203.0.113.10")));
+	TestTrue(TEXT("the host is told"), Restarted->DescribeBans().Contains(TEXT("illisible")));
+	Restarted->Ban(TEXT("203.0.113.10"), TEXT("Fay"), URixeModerationSubsystem::NoEnd);
+	TestTrue(TEXT("a new ban holds for this run"), Restarted->IsBanned(TEXT("203.0.113.10")));
+	TestEqual(TEXT("the oversized list is not overwritten"), IFileManager::Get().FileSize(*BanFile), Oversize);
+	TestEqual(TEXT("only the ban of this run is lifted"), Restarted->LiftBans(FString()), 1);
+	TestEqual(TEXT("nor deleted"), IFileManager::Get().FileSize(*BanFile), Oversize);
+	IFileManager::Get().Delete(*BanFile);
+	TestEqual(TEXT("no list at all is not an error"), Restarted->DescribeBans(), FString(TEXT("Aucun bannissement.")));
+
 	Restarted->Trace(TEXT("console"), TEXT("kick"), TEXT("Bob\nfaux"));
 	TArray<FString> Lines;
 	FFileHelper::LoadFileToStringArray(Lines, *FPaths::Combine(Dir, TEXT("ServerAdmin.log")));

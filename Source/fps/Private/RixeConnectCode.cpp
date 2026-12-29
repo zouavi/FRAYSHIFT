@@ -228,21 +228,21 @@ namespace RixeConnect
 		switch (Decode(Text, Out))
 		{
 		case EDecode::NotACode:
-			return TEXT("Ce n'est pas un code de partie : il commence par RIXE-.");
+			return NSLOCTEXT("RixeConnectCode", "LabelMatchCodesStartWithRixe136", "Ce n'est pas un code de partie : il commence par RIXE-.").ToString();
 		case EDecode::Damaged:
-			return TEXT("Code incomplet ou mal copié : recopiez-le en entier.");
+			return NSLOCTEXT("RixeConnectCode", "LabelIncompleteOrIncorrectCodeCopyThe137", "Code incomplet ou mal copié : recopiez-le en entier.").ToString();
 		case EDecode::NewerFormat:
-			return TEXT("Ce code vient d'une version plus récente du jeu : mettez le jeu à jour.");
+			return NSLOCTEXT("RixeConnectCode", "LabelCodeFromANewerVersionUpdateYourG138", "Ce code vient d'une version plus récente du jeu : mettez le jeu à jour.").ToString();
 		default:
 			break;
 		}
 		if (Out.Version != VersionTag(MyVersion))
 		{
-			return TEXT("Version du jeu différente de celle de l'hôte.");
+			return NSLOCTEXT("RixeConnectCode", "LabelYourGameVersionDiffersFromTheHos139", "Version du jeu différente de celle de l'hôte.").ToString();
 		}
 		if (Now > Out.Expiry + ClockSkewSeconds)
 		{
-			return TEXT("Code expiré : demandez un nouveau code à l'hôte.");
+			return NSLOCTEXT("RixeConnectCode", "LabelCodeExpiredAskTheHostForANewOne140", "Code expiré : demandez un nouveau code à l'hôte.").ToString();
 		}
 		return FString();
 	}
@@ -252,6 +252,17 @@ namespace RixeConnect
 		return FString::Printf(TEXT("%u.%u.%u.%u:%u?Name=%s?%s=%s?%s=%s"),
 			Invite.Address >> 24, (Invite.Address >> 16) & 255, (Invite.Address >> 8) & 255, Invite.Address & 255,
 			static_cast<uint32>(Invite.Port), *Alias, KeyOption, *Hex(Invite.Secret), SeatOption, *Seat);
+	}
+
+	bool HasSeat(const FString& URL)
+	{
+		int32 Start = INDEX_NONE;
+		if (!URL.FindChar(TEXT('?'), Start))
+		{
+			return false;
+		}
+		const FString Options = URL.RightChop(Start);
+		return !UGameplayStatics::ParseOption(Options, KeyOption).IsEmpty() && !UGameplayStatics::ParseOption(Options, SeatOption).IsEmpty();
 	}
 }
 
@@ -337,4 +348,26 @@ void FRixeConnectGate::Refuse(const UObject* Connection)
 			It.RemoveCurrent();
 		}
 	}
+}
+
+void FRixeConnectGate::RefuseSeat(const FString& Seat)
+{
+	if (!Seat.IsEmpty())
+	{
+		Refused.Add(Seat);
+		Live.Remove(Seat);
+	}
+}
+
+const UObject* FRixeConnectGate::ConnectionOf(const FString& Seat) const
+{
+	const TWeakObjectPtr<const UObject>* Connection = Live.Find(Seat);
+	return Connection ? Connection->Get(true) : nullptr;
+}
+
+FString FRixeConnectGate::SeatOf(const FString& Options) const
+{
+	const FString Seat = UGameplayStatics::ParseOption(Options, RixeConnect::SeatOption);
+	const FString* Used = Seats.Find(Seat);
+	return Used && *Used == UGameplayStatics::ParseOption(Options, RixeConnect::KeyOption) ? Seat : FString();
 }

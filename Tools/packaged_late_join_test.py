@@ -3,7 +3,7 @@
 
 Scenario, on a packaged Development build:
 
-  1. a command-line listen host starts the pilot map; bots play alone for
+  1. a command-line listen host starts Arena or Depot; bots play alone for
      --warmup seconds, so the match is already in progress;
   2. client A joins late and plays for --play seconds;
   3. client A is killed without a clean disconnect (crash / cable pulled);
@@ -16,10 +16,12 @@ so a join right after a restart can be told apart from a real late join.
 
 Checks (from the logs):
 
+  * client A stayed alive until the forced drop and stopped before B started;
   * the host process is still running at the end and kept listening;
   * the host accepted both joins ("Join succeeded" twice);
   * client A and client B are each "Welcomed by server";
-  * no Blueprint runtime error or Accessed None on any machine;
+  * playable pawns on the chosen map, including host and B after each restart;
+  * no Blueprint runtime error, Accessed None, fatal error or failed ensure;
   * no network or travel failure on client B, nor on client A before it was
     killed; on the host, only a time-out of A's dropped connection is allowed
     (reported separately; on Windows loopback the host usually closes it at
@@ -41,13 +43,14 @@ import sys
 import time
 from pathlib import Path
 
-MAP = "/Game/Variant_Shooter/Lvl_ArenaShooter"
-# Standard matches go to 100 eliminations or 10 minutes (owner decision of 3 Dec 2026). This test needs
-# match restarts, so its host plays to 20 instead (test-only override, Development builds only).
-SHORT_MATCH = "-ini:Engine:[ConsoleVariables]:rixe.match.ScoreLimit=20"
-SCRIPT_ERRORS = re.compile(r"Blueprint Runtime Error|Accessed None")
+from net_test_log_paths import plan_log_paths
+from packaged_listen_restart_test import FINISHED, MAPS, SHORT_MATCH, map_after_each_restart
+
+SCRIPT_ERRORS = re.compile(r"Blueprint Runtime Error|Accessed None|Fatal error|Ensure condition failed")
 NET_ERRORS = re.compile(r"NetworkFailure|TravelFailure|Connection TIMED OUT")
-WINDOW = ["-windowed", "-ResX=640", "-ResY=360"]
+# Longest wait, after client B has played, for the round in progress to give its first report.
+SETTLE = 45
+WINDOW = ["-ExecCmds=rixe.test.report 3", "-windowed", "-ResX=640", "-ResY=360"]
 
 
 def text(path: Path) -> str:
@@ -88,16 +91,32 @@ def joins_into_match(host_log: Path) -> list[float]:
     return out
 
 
-def kill(proc: subprocess.Popen | None) -> None:
-    if proc is not None and proc.poll() is None:
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+def stop(proc: subprocess.Popen, role: str, steps: list[str]) -> bool:
+    # We launch the game directly. Wait on its handle, without targeting other processes.
+    code = proc.poll()
+    if code is not None:
+        steps.append(f"{role} exited before forced stop (code {code})")
+        return False
+    started = time.monotonic()
+    try:
+        proc.kill()
+        # Match the packaged restart test. Windows can take >15 s to release a game process.
+        final = proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        steps.append(f"{role} forced stop failed: still running after 30 s")
+        return False
+    except OSError as exc:
+        steps.append(f"{role} forced stop failed: {exc}")
+        return False
+    print(f"{role} forced stop: exit={final} elapsed={time.monotonic() - started:.2f}s", flush=True)
+    return True
 
 
 def wait_for(cond, seconds: float, *alive: subprocess.Popen) -> bool:
     """Poll cond() every 2 s; False on time-out or if a watched process exits."""
-    deadline = time.time() + seconds
+    deadline = time.monotonic() + seconds
     while not cond():
-        if time.time() > deadline or any(p.poll() is not None for p in alive):
+        if time.monotonic() > deadline or any(p.poll() is not None for p in alive):
             return False
         time.sleep(2)
     return True
@@ -112,8 +131,11 @@ def main() -> int:
     ap.add_argument("--play-after", type=int, default=90,
                     help="Seconds client B plays (long enough to cross a match restart)")
     ap.add_argument("--timeout", type=int, default=240, help="Seconds allowed for each start/join step")
-    ap.add_argument("--tag", default="latejoin", help="Log file prefix")
+    ap.add_argument("--map", choices=MAPS, default="arena")
+    ap.add_argument("--tag", help="Fresh log file prefix (generated when omitted)")
     args = ap.parse_args()
+    if min(args.warmup, args.gap) < 0 or min(args.play, args.play_after, args.timeout) <= 0:
+        ap.error("play durations and timeout must be positive, warmup and gap non-negative")
 
     # Launch the real game binary: the root fps.exe is a bootstrap that spawns it and
     # exits, so killing the bootstrap would leave the game running on port 7777.
@@ -121,22 +143,41 @@ def main() -> int:
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)
         return 2
-    logs = args.build / "fps" / "Saved" / "Logs"
-    host_log, a_log, b_log = (logs / f"{args.tag}_{n}.log" for n in ("host", "clientA", "clientB"))
-    for old in (host_log, a_log, b_log):
-        old.unlink(missing_ok=True)
+    logs = (args.build / "fps" / "Saved" / "Logs").resolve()
+    try:
+        host_log, a_log, b_log, _ = plan_log_paths(logs, args.tag)
+    except ValueError as exc:
+        ap.error(str(exc))
 
-    busy = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True, text=True).stdout
-    if "fps.exe" in busy:
+    def profile(log: Path) -> list[str]:
+        user = logs.parent / "LateJoin" / log.stem
+        user.mkdir(parents=True, exist_ok=False)
+        return [f"-UserDir={user.as_posix()}", f"-abslog={log.as_posix()}"]
+
+    # Localized tasklist output can use an OEM code page even in Python UTF-8 mode.
+    tasks = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True)
+    if tasks.returncode:
+        print("FAILED: tasklist could not check for a running game", file=sys.stderr)
+        return 2
+    if b"fps.exe" in tasks.stdout.lower():
         print("FAILED: another fps.exe is already running (it may hold port 7777); close it first", file=sys.stderr)
         return 2
 
     def client(log: Path) -> subprocess.Popen:
-        return subprocess.Popen([str(exe), "fps", "127.0.0.1", *WINDOW, "-WinX=660", "-WinY=0", f"-log={log.name}"])
+        return subprocess.Popen([str(exe), "fps", "127.0.0.1", *WINDOW, "-WinX=660", "-WinY=0", *profile(log)])
+
+    expected = Path(MAPS[args.map]).name
+    seen: dict[str, str] = {}
+
+    def every_round_reported() -> bool:
+        # Keep the logs that were checked: a restart that starts while the games are being stopped is cut short,
+        # and its round never has the time to give a report.
+        seen.update(host=text(host_log), client=text(b_log))
+        return all(map_after_each_restart(log, role, expected) for role, log in seen.items())
 
     steps: list[str] = []
-    host = subprocess.Popen([str(exe), "fps", f"{MAP}?listen", *WINDOW, "-WinX=0", "-WinY=0", SHORT_MATCH,
-                             f"-log={host_log.name}"])
+    host = subprocess.Popen([str(exe), "fps", f"{MAPS[args.map]}?listen", *WINDOW, "-WinX=0", "-WinY=0", SHORT_MATCH,
+                             *profile(host_log)])
     a = b = None
     a_lines_at_kill = 0
     try:
@@ -154,34 +195,44 @@ def main() -> int:
             raise RuntimeError
         time.sleep(args.play)
         a_lines_at_kill = len(text(a_log).splitlines())
-        kill(a)  # hard drop: no clean disconnect message reaches the host
+        dropped = stop(a, "client A", steps)
+        if a.poll() is not None:
+            a = None
+        if not dropped:
+            raise RuntimeError
         time.sleep(args.gap)
 
         b = client(b_log)
         if not wait_for(lambda: count(b_log, r"Welcomed by server") >= 1, args.timeout, host, b):
             steps.append("client B was not welcomed")
             raise RuntimeError
-        followed_b = count(b_log, "----SeamlessTravel finished")
+        followed_b = count(b_log, FINISHED)
         time.sleep(args.play_after)
-        if count(b_log, "----SeamlessTravel finished") <= followed_b:
+        if not wait_for(every_round_reported, SETTLE, host, b):
+            print(f"no report for every round {SETTLE} s after client B played, or a game exited", flush=True)
+        if count(b_log, FINISHED) <= followed_b:
             steps.append("client B did not follow a match restart")
         if host.poll() is not None:
             steps.append("host exited while client B played")
-        if b.poll() is not None:
-            steps.append("client B exited while playing")
     except RuntimeError:
         pass
     finally:
         host_alive = host.poll() is None
-        for proc in (b, a, host):
-            kill(proc)
+        for role, proc in (("client B", b), ("client A", a), ("host", host)):
+            if proc is not None:
+                stop(proc, role, steps)
         time.sleep(2)
 
+    a_before_kill = "\n".join(text(a_log).splitlines()[:a_lines_at_kill])
+    for role, log in (("host", host_log), ("client", b_log)):
+        if log.exists() and not map_after_each_restart(seen.get(role) or text(log), role, expected):
+            steps.append(f"{role} missing playable {args.map} report in one or more rounds")
+    if not any(map_after_each_restart(part, "client", expected) for part in a_before_kill.split(FINISHED)):
+        steps.append(f"client A missing playable {args.map} report")
     joins = count(host_log, r"Join succeeded")
     travels = count(host_log, r"ProcessServerTravel")
     listens = count(host_log, r"listening on port 7777")
     welcomes_a, welcomes_b = count(a_log, r"Welcomed by server"), count(b_log, r"Welcomed by server")
-    a_before_kill = "\n".join(text(a_log).splitlines()[:a_lines_at_kill])
     script_bad = [ln for p in (host_log, a_log, b_log) for ln in lines(p, SCRIPT_ERRORS)]
     client_net_bad = lines(b_log, NET_ERRORS) + [ln for ln in a_before_kill.splitlines() if NET_ERRORS.search(ln)]
     host_net = lines(host_log, NET_ERRORS)

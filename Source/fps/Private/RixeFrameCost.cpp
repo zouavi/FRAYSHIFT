@@ -1,14 +1,37 @@
-// Per-frame engine work switched off without any effect on the game (see the header).
+// Per-frame engine work switched off without any effect on the game, and the bullets' collision rules (see the header).
 #include "RixeFrameCost.h"
 
 #include "RixeAudio.h"
 
+#include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Pawn.h"
+#include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
+#include "UObject/UObjectIterator.h"
+
+static TAutoConsoleVariable<float> CVarRixeWeaponMeshInterval(TEXT("rixe.perf.WeaponMeshInterval"), 0.2f,
+	TEXT("Seconds between two ticks of a shown weapon mesh that has no animation. 0: every frame. For measurements."),
+	FConsoleVariableDelegate::CreateLambda([](IConsoleVariable*)
+	{
+		for (TObjectIterator<URixeFrameCostSubsystem> It; It; ++It)
+		{
+			if (UWorld* World = It->GetWorld())
+			{
+				for (TActorIterator<AActor> Actor(World); Actor; ++Actor)
+				{
+					if (URixeFrameCostSubsystem::IsWeaponClass(Actor->GetClass()))
+					{
+						URixeFrameCostSubsystem::TrimWeapon(*Actor);
+					}
+				}
+			}
+		}
+	}));
 
 bool URixeFrameCostSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
@@ -43,6 +66,11 @@ void URixeFrameCostSubsystem::Watch(AActor* Actor)
 	if (URixeAudioSubsystem::IsBulletClass(Actor->GetClass()))
 	{
 		TrimBullet(Actor);
+		// This event comes before the bullet's first move: no pellet has touched another one yet.
+		LetBulletsCross(Actor);
+		LetShooterThrough(Actor);
+		// Sent after the Blueprint's own hit event, so after its change of collision profile.
+		Actor->OnActorHit.AddUniqueDynamic(this, &URixeFrameCostSubsystem::HandleBulletHit);
 	}
 	else if (IsWeaponClass(Actor->GetClass()))
 	{
@@ -52,6 +80,11 @@ void URixeFrameCostSubsystem::Watch(AActor* Actor)
 			TrimWeapon(Actor);
 		}));
 	}
+}
+
+void URixeFrameCostSubsystem::HandleBulletHit(AActor* SelfActor, AActor* /*OtherActor*/, FVector /*NormalImpulse*/, const FHitResult& /*Hit*/)
+{
+	LetBulletsCross(SelfActor);
 }
 
 bool URixeFrameCostSubsystem::IsWeaponClass(const UClass* Class)
@@ -79,15 +112,44 @@ void URixeFrameCostSubsystem::TrimBullet(AActor* Bullet)
 	}
 }
 
-bool URixeFrameCostSubsystem::IsIdleMesh(const USkeletalMeshComponent* Mesh)
+void URixeFrameCostSubsystem::LetBulletsCross(AActor* Bullet)
+{
+	if (!Bullet)
+	{
+		return;
+	}
+	TInlineComponentArray<UPrimitiveComponent*> Parts(Bullet);
+	for (UPrimitiveComponent* Part : Parts)
+	{
+		// The bullets' object channel, "Projectile" in Config/DefaultEngine.ini.
+		Part->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Ignore);
+	}
+}
+
+void URixeFrameCostSubsystem::LetShooterThrough(AActor* Bullet)
+{
+	const APawn* Shooter = Bullet ? Bullet->GetInstigator() : nullptr;
+	if (UPrimitiveComponent* Body = Shooter ? Cast<UPrimitiveComponent>(Shooter->GetRootComponent()) : nullptr)
+	{
+		// The copy is not needed, but making it drops the bullets already destroyed: the list is read at every move.
+		Body->CopyArrayOfMoveIgnoreActors();
+		Body->IgnoreActorWhenMoving(Bullet, true);
+	}
+}
+
+bool URixeFrameCostSubsystem::IsStillMesh(const USkeletalMeshComponent* Mesh)
 {
 	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
 	return Asset
-		&& (!Mesh->GetVisibleFlag() || Mesh->bHiddenInGame)
 		&& !Mesh->HasValidAnimationInstance()
 		&& !Mesh->LeaderPoseComponent.IsValid()
 		&& !Asset->HasActiveClothingAssets()
 		&& !Mesh->IsAnySimulatingPhysics();
+}
+
+bool URixeFrameCostSubsystem::IsIdleMesh(const USkeletalMeshComponent* Mesh)
+{
+	return IsStillMesh(Mesh) && (!Mesh->GetVisibleFlag() || Mesh->bHiddenInGame);
 }
 
 void URixeFrameCostSubsystem::TrimWeapon(AActor* Weapon)
@@ -96,6 +158,7 @@ void URixeFrameCostSubsystem::TrimWeapon(AActor* Weapon)
 	{
 		return;
 	}
+	const float Interval = FMath::Max(0.f, CVarRixeWeaponMeshInterval.GetValueOnGameThread());
 	TInlineComponentArray<USkeletalMeshComponent*> Meshes(Weapon);
 	for (USkeletalMeshComponent* Mesh : Meshes)
 	{
@@ -104,6 +167,10 @@ void URixeFrameCostSubsystem::TrimWeapon(AActor* Weapon)
 			Mesh->SetComponentTickEnabled(false);
 			// Registering again (a level change, a new owner) would otherwise switch it back on.
 			Mesh->PrimaryComponentTick.bStartWithTickEnabled = false;
+		}
+		else if (IsStillMesh(Mesh))
+		{
+			Mesh->SetComponentTickIntervalAndCooldown(Interval);
 		}
 	}
 }

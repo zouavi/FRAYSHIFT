@@ -85,6 +85,20 @@ bool FRixeGunGameEndTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("no banner without winners"), URixeMatchLibrary::GunGameEndText(Nobody).IsEmpty());
 	TestFalse(TEXT("free-for-all end banner"), URixeMatchLibrary::EndBannerText(ARixeGameState::FreeForAllWin).IsEmpty());
 
+	TArray<FRixeGunGameStanding> Rows;
+	Rows.SetNum(3);
+	Rows[0].Player = Ana; Rows[0].Step = 3; Rows[0].Eliminations = 2; Rows[0].bConnected = false;
+	Rows[1].Player = Bo; Rows[1].Step = 2; Rows[1].Eliminations = 1;
+	Rows[2].Player = Cy;
+	const TArray<FName> Ladder{ TEXT("AR"), TEXT("SMG"), TEXT("Pistol") };
+	const auto Hud = [&](const FString& Player) { return FString::Join(URixeMatchLibrary::GunGameHudLines(Rows, Ladder, Player), TEXT("|")); };
+	TestTrue(TEXT("last step"), Hud(Ana).Equals(TEXT("PALIER 3/3 : PISTOL|DERNIÈRE ARME|MEILLEUR ADVERSAIRE : Bo, PALIER 2"), ESearchCase::CaseSensitive));
+	TestTrue(TEXT("a player who left is not the best opponent"), Hud(Bo).Equals(TEXT("PALIER 2/3 : SMG|ENSUITE : PISTOL|MEILLEUR ADVERSAIRE : Cy, PALIER 1"), ESearchCase::CaseSensitive));
+	TestTrue(TEXT("nothing for someone outside the match"), Hud(TEXT("Dee")).IsEmpty() && Hud(FString()).IsEmpty());
+	TestTrue(TEXT("nothing before the ladder is received"), URixeMatchLibrary::GunGameHudLines(Rows, {}, Ana).IsEmpty());
+	TestTrue(TEXT("final table"), FString::Join(URixeMatchLibrary::GunGameResultLines(Rows, 3), TEXT("|")).Equals(
+		TEXT("1. Ana : palier 3/3, 2 éliminations|2. Bo : palier 2/3, 1 élimination|3. Cy : palier 1/3, 0 élimination"), ESearchCase::CaseSensitive));
+
 	TestEqual(TEXT("sole winner hears a win"), URixeMatchLibrary::FreeForAllResultFor(One, Ana), 1);
 	TestEqual(TEXT("tied winner hears a draw"), URixeMatchLibrary::FreeForAllResultFor(Two, Bo), 3);
 	TestEqual(TEXT("other players hear a defeat"), URixeMatchLibrary::FreeForAllResultFor(One, Cy), 2);

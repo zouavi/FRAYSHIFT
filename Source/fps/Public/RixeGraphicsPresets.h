@@ -4,8 +4,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "RixeDisplayChange.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeGraphicsPresets.generated.h"
+
+enum class ERixeUpscaler : uint8 { Unreal, FSR, XeSS };
+enum class ERixeReflex : uint8 { Off, On, Boost };
 
 class SRixeGraphicsPanel;
 class SWidget;
@@ -35,7 +40,7 @@ struct FPS_API FRixeGraphicsValues
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 ViewDistance = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 AntiAliasing = 2;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Shadows = 2;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Shadows = 2; // UE 5.8 group 0 disables dynamic shadows.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 GlobalIllumination = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Reflections = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 PostProcess = 2;
@@ -46,6 +51,15 @@ struct FPS_API FRixeGraphicsValues
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Landscape = 2;
 	/** 3D resolution in percent of the screen resolution (the HUD stays at full resolution). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") float ResolutionScale = 100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Reconstruction = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Anisotropy = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Bloom = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Vignette = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Occlusion = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Grain = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Fringe = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") int32 Blur = 0;
+
 	/** Lumen with hardware ray tracing (GI and reflections), on GPUs that support it. Ultra only by default. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RIXE|Graphics") bool bHardwareRayTracing = false;
 
@@ -162,10 +176,28 @@ struct FPS_API FRixeGraphicsRules
 	static constexpr float MinResolutionScale = 50.f;
 	static constexpr float MaxResolutionScale = 100.f;
 	static constexpr int32 MaxCustomConfigs = 20;
+
+	// Size of the menus, the HUD and their texts, in percent of the normal size (spec 22.3, 30.5).
+	static constexpr int32 MinInterfaceSize = 80;
+	static constexpr int32 MaxInterfaceSize = 120;
+	static constexpr int32 InterfaceSizeStep = 10;
+	static constexpr int32 NormalInterfaceSize = 100;
+	/** The nearest offered size. */
+	static int32 CleanInterfaceSize(int32 Percent);
+	/** 0 means uncapped; otherwise a supported positive limit. */
+	static int32 CleanFrameRateLimit(int32 Fps);
+
 	static constexpr int32 MaxCustomNameLength = 32;
 
 	static constexpr int32 NumGroups = 11;	// index NumGroups = resolution scale, NumGroups + 1 = hardware ray tracing
 	static constexpr int32 RayTracingIndex = NumGroups + 1;
+	enum : int32
+	{
+		ReconstructionIndex = RayTracingIndex + 1,
+		AnisotropyIndex, BloomIndex, VignetteIndex, OcclusionIndex, GrainIndex, FringeIndex, BlurIndex, OptionCount
+	};
+	static int32& ImageChoice(FRixeGraphicsValues& Values, int32 Group);
+	static int32 MaxImageChoice(int32 Group);
 
 	/** A preset is recommended when its average reaches the target and its 1 % low reaches this share of it. */
 	static constexpr float RecommendLowRatio = 0.75f;
@@ -211,6 +243,20 @@ public:
 	/** Last two benchmark runs, for the before/after comparison. */
 	FRixeBenchmarkReport LastBenchmark;
 	FRixeBenchmarkReport PreviousBenchmark;
+	/** Independent of the preset: a preset changes how the game looks, not how well its texts are read. */
+	int32 InterfaceSize = FRixeGraphicsRules::NormalInterfaceSize;
+	/** One press of the sprint key instead of holding it (spec 22.3). Kept with the display options to share their save, export and reset. */
+	bool bSprintToggle = false;
+	/** The weapon stays still on the screen while walking and moves less when drawn or reloaded (spec 75.3). */
+	bool bReducedMotion = false;
+	/** Old profiles keep the engine settings until the player explicitly chooses frame pacing. */
+	bool bFramePacingConfigured = false;
+	int32 FrameRateLimit = 0;
+	int32 MenuFrameRateLimit = 0;
+	bool bVSync = false;
+	bool bFrameGeneration = false;
+	ERixeUpscaler Upscaler = ERixeUpscaler::Unreal;
+	ERixeReflex Reflex = ERixeReflex::Off;
 
 	/**
 	 * A damaged file is set aside and the last valid copy ("<Path>.bak") is used instead. Returns false without any
@@ -266,7 +312,8 @@ public:
 	/**
 	 * Replaces the prototype 4-level quality row of WBP_RixeMenu (PageGfx/RowQuality, hidden) with a "Preset" row
 	 * whose button shows the active preset and opens the graphics screen. The prototype anti-aliasing row (RowAA) is
-	 * hidden too: the anti-aliasing level sets the method. True if the row was added.
+	 * hidden too: the anti-aliasing level sets the method. So is its window mode row (RowWindow), which saved a new
+	 * mode at once: the graphics screen asks to confirm it (spec 30.8). True if the row was added.
 	 */
 	bool AddToMenu(UUserWidget* Menu);
 
@@ -299,6 +346,48 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
 	bool DeleteCustomConfig(const FString& Name);
 
+	/** Size of the menus, the HUD and their texts in percent, applied at once and saved (spec 22.3, 30.5). */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Graphics")
+	int32 GetInterfaceSize() const { return State.InterfaceSize; }
+
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
+	void SetInterfaceSize(int32 Percent);
+
+	/** Sprint on one press instead of a held key (spec 22.3), applied by URixeSprintToggleSubsystem and saved. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Input")
+	bool IsSprintToggle() const { return State.bSprintToggle; }
+
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Input")
+	void SetSprintToggle(bool bToggle);
+
+	/** Less movement of the weapon on the screen (spec 75.3), read by ARixeCharacter at every frame and saved. Changes nothing in the match. */
+	UFUNCTION(BlueprintPure, Category = "RIXE|Graphics")
+	bool IsMotionReduced() const { return State.bReducedMotion; }
+
+	UFUNCTION(BlueprintCallable, Category = "RIXE|Graphics")
+	void SetMotionReduced(bool bReduced);
+
+	/** Frame pacing is independent of visual presets and does not change rendering quality. */
+	int32 GetFrameRateLimit() const;
+	int32 GetMenuFrameRateLimit() const { return State.MenuFrameRateLimit; }
+	void SetMenuFrameRateLimit(int32 Limit);
+	bool IsVSyncEnabled() const;
+	int32 GetActiveFrameRateLimit() const;
+	bool IsVSyncActive() const;
+	void SetFramePacing(int32 Limit, bool bVSync);
+	static bool SupportsUpscaler(ERixeUpscaler Mode);
+	static ERixeUpscaler CurrentUpscaler();
+	void SetUpscaler(ERixeUpscaler Mode);
+	static bool HasFrameGeneration();
+	static bool FrameGenerationEnabled();
+	void SetFrameGeneration(bool bEnable);
+	static bool HasReflex();
+	static ERixeReflex CurrentReflex();
+	void SetReflex(ERixeReflex Mode);
+
+	/** Sends a size to the engine, without saving it. */
+	static void ShowInterfaceSize(int32 Percent);
+
 	/** True when the last save could not be written: the graphics screen says so. */
 	bool IsSaveFailed() const { return bSaveFailed; }
 
@@ -309,6 +398,16 @@ public:
 	void ReloadFromDisk();
 
 	static FString StatePath();
+
+	/** What the screen shows now, not what the settings file says. */
+	static FRixeDisplayMode CurrentDisplay();
+
+	/** Tries a window mode and size; without KeepDisplay() in time the old one comes back (spec 30.8). */
+	bool TryDisplay(const FRixeDisplayMode& Wanted);
+	void KeepDisplay();
+	void RevertDisplay();
+	bool IsDisplayWaiting() const { return Display.IsWaiting(); }
+	int32 DisplaySecondsLeft() const { return Display.SecondsLeft(FPlatformTime::Seconds()); }
 
 	/**
 	 * Built-in benchmark (spec 30.2): measures the six presets one after another on the current view, without
@@ -352,6 +451,12 @@ private:
 	void HandleWidgetRemoved(UWidget* Widget);
 	void ShowGraphicsPanel();
 	void RefreshMenuLabel();
+	void SyncMenuLimit();
+	TWeakObjectPtr<UUserWidget> FrameLimitedMenu;
+	bool bMenuLimitApplied = false;
+	void EndDisplayChange(const TCHAR* Result);
+	void RestoreDisplay();
+	void RefreshPanel();
 
 	UFUNCTION()
 	void HandleMenuButton();
@@ -369,4 +474,8 @@ private:
 	TArray<FRixeGraphicsFallback> Fallbacks;
 	FRixeGraphicsCaps Caps;
 	TSharedPtr<FBenchRun> Bench;
+
+	FRixeDisplayChange Display = MakeDisplayChange();
+	static FRixeDisplayChange MakeDisplayChange();
+	FTSTicker::FDelegateHandle DisplayTicker;
 };

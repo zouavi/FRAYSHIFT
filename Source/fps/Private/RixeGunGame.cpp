@@ -63,7 +63,8 @@ bool FRixeGunGameMatch::ReportDeath(const FString& Victim, const FString& Killer
 		return false;
 	}
 	FRixeGunGamePlayer* VictimState = Players.Find(Victim);
-	if (!VictimState)
+	// Disconnected entries are kept for rejoin, not for scoring or demotion.
+	if (!VictimState || !VictimState->bConnected)
 	{
 		return false;
 	}

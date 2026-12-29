@@ -18,6 +18,7 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/SBoxPanel.h"
@@ -41,6 +42,8 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Center)
 		[
+			SNew(SDPIScaler).DPIScale(RixePresentation::PanelScale)
+			[
 			SNew(SBox)
 			.WidthOverride(620.f)
 			[
@@ -180,6 +183,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 					]
 				]
 			]
+			]
 		]
 	];
 	RebuildList();
@@ -219,7 +223,7 @@ bool SRixeFriendsPanel::SubmitCode(const FString& Code)
 	}
 	if (Code.TrimStartAndEnd().IsEmpty())
 	{
-		Status = TEXT("Collez d'abord le code d'un ami.");
+		Status = NSLOCTEXT("RixeFriendsPanel", "LabelPasteAFriendCodeFirst177", "Collez d'abord le code d'un ami.").ToString();
 		return false;
 	}
 	if (!P->AddFriendFromCode(Code, Status))
@@ -248,7 +252,7 @@ void SRixeFriendsPanel::RemoveById(FString FriendId)
 	FString Why;
 	if (P && P->TryRemoveFriend(FriendId, Why))
 	{
-		Status = TEXT("Ami retiré.");
+		Status = NSLOCTEXT("RixeFriendsPanel", "LabelFriendRemoved178", "Ami retiré.").ToString();
 		RebuildList();
 	}
 	else if (!Why.IsEmpty())
@@ -262,7 +266,7 @@ void SRixeFriendsPanel::CopyOwnCode()
 	if (const URixeLocalProfileSubsystem* P = Profile.Get())
 	{
 		FPlatformApplicationMisc::ClipboardCopy(*P->MakeFriendCode(DisplayName));
-		Status = TEXT("Votre code ami est copié. Envoyez-le seulement aux personnes de votre choix.");
+		Status = NSLOCTEXT("RixeFriendsPanel", "LabelFriendCodeCopiedOnlyShareItWithP179", "Votre code ami est copié. Envoyez-le seulement aux personnes de votre choix.").ToString();
 	}
 }
 
@@ -303,12 +307,12 @@ void SRixeFriendsPanel::RebuildList()
 
 TSharedPtr<SWidget> SRixeFriendsPanel::GetInitialFocus() const
 {
-	return CodeBox;
+	return IsBugPageShown() ? BugPage->GetInitialFocus() : TSharedPtr<SWidget>(CodeBox);
 }
 
 FReply SRixeFriendsPanel::OnPreviewKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape)
+	if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::Gamepad_FaceButton_Right)
 	{
 		OnClose.ExecuteIfBound();
 		return FReply::Handled();

@@ -200,9 +200,18 @@ bool FRixeGunGameRejoinTest::RunTest(const FString& Parameters)
 	FRixeGunGameMatch Match = Make({ TEXT("amy"), TEXT("bob") });
 	Climb(Match, TEXT("amy"), TEXT("bob"), 2, 1);
 	Match.Leave(TEXT("amy"));
+	TestFalse(TEXT("late death cannot award a step against a disconnected victim"),
+		Match.ReportDeath(TEXT("amy"), TEXT("bob"), EDeath::Weapon, TEXT("A"), 3));
+	TestEqual(TEXT("no step awarded"), Step(Match, TEXT("bob")), 0);
+	TestEqual(TEXT("no elimination awarded"), Match.Find(TEXT("bob"))->Eliminations, 0);
+	TestFalse(TEXT("late fall cannot demote a disconnected victim"),
+		Match.ReportDeath(TEXT("amy"), TEXT(""), EDeath::Suicide, NAME_None, 4));
 	Match.Join(TEXT("amy"));
 	TestEqual(TEXT("step kept"), Step(Match, TEXT("amy")), 2);
 	TestEqual(TEXT("eliminations kept"), Match.Find(TEXT("amy"))->Eliminations, 2);
+	TestTrue(TEXT("a real elimination counts again after rejoin"),
+		Match.ReportDeath(TEXT("amy"), TEXT("bob"), EDeath::Weapon, TEXT("A"), 5));
+	TestEqual(TEXT("step awarded after rejoin"), Step(Match, TEXT("bob")), 1);
 
 	Match.Leave(TEXT("amy"));
 	Match.TimeUp();
@@ -241,11 +250,11 @@ bool FRixeGunGameRenameTest::RunTest(const FString& Parameters)
 
 	// Someone already on the ladder takes the name of a player who left: own progress only.
 	Match.Leave(TEXT("ZOE"));
-	Climb(Match, TEXT("bob"), TEXT("ZOE"), 2, 5);
+	Match.Join(TEXT("cat"));
+	Climb(Match, TEXT("bob"), TEXT("cat"), 2, 5);
 	Match.Rename(TEXT("bob"), TEXT("ZOE"));
 	TestEqual(TEXT("own progress kept"), Step(Match, TEXT("ZOE")), 2);
 
-	Match.Join(TEXT("cat"));
 	Climb(Match, TEXT("ZOE"), TEXT("cat"), 1, 9);
 	Match.Rename(TEXT("ZOE"), TEXT("bob"));
 	TestTrue(TEXT("the winner keeps the win"), Match.GetWinners() == TArray<FString>{ TEXT("bob") });

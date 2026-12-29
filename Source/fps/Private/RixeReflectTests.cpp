@@ -2,10 +2,40 @@
 #include "RixeMatchClock.h"
 #include "RixeReflect.h"
 
+#include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeClientGameStateTest, "RIXE.MatchClock.ClientStateDestroyed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeClientGameStateTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	ARixeGameState* Old = World->SpawnActor<ARixeGameState>();
+	ARixeGameState* Current = World->SpawnActor<ARixeGameState>();
+	if (TestNotNull(TEXT("old state"), Old) && TestNotNull(TEXT("current state"), Current))
+	{
+		Old->SwapRoles();
+		Current->SwapRoles();
+		World->SetGameState(Current);
+		World->DestroyActor(Old, true);
+		TestTrue(TEXT("late removal preserves the replacement"), World->GetGameState() == Current);
+		World->DestroyActor(Current, true);
+		TestNull(TEXT("HUD cannot retrieve a destroyed state"), World->GetGameState());
+		for (const FLevelCollection& Collection : World->GetLevelCollections())
+		{
+			TestNull(TEXT("level switches cannot restore the destroyed state"), Collection.GetGameState());
+		}
+	}
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeReflectCacheTest, "RIXE.Reflect.CachedLookup",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)

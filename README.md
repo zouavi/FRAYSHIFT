@@ -15,37 +15,44 @@ Aucun contenu payant n'est prévu : ni skins payants, ni cosmétiques payants, n
 
 ## Télécharger et essayer le jeu
 
-**[Télécharger la version de test Windows — v0.1.0-test.9](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.9)**
+**[Télécharger la version de test Windows — v0.1.0-test.10](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.10)**
 
-Pré-version Windows x64 publiée le **16 décembre 2026**, construite à partir du commit **c01a10d**, en configuration Development. Ce n'est pas un jeu terminé ni une alpha.
+Pré-version Windows x64 publiée le **24 décembre 2026**, construite à partir du commit **b21a603**, en configuration Shipping. Ce n'est pas un jeu terminé ni une alpha.
 
-[Télécharger directement le ZIP Windows x64 (468 Mo)](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.9/FRAYSHIFT-test-c01a10d-win64.zip) · [Empreinte SHA-256](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.9/FRAYSHIFT-test-c01a10d-win64.zip.sha256)
+[Télécharger directement le ZIP Windows x64 (422 Mo)](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.10/FRAYSHIFT-shipping-b21a603-win64.zip) · [Empreinte SHA-256](https://github.com/zouavi/FRAYSHIFT/releases/download/v0.1.0-test.10/FRAYSHIFT-shipping-b21a603-win64.zip.sha256)
 
-### Nouveautés de la version test.9
+### Nouveautés de la version test.10
 
 ![L’Arène dans FRAYSHIFT](website/arena.png)
 
-- Armes de base plus détaillées, avec une finesse adaptée au niveau graphique choisi.
-- Chat vocal désactivé pour protéger la vie privée ; console et touches de débogage du moteur fermées.
-- Parties privées : dès qu'un code est affiché, l'adresse IP seule ne suffit plus pour entrer.
-- Le chronomètre attend le premier joueur prêt ; un échec de sauvegarde est signalé.
-- Tous les joueurs d'une même partie doivent avoir la test.9.
-- Défaut connu, déjà présent dans la test.8 : le jeu d'un joueur qui rejoint une partie [se ferme parfois tout seul](https://github.com/zouavi/FRAYSHIFT/issues/296) (2 fois sur 30 essais). Relancer le jeu et rejoindre la partie.
+- Page d'accueil au démarrage : jouer en local, classes, paramètres, profil, statistiques et salon privé.
+- Nouveau mode **Jeu d'armes**, chacun pour soi, 8 joueurs au plus.
+- Réapparitions plus sûres, résumé de la mort, assistances ; le fusil à pompe blesse de nouveau.
+- Radar, signaux d'équipe, taille de l'interface et champ de vision réglables.
+- Place gardée après une coupure, avertissement de mauvaise connexion, armes et caisses de l'Arène identiques pour tous.
+- Tous les joueurs d'une même partie doivent avoir la test.10. Elle remplace les versions test.1 à test.9, retirées du téléchargement.
+- Défaut connu : le jeu d'un joueur qui rejoint une partie [se ferme parfois tout seul](https://github.com/zouavi/FRAYSHIFT/issues/296). Relancer le jeu et rejoindre la partie.
 
 ### Installation
 
-1. Télécharger l'archive **FRAYSHIFT-test-c01a10d-win64.zip** depuis la release officielle et extraire l'intégralité du dossier.
-2. Lancer **fps.exe**.
-3. Le joueur arrive dans l'arène avec des bots. Appuyer sur **M** pour ouvrir le menu.
-4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Ne continuer que si le fichier provient de la release officielle et si son empreinte SHA-256 correspond à celle-ci :
+1. Télécharger l'archive **FRAYSHIFT-shipping-b21a603-win64.zip** depuis la release officielle. Avant extraction, ouvrir PowerShell dans le dossier du ZIP et comparer son empreinte avec celle publiée :
 
-**0396779e98bc77739a888a9f36731257abdc13fb7965218df209a47f77a25044**
+   ```powershell
+   Get-FileHash -Algorithm SHA256 -LiteralPath ".\FRAYSHIFT-shipping-b21a603-win64.zip"
+   ```
+
+   Si les valeurs diffèrent, ne pas lancer le jeu : télécharger de nouveau l'archive depuis la release officielle.
+2. Extraire l'intégralité du dossier, puis lancer **fps.exe**.
+3. Le jeu s'ouvre sur l'accueil. « Jouer en local » lance Arène avec des bots. Pour jouer sur Dépôt, même en solo, ouvrez **Multijoueur**, sélectionnez **Dépôt**, puis choisissez **Créer un salon privé** → **Je suis prêt** → **Lancer la partie**. En partie, la touche **M** ouvre le menu.
+4. Windows SmartScreen peut afficher un avertissement, car la build n'est pas signée. Vérifier la provenance et l'empreinte du ZIP ; une empreinte ne remplace pas une signature. Empreinte officielle :
+
+**4bf4c798672b33c43d9c3ab927c1602bedc91bda688ce49de429167e2d065765**
 
 ### Ce qui est disponible dans cette build
 
 - Une arène et une seconde carte, « Dépôt », avec des bots ; le choix se fait dans le menu (**M**).
 - Des effets sonores originaux synthétisés par le jeu.
-- Jouer à plusieurs : un joueur héberge, les autres le rejoignent avec un code de connexion temporaire (menu **M → Partie privée**) ou son adresse IP. Port **UDP 7777**.
+- Jouer à plusieurs : un joueur héberge, les autres le rejoignent avec un code de connexion temporaire (menu **M → Partie privée**) ou, si l'hôte n'a pas activé la partie privée, son adresse IP. Port **UDP 7777**.
 - Écran des amis, pseudonyme, serveurs favoris ; l'hôte peut exclure ou bannir (`/joueurs`, `/kick`, `/ban`).
 - Sauvegardes locales, export chiffré, restauration et effacement (menu **M → Amis → Mes données**).
 - Tableau des scores (Tab), réglages graphiques sur une page avec annulation.
@@ -60,26 +67,30 @@ Pré-version Windows x64 publiée le **16 décembre 2026**, construite à partir
 
 ### Tests réellement effectués
 
-- L'archive a été extraite dans un dossier propre et le jeu a démarré sur les deux cartes.
-- L'hôte et le client ont été testés sur le même PC, en boucle locale, avec deux redémarrages de partie sur chaque carte. Partie privée, pseudonymes, arrivée en cours de partie et fin de match ont aussi été vérifiés ainsi.
-- **Le jeu entre deux ordinateurs physiques distincts et le jeu sur Internet ne sont pas encore vérifiés.** Les sons n'ont pas été jugés à l'oreille, et les nouveaux écrans n'ont pas été essayés à la souris ni à la manette.
+- **Sur ce ZIP exact :** empreinte SHA-256, structure de l'archive, licences des composants liés, 266 fichiers du projet sans élément interdit ni inconnu. Le programme démarre avec un profil neuf et reste ouvert, sur un seul PC Windows 10.
+- **Sur le même code, en version Development :** 112 tests automatiques sur 112 et 25 tests sur 26 du jeu empaqueté, avec plusieurs copies sur un seul PC. Le test de l'XP est instable et n'est pas corrigé.
+- **Non vérifié :** une partie complète jouée dans cette version Shipping, deux PC séparés, une connexion Internet réelle et un Windows neuf.
 
-Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.9) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
+Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag/v0.1.0-test.10) et la [notice destinée aux joueurs](Tools/release/PLAYER_NOTICE.txt) pour les limites détaillées.
 
 ## État du développement
 
-**Branche principale au 17 décembre 2026** (`3bfd334`). Depuis la [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), le jeu ouvre l’accueil au démarrage et au retour d’une partie réseau. L’arène est en pause pendant l’accueil. Classes donne accès à l’arsenal, Paramètres regroupe les réglages, Profil et Statistiques affichent les données locales. Cet accueil a été testé sur un seul PC. La test.9 téléchargeable démarre toujours dans l’arène.
+**Windows, 29 décembre 2026.** Le candidat privé Development `a2a8f7d` corrige l’onglet Classes, la position des PV au stand et la sauvegarde graphique. Sur un PC, 143 tests Unreal ont réussi et 29 des 30 scénarios ont été stables. Le [suivi §261](SUIVI_PHASES_RIXE.md#261-windows-p6) détaille les essais réseau. La version publique test.10 reste inchangée.
+
+**Historique au 26 décembre 2026** (`721ac62`). Depuis la [PR #335](https://github.com/zouavi/FRAYSHIFT/pull/335), le jeu ouvre l’accueil au démarrage et au retour d’une partie réseau. L’arène est en pause pendant l’accueil. Classes donne accès à l’arsenal, Paramètres regroupe les réglages, Profil et Statistiques affichent les données locales. Cet accueil a été testé sur un seul PC. La test.10 téléchargeable contient cet accueil.
+
+[Estuaire a été intégrée hors rotation #362](https://github.com/zouavi/FRAYSHIFT/pull/362). La victoire au Jeu d’armes, les arrivées en cours de partie, les coupures et les relances ont été testées en build Development sur un seul PC (suivi §§216, 251 et 252). Une build Shipping privée plus récente que la test.10 a été contrôlée : trois démarrages, persistance des langues, deux manches avec bots sur Arène et Dépôt achevées, retour au salon puis à l'accueil (ZIP privé `f10f6a4`, suivi §262). Pas de partie Shipping jouée par deux humains et aucune acceptation propriétaire. Ces bilans ne valident ni un Windows propre ni le réseau entre deux PC. Le détail, exigence par exigence, est dans le [tableau de la version Windows 1.0](docs/WINDOWS_1_0_REQUIREMENTS.md).
 
 | Phase | Objectif | État |
 |---|---|---|
 | 0 | Sécurisation du dépôt et état de référence vérifié | Validée |
 | 1 | Première boucle FPS jouable sous Windows | Validée |
-| 2 | Combat, autorité serveur et fondations réseau | En cours, non validée. Le thread de jeu dépasse son budget sur les deux cartes ([#251](https://github.com/zouavi/FRAYSHIFT/issues/251)). Le test sur deux PC reste à faire ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). |
+| 2 | Combat, autorité serveur et fondations réseau | Non validée. Sur Arène/test.9, connexion directe et reconnexion après redémarrage confirmées sur deux PC en LAN ; Dépôt par code privé et réseaux distincts restent à vérifier ([#250](https://github.com/zouavi/FRAYSHIFT/issues/250)). Les limites du CPU fixées par le propriétaire sont respectées sur le PC de développement (suivi §238). |
 | 3 | Profil local, codes amis, invitations manuelles et connexion sans service central | Profil local, écran des amis, code de connexion temporaire et boutons du menu pause ajoutés (PR #182, #187, #195 à #198) et vérifiés sur un seul PC ; non validé  ; code EOS retiré |
 | 4 | Hôtes joueurs et serveurs dédiés gérés par les communautés | Non validé ; cible serveur dédiée et [guide opérateur](docs/DEDICATED_SERVER.md) ajoutés (PR #208), mode serveur dédié essayé dans l'éditeur sur un seul PC ; aucun exécutable serveur (il faut un moteur compilé depuis les sources) |
-| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Non validée. Sauvegardes versionnées, export et import chiffrés, réinitialisation locale. Sur un PC, le cumul de la test.9 confirme l’XP de fin de partie et de victoire (suivi §171). Restent à vérifier l’XP des éliminations par tir, le niveau affiché et la restauration sur un second PC. |
-| 6 | Qualité, performances et préparation de l’alpha | Audit en lecture seule et premiers correctifs des accès privés (suivi §§172 et 174). Version Shipping lancée sur le PC de développement uniquement (§173). |
-| 7 | Version PC complète | Périmètre approuvé le 12 décembre, intégration et validation à terminer |
+| 5 | Progression locale, sauvegardes complètes, export/import et récupération | Non validée. XP des éliminations, des matchs et des victoires, passage de niveau et affichage vérifiés en build Development sur un PC (suivi §177), comme la restauration dans un autre profil (§225) et l’historique des parties (§244). Restauration et progression sur deux PC restent à vérifier ([#254](https://github.com/zouavi/FRAYSHIFT/issues/254), [#255](https://github.com/zouavi/FRAYSHIFT/issues/255)). |
+| 6 | Qualité, performances et préparation de l’alpha | Audit en lecture seule et premiers correctifs des accès privés (suivi §§172 et 174). Test.10 publiée en Shipping (§233), build Shipping privée plus récente contrôlée (§251). Essai sur un Windows propre à faire ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)). |
+| 7 | Version PC complète | Périmètre approuvé le 12 décembre. Jeu d’armes gagné sur les huit armes en build Windows Development, puis retour à l’accueil et nouvelle partie (§§216 et 223). Restent l’élimination au corps à corps ([#262](https://github.com/zouavi/FRAYSHIFT/issues/262)), les essais à deux PC et l’acceptation du propriétaire. |
 | 8 et 9 | Steam Deck et consoles | Non commencées |
 
 **Seules les phases 0 et 1 sont officiellement validées.** La décision propriétaire du 6 décembre 2026 remplace EOS et le matchmaking central par un profil local, des codes amis, des codes de connexion partagés manuellement et des serveurs gérés par les joueurs/communautés. Depuis le 6 décembre 2026, le profil local, l'écran des amis, le code de connexion temporaire, l'export/import chiffré, le dossier de sauvegarde, la sauvegarde de carrière et la réinitialisation locale complète ont été ajoutés et contrôlés par des tests automatisés et des essais locaux sur un seul PC (preuves et limites : entrées 80 à 92 et 95 du [suivi](SUIVI_PHASES_RIXE.md)). L'ancien code EOS est retiré du code source.
@@ -110,7 +121,8 @@ Lire le [guide développeur](DEVELOPMENT.md) avant de modifier le projet. La bui
 | Obtenir de l'aide | [SUPPORT.md](SUPPORT.md) |
 | Les règles de conduite | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | L'avancement réellement testé et les blocages | [SUIVI_PHASES_RIXE.md](SUIVI_PHASES_RIXE.md) |
-| Tester le réseau sur deux PC (procédure pas encore exécutée, en anglais) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
+| Reprendre le test réseau sur deux PC (LAN direct partiellement validé sur Arène/test.9, code privé et réseaux distincts à tester) | [docs/TWO_PC_TEST.md](docs/TWO_PC_TEST.md) |
+| Contrôles de livraison et critères de publication | [Checklist Windows](docs/PC_ACCEPTANCE_CHECKLIST.md) · [Prévol ZIP](docs/WINDOWS_ZIP_PREFLIGHT.md) |
 | La méthode de travail et les documents développeur | [DEVELOPMENT.md](DEVELOPMENT.md) |
 | Les fonctionnalités approuvées et leurs critères | [spec/INDEX.md](spec/INDEX.md) |
 | L'état technique constaté dans Unreal | [UNREAL.md](UNREAL.md) |

@@ -1,18 +1,26 @@
 #include "RixePresentation.h"
+#include "RixeGraphicsPresets.h"
+#include "RixeMatchClock.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 
 #include "Engine/Texture2D.h"
+#include "Components/Image.h"
+#include "Components/SizeBox.h"
 #include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
-#include "UObject/StructOnScope.h"
 #include "UObject/UnrealType.h"
+#include "UObject/UObjectIterator.h"
 #include "GameFramework/Pawn.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
-#include "Components/ProgressBar.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -160,72 +168,69 @@ namespace RixePresentation
 		Backing->SetPadding(FMargin(10.f,4.f));
 		Backing->SetVisibility(ESlateVisibility::HitTestInvisible);
 		Backing->SetContent(Grid);
-		Page->AddChildToVerticalBox(Backing);
-		const TCHAR* Ids[] = { TEXT("AR"), TEXT("DMR"), TEXT("LMG"), TEXT("SMG"),
-			TEXT("Pistol"), TEXT("Revolver"), TEXT("Shotgun"), TEXT("Sniper") };
-		for (int Column=0; Column<4; ++Column)
+		Page->AddChildToVerticalBox(Backing)->SetPadding(FMargin(0.f, 4.f, 0.f, 0.f));
+		const TCHAR* Ids[] = { TEXT("AR"), TEXT("SMG"), TEXT("LMG"), TEXT("DMR"),
+			TEXT("Sniper"), TEXT("Shotgun"), TEXT("Pistol"), TEXT("Revolver") };
+		const FText Names[] = { NSLOCTEXT("RixePresentation", "LabelAssaultRifle548", "Fusil d'assaut"), NSLOCTEXT("RixePresentation", "LabelSmg549", "Mitraillette"), NSLOCTEXT("RixePresentation", "LabelMachineGun550", "Mitrailleuse"), NSLOCTEXT("RixePresentation", "LabelMarksmanRifle551", "Fusil tactique"),
+			NSLOCTEXT("RixePresentation", "LabelSniperRifle552", "Précision"), NSLOCTEXT("RixePresentation", "LabelShotgun553", "Pompe"), NSLOCTEXT("RixePresentation", "LabelPistol554", "Pistolet"), NSLOCTEXT("RixePresentation", "LabelRevolver755", "Revolver") };
+		for (int Index = 0; Index < UE_ARRAY_COUNT(Ids); ++Index)
 		{
-			auto* List = Tree.ConstructWidget<UVerticalBox>();
-			Grid->AddChildToHorizontalBox(List)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-			auto Line = [&](const FString& Value)
+			const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"),Ids[Index],Ids[Index]);
+			UClass* Type = LoadClass<UObject>(nullptr,*Path);
+			if (!Type) continue;
+			auto Read = [Type](const TCHAR* Key)
 			{
-				auto* Label = Tree.ConstructWidget<UTextBlock>();
-				Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 13));
-				Label->SetColorAndOpacity(FLinearColor(0.78f,0.88f,0.95f));
-				Label->SetText(FText::FromString(Value));
-				List->AddChildToVerticalBox(Label);
+				auto* Field = FindFProperty<FNumericProperty>(Type,Key);
+				if (!Field) return 0.;
+				const void* Data = Field->ContainerPtrToValuePtr<void>(Type->GetDefaultObject());
+				return Field->IsFloatingPoint() ? Field->GetFloatingPointPropertyValue(Data) : double(Field->GetSignedIntPropertyValue(Data));
 			};
-			for (int Index=Column*2; Index<Column*2+2; ++Index)
+			const double Interval = Read(TEXT("Refire Rate"));
+			const double Damage = Read(TEXT("RixeDamage"));
+			const int Count = int(Read(TEXT("RixePellets")));
+			if (Interval <= 0 || Damage <= 0 || Count < 1) continue;
+			const FString Prefix = Count > 1 ? FString::Printf(TEXT("%d × "),Count) : FString();
+			auto* Tile = Tree.ConstructWidget<UVerticalBox>();
+			Grid->AddChildToHorizontalBox(Tile)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			auto* Size = Tree.ConstructWidget<USizeBox>();
+			Size->SetWidthOverride(96);
+			Size->SetHeightOverride(40);
+			auto* Image = Tree.ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("Portrait%s"), Ids[Index]));
+			Size->SetContent(Image);
+			Tile->AddChildToVerticalBox(Size)->SetHorizontalAlignment(HAlign_Center);
+			auto* Label = Tree.ConstructWidget<UTextBlock>();
+			Label->SetJustification(ETextJustify::Center);
+			Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 11));
+			Label->SetColorAndOpacity(FLinearColor(.73f,.86f,.91f));
+			// Preserve FText history so existing tiles refresh when the player changes language.
+			Label->SetText(FText::Format(NSLOCTEXT("RixePresentation", "Label01Min23Pts555", "{0}\n{1}/min   {2}{3} pts"),
+				Names[Index], FText::AsCultureInvariant(FString::Printf(TEXT("%.0f"), 60./Interval)),
+				FText::AsCultureInvariant(Prefix), FText::AsCultureInvariant(FString::Printf(TEXT("%.0f"), Damage))));
+			Tile->AddChildToVerticalBox(Label);
+		}
+	}
+
+	void SoftenHitFrame(UUserWidget& Screen, bool bSoft)
+	{
+		// The animation of the Blueprint drives the opacity of the whole overlay: only its four edges are free.
+		if (const UPanelWidget* Frame = Screen.WidgetTree ? Cast<UPanelWidget>(Screen.WidgetTree->FindWidget(TEXT("DamageOverlay"))) : nullptr)
+		{
+			for (UWidget* Side : Frame->GetAllChildren())
 			{
-				const FString Path = FString::Printf(TEXT("/Game/Rixe/Weapons/Blueprints/BP_Rixe_%s.BP_Rixe_%s_C"),Ids[Index],Ids[Index]);
-				UClass* Type = LoadClass<UObject>(nullptr,*Path);
-				if (!Type) continue;
-				auto Read = [Type](const TCHAR* Key)
-				{
-					auto* Field = FindFProperty<FNumericProperty>(Type,Key);
-					if (!Field) return 0.;
-					const void* Data = Field->ContainerPtrToValuePtr<void>(Type->GetDefaultObject());
-					return Field->IsFloatingPoint() ? Field->GetFloatingPointPropertyValue(Data) : double(Field->GetSignedIntPropertyValue(Data));
-				};
-				const double Interval = Read(TEXT("Refire Rate"));
-				const double Damage = Read(TEXT("RixeDamage"));
-				const int Count = int(Read(TEXT("RixePellets")));
-				if (Interval <= 0 || Damage <= 0 || Count < 1) continue;
-				const FString Prefix = Count > 1 ? FString::Printf(TEXT("%d × "),Count) : FString();
-				Line(FString::Printf(TEXT("%s   %.0f/min   %s%.0f pts"),
-					Ids[Index],60./Interval,*Prefix,Damage));
+				Side->SetRenderOpacity(bSoft ? SoftHitFrame : 1.f);
 			}
 		}
 	}
 
-	/**
-	 * The player controller creates the counter one frame after the pawn activated its first weapon, so that update is
-	 * lost and the counter stays hidden until the first shot. Give it the held weapon's ammunition when it appears.
-	 */
-	static void SyncBulletCounter(UUserWidget& Counter)
+	void SoftenHitFrames(const UGameInstance& Game, bool bSoft)
 	{
-		const UObject* Pawn = Counter.GetOwningPlayerPawn();
-		const FObjectPropertyBase* Held = Pawn ? FindFProperty<FObjectPropertyBase>(Pawn->GetClass(), TEXT("Current Weapon")) : nullptr;
-		const UObject* Weapon = Held ? Held->GetObjectPropertyValue_InContainer(Pawn) : nullptr;
-		UFunction* Update = Counter.FindFunction(TEXT("Update Bullet Counter"));
-		if (!Weapon || !Update)
+		for (TObjectIterator<UUserWidget> It; It; ++It)
 		{
-			return;	// no weapon yet: its activation updates the counter
+			if (!It->IsTemplate() && It->GetClass()->GetName() == TEXT("UI_ShooterBulletCounter_C") && It->GetGameInstance() == &Game)
+			{
+				SoftenHitFrame(**It, bSoft);
+			}
 		}
-		const FIntProperty* From[] = { FindFProperty<FIntProperty>(Weapon->GetClass(), TEXT("Mag Size")),
-			FindFProperty<FIntProperty>(Weapon->GetClass(), TEXT("Current Bullets")) };
-		const FIntProperty* To[] = { FindFProperty<FIntProperty>(Update, TEXT("Mag Size")),
-			FindFProperty<FIntProperty>(Update, TEXT("Bullet Count")) };
-		if (!From[0] || !From[1] || !To[0] || !To[1])
-		{
-			return;
-		}
-		FStructOnScope Params(Update);
-		for (int32 Index = 0; Index < 2; ++Index)
-		{
-			To[Index]->SetPropertyValue_InContainer(Params.GetStructMemory(), From[Index]->GetPropertyValue_InContainer(Weapon));
-		}
-		Counter.ProcessEvent(Update, Params.GetStructMemory());
 	}
 
 	void Apply(UUserWidget& Screen)
@@ -238,15 +243,17 @@ namespace RixePresentation
 		}
 		if (ClassName == TEXT("UI_ShooterBulletCounter_C"))
 		{
-			if (auto* Health = Cast<UProgressBar>(Screen.WidgetTree->FindWidget(TEXT("LifeBar"))))
+			// URixeVitalsWidget draws the ammunition and the health; the hit frame and the scope stay in this widget.
+			for (const TCHAR* Name : { TEXT("SizeBox_1"), TEXT("SizeBox_46") })
 			{
-				FProgressBarStyle Style = Health->GetWidgetStyle();
-				Style.SetBackgroundImage(FSlateRoundedBoxBrush(Ink, 2.f, Edge, 1.f));
-				Style.SetFillImage(FSlateRoundedBoxBrush(FLinearColor::White, 2.f));
-				Health->SetWidgetStyle(Style);
-				Health->SetFillColorAndOpacity(Signal);
+				if (UWidget* Old = Screen.WidgetTree->FindWidget(Name))
+				{
+					Old->SetVisibility(ESlateVisibility::Collapsed);
+				}
 			}
-			SyncBulletCounter(Screen);
+			const UGameInstance* Game = Screen.GetGameInstance();
+			const URixeGraphicsSubsystem* Options = Game ? Game->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+			SoftenHitFrame(Screen, Options && Options->IsMotionReduced());
 			return;
 		}
 		if (!bMenu && ClassName != TEXT("WBP_RixeHUD_C"))
@@ -254,6 +261,13 @@ namespace RixePresentation
 			return;
 		}
 		if (bMenu) AddComparison(*Screen.WidgetTree);
+		else if (const UWorld* World = Screen.GetWorld())
+		{
+			if (const auto* State = World->GetGameState<ARixeGameState>())
+			{
+				State->ApplyToHud(Screen);
+			}
+		}
 		Screen.WidgetTree->ForEachWidget([bMenu](UWidget* Widget)
 		{
 			const FString Name = Widget->GetName();
@@ -306,6 +320,11 @@ namespace RixePresentation
 				}
 				else if (!bMenu)
 				{
+					// The score box ends just above 76 and the clock starts at ClockTop: the label stays between them.
+					if (auto* Slot = Name == TEXT("TxtTeam") ? Cast<UCanvasPanelSlot>(Text->Slot) : nullptr)
+					{
+						Slot->SetPosition(FVector2D(Slot->GetPosition().X, TeamLabelTop));
+					}
 					Text->SetShadowOffset(FVector2D(0.f, 1.f));
 					Text->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f));
 				}

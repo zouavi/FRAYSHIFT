@@ -1,6 +1,7 @@
 #include "GameFramework/InputSettings.h"
 #include "Misc/CommandLine.h"
 #include "Modules/ModuleManager.h"
+#include "RixeKeyBindings.h"
 
 class FRixeGameModule : public FDefaultGameModuleImpl
 {
@@ -15,6 +16,10 @@ public:
 		// Nor the engine's debug keys: F1 (wireframe) works offline and the view mode stays when joining a match.
 		FCommandLine::Append(TEXT(" -NoDebugExecBindings"));
 #endif
+		if (IsRunningGame())
+		{
+			RixeKeyBindings::RegisterLocalizedNames();
+		}
 	}
 };
 

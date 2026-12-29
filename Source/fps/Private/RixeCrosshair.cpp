@@ -1,6 +1,7 @@
 #include "RixeCrosshair.h"
 #include "RixeCrosshairPanel.h"
 #include "RixeReflect.h"
+#include "RixeSaveFile.h"
 
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
@@ -225,16 +226,13 @@ void URixeCrosshairSubsystem::LoadSettings()
 	Style = FRixeCrosshairStyle();
 	Profiles.Init(FRixeCrosshairStyle(), NumProfiles);
 	bEnabled = true;
-	if (UGameplayStatics::DoesSaveGameExist(RixeCrosshair::SlotName, 0))
+	if (const URixeCrosshairSave* Save = Cast<URixeCrosshairSave>(RixeSaveFile::LoadSlot(RixeCrosshair::SlotName)))
 	{
-		if (const URixeCrosshairSave* Save = Cast<URixeCrosshairSave>(UGameplayStatics::LoadGameFromSlot(RixeCrosshair::SlotName, 0)))
+		Style = Sanitize(Save->Active);
+		bEnabled = Save->bEnabled;
+		for (int32 i = 0; i < NumProfiles && i < Save->Profiles.Num(); ++i)
 		{
-			Style = Sanitize(Save->Active);
-			bEnabled = Save->bEnabled;
-			for (int32 i = 0; i < NumProfiles && i < Save->Profiles.Num(); ++i)
-			{
-				Profiles[i] = Sanitize(Save->Profiles[i]);
-			}
+			Profiles[i] = Sanitize(Save->Profiles[i]);
 		}
 	}
 }
@@ -416,8 +414,8 @@ bool URixeCrosshairSubsystem::ParseColor(const FString& Text, FLinearColor& Out)
 FString URixeCrosshairSubsystem::Describe() const
 {
 	const FColor C = Style.Color.ToFColor(true);
-	return FString::Printf(TEXT("Reticule %s : forme %s, taille %.1f, epaisseur %.0f, ecart %.0f, longueur %.0f, diametre %.0f, couleur #%02X%02X%02X, opacite %.2f, point %s, contour %s, halo %s, dynamique %s."),
-		bEnabled ? TEXT("actif") : TEXT("masque"),
+	return FString::Printf(TEXT("Réticule %s : forme %s, taille %.1f, épaisseur %.0f, écart %.0f, longueur %.0f, diamètre %.0f, couleur #%02X%02X%02X, opacité %.2f, point %s, contour %s, halo %s, dynamique %s."),
+		bEnabled ? TEXT("actif") : TEXT("masqué"),
 		Style.Shape == ERixeCrosshairShape::Round ? TEXT("rond") : TEXT("croix"),
 		Style.Size, Style.Thickness, Style.Gap, Style.ArmLength, Style.CircleDiameter, C.R, C.G, C.B, Style.Opacity,
 		Style.bCenterDot ? TEXT("on") : TEXT("off"), Style.bOutline ? TEXT("on") : TEXT("off"),
@@ -459,7 +457,7 @@ bool URixeCrosshairSubsystem::HandleChatCommand(const FString& Line, FString& Ou
 	if (Key == TEXT("reset"))
 	{
 		ResetToDefault();
-		OutNote = TEXT("Reticule remis par defaut. ") + Describe();
+		OutNote = TEXT("Réticule remis par défaut. ") + Describe();
 		return true;
 	}
 	if (Key == TEXT("preset"))
@@ -473,11 +471,11 @@ bool URixeCrosshairSubsystem::HandleChatCommand(const FString& Line, FString& Ou
 		const int32 Slot = Parts.Num() > 3 ? FCString::Atoi(*Parts[3]) : 0;
 		if (Op == TEXT("save") && SaveProfile(Slot))
 		{
-			OutNote = FString::Printf(TEXT("Reticule enregistre dans le profil %d."), Slot);
+			OutNote = FString::Printf(TEXT("Réticule enregistré dans le profil %d."), Slot);
 		}
 		else if (Op == TEXT("load") && LoadProfile(Slot))
 		{
-			OutNote = FString::Printf(TEXT("Profil %d charge. "), Slot) + Describe();
+			OutNote = FString::Printf(TEXT("Profil %d chargé. "), Slot) + Describe();
 		}
 		else
 		{

@@ -169,6 +169,9 @@ bool FRixeConnectGateTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("revoked: a player already in can reconnect"), Gate.Admit(Login(B), Now).IsEmpty());
 	Gate.Open(0x1111222233334444ULL, In.Expiry, 2);
 	TestEqual(TEXT("a new code replaces the old one"), Gate.Admit(Login(C), Now), FString(RefusedRevoked));
+	Gate.BeginPrivateLobby();
+	TestEqual(TEXT("no direct entry before code creation"), Gate.Admit(TEXT("?Name=Bob"), Now), FString(RefusedPrivate));
+	TestEqual(TEXT("old seat cannot rejoin another lobby"), Gate.Admit(Login(B), Now), FString(RefusedRevoked));
 	Gate.Reset();
 	TestEqual(TEXT("hosting stopped: nobody is remembered"), Gate.Admit(Login(A), Now), FString(RefusedRevoked));
 	TestTrue(TEXT("hosting stopped: the next game is public again"), Gate.Admit(TEXT("?Name=Bob"), Now).IsEmpty());

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib.util
 import json
 import math
@@ -12,12 +13,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
-
-try:
-    from PIL import Image
-except ImportError:  # UE's bundled Python has no Pillow; only the generator smoke tests need it.
-    Image = None
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "Tools"
@@ -291,6 +288,21 @@ def validate_asset_provenance_manifest() -> None:
         require(path_text not in recorded, f"duplicate asset manifest path: {path_text}")
         recorded[path_text] = entry
 
+    # Slate portraits are staged as loose UFS resources, outside the Unreal package inventory.
+    portraits = manifest["arsenal_portraits"]
+    require(portraits["license"] == "CC_BY_NC_4_0", "weapon portrait licence changed")
+    files = portraits["files"]
+    paths = {p.relative_to(ROOT).as_posix() for p in (ROOT / "Content/Slate/Arsenal").rglob("*") if p.is_file()}
+    require(len(paths) == len(files) == 18 and paths == {x["path"] for x in files},
+            "arsenal portrait coverage mismatch")
+    for item in files:
+        data = (ROOT / item["path"]).read_bytes()
+        source = recorded[item["mesh"]]
+        require(source["license"] == portraits["license"] and source["redistribution"] == "RIXE_LICENCE",
+                f"unverified portrait source: {item['mesh']}")
+        require(len(data) == item["bytes"] and hashlib.sha256(data).hexdigest() == item["sha256"],
+                f"weapon portrait changed: {item['path']}")
+
     actual_paths = {
         path.relative_to(ROOT).as_posix()
         for path in (ROOT / "Content").rglob("*")
@@ -378,15 +390,16 @@ def validate_asset_provenance_manifest() -> None:
             "asset provenance manifest asset_count does not match entries")
 
 
-def validate_package_provenance_auditor() -> None:
+def validate_release_tests() -> None:
+    """Run all release regressions even without optional generator dependencies."""
     result = subprocess.run(
         [sys.executable, "-m", "unittest", "discover", "-s", "Tools/release",
-         "-p", "test_audit_pak_provenance.py", "-v"],
+         "-p", "test_*.py", "-v"],
         cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
     )
     output = result.stdout + result.stderr
     require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
-            f"package provenance checks failed or ran no tests:\n{output}")
+            f"release checks failed or ran no tests:\n{output}")
     print(output.strip())
 
 
@@ -524,28 +537,30 @@ def validate_packaged_restart_maps() -> None:
         for role in ("host", "client"):
             report = f"Report: world=1 mode={role} map={name} time=3 pawn=Player"
             transition = report.replace(name, "Untitled_1").replace("pawn=Player", "pawn=none")
-            valid = FINISHED.join([report, report + "\n" + transition, report])
+            carried = report.replace(name, "Untitled_2")
+            valid = FINISHED.join([report, "\n".join([report, transition, carried]), report])
             require(map_after_each_restart(valid, role, name), f"{key}: rejected valid {role} reports")
-            for middle in ("", transition, report.replace(name, "WrongMap"), report.replace(role, "other")):
+            for middle in ("", transition, carried, report.replace(name, "WrongMap"), report.replace(role, "other")):
                 invalid = FINISHED.join([report, middle, report])
                 require(not map_after_each_restart(invalid, role, name),
                         f"{key}: accepted missing or incorrect {role} report")
 
 
-def validate_performance_runner() -> None:
-    """Run the portable benchmark regressions as part of the existing static CI."""
+def validate_runner_tests(pattern: str) -> None:
+    """Run portable runner regressions as part of the existing static CI."""
     result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", "test_perf_*.py", "-v"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
+        [sys.executable, "-m", "unittest", "discover", "-s", "Tools", "-p", pattern, "-v"],
+        cwd=ROOT, capture_output=True, text=True, timeout=120, check=False,
     )
     output = result.stdout + result.stderr
     require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
-            f"performance runner regression checks failed or ran no tests:\n{output}")
+            f"{pattern} regression checks failed or ran no tests:\n{output}")
     print(output.strip())
 
 
 def main() -> None:
-    validate_performance_runner()
+    validate_runner_tests("test_*.py")
+    validate_release_tests()
     validate_packaged_restart_maps()
     validate_spec_splitter_collisions()
     validate_asset_provenance_manifest()
@@ -682,7 +697,7 @@ def main() -> None:
     validate_web_prototype_syntax()
 
     # CI installs every dependency and must run the generators; a local Python may lack them.
-    missing = [name for name in ("numpy", "PIL") if importlib.util.find_spec(name) is None]
+    missing = [name for name in ("numpy",) if importlib.util.find_spec(name) is None]
     if missing and not os.environ.get("CI"):
         print(f"OK: static checks passed; generator smoke tests SKIPPED (no {', '.join(missing)}; CI runs them).")
         return
@@ -755,19 +770,16 @@ def main() -> None:
         require(result.returncode == 0, f"scope texture generator failed: {result.stderr[-2000:]}")
         texture_path = output_dir / "T_RixeScope.png"
         require(texture_path.is_file() and texture_path.stat().st_size > 0, "scope texture PNG was not generated")
+        from rixe_png import read_generated_rgba_png
         try:
-            with Image.open(texture_path) as texture:
-                require(texture.format == "PNG", "scope texture output is not PNG")
-                require(texture.size == (4096, 1024), f"unexpected scope texture size: {texture.size}")
-                require(texture.mode == "RGBA", f"unexpected scope texture mode: {texture.mode}")
-                center = texture.getpixel((2048, 512))
-                transparent_area = texture.getpixel((2248, 712))
-                require(center[0] >= 240 and center[3] >= 240, "scope reticle center dot is missing")
-                require(transparent_area[3] == 0, "scope lens interior should retain transparency")
-        except OSError as exc:
+            rgba = read_generated_rgba_png(texture_path, 4096, 1024)
+        except (OSError, ValueError, zlib.error) as exc:
             raise SystemExit(f"FAILED: cannot read generated scope texture: {exc}") from exc
-
-    validate_package_provenance_auditor()
+        center_index = (512 * 4096 + 2048) * 4
+        transparent_index = (712 * 4096 + 2248) * 4
+        center = rgba[center_index:center_index + 4]
+        require(center[0] >= 240 and center[3] >= 240, "scope reticle center dot is missing")
+        require(rgba[transparent_index + 3] == 0, "scope lens interior should retain transparency")
 
     print(
         f"OK: UE {project['EngineAssociation']}; {len(python_files)} Python tools; "

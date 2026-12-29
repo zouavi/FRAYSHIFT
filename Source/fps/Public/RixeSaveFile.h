@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 
+class USaveGame;
+
 namespace RixeSaveFile
 {
 	/**
@@ -18,6 +20,19 @@ namespace RixeSaveFile
 	/** Write of Text as UTF-8 (no byte order mark). */
 	FPS_API bool WriteText(const FString& Path, const FString& Text);
 
+	/**
+	 * Reads a text file of at most MaxBytes. False when it is missing, unreadable or larger. A larger file sets bTooLarge and gives
+	 * only its first 64 bytes, enough to read the version in its header: the whole of it is never put in memory.
+	 * RawBytes, when supplied, receives the exact original bytes only on a successful bounded read.
+	 */
+	FPS_API bool ReadText(const FString& Path, int32 MaxBytes, FString& Text, bool& bTooLarge, TArray<uint8>* RawBytes = nullptr);
+
+	/** Preference slots hold a few hundred bytes to a few kilobytes. */
+	inline constexpr int64 MaxSlotBytes = 256 * 1024;
+
+	/** Loads a save slot of user 0. Null when its file is missing, larger than MaxSlotBytes (then it is not read) or damaged. */
+	FPS_API USaveGame* LoadSlot(const TCHAR* Slot);
+
 	/** Copy that never leaves a half-written Dest. */
 	FPS_API bool Copy(const FString& Dest, const FString& Src);
 
@@ -26,6 +41,9 @@ namespace RixeSaveFile
 	 * or could not be copied: the caller must then not overwrite Path.
 	 */
 	FPS_API FString KeepCopy(const FString& Path, const TCHAR* Reason);
+
+	/** Same name as KeepCopy, but renames Path without reading it: for files too large to be copied. Empty when it failed. */
+	FPS_API FString MoveAside(const FString& Path, const TCHAR* Reason);
 
 	/**
 	 * Reads the class path stored in the header of a save game file ("GVAS", UGameplayStatics format) without creating any object.

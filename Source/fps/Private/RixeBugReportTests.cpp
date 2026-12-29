@@ -118,6 +118,19 @@ bool FRixeBugFilesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the first text is kept, the complement added"), Completed.StartsWith(Text) && Completed.Contains(TEXT("Rejoindre puis attendre"))
 		&& Completed.Contains(TEXT("CONTEXTE-TEST")) && Completed.Contains(TEXT("TECHNIQUE-TEST")));
 
+	// A report that is too large is neither read whole nor replaced.
+	const FString Large = TEXT("0badc0de");
+	const int64 LargeSize = RixeBugReport::MaxFileBytes + 1;
+	FFileHelper::SaveStringToFile(FString::ChrN(static_cast<int32>(LargeSize), TEXT('x')), *RixeBugReport::PathOf(Saved, Large), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	Draft.Steps = TEXT("Autre suite");
+	FString LargeId = Large;
+	TestTrue(TEXT("oversized report not completed"), RixeBugReport::Save(Saved, Draft, Context, Technical, Names, LargeId) == RixeBugReport::ESave::TooLarge);
+	TestEqual(TEXT("oversized report unchanged"), IFileManager::Get().FileSize(*RixeBugReport::PathOf(Saved, Large)), LargeSize);
+	TestTrue(TEXT("oversized report can be deleted"), RixeBugReport::Delete(Saved, Large));
+	const FString Filler = FString::ChrN(RixeBugReport::MaxFileBytes, TEXT('y'));
+	TestTrue(TEXT("a complement cannot pass the limit"), RixeBugReport::Save(Saved, Draft, Context, Filler, Names, Id) == RixeBugReport::ESave::TooLarge);
+	TestEqual(TEXT("the report keeps its text"), Read(RixeBugReport::PathOf(Saved, First)), Completed);
+
 	for (int32 i = 1; i < RixeBugReport::MaxReports; ++i)
 	{
 		RixeBugReport::FDraft Other;
@@ -165,6 +178,7 @@ bool FRixeBugScreenTest::RunTest(const FString& Parameters)
 	Friends->ShowBugPage();
 	TestTrue(TEXT("bug page shown"), Friends->IsBugPageShown() && !Friends->IsDataPageShown());
 	const TSharedPtr<SRixeBugReportPanel> Page = Friends->GetBugPage();
+	TestTrue(TEXT("keyboard goes to the description"), Page->GetInitialFocus().IsValid() && Friends->GetInitialFocus() == Page->GetInitialFocus());
 	TestFalse(TEXT("nothing without a description"), Page->Save());
 
 	Page->SetDescription(TEXT("Alice ne voit pas la porte"));
@@ -191,6 +205,7 @@ bool FRixeBugScreenTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("empty list"), Page->NumReports(), 0);
 	Friends->ShowDataPage(false);
 	TestFalse(TEXT("back to the friends"), Friends->IsBugPageShown());
+	TestTrue(TEXT("keyboard back to the friend code"), Friends->GetInitialFocus() != Page->GetInitialFocus());
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
 	return true;

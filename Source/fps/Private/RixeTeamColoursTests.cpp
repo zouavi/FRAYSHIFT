@@ -40,6 +40,16 @@ bool FRixeTeamColoursTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the other team is the enemy"), ForTeam(Pair, 0, 1).Equals(Pair.Enemy));
 	TestTrue(TEXT("on the red team too"), ForTeam(Pair, 0, 0).Equals(Pair.Ally));
 
+	const FPair Marks = MarkerPair();
+	TestTrue(TEXT("the health bar of an ally is green"), Marks.Ally.G > 0.7f && Marks.Ally.R < 0.3f && Marks.Ally.B < 0.3f);
+	TestTrue(TEXT("the health bar of an enemy is red"), Marks.Enemy.R > 0.7f && Marks.Enemy.G < 0.3f && Marks.Enemy.B < 0.3f);
+	TestTrue(TEXT("the green and the red pass the contrast check"), Accepted(Marks));
+	for (int32 Viewer = 0; Viewer < 2; ++Viewer)
+	{
+		TestTrue(TEXT("green for the viewer's own team on the radar"), MarkerColour(nullptr, Viewer, Viewer).Equals(Marks.Ally));
+		TestTrue(TEXT("red for the other team on the radar"), MarkerColour(nullptr, 1 - Viewer, Viewer).Equals(Marks.Enemy));
+	}
+
 	FLinearColor Label;
 	TestTrue(TEXT("the HUD team label takes the ally colour"),
 		HudLabelColour(TEXT("TxtTeam"), Pair, 0, Label) && Label.Equals(Pair.Ally));
