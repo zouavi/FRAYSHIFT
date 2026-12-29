@@ -20,6 +20,7 @@
 #include "RixePresentation.h"
 #include "InputCoreTypes.h"
 #include "Types/NavigationMetaData.h"
+#include "Widgets/Text/STextBlock.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/SBoxPanel.h"
 #include "Components/TextBlock.h"
@@ -479,10 +480,33 @@ bool FRixeMenuButtonsTest::RunTest(const FString& Parameters)
 	Buttons->KeepChoices(FString());
 	TestNull(TEXT("pause keeps its normal tabs"), Menu->WidgetTree->FindWidget(TEXT("TabSettings")));
 	TestFalse(TEXT("no message line outside the start page"), Buttons->ShowHomeNotice(TEXT("Partie complète")));
+#if WITH_EDITOR
+	// Materialize the Blueprint label in English before the home menu changes its localization key.
+	Localization.EnableGameLocalizationPreview(TEXT("en"));
+	Localization.WaitForAsyncTasks();
+	auto* ClassesTab = CastChecked<UButton>(Menu->WidgetTree->FindWidget(TEXT("TabArsenal")));
+	const TSharedRef<SWidget> TabText = CastChecked<UTextBlock>(ClassesTab->GetContent())->TakeWidget();
+#endif
 	const TArray<UWidget*> PlayPage = Page->GetAllChildren();
 	Buttons->AddHomeNavigation();
 	Buttons->AddHomeNavigation();
 	auto* Notice = Cast<UTextBlock>(Menu->WidgetTree->FindWidget(TEXT("HomeNotice")));
+#if WITH_EDITOR
+	if (TestTrue(TEXT("home tab uses a Slate text block"), TabText->GetType() == TEXT("STextBlock")))
+	{
+		const auto Label = StaticCastSharedRef<STextBlock>(TabText);
+		TestEqual(TEXT("English home tab"), Label->GetText().ToString(), FString(TEXT("LOADOUTS")));
+		Localization.EnableGameLocalizationPreview(TEXT("fr"));
+		Localization.WaitForAsyncTasks();
+		TestEqual(TEXT("French home tab after English"), Label->GetText().ToString(), FString(TEXT("CLASSES")));
+		Localization.EnableGameLocalizationPreview(TEXT("zh-Hans"));
+		Localization.WaitForAsyncTasks();
+		TestEqual(TEXT("Chinese home tab"), Label->GetText().ToString(), FString(TEXT("装备配置")));
+	}
+	if (bPreview) Localization.EnableGameLocalizationPreview();
+	else Localization.DisableGameLocalizationPreview();
+	Localization.WaitForAsyncTasks();
+#endif
 	if (!TestNotNull(TEXT("message line on the start page"), Notice)) return false;
 	TArray<UWidget*> WithLine = Page->GetAllChildren();
 	TestTrue(TEXT("the line comes first"), WithLine.Num() > 0 && WithLine[0] == Notice->GetParent());

@@ -868,6 +868,15 @@ namespace
 			{
 				continue;
 			}
+			// Keep the live health and hit feedback on the blue base, below the distance signs.
+			// Num is a sibling of the moving pivot, so it remains visible when the target falls.
+			for (UTextRenderComponent* Label : TInlineComponentArray<UTextRenderComponent*>(*It))
+			{
+				if (Label->GetFName() == TEXT("Num"))
+				{
+					Label->SetRelativeLocation(FVector(36., 0., 30.));
+				}
+			}
 			for (UStaticMeshComponent* Part : TInlineComponentArray<UStaticMeshComponent*>(*It))
 			{
 				if (Part->GetFName() == TEXT("Body"))

@@ -763,6 +763,9 @@ void URixeMenuButtonsSubsystem::AddHomeNavigation()
 		Hint->SetText(LOCTEXT("HomeHint", "ACCUEIL"));
 	if (auto* Resume = Cast<UTextBlock>(Tree.FindWidget(TEXT("BtnResume_Txt"))))
 		Resume->SetText(LOCTEXT("Training", "JOUER EN LOCAL"));
+	// Slate can keep the Blueprint's ARSENAL key when both translations share a display string
+	// (LOADOUTS in English). Break that identity before assigning the home tab's key.
+	Label->SetText(FText::GetEmpty());
 	Label->SetText(LOCTEXT("Classes", "CLASSES"));
 	auto AddTab = [&](FName Name, const FText& Text)
 	{
