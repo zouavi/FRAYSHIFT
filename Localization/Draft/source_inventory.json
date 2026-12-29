@@ -3048,7 +3048,7 @@
       "text_id": "Disabled",
       "fr_source": "Désactivé",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:491"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:527"
       ]
     },
     {
@@ -3056,7 +3056,7 @@
       "text_id": "LabelBalanced193",
       "fr_source": "Équilibré",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:376"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:412"
       ]
     },
     {
@@ -3064,7 +3064,7 @@
       "text_id": "LabelCouldNotRenameConfiguration221",
       "fr_source": "Configuration non renommée (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:1774"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:1826"
       ]
     },
     {
@@ -3072,7 +3072,7 @@
       "text_id": "LabelCouldNotSaveConfiguration220",
       "fr_source": "Configuration non enregistrée (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:1758"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:1810"
       ]
     },
     {
@@ -3080,7 +3080,7 @@
       "text_id": "LabelCustom196",
       "fr_source": "Personnalisé",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:380"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:416"
       ]
     },
     {
@@ -3088,7 +3088,7 @@
       "text_id": "LabelGpuLacksDxrSupportOrDriverIsOutd206",
       "fr_source": "Carte graphique sans ray tracing matériel (DXR) ou pilote trop ancien",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:492"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:528"
       ]
     },
     {
@@ -3096,8 +3096,8 @@
       "text_id": "LabelGpuOrRendererDoesNotSupportLumen202",
       "fr_source": "Lumen non pris en charge par ce GPU ou ce chemin de rendu",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:478",
-        "Source/fps/Private/RixeGraphicsPresets.cpp:484"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:514",
+        "Source/fps/Private/RixeGraphicsPresets.cpp:520"
       ]
     },
     {
@@ -3105,7 +3105,7 @@
       "text_id": "LabelGpuOrRendererDoesNotSupportVirtu210",
       "fr_source": "Ombres virtuelles non prises en charge par ce GPU ou ce chemin de rendu",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:500"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:536"
       ]
     },
     {
@@ -3113,7 +3113,7 @@
       "text_id": "LabelHigh194",
       "fr_source": "Qualité élevée",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:377"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:413"
       ]
     },
     {
@@ -3121,7 +3121,7 @@
       "text_id": "LabelInvalidName10CharactersLettersDi211",
       "fr_source": "Nom invalide (1 à {0} caractères : lettres, chiffres, espace, - _ ' .).",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:670"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:706"
       ]
     },
     {
@@ -3129,7 +3129,7 @@
       "text_id": "LabelInvalidName213",
       "fr_source": "Nom invalide.",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:701"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:737"
       ]
     },
     {
@@ -3137,7 +3137,7 @@
       "text_id": "LabelLevelUnavailableWithThisRenderer197",
       "fr_source": "Niveau indisponible sur ce chemin de rendu",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:434"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:470"
       ]
     },
     {
@@ -3145,7 +3145,7 @@
       "text_id": "LabelLumenHardwareRayTracing204",
       "fr_source": "Lumen avec ray tracing matériel",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:490"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:526"
       ]
     },
     {
@@ -3153,7 +3153,7 @@
       "text_id": "LabelMaximumOf0Configurations212",
       "fr_source": "{0} configurations au maximum.",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:681"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:717"
       ]
     },
     {
@@ -3161,7 +3161,7 @@
       "text_id": "LabelNameAlreadyInUse214",
       "fr_source": "Ce nom existe déjà.",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:707"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:743"
       ]
     },
     {
@@ -3169,7 +3169,7 @@
       "text_id": "LabelNotNeededWithoutLumenGiOrReflect207",
       "fr_source": "Inutile sans éclairage global ni reflets Lumen",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:493"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:529"
       ]
     },
     {
@@ -3177,7 +3177,7 @@
       "text_id": "LabelOutsideSupportedRange201",
       "fr_source": "Hors de la plage prise en charge",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:468"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:504"
       ]
     },
     {
@@ -3185,7 +3185,7 @@
       "text_id": "LabelPerformance744",
       "fr_source": "Performance",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:375"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:411"
       ]
     },
     {
@@ -3193,7 +3193,7 @@
       "text_id": "LabelRaisedToKeepDistantOpponentsAndC199",
       "fr_source": "Relevé : adversaires et indices lointains restent affichés",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:454"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:490"
       ]
     },
     {
@@ -3201,7 +3201,7 @@
       "text_id": "LabelRaisedToKeepSmokeExplosionsAndTr200",
       "fr_source": "Relevé : fumées, explosions et traçantes restent visibles",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:460"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:496"
       ]
     },
     {
@@ -3209,7 +3209,7 @@
       "text_id": "LabelRequiresHighOrBetterFilters198",
       "fr_source": "Filtres au moins élevés requis",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:446"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:482"
       ]
     },
     {
@@ -3217,7 +3217,7 @@
       "text_id": "LabelScreenSpaceReflectionsLevel1203",
       "fr_source": "Reflets en espace écran (niveau 1)",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:483"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:519"
       ]
     },
     {
@@ -3225,7 +3225,7 @@
       "text_id": "LabelSoftwareLumen205",
       "fr_source": "Lumen logiciel",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:491"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:527"
       ]
     },
     {
@@ -3233,7 +3233,7 @@
       "text_id": "LabelStandardShadows209",
       "fr_source": "Ombres classiques",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:499"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:535"
       ]
     },
     {
@@ -3241,7 +3241,7 @@
       "text_id": "LabelUltra745",
       "fr_source": "Ultra",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:379"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:415"
       ]
     },
     {
@@ -3249,7 +3249,7 @@
       "text_id": "LabelUltraPerformance192",
       "fr_source": "Ultra performance",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:374"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:410"
       ]
     },
     {
@@ -3257,7 +3257,7 @@
       "text_id": "LabelVeryHigh195",
       "fr_source": "Très haute qualité",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:378"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:414"
       ]
     },
     {
@@ -3265,7 +3265,7 @@
       "text_id": "LabelVirtualShadows208",
       "fr_source": "Ombres virtuelles",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:499"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:535"
       ]
     },
     {
@@ -3273,7 +3273,7 @@
       "text_id": "Off",
       "fr_source": "Sans",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:446"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:482"
       ]
     },
     {
@@ -3281,7 +3281,7 @@
       "text_id": "OffLevel",
       "fr_source": "Désactivée (niveau 0)",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:477"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:513"
       ]
     },
     {
@@ -3289,7 +3289,7 @@
       "text_id": "On",
       "fr_source": "Active",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:446"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:482"
       ]
     },
     {

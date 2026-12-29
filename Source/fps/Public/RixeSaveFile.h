@@ -23,8 +23,9 @@ namespace RixeSaveFile
 	/**
 	 * Reads a text file of at most MaxBytes. False when it is missing, unreadable or larger. A larger file sets bTooLarge and gives
 	 * only its first 64 bytes, enough to read the version in its header: the whole of it is never put in memory.
+	 * RawBytes, when supplied, receives the exact original bytes only on a successful bounded read.
 	 */
-	FPS_API bool ReadText(const FString& Path, int32 MaxBytes, FString& Text, bool& bTooLarge);
+	FPS_API bool ReadText(const FString& Path, int32 MaxBytes, FString& Text, bool& bTooLarge, TArray<uint8>* RawBytes = nullptr);
 
 	/** Preference slots hold a few hundred bytes to a few kilobytes. */
 	inline constexpr int64 MaxSlotBytes = 256 * 1024;
