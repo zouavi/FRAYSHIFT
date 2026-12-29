@@ -6,7 +6,7 @@
       "text_id": "MissingPortrait",
       "fr_source": "Miniature indisponible",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:335"
+        "Source/fps/Private/RixeInspection.cpp:387"
       ]
     },
     {
@@ -3297,7 +3297,7 @@
       "text_id": "Label0BasePreviewSelectedFinish1265",
       "fr_source": "{0}   /   Aperçu de base     /     Finition choisie {1}",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:426"
+        "Source/fps/Private/RixeInspection.cpp:478"
       ]
     },
     {
@@ -3305,7 +3305,7 @@
       "text_id": "Label0Head1235",
       "fr_source": "{0}   /   tête {1}",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:63"
+        "Source/fps/Private/RixeInspection.cpp:64"
       ]
     },
     {
@@ -3313,7 +3313,7 @@
       "text_id": "LabelArctic260",
       "fr_source": "ARCTIQUE",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:397"
+        "Source/fps/Private/RixeInspection.cpp:449"
       ]
     },
     {
@@ -3321,7 +3321,7 @@
       "text_id": "LabelAurora263",
       "fr_source": "AURORE",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:397"
+        "Source/fps/Private/RixeInspection.cpp:449"
       ]
     },
     {
@@ -3329,7 +3329,7 @@
       "text_id": "LabelAuto742",
       "fr_source": "Auto",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:72"
+        "Source/fps/Private/RixeInspection.cpp:73"
       ]
     },
     {
@@ -3337,8 +3337,8 @@
       "text_id": "LabelBackTo2D267",
       "fr_source": "Retour 2D",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:428",
-        "Source/fps/Private/RixeInspection.cpp:475"
+        "Source/fps/Private/RixeInspection.cpp:480",
+        "Source/fps/Private/RixeInspection.cpp:527"
       ]
     },
     {
@@ -3346,7 +3346,7 @@
       "text_id": "LabelBackToLoadouts276",
       "fr_source": "Retour aux classes",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:465"
+        "Source/fps/Private/RixeInspection.cpp:517"
       ]
     },
     {
@@ -3354,7 +3354,7 @@
       "text_id": "LabelCenter275",
       "fr_source": "Recentrer",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:464"
+        "Source/fps/Private/RixeInspection.cpp:516"
       ]
     },
     {
@@ -3362,7 +3362,7 @@
       "text_id": "LabelCompare274",
       "fr_source": "Comparer",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:458"
+        "Source/fps/Private/RixeInspection.cpp:510"
       ]
     },
     {
@@ -3370,7 +3370,7 @@
       "text_id": "LabelDamage0FireRate1Rpm23RoundsReloa236",
       "fr_source": "Dégâts    {0}\nCadence    {1} coups/min\n{2}    ·    {3} coups\nRechargement    {4} s\nPortée    {5} m\nMobilité    {6} %\nDispersion    {7}°\nRecul    {8}    ·    FOV ×{9}",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:71"
+        "Source/fps/Private/RixeInspection.cpp:72"
       ]
     },
     {
@@ -3378,8 +3378,8 @@
       "text_id": "LabelDataUnavailable234",
       "fr_source": "Données indisponibles",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:61",
-        "Source/fps/Private/RixeInspection.cpp:83"
+        "Source/fps/Private/RixeInspection.cpp:62",
+        "Source/fps/Private/RixeInspection.cpp:84"
       ]
     },
     {
@@ -3387,7 +3387,7 @@
       "text_id": "LabelDragArrowsRightStickZoomWheelLbR271",
       "fr_source": "Glisser / flèches / stick droit    ·    Zoom  molette / ± / LB RB",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:448"
+        "Source/fps/Private/RixeInspection.cpp:500"
       ]
     },
     {
@@ -3395,7 +3395,7 @@
       "text_id": "LabelGold262",
       "fr_source": "OR",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:397"
+        "Source/fps/Private/RixeInspection.cpp:449"
       ]
     },
     {
@@ -3403,7 +3403,7 @@
       "text_id": "LabelInspect272",
       "fr_source": "Inspecter",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:451"
+        "Source/fps/Private/RixeInspection.cpp:503"
       ]
     },
     {
@@ -3411,7 +3411,7 @@
       "text_id": "LabelLoadout270",
       "fr_source": "CLASSE   /   ",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:435"
+        "Source/fps/Private/RixeInspection.cpp:487"
       ]
     },
     {
@@ -3419,7 +3419,7 @@
       "text_id": "LabelMagazine277",
       "fr_source": "Chargeur",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:468"
+        "Source/fps/Private/RixeInspection.cpp:520"
       ]
     },
     {
@@ -3427,7 +3427,7 @@
       "text_id": "LabelMagenta259",
       "fr_source": "MAGENTA",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:397"
+        "Source/fps/Private/RixeInspection.cpp:449"
       ]
     },
     {
@@ -3435,7 +3435,7 @@
       "text_id": "LabelNextFinish273",
       "fr_source": "Autre finition",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:458"
+        "Source/fps/Private/RixeInspection.cpp:510"
       ]
     },
     {
@@ -3443,7 +3443,7 @@
       "text_id": "LabelOnyx258",
       "fr_source": "ONYX",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:397"
+        "Source/fps/Private/RixeInspection.cpp:449"
       ]
     },
     {
@@ -3451,7 +3451,7 @@
       "text_id": "LabelOriginal257",
       "fr_source": "ORIGINE",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:397"
+        "Source/fps/Private/RixeInspection.cpp:449"
       ]
     },
     {
@@ -3459,7 +3459,7 @@
       "text_id": "LabelPreview269",
       "fr_source": "APERÇU   /   ",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:435"
+        "Source/fps/Private/RixeInspection.cpp:487"
       ]
     },
     {
@@ -3467,7 +3467,7 @@
       "text_id": "LabelPreviewUnavailable264",
       "fr_source": "Aperçu indisponible",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:426"
+        "Source/fps/Private/RixeInspection.cpp:478"
       ]
     },
     {
@@ -3475,7 +3475,7 @@
       "text_id": "LabelSemiAuto743",
       "fr_source": "Semi-auto",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:72"
+        "Source/fps/Private/RixeInspection.cpp:73"
       ]
     },
     {
@@ -3483,7 +3483,7 @@
       "text_id": "LabelToxic261",
       "fr_source": "TOXIQUE",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:397"
+        "Source/fps/Private/RixeInspection.cpp:449"
       ]
     },
     {
@@ -3491,7 +3491,7 @@
       "text_id": "LabelViewWeapon268",
       "fr_source": "Regarder l’arme",
       "references": [
-        "Source/fps/Private/RixeInspection.cpp:428"
+        "Source/fps/Private/RixeInspection.cpp:480"
       ]
     },
     {
