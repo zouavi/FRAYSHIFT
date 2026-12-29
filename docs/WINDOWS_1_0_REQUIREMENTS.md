@@ -106,7 +106,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §254 | |
 | Licences and provenance | **Private candidate**, with limits | `f10f6a4`, 55 components, 330 project packages, 3,226 paths including five GPU metadata files verified on the same archive after initial exit 2 (§262) | Noncommercial restrictions remain. No distribution or commercial clearance |
-| Rollback | **Earlier** | Git history and older packages; test.7 to test.9 kept as withdrawn drafts | A written procedure tried from start to end |
+| Rollback | **Private one-PC rehearsal** | [Procedure](WINDOWS_ROLLBACK.md), §272: private Shipping 8987d09 → f10f6a4 → 8987d09, three 75 s starts, 8 synthetic profile files restored prelaunch and 177 payload files unchanged | Actual career progression, forward-save downgrade compatibility, new Shipping and clean Windows; older public test.10 rejected by current layout preflight |
 | Known defects closed or accepted by the owner | **Not done** | Ten open issues, listed below | |
 | Formal acceptance of the Windows version | **Not done** | | Owner, after all the rows above |
 
