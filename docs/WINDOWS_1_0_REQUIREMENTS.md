@@ -102,10 +102,10 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Build and automation | **Private Development** | `a2a8f7d`, Win64 Editor and Game, 143/143 RIXE, 366 Blueprints clean, 293 portable and 58 release tests (§261) | 20 startup condition errors before automation |
 | Packaged regression | **Private Development, one PC** | `a2a8f7d`, 29/30 stable, `views` failed, inconclusive, passed (§261). Gun Game passed this time. | §263 separates terminal teardown accounting from an internal gap on a degraded network and a separate movement-correction count. Both later runs failed; keep earlier instability (§260). Two PCs and human checks pending |
-| Shipping package | **Private**, one PC | ZIP of `f10f6a4`, verified extraction, startup, Arena locally and Depot in a private lobby (§262) | Hand-played host/client matches on both maps, clean Windows |
+| Shipping package | **Private**, one PC | Latest ZIP of `765e261`, verified extraction and 75-second startup (§276); earlier Arena and Depot play on `f10f6a4` (§262) | Hand-played host/client matches on both maps on the latest ZIP, clean Windows |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §254 | |
-| Licences and provenance | **Private candidate**, with limits | `f10f6a4`, 55 components, 330 project packages, 3,226 paths including five GPU metadata files verified on the same archive after initial exit 2 (§262) | Noncommercial restrictions remain. No distribution or commercial clearance |
+| Licences and provenance | **Private candidate**, with limits | Latest `765e261`, 55 components, 330 project packages and 3,226 listed paths, no unknown origin or missing notices (§276) | Noncommercial restrictions remain. No distribution or commercial clearance |
 | Rollback | **Private one-PC rehearsal** | [Procedure](WINDOWS_ROLLBACK.md), §272: private Shipping 8987d09 → f10f6a4 → 8987d09, three 75 s starts, 8 synthetic profile files restored prelaunch and 177 payload files unchanged | Actual career progression, forward-save downgrade compatibility, new Shipping and clean Windows; older public test.10 rejected by current layout preflight |
 | Known defects closed or accepted by the owner | **Not done** | Ten open issues, listed below | |
 | Formal acceptance of the Windows version | **Not done** | | Owner, after all the rows above |
