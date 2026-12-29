@@ -26,7 +26,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from match_rules_test import CAP_FPS, MAP, text, wait_for
+from match_rules_test import CAP_FPS, MAP, text, wait_for, NULL_RHI_ARGS
 from net_name_test import BAD, REPORT
 
 KINDS = {"Host": 4, "Ann": 5, "Flood": 6}
@@ -135,7 +135,7 @@ def main() -> int:
         (root / name).mkdir()
         rename = "" if name == "Host" else f"rixe.test.rename 1 {name},"
         commands = f"{rename}rixe.test.report 2,rixe.test.ping {KINDS[name]} {ASKS[name]}"
-        running.append(subprocess.Popen([str(exe), "fps", place, *more, CAP_FPS, "-nullrhi", "-nosound", "-unattended",
+        running.append(subprocess.Popen([str(exe), "fps", place, *more, CAP_FPS, *NULL_RHI_ARGS, "-nosound", "-unattended",
                                          "-nosteam", f"-abslog={paths[name]}", f"-UserDir={root / name}",
                                          f"-ExecCmds={commands}"]))
 
