@@ -44,6 +44,7 @@ PORT = 7793
 FINISHED = re.compile(r"\[RIXE Matches\] finished: (.+)")
 BOARD = re.compile(r"Scoreboard \((?:host|client), red (-?\d+), blue (-?\d+)\):(.*)")
 LOCAL = re.compile(r"\[([FRB]) (?:(?!\[[FRB] ).)*? K(\d+) D(\d+) local\](?: step \d+)?(?: assists (\d+) points (\d+))?")
+LOCAL_NAME = re.compile(r"\[[FRB] ((?:(?!\[[FRB] ).)*?) K\d+ D\d+ local\]")
 SOUND = re.compile(r"output test side=(\d+) voice=(\d) channels=(\d+) level=([\d.]+) muted=(\d)")
 TEAM_COUNTERS = ("matches_played", "wins", "losses", "draws", "contribution")
 
@@ -119,13 +120,29 @@ def sums(rows: list[Match]) -> dict[str, int]:
             "draws": sum(r.result == "d" for r in rows), "contribution": sum(r.contribution or 0 for r in rows)}
 
 
-def career_grew(before: dict[str, int], after: dict[str, int], new: list[Match], exact: bool) -> bool:
-    """Kills and deaths added to the career by a stage against its rows. Not exact when an unfinished match follows them."""
+def next_match_counts(host_log: str, log_text: str) -> dict[str, int]:
+    """Kills and deaths of the local player of `log_text` in the match that began after the last recorded row, from the
+    host's log. The processes are stopped a moment after that start, and the career counts at once: the player who
+    leaves first right after a hit even gives a kill to the other one (the quit credit)."""
+    names = [m[1] for b in BOARD.finditer(log_text) if (m := LOCAL_NAME.search(b[3]))]
+    rows = list(FINISHED.finditer(host_log))
+    travel = host_log.find("SeamlessTravel to:", rows[-1].end()) if rows else -1
+    if not names or travel < 0:
+        return {"kills": 0, "deaths": 0}
+    name, later = re.escape(names[-1]), host_log[travel:]
+    kills = re.findall(rf"LogRixeScore: (?:Death of .+ by {name} \(team \d+\): outcome 0\.|Quit of .+ credited to {name} \()", later)
+    return {"kills": len(kills), "deaths": len(re.findall(rf"LogRixeScore: Death of {name} \(team ", later))}
+
+
+def career_grew(before: dict[str, int], after: dict[str, int], new: list[Match], exact: bool, later: dict[str, int] | None = None) -> bool:
+    """Kills and deaths added to the career by a stage against its rows. Not exact when an unfinished match follows them;
+    `later` is what the host logged for this player in the first moments of such a match."""
     for name in ("kills", "deaths"):
         key = f"gungame_{name}" if new and new[0].gun_game else name
         grown, rows = after.get(key, 0) - before.get(key, 0), sum(getattr(r, name) for r in new)
-        if grown != rows if exact else grown < rows:
-            print(f"career {key} grew by {grown}, rows hold {rows}")
+        extra = (later or {}).get(name, 0)
+        if grown < rows or (exact and grown > rows + extra):
+            print(f"career {key} grew by {grown}, rows hold {rows}, next match at most {extra}")
             return False
     return True
 
@@ -316,7 +333,8 @@ def main() -> int:
                 MAPS["depot" if stage == "depot" else "arena"].rsplit("/", 1)[1], stage == "gungame", role == "host", 2) for r in new)
             checks[f"{role}_{stage}_bots"] = all(r.bots > 0 for r in new)
             after = career(root / role)
-            checks[f"{role}_{stage}_career_grew_by_the_rows"] = career_grew(before[role], after, new, exact=stage != "arena")
+            checks[f"{role}_{stage}_career_grew_by_the_rows"] = career_grew(
+                before[role], after, new, exact=stage != "arena", later=next_match_counts(text(root / f"host_{stage}.log"), log_text))
             before[role] = after
         checks[f"{stage}_same_bots_on_both"] = [r.bots for r in wanted["host"]] == [r.bots for r in wanted["client"]]
         print(f"{stage}: done", flush=True)
