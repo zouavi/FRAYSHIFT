@@ -1,6 +1,6 @@
 # Windows 1.0 requirements: what is proven, what is not
 
-**Development evidence, 29 December 2026.** [SUIVI §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d` on one Windows PC. Shipping results in §260 apply only to `8987d09`. Only phases 0 and 1 have formal acceptance.
+**Windows evidence, 29 December 2026.** [Development §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) covers `a2a8f7d`. [Shipping §262](../SUIVI_PHASES_RIXE.md#262-shipping-windows) covers `f10f6a4`. Only phases 0 and 1 have formal acceptance.
 
 See the [27 December Windows regression report](QA_WINDOWS_2026-12-27.md) for subsequent local tests and remaining gaps.
 
@@ -18,7 +18,7 @@ the HUD correction ([#439](https://github.com/zouavi/FRAYSHIFT/pull/439), §252)
 commands; the Shipping package has none, so the detailed checks cannot be repeated in it.
 
 **Newer graphics source:** e17215d was built on both Win64 Development targets and passed 129/129 automation and Blueprint compilation (§255).
-The graphics and map rows below identify this newer source evidence. The packaged regression and exact Shipping ZIP are still the earlier reference; they have not been rebuilt with the graphics pass.
+The dated entries below preserve their original scope. See section 6 for the latest packaged evidence.
 
 ## States
 
@@ -98,10 +98,10 @@ A row can hold two states: the part that is proven and the part that is not.
 |---|---|---|---|
 | Build and automation | **Private Development** | `a2a8f7d`, Win64 Editor and Game, 143/143 RIXE, 366 Blueprints clean, 293 portable and 58 release tests (§261) | 20 startup condition errors before automation |
 | Packaged regression | **Private Development, one PC** | `a2a8f7d`, 29/30 stable, `views` failed, inconclusive, passed (§261). Gun Game passed this time. | Investigate sampling gaps, retain earlier instability (§260). Two PCs and human checks pending |
-| Shipping package | **Private**, one PC | ZIP of `8987d09`: content, notices, three starts, language persistence, Depot lobby and bot-match start (§260) | Full hand-played host/client match on both maps, clean Windows |
+| Shipping package | **Private**, one PC | ZIP of `f10f6a4`, verified extraction, startup, Arena locally and Depot in a private lobby (§262) | Hand-played host/client matches on both maps, clean Windows |
 | Start on a clean Windows | **One PC cannot** | The Visual C++ installer is in the ZIP (§221) | Windows without the runtime ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)) |
 | No secret, no private file | **Current** | §254 | |
-| Licences and provenance | **Private candidate**, with limits | `8987d09` exact ZIP: 53 components, 330 project packages, 3,221 paths checked, no blocked/unknown/missing portrait (§260) | Noncommercial restrictions remain; no distribution or commercial clearance |
+| Licences and provenance | **Private candidate**, with limits | `f10f6a4`, 55 components, 330 project packages, 3,226 paths including five GPU metadata files verified on the same archive after initial exit 2 (§262) | Noncommercial restrictions remain. No distribution or commercial clearance |
 | Rollback | **Earlier** | Git history and older packages; test.7 to test.9 kept as withdrawn drafts | A written procedure tried from start to end |
 | Known defects closed or accepted by the owner | **Not done** | Ten open issues, listed below | |
 | Formal acceptance of the Windows version | **Not done** | | Owner, after all the rows above |

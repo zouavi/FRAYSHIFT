@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 import struct
@@ -6,7 +7,9 @@ from pathlib import Path
 import tempfile
 import unittest
 import zipfile
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+import audit_pak_provenance as provenance
 
 from audit_pak_provenance import audit, listed_iostore_packages, listed_packages, main, manifest_entries, path_origin
 
@@ -322,6 +325,48 @@ class AuditPakTest(unittest.TestCase):
                 code, out = self.invoke_containers(pak_list='Display: "Engine/Config/Base.ini" offset: 0\n' + tail)
                 self.assertEqual(code, 2)
                 self.assertIn("incomplete UnrealPak listing", out)
+
+    def test_gpu_metadata_requires_bound_bytes_and_notice(self):
+        name = "fps/Plugins/FSR/FSR.uplugin"
+        notice = "licences/third-party/amd-fsr-ue-4-1-2.txt"
+        digest = hashlib.sha256(b"reviewed").hexdigest()
+
+        def extract(args, **kwargs):
+            self.assertEqual(args[-1], "-Filter=" + name)
+            dest = Path(args[3]) / name
+            dest.parent.mkdir(parents=True)
+            dest.write_bytes(Path(args[1]).read_bytes())
+            return Mock(returncode=0)
+
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.dict(provenance.GPU_METADATA, {name: digest}),
+              patch.dict(provenance.GPU_NOTICES, {"FSR": ("amd-fsr-ue-4-1-2.txt", digest)}),
+              patch("audit_pak_provenance.subprocess.run", side_effect=extract)):
+            archive = Path(tmp) / "build.zip"
+            for data, terms in ((b"reviewed", b"reviewed"), (b"other", b"reviewed"),
+                                (b"reviewed", b"wrong"), (b"reviewed", None)):
+                with zipfile.ZipFile(archive, "w") as z:
+                    z.writestr("a.pak", data)
+                    if terms:
+                        z.writestr(notice, terms)
+                if data == terms:
+                    self.assertEqual(provenance.verify_gpu_metadata(
+                        archive, "a.pak", [name, name + ".extra"], Path("tool")), {name})
+                    with self.assertRaises(ValueError):
+                        provenance.verify_gpu_metadata(archive, "a.pak", [name, name], Path("tool"))
+                else:
+                    with self.assertRaises(ValueError):
+                        provenance.verify_gpu_metadata(archive, "a.pak", [name], Path("tool"))
+
+    def test_unverified_gpu_plugin_paths_stay_unknown(self):
+        self.assertEqual(len(provenance.GPU_METADATA), 5)
+        for path in [*provenance.GPU_METADATA, "fps/Plugins/FSR/Other.uasset",
+                     "fps/Plugins/XeSS/Content/Localization/XeSS/fr/XeSS.locres"]:
+            self.assertEqual(path_origin(path), "unknown")
+        code, report = self.invoke_two_pak_zip(
+            (("Paks/base.pak", 0), ("Paks/patch.pak", 1)), second='Display: "fps/Plugins/FSR/FSR.uplugin"')
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(report)["unknown_origin"], ["fps/Plugins/FSR/FSR.uplugin"])
 
     def test_path_origin(self):
         for path, origin in (

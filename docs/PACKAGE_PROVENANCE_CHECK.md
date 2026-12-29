@@ -47,6 +47,10 @@ This first pass covers only the `.pak` files: a package with IoStore containers 
 - **1:** A package marked `BLOCKED_PENDING_VERIFICATION` appeared in the supplied lists, or a required notice is missing from the inspected ZIP. Keep the candidate private and ask the owner to resolve it. Do not edit the manifest to suppress the result.
 - **2:** Inconclusive: a container without a listing, or a listing that is not bound to a file of the ZIP, is incomplete or cannot be read; a project package absent from the manifest; a path of unknown origin (for example a new project plugin under `fps/Plugins/`); or no recognized package. A clean `.pak` list does not cover `.utoc`/`.ucas`. Correct the cause and repeat; never treat 2 as a pass. For a secondary read-only positive check, capture `retoc list --path candidate.utoc` and pass the listing with `--iostore-list`. A named match can flag a blocked asset, but the absence of matches is not clearance.
 
+## GPU plugin metadata
+
+For a trusted local build, pass `--unrealpak` with the path to the engine's UnrealPak executable, as in `make_release.ps1`. The audit reads each mapped PAK from the ZIP into a temporary directory. It extracts only the reviewed metadata by exact path and checks SHA-256 against the five files reviewed for FSR 4.1.2 and XeSS 3.2.2. These are the two plugin descriptors, the XeSS localization metadata and the English and Simplified Chinese resources. The corresponding bundled notice must also match its reviewed SHA-256. A path alone, an unbound list or a file from another plugin cannot establish origin. Without the option those paths remain unknown. Recheck the upstream distribution, the extracted bytes and terms before updating any digest. The binary and licence collector is still required.
+
 ## UE 5.8 IoStore containers
 
 Continue in the same PowerShell session, from the repository root. Use the matching UnrealPak executable to export each container of the extracted ZIP, then repeat the audit with both kinds of listing.
