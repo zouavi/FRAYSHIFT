@@ -71,6 +71,20 @@ class SamplesTest(unittest.TestCase):
                          line(4, 4, {}), line(5, 5, there), line(6, 6, there)])
         self.assertEqual([0, 1, 2, 2], [s.match for s in conv.samples(log)])
 
+    def test_old_characters_after_travel_do_not_create_an_extra_match(self):
+        old = {"1": (0, 100, "Rifle", (0, 0, 0))}
+        new = {"2": (1, 100, "Pistol", (0, 0, 0))}
+        log = "\n".join([line(1, 1, old), conv.TRAVELLED, line(1.1, 1.1, old),
+                         line(1.2, 1.2, {}), line(1.3, 1.3, {}), line(1.4, 1.4, new),
+                         conv.TRAVELLED, line(2, 2, old)])
+        self.assertEqual([(1, 0), (1.1, 1), (1.4, 1), (2, 2)], [(s.clock, s.match) for s in conv.samples(log)])
+
+    def test_empty_line_after_new_characters_still_separates_unmarked_restart(self):
+        old = {"1": (0, 100, "Rifle", (0, 0, 0))}
+        new = {"2": (1, 100, "Pistol", (0, 0, 0))}
+        log = "\n".join([line(1, 1, old), conv.TRAVELLED, line(2, 2, new), line(3, 3, {}), line(4, 4, old)])
+        self.assertEqual([0, 1, 2], [s.match for s in conv.samples(log)])
+
     def test_negative_places_and_no_weapon(self):
         read = conv.samples("Where: clock=1.000 time=2.00 c17,1,-1,none,-12,-3400,88")
         self.assertEqual(conv.Character(1, -1.0, "none", (-12.0, -3400.0, 88.0)), read[0].characters["17"])

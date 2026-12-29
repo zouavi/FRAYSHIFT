@@ -113,9 +113,11 @@ def samples(log: str) -> list[Sample]:
     the time between two lines: the end of the travel is looked at too."""
     out: list[Sample] = []
     match, empty = 0, False
+    previous_ids: set[str] = set()
     for m in re.finditer(f"{TRAVELLED}|{WHERE.pattern}", log):
         if m.group() == TRAVELLED:
             empty = bool(out)
+            previous_ids = set(out[-1].characters) if out else set()
             continue
         characters, doors, props, pickups, own, why = {}, {}, {}, {}, "", ""
         for part in m.group(3).split():
@@ -134,8 +136,13 @@ def samples(log: str) -> list[Sample]:
             else:
                 doors[fields[0]] = (fields[1] == "1", float(fields[2]))
         if not characters:
-            empty = bool(out)
+            # A client can still report the old characters after TRAVELLED, then
+            # an empty world. The marker already counted that transition.
+            if not previous_ids:
+                empty = bool(out)
             continue
+        if previous_ids and not previous_ids.issuperset(characters):
+            previous_ids.clear()
         match += empty
         empty = False
         out.append(Sample(float(m.group(1)), match, characters, doors, own, props, pickups, why))
