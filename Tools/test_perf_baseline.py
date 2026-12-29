@@ -171,6 +171,40 @@ class GameThreadTest(unittest.TestCase):
                 self.assertTrue(report["reason"])
 
 
+class GPUPassTest(unittest.TestCase):
+    def run_cli(self, text, *flags):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "gpu.csv"
+            path.write_text(text, encoding="utf-8")
+            args = ["perf_baseline.py", "--summarise", str(path), "--warmup", "1", "--seconds", "2", *flags]
+            output = io.StringIO()
+            with patch.object(sys, "argv", args), contextlib.redirect_stdout(output):
+                self.assertEqual(perf_baseline.main(), 0)
+            return json.loads(output.getvalue())
+
+    def test_gpu_passes_use_the_same_measured_frames(self):
+        text = ("FrameTime,GPUTime,GPU/Lumen,GPU/Lights,GPU/Inactive,GPU/Invalid\n"
+                + "10,99,90,9,0,9\n" * 100 + "10,8,4,0,0,1\n" * 199 + "10,8,4,2,0,\n")
+        self.assertNotIn("gpu_passes", self.run_cli(text))
+        report = self.run_cli(text, "--gpu-passes")
+        self.assertEqual(report["frames"], 200)
+        stats = report["gpu_passes"]
+        self.assertTrue(stats["available"])
+        self.assertEqual(stats["passes"]["Lumen"], {"avg_ms": 4, "p95_ms": 4, "active_frames": 200})
+        self.assertEqual(stats["passes"]["Lights"], {"avg_ms": .01, "p95_ms": 0, "active_frames": 1})
+        self.assertNotIn("Inactive", stats["passes"])
+        self.assertEqual(stats["invalid_passes"], {"Invalid": 1})
+        json.dumps(stats, allow_nan=False)
+
+    def test_missing_gpu_passes_are_not_zero_filled(self):
+        for header, row in (("FrameTime,GPUTime", "10,8"), ("FrameTime,GPUTime,GPU/Bad", "10,8,nan"),
+                            ("FrameTime,GPUTime,GPU/Inactive", "10,8,0")):
+            with self.subTest(header=header):
+                result = self.run_cli(header + "\n" + (row + "\n") * 300, "--gpu-passes")
+                self.assertFalse(result["gpu_passes"]["available"])
+                self.assertEqual(result["gpu_passes"]["passes"], {})
+
+
 class CaptureTest(unittest.TestCase):
     def summarise(self, data, warmup=0):
         with tempfile.TemporaryDirectory() as root:

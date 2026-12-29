@@ -53,6 +53,7 @@ POPULATION = {
 # and only on some frames, so they are averaged over their non-zero samples.
 NET = ("Replication/OutRate", "Replication/InRate", "Replication/ServerReplicateActorTimeMS")
 SCOPES = "Exclusive/GameThread/"  # game-thread time spent in one scope, its child scopes excluded
+GPU_PASSES = "GPU/"  # profiler pass timings; categories can overlap, do not add them up
 LOAD_ALLOWANCE = 40  # seconds of start-up before the capture begins
 # Unreal logs this once the CSV file is written and closed. The exit line that follows it
 # ("CsvProfiler.ExitAfterCsvProfiling") proves no more, and the forced exit can lose it.
@@ -60,7 +61,7 @@ CAPTURE_END = "CSV finalize time"
 SPIKE_MS = 50.0  # spike threshold: a frame longer than this is visible as a hitch
 
 
-def read_csv(path: Path, scopes: bool = False) -> dict[str, list[float]]:
+def read_csv(path: Path, scopes: bool = False, gpu_passes: bool = False) -> dict[str, list[float]]:
     """Return per-frame columns of an Unreal CSV profiler capture (metadata rows dropped)."""
     csv.field_size_limit(2**31 - 1)  # the trailing metadata row holds very long fields
     # UE can add counters while capturing. Use the final header, retaining only
@@ -78,7 +79,8 @@ def read_csv(path: Path, scopes: bool = False) -> dict[str, list[float]]:
         if not header:
             raise SystemExit(f"{path}: no FrameTime column")
         indices = {}
-        extra = dict.fromkeys(n for n in header if n.startswith(SCOPES)) if scopes else ()
+        extra = dict.fromkeys(n for n in header if (scopes and n.startswith(SCOPES))
+                              or (gpu_passes and n.startswith(GPU_PASSES)))
         for name in ("FrameTime", *THREADS, *MEMORY, *POPULATION, *NET, *extra):
             if name in header:
                 if header.count(name) != 1:
@@ -142,14 +144,38 @@ def game_thread_breakdown(cols: dict[str, list[float]], start: int) -> dict:
     }
 
 
+def gpu_pass_breakdown(cols: dict[str, list[float]], start: int) -> dict:
+    """Report each complete GPU pass on the same window; zero is inactive, not missing."""
+    passes, invalid = {}, {}
+    for name, column in cols.items():
+        if not name.startswith(GPU_PASSES):
+            continue
+        label = name.removeprefix(GPU_PASSES)
+        values = column[start:]
+        missing = sum(not math.isfinite(v) or v < 0 for v in values)
+        if missing or not values:
+            invalid[label] = missing or 1
+        elif any(values):
+            passes[label] = {"avg_ms": round(statistics.mean(values), 3),
+                             "p95_ms": round(pct(values, 95), 3),
+                             "active_frames": sum(v > 0 for v in values)}
+    report = {"available": bool(passes),
+              "passes": dict(sorted(passes.items(), key=lambda entry: -entry[1]["avg_ms"]))}
+    if not passes:
+        report["reason"] = "no complete non-zero GPU pass in this capture"
+    if invalid:
+        report["invalid_passes"] = invalid
+    return report
+
+
 def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise: bool = False,
-              game_thread: bool = False) -> dict:
+              game_thread: bool = False, gpu_passes: bool = False) -> dict:
     def report(value: float, digits: int) -> float:
         # Keep the original display precision for summaries. Compare raw values
         # against budgets so e.g. 16.704 ms cannot round down to a pass.
         return value if precise else round(value, digits)
 
-    cols = read_csv(path, scopes=game_thread)
+    cols = read_csv(path, scopes=game_thread, gpu_passes=gpu_passes)
     ft = cols.get("FrameTime", [])
     if not ft:
         raise SystemExit(f"{path}: no FrameTime samples")
@@ -230,6 +256,8 @@ def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise:
                 out[name.split("/")[1] + "_max"] = report(max(v), 2)
     if game_thread:
         out["game_thread"] = game_thread_breakdown(cols, start)
+    if gpu_passes:
+        out["gpu_passes"] = gpu_pass_breakdown(cols, start)
     return out
 
 
@@ -321,6 +349,8 @@ def main() -> int:
     ap.add_argument("--summarise", type=Path, nargs="+", help="Only summarise existing CSV files")
     ap.add_argument("--game-thread", action="store_true",
                     help="Add the cost of every game-thread scope, on all frames and on the slowest 5 %%")
+    ap.add_argument("--gpu-passes", action="store_true",
+                    help="Report available GPU pass timings (requires r.GPUCsvStatsEnabled 1 during capture)")
     args = ap.parse_args()
     if args.seconds is not None and args.seconds <= 0:
         ap.error("--seconds must be positive")
@@ -329,7 +359,7 @@ def main() -> int:
 
     if args.summarise:
         for p in args.summarise:
-            print(json.dumps(summarise(p, args.warmup, args.seconds, game_thread=args.game_thread)))
+            print(json.dumps(summarise(p, args.warmup, args.seconds, game_thread=args.game_thread, gpu_passes=args.gpu_passes)))
         return 0
     if not args.build:
         ap.error("--build is required unless --summarise is given")
@@ -343,7 +373,7 @@ def main() -> int:
         path = run(exe, team, seconds, args.warmup, args.res, args.client, args.exec, args.port,
                    args.user_dir.resolve() if args.user_dir else None, map_name=args.map)
         result = {"map": args.map, "team_size": team, "client": args.client, "res": args.res,
-                  **summarise(path, args.warmup, seconds, game_thread=args.game_thread)}
+                  **summarise(path, args.warmup, seconds, game_thread=args.game_thread, gpu_passes=args.gpu_passes)}
         print(json.dumps(result), flush=True)
         time.sleep(5)
     return 0
