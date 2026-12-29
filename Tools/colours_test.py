@@ -15,7 +15,7 @@ colour of its last use: a palette repaints it too, but with the official colours
 right but no hurt enemy came in sight of a player, the verdict is INCONCLUSIVE (exit code 3): run it again.
 
 Example:
-  python Tools/colours_test.py --build D:/RIXE_Builds/dev-<sha>-aim/Windows
+  python Tools/colours_test.py --build D:/RIXE_Builds/dev-<sha>-aim/Windows --map depot
 """
 from __future__ import annotations
 
@@ -29,6 +29,9 @@ import time
 from pathlib import Path
 
 from match_rules_test import CAP_FPS, MAP, text, wait_for, NULL_RHI_ARGS
+
+MAPS = {"arena": MAP, "depot": "/Game/Rixe/Maps/Lvl_RixeDepot"}
+REPORT = re.compile(r"Report: world=\d+ mode=(alone|host|client) map=(\S+) time=\d+ pawn=(\S+)")
 
 LINE = re.compile(r"rixe\.test\.colours: (alone|host|client), preset (\d+), active ([01]), team ([01]); "
                   r"ally bodies \[(.*?)\] bars \[(.*?)\] hidden \[(.*?)\]; "
@@ -57,6 +60,15 @@ def readings(log: str) -> list[dict]:
             one[name] = [tuple(map(float, c.split("/"))) for c in re.findall(r"([\d.]+/[\d.]+/[\d.]+) x\d+", value)]
         found.append(one)
     return found
+
+
+
+def map_verified(log: str, mode: str, map_name: str) -> bool:
+    """The selected map really ran for this role, not just a successful colour log."""
+    expected = MAPS[map_name].rsplit("/", 1)[-1]
+    seen = [map_value for role, map_value, pawn in REPORT.findall(log)
+            if role == mode and pawn != "none"]
+    return bool(seen) and all(value == expected for value in seen)
 
 
 def near(seen: list[Colour], wanted: Colour) -> bool:
@@ -128,6 +140,8 @@ def verdict(checks: dict[str, bool], *games: list[dict]) -> tuple[str, int]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", type=Path, required=True, help="Packaged Windows folder containing fps.exe (RIXE_TEST_AIM=1)")
+    ap.add_argument("--map", choices=MAPS, default="arena", help="Map to test (default Arena)")
+    ap.add_argument("--out", type=Path, help="New folder for isolated logs and synthetic profiles")
     ap.add_argument("--timeout", type=int, default=120, help="Seconds allowed for each step (default 120)")
     ap.add_argument("--port", type=int, default=7793, help="Host port (default 7793)")
     ap.add_argument("--tag", default="colours", help="Log file prefix")
@@ -139,8 +153,17 @@ def main() -> int:
     if b"fps.exe" in subprocess.run(["tasklist", "/FI", "IMAGENAME eq fps.exe"], capture_output=True).stdout:
         print("FAILED: another fps.exe is already running; wait for it to finish (one Unreal process at a time)", file=sys.stderr)
         return 2
-    logs = {name: args.build / "fps" / "Saved" / "Logs" / f"{args.tag}_{name}.log" for name in ("alone", "host", "client")}
-    root = Path(tempfile.mkdtemp(prefix="rixe-colours-"))
+    if args.out:
+        root = args.out.resolve()
+        if root.exists():
+            ap.error("--out must be a new folder")
+        root.mkdir(parents=True)
+        log_root = root
+    else:
+        root = Path(tempfile.mkdtemp(prefix="rixe-colours-"))
+        log_root = args.build / "fps" / "Saved" / "Logs"
+    logs = {name: log_root / f"{args.tag}_{name}.log" for name in ("alone", "host", "client")}
+    selected_map = MAPS[args.map]
     player, other = root / "player", root / "other"
     for user in (player, other):
         user.mkdir()
@@ -156,13 +179,13 @@ def main() -> int:
 
     running: list[subprocess.Popen] = []
     try:
-        running.append(start("alone", MAP, player, [SHOOT, *(f"rixe.test.after {4 + 2 * i} rixe.test.colours {asked or ''}".strip()
+        running.append(start("alone", selected_map, player, [SHOOT, "rixe.test.report 2", *(f"rixe.test.after {4 + 2 * i} rixe.test.colours {asked or ''}".strip()
                                                             for i, asked in enumerate(ASKED))]))
         wait_for(lambda: len(seen("alone")) >= len(ASKED), args.timeout, *running)
         stop(running)
         # The delays count from the first character, before the client joins: look often, keep what was seen in the match.
-        looks = [SHOOT, *(f"rixe.test.after {s} rixe.test.colours" for s in range(4, 91, 3))]
-        running.append(start("host", f"{MAP}?listen", other, looks, f"-port={args.port}"))
+        looks = [SHOOT, "rixe.test.report 2", *(f"rixe.test.after {s} rixe.test.colours" for s in range(4, 91, 3))]
+        running.append(start("host", f"{selected_map}?listen", other, looks, f"-port={args.port}"))
         if wait_for(lambda: seen("host"), args.timeout, *running):
             running.append(start("client", f"127.0.0.1:{args.port}", player, looks))
             if wait_for(lambda: len(seen("client")) >= 3, args.timeout, *running):
@@ -178,9 +201,10 @@ def main() -> int:
         for r in list_:
             print(f"  {name}: preset {r['preset']} active {r['active']} team {r['team']} " + " ".join(f"{p}={r[p]}" for p in PARTS))
     checks = check(found["alone"], found["host"], found["client"])
+    checks["expected_map"] = all(map_verified(text(log), role, args.map) for role, log in logs.items())
     print(" ".join(f"{k}={v}" for k, v in checks.items()))
     said, code = verdict(checks, *found.values())
-    print(said, f"(logs: {args.build / 'fps' / 'Saved' / 'Logs'}, {args.tag}_*.log)")
+    print(said, f"(map: {args.map}; logs: {log_root}, {args.tag}_*.log)")
     return code
 
 
