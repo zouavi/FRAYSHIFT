@@ -194,3 +194,90 @@ fn verify_zip_refuses_a_file_that_is_not_a_zip() {
     let (code, text) = tool(&["verify-zip", &file, &s.path("m.json")]);
     assert_eq!(code, 2, "{text}");
 }
+
+/// Killed at any moment, a repair leaves each file whole (old or new), and the next one ends it.
+#[test]
+fn a_repair_killed_at_any_moment_can_be_run_again() {
+    const FILES: usize = 12;
+    let old = |i: usize| vec![i as u8; 200_000];
+    let new = |i: usize| vec![i as u8 ^ 0xA5; 200_000];
+    let dir = TempDir::new().unwrap();
+    let p = |name: &str| dir.path().join(name).display().to_string();
+    fs::create_dir(p("source")).unwrap();
+    for i in 0..FILES {
+        fs::write(dir.path().join(format!("source/{i}.pak")), new(i)).unwrap();
+    }
+    let (code, text) = tool(&[
+        "manifest",
+        &p("source"),
+        "--version",
+        "2",
+        "-o",
+        &p("m.json"),
+    ]);
+    assert_eq!(code, 0, "{text}");
+    let pin = text.rsplit("sha256: ").next().unwrap().trim_end();
+
+    let mut partial = 0;
+    for round in 0..FILES {
+        let install = dir.path().join(format!("install{round}"));
+        fs::create_dir_all(install.join("Saved")).unwrap();
+        fs::write(install.join("Saved/career.json"), "mine").unwrap();
+        for i in 0..FILES {
+            fs::write(install.join(format!("{i}.pak")), old(i)).unwrap();
+        }
+        let (target, manifest, source) = (install.display().to_string(), p("m.json"), p("source"));
+        let args = [
+            "repair",
+            &target,
+            &manifest,
+            "--source",
+            &source,
+            "--apply",
+            "--manifest-sha256",
+            pin,
+        ];
+        let is_new = |i: usize| fs::read(install.join(format!("{i}.pak"))).unwrap() == new(i);
+        let mut child = Command::new(env!("CARGO_BIN_EXE_rixe-integrity"))
+            .args(args)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        // Kill once this many files are replaced, so the moment does not depend on the PC's speed.
+        let count = || {
+            (0..FILES)
+                .filter(|i| {
+                    fs::read(install.join(format!("{i}.pak"))).is_ok_and(|data| data == new(*i))
+                })
+                .count()
+        };
+        while count() < round && child.try_wait().unwrap().is_none() {}
+        let _ = child.kill();
+        child.wait().unwrap();
+
+        let done = (0..FILES).filter(|i| is_new(*i)).count();
+        for i in 0..FILES {
+            let data = fs::read(install.join(format!("{i}.pak"))).unwrap();
+            assert!(
+                data == old(i) || data == new(i),
+                "round {round}: {i}.pak is torn"
+            );
+        }
+        partial += usize::from(done > 0 && done < FILES);
+
+        let (code, text) = tool(&args);
+        assert_eq!(code, 0, "round {round}: {text}");
+        assert_eq!(count(), FILES, "round {round}");
+        assert_eq!(
+            fs::read(install.join("Saved/career.json")).unwrap(),
+            b"mine"
+        );
+        let left = fs::read_dir(&install).unwrap().count();
+        assert_eq!(left, FILES + 1, "round {round}: a temporary file stays");
+    }
+    // Otherwise the kills came too early or too late, and this test proved nothing.
+    assert!(
+        partial >= 4,
+        "only {partial} repairs were really cut in the middle"
+    );
+}
