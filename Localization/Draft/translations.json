@@ -2082,7 +2082,7 @@
   "RixeInspection,LabelBackTo2D267": {
     "en": "Back to 2D",
     "zh-Hans": "返回 2D",
-    "ja": "2D表示に戻る"
+    "ja": "2Dに戻る"
   },
   "RixeInspection,LabelBackToLoadouts276": {
     "en": "Back to loadouts",
@@ -3692,7 +3692,7 @@
   "RixePresentation,LabelMarksmanRifle551": {
     "en": "Marksman rifle",
     "zh-Hans": "精确射手步枪",
-    "ja": "マークスマンライフル"
+    "ja": "マークスマン"
   },
   "RixePresentation,LabelPistol554": {
     "en": "Pistol",
@@ -3717,7 +3717,7 @@
   "RixePresentation,LabelSniperRifle552": {
     "en": "Sniper rifle",
     "zh-Hans": "狙击步枪",
-    "ja": "スナイパーライフル"
+    "ja": "スナイパー"
   },
   "RixePrivateCodeSubsystem,LabelAConnectedPlayerIsUsingThisCodeT573": {
     "en": "A connected player is using this code. Try again shortly.",

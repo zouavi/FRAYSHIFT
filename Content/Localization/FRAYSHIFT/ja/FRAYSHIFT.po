@@ -3425,7 +3425,7 @@ msgstr "プレビューは利用できません"
 #: Source/fps/Private/RixeInspection.cpp(428)
 msgctxt "RixeInspection,LabelBackTo2D267"
 msgid "Retour 2D"
-msgstr "2D表示に戻る"
+msgstr "2Dに戻る"
 
 #. SourceLocation:	Source/fps/Private/RixeInspection.cpp(428)
 #: Source/fps/Private/RixeInspection.cpp(428)
@@ -5459,7 +5459,7 @@ msgstr "マシンガン"
 #: Source/fps/Private/RixePresentation.cpp(174)
 msgctxt "RixePresentation,LabelMarksmanRifle551"
 msgid "Fusil tactique"
-msgstr "マークスマンライフル"
+msgstr "マークスマン"
 
 #. SourceLocation:	Source/fps/Private/RixePresentation.cpp(174)
 #: Source/fps/Private/RixePresentation.cpp(174)
@@ -5489,7 +5489,7 @@ msgstr "ショットガン"
 #: Source/fps/Private/RixePresentation.cpp(175)
 msgctxt "RixePresentation,LabelSniperRifle552"
 msgid "Précision"
-msgstr "スナイパーライフル"
+msgstr "スナイパー"
 
 #. SourceLocation:	Source/fps/Private/RixePresentation.cpp(205)
 #: Source/fps/Private/RixePresentation.cpp(205)
