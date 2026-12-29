@@ -202,7 +202,7 @@ FString SRixeBugReportPanel::SavedRoot() const
 
 TArray<FString> SRixeBugReportPanel::KnownNames() const
 {
-	TArray<FString> Names = { FPlatformProcess::UserName(), FPlatformProcess::ComputerName() };
+	TArray<FString> Names = RixeBugReport::ComputerNames();
 	if (const URixeLocalProfileSubsystem* P = Profile.Get())
 	{
 		Names.Add(P->GetPseudonym());
