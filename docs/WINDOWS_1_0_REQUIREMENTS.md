@@ -94,7 +94,7 @@ A row can hold two states: the part that is proven and the part that is not.
 | HUD, radar, team pings, death summary | **Current** | `pings`, `recap` (§251); §§227, 239–241. Head/body labels are implemented since the 11B integration (`17adee6`); one-PC Development `a2a8f7d` native client logs contain both labels, including mixed zones. | Visual HUD review in the three languages; no finer body-zone granularity claimed |
 | Gamepad in the menus | **One PC cannot** without the device | Simulated input only (§§239, 243) | A real gamepad (#263) |
 | Local bug report (spec 69) | **Source verified** | #360 closed. Its README, redact.rs and report.rs match main. #452 provides Rust CI. | No fresh end-to-end privacy review of a real report |
-| Showcase website (spec 83) | **Partial** | Main source names test.10; public site returned HTTP 200 but still names test.8 and its direct ZIP returned 404 (§270). The test.10 ZIP endpoint returned 200. | Owner review before the existing test.10 site content is deployed; verify the live links afterward |
+| Showcase website (spec 83) | **Current** for the public test.10 showcase | The former test.8 ZIP returned 404. After owner approval, gh-pages `ca7fb700` deploys the existing test.10 page; live site, release, ZIP and SHA-256 links returned HTTP 200 (§270). | Future content changes require owner review; download integrity was not rerun |
 
 ## 6. Package, rights and publication (phases 6 and 7)
 
