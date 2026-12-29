@@ -728,7 +728,7 @@ bool FRixeGraphicsState::RenameCustomConfig(const FString& OldName, const FStrin
 	const int32 I = FindCustomConfig(OldName);
 	if (I == INDEX_NONE)
 	{
-		OutError = TEXT("Configuration introuvable.");
+		OutError = NSLOCTEXT("RixeGraphicsPanel", "LabelConfigurationNotFound185", "Configuration introuvable.").ToString();
 		return false;
 	}
 	const FString Clean = FRixeGraphicsRules::CleanCustomName(NewName);

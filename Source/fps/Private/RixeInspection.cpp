@@ -1,6 +1,7 @@
 #include "RixeInspection.h"
 #include "RixePresentation.h"
 #include "ImageUtils.h"
+#include "Rendering/DrawElements.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Components/DirectionalLightComponent.h"
@@ -122,10 +123,10 @@ struct FRixeStudio
 			Source->SetCastShadows(false);
 			Scene.AddComponent(Source, FTransform(Angle));
 		};
-		Light({-38, 15, 0}, 3.2f, {1.f, .89f, .74f});
-		Light({-24, 155, 0}, 14.f, {.38f, .82f, 1.f});
-		Light({48, -30, 0}, 1.15f, {.42f, .68f, 1.f});
-		Light({-74, 82, 0}, 4.f, {.8f, .94f, 1.f});
+		Light({-46, 35, 0}, 2.45f, {1.f, .86f, .70f});
+		Light({-19, 151, 0}, 17.f, {.25f, .88f, 1.f});
+		Light({36, -52, 0}, .83f, {.38f, .62f, 1.f});
+		Light({-67, 94, 0}, 3.5f, {.84f, .94f, 1.f});
 		Camera = NewObject<USceneCaptureComponent2D>();
 		Camera->bCaptureEveryFrame = false;
 		Camera->bCaptureOnMovement = false;
@@ -177,10 +178,12 @@ struct FRixeStudio
 		auto* Enamel = UMaterialInstanceDynamic::Create(Body[0].Get(), Scene.GetWorld());
 		Enamel->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(.006f,.012f,.02f));
 		Enamel->SetScalarParameterValue(TEXT("Wear"), 0.f);
-		Enamel->SetScalarParameterValue(TEXT("Roughness"), .28f);
+		Enamel->SetScalarParameterValue(TEXT("Roughness"), .36f);
+		Enamel->SetScalarParameterValue(TEXT("Grain"), .18f);
+		Enamel->SetScalarParameterValue(TEXT("Metallic"), .24f);
 		auto* Cyan = UMaterialInstanceDynamic::Create(Body[0].Get(), Scene.GetWorld());
 		Cyan->SetVectorParameterValue(TEXT("Emissive"), RixePresentation::Signal);
-		Cyan->SetScalarParameterValue(TEXT("EmissiveStrength"), 4.f);
+		Cyan->SetScalarParameterValue(TEXT("EmissiveStrength"), 11.f);
 		const double Unit = Weapon == TEXT("Pistol") || Weapon == TEXT("Revolver") ? .5 : 1.;
 		auto Stroke = [&](double Y, double Z, double Width, double Height, double Angle, bool bLit)
 		{
@@ -199,7 +202,9 @@ struct FRixeStudio
 		Stroke(-1.72,0,.32,1.48,-30,true);
 		Stroke(-.98,.52,1.28,.25,0,true);
 		Stroke(-1.04,-.04,.84,.21,0,true);
-		Stroke(1.03,-.52,2.4,.15,0,true);
+		Stroke(.64,-.52,1.58,.15,0,true);
+		Stroke(1.76,-.28,.19,.68,-28,true);
+		Stroke(2.14,-.28,.19,.68,-28,true);
 	}
 	TArray<TPair<UStaticMeshComponent*, FTransform>> Graphics;
 
@@ -318,6 +323,53 @@ struct FRixeStudio
 
 namespace
 {
+	// Shared framing in local image space, including side-by-side comparison.
+	// Keep the centre clear so the finish remains visible without a colour wash.
+	class SRixeStudioImage : public SImage
+	{
+	public:
+		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& Cull,
+			FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override
+		{
+			Layer = SImage::OnPaint(Args, Geometry, Cull, Out, Layer, Style, bEnabled) + 1;
+			const FVector2f Size = Geometry.GetLocalSize();
+			const FLinearColor Tint = Style.GetColorAndOpacityTint();
+			const FLinearColor Mist = FLinearColor(.025f,.14f,.19f,.17f) * Tint;
+			FSlateDrawElement::MakeGradient(Out, Layer, Geometry.ToPaintGeometry(), {
+				{FVector2f::ZeroVector, Mist},
+				{Size * .27f, FLinearColor::Transparent},
+				{Size * .72f, FLinearColor::Transparent},
+				{Size, Mist}
+			}, Orient_Horizontal);
+
+			const auto* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+			auto Line = [&](float X, float Y, float W, float H, FLinearColor Color)
+			{
+				FSlateDrawElement::MakeBox(Out, Layer + 1,
+					Geometry.ToPaintGeometry(FVector2f(W,H), FSlateLayoutTransform(FVector2f(X,Y))),
+					White, ESlateDrawEffect::None, Color * Tint);
+			};
+			const FLinearColor Edge(.12f,.36f,.42f,.65f);
+			for (bool Right : {false, true})
+			{
+				const float X = Right ? Size.X - 12 : 10;
+				for (bool Bottom : {false, true})
+				{
+					const float Y = Bottom ? Size.Y - 12 : 10;
+					Line(X, Bottom ? Y - 12 : Y, 2, 14, Edge);
+					Line(Right ? X - 28 : X, Y, 30, 2, Edge);
+				}
+				for (int32 i = -4; i <= 4; ++i)
+				{
+					const float Width = i == 0 ? 14 : 5;
+					Line(Right ? X + 2 - Width : X, Size.Y * .5f + 12 * i, Width, 2,
+						i == 0 ? RixePresentation::Signal : Edge);
+				}
+			}
+			return Layer + 1;
+		}
+	};
+
 	// Static studio portraits staged as Slate resources. A match card owns only
 	// the selected portrait. No preview world or scene capture is needed.
 	class SRixeWeaponCard : public SCompoundWidget
@@ -338,7 +390,7 @@ namespace
 			Image.SetResourceObject(Texture.Get());
 			Image.ImageSize = FVector2D(Texture->GetSizeX(), Texture->GetSizeY());
 			Image.DrawAs = ESlateBrushDrawType::Image;
-			ChildSlot[SNew(SBox).WidthOverride(864).HeightOverride(360)[SNew(SImage).Image(&Image).ColorAndOpacity(FLinearColor(.59f,.69f,.78f))]];
+			ChildSlot[SNew(SBox).WidthOverride(864).HeightOverride(360)[SNew(SRixeStudioImage).Image(&Image).ColorAndOpacity(FLinearColor(.59f,.69f,.78f))]];
 		}
 	private:
 		TStrongObjectPtr<UTexture2D> Texture;
@@ -440,7 +492,7 @@ void SRixeInspection::Refresh()
 			+ SVerticalBox::Slot().FillHeight(1)
 			[
 				SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
-				[SNew(SBox).WidthOverride(960).HeightOverride(400)[SNew(SImage).Image(&Studio->Images[i]).ColorAndOpacity(FLinearColor(.59f,.69f,.78f))]]
+				[SNew(SBox).WidthOverride(960).HeightOverride(400)[SNew(SRixeStudioImage).Image(&Studio->Images[i]).ColorAndOpacity(FLinearColor(.59f,.69f,.78f))]]
 			]
 		];
 	}
@@ -663,10 +715,18 @@ bool FRixeInspectionTest::RunTest(const FString& Parameters)
 	Panel->Studio->Submitted(true);
 	Panel->Studio->Submitted(true);
 	TestEqual(TEXT("Idle preview stops capturing"), Panel->Studio->SettlingFrames, 0);
+	TWeakPtr<FRixeStudio> Released = Panel->Studio;
 	Panel->bOpen = false;
 	Panel->Refresh();
 	TestFalse(TEXT("Back releases the studio"), Panel->Studio.IsValid());
+	TestFalse(TEXT("Back drops the last studio owner"), Released.IsValid());
+	Panel->bOpen = true;
+	Panel->Refresh();
+	Released = Panel->Studio;
+	TestTrue(TEXT("Reopened for direct exit"), Released.IsValid());
 	Panel->Close();
+	TestFalse(TEXT("Direct exit drops the last studio owner"), Released.IsValid());
+
 	TestTrue(TEXT("Leaving forgets the selection"), Panel->Current.Weapon.IsEmpty());
 	return true;
 }

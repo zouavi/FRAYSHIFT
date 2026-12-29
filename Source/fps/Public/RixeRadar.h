@@ -57,6 +57,9 @@ namespace RixeRadar
 	/** The keys a player can choose, in the order of the settings. */
 	FPS_API TConstArrayView<FKey> PingKeys();
 
+	/** Local 20 m sector, independent of heading and zoom. */
+	FPS_API FString Sector(const FVector2D& Position);
+
 	/** Place on the radar (X right, Y down, 1 = the edge) of something Offset centimetres away from a player facing Yaw. */
 	FPS_API FVector2D ToRadar(const FVector2D& Offset, double Yaw, double Range);
 

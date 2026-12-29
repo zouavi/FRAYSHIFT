@@ -43,6 +43,14 @@ namespace RixePresentation
 		return Style;
 	}
 
+	const FButtonStyle& PrimaryButton()
+	{
+		static const FButtonStyle Style = FButtonStyle(Button())
+			.SetNormal(FSlateRoundedBoxBrush(FLinearColor(0.008f, 0.18f, 0.17f), 3.f, Signal, 2.f))
+			.SetHovered(FSlateRoundedBoxBrush(FLinearColor(0.012f, 0.26f, 0.24f), 3.f, FLinearColor::White, 2.f));
+		return Style;
+	}
+
 	const FSlateBrush* Panel()
 	{
 		static const FSlateRoundedBoxBrush Brush(Ink, 6.f, Edge, 1.f);
@@ -286,7 +294,7 @@ namespace RixePresentation
 				}
 				else if (Name == TEXT("ScoreBox"))
 				{
-					Border->SetBrush(FSlateRoundedBoxBrush(Ink, 3.f, Edge, 1.f));
+					Border->SetBrush(FSlateRoundedBoxBrush(Ink, 4.f, FLinearColor(0.20f, 0.36f, 0.42f), 2.f));
 					Border->SetBrushColor(FLinearColor::White);
 				}
 			}
@@ -296,10 +304,16 @@ namespace RixePresentation
 				FButtonStyle Style = Control->GetStyle();
 				const bool bTab = Name.StartsWith(TEXT("Tab"));
 				const bool bPrimary = Name == TEXT("BtnResume") || Name == TEXT("BtnHost");
+				if (bPrimary)
+				{
+					Style.SetNormal(PrimaryButton().Normal).SetHovered(PrimaryButton().Hovered);
+					Control->SetStyle(Style);
+					return;
+				}
 				const FLinearColor Fill = bTab ? FLinearColor(0.018f, 0.044f, 0.042f) :
-					bPrimary ? FLinearColor(0.012f, 0.17f, 0.165f) : FLinearColor(0.025f, 0.052f, 0.085f);
+					FLinearColor(0.025f, 0.052f, 0.085f);
 				const FLinearColor Rim = Name == TEXT("BtnQuit") ? FLinearColor(0.75f, 0.13f, 0.08f) :
-					bPrimary ? Signal : Edge;
+					Edge;
 				Style.SetNormal(FSlateRoundedBoxBrush(Fill, 3.f, Rim, 1.f));
 				Style.SetHovered(FSlateRoundedBoxBrush(Fill * 1.3f, 3.f, Signal, 2.f));
 				Style.SetPressed(FSlateRoundedBoxBrush(Ink, 3.f, Signal, 2.f));

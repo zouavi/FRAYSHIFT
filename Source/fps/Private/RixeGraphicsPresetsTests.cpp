@@ -451,6 +451,7 @@ bool FRixeGraphicsCustomTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("active name follows the rename"), S.CustomName, FString(TEXT("LAN")));
 	TestFalse(TEXT("rename onto an existing name"), S.RenameCustomConfig(TEXT("LAN"), TEXT("portable"), Err));
 	TestFalse(TEXT("rename missing"), S.RenameCustomConfig(TEXT("nope"), TEXT("x"), Err));
+	TestEqual(TEXT("missing configuration message"), Err, NSLOCTEXT("RixeGraphicsPanel", "LabelConfigurationNotFound185", "Configuration introuvable.").ToString());
 	TestFalse(TEXT("select missing"), S.SelectCustomConfig(TEXT("nope")));
 
 	// Round trip through the file.

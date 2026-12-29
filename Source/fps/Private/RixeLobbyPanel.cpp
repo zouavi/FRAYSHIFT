@@ -93,8 +93,8 @@ namespace RixeLobby
 
 			const auto Left = SNew(SVerticalBox);
 			Left->AddSlot().AutoHeight()[Label(NSLOCTEXT("RixeLobbyPanel", "PrivateLobby", "SALON PRIVÉ"), 13, Signal)];
-			Left->AddSlot().AutoHeight().Padding(0,5,0,0)[Label(MapTitle, 32)];
-			Left->AddSlot().AutoHeight().Padding(0,2,0,16)[SAssignNew(ModeText, STextBlock)
+			Left->AddSlot().AutoHeight().Padding(0,5,0,0)[RixePresentation::Title(MapTitle)];
+			Left->AddSlot().AutoHeight().Padding(0,2,0,16)[SAssignNew(ModeText, STextBlock).ColorAndOpacity(FLinearColor::White)
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))];
 			if (PC->HasAuthority())
 			{
@@ -130,7 +130,8 @@ namespace RixeLobby
 				{
 					if (auto* Mode = Host(); Mode && !Mode->Launch())
 						Notice->SetText(NSLOCTEXT("RixeLobbyPanel", "LaunchUnavailable", "Lancement indisponible"));
-				}, true);
+				});
+				Launch->SetButtonStyle(&RixePresentation::PrimaryButton());
 				Launch->SetToolTipText(NSLOCTEXT("RixeLobbyPanel", "ReadyTooltip", "Tous les joueurs doivent être prêts."));
 				Left->AddSlot().AutoHeight().Padding(0,8,0,0)[Launch.ToSharedRef()];
 			}
@@ -233,6 +234,7 @@ namespace RixeLobby
 			if (!State || !Me) return;
 			ModeText->SetText(State->bGunGame ? NSLOCTEXT("RixeLobbyPanel", "GunGame", "JEU D'ARMES") : NSLOCTEXT("RixeLobbyPanel", "TeamDeathmatch", "MATCH À MORT PAR ÉQUIPE"));
 			Ready->SetEnabled(!State->bLaunching);
+			Ready->SetButtonStyle(Me->bLobbyReady ? &RixePresentation::Button() : &RixePresentation::PrimaryButton());
 			if (State->bLaunching) Notice->SetText(NSLOCTEXT("RixeLobbyPanel", "Launching", "Lancement en cours…"));
 			Pause->SetEnabled(!View->bFixed);
 			PauseText->SetText(View->bFixed ? NSLOCTEXT("RixeLobbyPanel", "FixedView", "Vue fixe") :

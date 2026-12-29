@@ -582,7 +582,7 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 				AllottedGeometry.ToPaintGeometry(FVector2f(W, H), FSlateLayoutTransform(FVector2f(X, Y))),
 				&White, ESlateDrawEffect::None, Tint);
 		};
-		Plate(CentreX - 68.f, Top, 136.f, Height, FLinearColor(0.004f, 0.01f, 0.02f, 0.8f));
+		Plate(CentreX - 68.f, Top, 136.f, Height, FLinearColor(0.004f, 0.01f, 0.02f, 0.94f));
 		const bool bUrgent = Left >= 0 && Left <= 60;
 		Plate(CentreX - 22.f, Top + Height, 44.f, 2.f, bUrgent ? FLinearColor(1.f, 0.45f, 0.08f) : RixePresentation::Signal);
 	}
@@ -596,8 +596,8 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 	if (GS->MatchScoreLimit > 0)
 	{
 		RixeMatchClock::DrawCentredText(OutDrawElements, LayerId + 1, AllottedGeometry,
-			FString::Format(*NSLOCTEXT("RixeMatchClock", "LabelTarget0401", "OBJECTIF {0}").ToString(), {FString::FromInt(GS->MatchScoreLimit)}), FCoreStyle::GetDefaultFontStyle("Bold", 11), CentreX, Top,
-			FLinearColor(0.75f, 0.9f, 1.f, 0.85f));
+			FString::Format(*NSLOCTEXT("RixeMatchClock", "LabelTarget0401", "OBJECTIF {0}").ToString(), {FString::FromInt(GS->MatchScoreLimit)}), FCoreStyle::GetDefaultFontStyle("Bold", 13), CentreX, Top,
+			FLinearColor(0.8f, 0.94f, 1.f));
 		Top += 22.f;
 	}
 	if (GS->bGunGame)
