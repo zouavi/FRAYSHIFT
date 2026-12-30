@@ -15,8 +15,8 @@ Ces cinq fonctionnalités sont approuvées et planifiées. Elles ne sont pas con
 - Répliquer seulement le type de geste et les informations utiles, avec des limites anti-spam ; ne pas attribuer de points ou de progression à leur répétition.
 - Prévoir des commandes accessibles au clavier et à la manette, configurables et compatibles avec les options d'accessibilité.
 
-### 23.2 Échauffement pré-match de dix secondes — isolation totale des équipes
-- Avant le début officiel de chaque partie, prévoir une phase d'échauffement de **10 secondes**, inspirée des salons d'échauffement des anciens Call of Duty.
+### 23.2 Échauffement pré-match de huit secondes — isolation totale des équipes
+- Pour tous les modes, actuels et futurs, avant le début officiel de chaque partie ou tentative, prévoir une phase d'échauffement de **8 secondes**, inspirée des salons d'échauffement des anciens Call of Duty.
 - Pendant cette phase, chaque joueur peut librement marcher, courir, sprinter, sauter, viser, tirer, recharger, changer d'arme et tester les grenades ou équipements disponibles dans le mode.
 - Les joueurs peuvent entendre les sons de leur propre équipe, mais **aucun son de l'équipe adverse ne doit leur parvenir** : tirs, impacts, explosions, grenades, pas, sauts, rechargements, voix, communications et autres événements audio.
 - L'isolation doit être appliquée techniquement côté serveur et/ou par le système de réplication audio : ne pas simplement baisser le volume adverse dans les réglages locaux. Aucun événement audio adverse ne doit être transmis ou rendu audible pendant cette phase.
@@ -24,7 +24,7 @@ Ces cinq fonctionnalités sont approuvées et planifiées. Elles ne sont pas con
 - Prévoir une séparation des espaces ou des instances d'échauffement si nécessaire afin d'empêcher les joueurs de voir l'équipe adverse. Si les joueurs partagent physiquement la même carte, masquer les silhouettes, noms, effets, projectiles et autres indices visuels adverses.
 - Les joueurs peuvent tester librement les armes et équipements ; les munitions peuvent être réapprovisionnées et les réapparitions rapides autorisées pour éviter les temps morts.
 - Les tirs, dégâts, grenades, éliminations et autres actions de l'échauffement ne comptent pas dans les statistiques, le score, les défis, les replays officiels ou le résultat de la partie. Aucun effet persistant ne doit influencer le début officiel.
-- À la fin des dix secondes, terminer l'échauffement, réinitialiser les états nécessaires (santé, munitions, grenades, positions et équipements selon les règles du mode), puis démarrer simultanément la partie officielle pour les deux équipes.
+- À la fin des huit secondes, terminer l'échauffement, réinitialiser les états nécessaires (santé, munitions, grenades, positions et équipements selon les règles du mode), puis démarrer simultanément la partie officielle pour les deux équipes.
 - Synchroniser le compte à rebours avec l'autorité de partie. Gérer proprement les chargements tardifs, pertes de connexion et arrivées tardives ; ne pas démarrer avec des états différents entre clients.
 - L'échauffement doit être identique pour tous les joueurs du match et ne doit procurer aucun avantage d'information ou de position au lancement officiel.
 

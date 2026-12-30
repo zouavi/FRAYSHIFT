@@ -301,6 +301,7 @@ bool URixeAudioSubsystem::IsBulletClass(const UClass* Class)
 
 void URixeAudioSubsystem::WatchActor(AActor* Actor)
 {
+	if (Actor && ARixeGameState::InPrematch(Actor->GetWorld())) return;
 	if (!Actor)
 	{
 		return;
@@ -435,6 +436,7 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 	LocalSnapshot.Reset();
 	for (TActorIterator<ACharacter> It(World); It; ++It)
 	{
+		if (const ARixeGameState* State = Cast<ARixeGameState>(GS); State && !State->CanObserve(LocalPawn, *It)) continue;
 		const FRixePawnSnapshot S = Snapshot(*It, *It == LocalPawn);
 		Tracker.ObservePawn(S, DeltaTime, Events);
 		if (S.bLocal)
@@ -457,7 +459,7 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 			Winning = URixeMatchLibrary::FreeForAllResultFor(Match->GunGameWinners, PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString());
 			LocalTeam = 0;
 		}
-		Tracker.ObserveMatch(Winning, LocalTeam, Match->GetRemainingSeconds(), Local.Key != 0, Events);
+		Tracker.ObserveMatch(Winning, LocalTeam, Match->GetRemainingSeconds(), Match->HasOfficiallyStarted() && Local.Key != 0, Events);
 	}
 	if (const ARixePlayerState* PS = Cast<ARixePlayerState>(PC->PlayerState))
 	{

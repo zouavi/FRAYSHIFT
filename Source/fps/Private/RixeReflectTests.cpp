@@ -64,6 +64,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeMatchClockStartTest, "RIXE.MatchClock.Star
 
 bool FRixeMatchClockStartTest::RunTest(const FString& Parameters)
 {
+	TestEqual(TEXT("every mode has a full eight seconds"), ARixeGameState::WarmupSeconds, 8.0);
+	TestTrue(TEXT("team members"), ARixeGameState::CanSharePractice(false, false, 1, 1));
+	TestFalse(TEXT("opponents"), ARixeGameState::CanSharePractice(false, false, 0, 1));
+	TestFalse(TEXT("unassigned"), ARixeGameState::CanSharePractice(false, false, -1, -1));
+	TestFalse(TEXT("FFA even on the same underlying team"), ARixeGameState::CanSharePractice(true, false, 0, 0));
+	TestTrue(TEXT("FFA self"), ARixeGameState::CanSharePractice(true, true, -1, -1));
 	TestTrue(TEXT("everybody loaded"), URixeMatchLibrary::CanStartClock(2, 0, 0.0));
 	TestFalse(TEXT("one player still loading"), URixeMatchLibrary::CanStartClock(1, 1, 5.0));
 	TestFalse(TEXT("nobody there yet"), URixeMatchLibrary::CanStartClock(0, 0, 5.0));

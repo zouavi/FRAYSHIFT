@@ -4653,7 +4653,7 @@
       "text_id": "Label01Tier23Kills4400",
       "fr_source": "{0}. {1} : palier {2}/{3}, {4} élimination",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:464"
+        "Source/fps/Private/RixeMatchClock.cpp:630"
       ]
     },
     {
@@ -4661,7 +4661,7 @@
       "text_id": "Label01Tier23Kills4400Plural",
       "fr_source": "{0}. {1} : palier {2}/{3}, {4} éliminations",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:463"
+        "Source/fps/Private/RixeMatchClock.cpp:629"
       ]
     },
     {
@@ -4669,7 +4669,7 @@
       "text_id": "LabelBlueTeamWins392",
       "fr_source": "VICTOIRE DE L'ÉQUIPE BLEUE",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:419"
+        "Source/fps/Private/RixeMatchClock.cpp:585"
       ]
     },
     {
@@ -4677,7 +4677,7 @@
       "text_id": "LabelDraw393",
       "fr_source": "ÉGALITÉ",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:420"
+        "Source/fps/Private/RixeMatchClock.cpp:586"
       ]
     },
     {
@@ -4685,7 +4685,7 @@
       "text_id": "LabelFinalWeapon398",
       "fr_source": "DERNIÈRE ARME",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:447"
+        "Source/fps/Private/RixeMatchClock.cpp:613"
       ]
     },
     {
@@ -4693,7 +4693,7 @@
       "text_id": "LabelMatchOver394",
       "fr_source": "FIN DE LA PARTIE",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:421"
+        "Source/fps/Private/RixeMatchClock.cpp:587"
       ]
     },
     {
@@ -4701,7 +4701,7 @@
       "text_id": "LabelNext397",
       "fr_source": "ENSUITE : ",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:447"
+        "Source/fps/Private/RixeMatchClock.cpp:613"
       ]
     },
     {
@@ -4709,7 +4709,7 @@
       "text_id": "LabelRedTeamWins391",
       "fr_source": "VICTOIRE DE L'ÉQUIPE ROUGE",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:418"
+        "Source/fps/Private/RixeMatchClock.cpp:584"
       ]
     },
     {
@@ -4717,7 +4717,7 @@
       "text_id": "LabelReturningToLobbyInAFewSeconds384",
       "fr_source": "Retour au lobby dans quelques secondes",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:154"
+        "Source/fps/Private/RixeMatchClock.cpp:160"
       ]
     },
     {
@@ -4725,7 +4725,7 @@
       "text_id": "LabelTarget0401",
       "fr_source": "OBJECTIF {0}",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:599"
+        "Source/fps/Private/RixeMatchClock.cpp:776"
       ]
     },
     {
@@ -4733,7 +4733,7 @@
       "text_id": "LabelTier012396",
       "fr_source": "PALIER {0}/{1} : {2}",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:444"
+        "Source/fps/Private/RixeMatchClock.cpp:610"
       ]
     },
     {
@@ -4741,7 +4741,7 @@
       "text_id": "LabelTopOpponent0Tier1399",
       "fr_source": "MEILLEUR ADVERSAIRE : {0}, PALIER {1}",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:452"
+        "Source/fps/Private/RixeMatchClock.cpp:618"
       ]
     },
     {
@@ -4749,7 +4749,15 @@
       "text_id": "LabelWinner395",
       "fr_source": "VICTOIRE DE ",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:433"
+        "Source/fps/Private/RixeMatchClock.cpp:599"
+      ]
+    },
+    {
+      "namespace": "RixeMatchClock",
+      "text_id": "Warmup",
+      "fr_source": "ÉCHAUFFEMENT  {0}",
+      "references": [
+        "Source/fps/Private/RixeMatchClock.cpp:744"
       ]
     },
     {
@@ -6566,7 +6574,7 @@
       "fr_source": "Exporter (CSV et JSON)",
       "references": [
         "Source/fps/Private/RixeSavePanel.cpp:120",
-        "Source/fps/Private/RixeTestCommands.cpp:1682"
+        "Source/fps/Private/RixeTestCommands.cpp:1719"
       ]
     },
     {
@@ -6599,7 +6607,7 @@
       "fr_source": "Historique des parties",
       "references": [
         "Source/fps/Private/RixeSavePanel.cpp:57",
-        "Source/fps/Private/RixeTestCommands.cpp:1769"
+        "Source/fps/Private/RixeTestCommands.cpp:1806"
       ]
     },
     {
@@ -6679,7 +6687,7 @@
       "text_id": "Label0More632",
       "fr_source": "+ {0} autres",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:824"
+        "Source/fps/Private/RixeScoreboard.cpp:827"
       ]
     },
     {
@@ -6687,7 +6695,7 @@
       "text_id": "Label0Team630",
       "fr_source": "ÉQUIPE {0}",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:777"
+        "Source/fps/Private/RixeScoreboard.cpp:780"
       ]
     },
     {
@@ -6695,7 +6703,7 @@
       "text_id": "LabelAst751",
       "fr_source": "ASSIST.",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:799"
+        "Source/fps/Private/RixeScoreboard.cpp:802"
       ]
     },
     {
@@ -6703,7 +6711,7 @@
       "text_id": "LabelBlue747",
       "fr_source": "BLEUE",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:766"
+        "Source/fps/Private/RixeScoreboard.cpp:769"
       ]
     },
     {
@@ -6711,7 +6719,7 @@
       "text_id": "LabelBot754",
       "fr_source": "BOT",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:841"
+        "Source/fps/Private/RixeScoreboard.cpp:844"
       ]
     },
     {
@@ -6719,7 +6727,7 @@
       "text_id": "LabelDeaths752",
       "fr_source": "MORTS",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:802"
+        "Source/fps/Private/RixeScoreboard.cpp:805"
       ]
     },
     {
@@ -6727,7 +6735,7 @@
       "text_id": "LabelFreeForAll629",
       "fr_source": "CHACUN POUR SOI",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:777"
+        "Source/fps/Private/RixeScoreboard.cpp:780"
       ]
     },
     {
@@ -6735,7 +6743,7 @@
       "text_id": "LabelKills631",
       "fr_source": "ÉLIM.",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:801"
+        "Source/fps/Private/RixeScoreboard.cpp:804"
       ]
     },
     {
@@ -6743,7 +6751,7 @@
       "text_id": "LabelMatchOver626",
       "fr_source": "FIN DE PARTIE",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:741"
+        "Source/fps/Private/RixeScoreboard.cpp:744"
       ]
     },
     {
@@ -6751,7 +6759,7 @@
       "text_id": "LabelPing753",
       "fr_source": "PING",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:803"
+        "Source/fps/Private/RixeScoreboard.cpp:806"
       ]
     },
     {
@@ -6759,7 +6767,7 @@
       "text_id": "LabelPlayer748",
       "fr_source": "JOUEUR",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:790"
+        "Source/fps/Private/RixeScoreboard.cpp:793"
       ]
     },
     {
@@ -6767,7 +6775,7 @@
       "text_id": "LabelPointsKill0Assist1TeamWin2628",
       "fr_source": "Points : élimination {0}, assistance {1}, victoire de l'équipe {2}",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:745"
+        "Source/fps/Private/RixeScoreboard.cpp:748"
       ]
     },
     {
@@ -6775,7 +6783,7 @@
       "text_id": "LabelPts750",
       "fr_source": "PTS",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:798"
+        "Source/fps/Private/RixeScoreboard.cpp:801"
       ]
     },
     {
@@ -6783,7 +6791,7 @@
       "text_id": "LabelRed746",
       "fr_source": "ROUGE",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:766"
+        "Source/fps/Private/RixeScoreboard.cpp:769"
       ]
     },
     {
@@ -6791,7 +6799,7 @@
       "text_id": "LabelScoreboard627",
       "fr_source": "TABLEAU DES SCORES",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:741"
+        "Source/fps/Private/RixeScoreboard.cpp:744"
       ]
     },
     {
@@ -6799,7 +6807,7 @@
       "text_id": "LabelTier749",
       "fr_source": "PALIER",
       "references": [
-        "Source/fps/Private/RixeScoreboard.cpp:794"
+        "Source/fps/Private/RixeScoreboard.cpp:797"
       ]
     },
     {

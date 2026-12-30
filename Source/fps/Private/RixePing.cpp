@@ -91,7 +91,7 @@ bool RixePings::IsAlive(const APawn* Pawn)
 bool RixePings::InTeamMatch(const UWorld* World)
 {
 	const ARixeGameState* GS = World ? World->GetGameState<ARixeGameState>() : nullptr;
-	return GS && !GS->bGunGame && GS->GetWinningTeam() == 0;
+	return GS && GS->HasOfficiallyStarted() && !GS->bGunGame && GS->GetWinningTeam() == 0;
 }
 
 bool RixePings::Make(const APlayerController& Sender, ERixePing Asked, FRixePing& Out)

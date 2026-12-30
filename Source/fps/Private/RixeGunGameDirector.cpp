@@ -488,6 +488,7 @@ void URixeGunGameDirector::HandleSpawned(AActor* Actor)
 
 void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
 {
+	if (ARixeGameState::InPrematch(GetWorld())) return;
 	if (!Match.IsRunning() && !Match.IsOver())
 	{
 		return;

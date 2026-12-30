@@ -94,6 +94,8 @@
 #include "RixeMatchHistoryPanel.h"
 #include "RixeMenuButtons.h"
 #include "RixePlayerState.h"
+#include "RixeMatchClock.h"
+#include "RixeCharacter.h"
 #include "RixeReflect.h"
 #include "RixeSavePanel.h"
 #include "RixeScoreboard.h"
@@ -1197,6 +1199,40 @@ static FString CareerLine(UGameInstance* GI)
 }
 
 #if RIXE_TEST_AIM
+// Development package only. Exercise real input and attempted lethal damage on disposable pawns.
+static void ExerciseWarmup(UWorld* W)
+{
+	const ARixeGameState* GS = W->GetGameState<ARixeGameState>();
+	APlayerController* PC = W->GetFirstPlayerController();
+	ARixeCharacter* Own = PC ? Cast<ARixeCharacter>(PC->GetPawn()) : nullptr;
+	if (!GS || !PC || !PC->IsLocalController() || !Own || !GEngine) return;
+	const double Left = GS->WarmupEnd - GS->GetServerWorldTimeSeconds();
+	if (GS->WarmupEnd > 0.0 && Own->bPracticePawn)
+	{
+		if (Left > 2.0)
+		{
+			Own->AddMovementInput(Own->GetActorForwardVector(), 1.f);
+			if (Own->HasAuthority()) UGameplayStatics::ApplyDamage(Own, 10000.f, PC, Own, nullptr);
+		}
+		GEngine->Exec(W, Left > 2.0 && (FMath::FloorToInt(Left * 4) % 2) ? TEXT("Input.+key LeftMouseButton") : TEXT("Input.-key LeftMouseButton"));
+	}
+	int32 Exposed = 0;
+	for (ACharacter* Other : TActorRange<ACharacter>(W))
+	{
+		if (!GS->HasOfficiallyStarted() && !GS->CanObserve(Own, Other) &&
+			(!GS->HasAuthority() || !PC->HiddenActors.Contains(Other) || Other->IsNetRelevantFor(PC, Own, Own->GetActorLocation()))) ++Exposed;
+	}
+	double Hp = 0.0;
+	RixeScore::ReadPawnHealth(Own, Hp);
+	const FVector At = Own->GetActorLocation();
+	const FRixePawnSnapshot S = URixeAudioSubsystem::Snapshot(Own, true);
+	UE_LOG(LogRixeTest, Log, TEXT("Practice live=%d pawn=%u temp=%d left=%.2f hp=%.0f ammo=%d xy=%.0f,%.0f exposed=%d %s"),
+		GS->HasOfficiallyStarted(), Own->GetUniqueID(), Own->bPracticePawn, Left, Hp, S.Bullets, At.X, At.Y, Exposed, *CareerLine(W->GetGameInstance()));
+}
+
+static FAutoConsoleCommandWithWorldAndArgs WarmupCmd(TEXT("rixe.test.warmup"), TEXT("Test only: move, fire and sample pre-match isolation."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* W) { Every(W, 0.1f, &ExerciseWarmup); }));
+
 static void WhereOnce(UWorld* W)
 {
 	const UNetDriver* Driver = W->GetNetDriver();
@@ -1375,6 +1411,7 @@ static APawn* VisibleEnemy(UWorld* W, APlayerController* PC, FVector& OutEye)
 
 static void MeetOnce(UWorld* W)
 {
+	if (ARixeGameState::InPrematch(W)) return;
 	if (W->GetNetMode() == NM_Client)
 	{
 		return;
@@ -1457,7 +1494,7 @@ static void Aim(const TArray<FString>& Args, UWorld* World)
 		}
 		APlayerController* PC = GI->GetFirstLocalPlayerController();
 		UWorld* W = GI->GetWorld();
-		if (!PC || !W || !PC->GetPawn())
+		if (!PC || !W || !PC->GetPawn() || ARixeGameState::InPrematch(W))
 		{
 			Release();
 			return true;
@@ -1547,7 +1584,7 @@ static void Hurt(const TArray<FString>& Args, UWorld* World)
 				Target = PC->GetPawn();
 			}
 		}
-		if (!Target || Target == LastHit)	// not back yet from the last hit
+		if (ARixeGameState::InPrematch(W) || !Target || Target == LastHit)	// not back yet from the last hit
 		{
 			SeenAt = -1.0;
 			return true;

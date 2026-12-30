@@ -1,6 +1,10 @@
 // RIXE team deathmatch standard (owner decision of 3 Dec 2026): first to 100, or the higher score after 10 minutes.
 #include "RixeMatchClock.h"
 #include "RixeGunGameDirector.h"
+#include "RixeCharacter.h"
+#include "RixeFrameCost.h"
+#include "RixePing.h"
+#include "RixeSharedPickups.h"
 #include "RixeLobby.h"
 #include "RixeNetStatsSubsystem.h"
 #include "RixePrivateCodeSubsystem.h"
@@ -64,6 +68,7 @@ namespace RixeMatchClockNames
 void ARixeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ARixeGameState, WarmupEnd);
 	DOREPLIFETIME(ARixeGameState, MatchEndTime);
 	DOREPLIFETIME(ARixeGameState, bReturnToLobby);
 	DOREPLIFETIME(ARixeGameState, MatchScoreLimit);
@@ -76,6 +81,7 @@ void ARixeGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 
 void ARixeGameState::MulticastRejoinNotice_Implementation(const FString& Player, int32 Seconds)
 {
+	if (!HasOfficiallyStarted()) return;
 	RixeCode::ShowNote(GetGameInstance(), URixeRejoinSubsystem::NoticeText(Player, Seconds));
 }
 
@@ -176,11 +182,175 @@ void ARixeGameState::OnRep_HudRules()
 	}
 }
 
+bool ARixeGameState::InPrematch(const UWorld* World)
+{
+	const ARixeGameState* GS = World ? World->GetGameState<ARixeGameState>() : nullptr;
+	return GS && !GS->HasOfficiallyStarted();
+}
+
+bool ARixeGameState::CanSharePractice(bool bFreeForAll, bool bSelf, int32 ViewerTeam, int32 SubjectTeam)
+{
+	return bSelf || (!bFreeForAll && ViewerTeam >= 0 && ViewerTeam <= 1 && ViewerTeam == SubjectTeam);
+}
+
+bool ARixeGameState::CanObserve(const APawn* Viewer, const APawn* Subject) const
+{
+	return HasOfficiallyStarted() || (Viewer && Subject && CanSharePractice(bGunGame, Viewer == Subject,
+		RixePings::TeamOf(Viewer), RixePings::TeamOf(Subject)));
+}
+
+void ARixeGameState::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	UWorld* World = GetWorld();
+	if (!HasAuthority() || !World->IsGameWorld()) return;
+	if (World->GetMapName().EndsWith(TEXT("Lvl_RixeRange")) ||
+		(World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"))))
+	{
+		WarmupEnd = -1.0;
+		return;
+	}
+	// Register before PostLogin creates the first pawn and its equipment.
+	PracticeSpawn = World->AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &ARixeGameState::WatchPracticeActor));
+	PracticeDispatch = World->OnPostTickDispatch().AddUObject(this, &ARixeGameState::FilterPractice);
+	// Also filter local input and projectiles created during this very frame, before replication/rendering.
+	PracticePostTick = FWorldDelegates::OnWorldPostActorTick.AddWeakLambda(this, [this](UWorld* W, ELevelTick, float)
+	{
+		if (W == GetWorld()) FilterPractice();
+	});
+}
+
+void ARixeGameState::WatchPracticeActor(AActor* Actor)
+{
+	if (!Actor || HasOfficiallyStarted()) return;
+	const bool bCharacter = Actor->IsA<ARixeCharacter>();
+	const bool bWeapon = URixeFrameCostSubsystem::IsWeaponClass(Actor->GetClass());
+	const FString Name = Actor->GetClass()->GetName();
+	if (!bCharacter && !bWeapon && !Name.Contains(TEXT("Projectile")) && !Name.Contains(TEXT("Grenade"))) return;
+
+	PracticeActors.Add(Actor);
+	Actor->bAlwaysRelevant = false;
+	if (bCharacter)
+	{
+		Actor->SetCanBeDamaged(false);
+	}
+	else
+	{
+		// Equipment can be spawned before its owner is set. Fail closed during that gap.
+		Actor->bOnlyRelevantToOwner = true;
+		Actor->bNetUseOwnerRelevancy = true;
+	}
+}
+
+void ARixeGameState::FilterPractice()
+{
+	// BP_ShooterPlayerController appends to this shared array in its server RPC.
+	// Drop messages after network dispatch, before HUD, audio and replication.
+	if (const FArrayProperty* Chat = RixeReflect::Find<FArrayProperty>(this, TEXT("ChatLog")))
+	{
+		FScriptArrayHelper_InContainer(Chat, this).EmptyValues();
+	}
+	APlayerController* Host = GetWorld()->GetFirstPlayerController();
+	if (!Host || !Host->IsLocalController()) return;
+	for (auto It = PracticeActors.CreateIterator(); It; ++It)
+	{
+		AActor* Actor = It->Get();
+		if (!Actor)
+		{
+			It.RemoveCurrentSwap();
+			continue;
+		}
+		const APawn* Pawn = Cast<APawn>(Actor);
+		if (!Pawn) Pawn = Cast<APawn>(Actor->GetOwner());
+		if (!Pawn) Pawn = Actor->GetInstigator();
+		if (CanObserve(Host->GetPawn(), Pawn))
+			Host->HiddenActors.Remove(Actor);
+		else
+			Host->HiddenActors.AddUnique(Actor);
+	}
+}
+
+void ARixeGameState::FinishWarmup()
+{
+	const double Now = GetServerWorldTimeSeconds();
+	if (Now < WarmupEnd)
+	{
+		GetWorldTimerManager().SetTimerForNextTick(this, &ARixeGameState::FinishWarmup);
+		return;
+	}
+	UWorld* World = GetWorld();
+	World->RemoveOnActorSpawnedHandler(PracticeSpawn);
+	World->OnPostTickDispatch().Remove(PracticeDispatch);
+	FWorldDelegates::OnWorldPostActorTick.Remove(PracticePostTick);
+	FilterPractice();
+	TArray<APlayerController*> Players;
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PC = It->Get();
+		if (!PC) continue;
+		if (PC->IsLocalController())
+		{
+			PC->HiddenActors.RemoveAll([this](const TObjectPtr<AActor>& A) { return !A || PracticeActors.Contains(A.Get()); });
+		}
+		if (APawn* Pawn = PC->GetPawn(); Pawn && Pawn->IsA<ARixeCharacter>())
+		{
+			Players.Add(PC);
+			// Suppress the Blueprint death/respawn callback. Replace all pawns before selecting any start.
+			Pawn->OnDestroyed.RemoveAll(PC);
+			PC->UnPossess();
+			Pawn->Destroy();
+		}
+	}
+	for (const auto& Item : PracticeActors)
+	{
+		if (AActor* Actor = Item.Get()) Actor->Destroy();
+	}
+	PracticeActors.Reset();
+	for (const auto& Item : SuspendedPickups)
+	{
+		if (AActor* Actor = Item.Get()) Actor->SetActorEnableCollision(true);
+	}
+	SuspendedPickups.Reset();
+
+	WarmupEnd = -1.0;
+	for (APlayerController* PC : Players)
+	{
+		for (const TCHAR* Field : { TEXT("RixeWeaponsUsed"), TEXT("RixeTriggerHeld"), TEXT("RixeReloading"), TEXT("RixeSprintSrv"),
+			TEXT("RixeAdsSrv"), TEXT("RixeAdsA0"), TEXT("RixeAdsT0"), TEXT("RixeActTokens"), TEXT("RixeActTokenTime"),
+			TEXT("RixeChatCount"), TEXT("RixeChatLastMsg"), TEXT("RixeChatLastTime"), TEXT("RixeChatWinStart"), TEXT("LastChatTime") })
+		{
+			if (FProperty* Prop = PC->GetClass()->FindPropertyByName(Field))
+				Prop->CopyCompleteValue_InContainer(PC, PC->GetClass()->GetDefaultObject());
+		}
+		// Same spawn path as a normal respawn, including team, loadout and adaptive start.
+		if (UFunction* Spawn = PC->FindFunction(TEXT("RixeSpawnAtTeamStart")); Spawn && Spawn->ParmsSize == 0)
+			PC->ProcessEvent(Spawn, nullptr);
+		else if (AGameModeBase* Mode = World->GetAuthGameMode())
+			Mode->RestartPlayer(PC);
+	}
+	UE_LOG(LogRixeMatch, Log, TEXT("Warmup released %.6f players=%d spawned=%d"), Now, Players.Num(),
+		Players.FilterByPredicate([](const APlayerController* PC) { return PC->GetPawn() != nullptr; }).Num());
+	if (Rules.IsValid()) StartClock();
+	OnOfficialStart.Broadcast();
+	ForceNetUpdate();
+	if (bReturnToLobby && !bGunGame)
+		GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::CheckScoreRestart, 0.25f, true);
+}
+
 void ARixeGameState::BeginPlay()
 {
 	Super::BeginPlay();
 	if (HasAuthority())
 	{
+		if (HasOfficiallyStarted()) return;
+		for (AActor* Actor : TActorRange<AActor>(GetWorld()))
+		{
+			if (URixeSharedPickups::IsPickup(Actor) && Actor->GetActorEnableCollision())
+			{
+				SuspendedPickups.Add(Actor);
+				Actor->SetActorEnableCollision(false);
+			}
+		}
 		bReturnToLobby = IsLobbyMatch(GetWorld());
 		if (bReturnToLobby) OnRep_HudRules();
 
@@ -191,23 +361,19 @@ void ARixeGameState::BeginPlay()
 
 void ARixeGameState::ServerTick()
 {
-	// Retries until the map's rules actor is found, then waits for the players, then stops: the end of the time is a
-	// one-shot timer.
-	if (Rules.IsValid() || ApplyRules())
+	// The common start gate also applies to modes without the team score/time rules actor.
+	if (!Rules.IsValid() && StartAttempts < 20 && !ApplyRules())
 	{
-		if (PlayersReady())
-		{
-			GetWorldTimerManager().ClearTimer(TickHandle);
-			StartClock();
-			if (bReturnToLobby && !bGunGame)
-				GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::CheckScoreRestart, 0.25f, true);
-		}
+		if (++StartAttempts < 20) return;
+		RulesAppliedAt = GetWorld()->GetTimeSeconds();
+		UE_LOG(LogRixeMatch, Log, TEXT("No team rules actor, warmup without the team match clock."));
 	}
-	else if (++StartAttempts >= 20)
-	{
-		UE_LOG(LogRixeMatch, Warning, TEXT("Match clock off: no match rules actor (ScoreLimit + RestartMatch) in this map."));
-		GetWorldTimerManager().ClearTimer(TickHandle);
-	}
+	if (!PlayersReady()) return;
+	GetWorldTimerManager().ClearTimer(TickHandle);
+	WarmupEnd = GetServerWorldTimeSeconds() + WarmupSeconds;
+	ForceNetUpdate();
+	UE_LOG(LogRixeMatch, Log, TEXT("Warmup start %.6f deadline %.6f"), GetServerWorldTimeSeconds(), WarmupEnd);
+	GetWorldTimerManager().SetTimer(TickHandle, this, &ARixeGameState::FinishWarmup, WarmupSeconds, false);
 }
 
 void ARixeGameState::OnTimeUp()
@@ -299,7 +465,7 @@ bool ARixeGameState::ApplyRules()
 
 bool ARixeGameState::EndMatch(int32 Result)
 {
-	if (!HasAuthority() || Result == 0 || GetWinningTeam() != 0)
+	if (!HasAuthority() || !HasOfficiallyStarted() || Result == 0 || GetWinningTeam() != 0)
 	{
 		return false;
 	}
@@ -568,6 +734,17 @@ int32 URixeMatchClockWidget::NativePaint(const FPaintArgs& Args, const FGeometry
 				RixeScore::PanelTop(AllottedGeometry.GetLocalSize().Y, 34.f + 20.f * Lines.Num(), true));
 		}
 		return LayerId + 2;
+	}
+	if (!GS->HasOfficiallyStarted())
+	{
+		if (GS->WarmupEnd > 0.0)
+		{
+			const int32 Count = FMath::Clamp(FMath::CeilToInt(GS->WarmupEnd - GS->GetServerWorldTimeSeconds()), 1, 8);
+			RixeMatchClock::DrawCentredText(OutDrawElements, LayerId + 1, AllottedGeometry,
+				FString::Format(*NSLOCTEXT("RixeMatchClock", "Warmup", "ÉCHAUFFEMENT  {0}").ToString(), {FString::FromInt(Count)}),
+				FCoreStyle::GetDefaultFontStyle("Bold", 20), CentreX, RixePresentation::ClockTop, RixePresentation::Signal);
+		}
+		return LayerId + 1;
 	}
 	const int32 Left = GS->GetRemainingSeconds();
 	// Under the HUD's score box and team label (WBP_RixeHUD, top centre, same DPI-scaled units), or in their place.

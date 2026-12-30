@@ -284,6 +284,7 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 		MatchSeenFrom = 0.0;
 		RecentBots.Reset();
 	}
+	if (!GS->HasOfficiallyStarted()) return true;
 	const APlayerController* PC = LP->GetPlayerController(World);
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	if (Pawn)
