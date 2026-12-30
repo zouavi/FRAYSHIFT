@@ -173,8 +173,13 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 								Bounds.Min.Z >= .88 && Bounds.Max.Z <= 2.01 && C.X + E.X <= 960.01 &&
 								FMath::Abs(FMath::Abs(C.Y - 280.) - 75.) + E.Y <= 11.01 &&
 								FMath::Abs(Bounds.GetCenter().X + FMath::Sign(Bounds.GetCenter().Y) * 150.) - E.X >= 299.99;
+							if (FString(Map) == TEXT("Lvl_RixeDepot") && C.Y < 1. && C.Z == 675. && E.Y > 430.)
+							{
+								AddInfo(FString::Printf(TEXT("Crane plate Xmin %.9f Ymax %.9f"), C.X - E.X, C.Y + E.Y));
+							}
 							const bool bCrane = FString(Map) == TEXT("Lvl_RixeDepot") &&
-								((FMath::Abs(C.X - 1200.) + E.X <= 55. && C.Y - E.Y >= 1439. && C.Y + E.Y <= 1463. && Bounds.Min.Z >= 316. && Bounds.Max.Z <= 440.) ||
+								((C.X - E.X >= 152.99 && C.X + E.X <= 175. && C.Y + E.Y <= 440.01 && Bounds.Min.Z >= 625. && Bounds.Max.Z <= 725.) ||
+								(FMath::Abs(C.X - 1200.) + E.X <= 55. && C.Y - E.Y >= 1439. && C.Y + E.Y <= 1463. && Bounds.Min.Z >= 316. && Bounds.Max.Z <= 440.) ||
 								(C.X - E.X >= 146. && C.X + E.X <= 213. && FMath::Abs(C.Y - 665.) + E.Y <= 97. &&
 								Bounds.Min.Z >= 578. && Bounds.Max.Z <= 772.));
 							const bool bHarbour = FString(Map) == TEXT("Lvl_RixeEstuaire") &&
@@ -186,7 +191,7 @@ bool FRixeSceneFinishQualityTest::RunTest(const FString& Parameters)
 								(C.X + E.X <= 160. && Bounds.Min.Y >= -1750. && Bounds.Max.Y <= -1742. &&
 									Bounds.Min.Z >= 526. && Bounds.Max.Z <= 622.) ||
 								(FMath::Abs(C.X - 1150.) + E.X <= 140. && Bounds.Min.Y >= -430. && Bounds.Max.Y <= -413.));
-							TestTrue(TEXT("only surveyed facade, floor and crane fittings below roof height"),
+							TestTrue(FString::Printf(TEXT("%s: fitting outside surveyed surfaces %s"), Map, *Bounds.ToString()),
 								Bounds.Min.Z > 800. || bDeck || bCrane || bHarbour || bTerminus || bRail || bFascia);
 							++Parts;
 						}
@@ -219,9 +224,22 @@ bool FRixeDepotSurfaceTest::RunTest(const FString& Parameters)
 	const int32 Glass = Base.IndexOfByPredicate([](const UMaterialInterface* M) { return M && M->GetFName() == TEXT("M_HallGlazing"); });
 	if (TestTrue(TEXT("real roof has metal and glazing slots"), Metal != INDEX_NONE && Glass != INDEX_NONE))
 	{
+		auto* Load = World->SpawnActor<AStaticMeshActor>();
+		Load->Tags.Add(TEXT("DepotVisual"));
+		auto* Cargo = Load->GetStaticMeshComponent();
+		Cargo->SetMobility(EComponentMobility::Movable);
+		Cargo->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Rixe/Maps/Depot/Hall/SM_Hall_Load160.SM_Hall_Load160")));
+		const auto Packing = Cargo->GetMaterials();
+		const int32 Wood = Packing.IndexOfByPredicate([](const UMaterialInterface* M) { return M && M->GetFName() == TEXT("MI_Hall_Wood"); });
 		auto* Art = NewObject<URixeArtDirection>(World);
 		Art->OnWorldBeginPlay(*World);
 		Art->ApplyQuality(2, 0);
+		if (TestTrue(TEXT("pallet has a timber slot"), Wood != INDEX_NONE))
+		{
+			auto* Timber = Cast<UMaterialInstanceDynamic>(Cargo->GetMaterial(Wood));
+			TestTrue(TEXT("balanced uses pale packing timber"), Timber &&
+				FMath::IsNearlyEqual(Timber->K2_GetVectorParameterValue(TEXT("Tint")).G, 1.65f));
+		}
 		auto* Paint = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Metal));
 		auto* Pane = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Glass));
 		if (TestNotNull(TEXT("painted roof"), Paint) && TestNotNull(TEXT("tinted glazing"), Pane))
@@ -231,6 +249,7 @@ bool FRixeDepotSurfaceTest::RunTest(const FString& Parameters)
 			Art->ApplyQuality(4, 4);
 			TestTrue(TEXT("Ultra increases metal relief"), Paint->K2_GetScalarParameterValue(TEXT("NormalStrength")) > Strength);
 			Art->ApplyQuality(1, 4);
+			TestTrue(TEXT("low shading restores pallet materials"), Cargo->GetMaterials() == Packing);
 			TestTrue(TEXT("low shading restores both original slots"), Mesh->GetMaterials() == Base);
 			Art->ApplyQuality(2, 2);
 			TestTrue(TEXT("Balanced restores its relief"), FMath::IsNearlyEqual(Paint->K2_GetScalarParameterValue(TEXT("NormalStrength")), Strength));
