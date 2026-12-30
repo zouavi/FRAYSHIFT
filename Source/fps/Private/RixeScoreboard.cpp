@@ -223,6 +223,7 @@ void URixeScoreTracker::Deinitialize()
 
 void URixeScoreTracker::Watch(AActor* Actor)
 {
+	if (ARixeGameState::InPrematch(GetWorld())) return;
 	if (APawn* Pawn = Cast<APawn>(Actor))
 	{
 		Pawn->OnTakeAnyDamage.AddUniqueDynamic(this, &URixeScoreTracker::HandleDamage);
@@ -334,6 +335,7 @@ void URixeScoreTracker::RefreshTeams()
 
 void URixeScoreTracker::HandleDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser)
 {
+	if (ARixeGameState::InPrematch(GetWorld())) return;
 	APawn* Victim = Cast<APawn>(DamagedActor);
 	UWorld* World = GetWorld();
 	if (!Victim || !World)
@@ -596,6 +598,7 @@ static void GiveTeamPointAgainst(AGameModeBase* Mode, APawn* LeaverPawn, int32 L
 
 void URixeScoreTracker::HandleLogout(AGameModeBase* Mode, AController* Exiting)
 {
+	if (ARixeGameState::InPrematch(GetWorld())) return;
 	const UWorld* World = GetWorld();
 	// The event is shared by every world of the process (PIE), and bots never quit: they are removed.
 	ARixePlayerState* LeaverPS = Exiting && Exiting->IsA<APlayerController>() ? Exiting->GetPlayerState<ARixePlayerState>() : nullptr;

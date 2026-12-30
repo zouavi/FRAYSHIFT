@@ -143,6 +143,7 @@ double FRixeSpawnRules::BotDelay(int32 Team, int32 Index)
 
 void URixeSpawnSelector::SpawnBotInTurn(AActor* Director, uint8 Team, int32 Index)
 {
+	if (Director && ARixeGameState::InPrematch(Director->GetWorld())) return;
 	UWorld* World = Director ? Director->GetWorld() : nullptr;
 	if (!World)
 	{
@@ -270,6 +271,7 @@ bool URixeSpawnSelector::IsInSight(const FVector& Place, const TArray<FOther>& O
 
 void URixeSpawnSelector::PlaceNewPawn(APawn* Pawn, AController* NewController)
 {
+	if (ARixeGameState::InPrematch(GetWorld())) return;
 	UWorld* World = GetWorld();
 	const AGameModeBase* Mode = World ? World->GetAuthGameMode() : nullptr;
 	if (!Mode || !Pawn || !NewController || !Pawn->HasAuthority() || Pawn->CreationTime != static_cast<float>(World->GetTimeSeconds())

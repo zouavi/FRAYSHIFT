@@ -7,7 +7,9 @@
 #include "RixeScoreboard.h"
 #include "RixeSpawnSelector.h"
 
+#include "GameFramework/PlayerController.h"
 #include "Camera/CameraComponent.h"
+#include "Blueprint/UserWidget.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "UObject/UnrealType.h"
@@ -18,6 +20,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Net/Core/PushModel/PushModel.h"
+#include "Net/UnrealNetwork.h"
 
 // Off unless the build asks for it, like in RixeTestCommands.cpp.
 #ifndef RIXE_TEST_AIM
@@ -29,6 +32,54 @@ DEFINE_LOG_CATEGORY_STATIC(LogRixeWeapon, Log, All);
 ARixeCharacter::ARixeCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<URixeCharacterMovement>(ACharacter::CharacterMovementComponentName))
 {
+}
+
+void ARixeCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(ARixeCharacter, bPracticePawn, COND_InitialOnly);
+}
+
+void ARixeCharacter::BeginPlay()
+{
+	// A replacement can arrive before the clock update on the separate GameState channel.
+	if (HasAuthority()) bPracticePawn = ARixeGameState::InPrematch(GetWorld());
+	Super::BeginPlay();
+	if (bPracticePawn)
+	{
+		// No invisible bodies, hits, pickup overlaps or movement information through collisions.
+		for (UPrimitiveComponent* Part : TInlineComponentArray<UPrimitiveComponent*>(this))
+		{
+			Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			Part->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Ignore);
+			Part->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+		}
+	}
+}
+
+void ARixeCharacter::EndPlay(const EEndPlayReason::Type Reason)
+{
+	// A scope is a viewport widget and can otherwise outlive the pawn that enabled it.
+	if (bPracticePawn)
+	{
+		if (const auto* Field = RixeReflect::Find<FObjectPropertyBase>(this, TEXT("RixeScopeUI")))
+		{
+			if (auto* Scope = Cast<UUserWidget>(Field->GetObjectPropertyValue_InContainer(this)); IsValid(Scope))
+				Scope->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+	Super::EndPlay(Reason);
+}
+
+bool ARixeCharacter::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
+{
+	const ARixeGameState* GS = GetWorld()->GetGameState<ARixeGameState>();
+	if (GS && !GS->HasOfficiallyStarted())
+	{
+		const APlayerController* PC = Cast<APlayerController>(RealViewer);
+		return PC && (PC == GetController() || GS->CanObserve(PC->GetPawn(), this));
+	}
+	return Super::IsNetRelevantFor(RealViewer, ViewTarget, SrcLocation);
 }
 
 void ARixeCharacter::PossessedBy(AController* NewController)
@@ -122,6 +173,7 @@ void ARixeCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (HasAuthority() && !IsActorBeingDestroyed())
 	{
+		if (bPracticePawn) RixeOwnHeldWeapons();
 		RixeShareTakenWeapon();
 	}
 	if (IsPlayerControlled() && IsLocallyControlled() && !IsActorBeingDestroyed())
@@ -377,6 +429,7 @@ bool ARixeCharacter::ServerRixeInteract_Validate(ARixeDoor* Door)
 
 void ARixeCharacter::ServerRixeInteract_Implementation(ARixeDoor* Door)
 {
+	if (ARixeGameState::InPrematch(GetWorld())) return;
 	if (!Door || !Controller || IsPendingKillPending())
 	{
 		return;

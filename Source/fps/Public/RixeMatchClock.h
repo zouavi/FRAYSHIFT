@@ -18,7 +18,7 @@
  * log stay Blueprint variables of
  * BP_RixeGameState; the score limit, the score-limit victory and the restart stay in BP_RixeMatchRules (placed in
  * the map). When the match starts, the server finds that rules actor, applies the test overrides and publishes the
- * score limit. The time starts once every connected player has loaded the map (20 s at most), then ends the match when the time runs out: the higher score wins, equal scores
+ * score limit. An eight-second isolated warm-up starts once every connected player has loaded the map (20 s at most), then ends the match when the time runs out: the higher score wins, equal scores
  * are a draw, and the rules' RestartMatch runs 6 s later, exactly as after a score-limit victory.
  */
 UCLASS()
@@ -27,6 +27,23 @@ class FPS_API ARixeGameState : public AGameStateBase
 	GENERATED_BODY()
 
 public:
+	static constexpr double WarmupSeconds = 8.0;
+
+	/** Zero while loading, positive server deadline during practice, negative once released.
+	 * Only the authority releases play. A local clock estimate must never unlock scoring. */
+	UPROPERTY(Replicated)
+	double WarmupEnd = 0.0;
+
+	UFUNCTION(BlueprintPure, Category = "RIXE|Match")
+	bool HasOfficiallyStarted() const { return WarmupEnd < 0.0; }
+
+	/** Modes with their own timers (including solo attempts) start timing and recording here. */
+	FSimpleMulticastDelegate OnOfficialStart;
+	static bool InPrematch(const UWorld* World);
+	static bool CanSharePractice(bool bFreeForAll, bool bSelf, int32 ViewerTeam, int32 SubjectTeam);
+	bool CanObserve(const APawn* Viewer, const APawn* Subject) const;
+	virtual void PostInitializeComponents() override;
+
 	/** Match length in seconds (0 = no time limit). Standard team deathmatch: 600. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RIXE|Match")
 	double MatchTimeLimit = 600.0;
@@ -101,6 +118,14 @@ private:
 	void OnRep_HudRules();
 
 	void ServerTick();
+	void FinishWarmup();
+	void WatchPracticeActor(AActor* Actor);
+	void FilterPractice();
+	FDelegateHandle PracticeSpawn;
+	FDelegateHandle PracticeDispatch;
+	FDelegateHandle PracticePostTick;
+	TArray<TWeakObjectPtr<AActor>> PracticeActors;
+	TArray<TWeakObjectPtr<AActor>> SuspendedPickups;
 	bool ApplyRules();
 	bool PlayersReady() const;
 	void StartClock();

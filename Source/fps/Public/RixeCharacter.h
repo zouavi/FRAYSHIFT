@@ -55,6 +55,13 @@ class FPS_API ARixeCharacter : public ACharacter
 
 public:
 	virtual void Tick(float DeltaSeconds) override;
+	virtual bool IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UPROPERTY(Replicated)
+	bool bPracticePawn = false;
 	/** Server: a new pawn is moved to the safest start of its team (URixeSpawnSelector). */
 	virtual void PossessedBy(AController* NewController) override;
 	/** Client: runs before the Blueprint reacts to the received weapons (see RixeOwnHeldWeapons). */

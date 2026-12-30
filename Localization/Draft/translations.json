@@ -4553,5 +4553,10 @@
     "en": "Enter: chat    M: menu",
     "zh-Hans": "Enter：聊天    M：菜单",
     "ja": "Enter：チャット　M：メニュー"
+  },
+  "RixeMatchClock,Warmup": {
+    "en": "WARM-UP  {0}",
+    "zh-Hans": "热身  {0}",
+    "ja": "ウォームアップ  {0}"
   }
 }

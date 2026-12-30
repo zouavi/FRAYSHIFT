@@ -4381,80 +4381,86 @@ msgctxt "RixeLocalProfileSubsystem,LabelInvalidImportCodeNoChangesMade327"
 msgid "Code d'import invalide. Rien n'a été changé."
 msgstr "Invalid import code. No changes made."
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(154)
-#: Source/fps/Private/RixeMatchClock.cpp(154)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(160)
+#: Source/fps/Private/RixeMatchClock.cpp(160)
 msgctxt "RixeMatchClock,LabelReturningToLobbyInAFewSeconds384"
 msgid "Retour au lobby dans quelques secondes"
 msgstr "Returning to lobby in a few seconds"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(418)
-#: Source/fps/Private/RixeMatchClock.cpp(418)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(584)
+#: Source/fps/Private/RixeMatchClock.cpp(584)
 msgctxt "RixeMatchClock,LabelRedTeamWins391"
 msgid "VICTOIRE DE L'ÉQUIPE ROUGE"
 msgstr "RED TEAM WINS"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(419)
-#: Source/fps/Private/RixeMatchClock.cpp(419)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(585)
+#: Source/fps/Private/RixeMatchClock.cpp(585)
 msgctxt "RixeMatchClock,LabelBlueTeamWins392"
 msgid "VICTOIRE DE L'ÉQUIPE BLEUE"
 msgstr "BLUE TEAM WINS"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(420)
-#: Source/fps/Private/RixeMatchClock.cpp(420)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(586)
+#: Source/fps/Private/RixeMatchClock.cpp(586)
 msgctxt "RixeMatchClock,LabelDraw393"
 msgid "ÉGALITÉ"
 msgstr "DRAW"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(421)
-#: Source/fps/Private/RixeMatchClock.cpp(421)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(587)
+#: Source/fps/Private/RixeMatchClock.cpp(587)
 msgctxt "RixeMatchClock,LabelMatchOver394"
 msgid "FIN DE LA PARTIE"
 msgstr "MATCH OVER"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(433)
-#: Source/fps/Private/RixeMatchClock.cpp(433)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(599)
+#: Source/fps/Private/RixeMatchClock.cpp(599)
 msgctxt "RixeMatchClock,LabelWinner395"
 msgid "VICTOIRE DE "
 msgstr "WINNER: "
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(444)
-#: Source/fps/Private/RixeMatchClock.cpp(444)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(610)
+#: Source/fps/Private/RixeMatchClock.cpp(610)
 msgctxt "RixeMatchClock,LabelTier012396"
 msgid "PALIER {0}/{1} : {2}"
 msgstr "TIER {0}/{1}: {2}"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(447)
-#: Source/fps/Private/RixeMatchClock.cpp(447)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(613)
+#: Source/fps/Private/RixeMatchClock.cpp(613)
 msgctxt "RixeMatchClock,LabelFinalWeapon398"
 msgid "DERNIÈRE ARME"
 msgstr "FINAL WEAPON"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(447)
-#: Source/fps/Private/RixeMatchClock.cpp(447)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(613)
+#: Source/fps/Private/RixeMatchClock.cpp(613)
 msgctxt "RixeMatchClock,LabelNext397"
 msgid "ENSUITE : "
 msgstr "NEXT: "
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(452)
-#: Source/fps/Private/RixeMatchClock.cpp(452)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(618)
+#: Source/fps/Private/RixeMatchClock.cpp(618)
 msgctxt "RixeMatchClock,LabelTopOpponent0Tier1399"
 msgid "MEILLEUR ADVERSAIRE : {0}, PALIER {1}"
 msgstr "TOP OPPONENT: {0}, TIER {1}"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(463)
-#: Source/fps/Private/RixeMatchClock.cpp(463)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(629)
+#: Source/fps/Private/RixeMatchClock.cpp(629)
 msgctxt "RixeMatchClock,Label01Tier23Kills4400Plural"
 msgid "{0}. {1} : palier {2}/{3}, {4} éliminations"
 msgstr "{0}. {1}: tier {2}/{3}, kills: {4}"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(464)
-#: Source/fps/Private/RixeMatchClock.cpp(464)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(630)
+#: Source/fps/Private/RixeMatchClock.cpp(630)
 msgctxt "RixeMatchClock,Label01Tier23Kills4400"
 msgid "{0}. {1} : palier {2}/{3}, {4} élimination"
 msgstr "{0}. {1}: tier {2}/{3}, kills: {4}"
 
-#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(599)
-#: Source/fps/Private/RixeMatchClock.cpp(599)
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(744)
+#: Source/fps/Private/RixeMatchClock.cpp(744)
+msgctxt "RixeMatchClock,Warmup"
+msgid "ÉCHAUFFEMENT  {0}"
+msgstr "WARM-UP  {0}"
+
+#. SourceLocation:	Source/fps/Private/RixeMatchClock.cpp(776)
+#: Source/fps/Private/RixeMatchClock.cpp(776)
 msgctxt "RixeMatchClock,LabelTarget0401"
 msgid "OBJECTIF {0}"
 msgstr "TARGET {0}"
@@ -6037,98 +6043,98 @@ msgctxt "RixeSavePanel,ExportNote"
 msgid "Exporter mes statistiques dans ce dossier, pour un tableur ou un script : fichiers CSV et JSON lisibles par tous, sans vos amis ni votre identifiant."
 msgstr "Export my statistics to this folder for a spreadsheet or script: readable CSV and JSON files, without your friends or identifier."
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(741)
-#: Source/fps/Private/RixeScoreboard.cpp(741)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(744)
+#: Source/fps/Private/RixeScoreboard.cpp(744)
 msgctxt "RixeScoreboard,LabelMatchOver626"
 msgid "FIN DE PARTIE"
 msgstr "MATCH OVER"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(741)
-#: Source/fps/Private/RixeScoreboard.cpp(741)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(744)
+#: Source/fps/Private/RixeScoreboard.cpp(744)
 msgctxt "RixeScoreboard,LabelScoreboard627"
 msgid "TABLEAU DES SCORES"
 msgstr "SCOREBOARD"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(745)
-#: Source/fps/Private/RixeScoreboard.cpp(745)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(748)
+#: Source/fps/Private/RixeScoreboard.cpp(748)
 msgctxt "RixeScoreboard,LabelPointsKill0Assist1TeamWin2628"
 msgid "Points : élimination {0}, assistance {1}, victoire de l'équipe {2}"
 msgstr "Points: kill {0}, assist {1}, team win {2}"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(766)
-#: Source/fps/Private/RixeScoreboard.cpp(766)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(769)
+#: Source/fps/Private/RixeScoreboard.cpp(769)
 msgctxt "RixeScoreboard,LabelBlue747"
 msgid "BLEUE"
 msgstr "BLUE"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(766)
-#: Source/fps/Private/RixeScoreboard.cpp(766)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(769)
+#: Source/fps/Private/RixeScoreboard.cpp(769)
 msgctxt "RixeScoreboard,LabelRed746"
 msgid "ROUGE"
 msgstr "RED"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(777)
-#: Source/fps/Private/RixeScoreboard.cpp(777)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(780)
+#: Source/fps/Private/RixeScoreboard.cpp(780)
 msgctxt "RixeScoreboard,Label0Team630"
 msgid "ÉQUIPE {0}"
 msgstr "{0} TEAM"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(777)
-#: Source/fps/Private/RixeScoreboard.cpp(777)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(780)
+#: Source/fps/Private/RixeScoreboard.cpp(780)
 msgctxt "RixeScoreboard,LabelFreeForAll629"
 msgid "CHACUN POUR SOI"
 msgstr "FREE FOR ALL"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(790)
-#: Source/fps/Private/RixeScoreboard.cpp(790)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(793)
+#: Source/fps/Private/RixeScoreboard.cpp(793)
 msgctxt "RixeScoreboard,LabelPlayer748"
 msgid "JOUEUR"
 msgstr "PLAYER"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(794)
-#: Source/fps/Private/RixeScoreboard.cpp(794)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(797)
+#: Source/fps/Private/RixeScoreboard.cpp(797)
 msgctxt "RixeScoreboard,LabelTier749"
 msgid "PALIER"
 msgstr "TIER"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(798)
-#: Source/fps/Private/RixeScoreboard.cpp(798)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(801)
+#: Source/fps/Private/RixeScoreboard.cpp(801)
 msgctxt "RixeScoreboard,LabelPts750"
 msgid "PTS"
 msgstr "PTS"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(799)
-#: Source/fps/Private/RixeScoreboard.cpp(799)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(802)
+#: Source/fps/Private/RixeScoreboard.cpp(802)
 msgctxt "RixeScoreboard,LabelAst751"
 msgid "ASSIST."
 msgstr "AST"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(801)
-#: Source/fps/Private/RixeScoreboard.cpp(801)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(804)
+#: Source/fps/Private/RixeScoreboard.cpp(804)
 msgctxt "RixeScoreboard,LabelKills631"
 msgid "ÉLIM."
 msgstr "KILLS"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(802)
-#: Source/fps/Private/RixeScoreboard.cpp(802)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(805)
+#: Source/fps/Private/RixeScoreboard.cpp(805)
 msgctxt "RixeScoreboard,LabelDeaths752"
 msgid "MORTS"
 msgstr "DEATHS"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(803)
-#: Source/fps/Private/RixeScoreboard.cpp(803)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(806)
+#: Source/fps/Private/RixeScoreboard.cpp(806)
 msgctxt "RixeScoreboard,LabelPing753"
 msgid "PING"
 msgstr "PING"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(824)
-#: Source/fps/Private/RixeScoreboard.cpp(824)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(827)
+#: Source/fps/Private/RixeScoreboard.cpp(827)
 msgctxt "RixeScoreboard,Label0More632"
 msgid "+ {0} autres"
 msgstr "+ {0} more"
 
-#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(841)
-#: Source/fps/Private/RixeScoreboard.cpp(841)
+#. SourceLocation:	Source/fps/Private/RixeScoreboard.cpp(844)
+#: Source/fps/Private/RixeScoreboard.cpp(844)
 msgctxt "RixeScoreboard,LabelBot754"
 msgid "BOT"
 msgstr "BOT"

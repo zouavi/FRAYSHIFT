@@ -106,6 +106,7 @@ private:
 	TArray<FRixeSoundMarker> Markers;
 	TSharedPtr<SRixeSoundPanel> SoundPanel;
 	FRixeAudioTracker Tracker;
+	bool bPracticeAudio = false;
 	TWeakObjectPtr<UWorld> TrackedWorld;
 	TWeakObjectPtr<const AActor> TrackedGameState;
 	TWeakObjectPtr<APawn> LastLocalPawn;
