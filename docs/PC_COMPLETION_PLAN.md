@@ -1,6 +1,6 @@
 # PC completion plan — working directive
 
-**Latest evidence, 30 December 2026 (SUIVI section 285).** Main and jeu-unreal match `0a8a534` (#488; all three post-merge workflows succeeded). The four-language Development candidate `d1241a2` passed two Win64 builds, 147/147 RIXE, 12/12 localization tests, 327 portable and 60 release checks, and 825 cooked packages; seven menu routes and a partial team match on Depot passed. English is the default; FR, zh-Hans and Japanese are selectable, preference persists locally. The private Shipping ZIP of `fc2b3e7` is older (three languages, 586,781,109 bytes; SHA-256 `ec9600c374fdfdb0c4f99f387a2143b7c6b71f2786ef04212ff625c224e44a98`); an isolated 75-second startup and provenance checks passed, but no complete match on this ZIP. After #293, build and test a new private four-language Shipping ZIP. #296 cold Depot test on 29 December passed with two transitions (#480, SUIVI section 277); no cause proven, retest only on fresh failure or targeted final regression. GPU, dedicated server, VM and physical two-machine tests remain deferred as directed by the owner. The following dated evidence is historical and does not imply acceptance.
+**Private Windows validation, 30 December 2026 (SUIVI §292).** 3ca16b1 (#494) passed three push workflows. Four Shipping matches ended and returned to the lobby on one PC with synthetic profiles. Both Gun Games timed out in a draw. Four languages observed at 960×600 and 1920×1080. The private candidate supersedes fc2b3e7 for this test only. #296 remains unexplained. Human acceptance and clean-system testing remain open. Only phases 0 and 1 have formal acceptance. Earlier evidence below is historical.
 
 **One-PC evidence, 29 December 2026.** [SUIVI §261](../SUIVI_PHASES_RIXE.md#261-windows-p6) records Development `a2a8f7d`, including 143 Unreal tests and 29 stable scenarios out of 30. The intermittent case was `views`. The earlier Gun Game instability and Shipping ZIP in §260 refer to `8987d09`. The newer private Shipping ZIP `f10f6a4` was verified on one PC (§262). The test-harness finding and subsequent two distinct unsuccessful `views` runs are recorded in §263. Owner acceptance, clean Windows and physical network tests remain open.
 
@@ -53,7 +53,7 @@ updates to the free showcase website (spec 83, owner review before publishing).
 - [ ] Turn on Windows Sandbox on the development PC, or start the Shipping ZIP on a clean Windows ([#257](https://github.com/zouavi/FRAYSHIFT/issues/257)).
 - [x] Choose for the game thread with 20 pawns: combat unchanged, higher average target (24 December 2026, SUIVI §237).
 - [x] Choose the p95 limit of the game thread with 20 pawns: 17 ms on Arena, 15 ms on Depot (24 December 2026, SUIVI §238).
-- [ ] Play a host and client match by hand in the new private four-language Shipping ZIP after #293, on Arena and Depot (SUIVI §262).
+- [ ] Owner playthrough as host and client on Arena and Depot. See §292 for one-PC Shipping automation and remaining limits.
 - [ ] Decide on the open pull requests listed in the [requirements table](WINDOWS_1_0_REQUIREMENTS.md#7-what-stays-open).
 - [ ] Accept or refuse the visual finish of both maps ([#293](https://github.com/zouavi/FRAYSHIFT/issues/293)).
 - [ ] Decide whether the melee attack of Gun Game rule 7 is made before or after 1.0 ([#262](https://github.com/zouavi/FRAYSHIFT/issues/262)).

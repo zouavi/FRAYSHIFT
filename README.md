@@ -75,7 +75,7 @@ Voir les [notes de publication](https://github.com/zouavi/FRAYSHIFT/releases/tag
 
 ## État du développement
 
-**Windows, 30 décembre 2026.** La localisation japonaise rejoint le français, l'anglais (par défaut) et le chinois simplifié dans le code de la [PR #488](https://github.com/zouavi/FRAYSHIFT/pull/488). Deux compilations Windows Development, 147 tests Unreal, 12 tests de localisation, 327 tests complémentaires et 60 contrôles de livraison ont réussi. Le paquet Development a passé sept parcours de menus et un parcours de partie partielle sur un PC (suivi §285). Le ZIP Shipping privé fc2b3e7 précède le japonais ; son démarrage et ses contrôles de provenance ont réussi, pas de match complet sur ce ZIP. La version publique test.10 reste inchangée. L'incident #296 reste ouvert, non reproduit lors du dernier essai (#480). Les finitions visuelles #293, le nouveau paquet Shipping et son acceptation restent à faire.
+**Windows, 30 décembre 2026.** Sur le ZIP privé Shipping de 3ca16b1, quatre manches terminées avec retour au salon, deux cartes, deux modes et quatre langues sur un PC (suivi §292). Les deux Jeux d’armes se sont soldés par une égalité au temps. La version publique test.10 reste inchangée. #296 reste inexpliqué. Les validations humaines, dont les finitions #293, restent ouvertes.
 
 **Windows, 29 décembre 2026.** Le candidat privé Development `a2a8f7d` corrige l’onglet Classes, la position des PV au stand et la sauvegarde graphique. Sur un PC, 143 tests Unreal ont réussi et 29 des 30 scénarios ont été stables. Le [suivi §261](SUIVI_PHASES_RIXE.md#261-windows-p6) détaille les essais réseau. La version publique test.10 reste inchangée.
 
