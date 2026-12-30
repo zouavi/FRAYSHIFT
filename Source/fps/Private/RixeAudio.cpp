@@ -730,7 +730,7 @@ void URixeAudioSubsystem::HandleMouseDown(const FPointerEvent& Event)
 void URixeAudioSubsystem::HandleKeyDown(const FKeyEvent& Event)
 {
 	const FKey Key = Event.GetKey();
-	if (Event.IsRepeat() || (Key != EKeys::Enter && Key != EKeys::Virtual_Accept && Key != EKeys::Gamepad_FaceButton_Bottom))
+	if (Event.IsRepeat() || (Key != EKeys::Enter && Key != EKeys::Virtual_Gamepad_Accept.GetVirtualKey() && Key != EKeys::Gamepad_FaceButton_Bottom))
 	{
 		return;
 	}
