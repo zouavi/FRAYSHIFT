@@ -35,7 +35,7 @@ A file is therefore either the old one or the verified new one. If anything fail
 
 **Going back:** the report prints the command that puts the replaced files back (a normal `repair` with the rollback manifest and the backup folder). It restores replaced files; it does not remove files that were missing before the repair. After an interrupted run nothing is printed, but the rollback manifest is there; run the repair again to finish it.
 
-On Windows: a read-only file is repaired and loses that attribute; a file that another program holds without sharing is skipped, reported and left intact; a program that is running keeps the old file until it is restarted. A second repair started at the same time is refused (`repair.lock` in the backup folder, released when the run ends, even if it is killed).
+On Windows: a read-only file is repaired and loses that attribute; a file that another program holds without sharing is skipped, reported and left intact; a program that is running keeps the old file until it is restarted. A second repair started at the same time is refused (`Saved/RepairBackups/repair.lock` in the installation itself, independent of `--backup-dir`, released when the run ends, even if it is killed). Use this updated tool for every concurrent process; an older tool with a custom backup folder does not share the per-install lock.
 
 It never touches unknown files, player data folders or anything reached through a symbolic link, never overwrites a manifest entry that sits inside a player data folder, and never deletes anything, backups included (delete them yourself once you are satisfied). A source folder that contains the install folder, or the reverse, is refused.
 
