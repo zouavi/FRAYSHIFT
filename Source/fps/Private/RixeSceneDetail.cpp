@@ -391,8 +391,20 @@ namespace
 				Kit.Box(EFinish::Dark, C + FVector(Side * 99., 0, 0), {5, 746, 37});
 				for (double Y : {-300., -150., 0., 150., 300.})
 				{
-					Kit.Box(EFinish::Steel, C + FVector(Side * 102., Y, 0), {3, 138, 30});
-					Kit.Box(EFinish::Orange, C + FVector(Side * 104., Y - 56., 0), {1.5, 7, 27});
+					const FVector Panel = C + FVector(Side * 102., Y, 0);
+					Kit.Box(Y == 0. ? EFinish::Orange : EFinish::Steel, Panel, {3, 138, 30});
+					if (Y == 0.)
+					{
+						for (int32 I = -2; I <= 2; ++I)
+						{
+							Kit.Box(EFinish::Dark, Panel + FVector(Side * 2., I * 24., 0), {2, 11, 29}, FRotator(0, 0, 30));
+						}
+					}
+					else
+					{
+						Kit.Box(EFinish::Orange, Panel + FVector(Side * 2., -56., 0), {1.5, 7, 27});
+						Kit.Box(EFinish::Light, Panel + FVector(Side * 2., 12., 0), {2, 85, 6});
+					}
 				}
 			}
 			Kit.Box(EFinish::Dark, C + FVector(0, 0, -50), {44, 746, 3});
@@ -472,6 +484,20 @@ namespace
 			AddRibs(Kit, FVector(Side * 1400., 0, 0), FVector::RightVector, Out, 3300., 500., 412.);
 			AddPipes(Kit, FVector(Side * 1400., 0, 522.), FVector::RightVector, Out, 2960.);
 			AddRibs(Kit, FVector(0, Side * 1700., 0), FVector::ForwardVector, FVector(0, -Side, 0), 2700., 400., 450.);
+			// West gallery: paired insulated mains in recessed trays above the team stripe.
+			for (int32 Bay = 0; Bay < 4; ++Bay)
+			{
+				const double Y = Side * (206. + Bay * 412.);
+				Kit.Box(EFinish::Dark, {-1396, Y, 383}, {10, 376, 114});
+				for (double Z : {360., 406.})
+				{
+					Kit.Rod(Z < 383. ? EFinish::Orange : EFinish::Steel, {-1384, Y, Z}, 11, 374, FVector::RightVector);
+				}
+				for (double Offset : {-133., 133.})
+				{
+					Kit.Box(EFinish::Light, {-1383, Y + Offset, 383}, {24, 17, 100});
+				}
+			}
 		}
 	}
 
@@ -644,8 +670,10 @@ namespace
 				if (bDummy && Name == TEXT("Dummy"))
 				{
 					Part->SetMaterial(0, Body);
+					Kit.Follow(*Part, Kit.Cylinder, Belt, FTransform(FQuat::Identity, FVector(0, 0, 96), FVector(0.78, 0.78, 0.21)));
 					Kit.Follow(*Part, Kit.Cylinder, Band, FTransform(FQuat::Identity, FVector(0, 0, 96), FVector(0.79, 0.79, 0.10)));
-					Kit.Follow(*Part, Kit.Cylinder, Belt, FTransform(FQuat::Identity, FVector(0, 0, 62), FVector(0.79, 0.79, 0.045)));
+					Kit.Follow(*Part, Kit.Cylinder, Belt, FTransform(FQuat::Identity, FVector(0, 0, 62), FVector(0.79, 0.79, 0.14)));
+					Kit.Follow(*Part, Kit.Cylinder, Band, FTransform(FQuat::Identity, FVector(0, 0, 62), FVector(0.80, 0.80, 0.035)));
 				}
 				else if (Name == TEXT("BasePlate") || Name == TEXT("Cylinder") || Name == TEXT("Base Mesh"))
 				{
@@ -772,6 +800,18 @@ namespace
 			AddPipes(Kit, Foot + FVector(0, 0, 420), FVector::ForwardVector, Out, 7280.);
 			Kit.Box(EFinish::Dark, Foot + FVector(0, 0, 30), FVector(7300, 6, 60));
 			Kit.Box(EFinish::Dark, Foot + FVector(0, 0, 497), FVector(7300, 16, 14));
+			// Acoustic cassettes on the firing half only. Leave the far backdrop quiet.
+			for (int32 Bay = -5; Bay <= 0; ++Bay)
+			{
+				const FVector Panel(Bay * 600., Side * 1970., 303);
+				Kit.Box(EFinish::Dark, Panel, {532, 12, 146});
+				for (int32 Slat = -3; Slat <= 3; ++Slat)
+				{
+					Kit.Box(EFinish::Steel, Panel + FVector(Slat * 73., -Side * 10., 0),
+						{60, 10, 124}, FRotator(0, Side * 12., 0));
+				}
+				Kit.Box(EFinish::Orange, Panel + FVector(0, -Side * 7., -72), {532, 10, 8});
+			}
 		}
 		// Back wall: a calm dark field behind the targets, colour only above them.
 		Kit.Box(EFinish::Sign, FVector(3925, 0, 170), FVector(8, 3700, 340));
@@ -1113,6 +1153,19 @@ namespace
 			// A contrasting enamel panel breaks the long quay elevation between pilasters.
 			Kit.Box(EFinish::Brick, {Side * 1400., 942, 334}, {344, 6, 390});
 			Kit.Box(EFinish::Orange, {Side * 1400., 946, 167}, {344, 4, 16});
+			// Keep the berth number on the enamel itself at every quality.
+			Kit.Text(Side < 0 ? TEXT("01") : TEXT("02"), {Side * 1400., 949, 355}, 90, 156, FColor(248, 237, 199));
+			for (double Edge : {-1., 1.})
+			{
+				const double Post = Side * 1400. + Edge * 146.;
+				Kit.Box(EFinish::Steel, {Post, 946, 350}, {38, 6, 330});
+				for (int32 Tick = -4; Tick <= 4; ++Tick)
+				{
+					const bool bMajor = Tick % 2 == 0;
+					Kit.Box(bMajor ? EFinish::Light : EFinish::Orange,
+						{Post - Edge * (bMajor ? 0. : 7.), 950, 350. + Tick * 36.}, {bMajor ? 30. : 16., 3, 10});
+				}
+			}
 		}
 
 		// Turned rims on the turbine pedestal and the two edges of the casing.
@@ -1536,7 +1589,6 @@ namespace
 				Kit.Box(EFinish::Dark, {X, -421, 480}, {84, 12, 24});
 				Kit.Box(EFinish::WarmGlow, {X, -427, 480}, {71, 4, 12});
 				Kit.Box(EFinish::Brick, {X, -417, 263}, {230, 5, 246});
-				Kit.Text(Side < 0 ? TEXT("01") : TEXT("02"), {Side * 1400., 949, 355}, 90, 156, FColor(248, 237, 199));
 				Kit.Box(EFinish::Dark, {X, -421, 215}, {186, 4, 93});
 				Kit.Text(Side < 0 ? TEXT("P-01") : TEXT("P-02"), {X, -422, 328}, -90, 72, FColor(248, 237, 199));
 				for (int32 I = -3; I <= 3; ++I)
@@ -1666,6 +1718,21 @@ namespace
 			const FVector Boss(Side * 1978., 0, 616.);
 			if (!bUltra)
 			{
+				// Repeat the terminus wings on the outer crane webs, between the clocks.
+				const FVector Hub(Side * 156., 0, 675);
+				Kit.Box(EFinish::Steel, Hub, {6, 880, 98});
+				for (double Wing : {-1., 1.})
+				{
+					for (int32 Row = 0; Row < 3; ++Row)
+					{
+						const double Span = 338. - 80. * Row;
+						Kit.Box(EFinish::Light, Hub + FVector(Side * 5., Wing * (62. + Span / 2.), 24. - Row * 24.), {5, Span, 11});
+					}
+				}
+				Kit.Rod(EFinish::Light, Hub - Front * 6., 47, 8, Front);
+				Kit.Rod(EFinish::Dark, Hub - Front * 11., 36, 5, Front);
+				Kit.Rod(EFinish::Orange, Hub - Front * 15., 21, 6, Front);
+
 				Kit.Box(EFinish::Steel, {Side * 2012., 0, 302}, {14, 488, 13});
 				for (int32 I = -4; I <= 4; ++I)
 				{

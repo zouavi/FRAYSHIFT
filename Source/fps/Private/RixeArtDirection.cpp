@@ -139,6 +139,7 @@ namespace
 	void DressDepot(URixeArtDirection& Art, UWorld& World)
 	{
 		TMap<UMaterialInterface*, UMaterialInstanceDynamic*> Library;
+		UMaterialInstanceDynamic* PalletWood = nullptr;
 		for (TActorIterator<AStaticMeshActor> It(&World); It; ++It)
 		{
 			if (!It->ActorHasTag(TEXT("DepotVisual"))) { continue; }
@@ -157,9 +158,11 @@ namespace
 				else if (Name == TEXT("MI_Hall_Glass")) { Strength = 1.f; }
 				else if (Name != TEXT("M_HallGlazing")) { continue; }
 
-				// One variant per original surface, preserving the vertex paint, UVs
-				// and normal maps of the railway kit. No extra texture or glass pass.
-				UMaterialInstanceDynamic*& Detail = Library.FindOrAdd(Source);
+				// Separate the pale packing timber from the framed crates without
+				// changing their baked paint, grain or the metal strapping.
+				const bool bPallet = Name == TEXT("MI_Hall_Wood") && Mesh->GetStaticMesh() &&
+					Mesh->GetStaticMesh()->GetName().StartsWith(TEXT("SM_Hall_Load"));
+				UMaterialInstanceDynamic*& Detail = bPallet ? PalletWood : Library.FindOrAdd(Source);
 				if (!Detail)
 				{
 					Detail = UMaterialInstanceDynamic::Create(Source, &World);
@@ -197,6 +200,10 @@ namespace
 					}
 					else if (Name == TEXT("MI_Hall_Wood"))
 					{
+						if (bPallet)
+						{
+							Detail->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.28f, 1.65f, 1.94f));
+						}
 						Detail->SetScalarParameterValue(TEXT("Macro"), 0.44f);
 						Detail->SetScalarParameterValue(TEXT("Roughness"), 0.90f);
 					}
