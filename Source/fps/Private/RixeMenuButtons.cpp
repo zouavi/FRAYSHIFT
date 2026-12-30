@@ -37,6 +37,7 @@
 #include "RixeFieldOfView.h"
 #include "RixeGraphicsPresets.h"
 #include "RixeKeyBindings.h"
+#include "RixeTrial.h"
 #include "RixeLoadingScreenSubsystem.h"
 #include "Engine/LocalPlayer.h"
 
@@ -217,6 +218,15 @@ void URixeMenuButtonsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 				if (URixeRejoinSubsystem::ModeOf(World) == NM_Standalone && World->URL.HasOption(TEXT("RixeHome")))
 				{
 					RixeMenuButtons::OpenHome(*GetGameInstance(), LobbyMenu);
+#if WITH_DEV_AUTOMATION_TESTS
+					if (FParse::Param(FCommandLine::Get(),TEXT("TrialSmoke")) && LobbyMenu.IsValid())
+					{
+						auto* B = Cast<UButton>(LobbyMenu->WidgetTree->FindWidget(TEXT("RixeBtnTrial")));
+						UE_LOG(LogTemp,Display,TEXT("TrialSmoke button=%d"),int32(B!=nullptr));
+						if (B) B->OnClicked.Broadcast();
+						else FPlatformMisc::RequestExit(false);
+					}
+#endif
 					// The start screen uses the arena as its backdrop. Keep bots and the match clock idle.
 					if (LobbyMenu.IsValid() && LobbyMenu->IsInViewport() && !World->IsPaused())
 						bPausedHome = UGameplayStatics::SetGamePaused(World, true);
@@ -360,6 +370,13 @@ bool URixeMenuButtonsSubsystem::AddToMenu(UUserWidget* Menu)
 	for (const TPair<UWidget*, const UVerticalBoxSlot*>& Entry : After)
 	{
 		RixeMenuButtons::Append(Page, Entry.Key, Entry.Value);
+	}
+	if (auto* Training = Cast<UHorizontalBox>(Tree.FindWidget(TEXT("RowRange"))); Training && IsHomePage())
+	{
+		auto* Trial = RixeMenuButtons::MakeButton(Tree, *Training, TEXT("RixeBtnTrial"), ARixeTrial::MapTitle(false), *JoinButton, *JoinText);
+		Trial->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenTrial);
+        auto* Canopy = RixeMenuButtons::MakeButton(Tree, *Training, TEXT("RixeBtnTrialCanopy"), ARixeTrial::MapTitle(true), *JoinButton, *JoinText);
+        Canopy->OnClicked.AddDynamic(this, &URixeMenuButtonsSubsystem::OpenTrialCanopy);
 	}
 	// The map and mode choices sit just above the host button.
 	UWidget* HostRow = Tree.FindWidget(TEXT("BtnHost"));
@@ -814,6 +831,10 @@ void URixeMenuButtonsSubsystem::NextLanguage()
 	if (!UKismetInternationalizationLibrary::SetCurrentLanguage(Next, true)) return;
 	if (UUserWidget* Menu = LobbyMenu.Get())
 	{
+		if (auto* B = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnTrial"))))
+			if (auto* Label = Cast<UTextBlock>(B->GetContent())) Label->SetText(ARixeTrial::MapTitle(false));
+        if (auto* B = Cast<UButton>(Menu->WidgetTree->FindWidget(TEXT("RixeBtnTrialCanopy"))))
+            if (auto* Label = Cast<UTextBlock>(B->GetContent())) Label->SetText(ARixeTrial::MapTitle(true));
 		if (const auto* Keys = RixeKeyBindings::SettingsOf(*Menu)) RixeKeyBindings::Refresh(*Menu, *Keys);
 		RefreshModels();
 		UpdateLobby();
@@ -1016,6 +1037,28 @@ bool URixeMenuButtonsSubsystem::IsMenuVisible() const
 {
 	return LobbyMenu.IsValid() && LobbyMenu->GetWorld() == GetGameInstance()->GetWorld() &&
 		LobbyMenu->IsInViewport() && LobbyMenu->IsVisible();
+}
+
+void URixeMenuButtonsSubsystem::OpenTrial()
+{
+	if (!IsHomePage()) return;
+	UGameplayStatics::SetGamePaused(GetGameInstance(), false);
+	#if WITH_DEV_AUTOMATION_TESTS
+	// Keep the already-tested stand route as an explicit developer smoke harness.
+	if (FParse::Param(FCommandLine::Get(),TEXT("TrialSmoke")))
+	{
+		UGameplayStatics::OpenLevel(GetGameInstance(),TEXT("/Game/Rixe/Maps/Lvl_RixeRange"),true,TEXT("RixeTrial"));
+		return;
+	}
+#endif
+	UGameplayStatics::OpenLevel(GetGameInstance(),TEXT("/Game/Rixe/Maps/Lvl_RixeTrialDrift"),true,TEXT("RixeTrial"));
+}
+
+void URixeMenuButtonsSubsystem::OpenTrialCanopy()
+{
+    if (!IsHomePage()) return;
+    UGameplayStatics::SetGamePaused(GetGameInstance(), false);
+    UGameplayStatics::OpenLevel(GetGameInstance(), TEXT("/Game/Rixe/Maps/Lvl_RixeTrialCanopy"), true, TEXT("RixeTrial"));
 }
 
 bool URixeMenuButtonsSubsystem::IsHomePage() const

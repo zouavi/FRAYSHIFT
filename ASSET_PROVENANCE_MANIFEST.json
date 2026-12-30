@@ -3,7 +3,7 @@
   "generated_from_ref": "main",
   "generated_from_commit": "602259c89b8e846a689071608b50ada5458ac05d",
   "inventory_verified_against_commit": "5ee68118187b8684e2f7f545b0b51792ca14d1e7",
-  "asset_count": 650,
+  "asset_count": 652,
   "arsenal_portraits": {
     "license": "CC_BY_NC_4_0",
     "credit": "FRAYSHIFT by zouavi",
@@ -3310,6 +3310,30 @@
       "redistribution": "RIXE_LICENCE",
       "notes": "Original RIXE asset, licence assigned by the owner on 1 Dec 2026 (see clearance). Engine and Epic Example content it references keeps Epic's terms.",
       "clearance": "Owner decision of 1 December 2026 (licence resolution, PRIORITY_LICENCE_RESOLUTION_2026-11-29.md): authored only by the owner account and Claude Code sessions for the owner; references only /Engine/, Epic template and /Game/Rixe/ packages, which keep their own terms. Artwork/map: CC BY-NC 4.0."
+    },
+    {
+      "path": "Content/Rixe/Maps/Lvl_RixeTrialCanopy.umap",
+      "git_blob_sha": "e8ea7982719d232801cd6af0d886e0d98a0a0f39",
+      "bytes": 208463,
+      "source_classification": "RIXE_ORIGINAL_OWNER_APPROVED",
+      "source_evidence": "Original parkour level authored in Unreal Engine 5.8 for FRAYSHIFT on 30 December 2026 using original layout data, engine basic primitives and five existing hash-verified RIXE materials. No VHOLUME asset, level geometry, code, texture or music copied. Real route and movement-fixture logs retained with the private preview.",
+      "rights_holder": "RIXE rights holder (project owner)",
+      "license": "CC_BY_NC_4_0",
+      "redistribution": "RIXE_LICENCE",
+      "notes": "Project original artwork; referenced engine / Epic content remains under its own terms. No commercial clearance granted.",
+      "clearance": "Owner decision of 1 December 2026 sets CC BY-NC 4.0 for original FRAYSHIFT maps; owner requested two original parkour maps on 30 December 2026. Private preview first; no public distribution of the new binary."
+    },
+    {
+      "path": "Content/Rixe/Maps/Lvl_RixeTrialDrift.umap",
+      "git_blob_sha": "95fcca3aae39d149644f5901696b74938df410f4",
+      "bytes": 230437,
+      "source_classification": "RIXE_ORIGINAL_OWNER_APPROVED",
+      "source_evidence": "Original parkour level authored in Unreal Engine 5.8 for FRAYSHIFT on 30 December 2026 using original layout data, engine basic primitives and five existing hash-verified RIXE materials. No VHOLUME asset, level geometry, code, texture or music copied. Real route and movement-fixture logs retained with the private preview.",
+      "rights_holder": "RIXE rights holder (project owner)",
+      "license": "CC_BY_NC_4_0",
+      "redistribution": "RIXE_LICENCE",
+      "notes": "Project original artwork; referenced engine / Epic content remains under its own terms. No commercial clearance granted.",
+      "clearance": "Owner decision of 1 December 2026 sets CC BY-NC 4.0 for original FRAYSHIFT maps; owner requested two original parkour maps on 30 December 2026. Private preview first; no public distribution of the new binary."
     },
     {
       "path": "Content/Rixe/Materials/MI_Rixe_Blue.uasset",
@@ -7603,5 +7627,16 @@
       "SAME_PATH_DIFFERENT_BINARY": 123
     },
     "conclusion": "333 exact Epic Examples and 131 modified Epic Examples / added map data (Unreal EULA terms only, owner decision 1 Dec 2026); 75 original RIXE assets (30 PolyForm Noncommercial software, 45 CC BY-NC 4.0 artwork/map, owner decision 1 Dec 2026). Not legal advice."
+  },
+  "trial_audio_private_preview": {
+    "status": "PRIVATE_PREVIEW_ONLY_PENDING_DISTRIBUTION_REVIEW",
+    "source": "Original generated audio for FRAYSHIFT on 30 December 2026; no reference track or external music used. Do not treat this evidence as commercial or public redistribution clearance.",
+    "files": [
+      {
+        "path": "Content/Trial/Drift.wav",
+        "bytes": 6144044,
+        "sha256": "c0ebdd96f527b41258dac3f0fbc65cec82595a6cb0abbc3c336e802f25150943"
+      }
+    ]
   }
 }

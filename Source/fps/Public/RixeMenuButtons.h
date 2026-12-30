@@ -109,6 +109,11 @@ private:
 
 	UFUNCTION()
 	void OpenFriends();
+	UFUNCTION()
+	void OpenTrial();
+
+	UFUNCTION()
+	void OpenTrialCanopy();
 
 	UFUNCTION()
 	void CreateLobby();

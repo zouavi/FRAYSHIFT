@@ -14,7 +14,7 @@
       "text_id": "Arctic",
       "fr_source": "ARCTIQUE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1252"
+        "Source/fps/Private/RixeMenuButtons.cpp:1295"
       ]
     },
     {
@@ -22,7 +22,7 @@
       "text_id": "Aurora",
       "fr_source": "AURORE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1255"
+        "Source/fps/Private/RixeMenuButtons.cpp:1298"
       ]
     },
     {
@@ -30,7 +30,7 @@
       "text_id": "Compensator",
       "fr_source": "COMPENSATEUR",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1244"
+        "Source/fps/Private/RixeMenuButtons.cpp:1287"
       ]
     },
     {
@@ -38,7 +38,7 @@
       "text_id": "DMR",
       "fr_source": "FUSIL TACTIQUE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1237"
+        "Source/fps/Private/RixeMenuButtons.cpp:1280"
       ]
     },
     {
@@ -46,7 +46,7 @@
       "text_id": "Gold",
       "fr_source": "OR",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1254"
+        "Source/fps/Private/RixeMenuButtons.cpp:1297"
       ]
     },
     {
@@ -54,7 +54,7 @@
       "text_id": "Grip",
       "fr_source": "POIGNÉE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1246"
+        "Source/fps/Private/RixeMenuButtons.cpp:1289"
       ]
     },
     {
@@ -62,7 +62,7 @@
       "text_id": "LMG",
       "fr_source": "MITRAILLEUSE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1236"
+        "Source/fps/Private/RixeMenuButtons.cpp:1279"
       ]
     },
     {
@@ -70,7 +70,7 @@
       "text_id": "Laser",
       "fr_source": "LASER",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1247"
+        "Source/fps/Private/RixeMenuButtons.cpp:1290"
       ]
     },
     {
@@ -78,7 +78,7 @@
       "text_id": "Mag",
       "fr_source": "CHARGEUR +",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1248"
+        "Source/fps/Private/RixeMenuButtons.cpp:1291"
       ]
     },
     {
@@ -86,7 +86,7 @@
       "text_id": "Magenta",
       "fr_source": "MAGENTA",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1251"
+        "Source/fps/Private/RixeMenuButtons.cpp:1294"
       ]
     },
     {
@@ -94,7 +94,7 @@
       "text_id": "Onyx",
       "fr_source": "ONYX",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1250"
+        "Source/fps/Private/RixeMenuButtons.cpp:1293"
       ]
     },
     {
@@ -102,7 +102,7 @@
       "text_id": "Original",
       "fr_source": "ORIGINE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1249"
+        "Source/fps/Private/RixeMenuButtons.cpp:1292"
       ]
     },
     {
@@ -110,7 +110,7 @@
       "text_id": "Pistol",
       "fr_source": "PISTOLET",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1240"
+        "Source/fps/Private/RixeMenuButtons.cpp:1283"
       ]
     },
     {
@@ -118,7 +118,7 @@
       "text_id": "RedDot",
       "fr_source": "POINT ROUGE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1242"
+        "Source/fps/Private/RixeMenuButtons.cpp:1285"
       ]
     },
     {
@@ -126,7 +126,7 @@
       "text_id": "Revolver",
       "fr_source": "REVOLVER",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1241"
+        "Source/fps/Private/RixeMenuButtons.cpp:1284"
       ]
     },
     {
@@ -134,7 +134,7 @@
       "text_id": "Rifle",
       "fr_source": "FUSIL D'ASSAUT",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1234"
+        "Source/fps/Private/RixeMenuButtons.cpp:1277"
       ]
     },
     {
@@ -142,7 +142,7 @@
       "text_id": "SMG",
       "fr_source": "MITRAILLETTE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1235"
+        "Source/fps/Private/RixeMenuButtons.cpp:1278"
       ]
     },
     {
@@ -150,7 +150,7 @@
       "text_id": "Scope2x",
       "fr_source": "LUNETTE ×2",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1243"
+        "Source/fps/Private/RixeMenuButtons.cpp:1286"
       ]
     },
     {
@@ -158,7 +158,7 @@
       "text_id": "Shotgun",
       "fr_source": "POMPE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1239"
+        "Source/fps/Private/RixeMenuButtons.cpp:1282"
       ]
     },
     {
@@ -166,7 +166,7 @@
       "text_id": "Sniper",
       "fr_source": "PRÉCISION",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1238"
+        "Source/fps/Private/RixeMenuButtons.cpp:1281"
       ]
     },
     {
@@ -174,7 +174,7 @@
       "text_id": "Suppressor",
       "fr_source": "SILENCIEUX",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1245"
+        "Source/fps/Private/RixeMenuButtons.cpp:1288"
       ]
     },
     {
@@ -182,7 +182,7 @@
       "text_id": "Toxic",
       "fr_source": "TOXIQUE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1253"
+        "Source/fps/Private/RixeMenuButtons.cpp:1296"
       ]
     },
     {
@@ -4672,7 +4672,7 @@
       "text_id": "Label01Tier23Kills4400",
       "fr_source": "{0}. {1} : palier {2}/{3}, {4} élimination",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:630"
+        "Source/fps/Private/RixeMatchClock.cpp:636"
       ]
     },
     {
@@ -4680,7 +4680,7 @@
       "text_id": "Label01Tier23Kills4400Plural",
       "fr_source": "{0}. {1} : palier {2}/{3}, {4} éliminations",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:629"
+        "Source/fps/Private/RixeMatchClock.cpp:635"
       ]
     },
     {
@@ -4688,7 +4688,7 @@
       "text_id": "LabelBlueTeamWins392",
       "fr_source": "VICTOIRE DE L'ÉQUIPE BLEUE",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:585"
+        "Source/fps/Private/RixeMatchClock.cpp:591"
       ]
     },
     {
@@ -4696,7 +4696,7 @@
       "text_id": "LabelDraw393",
       "fr_source": "ÉGALITÉ",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:586"
+        "Source/fps/Private/RixeMatchClock.cpp:592"
       ]
     },
     {
@@ -4704,7 +4704,7 @@
       "text_id": "LabelFinalWeapon398",
       "fr_source": "DERNIÈRE ARME",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:613"
+        "Source/fps/Private/RixeMatchClock.cpp:619"
       ]
     },
     {
@@ -4712,7 +4712,7 @@
       "text_id": "LabelMatchOver394",
       "fr_source": "FIN DE LA PARTIE",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:587"
+        "Source/fps/Private/RixeMatchClock.cpp:593"
       ]
     },
     {
@@ -4720,7 +4720,7 @@
       "text_id": "LabelNext397",
       "fr_source": "ENSUITE : ",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:613"
+        "Source/fps/Private/RixeMatchClock.cpp:619"
       ]
     },
     {
@@ -4728,7 +4728,7 @@
       "text_id": "LabelRedTeamWins391",
       "fr_source": "VICTOIRE DE L'ÉQUIPE ROUGE",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:584"
+        "Source/fps/Private/RixeMatchClock.cpp:590"
       ]
     },
     {
@@ -4736,7 +4736,7 @@
       "text_id": "LabelReturningToLobbyInAFewSeconds384",
       "fr_source": "Retour au lobby dans quelques secondes",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:160"
+        "Source/fps/Private/RixeMatchClock.cpp:161"
       ]
     },
     {
@@ -4744,7 +4744,7 @@
       "text_id": "LabelTarget0401",
       "fr_source": "OBJECTIF {0}",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:776"
+        "Source/fps/Private/RixeMatchClock.cpp:782"
       ]
     },
     {
@@ -4752,7 +4752,7 @@
       "text_id": "LabelTier012396",
       "fr_source": "PALIER {0}/{1} : {2}",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:610"
+        "Source/fps/Private/RixeMatchClock.cpp:616"
       ]
     },
     {
@@ -4760,7 +4760,7 @@
       "text_id": "LabelTopOpponent0Tier1399",
       "fr_source": "MEILLEUR ADVERSAIRE : {0}, PALIER {1}",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:618"
+        "Source/fps/Private/RixeMatchClock.cpp:624"
       ]
     },
     {
@@ -4768,7 +4768,7 @@
       "text_id": "LabelWinner395",
       "fr_source": "VICTOIRE DE ",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:599"
+        "Source/fps/Private/RixeMatchClock.cpp:605"
       ]
     },
     {
@@ -4776,7 +4776,7 @@
       "text_id": "Warmup",
       "fr_source": "ÉCHAUFFEMENT  {0}",
       "references": [
-        "Source/fps/Private/RixeMatchClock.cpp:744"
+        "Source/fps/Private/RixeMatchClock.cpp:750"
       ]
     },
     {
@@ -5167,7 +5167,7 @@
       "text_id": "Arena",
       "fr_source": "Arène",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:89"
+        "Source/fps/Private/RixeMenuButtons.cpp:90"
       ]
     },
     {
@@ -5175,7 +5175,7 @@
       "text_id": "BackHome",
       "fr_source": "‹ ACCUEIL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:866"
+        "Source/fps/Private/RixeMenuButtons.cpp:887"
       ]
     },
     {
@@ -5183,7 +5183,7 @@
       "text_id": "BackLobby",
       "fr_source": "‹ SALON",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:866"
+        "Source/fps/Private/RixeMenuButtons.cpp:887"
       ]
     },
     {
@@ -5191,7 +5191,7 @@
       "text_id": "Classes",
       "fr_source": "CLASSES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:769"
+        "Source/fps/Private/RixeMenuButtons.cpp:786"
       ]
     },
     {
@@ -5199,7 +5199,7 @@
       "text_id": "Colours",
       "fr_source": "Couleurs d'équipe",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:455"
+        "Source/fps/Private/RixeMenuButtons.cpp:472"
       ]
     },
     {
@@ -5207,7 +5207,7 @@
       "text_id": "CreateLobby",
       "fr_source": "CRÉER UN SALON PRIVÉ",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:486"
+        "Source/fps/Private/RixeMenuButtons.cpp:503"
       ]
     },
     {
@@ -5215,7 +5215,7 @@
       "text_id": "Crosshair",
       "fr_source": "Réticule",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:443"
+        "Source/fps/Private/RixeMenuButtons.cpp:460"
       ]
     },
     {
@@ -5223,7 +5223,7 @@
       "text_id": "Depot",
       "fr_source": "Dépôt",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:89"
+        "Source/fps/Private/RixeMenuButtons.cpp:90"
       ]
     },
     {
@@ -5231,7 +5231,7 @@
       "text_id": "EditAttachments",
       "fr_source": "Sélectionnez l’arme principale pour modifier ses accessoires.",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:546"
+        "Source/fps/Private/RixeMenuButtons.cpp:563"
       ]
     },
     {
@@ -5239,7 +5239,7 @@
       "text_id": "FovNote",
       "fr_source": "Angle horizontal sur un écran 16:9. Une valeur élevée peut réduire les performances.",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:675"
+        "Source/fps/Private/RixeMenuButtons.cpp:692"
       ]
     },
     {
@@ -5247,7 +5247,7 @@
       "text_id": "FovReset",
       "fr_source": "Réinitialiser",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:669"
+        "Source/fps/Private/RixeMenuButtons.cpp:686"
       ]
     },
     {
@@ -5255,7 +5255,7 @@
       "text_id": "Friends",
       "fr_source": "Amis",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:342"
+        "Source/fps/Private/RixeMenuButtons.cpp:352"
       ]
     },
     {
@@ -5263,7 +5263,7 @@
       "text_id": "GunGame",
       "fr_source": "Jeu d'armes",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:94"
+        "Source/fps/Private/RixeMenuButtons.cpp:95"
       ]
     },
     {
@@ -5271,7 +5271,7 @@
       "text_id": "HomeHint",
       "fr_source": "ACCUEIL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:763"
+        "Source/fps/Private/RixeMenuButtons.cpp:780"
       ]
     },
     {
@@ -5279,7 +5279,7 @@
       "text_id": "JoinLobby",
       "fr_source": "Rejoindre par code",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:488"
+        "Source/fps/Private/RixeMenuButtons.cpp:505"
       ]
     },
     {
@@ -5287,7 +5287,7 @@
       "text_id": "Label0XpToNextLevel460",
       "fr_source": "{0} XP avant le niveau suivant",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:945"
+        "Source/fps/Private/RixeMenuButtons.cpp:966"
       ]
     },
     {
@@ -5295,7 +5295,7 @@
       "text_id": "LabelArena491",
       "fr_source": "ARÈNE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1537"
+        "Source/fps/Private/RixeMenuButtons.cpp:1580"
       ]
     },
     {
@@ -5303,7 +5303,7 @@
       "text_id": "LabelCompletedMatches0451",
       "fr_source": "Parties terminées    {0}",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:925"
+        "Source/fps/Private/RixeMenuButtons.cpp:946"
       ]
     },
     {
@@ -5311,7 +5311,7 @@
       "text_id": "LabelDepot488",
       "fr_source": "DÉPÔT",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1536"
+        "Source/fps/Private/RixeMenuButtons.cpp:1579"
       ]
     },
     {
@@ -5319,7 +5319,7 @@
       "text_id": "LabelFiringRange490",
       "fr_source": "STAND DE TIR",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1537"
+        "Source/fps/Private/RixeMenuButtons.cpp:1580"
       ]
     },
     {
@@ -5327,7 +5327,7 @@
       "text_id": "LabelFriendCodeDisplayName461",
       "fr_source": "Pseudonyme du code ami",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:946"
+        "Source/fps/Private/RixeMenuButtons.cpp:967"
       ]
     },
     {
@@ -5335,7 +5335,7 @@
       "text_id": "LabelGunGame0Matches1Wins2Kills3Death458",
       "fr_source": "Jeu d'armes    {0} parties       {1} victoires       {2} éliminations       {3} morts",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:935"
+        "Source/fps/Private/RixeMenuButtons.cpp:956"
       ]
     },
     {
@@ -5343,7 +5343,7 @@
       "text_id": "LabelGunGame496",
       "fr_source": "     ·     JEU D'ARMES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1545"
+        "Source/fps/Private/RixeMenuButtons.cpp:1588"
       ]
     },
     {
@@ -5351,7 +5351,7 @@
       "text_id": "LabelHost493",
       "fr_source": "HÔTE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1539"
+        "Source/fps/Private/RixeMenuButtons.cpp:1582"
       ]
     },
     {
@@ -5359,7 +5359,7 @@
       "text_id": "LabelKDRatio0456",
       "fr_source": "Ratio É/M    {0}",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:933"
+        "Source/fps/Private/RixeMenuButtons.cpp:954"
       ]
     },
     {
@@ -5367,7 +5367,7 @@
       "text_id": "LabelKDRatio457",
       "fr_source": "Ratio É/M    —",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:934"
+        "Source/fps/Private/RixeMenuButtons.cpp:955"
       ]
     },
     {
@@ -5375,7 +5375,7 @@
       "text_id": "LabelKills0Deaths1455",
       "fr_source": "Éliminations    {0}       Morts    {1}",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:932"
+        "Source/fps/Private/RixeMenuButtons.cpp:953"
       ]
     },
     {
@@ -5383,7 +5383,7 @@
       "text_id": "LabelLevel01TotalXp459",
       "fr_source": "Niveau {0}       {1} XP au total",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:944"
+        "Source/fps/Private/RixeMenuButtons.cpp:965"
       ]
     },
     {
@@ -5391,7 +5391,7 @@
       "text_id": "LabelLobby012Players3495",
       "fr_source": "SALON   /   {0}     ·     {1}{2}     ·     {3} JOUEUR",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1544"
+        "Source/fps/Private/RixeMenuButtons.cpp:1587"
       ]
     },
     {
@@ -5399,7 +5399,7 @@
       "text_id": "LabelLobby012Players3495Plural",
       "fr_source": "SALON   /   {0}     ·     {1}{2}     ·     {3} JOUEURS",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1543"
+        "Source/fps/Private/RixeMenuButtons.cpp:1586"
       ]
     },
     {
@@ -5407,7 +5407,7 @@
       "text_id": "LabelLocal492",
       "fr_source": "LOCAL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1538"
+        "Source/fps/Private/RixeMenuButtons.cpp:1581"
       ]
     },
     {
@@ -5415,7 +5415,7 @@
       "text_id": "LabelLocalProfile449",
       "fr_source": "PROFIL LOCAL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:911"
+        "Source/fps/Private/RixeMenuButtons.cpp:932"
       ]
     },
     {
@@ -5423,7 +5423,7 @@
       "text_id": "LabelLocalStats448",
       "fr_source": "STATISTIQUES LOCALES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:911"
+        "Source/fps/Private/RixeMenuButtons.cpp:932"
       ]
     },
     {
@@ -5431,7 +5431,7 @@
       "text_id": "LabelOnline494",
       "fr_source": "EN LIGNE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:1539"
+        "Source/fps/Private/RixeMenuButtons.cpp:1582"
       ]
     },
     {
@@ -5439,7 +5439,7 @@
       "text_id": "LabelProfileUnavailable450",
       "fr_source": "Profil indisponible.",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:914"
+        "Source/fps/Private/RixeMenuButtons.cpp:935"
       ]
     },
     {
@@ -5447,7 +5447,7 @@
       "text_id": "LabelWinRate0453",
       "fr_source": "Taux de victoire    {0} %",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:930"
+        "Source/fps/Private/RixeMenuButtons.cpp:951"
       ]
     },
     {
@@ -5455,7 +5455,7 @@
       "text_id": "LabelWinRate454",
       "fr_source": "Taux de victoire    —",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:931"
+        "Source/fps/Private/RixeMenuButtons.cpp:952"
       ]
     },
     {
@@ -5463,7 +5463,7 @@
       "text_id": "LabelWins0Losses1Draws2452",
       "fr_source": "Victoires    {0}       Défaites    {1}       Nuls    {2}",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:926"
+        "Source/fps/Private/RixeMenuButtons.cpp:947"
       ]
     },
     {
@@ -5471,7 +5471,7 @@
       "text_id": "Language",
       "fr_source": "Langue  ·  Français  ›",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:437"
+        "Source/fps/Private/RixeMenuButtons.cpp:454"
       ]
     },
     {
@@ -5479,7 +5479,7 @@
       "text_id": "LeaveMatch",
       "fr_source": "QUITTER LA PARTIE",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:474"
+        "Source/fps/Private/RixeMenuButtons.cpp:491"
       ]
     },
     {
@@ -5487,7 +5487,7 @@
       "text_id": "LoadingScreen",
       "fr_source": "Écran de chargement",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:446"
+        "Source/fps/Private/RixeMenuButtons.cpp:463"
       ]
     },
     {
@@ -5495,7 +5495,7 @@
       "text_id": "MainAttachments",
       "fr_source": "Accessoires de l’arme principale",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:545"
+        "Source/fps/Private/RixeMenuButtons.cpp:562"
       ]
     },
     {
@@ -5503,7 +5503,7 @@
       "text_id": "MapLabel",
       "fr_source": "Carte",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:374"
+        "Source/fps/Private/RixeMenuButtons.cpp:391"
       ]
     },
     {
@@ -5511,7 +5511,7 @@
       "text_id": "ModeLabel",
       "fr_source": "Mode",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:384"
+        "Source/fps/Private/RixeMenuButtons.cpp:401"
       ]
     },
     {
@@ -5519,7 +5519,7 @@
       "text_id": "NameHint",
       "fr_source": "Ton pseudonyme",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:953"
+        "Source/fps/Private/RixeMenuButtons.cpp:974"
       ]
     },
     {
@@ -5527,7 +5527,7 @@
       "text_id": "NextLook",
       "fr_source": "Parcourir les modèles de cette catégorie. STANDARD rétablit le modèle d’origine.",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:562"
+        "Source/fps/Private/RixeMenuButtons.cpp:579"
       ]
     },
     {
@@ -5535,7 +5535,7 @@
       "text_id": "Play",
       "fr_source": "JOUER",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:866"
+        "Source/fps/Private/RixeMenuButtons.cpp:887"
       ]
     },
     {
@@ -5543,7 +5543,7 @@
       "text_id": "Private",
       "fr_source": "Partie privée",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:345"
+        "Source/fps/Private/RixeMenuButtons.cpp:355"
       ]
     },
     {
@@ -5551,7 +5551,7 @@
       "text_id": "Profile",
       "fr_source": "PROFIL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:775"
+        "Source/fps/Private/RixeMenuButtons.cpp:792"
       ]
     },
     {
@@ -5559,7 +5559,7 @@
       "text_id": "QuitLobby",
       "fr_source": "QUITTER LE SALON",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:511"
+        "Source/fps/Private/RixeMenuButtons.cpp:528"
       ]
     },
     {
@@ -5567,7 +5567,7 @@
       "text_id": "Radar",
       "fr_source": "Radar et repères",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:460"
+        "Source/fps/Private/RixeMenuButtons.cpp:477"
       ]
     },
     {
@@ -5575,7 +5575,7 @@
       "text_id": "ResumeLobby",
       "fr_source": "RETOUR AU SALON",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:509"
+        "Source/fps/Private/RixeMenuButtons.cpp:526"
       ]
     },
     {
@@ -5583,7 +5583,7 @@
       "text_id": "RowLabel",
       "fr_source": "Entre amis",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:339"
+        "Source/fps/Private/RixeMenuButtons.cpp:349"
       ]
     },
     {
@@ -5591,7 +5591,7 @@
       "text_id": "SaveName",
       "fr_source": "Enregistrer",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:957"
+        "Source/fps/Private/RixeMenuButtons.cpp:978"
       ]
     },
     {
@@ -5599,7 +5599,7 @@
       "text_id": "SelectedMap",
       "fr_source": "{0} ✓",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:108"
+        "Source/fps/Private/RixeMenuButtons.cpp:109"
       ]
     },
     {
@@ -5607,7 +5607,7 @@
       "text_id": "Settings",
       "fr_source": "PARAMÈTRES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:774"
+        "Source/fps/Private/RixeMenuButtons.cpp:791"
       ]
     },
     {
@@ -5615,7 +5615,7 @@
       "text_id": "Sounds",
       "fr_source": "Sons et indicateur",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:425"
+        "Source/fps/Private/RixeMenuButtons.cpp:442"
       ]
     },
     {
@@ -5623,7 +5623,7 @@
       "text_id": "SprintHold",
       "fr_source": "MAINTENIR",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:100"
+        "Source/fps/Private/RixeMenuButtons.cpp:101"
       ]
     },
     {
@@ -5631,7 +5631,7 @@
       "text_id": "SprintMode",
       "fr_source": "Mode de course",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:696"
+        "Source/fps/Private/RixeMenuButtons.cpp:713"
       ]
     },
     {
@@ -5639,7 +5639,7 @@
       "text_id": "SprintToggle",
       "fr_source": "BASCULER",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:100"
+        "Source/fps/Private/RixeMenuButtons.cpp:101"
       ]
     },
     {
@@ -5647,7 +5647,7 @@
       "text_id": "Stats",
       "fr_source": "STATISTIQUES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:776"
+        "Source/fps/Private/RixeMenuButtons.cpp:793"
       ]
     },
     {
@@ -5655,7 +5655,7 @@
       "text_id": "TeamMatch",
       "fr_source": "Match à mort par équipe",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:94"
+        "Source/fps/Private/RixeMenuButtons.cpp:95"
       ]
     },
     {
@@ -5663,7 +5663,7 @@
       "text_id": "Training",
       "fr_source": "JOUER EN LOCAL",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:765"
+        "Source/fps/Private/RixeMenuButtons.cpp:782"
       ]
     },
     {
@@ -5671,7 +5671,7 @@
       "text_id": "WeaponCharacteristics",
       "fr_source": "CARACTÉRISTIQUES",
       "references": [
-        "Source/fps/Private/RixeMenuButtons.cpp:615"
+        "Source/fps/Private/RixeMenuButtons.cpp:632"
       ]
     },
     {
@@ -7446,6 +7446,11 @@
     {
       "file": "Source/fps/Private/RixeSoundPanel.cpp",
       "from_string_calls": 2,
+      "literal_text_candidates": []
+    },
+    {
+      "file": "Source/fps/Private/RixeTrial.cpp",
+      "from_string_calls": 4,
       "literal_text_candidates": []
     }
   ],

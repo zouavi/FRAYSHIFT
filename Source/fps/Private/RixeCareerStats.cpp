@@ -1,4 +1,5 @@
 #include "RixeCareerStats.h"
+#include "RixeTrial.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
@@ -284,7 +285,7 @@ bool URixeCareerStatsSubsystem::Tick(float DeltaTime)
 		MatchSeenFrom = 0.0;
 		RecentBots.Reset();
 	}
-	if (!GS->HasOfficiallyStarted()) return true;
+	if (ARixeTrial::Enabled(World) || !GS->HasOfficiallyStarted()) return true;
 	const APlayerController* PC = LP->GetPlayerController(World);
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	if (Pawn)
