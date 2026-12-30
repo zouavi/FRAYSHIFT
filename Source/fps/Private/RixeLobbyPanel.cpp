@@ -64,7 +64,7 @@ namespace RixeLobby
 			Codes = GI->GetSubsystem<URixePrivateCodeSubsystem>();
 			Menu = GI->GetSubsystem<URixeMenuButtonsSubsystem>();
 			const auto* State = Camera->GetWorld()->GetGameState<ARixeLobbyState>();
-			const FString Package = State->MapPackage();
+			const FString Package = State->SelectedMapPackage();
 			const FText MapTitle = Package.IsEmpty() ? NSLOCTEXT("RixeLobbyPanel", "MapUnavailable", "CARTE INDISPONIBLE") :
 				Package.EndsWith(TEXT("Lvl_RixeDepot")) ? NSLOCTEXT("RixeLobbyPanel", "Depot", "DÉPÔT") : NSLOCTEXT("RixeLobbyPanel", "Arena", "ARÈNE");
 			const auto Nav = SNew(SHorizontalBox);
@@ -93,9 +93,18 @@ namespace RixeLobby
 
 			const auto Left = SNew(SVerticalBox);
 			Left->AddSlot().AutoHeight()[Label(NSLOCTEXT("RixeLobbyPanel", "PrivateLobby", "SALON PRIVÉ"), 13, Signal)];
-			Left->AddSlot().AutoHeight().Padding(0,5,0,0)[RixePresentation::Title(MapTitle)];
-			Left->AddSlot().AutoHeight().Padding(0,2,0,16)[SAssignNew(ModeText, STextBlock).ColorAndOpacity(FLinearColor::White)
+			LastMapPackage = Package;
+			Left->AddSlot().AutoHeight().Padding(0,5,0,0)[SAssignNew(MapTitleBox, SBox)[RixePresentation::Title(MapTitle)]];
+			const auto ModeRow = SNew(SHorizontalBox);
+			ModeRow->AddSlot().FillWidth(1).VAlign(VAlign_Center)[SAssignNew(ModeText, STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor::White)
 				.Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))];
+			if (PC->HasAuthority())
+			{
+				ModeRow->AddSlot().AutoWidth().Padding(4,0)[SAssignNew(Rotation, SButton).ButtonStyle(&Button())
+					.ContentPadding(5).OnClicked_Lambda([this]() { if (auto* Mode = Host()) Mode->ToggleRotation(); return FReply::Handled(); })
+					[SAssignNew(RotationText, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))]];
+			}
+			Left->AddSlot().AutoHeight().Padding(0,2,0,16)[ModeRow];
 			if (PC->HasAuthority())
 			{
 				Left->AddSlot().AutoHeight().Padding(0,0,0,6)[SAssignNew(CodeStatus, STextBlock)
@@ -121,7 +130,8 @@ namespace RixeLobby
 			Left->AddSlot().AutoHeight()[SAssignNew(Ready, SButton).ButtonStyle(&Button()).HAlign(HAlign_Center)
 				.ContentPadding(12).OnClicked_Lambda([this]()
 				{
-					if (auto* Member = Local()) Member->ServerSetReady(!Member->bLobbyReady);
+					if (auto* Member = Local())
+						if (const auto* State = Member->GetWorld()->GetGameState<ARixeLobbyState>()) Member->ServerSetReady(!Member->bLobbyReady, State->PlaylistRevision);
 					return FReply::Handled();
 				})[SAssignNew(ReadyText, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 15))]];
 			if (PC->HasAuthority())
@@ -232,6 +242,19 @@ namespace RixeLobby
 			const auto* State = PC->GetWorld()->GetGameState<ARixeLobbyState>();
 			const auto* Me = Local();
 			if (!State || !Me) return;
+			const FString Package = State->SelectedMapPackage();
+			if (Package != LastMapPackage)
+			{
+				LastMapPackage = Package;
+				MapTitleBox->SetContent(RixePresentation::Title(Package.IsEmpty() ? NSLOCTEXT("RixeLobbyPanel", "MapUnavailable", "CARTE INDISPONIBLE") :
+					Package.EndsWith(TEXT("Lvl_RixeDepot")) ? NSLOCTEXT("RixeLobbyPanel", "Depot", "DÉPÔT") : NSLOCTEXT("RixeLobbyPanel", "Arena", "ARÈNE")));
+			}
+			if (Rotation)
+			{
+				Rotation->SetEnabled(!State->bLaunching);
+				RotationText->SetText(State->bAutoRotation ? NSLOCTEXT("RixeLobbyPanel", "RotationOn", "Rotation : oui") :
+					NSLOCTEXT("RixeLobbyPanel", "RotationOff", "Rotation : non"));
+			}
 			ModeText->SetText(State->bGunGame ? NSLOCTEXT("RixeLobbyPanel", "GunGame", "JEU D'ARMES") : NSLOCTEXT("RixeLobbyPanel", "TeamDeathmatch", "MATCH À MORT PAR ÉQUIPE"));
 			Ready->SetEnabled(!State->bLaunching);
 			Ready->SetButtonStyle(Me->bLobbyReady ? &RixePresentation::Button() : &RixePresentation::PrimaryButton());
@@ -372,11 +395,12 @@ namespace RixeLobby
 		TSharedPtr<SBorder> Badges[3];
 		TSharedPtr<STextBlock> Names[3], States[3];
 		TSharedPtr<SVerticalBox> Roster;
-		TSharedPtr<SBox> Drawer;
+		TSharedPtr<SBox> Drawer, MapTitleBox;
+		FString LastMapPackage;
 		TSharedPtr<SScrollBox> Friends;
 		TSharedPtr<SEditableTextBox> Input;
-		TSharedPtr<STextBlock> Notice, Count, ModeText, FriendNote, ReadyText, PauseText, CodeStatus;
-		TSharedPtr<SButton> Ready, Launch, Pause;
+		TSharedPtr<STextBlock> Notice, Count, ModeText, RotationText, FriendNote, ReadyText, PauseText, CodeStatus;
+		TSharedPtr<SButton> Ready, Launch, Pause, Rotation;
 	};
 }
 
@@ -445,7 +469,7 @@ void ARixeLobbyView::OpenBugReport()
 	PC->SetInputMode(Mode);
 	bPanelOnTop = true;
 	// Everybody ready lets the host start, which would close the page and lose the text being written.
-	if (auto* Member = PC->GetPlayerState<ARixeLobbyMember>(); Member && Member->bLobbyReady) Member->ServerSetReady(false);
+	if (auto* Member = PC->GetPlayerState<ARixeLobbyMember>(); Member && Member->bLobbyReady) Member->ServerSetReady(false, 0);
 }
 
 void ARixeLobbyView::EndPlay(const EEndPlayReason::Type Reason)

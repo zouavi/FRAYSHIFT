@@ -4558,5 +4558,30 @@
     "en": "WARM-UP  {0}",
     "zh-Hans": "热身  {0}",
     "ja": "ウォームアップ  {0}"
+  },
+  "RixeLobbyPanel,RotationOff": {
+    "en": "Rotation: off",
+    "ja": "ローテーション：オフ",
+    "zh-Hans": "轮换：关"
+  },
+  "RixeLobbyPanel,RotationOn": {
+    "en": "Rotation: on",
+    "ja": "ローテーション：オン",
+    "zh-Hans": "轮换：开"
+  },
+  "RixePing,Reloading": {
+    "en": "Reloading",
+    "ja": "リロード中",
+    "zh-Hans": "正在换弹"
+  },
+  "RixePing,Thanks": {
+    "en": "Thanks",
+    "ja": "ありがとう",
+    "zh-Hans": "谢谢"
+  },
+  "RixePing,WellPlayed": {
+    "en": "Well played",
+    "ja": "ナイス",
+    "zh-Hans": "打得好"
   }
 }

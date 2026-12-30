@@ -26,16 +26,24 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from match_rules_test import CAP_FPS, MAP, text, wait_for, NULL_RHI_ARGS
+from match_rules_test import CAP_FPS, MAP, wait_for, NULL_RHI_ARGS
 from net_name_test import BAD, REPORT
 
 KINDS = {"Host": 4, "Ann": 5, "Flood": 6}
+NEW_KINDS = {"Host": 7, "Ann": 8, "Flood": 9}
 ASKS = {"Host": "3 400", "Ann": "3 400", "Flood": "0.1 1000"}
 SHOWN = re.compile(r"^\[(\d{4}\.\d\d\.\d\d-\d\d\.\d\d\.\d\d:\d{3})\].*LogRixeRadar: Ping (\d+) shown", re.M)
 STAMP = re.compile(r"^\[(\d{4}\.\d\d\.\d\d-\d\d\.\d\d\.\d\d:\d{3})\].*?(Report: players=.*)$", re.M)
 WINDOW, MOST, GAP = 10.0, 4, 0.5
 LATE = 0.25         # a ping waits for a frame of the server and of the player: the times of a log are that much apart
 LOOK = 30.0         # seconds watched once everybody is in the match
+
+
+def text(path: Path) -> str:
+    if path.is_file():
+        return path.read_text(encoding="utf-8", errors="replace")
+    f = path.parent / path.stem / "Saved" / "Logs" / "fps.log"
+    return f.read_text(encoding="utf-8", errors="replace") if f.is_file() else ""
 
 
 def when(stamp: str) -> float:
@@ -116,7 +124,10 @@ def main() -> int:
     ap.add_argument("--build", type=Path, required=True, help="Packaged Windows Development folder containing fps.exe")
     ap.add_argument("--timeout", type=int, default=180, help="Seconds allowed for each step (default 180)")
     ap.add_argument("--port", type=int, default=7794, help="Host port (default 7794)")
+    ap.add_argument("--new-messages", action="store_true", help="Test reloading, well played and thanks instead")
     args = ap.parse_args()
+    if args.new_messages:
+        KINDS.update(NEW_KINDS)
     exe = args.build / "fps" / "Binaries" / "Win64" / "fps.exe"
     if not exe.is_file():
         print(f"FAILED: {exe} not found", file=sys.stderr)

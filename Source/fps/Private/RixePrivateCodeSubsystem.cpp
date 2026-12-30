@@ -212,6 +212,16 @@ void URixePrivateCodeSubsystem::BeginPrivateLobby()
 {
 	RevokeConnectCode();
 	ConnectGate.BeginPrivateLobby();
+	bRotationEnabled = false;
+	PlaylistHistory.Reset();
+}
+
+void URixePrivateCodeSubsystem::RecordPlaylist(const FRixePlaylistChoice& Played)
+{
+	if (Played.MapPackage.IsEmpty()) return;
+	PlaylistHistory.Insert(Played, 0);
+	if (PlaylistHistory.Num() > RixePlaylist::HistoryLimit)
+		PlaylistHistory.SetNum(RixePlaylist::HistoryLimit);
 }
 
 const UNetConnection* URixePrivateCodeSubsystem::ConnectionOf(const FString& Seat) const

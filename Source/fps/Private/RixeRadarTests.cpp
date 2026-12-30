@@ -63,9 +63,15 @@ bool FRixePingRulesTest::RunTest(const FString&)
 	const int32 Kinds = RixePings::Wheel().Num();
 	TestEqual(TEXT("every kind but auto is on the wheel"), Kinds, static_cast<int32>(ERixePing::Count) - 1);
 	TestEqual(TEXT("up"), RixePings::Sector(FVector2D(0, -5), Kinds, 2), 0);
-	TestEqual(TEXT("down"), RixePings::Sector(FVector2D(0, 5), Kinds, 2), 3);
-	TestEqual(TEXT("right and up"), RixePings::Sector(FVector2D(5, -3), Kinds, 2), 1);
-	TestEqual(TEXT("left and up"), RixePings::Sector(FVector2D(-5, -3), Kinds, 2), 5);
+	TestEqual(TEXT("nine messages"), Kinds, 9);
+	for (int32 I = 0; I < Kinds; ++I)
+	{
+		const double Angle = UE_DOUBLE_TWO_PI * I / Kinds;
+		TestEqual(TEXT("sector centre selects itself"), RixePings::Sector(FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * 5.0, Kinds, 2), I);
+	}
+	TestEqual(TEXT("existing wire kind Defend unchanged"), static_cast<int32>(ERixePing::Defend), 6);
+	for (ERixePing Kind : { ERixePing::Reloading, ERixePing::WellPlayed, ERixePing::Thanks })
+		TestTrue(TEXT("own message never becomes an enemy marker"), RixePings::Resolve(Kind, true) == Kind);
 	TestEqual(TEXT("the centre cancels"), RixePings::Sector(FVector2D(1, 1), Kinds, 2), -1);
 
 	TSet<FString> Labels;

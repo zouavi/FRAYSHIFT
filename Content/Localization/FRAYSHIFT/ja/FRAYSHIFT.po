@@ -3745,258 +3745,315 @@ msgctxt "RixeLoadingScreen,Removed"
 msgid "Fond par défaut rétabli."
 msgstr "デフォルト背景に戻しました。"
 
-#. SourceLocation:	Source/fps/Private/RixeLobby.cpp(102)
-#: Source/fps/Private/RixeLobby.cpp(102)
+#. Key:	LabelLobbyControllerUnavailable300
+#. SourceLocation:	Source/fps/Private/RixeLobby.cpp(106)
+#: Source/fps/Private/RixeLobby.cpp(106)
 msgctxt "RixeLobby,LabelLobbyControllerUnavailable300"
 msgid "Contrôleur du salon indisponible"
 msgstr "ロビーコントローラーが使用できません"
 
-#. SourceLocation:	Source/fps/Private/RixeLobby.cpp(94)
-#: Source/fps/Private/RixeLobby.cpp(94)
+#. Key:	LabelPrivateSessionUnavailable299
+#. SourceLocation:	Source/fps/Private/RixeLobby.cpp(98)
+#: Source/fps/Private/RixeLobby.cpp(98)
 msgctxt "RixeLobby,LabelPrivateSessionUnavailable299"
 msgid "Session privée indisponible"
 msgstr "プライベートセッションが使用できません"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(103)
-#: Source/fps/Private/RixeLobbyPanel.cpp(103)
+#. Key:	CopyLobbyCode
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(112)
+#: Source/fps/Private/RixeLobbyPanel.cpp(112)
 msgctxt "RixeLobbyPanel,CopyLobbyCode"
 msgid "Copier le code du salon"
 msgstr "ロビーコードをコピー"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(106)
-#: Source/fps/Private/RixeLobbyPanel.cpp(106)
+#. Key:	LobbyCodeCopied
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(115)
+#: Source/fps/Private/RixeLobbyPanel.cpp(115)
 msgctxt "RixeLobbyPanel,LobbyCodeCopied"
 msgid "Code du salon copié"
 msgstr "ロビーコードをコピーしました"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(109)
-#: Source/fps/Private/RixeLobbyPanel.cpp(109)
+#. Key:	CodeWarning
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(118)
+#: Source/fps/Private/RixeLobbyPanel.cpp(118)
 msgctxt "RixeLobbyPanel,CodeWarning"
 msgid "Le code contient votre IP. Réservez-le à vos amis."
 msgstr "コードにはあなたのIPアドレスが含まれます。フレンドにのみ共有してください。"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(112)
-#: Source/fps/Private/RixeLobbyPanel.cpp(112)
+#. Key:	ManageCode
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(121)
+#: Source/fps/Private/RixeLobbyPanel.cpp(121)
 msgctxt "RixeLobbyPanel,ManageCode"
 msgid "Gérer le code"
 msgstr "コード管理"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(129)
-#: Source/fps/Private/RixeLobbyPanel.cpp(129)
+#. Key:	Launch
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(139)
+#: Source/fps/Private/RixeLobbyPanel.cpp(139)
 msgctxt "RixeLobbyPanel,Launch"
 msgid "LANCER LA PARTIE"
 msgstr "マッチ開始"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(132)
-#: Source/fps/Private/RixeLobbyPanel.cpp(132)
+#. Key:	LaunchUnavailable
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(142)
+#: Source/fps/Private/RixeLobbyPanel.cpp(142)
 msgctxt "RixeLobbyPanel,LaunchUnavailable"
 msgid "Lancement indisponible"
 msgstr "マッチを開始できません"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(134)
-#: Source/fps/Private/RixeLobbyPanel.cpp(134)
+#. Key:	ReadyTooltip
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(145)
+#: Source/fps/Private/RixeLobbyPanel.cpp(145)
 msgctxt "RixeLobbyPanel,ReadyTooltip"
 msgid "Tous les joueurs doivent être prêts."
 msgstr "全プレイヤーが準備を完了する必要があります。"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(137)
-#: Source/fps/Private/RixeLobbyPanel.cpp(137)
+#. Key:	LeaveLobby
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(148)
+#: Source/fps/Private/RixeLobbyPanel.cpp(148)
 msgctxt "RixeLobbyPanel,LeaveLobby"
 msgid "Quitter le salon"
 msgstr "ロビーから退出"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(234)
-#: Source/fps/Private/RixeLobbyPanel.cpp(234)
+#. Key:	RotationOn
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(255)
+#: Source/fps/Private/RixeLobbyPanel.cpp(255)
+msgctxt "RixeLobbyPanel,RotationOn"
+msgid "Rotation : oui"
+msgstr "ローテーション：オン"
+
+#. Key:	RotationOff
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(256)
+#: Source/fps/Private/RixeLobbyPanel.cpp(256)
+msgctxt "RixeLobbyPanel,RotationOff"
+msgid "Rotation : non"
+msgstr "ローテーション：オフ"
+
+#. Key:	GunGame
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(258)
+#: Source/fps/Private/RixeLobbyPanel.cpp(258)
 msgctxt "RixeLobbyPanel,GunGame"
 msgid "JEU D'ARMES"
 msgstr "ガンゲーム"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(234)
-#: Source/fps/Private/RixeLobbyPanel.cpp(234)
+#. Key:	TeamDeathmatch
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(258)
+#: Source/fps/Private/RixeLobbyPanel.cpp(258)
 msgctxt "RixeLobbyPanel,TeamDeathmatch"
 msgid "MATCH À MORT PAR ÉQUIPE"
 msgstr "チームデスマッチ"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(236)
-#: Source/fps/Private/RixeLobbyPanel.cpp(236)
+#. Key:	Launching
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(261)
+#: Source/fps/Private/RixeLobbyPanel.cpp(261)
 msgctxt "RixeLobbyPanel,Launching"
 msgid "Lancement en cours…"
 msgstr "マッチを開始中…"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(238)
-#: Source/fps/Private/RixeLobbyPanel.cpp(238)
+#. Key:	FixedView
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(263)
+#: Source/fps/Private/RixeLobbyPanel.cpp(263)
 msgctxt "RixeLobbyPanel,FixedView"
 msgid "Vue fixe"
 msgstr "固定ビュー"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(239)
-#: Source/fps/Private/RixeLobbyPanel.cpp(239)
+#. Key:	PausePreview
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(264)
+#: Source/fps/Private/RixeLobbyPanel.cpp(264)
 msgctxt "RixeLobbyPanel,PausePreview"
 msgid "Pause aperçu"
 msgstr "プレビューを一時停止"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(239)
-#: Source/fps/Private/RixeLobbyPanel.cpp(239)
+#. Key:	ResumePreview
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(264)
+#: Source/fps/Private/RixeLobbyPanel.cpp(264)
 msgctxt "RixeLobbyPanel,ResumePreview"
 msgid "Reprendre l’aperçu"
 msgstr "プレビュー再開"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(240)
-#: Source/fps/Private/RixeLobbyPanel.cpp(240)
+#. Key:	ReadyAction
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(265)
+#: Source/fps/Private/RixeLobbyPanel.cpp(265)
 msgctxt "RixeLobbyPanel,ReadyAction"
 msgid "Je suis prêt"
 msgstr "準備完了"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(240)
-#: Source/fps/Private/RixeLobbyPanel.cpp(240)
+#. Key:	UnreadyAction
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(265)
+#: Source/fps/Private/RixeLobbyPanel.cpp(265)
 msgctxt "RixeLobbyPanel,UnreadyAction"
 msgid "Je ne suis plus prêt"
 msgstr "準備中"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(246)
-#: Source/fps/Private/RixeLobbyPanel.cpp(246)
+#. Key:	CodeInactive
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(271)
+#: Source/fps/Private/RixeLobbyPanel.cpp(271)
 msgctxt "RixeLobbyPanel,CodeInactive"
 msgid "CODE INACTIF"
 msgstr "コード無効"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(247)
-#: Source/fps/Private/RixeLobbyPanel.cpp(247)
+#. Key:	MaskedCode
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(272)
+#: Source/fps/Private/RixeLobbyPanel.cpp(272)
 msgctxt "RixeLobbyPanel,MaskedCode"
 msgid "CODE DU SALON    RIXE-••••-{0}"
 msgstr "ロビーコード    RIXE-••••-{0}"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(255)
-#: Source/fps/Private/RixeLobbyPanel.cpp(255)
+#. Key:	YouPrefix
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(280)
+#: Source/fps/Private/RixeLobbyPanel.cpp(280)
 msgctxt "RixeLobbyPanel,YouPrefix"
 msgid "VOUS  ·  "
 msgstr "自分  ·  "
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(256)
-#: Source/fps/Private/RixeLobbyPanel.cpp(256)
+#. Key:	HostBadge
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(281)
+#: Source/fps/Private/RixeLobbyPanel.cpp(281)
 msgctxt "RixeLobbyPanel,HostBadge"
 msgid "  ·  HÔTE"
 msgstr "  ·  ホスト"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(259)
-#: Source/fps/Private/RixeLobbyPanel.cpp(259)
+#. Key:	NotReady
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(284)
+#: Source/fps/Private/RixeLobbyPanel.cpp(284)
 msgctxt "RixeLobbyPanel,NotReady"
 msgid "Pas prêt"
 msgstr "準備中"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(259)
-#: Source/fps/Private/RixeLobbyPanel.cpp(259)
+#. Key:	Ready
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(284)
+#: Source/fps/Private/RixeLobbyPanel.cpp(284)
 msgctxt "RixeLobbyPanel,Ready"
 msgid "Prêt"
 msgstr "準備完了"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(269)
-#: Source/fps/Private/RixeLobbyPanel.cpp(269)
+#. Key:	RosterCount
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(294)
+#: Source/fps/Private/RixeLobbyPanel.cpp(294)
 msgctxt "RixeLobbyPanel,RosterCount"
 msgid "JOUEURS   {0}     /     PRÊTS   {1}"
 msgstr "プレイヤー   {0}     /     準備完了   {1}"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(311)
-#: Source/fps/Private/RixeLobbyPanel.cpp(311)
+#. Key:	Friends
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(336)
+#: Source/fps/Private/RixeLobbyPanel.cpp(336)
 msgctxt "RixeLobbyPanel,Friends"
 msgid "Amis"
 msgstr "フレンド"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(312)
-#: Source/fps/Private/RixeLobbyPanel.cpp(312)
+#. Key:	CopyFriendCode
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(337)
+#: Source/fps/Private/RixeLobbyPanel.cpp(337)
 msgctxt "RixeLobbyPanel,CopyFriendCode"
 msgid "Copier mon code ami"
 msgstr "自分のフレンドコードをコピー"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(318)
-#: Source/fps/Private/RixeLobbyPanel.cpp(318)
+#. Key:	FriendCodeCopied
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(343)
+#: Source/fps/Private/RixeLobbyPanel.cpp(343)
 msgctxt "RixeLobbyPanel,FriendCodeCopied"
 msgid "Code ami copié"
 msgstr "フレンドコードをコピーしました"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(321)
-#: Source/fps/Private/RixeLobbyPanel.cpp(321)
+#. Key:	FriendCodeHint
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(346)
+#: Source/fps/Private/RixeLobbyPanel.cpp(346)
 msgctxt "RixeLobbyPanel,FriendCodeHint"
 msgid "Coller un code ami"
 msgstr "フレンドコードを貼り付け"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(322)
-#: Source/fps/Private/RixeLobbyPanel.cpp(322)
+#. Key:	AddFriend
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(347)
+#: Source/fps/Private/RixeLobbyPanel.cpp(347)
 msgctxt "RixeLobbyPanel,AddFriend"
 msgid "Ajouter"
 msgstr "追加"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(341)
-#: Source/fps/Private/RixeLobbyPanel.cpp(341)
+#. Key:	NoFriends
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(366)
+#: Source/fps/Private/RixeLobbyPanel.cpp(366)
 msgctxt "RixeLobbyPanel,NoFriends"
 msgid "Aucun ami enregistré"
 msgstr "保存済みのフレンドはいません"
 
-#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(350)
-#: Source/fps/Private/RixeLobbyPanel.cpp(350)
+#. Key:	RemoveFriend
+#. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(375)
+#: Source/fps/Private/RixeLobbyPanel.cpp(375)
 msgctxt "RixeLobbyPanel,RemoveFriend"
 msgid "Retirer"
 msgstr "削除"
 
+#. Key:	MapUnavailable
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(68)
 #: Source/fps/Private/RixeLobbyPanel.cpp(68)
 msgctxt "RixeLobbyPanel,MapUnavailable"
 msgid "CARTE INDISPONIBLE"
 msgstr "マップを使用できません"
 
+#. Key:	Arena
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(69)
 #: Source/fps/Private/RixeLobbyPanel.cpp(69)
 msgctxt "RixeLobbyPanel,Arena"
 msgid "ARÈNE"
 msgstr "アリーナ"
 
+#. Key:	Depot
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(69)
 #: Source/fps/Private/RixeLobbyPanel.cpp(69)
 msgctxt "RixeLobbyPanel,Depot"
 msgid "DÉPÔT"
 msgstr "デポ"
 
+#. Key:	Play
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(72)
 #: Source/fps/Private/RixeLobbyPanel.cpp(72)
 msgctxt "RixeLobbyPanel,Play"
 msgid "JOUER"
 msgstr "プレイ"
 
+#. Key:	Classes
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(82)
 #: Source/fps/Private/RixeLobbyPanel.cpp(82)
 msgctxt "RixeLobbyPanel,Classes"
 msgid "CLASSES"
 msgstr "ロードアウト"
 
+#. Key:	Settings
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(83)
 #: Source/fps/Private/RixeLobbyPanel.cpp(83)
 msgctxt "RixeLobbyPanel,Settings"
 msgid "PARAMÈTRES"
 msgstr "設定"
 
+#. Key:	Profile
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(84)
 #: Source/fps/Private/RixeLobbyPanel.cpp(84)
 msgctxt "RixeLobbyPanel,Profile"
 msgid "PROFIL"
 msgstr "プロフィール"
 
+#. Key:	Stats
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(85)
 #: Source/fps/Private/RixeLobbyPanel.cpp(85)
 msgctxt "RixeLobbyPanel,Stats"
 msgid "STATISTIQUES"
 msgstr "戦績"
 
+#. Key:	BugReport
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(88)
 #: Source/fps/Private/RixeLobbyPanel.cpp(88)
 msgctxt "RixeLobbyPanel,BugReport"
 msgid "Signaler un bug"
 msgstr "不具合を報告"
 
+#. Key:	FriendsHeader
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(92)
 #: Source/fps/Private/RixeLobbyPanel.cpp(92)
 msgctxt "RixeLobbyPanel,FriendsHeader"
 msgid "AMIS"
 msgstr "フレンド"
 
+#. Key:	PrivateLobby
 #. SourceLocation:	Source/fps/Private/RixeLobbyPanel.cpp(95)
 #: Source/fps/Private/RixeLobbyPanel.cpp(95)
 msgctxt "RixeLobbyPanel,PrivateLobby"
@@ -5413,38 +5470,65 @@ msgctxt "RixeNetStatsSubsystem,LabelHostNotResponding546"
 msgid "L'HÔTE NE RÉPOND PLUS"
 msgstr "ホストが応答しません"
 
+#. Key:	Enemy
 #. SourceLocation:	Source/fps/Private/RixePing.cpp(47)
 #: Source/fps/Private/RixePing.cpp(47)
 msgctxt "RixePing,Enemy"
 msgid "Ennemi vu"
 msgstr "敵を発見"
 
+#. Key:	Danger
 #. SourceLocation:	Source/fps/Private/RixePing.cpp(48)
 #: Source/fps/Private/RixePing.cpp(48)
 msgctxt "RixePing,Danger"
 msgid "Danger possible"
 msgstr "危険の可能性"
 
+#. Key:	Help
 #. SourceLocation:	Source/fps/Private/RixePing.cpp(49)
 #: Source/fps/Private/RixePing.cpp(49)
 msgctxt "RixePing,Help"
 msgid "Besoin d'aide"
 msgstr "援護が必要"
 
+#. Key:	Regroup
 #. SourceLocation:	Source/fps/Private/RixePing.cpp(50)
 #: Source/fps/Private/RixePing.cpp(50)
 msgctxt "RixePing,Regroup"
 msgid "Regroupement"
 msgstr "集合"
 
+#. Key:	Defend
 #. SourceLocation:	Source/fps/Private/RixePing.cpp(51)
 #: Source/fps/Private/RixePing.cpp(51)
 msgctxt "RixePing,Defend"
 msgid "À défendre"
 msgstr "防衛"
 
+#. Key:	Reloading
 #. SourceLocation:	Source/fps/Private/RixePing.cpp(52)
 #: Source/fps/Private/RixePing.cpp(52)
+msgctxt "RixePing,Reloading"
+msgid "Je recharge"
+msgstr "リロード中"
+
+#. Key:	WellPlayed
+#. SourceLocation:	Source/fps/Private/RixePing.cpp(53)
+#: Source/fps/Private/RixePing.cpp(53)
+msgctxt "RixePing,WellPlayed"
+msgid "Bien joué"
+msgstr "ナイス"
+
+#. Key:	Thanks
+#. SourceLocation:	Source/fps/Private/RixePing.cpp(54)
+#: Source/fps/Private/RixePing.cpp(54)
+msgctxt "RixePing,Thanks"
+msgid "Merci"
+msgstr "ありがとう"
+
+#. Key:	Here
+#. SourceLocation:	Source/fps/Private/RixePing.cpp(55)
+#: Source/fps/Private/RixePing.cpp(55)
 msgctxt "RixePing,Here"
 msgid "Aller ici"
 msgstr "ここへ移動"

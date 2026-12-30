@@ -895,7 +895,7 @@
       "text_id": "Expired",
       "fr_source": "Code expiré : demandez un nouveau code à l'hôte.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:315"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:325"
       ]
     },
     {
@@ -903,7 +903,7 @@
       "text_id": "Unavailable",
       "fr_source": "Impossible de rejoindre pour le moment.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:264"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:274"
       ]
     },
     {
@@ -3804,7 +3804,7 @@
       "text_id": "LabelLobbyControllerUnavailable300",
       "fr_source": "Contrôleur du salon indisponible",
       "references": [
-        "Source/fps/Private/RixeLobby.cpp:102"
+        "Source/fps/Private/RixeLobby.cpp:106"
       ]
     },
     {
@@ -3812,7 +3812,7 @@
       "text_id": "LabelPrivateSessionUnavailable299",
       "fr_source": "Session privée indisponible",
       "references": [
-        "Source/fps/Private/RixeLobby.cpp:94"
+        "Source/fps/Private/RixeLobby.cpp:98"
       ]
     },
     {
@@ -3820,7 +3820,7 @@
       "text_id": "AddFriend",
       "fr_source": "Ajouter",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:324"
+        "Source/fps/Private/RixeLobbyPanel.cpp:347"
       ]
     },
     {
@@ -3828,7 +3828,8 @@
       "text_id": "Arena",
       "fr_source": "ARÈNE",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:69"
+        "Source/fps/Private/RixeLobbyPanel.cpp:69",
+        "Source/fps/Private/RixeLobbyPanel.cpp:250"
       ]
     },
     {
@@ -3852,7 +3853,7 @@
       "text_id": "CodeInactive",
       "fr_source": "CODE INACTIF",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:248"
+        "Source/fps/Private/RixeLobbyPanel.cpp:271"
       ]
     },
     {
@@ -3860,7 +3861,7 @@
       "text_id": "CodeWarning",
       "fr_source": "Le code contient votre IP. Réservez-le à vos amis.",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:109"
+        "Source/fps/Private/RixeLobbyPanel.cpp:118"
       ]
     },
     {
@@ -3868,7 +3869,7 @@
       "text_id": "CopyFriendCode",
       "fr_source": "Copier mon code ami",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:314"
+        "Source/fps/Private/RixeLobbyPanel.cpp:337"
       ]
     },
     {
@@ -3876,7 +3877,7 @@
       "text_id": "CopyLobbyCode",
       "fr_source": "Copier le code du salon",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:103"
+        "Source/fps/Private/RixeLobbyPanel.cpp:112"
       ]
     },
     {
@@ -3884,7 +3885,8 @@
       "text_id": "Depot",
       "fr_source": "DÉPÔT",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:69"
+        "Source/fps/Private/RixeLobbyPanel.cpp:69",
+        "Source/fps/Private/RixeLobbyPanel.cpp:250"
       ]
     },
     {
@@ -3892,7 +3894,7 @@
       "text_id": "FixedView",
       "fr_source": "Vue fixe",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:240"
+        "Source/fps/Private/RixeLobbyPanel.cpp:263"
       ]
     },
     {
@@ -3900,7 +3902,7 @@
       "text_id": "FriendCodeCopied",
       "fr_source": "Code ami copié",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:320"
+        "Source/fps/Private/RixeLobbyPanel.cpp:343"
       ]
     },
     {
@@ -3908,7 +3910,7 @@
       "text_id": "FriendCodeHint",
       "fr_source": "Coller un code ami",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:323"
+        "Source/fps/Private/RixeLobbyPanel.cpp:346"
       ]
     },
     {
@@ -3916,7 +3918,7 @@
       "text_id": "Friends",
       "fr_source": "Amis",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:313"
+        "Source/fps/Private/RixeLobbyPanel.cpp:336"
       ]
     },
     {
@@ -3932,7 +3934,7 @@
       "text_id": "GunGame",
       "fr_source": "JEU D'ARMES",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:235"
+        "Source/fps/Private/RixeLobbyPanel.cpp:258"
       ]
     },
     {
@@ -3940,7 +3942,7 @@
       "text_id": "HostBadge",
       "fr_source": "  ·  HÔTE",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:258"
+        "Source/fps/Private/RixeLobbyPanel.cpp:281"
       ]
     },
     {
@@ -3948,7 +3950,7 @@
       "text_id": "Launch",
       "fr_source": "LANCER LA PARTIE",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:129"
+        "Source/fps/Private/RixeLobbyPanel.cpp:139"
       ]
     },
     {
@@ -3956,7 +3958,7 @@
       "text_id": "LaunchUnavailable",
       "fr_source": "Lancement indisponible",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:132"
+        "Source/fps/Private/RixeLobbyPanel.cpp:142"
       ]
     },
     {
@@ -3964,7 +3966,7 @@
       "text_id": "Launching",
       "fr_source": "Lancement en cours…",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:238"
+        "Source/fps/Private/RixeLobbyPanel.cpp:261"
       ]
     },
     {
@@ -3972,7 +3974,7 @@
       "text_id": "LeaveLobby",
       "fr_source": "Quitter le salon",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:138"
+        "Source/fps/Private/RixeLobbyPanel.cpp:148"
       ]
     },
     {
@@ -3980,7 +3982,7 @@
       "text_id": "LobbyCodeCopied",
       "fr_source": "Code du salon copié",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:106"
+        "Source/fps/Private/RixeLobbyPanel.cpp:115"
       ]
     },
     {
@@ -3988,7 +3990,7 @@
       "text_id": "ManageCode",
       "fr_source": "Gérer le code",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:112"
+        "Source/fps/Private/RixeLobbyPanel.cpp:121"
       ]
     },
     {
@@ -3996,7 +3998,8 @@
       "text_id": "MapUnavailable",
       "fr_source": "CARTE INDISPONIBLE",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:68"
+        "Source/fps/Private/RixeLobbyPanel.cpp:68",
+        "Source/fps/Private/RixeLobbyPanel.cpp:249"
       ]
     },
     {
@@ -4004,7 +4007,7 @@
       "text_id": "MaskedCode",
       "fr_source": "CODE DU SALON    RIXE-••••-{0}",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:249"
+        "Source/fps/Private/RixeLobbyPanel.cpp:272"
       ]
     },
     {
@@ -4012,7 +4015,7 @@
       "text_id": "NoFriends",
       "fr_source": "Aucun ami enregistré",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:343"
+        "Source/fps/Private/RixeLobbyPanel.cpp:366"
       ]
     },
     {
@@ -4020,7 +4023,7 @@
       "text_id": "NotReady",
       "fr_source": "Pas prêt",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:261"
+        "Source/fps/Private/RixeLobbyPanel.cpp:284"
       ]
     },
     {
@@ -4028,7 +4031,7 @@
       "text_id": "PausePreview",
       "fr_source": "Pause aperçu",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:241"
+        "Source/fps/Private/RixeLobbyPanel.cpp:264"
       ]
     },
     {
@@ -4060,7 +4063,7 @@
       "text_id": "Ready",
       "fr_source": "Prêt",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:261"
+        "Source/fps/Private/RixeLobbyPanel.cpp:284"
       ]
     },
     {
@@ -4068,7 +4071,7 @@
       "text_id": "ReadyAction",
       "fr_source": "Je suis prêt",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:242"
+        "Source/fps/Private/RixeLobbyPanel.cpp:265"
       ]
     },
     {
@@ -4076,7 +4079,7 @@
       "text_id": "ReadyTooltip",
       "fr_source": "Tous les joueurs doivent être prêts.",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:135"
+        "Source/fps/Private/RixeLobbyPanel.cpp:145"
       ]
     },
     {
@@ -4084,7 +4087,7 @@
       "text_id": "RemoveFriend",
       "fr_source": "Retirer",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:352"
+        "Source/fps/Private/RixeLobbyPanel.cpp:375"
       ]
     },
     {
@@ -4092,7 +4095,7 @@
       "text_id": "ResumePreview",
       "fr_source": "Reprendre l’aperçu",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:241"
+        "Source/fps/Private/RixeLobbyPanel.cpp:264"
       ]
     },
     {
@@ -4100,7 +4103,23 @@
       "text_id": "RosterCount",
       "fr_source": "JOUEURS   {0}     /     PRÊTS   {1}",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:271"
+        "Source/fps/Private/RixeLobbyPanel.cpp:294"
+      ]
+    },
+    {
+      "namespace": "RixeLobbyPanel",
+      "text_id": "RotationOff",
+      "fr_source": "Rotation : non",
+      "references": [
+        "Source/fps/Private/RixeLobbyPanel.cpp:256"
+      ]
+    },
+    {
+      "namespace": "RixeLobbyPanel",
+      "text_id": "RotationOn",
+      "fr_source": "Rotation : oui",
+      "references": [
+        "Source/fps/Private/RixeLobbyPanel.cpp:255"
       ]
     },
     {
@@ -4124,7 +4143,7 @@
       "text_id": "TeamDeathmatch",
       "fr_source": "MATCH À MORT PAR ÉQUIPE",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:235"
+        "Source/fps/Private/RixeLobbyPanel.cpp:258"
       ]
     },
     {
@@ -4132,7 +4151,7 @@
       "text_id": "UnreadyAction",
       "fr_source": "Je ne suis plus prêt",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:242"
+        "Source/fps/Private/RixeLobbyPanel.cpp:265"
       ]
     },
     {
@@ -4140,7 +4159,7 @@
       "text_id": "YouPrefix",
       "fr_source": "VOUS  ·  ",
       "references": [
-        "Source/fps/Private/RixeLobbyPanel.cpp:257"
+        "Source/fps/Private/RixeLobbyPanel.cpp:280"
       ]
     },
     {
@@ -5893,7 +5912,7 @@
       "text_id": "Here",
       "fr_source": "Aller ici",
       "references": [
-        "Source/fps/Private/RixePing.cpp:52"
+        "Source/fps/Private/RixePing.cpp:55"
       ]
     },
     {
@@ -5902,6 +5921,30 @@
       "fr_source": "Regroupement",
       "references": [
         "Source/fps/Private/RixePing.cpp:50"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "text_id": "Reloading",
+      "fr_source": "Je recharge",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:52"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "text_id": "Thanks",
+      "fr_source": "Merci",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:54"
+      ]
+    },
+    {
+      "namespace": "RixePing",
+      "text_id": "WellPlayed",
+      "fr_source": "Bien joué",
+      "references": [
+        "Source/fps/Private/RixePing.cpp:53"
       ]
     },
     {
@@ -5981,7 +6024,7 @@
       "text_id": "LabelAConnectedPlayerIsUsingThisCodeT573",
       "fr_source": "Ce code est déjà utilisé par un joueur connecté. Réessayez dans un instant.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:327"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:337"
       ]
     },
     {
@@ -5989,7 +6032,7 @@
       "text_id": "LabelAutomaticReconnectStopped591",
       "fr_source": "Reconnexion automatique arrêtée.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:569"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:579"
       ]
     },
     {
@@ -5997,7 +6040,7 @@
       "text_id": "LabelCannotConnectToHost579",
       "fr_source": "Connexion à l'hôte impossible.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:347"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:357"
       ]
     },
     {
@@ -6013,7 +6056,7 @@
       "text_id": "LabelCodeCopiedToClipboard587",
       "fr_source": "Code copié dans le presse-papiers.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:536"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:546"
       ]
     },
     {
@@ -6021,7 +6064,7 @@
       "text_id": "LabelCodeHasReachedItsPlayerLimit571",
       "fr_source": "Ce code a déjà servi au nombre maximum de joueurs.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:319"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:329"
       ]
     },
     {
@@ -6029,7 +6072,7 @@
       "text_id": "LabelCodeRevokedOrReplacedAskTheHostF570",
       "fr_source": "Code refusé : l'hôte l'a révoqué ou remplacé. Demandez-lui un nouveau code.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:311"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:321"
       ]
     },
     {
@@ -6061,7 +6104,7 @@
       "text_id": "LabelConfirmInTheWindowTheHostWillSee584",
       "fr_source": "Confirmez dans la fenêtre : l'hôte verra votre adresse IP.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:500"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:510"
       ]
     },
     {
@@ -6069,7 +6112,7 @@
       "text_id": "LabelConnectingToHost569",
       "fr_source": "Connexion à l'hôte...",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:277"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:287"
       ]
     },
     {
@@ -6077,7 +6120,7 @@
       "text_id": "LabelCopiedSendToYourFriendsYouWillSe589",
       "fr_source": " Copié : envoyez-le à vos amis. Vous verrez leur adresse IP et le code contient la vôtre.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:554"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:564"
       ]
     },
     {
@@ -6093,7 +6136,7 @@
       "text_id": "LabelHostNotRespondingTheyMayHaveLeft578",
       "fr_source": "L'hôte ne répond pas : il a peut-être quitté, ou son pare-feu bloque la connexion.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:343"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:353"
       ]
     },
     {
@@ -6101,7 +6144,7 @@
       "text_id": "LabelInvalidJoinCodeItMustStartWithRi583",
       "fr_source": "Code invalide : un code de connexion commence par RIXE-.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:495"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:505"
       ]
     },
     {
@@ -6117,7 +6160,7 @@
       "text_id": "LabelLostConnectionToHost582",
       "fr_source": "Connexion à l'hôte perdue.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:355"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:365"
       ]
     },
     {
@@ -6125,7 +6168,7 @@
       "text_id": "LabelMatchCode01MinLeft588",
       "fr_source": "Code de partie : {0} (encore {1} min).",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:540"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:550"
       ]
     },
     {
@@ -6133,7 +6176,7 @@
       "text_id": "LabelMatchFull576",
       "fr_source": "Partie complète : il n'y a plus de place.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:335"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:345"
       ]
     },
     {
@@ -6141,7 +6184,7 @@
       "text_id": "LabelNoActiveCodeUseCodeMinutesToCrea586",
       "fr_source": "Aucun code actif. /code [minutes] pour en créer un.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:531"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:541"
       ]
     },
     {
@@ -6149,7 +6192,7 @@
       "text_id": "LabelNoReconnectInProgress592",
       "fr_source": "Aucune reconnexion en cours.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:569"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:579"
       ]
     },
     {
@@ -6157,7 +6200,7 @@
       "text_id": "LabelPrivateMatchAskTheHostForACodeTh574",
       "fr_source": "Partie privée : demandez un code à l'hôte, l'adresse seule ne suffit pas.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:331"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:341"
       ]
     },
     {
@@ -6165,7 +6208,7 @@
       "text_id": "LabelPrivateMatchOpenEscToClose585",
       "fr_source": "Écran Partie privée ouvert (Échap pour fermer).",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:524"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:534"
       ]
     },
     {
@@ -6173,7 +6216,7 @@
       "text_id": "LabelTheHostLeftTheMatch581",
       "fr_source": "L'hôte a quitté la partie.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:351"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:361"
       ]
     },
     {
@@ -6181,7 +6224,7 @@
       "text_id": "LabelTheHostRemovedYouFromThisMatch572",
       "fr_source": "L'hôte vous a exclu de cette partie.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:323"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:333"
       ]
     },
     {
@@ -6189,7 +6232,7 @@
       "text_id": "LabelTooManyAttemptsWaitAMinute567",
       "fr_source": "Trop d'essais de code : attendez une minute.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:243"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:253"
       ]
     },
     {
@@ -6197,7 +6240,7 @@
       "text_id": "LabelVersionMismatchWithHostUpdateThe577",
       "fr_source": "Version du jeu différente de celle de l'hôte : mettez le jeu à jour.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:339"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:349"
       ]
     },
     {
@@ -6205,7 +6248,7 @@
       "text_id": "LabelYourOwnCodeSendItToFriends568",
       "fr_source": "C'est votre propre code : envoyez-le à vos amis.",
       "references": [
-        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:257"
+        "Source/fps/Private/RixePrivateCodeSubsystem.cpp:267"
       ]
     },
     {
@@ -6221,7 +6264,7 @@
       "text_id": "Cancel",
       "fr_source": "Au centre : annuler",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:930"
+        "Source/fps/Private/RixeRadar.cpp:936"
       ]
     },
     {
@@ -6253,7 +6296,7 @@
       "text_id": "Marker",
       "fr_source": "{0} · {1} m",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:899"
+        "Source/fps/Private/RixeRadar.cpp:905"
       ]
     },
     {
@@ -6317,7 +6360,7 @@
       "text_id": "Release",
       "fr_source": "Relâcher : envoyer",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:930"
+        "Source/fps/Private/RixeRadar.cpp:936"
       ]
     },
     {
@@ -6381,7 +6424,7 @@
       "text_id": "TooMany",
       "fr_source": "Trop de repères : patientez",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:915"
+        "Source/fps/Private/RixeRadar.cpp:921"
       ]
     },
     {
@@ -6397,7 +6440,7 @@
       "text_id": "You",
       "fr_source": "Vous",
       "references": [
-        "Source/fps/Private/RixeRadar.cpp:901"
+        "Source/fps/Private/RixeRadar.cpp:907"
       ]
     },
     {
@@ -6574,7 +6617,7 @@
       "fr_source": "Exporter (CSV et JSON)",
       "references": [
         "Source/fps/Private/RixeSavePanel.cpp:120",
-        "Source/fps/Private/RixeTestCommands.cpp:1719"
+        "Source/fps/Private/RixeTestCommands.cpp:1725"
       ]
     },
     {
@@ -6607,7 +6650,7 @@
       "fr_source": "Historique des parties",
       "references": [
         "Source/fps/Private/RixeSavePanel.cpp:57",
-        "Source/fps/Private/RixeTestCommands.cpp:1806"
+        "Source/fps/Private/RixeTestCommands.cpp:1812"
       ]
     },
     {

@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "RixeConnectCode.h"
+#include "RixePlaylist.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/TimerHandle.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -54,6 +55,12 @@ public:
 	void RevokeConnectCode();
 	/** Discard previous seats and reject direct joins even if endpoint lookup fails. */
 	void BeginPrivateLobby();
+
+	/** Host-only local playlist choices. Cleared on a new private lobby. */
+	bool RotationEnabled() const { return bRotationEnabled; }
+	void SetRotationEnabled(bool bEnabled) { bRotationEnabled = bEnabled; }
+	const TArray<FRixePlaylistChoice>& RecentPlaylist() const { return PlaylistHistory; }
+	void RecordPlaylist(const FRixePlaylistChoice& Played);
 
 	/** The active connection code, empty when there is none or it expired. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|ConnectCode")
@@ -120,6 +127,8 @@ private:
 	void ShowConnectPanel(const FString& InitialCode);
 	bool AllowJoinAttempt();
 
+	bool bRotationEnabled = false;
+	TArray<FRixePlaylistChoice> PlaylistHistory;
 	FRixeConnectGate ConnectGate;
 	FString ConnectCode;	// host: the active connection code
 	int64 ConnectExpiry = 0;

@@ -25,6 +25,9 @@ enum class ERixePing : uint8
 	Help,
 	Regroup,
 	Defend,
+	Reloading,
+	WellPlayed,
+	Thanks,
 	Count UMETA(Hidden)
 };
 
