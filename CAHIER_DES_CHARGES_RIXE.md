@@ -2147,6 +2147,11 @@ Créer un mode indépendant des parties compétitives dans lequel les joueurs pa
 - Permettre une session sans pression : explorer à son rythme, recommencer immédiatement, afficher son temps et ses records si souhaité. Les huit secondes d'échauffement communes sont exclues du temps officiel. Aucune progression compétitive dans ce mode.
 - Avant de déclarer ce mode terminé, valider de vrais parcours et leurs raccourcis sur les deux cartes, les mouvements chaînés, les retours/restarts, la musique facultative et le rendu sur les préréglages graphiques. Cette précision décrit l'objectif, pas l'état d'implémentation.
 
+### 48.1.2 Précision du propriétaire du 30 décembre 2026 à 13 h 41–44 : mode sans armes
+- Le mode de parcours libre, provisoirement nommé « Parkour » (nom définitif à confirmer), est un mode de déplacement **sans armes, sans équipement de combat et sans tir**. Aucun objet de combat n'est donné au personnage, ni au chargement, ni pendant l'échauffement, ni après un recommencement ou un changement de carte.
+- Aucun tir, changement d'arme, visée ou rechargement ne doit fonctionner dans ce mode ; il n'y a pas de munitions ni d'affichage HUD de combat. Le personnage, les commandes de déplacement, de saut, de glissade, d'escalade, la caméra, le chrono facultatif et la musique restent accessibles.
+- Cette règle s'applique à la version normale de FRAYSHIFT et à son code publié sur GitHub, pas seulement à une prévisualisation privée. Les modes de combat conservent leurs armes, commandes, HUD et règles actuels. Vérifier les deux cartes, l'arrivée, l'échauffement, les recommencements, la sortie du mode et la non-régression des autres modes.
+
 ### 48.2 Ambiance musicale et satisfaction
 - Intégrer au lancement une sélection de trois morceaux musicaux au maximum, originaux ou correctement licenciés, spécialement choisis ou composés pour rendre les parcours agréables, rythmés et satisfaisants à terminer. Cette limite concerne la sélection officielle intégrée au jeu et pourra évoluer ultérieurement après décision explicite.
 - Permettre au joueur de rechercher, sélectionner et lire ses propres fichiers audio présents sur son PC pendant le parcours, au moyen d'un sélecteur de fichiers et d'une barre de recherche dans les fichiers ou dossiers qu'il a explicitement choisis.
