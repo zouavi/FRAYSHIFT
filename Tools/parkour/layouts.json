@@ -1,0 +1,692 @@
+{
+  "units": "metres",
+  "status": "greybox candidate; not Unreal runtime",
+  "maps": [
+    {
+      "id": "drift",
+      "name": "Drift",
+      "theme": "industrial rooftops, cold blue steel and warm amber signals",
+      "bounds": [
+        -25,
+        410,
+        -75,
+        75,
+        -30,
+        30
+      ],
+      "spawn": [
+        0,
+        0,
+        1.05
+      ],
+      "finish": [
+        380,
+        0,
+        1.05
+      ],
+      "start": "start",
+      "end": "finish",
+      "platforms": [
+        {
+          "id": "start",
+          "cx": 0,
+          "cy": 0,
+          "top": 0,
+          "width": 30,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "d1",
+          "cx": 45,
+          "cy": 0,
+          "top": 0,
+          "width": 60,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "d2",
+          "cx": 103,
+          "cy": 0,
+          "top": 0,
+          "width": 56,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "d3",
+          "cx": 159,
+          "cy": 0,
+          "top": 0,
+          "width": 56,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "d4",
+          "cx": 216,
+          "cy": 0,
+          "top": 0,
+          "width": 58,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "d5",
+          "cx": 275,
+          "cy": 0,
+          "top": 0,
+          "width": 60,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "d6",
+          "cx": 335,
+          "cy": 0,
+          "top": 0,
+          "width": 60,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "finish",
+          "cx": 380,
+          "cy": 0,
+          "top": 0,
+          "width": 30,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "low1",
+          "cx": 45,
+          "cy": -27,
+          "top": 0,
+          "width": 60,
+          "depth": 28,
+          "thickness": 1.2
+        },
+        {
+          "id": "low2",
+          "cx": 105,
+          "cy": -29,
+          "top": -1.2,
+          "width": 60,
+          "depth": 28,
+          "thickness": 1.2
+        },
+        {
+          "id": "low3",
+          "cx": 165,
+          "cy": -29,
+          "top": -1.2,
+          "width": 60,
+          "depth": 28,
+          "thickness": 1.2
+        },
+        {
+          "id": "low4",
+          "cx": 225,
+          "cy": -29,
+          "top": 0,
+          "width": 60,
+          "depth": 28,
+          "thickness": 1.2
+        },
+        {
+          "id": "low5",
+          "cx": 285,
+          "cy": -29,
+          "top": 0,
+          "width": 60,
+          "depth": 28,
+          "thickness": 1.2
+        },
+        {
+          "id": "low6",
+          "cx": 343,
+          "cy": -27,
+          "top": 0,
+          "width": 58,
+          "depth": 28,
+          "thickness": 1.2
+        },
+        {
+          "id": "high1",
+          "cx": 45,
+          "cy": 26,
+          "top": 1.2,
+          "width": 60,
+          "depth": 24,
+          "thickness": 1.2
+        },
+        {
+          "id": "high2",
+          "cx": 108,
+          "cy": 29,
+          "top": 2.4,
+          "width": 54,
+          "depth": 24,
+          "thickness": 1.2
+        },
+        {
+          "id": "high3",
+          "cx": 168,
+          "cy": 29,
+          "top": 2.4,
+          "width": 54,
+          "depth": 24,
+          "thickness": 1.2
+        },
+        {
+          "id": "high4",
+          "cx": 231,
+          "cy": 29,
+          "top": 2.4,
+          "width": 54,
+          "depth": 24,
+          "thickness": 1.2
+        },
+        {
+          "id": "high5",
+          "cx": 294,
+          "cy": 27,
+          "top": 1.2,
+          "width": 54,
+          "depth": 24,
+          "thickness": 1.2
+        },
+        {
+          "id": "high6",
+          "cx": 345,
+          "cy": 26,
+          "top": 0,
+          "width": 48,
+          "depth": 24,
+          "thickness": 1.2
+        }
+      ],
+      "links": [
+        {
+          "a": "start",
+          "b": "d1",
+          "kind": "walk"
+        },
+        {
+          "a": "d1",
+          "b": "d2",
+          "kind": "walk"
+        },
+        {
+          "a": "d2",
+          "b": "d3",
+          "kind": "walk"
+        },
+        {
+          "a": "d3",
+          "b": "d4",
+          "kind": "walk"
+        },
+        {
+          "a": "d4",
+          "b": "d5",
+          "kind": "walk"
+        },
+        {
+          "a": "d5",
+          "b": "d6",
+          "kind": "walk"
+        },
+        {
+          "a": "d6",
+          "b": "finish",
+          "kind": "walk"
+        },
+        {
+          "a": "d1",
+          "b": "low1",
+          "kind": "walk"
+        },
+        {
+          "a": "low1",
+          "b": "low2",
+          "kind": "walk"
+        },
+        {
+          "a": "low2",
+          "b": "low3",
+          "kind": "walk"
+        },
+        {
+          "a": "low3",
+          "b": "low4",
+          "kind": "mantle"
+        },
+        {
+          "a": "low4",
+          "b": "low5",
+          "kind": "walk"
+        },
+        {
+          "a": "low5",
+          "b": "low6",
+          "kind": "walk"
+        },
+        {
+          "a": "low6",
+          "b": "d6",
+          "kind": "walk"
+        },
+        {
+          "a": "d1",
+          "b": "high1",
+          "kind": "mantle"
+        },
+        {
+          "a": "high1",
+          "b": "high2",
+          "kind": "wallrun"
+        },
+        {
+          "a": "high2",
+          "b": "high3",
+          "kind": "jump"
+        },
+        {
+          "a": "high3",
+          "b": "high4",
+          "kind": "wallrun"
+        },
+        {
+          "a": "high4",
+          "b": "high5",
+          "kind": "wallrun"
+        },
+        {
+          "a": "high5",
+          "b": "high6",
+          "kind": "walk"
+        },
+        {
+          "a": "high6",
+          "b": "d6",
+          "kind": "walk"
+        }
+      ],
+      "walls": [
+        {
+          "id": "dw1",
+          "cx": 79,
+          "cy": 39,
+          "base": 1.2,
+          "length": 22,
+          "height": 4,
+          "axis": "x",
+          "thickness": 0.5
+        },
+        {
+          "id": "dw2",
+          "cx": 200,
+          "cy": 39,
+          "base": 2.4,
+          "length": 26,
+          "height": 4,
+          "axis": "x",
+          "thickness": 0.5
+        },
+        {
+          "id": "dw3",
+          "cx": 263,
+          "cy": 39,
+          "base": 1.2,
+          "length": 26,
+          "height": 4,
+          "axis": "x",
+          "thickness": 0.5
+        }
+      ],
+      "ducts": [
+        {
+          "id": "maintenance",
+          "deck": "low2",
+          "length": 5.0,
+          "width": 3.0,
+          "clearance": 1.25
+        }
+      ],
+      "features": [
+        "wide roof decks",
+        "lower maintenance walkways",
+        "elevated bridge choice",
+        "wall-assisted gaps",
+        "optional slide ducts"
+      ]
+    },
+    {
+      "id": "canopy",
+      "name": "Canopy",
+      "theme": "open suspended research terraces, pale concrete, red framing and violet shade",
+      "bounds": [
+        -25,
+        370,
+        -125,
+        145,
+        -30,
+        55
+      ],
+      "spawn": [
+        0,
+        0,
+        1.05
+      ],
+      "finish": [
+        330,
+        65,
+        1.05
+      ],
+      "start": "start",
+      "end": "finish",
+      "platforms": [
+        {
+          "id": "start",
+          "cx": 0,
+          "cy": 0,
+          "top": 0,
+          "width": 28,
+          "depth": 30,
+          "thickness": 1.2
+        },
+        {
+          "id": "c1",
+          "cx": 40,
+          "cy": 0,
+          "top": 0,
+          "width": 52,
+          "depth": 30,
+          "thickness": 1.2
+        },
+        {
+          "id": "c2",
+          "cx": 66,
+          "cy": 35,
+          "top": 0,
+          "width": 52,
+          "depth": 42,
+          "thickness": 1.2
+        },
+        {
+          "id": "c3",
+          "cx": 66,
+          "cy": 90,
+          "top": 0,
+          "width": 52,
+          "depth": 68,
+          "thickness": 1.2
+        },
+        {
+          "id": "c4",
+          "cx": 125,
+          "cy": 90,
+          "top": 0,
+          "width": 66,
+          "depth": 34,
+          "thickness": 1.2
+        },
+        {
+          "id": "c5",
+          "cx": 185,
+          "cy": 90,
+          "top": 0,
+          "width": 54,
+          "depth": 34,
+          "thickness": 1.2
+        },
+        {
+          "id": "c6",
+          "cx": 240,
+          "cy": 90,
+          "top": 0,
+          "width": 56,
+          "depth": 34,
+          "thickness": 1.2
+        },
+        {
+          "id": "c7",
+          "cx": 280,
+          "cy": 65,
+          "top": 0,
+          "width": 40,
+          "depth": 52,
+          "thickness": 1.2
+        },
+        {
+          "id": "finish",
+          "cx": 330,
+          "cy": 65,
+          "top": 0,
+          "width": 60,
+          "depth": 28,
+          "thickness": 1.2
+        },
+        {
+          "id": "side1",
+          "cx": 95,
+          "cy": 0,
+          "top": 0,
+          "width": 58,
+          "depth": 30,
+          "thickness": 1.2
+        },
+        {
+          "id": "side2",
+          "cx": 153,
+          "cy": 0,
+          "top": 1.2,
+          "width": 58,
+          "depth": 30,
+          "thickness": 1.2
+        },
+        {
+          "id": "side3",
+          "cx": 211,
+          "cy": 0,
+          "top": 2.4,
+          "width": 58,
+          "depth": 30,
+          "thickness": 1.2
+        },
+        {
+          "id": "side4",
+          "cx": 264,
+          "cy": 0,
+          "top": 1.2,
+          "width": 48,
+          "depth": 30,
+          "thickness": 1.2
+        },
+        {
+          "id": "side5",
+          "cx": 280,
+          "cy": 28,
+          "top": 0,
+          "width": 52,
+          "depth": 26,
+          "thickness": 1.2
+        },
+        {
+          "id": "high1",
+          "cx": 110,
+          "cy": 39,
+          "top": 1.2,
+          "width": 44,
+          "depth": 36,
+          "thickness": 1.2
+        },
+        {
+          "id": "high2",
+          "cx": 162,
+          "cy": 43,
+          "top": 2.4,
+          "width": 42,
+          "depth": 38,
+          "thickness": 1.2
+        },
+        {
+          "id": "high3",
+          "cx": 218,
+          "cy": 45,
+          "top": 2.4,
+          "width": 50,
+          "depth": 38,
+          "thickness": 1.2
+        },
+        {
+          "id": "high4",
+          "cx": 266,
+          "cy": 55,
+          "top": 1.2,
+          "width": 34,
+          "depth": 32,
+          "thickness": 1.2
+        }
+      ],
+      "links": [
+        {
+          "a": "start",
+          "b": "c1",
+          "kind": "walk"
+        },
+        {
+          "a": "c1",
+          "b": "c2",
+          "kind": "walk"
+        },
+        {
+          "a": "c2",
+          "b": "c3",
+          "kind": "walk"
+        },
+        {
+          "a": "c3",
+          "b": "c4",
+          "kind": "walk"
+        },
+        {
+          "a": "c4",
+          "b": "c5",
+          "kind": "walk"
+        },
+        {
+          "a": "c5",
+          "b": "c6",
+          "kind": "walk"
+        },
+        {
+          "a": "c6",
+          "b": "c7",
+          "kind": "walk"
+        },
+        {
+          "a": "c7",
+          "b": "finish",
+          "kind": "walk"
+        },
+        {
+          "a": "c1",
+          "b": "side1",
+          "kind": "walk"
+        },
+        {
+          "a": "side1",
+          "b": "side2",
+          "kind": "mantle"
+        },
+        {
+          "a": "side2",
+          "b": "side3",
+          "kind": "mantle"
+        },
+        {
+          "a": "side3",
+          "b": "side4",
+          "kind": "walk"
+        },
+        {
+          "a": "side4",
+          "b": "side5",
+          "kind": "walk"
+        },
+        {
+          "a": "side5",
+          "b": "c7",
+          "kind": "walk"
+        },
+        {
+          "a": "c2",
+          "b": "high1",
+          "kind": "mantle"
+        },
+        {
+          "a": "high1",
+          "b": "high2",
+          "kind": "wallrun"
+        },
+        {
+          "a": "high2",
+          "b": "high3",
+          "kind": "wallrun"
+        },
+        {
+          "a": "high3",
+          "b": "high4",
+          "kind": "jump"
+        },
+        {
+          "a": "high4",
+          "b": "c7",
+          "kind": "walk"
+        }
+      ],
+      "walls": [
+        {
+          "id": "cw1",
+          "cx": 136,
+          "cy": 57,
+          "base": 1.2,
+          "length": 28,
+          "height": 4.5,
+          "axis": "x",
+          "thickness": 0.5
+        },
+        {
+          "id": "cw2",
+          "cx": 190,
+          "cy": 60,
+          "base": 2.4,
+          "length": 34,
+          "height": 4.5,
+          "axis": "x",
+          "thickness": 0.5
+        }
+      ],
+      "ducts": [
+        {
+          "id": "service",
+          "deck": "side3",
+          "length": 5.0,
+          "width": 3.0,
+          "clearance": 1.25
+        }
+      ],
+      "features": [
+        "open L-shaped courtyard route",
+        "lower straight terraces",
+        "high traverses across the courtyard",
+        "wall-assisted gap shortcuts",
+        "optional low passages"
+      ]
+    }
+  ]
+}

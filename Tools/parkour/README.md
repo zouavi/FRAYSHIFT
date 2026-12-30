@@ -1,0 +1,5 @@
+# Parkour level authoring
+
+Original Drift and Canopy layouts, generated as two separate maps via Unreal Editor Python. `layout_reference.py` writes `layouts.json`; `create_trial_levels.py` creates the two maps from those plans and refuses to overwrite an existing level. `python -B -m unittest -v test_layout_reference` checks the plans and mocked editor calls. Run this tooling in an isolated editor workspace, not a production game or live match.
+
+Parkour is a solo, unarmed free-movement mode. It keeps existing combat game modes unchanged and reserves timed results for timed runs. The current two main routes and isolated physical wall-run/jump, slide and mantle tests passed in UE 5.8; visual finish, advanced-route coverage and human acceptance are separate. The original soundtrack remains in the private preview commit pending a distribution review; it is deliberately not included in this public-source branch or packaged by default. Local PCM WAV playback remains available with F7. The previously tested private build included the soundtrack. No public binary is authorized by this source snapshot.

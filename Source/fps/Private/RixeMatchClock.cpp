@@ -1,5 +1,6 @@
 // RIXE team deathmatch standard (owner decision of 3 Dec 2026): first to 100, or the higher score after 10 minutes.
 #include "RixeMatchClock.h"
+#include "RixeTrial.h"
 #include "RixeGunGameDirector.h"
 #include "RixeCharacter.h"
 #include "RixeFrameCost.h"
@@ -204,7 +205,7 @@ void ARixeGameState::PostInitializeComponents()
 	Super::PostInitializeComponents();
 	UWorld* World = GetWorld();
 	if (!HasAuthority() || !World->IsGameWorld()) return;
-	if (World->GetMapName().EndsWith(TEXT("Lvl_RixeRange")) ||
+	if ((World->GetMapName().EndsWith(TEXT("Lvl_RixeRange")) && !ARixeTrial::Enabled(World)) ||
 		(World->GetNetMode() == NM_Standalone && World->URL.HasOption(TEXT("RixeHome"))))
 	{
 		WarmupEnd = -1.0;
@@ -350,6 +351,11 @@ void ARixeGameState::BeginPlay()
 				SuspendedPickups.Add(Actor);
 				Actor->SetActorEnableCollision(false);
 			}
+		}
+		if (ARixeTrial::Enabled(GetWorld()))
+		{
+			GetWorld()->SpawnActor<ARixeTrial>();
+			StartAttempts = 20; // No team rules to locate on the solo circuit.
 		}
 		bReturnToLobby = IsLobbyMatch(GetWorld());
 		if (bReturnToLobby) OnRep_HudRules();
