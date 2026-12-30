@@ -26,7 +26,7 @@ use super::{
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -34,7 +34,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const TEMP_SUFFIX: &str = ".rixe-repair.tmp";
 /// Where replaced files are kept by default (inside the ignored player data folder).
 pub const DEFAULT_BACKUP_DIR: &str = "Saved/RepairBackups";
-/// Held in the backup folder while a repair writes, so two runs cannot overlap.
+/// Held in the install's default backup folder, independent of custom backup destination.
 const LOCK_NAME: &str = "repair.lock";
 
 #[derive(Debug, Clone)]
@@ -202,11 +202,16 @@ pub(crate) fn has_symlink_in_path(root: &Path, rel: &str) -> bool {
 /// anything is copied, and a source that grows can never write more than `size`.
 fn write_temp(src: &Path, temp: &Path, size: u64) -> io::Result<()> {
     let mut from = File::open(src)?.take(size);
-    let mut to = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(temp)?;
+    // Never truncate an existing temporary inode: it may be a hard link to
+    // another file. Only unlink the reserved temporary name, then exclusively
+    // create a fresh file. The per-install repair lock prevents another repair.
+    match fs::symlink_metadata(temp) {
+        Ok(meta) if meta.file_type().is_file() => fs::remove_file(temp)?,
+        Ok(_) => return Err(io::Error::other("temporary path is not a regular file")),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    let mut to = OpenOptions::new().write(true).create_new(true).open(temp)?;
     to.set_len(size)?;
     io::copy(&mut from, &mut to)?;
     to.sync_all()
@@ -280,18 +285,31 @@ struct Run<'a> {
 impl Run<'_> {
     /// Stop a second repair from writing at the same time. Released when the run ends.
     fn lock(&mut self) -> Result<(), String> {
-        let why = |e: String| format!("cannot use the backup folder: {e}");
-        fs::create_dir_all(self.backup_root).map_err(|e| why(e.to_string()))?;
+        // A backup destination is configurable; the lock must identify the install.
+        // Keep the existing default lock location to interoperate with default older runs.
+        let why = |e: String| format!("cannot lock the install: {e}");
+        let lock_rel = format!("{DEFAULT_BACKUP_DIR}/{LOCK_NAME}");
+        let lock_dir = self.root.join(DEFAULT_BACKUP_DIR);
+        if has_symlink_in_path(self.root, &lock_rel) {
+            return Err("the install lock path contains a symbolic link or junction".to_string());
+        }
+        fs::create_dir_all(&lock_dir).map_err(|e| why(e.to_string()))?;
+        if has_symlink_in_path(self.root, &lock_rel) {
+            return Err("the install lock path contains a symbolic link or junction".to_string());
+        }
         let file = OpenOptions::new()
             .write(true)
             .create(true)
             .truncate(false)
-            .open(self.backup_root.join(LOCK_NAME))
+            .open(lock_dir.join(LOCK_NAME))
             .map_err(|e| why(e.to_string()))?;
         file.try_lock().map_err(|e| match e {
             fs::TryLockError::WouldBlock => "another repair is already running".to_string(),
             fs::TryLockError::Error(e) => why(e.to_string()),
         })?;
+        // Do not touch the custom backup destination before holding the install lock.
+        fs::create_dir_all(self.backup_root)
+            .map_err(|e| format!("cannot use the backup folder: {e}"))?;
         self._lock = Some(file);
         Ok(())
     }
@@ -304,11 +322,21 @@ impl Run<'_> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        for n in 1..1000 {
+        'names: for n in 1..1000 {
             let dir = match n {
                 1 => self.backup_root.join(format!("repair-{now}")),
                 _ => self.backup_root.join(format!("repair-{now}-{n}")),
             };
+            // A previous interrupted run can leave a sibling rollback manifest
+            // even if its backup folder was removed. Never reuse that name.
+            let manifest = Self::rollback_path(&dir);
+            for path in [&manifest, &temp_path(&manifest)] {
+                match fs::symlink_metadata(path) {
+                    Ok(_) => continue 'names,
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(format!("cannot inspect the rollback path: {e}")),
+                }
+            }
             match fs::create_dir(&dir) {
                 Ok(()) => {
                     self.backup_dir = Some(dir.clone());
@@ -328,9 +356,23 @@ impl Run<'_> {
     fn write_rollback(&self, dir: &Path) -> Result<(), String> {
         let path = Self::rollback_path(dir);
         let temp = temp_path(&path);
-        fs::write(&temp, manifest_to_json(&self.kept))
-            .and_then(|()| fs::rename(&temp, &path))
-            .map_err(|e| format!("cannot write the rollback manifest: {e}"))
+        // A pre-existing temporary path might be a hard link or other user's
+        // file. Create exclusively; never truncate it. Flush our new data before
+        // publishing the rollback manifest and the subsequent file replacement.
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+            .map_err(|e| format!("cannot create the rollback temporary file: {e}"))?;
+        let written = file
+            .write_all(manifest_to_json(&self.kept).as_bytes())
+            .and_then(|()| file.sync_all());
+        drop(file);
+        let result = written.and_then(|()| fs::rename(&temp, &path));
+        if result.is_err() {
+            let _ = fs::remove_file(&temp);
+        }
+        result.map_err(|e| format!("cannot write the rollback manifest: {e}"))
     }
 
     /// Replace one file; returns true if it did not exist before. On any error the
@@ -764,6 +806,21 @@ mod tests {
     }
 
     #[test]
+    fn temporary_hard_link_does_not_change_other_file() {
+        let f = fixture();
+        fs::remove_file(f.install.path().join(EXE)).unwrap();
+        let other = TempDir::new().unwrap();
+        let protected = other.path().join("synthetic-profile.txt");
+        fs::write(&protected, b"preserve synthetic profile").unwrap();
+        let temp = f.install.path().join(format!("{EXE}{TEMP_SUFFIX}"));
+        fs::hard_link(&protected, &temp).unwrap();
+        let r = run(&f, true);
+        assert!(r.is_complete());
+        assert_eq!(fs::read(&protected).unwrap(), b"preserve synthetic profile");
+        assert_eq!(read(f.install.path(), EXE), b"exe v1");
+    }
+
+    #[test]
     fn a_stale_temporary_file_from_an_interrupted_run_is_reused() {
         let f = fixture();
         fs::remove_file(f.install.path().join(EXE)).unwrap();
@@ -914,6 +971,66 @@ mod tests {
     }
 
     #[test]
+    fn preexisting_rollback_temporary_hardlink_is_not_written() {
+        let f = fixture();
+        let data = TempDir::new().unwrap();
+        let protected = data.path().join("synthetic-profile.txt");
+        fs::write(&protected, b"preserve").unwrap();
+        let dir = data.path().join("repair-test");
+        fs::create_dir(&dir).unwrap();
+        let path = Run::rollback_path(&dir);
+        let temp = temp_path(&path);
+        fs::hard_link(&protected, &temp).unwrap();
+        let run = Run {
+            root: f.install.path(),
+            source: f.source.path(),
+            backup_root: data.path(),
+            backup_dir: Some(dir.clone()),
+            kept: Manifest {
+                version: "synthetic".into(),
+                files: Vec::new(),
+            },
+            _lock: None,
+        };
+        assert!(run.write_rollback(&dir).is_err());
+        assert_eq!(fs::read(&protected).unwrap(), b"preserve");
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn orphan_rollback_paths_are_not_reused() {
+        let f = fixture();
+        let data = TempDir::new().unwrap();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        for n in now.saturating_sub(3)..=now + 10 {
+            let orphan = Run::rollback_path(&data.path().join(format!("repair-{n}")));
+            fs::write(&orphan, b"old manifest").unwrap();
+            let orphan_temp = temp_path(&Run::rollback_path(
+                &data.path().join(format!("repair-{n}-2")),
+            ));
+            fs::write(&orphan_temp, b"old temporary manifest").unwrap();
+        }
+        let mut run = Run {
+            root: f.install.path(),
+            source: f.source.path(),
+            backup_root: data.path(),
+            backup_dir: None,
+            kept: Manifest {
+                version: "synthetic".into(),
+                files: Vec::new(),
+            },
+            _lock: None,
+        };
+        let dir = run.backup_dir().unwrap();
+        assert!(!Run::rollback_path(&dir).exists());
+        assert!(!temp_path(&Run::rollback_path(&dir)).exists());
+        run.write_rollback(&dir).unwrap();
+    }
+
+    #[test]
     fn two_repairs_in_the_same_second_keep_both_backups() {
         let f = fixture();
         write(f.install.path(), A, b"first bad");
@@ -947,6 +1064,34 @@ mod tests {
         assert_eq!(read(f.install.path(), A), b"pak dat!");
         drop(lock);
         assert!(go().unwrap().is_complete());
+    }
+
+    #[test]
+    fn alternate_backup_destination_cannot_bypass_install_lock() {
+        let f = fixture();
+        damage(&f);
+        let lock_folder = f.install.path().join(DEFAULT_BACKUP_DIR);
+        fs::create_dir_all(&lock_folder).unwrap();
+        let lock = File::create(lock_folder.join(LOCK_NAME)).unwrap();
+        lock.try_lock().unwrap();
+        let external = TempDir::new().unwrap();
+        let mut opts = Options::new(f.install.path(), true);
+        opts.backup_root = external.path().join("custom");
+        let go = || {
+            repair(
+                f.install.path(),
+                &f.manifest,
+                f.source.path(),
+                &local(),
+                &opts,
+            )
+        };
+        assert!(go().unwrap_err().contains("already running"));
+        assert_eq!(read(f.install.path(), A), b"pak dat!");
+        assert!(!opts.backup_root.exists());
+        drop(lock);
+        assert!(go().unwrap().is_complete());
+        assert!(opts.backup_root.exists());
     }
 
     #[test]
