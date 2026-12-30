@@ -26,7 +26,7 @@ class GameLocalizationTests(unittest.TestCase):
         translations = json.loads((loc.ROOT / loc.DRAFT).read_text(encoding="utf-8"))
         self.assertTrue(any(key.startswith(",") for key in native), "asset gather missing")
         self.assertGreater((ROOT / "FRAYSHIFT.locmeta").stat().st_size, 0)
-        for language in ("fr", "en", "zh-Hans"):
+        for language in ("fr", "en", "zh-Hans", "ja"):
             items = archive(language)
             self.assertEqual(items.keys(), native.keys())
             self.assertGreater((ROOT / language / "FRAYSHIFT.locres").stat().st_size, 0)
@@ -46,5 +46,5 @@ class GameLocalizationTests(unittest.TestCase):
     def test_game_defaults(self):
         config = (loc.ROOT / "Config/DefaultGame.ini").read_text(encoding="utf-8").splitlines()
         for line in ("Language=en", "+LocalizationPaths=%GAMEDIR%Content/Localization/FRAYSHIFT",
-                     "InternationalizationPreset=EFIGSCJK", "+CulturesToStage=fr", "+CulturesToStage=zh-Hans"):
+                     "InternationalizationPreset=EFIGSCJK", "+CulturesToStage=fr", "+CulturesToStage=zh-Hans", "+CulturesToStage=ja"):
             self.assertIn(line, config)

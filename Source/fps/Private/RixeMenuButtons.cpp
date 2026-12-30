@@ -809,7 +809,8 @@ void URixeMenuButtonsSubsystem::NextLanguage()
 {
 	const FString Current = UKismetInternationalizationLibrary::GetCurrentLanguage();
 	const FString Next = Current.StartsWith(TEXT("en")) ? TEXT("fr") :
-		Current.StartsWith(TEXT("fr")) ? TEXT("zh-Hans") : TEXT("en");
+		Current.StartsWith(TEXT("fr")) ? TEXT("zh-Hans") :
+		Current.StartsWith(TEXT("zh")) ? TEXT("ja") : TEXT("en");
 	if (!UKismetInternationalizationLibrary::SetCurrentLanguage(Next, true)) return;
 	if (UUserWidget* Menu = LobbyMenu.Get())
 	{

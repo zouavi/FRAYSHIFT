@@ -36,6 +36,8 @@ bool FRixeKeyNamesTest::RunTest(const FString& Parameters)
 	}
 	I18n.SetCurrentLanguage(TEXT("zh-Hans"));
 	TestEqual(TEXT("Chinese"), EKeys::SpaceBar.GetDisplayName().ToString(), FString(TEXT("空格键")));
+	I18n.SetCurrentLanguage(TEXT("ja"));
+	TestEqual(TEXT("Japanese"), EKeys::SpaceBar.GetDisplayName().ToString(), FString(TEXT("スペースキー")));
 	I18n.SetCurrentLanguage(TEXT("en"));
 	TestEqual(TEXT("English"), EKeys::SpaceBar.GetDisplayName().ToString(), FString(TEXT("Space Bar")));
 	I18n.SetCurrentLanguage(Original);

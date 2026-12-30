@@ -383,7 +383,7 @@ class AuditPakTest(unittest.TestCase):
 
     def test_only_exact_frayshift_localization_outputs_are_generated(self):
         base = "../../../fps/Content/Localization/FRAYSHIFT/"
-        for suffix in ("FRAYSHIFT.locmeta", "en/FRAYSHIFT.locres", "fr/FRAYSHIFT.locres", "zh-Hans/FRAYSHIFT.locres"):
+        for suffix in ("FRAYSHIFT.locmeta", "en/FRAYSHIFT.locres", "fr/FRAYSHIFT.locres", "zh-Hans/FRAYSHIFT.locres", "ja/FRAYSHIFT.locres"):
             with self.subTest(suffix=suffix):
                 self.assertEqual(path_origin(base + suffix), "generated")
         for suffix in ("de/FRAYSHIFT.locres", "en/Other.locres", "en/FRAYSHIFT.po", "en/FRAYSHIFT.locmeta",

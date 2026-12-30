@@ -59,13 +59,13 @@ c = FText::FromString(TEXT("Prêt")); d = FText::FromString(variable);
             lines = text.splitlines()
             self.assertIn("NativeCulture=fr", lines)
             self.assertEqual([line for line in lines if line.startswith("CulturesToGenerate=")],
-                             ["CulturesToGenerate=fr", "CulturesToGenerate=en", "CulturesToGenerate=zh-Hans"])
+                             ["CulturesToGenerate=fr", "CulturesToGenerate=en", "CulturesToGenerate=zh-Hans", "CulturesToGenerate=ja"])
             self.assertIn("SourcePath=Content/Localization/FRAYSHIFT", lines)
             self.assertIn("DestinationPath=Content/Localization/FRAYSHIFT", lines)
 
     def test_lobby_drafts_keep_mask_and_distinct_readiness(self):
         drafts = json.loads((loc.ROOT / loc.DRAFT).read_text(encoding="utf-8"))
-        for culture in ("en", "zh-Hans"):
+        for culture in ("en", "zh-Hans", "ja"):
             self.assertIn("RIXE-••••-{0}", drafts["RixeLobbyPanel,MaskedCode"][culture])
             self.assertNotEqual(drafts["RixeLobbyPanel,Ready"][culture], drafts["RixeLobbyPanel,NotReady"][culture])
 

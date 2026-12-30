@@ -1,3646 +1,4557 @@
 {
   "Rixe,MissingPortrait": {
     "en": "Preview unavailable",
-    "zh-Hans": "预览不可用"
+    "zh-Hans": "预览不可用",
+    "ja": "プレビューは利用できません"
   },
   "RixeArsenal,Arctic": {
     "en": "ARCTIC",
-    "zh-Hans": "极地"
+    "zh-Hans": "极地",
+    "ja": "アークティック"
   },
   "RixeArsenal,Aurora": {
     "en": "AURORA",
-    "zh-Hans": "极光"
+    "zh-Hans": "极光",
+    "ja": "オーロラ"
   },
   "RixeArsenal,Compensator": {
     "en": "COMPENSATOR",
-    "zh-Hans": "补偿器"
+    "zh-Hans": "补偿器",
+    "ja": "コンペンセーター"
   },
   "RixeArsenal,DMR": {
     "en": "MARKSMAN RIFLE",
-    "zh-Hans": "精确射手步枪"
+    "zh-Hans": "精确射手步枪",
+    "ja": "マークスマンライフル"
   },
   "RixeArsenal,Gold": {
     "en": "GOLD",
-    "zh-Hans": "黄金"
+    "zh-Hans": "黄金",
+    "ja": "ゴールド"
   },
   "RixeArsenal,Grip": {
     "en": "GRIP",
-    "zh-Hans": "握把"
+    "zh-Hans": "握把",
+    "ja": "グリップ"
   },
   "RixeArsenal,LMG": {
     "en": "MACHINE GUN",
-    "zh-Hans": "机枪"
+    "zh-Hans": "机枪",
+    "ja": "マシンガン"
   },
   "RixeArsenal,Laser": {
     "en": "LASER",
-    "zh-Hans": "激光"
+    "zh-Hans": "激光",
+    "ja": "レーザー"
   },
   "RixeArsenal,Mag": {
     "en": "EXTENDED MAG",
-    "zh-Hans": "扩容弹匣"
+    "zh-Hans": "扩容弹匣",
+    "ja": "拡張マガジン"
   },
   "RixeArsenal,Magenta": {
     "en": "MAGENTA",
-    "zh-Hans": "品红"
+    "zh-Hans": "品红",
+    "ja": "マゼンタ"
   },
   "RixeArsenal,Onyx": {
     "en": "ONYX",
-    "zh-Hans": "缟玛瑙"
+    "zh-Hans": "缟玛瑙",
+    "ja": "オニキス"
   },
   "RixeArsenal,Original": {
     "en": "ORIGINAL",
-    "zh-Hans": "原版"
+    "zh-Hans": "原版",
+    "ja": "オリジナル"
   },
   "RixeArsenal,Pistol": {
     "en": "PISTOL",
-    "zh-Hans": "手枪"
+    "zh-Hans": "手枪",
+    "ja": "ピストル"
   },
   "RixeArsenal,RedDot": {
     "en": "RED DOT",
-    "zh-Hans": "红点瞄具"
+    "zh-Hans": "红点瞄具",
+    "ja": "レッドドット"
   },
   "RixeArsenal,Revolver": {
     "en": "REVOLVER",
-    "zh-Hans": "左轮手枪"
+    "zh-Hans": "左轮手枪",
+    "ja": "リボルバー"
   },
   "RixeArsenal,Rifle": {
     "en": "ASSAULT RIFLE",
-    "zh-Hans": "突击步枪"
+    "zh-Hans": "突击步枪",
+    "ja": "アサルトライフル"
   },
   "RixeArsenal,SMG": {
     "en": "SMG",
-    "zh-Hans": "冲锋枪"
+    "zh-Hans": "冲锋枪",
+    "ja": "サブマシンガン"
   },
   "RixeArsenal,Scope2x": {
     "en": "2× SCOPE",
-    "zh-Hans": "2 倍镜"
+    "zh-Hans": "2 倍镜",
+    "ja": "2倍スコープ"
   },
   "RixeArsenal,Shotgun": {
     "en": "SHOTGUN",
-    "zh-Hans": "霰弹枪"
+    "zh-Hans": "霰弹枪",
+    "ja": "ショットガン"
   },
   "RixeArsenal,Sniper": {
     "en": "SNIPER RIFLE",
-    "zh-Hans": "狙击步枪"
+    "zh-Hans": "狙击步枪",
+    "ja": "スナイパーライフル"
   },
   "RixeArsenal,Suppressor": {
     "en": "SUPPRESSOR",
-    "zh-Hans": "消音器"
+    "zh-Hans": "消音器",
+    "ja": "サプレッサー"
   },
   "RixeArsenal,Toxic": {
     "en": "TOXIC",
-    "zh-Hans": "剧毒"
+    "zh-Hans": "剧毒",
+    "ja": "トキシック"
   },
   "RixeAudioOutput,LabelCannotUseThisDeviceTryAgainShort39": {
     "en": "Cannot use this device. Try again shortly.",
-    "zh-Hans": "无法使用此设备，请稍后重试。"
+    "zh-Hans": "无法使用此设备，请稍后重试。",
+    "ja": "このデバイスを使用できません。しばらくしてから再試行してください。"
   },
   "RixeAudioOutput,LabelDeviceUnavailableUsingTheWindows35": {
     "en": "Device unavailable. Using the Windows default.",
-    "zh-Hans": "设备不可用，已切换到 Windows 默认设备。"
+    "zh-Hans": "设备不可用，已切换到 Windows 默认设备。",
+    "ja": "デバイスが使用できないため、Windowsの既定の出力を使用します。"
   },
   "RixeAudioOutput,LabelMonoOutputLeftAndRightCannotBeDi31": {
     "en": " Mono output. Left and right cannot be distinguished.",
-    "zh-Hans": " 此输出为单声道，无法区分左右。"
+    "zh-Hans": " 此输出为单声道，无法区分左右。",
+    "ja": " モノラル出力です。左右を区別できません。"
   },
   "RixeAudioOutput,LabelNoAudioDeviceFoundYouCanPlayWith34": {
     "en": "No audio device found. You can play without sound.",
-    "zh-Hans": "未找到音频设备，仍可静音游戏。"
+    "zh-Hans": "未找到音频设备，仍可静音游戏。",
+    "ja": "オーディオデバイスが見つかりません。音なしでもプレイできます。"
   },
   "RixeAudioOutput,LabelNoSoundCheckTheOutputAndMasterVo33": {
     "en": " No sound? Check the output and master volume.",
-    "zh-Hans": " 没有声音？请检查输出设备和主音量。"
+    "zh-Hans": " 没有声音？请检查输出设备和主音量。",
+    "ja": " 音が聞こえない場合は出力とマスター音量を確認してください。"
   },
   "RixeAudioOutput,LabelOneLowToneOnTheLeft28": {
     "en": "One low tone on the left.",
-    "zh-Hans": "左侧一声低音。"
+    "zh-Hans": "左侧一声低音。",
+    "ja": "左側から低い音が1回。"
   },
   "RixeAudioOutput,LabelOutput0756": {
     "en": "Output: {0}",
-    "zh-Hans": "输出：{0}"
+    "zh-Hans": "输出：{0}",
+    "ja": "出力：{0}"
   },
   "RixeAudioOutput,LabelOutputChangedForThisSessionOnlyR38": {
     "en": "Output changed for this session only. Run a test.",
-    "zh-Hans": "仅本次游戏更改输出。请测试。"
+    "zh-Hans": "仅本次游戏更改输出。请测试。",
+    "ja": "このセッションのみ出力を変更しました。テストしてください。"
   },
   "RixeAudioOutput,LabelOutputWindowsDefault041": {
     "en": "Output: Windows default ({0})",
-    "zh-Hans": "输出：Windows 默认（{0}）"
+    "zh-Hans": "输出：Windows 默认（{0}）",
+    "ja": "出力：Windowsの既定（{0}）"
   },
   "RixeAudioOutput,LabelOutputWindowsDefault42": {
     "en": "Output: Windows default",
-    "zh-Hans": "输出：Windows 默认"
+    "zh-Hans": "输出：Windows 默认",
+    "ja": "出力：Windowsの既定"
   },
   "RixeAudioOutput,LabelSwitchingOutput36": {
     "en": "Switching output...",
-    "zh-Hans": "正在切换输出…"
+    "zh-Hans": "正在切换输出…",
+    "ja": "出力を切り替え中…"
   },
   "RixeAudioOutput,LabelTestUnavailableWhileGameAudioIsO40": {
     "en": "Test unavailable while game audio is off.",
-    "zh-Hans": "游戏声音已关闭，无法测试。"
+    "zh-Hans": "游戏声音已关闭，无法测试。",
+    "ja": "ゲーム音声をオフにしている間はテストできません。"
   },
   "RixeAudioOutput,LabelThisOutputIsMutedInWindowsUnmute26": {
     "en": "This output is muted in Windows. Unmute it to hear the test.",
-    "zh-Hans": "此输出已在 Windows 中静音。请取消静音后测试。"
+    "zh-Hans": "此输出已在 Windows 中静音。请取消静音后测试。",
+    "ja": "この出力はWindowsでミュートされています。テスト音を聞くにはミュートを解除してください。"
   },
   "RixeAudioOutput,LabelThreeTonesOnBothSides30": {
     "en": "Three tones on both sides.",
-    "zh-Hans": "左右各三声。"
+    "zh-Hans": "左右各三声。",
+    "ja": "左右から音が3回。"
   },
   "RixeAudioOutput,LabelTwoHighTonesOnTheRight29": {
     "en": "Two high tones on the right.",
-    "zh-Hans": "右侧两声高音。"
+    "zh-Hans": "右侧两声高音。",
+    "ja": "右側から高い音が2回。"
   },
   "RixeAudioOutput,LabelWindowsVolume032": {
     "en": " Windows volume: {0}%.",
-    "zh-Hans": " Windows 音量：{0}%。"
+    "zh-Hans": " Windows 音量：{0}%。",
+    "ja": " Windowsの音量：{0}%。"
   },
   "RixeAudioOutput,LabelWindowsVolumeIsZeroForThisOutput27": {
     "en": "Windows volume is zero for this output.",
-    "zh-Hans": "此输出的 Windows 音量为零。"
+    "zh-Hans": "此输出的 Windows 音量为零。",
+    "ja": "この出力のWindows音量がゼロです。"
   },
   "RixeAudioOutput,Unavailable": {
     "en": "unavailable",
-    "zh-Hans": "不可用"
+    "zh-Hans": "不可用",
+    "ja": "使用不可"
   },
   "RixeBugCategories,Audio": {
     "en": "Audio",
-    "zh-Hans": "音频"
+    "zh-Hans": "音频",
+    "ja": "オーディオ"
   },
   "RixeBugCategories,Crash": {
     "en": "Crash",
-    "zh-Hans": "崩溃"
+    "zh-Hans": "崩溃",
+    "ja": "クラッシュ"
   },
   "RixeBugCategories,Gameplay": {
     "en": "Gameplay",
-    "zh-Hans": "玩法"
+    "zh-Hans": "玩法",
+    "ja": "ゲームプレイ"
   },
   "RixeBugCategories,Input": {
     "en": "Controls",
-    "zh-Hans": "操作"
+    "zh-Hans": "操作",
+    "ja": "操作設定"
   },
   "RixeBugCategories,Network": {
     "en": "Network",
-    "zh-Hans": "网络"
+    "zh-Hans": "网络",
+    "ja": "ネットワーク"
   },
   "RixeBugCategories,UI": {
     "en": "UI",
-    "zh-Hans": "界面"
+    "zh-Hans": "界面",
+    "ja": "UI"
   },
   "RixeBugCategories,Visual": {
     "en": "Visual",
-    "zh-Hans": "画面"
+    "zh-Hans": "画面",
+    "ja": "ビジュアル"
   },
   "RixeBugReportPanel,Back": {
     "en": "Back",
-    "zh-Hans": "返回"
+    "zh-Hans": "返回",
+    "ja": "戻る"
   },
   "RixeBugReportPanel,Complete": {
     "en": "Add details",
-    "zh-Hans": "补充信息"
+    "zh-Hans": "补充信息",
+    "ja": "詳細を追加"
   },
   "RixeBugReportPanel,Context": {
     "en": "Include game version, platform and map",
-    "zh-Hans": "附上游戏版本、平台和地图"
+    "zh-Hans": "附上游戏版本、平台和地图",
+    "ja": "ゲームのバージョン、プラットフォーム、マップを含める"
   },
   "RixeBugReportPanel,Copy": {
     "en": "Copy",
-    "zh-Hans": "复制"
+    "zh-Hans": "复制",
+    "ja": "コピー"
   },
   "RixeBugReportPanel,Delete": {
     "en": "Delete",
-    "zh-Hans": "删除"
+    "zh-Hans": "删除",
+    "ja": "削除"
   },
   "RixeBugReportPanel,Description": {
     "en": "Describe the issue (required)",
-    "zh-Hans": "描述问题（必填）"
+    "zh-Hans": "描述问题（必填）",
+    "ja": "問題の説明（必須）"
   },
   "RixeBugReportPanel,Expected": {
     "en": "Expected result (optional)",
-    "zh-Hans": "预期结果（选填）"
+    "zh-Hans": "预期结果（选填）",
+    "ja": "期待される結果（任意）"
   },
   "RixeBugReportPanel,LabelAlreadySavedAsReport0124": {
     "en": "Already saved as report {0}.",
-    "zh-Hans": "已保存为报告 {0}。"
+    "zh-Hans": "已保存为报告 {0}。",
+    "ja": "既にレポート{0}として保存されています。"
   },
   "RixeBugReportPanel,LabelCannotDeleteReport0132": {
     "en": "Cannot delete report {0}.",
-    "zh-Hans": "无法删除报告 {0}。"
+    "zh-Hans": "无法删除报告 {0}。",
+    "ja": "レポート{0}を削除できません。"
   },
   "RixeBugReportPanel,LabelCannotReadFile134": {
     "en": "Cannot read file.",
-    "zh-Hans": "无法读取文件。"
+    "zh-Hans": "无法读取文件。",
+    "ja": "ファイルを読み込めません。"
   },
   "RixeBugReportPanel,LabelDescribeTheIssueFirst125": {
     "en": "Describe the issue first.",
-    "zh-Hans": "请先描述问题。"
+    "zh-Hans": "请先描述问题。",
+    "ja": "まず問題を説明してください。"
   },
   "RixeBugReportPanel,LabelNew758": {
     "en": "(new)",
-    "zh-Hans": "（新增）"
+    "zh-Hans": "（新增）",
+    "ja": "（新規）"
   },
   "RixeBugReportPanel,LabelNewReport129": {
     "en": "New report.",
-    "zh-Hans": "新报告。"
+    "zh-Hans": "新报告。",
+    "ja": "新規レポート。"
   },
   "RixeBugReportPanel,LabelPreviewOfTheExactFileContents119": {
     "en": "Preview of the exact file contents.",
-    "zh-Hans": "预览即将保存的文件内容。"
+    "zh-Hans": "预览即将保存的文件内容。",
+    "ja": "ファイル内容のプレビュー。"
   },
   "RixeBugReportPanel,LabelReport01757": {
     "en": "Report {0} - {1}",
-    "zh-Hans": "报告 {0} - {1}"
+    "zh-Hans": "报告 {0} - {1}",
+    "ja": "レポート {0} - {1}"
   },
   "RixeBugReportPanel,LabelReport01LocallyNothingWasSentSen121": {
     "en": "Report {0} {1} locally. Nothing was sent. Send the file yourself.",
-    "zh-Hans": "报告 {0} 已在本机{1}。系统未发送文件，请自行发送。"
+    "zh-Hans": "报告 {0} 已在本机{1}。系统未发送文件，请自行发送。",
+    "ja": "レポート{0}をこのPCに{1}。情報は送信されていません。ご自身でファイルを送信してください。"
   },
   "RixeBugReportPanel,LabelReport0Copied133": {
     "en": "Report {0} copied.",
-    "zh-Hans": "已复制报告 {0}。"
+    "zh-Hans": "已复制报告 {0}。",
+    "ja": "レポート{0}をコピーしました。"
   },
   "RixeBugReportPanel,LabelReport0Deleted131": {
     "en": "Report {0} deleted.",
-    "zh-Hans": "已删除报告 {0}。"
+    "zh-Hans": "已删除报告 {0}。",
+    "ja": "レポート{0}を削除しました。"
   },
   "RixeBugReportPanel,LabelReportTooLongToUpdateCreateANewO127": {
     "en": "Report too long to update. Create a new one.",
-    "zh-Hans": "报告过长，无法补充。请新建报告。"
+    "zh-Hans": "报告过长，无法补充。请新建报告。",
+    "ja": "レポートが長すぎて更新できません。新規作成してください。"
   },
   "RixeBugReportPanel,LabelReviewTheTechnicalReportBelowThe120": {
     "en": "Review the technical report below, then select Save again.",
-    "zh-Hans": "请核对下方技术报告，再次点击保存。"
+    "zh-Hans": "请核对下方技术报告，再次点击保存。",
+    "ja": "下の技術レポートを確認し、もう一度保存を選択してください。"
   },
   "RixeBugReportPanel,LabelSaved123": {
     "en": "saved",
-    "zh-Hans": "保存"
+    "zh-Hans": "保存",
+    "ja": "保存しました"
   },
   "RixeBugReportPanel,LabelUpdateReport0ThenSelectSave130": {
     "en": "Update report {0}, then select Save.",
-    "zh-Hans": "补充报告 {0} 后点击保存。"
+    "zh-Hans": "补充报告 {0} 后点击保存。",
+    "ja": "レポート{0}を更新し、保存を選択してください。"
   },
   "RixeBugReportPanel,LabelUpdated122": {
     "en": "updated",
-    "zh-Hans": "更新"
+    "zh-Hans": "更新",
+    "ja": "更新しました"
   },
   "RixeBugReportPanel,LabelWriteFailedCheckFreeSpaceAndPerm128": {
     "en": "Write failed. Check free space and permissions. Nothing saved.",
-    "zh-Hans": "写入失败，未保存。请检查磁盘空间和权限。"
+    "zh-Hans": "写入失败，未保存。请检查磁盘空间和权限。",
+    "ja": "書き込みに失敗しました。空き容量と権限を確認してください。保存されていません。"
   },
   "RixeBugReportPanel,LabelYouHave0LocalReportsDeleteOneFir126": {
     "en": "You have {0} local reports. Delete one first.",
-    "zh-Hans": "已有 {0} 份本地报告，请先删除一份。"
+    "zh-Hans": "已有 {0} 份本地报告，请先删除一份。",
+    "ja": "このPCには{0}件のレポートがあります。先に1件削除してください。"
   },
   "RixeBugReportPanel,New": {
     "en": "New",
-    "zh-Hans": "新建"
+    "zh-Hans": "新建",
+    "ja": "新規"
   },
   "RixeBugReportPanel,None": {
     "en": "No reports on this PC.",
-    "zh-Hans": "本机没有报告。"
+    "zh-Hans": "本机没有报告。",
+    "ja": "このPCにはレポートがありません。"
   },
   "RixeBugReportPanel,Note": {
     "en": "The game sends nothing: it writes a file on this PC. Review it, then send it yourself, for example in an issue at github.com/zouavi/FRAYSHIFT/issues (publicly visible). You can attach a screenshot.",
-    "zh-Hans": "游戏不会发送任何内容，只在本机写入文件。请查看后自行发送，例如提交至 github.com/zouavi/FRAYSHIFT/issues（公开可见）。你可以附上截图。"
+    "zh-Hans": "游戏不会发送任何内容，只在本机写入文件。请查看后自行发送，例如提交至 github.com/zouavi/FRAYSHIFT/issues（公开可见）。你可以附上截图。",
+    "ja": "ゲームは情報を送信しません。このPCにファイルを書き込みます。内容を確認してから、ご自身で送信してください。例えばgithub.com/zouavi/FRAYSHIFT/issues（一般公開）に投稿できます。スクリーンショットも添付できます。"
   },
   "RixeBugReportPanel,Observed": {
     "en": "Observed result (optional)",
-    "zh-Hans": "实际结果（选填）"
+    "zh-Hans": "实际结果（选填）",
+    "ja": "実際の結果（任意）"
   },
   "RixeBugReportPanel,Open": {
     "en": "Open folder",
-    "zh-Hans": "打开文件夹"
+    "zh-Hans": "打开文件夹",
+    "ja": "フォルダーを開く"
   },
   "RixeBugReportPanel,Preview": {
     "en": "Preview",
-    "zh-Hans": "预览"
+    "zh-Hans": "预览",
+    "ja": "プレビュー"
   },
   "RixeBugReportPanel,SaveReport": {
     "en": "Save",
-    "zh-Hans": "保存"
+    "zh-Hans": "保存",
+    "ja": "保存"
   },
   "RixeBugReportPanel,Steps": {
     "en": "Steps to reproduce (optional)",
-    "zh-Hans": "复现步骤（选填）"
+    "zh-Hans": "复现步骤（选填）",
+    "ja": "再現手順（任意）"
   },
   "RixeBugReportPanel,Technical": {
     "en": "Include technical report: hardware, connection and log errors (no addresses)",
-    "zh-Hans": "附上技术报告：硬件、网络连接和日志错误（不含地址）"
+    "zh-Hans": "附上技术报告：硬件、网络连接和日志错误（不含地址）",
+    "ja": "技術レポートを含める：ハードウェア、接続状況、ログのエラー（アドレスは含まれません）"
   },
   "RixeBugReportPanel,Title": {
     "en": "Report a bug",
-    "zh-Hans": "报告错误"
+    "zh-Hans": "报告错误",
+    "ja": "不具合を報告"
   },
   "RixeConnectCode,LabelCodeExpiredAskTheHostForANewOne140": {
     "en": "Code expired. Ask the host for a new one.",
-    "zh-Hans": "代码已过期，请向房主索取新代码。"
+    "zh-Hans": "代码已过期，请向房主索取新代码。",
+    "ja": "コードの有効期限が切れています。ホストに新しいコードを依頼してください。"
   },
   "RixeConnectCode,LabelCodeFromANewerVersionUpdateYourG138": {
     "en": "Code from a newer version. Update your game.",
-    "zh-Hans": "代码来自新版游戏，请更新游戏。"
+    "zh-Hans": "代码来自新版游戏，请更新游戏。",
+    "ja": "新しいバージョンのコードです。ゲームを更新してください。"
   },
   "RixeConnectCode,LabelIncompleteOrIncorrectCodeCopyThe137": {
     "en": "Incomplete or incorrect code. Copy the full code.",
-    "zh-Hans": "代码不完整或有误，请重新复制完整代码。"
+    "zh-Hans": "代码不完整或有误，请重新复制完整代码。",
+    "ja": "コードが不完全または無効です。コード全体をコピーしてください。"
   },
   "RixeConnectCode,LabelMatchCodesStartWithRixe136": {
     "en": "Match codes start with RIXE-.",
-    "zh-Hans": "对局代码以 RIXE- 开头。"
+    "zh-Hans": "对局代码以 RIXE- 开头。",
+    "ja": "マッチコードはRIXE-から始まります。"
   },
   "RixeConnectCode,LabelYourGameVersionDiffersFromTheHos139": {
     "en": "Your game version differs from the host’s.",
-    "zh-Hans": "游戏版本与房主不一致。"
+    "zh-Hans": "游戏版本与房主不一致。",
+    "ja": "ホストとゲームのバージョンが異なります。"
   },
   "RixeConnectPanel,AddressHint": {
     "en": "Your public IP (leave blank for the same local network)",
-    "zh-Hans": "你的公网 IP（同一局域网留空）"
+    "zh-Hans": "你的公网 IP（同一局域网留空）",
+    "ja": "あなたの公開IP（同一LANの場合は空欄）"
   },
   "RixeConnectPanel,Close": {
     "en": "Close (Esc)",
-    "zh-Hans": "关闭（Esc）"
+    "zh-Hans": "关闭（Esc）",
+    "ja": "閉じる（Esc）"
   },
   "RixeConnectPanel,CodeHint": {
     "en": "Paste the code you received (RIXE-...)",
-    "zh-Hans": "粘贴收到的代码（RIXE-...）"
+    "zh-Hans": "粘贴收到的代码（RIXE-...）",
+    "ja": "受け取ったコードを貼り付け（RIXE-...）"
   },
   "RixeConnectPanel,Create": {
     "en": "Create and copy code",
-    "zh-Hans": "创建并复制代码"
+    "zh-Hans": "创建并复制代码",
+    "ja": "コードを生成してコピー"
   },
   "RixeConnectPanel,HostTitle": {
     "en": "Invite (you are hosting)",
-    "zh-Hans": "邀请（你是房主）"
+    "zh-Hans": "邀请（你是房主）",
+    "ja": "招待（ホスト中）"
   },
   "RixeConnectPanel,HostWarning": {
     "en": "As host, you see the IP addresses of those who join, and your code contains yours. Only send it to friends. Creating the first code makes the match private: a code is required to join, and the address alone is no longer enough.",
-    "zh-Hans": "作为房主，你可以看到加入者的 IP 地址，代码也包含你的地址。请只发送给好友。创建第一个代码后，对局变为私人对局：必须使用代码才能加入，仅凭地址无法加入。"
+    "zh-Hans": "作为房主，你可以看到加入者的 IP 地址，代码也包含你的地址。请只发送给好友。创建第一个代码后，对局变为私人对局：必须使用代码才能加入，仅凭地址无法加入。",
+    "ja": "ホストには参加者のIPアドレスが表示され、コードにはホスト自身のIPが含まれます。フレンドにのみ送ってください。最初のコードを生成するとマッチが非公開になり、参加にはコードが必要になります。"
   },
   "RixeConnectPanel,Internet": {
     "en": "For internet play, enter your public IP and forward UDP port 7777 from your router to this PC.",
-    "zh-Hans": "通过互联网游戏时，输入公网 IP，并将路由器的 UDP 7777 端口转发至本机。"
+    "zh-Hans": "通过互联网游戏时，输入公网 IP，并将路由器的 UDP 7777 端口转发至本机。",
+    "ja": "インターネット経由でプレイするには、公開IPを入力し、ルーターのUDPポート7777をこのPCに転送してください。"
   },
   "RixeConnectPanel,Intro": {
     "en": "No central server or account: the host creates a temporary code and sends it however they choose. Their friend pastes it here. No automatic invitations.",
-    "zh-Hans": "无需中心服务器或账号：房主生成临时代码并自行发送，好友在此粘贴代码。没有自动邀请。"
+    "zh-Hans": "无需中心服务器或账号：房主生成临时代码并自行发送，好友在此粘贴代码。没有自动邀请。",
+    "ja": "中央サーバーやアカウントは不要です。ホストが一時コードを生成して任意の方法で送り、フレンドがここに貼り付けます。自動招待はありません。"
   },
   "RixeConnectPanel,Join": {
     "en": "Join",
-    "zh-Hans": "加入"
+    "zh-Hans": "加入",
+    "ja": "参加"
   },
   "RixeConnectPanel,JoinTitle": {
     "en": "Join a friend",
-    "zh-Hans": "加入好友"
+    "zh-Hans": "加入好友",
+    "ja": "フレンドに参加"
   },
   "RixeConnectPanel,JoinWarning": {
     "en": "When you join, the host and network intermediaries see your IP address. Only join people you trust.",
-    "zh-Hans": "加入时，房主和网络中间服务可以看到你的 IP 地址。请仅加入可信任的好友。"
+    "zh-Hans": "加入时，房主和网络中间服务可以看到你的 IP 地址。请仅加入可信任的好友。",
+    "ja": "参加するとホストやネットワークの仲介者にIPアドレスが表示されます。信頼できる相手にのみ参加してください。"
   },
   "RixeConnectPanel,LabelCopiedPasteItIntoYourMessage142": {
     "en": " Copied. Paste it into your message.",
-    "zh-Hans": " 已复制，请粘贴到消息中。"
+    "zh-Hans": " 已复制，请粘贴到消息中。",
+    "ja": " コピーしました。メッセージに貼り付けてください。"
   },
   "RixeConnectPanel,LabelPasteTheCodeYouReceivedFirst143": {
     "en": "Paste the code you received first.",
-    "zh-Hans": "请先粘贴收到的代码。"
+    "zh-Hans": "请先粘贴收到的代码。",
+    "ja": "まず受け取ったコードを貼り付けてください。"
   },
   "RixeConnectPanel,LabelServerRemoved141": {
     "en": "Server removed.",
-    "zh-Hans": "已移除服务器。"
+    "zh-Hans": "已移除服务器。",
+    "ja": "サーバーを削除しました。"
   },
   "RixeConnectPanel,Revoke": {
     "en": "Revoke",
-    "zh-Hans": "撤销"
+    "zh-Hans": "撤销",
+    "ja": "無効化"
   },
   "RixeConnectPanel,ServerAdd": {
     "en": "Add",
-    "zh-Hans": "添加"
+    "zh-Hans": "添加",
+    "ja": "追加"
   },
   "RixeConnectPanel,ServerAddress": {
     "en": "Address (IP or IP:port)",
-    "zh-Hans": "地址（IP 或 IP:端口）"
+    "zh-Hans": "地址（IP 或 IP:端口）",
+    "ja": "アドレス（IPまたはIP:ポート）"
   },
   "RixeConnectPanel,ServerJoin": {
     "en": "Join",
-    "zh-Hans": "加入"
+    "zh-Hans": "加入",
+    "ja": "参加"
   },
   "RixeConnectPanel,ServerName": {
     "en": "Name",
-    "zh-Hans": "名称"
+    "zh-Hans": "名称",
+    "ja": "名前"
   },
   "RixeConnectPanel,ServerRemove": {
     "en": "Remove",
-    "zh-Hans": "移除"
+    "zh-Hans": "移除",
+    "ja": "削除"
   },
   "RixeConnectPanel,ServersIntro": {
     "en": "Manually add the address of a trusted server. No list is downloaded.",
-    "zh-Hans": "手动添加可信服务器的地址。不会下载服务器列表。"
+    "zh-Hans": "手动添加可信服务器的地址。不会下载服务器列表。",
+    "ja": "信頼できるサーバーのアドレスを手動で追加してください。一覧はダウンロードされません。"
   },
   "RixeConnectPanel,ServersTitle": {
     "en": "Favourite servers",
-    "zh-Hans": "收藏的服务器"
+    "zh-Hans": "收藏的服务器",
+    "ja": "お気に入りサーバー"
   },
   "RixeConnectPanel,Title": {
     "en": "Private match",
-    "zh-Hans": "私人对局"
+    "zh-Hans": "私人对局",
+    "ja": "プライベートマッチ"
   },
   "RixeConnection,Expired": {
     "en": "Code expired. Ask the host for a new one.",
-    "zh-Hans": "代码已过期，请向房主索取新代码。"
+    "zh-Hans": "代码已过期，请向房主索取新代码。",
+    "ja": "コードの有効期限が切れています。ホストに新しいコードを依頼してください。"
   },
   "RixeConnection,Unavailable": {
     "en": "Unable to join right now.",
-    "zh-Hans": "暂时无法加入。"
+    "zh-Hans": "暂时无法加入。",
+    "ja": "現在参加できません。"
   },
   "RixeCrosshairPanel,Arm": {
     "en": "Length (cross)",
-    "zh-Hans": "长度（十字）"
+    "zh-Hans": "长度（十字）",
+    "ja": "長さ（十字）"
   },
   "RixeCrosshairPanel,Back": {
     "en": "Back",
-    "zh-Hans": "返回"
+    "zh-Hans": "返回",
+    "ja": "戻る"
   },
   "RixeCrosshairPanel,Classic": {
     "en": "Classic",
-    "zh-Hans": "经典"
+    "zh-Hans": "经典",
+    "ja": "クラシック"
   },
   "RixeCrosshairPanel,Colour": {
     "en": "Colour",
-    "zh-Hans": "颜色"
+    "zh-Hans": "颜色",
+    "ja": "色"
   },
   "RixeCrosshairPanel,Cross": {
     "en": "Cross",
-    "zh-Hans": "十字"
+    "zh-Hans": "十字",
+    "ja": "十字"
   },
   "RixeCrosshairPanel,Cyan": {
     "en": "Cyan",
-    "zh-Hans": "青色"
+    "zh-Hans": "青色",
+    "ja": "シアン"
   },
   "RixeCrosshairPanel,Diameter": {
     "en": "Diameter (circle)",
-    "zh-Hans": "直径（圆形）"
+    "zh-Hans": "直径（圆形）",
+    "ja": "直径（円）"
   },
   "RixeCrosshairPanel,Dot": {
     "en": "Centre dot",
-    "zh-Hans": "中心点"
+    "zh-Hans": "中心点",
+    "ja": "中央ドット"
   },
   "RixeCrosshairPanel,DotPreset": {
     "en": "Dot",
-    "zh-Hans": "点"
+    "zh-Hans": "点",
+    "ja": "ドット"
   },
   "RixeCrosshairPanel,Dynamic": {
     "en": "Dynamic crosshair (movement and jumping)",
-    "zh-Hans": "动态准星（移动和跳跃）"
+    "zh-Hans": "动态准星（移动和跳跃）",
+    "ja": "動的クロスヘア（移動・ジャンプ）"
   },
   "RixeCrosshairPanel,Enabled": {
     "en": "Show crosshair",
-    "zh-Hans": "显示准星"
+    "zh-Hans": "显示准星",
+    "ja": "クロスヘアを表示"
   },
   "RixeCrosshairPanel,Gap": {
     "en": "Gap (cross)",
-    "zh-Hans": "间距（十字）"
+    "zh-Hans": "间距（十字）",
+    "ja": "間隔（十字）"
   },
   "RixeCrosshairPanel,Green": {
     "en": "Green",
-    "zh-Hans": "绿色"
+    "zh-Hans": "绿色",
+    "ja": "緑"
   },
   "RixeCrosshairPanel,Halo": {
     "en": "Contrast halo",
-    "zh-Hans": "对比光晕"
+    "zh-Hans": "对比光晕",
+    "ja": "コントラストハロー"
   },
   "RixeCrosshairPanel,LoadProfile": {
     "en": "Load",
-    "zh-Hans": "加载"
+    "zh-Hans": "加载",
+    "ja": "読み込み"
   },
   "RixeCrosshairPanel,Magenta": {
     "en": "Magenta",
-    "zh-Hans": "品红"
+    "zh-Hans": "品红",
+    "ja": "マゼンタ"
   },
   "RixeCrosshairPanel,NotSaved": {
     "en": "Settings not saved (write failed).",
-    "zh-Hans": "未保存设置（无法写入）。"
+    "zh-Hans": "未保存设置（无法写入）。",
+    "ja": "設定を保存できませんでした（書き込み失敗）。"
   },
   "RixeCrosshairPanel,Opacity": {
     "en": "Opacity",
-    "zh-Hans": "不透明度"
+    "zh-Hans": "不透明度",
+    "ja": "不透明度"
   },
   "RixeCrosshairPanel,Orange": {
     "en": "Orange",
-    "zh-Hans": "橙色"
+    "zh-Hans": "橙色",
+    "ja": "オレンジ"
   },
   "RixeCrosshairPanel,Outline": {
     "en": "Outline",
-    "zh-Hans": "描边"
+    "zh-Hans": "描边",
+    "ja": "輪郭"
   },
   "RixeCrosshairPanel,Precise": {
     "en": "Precise",
-    "zh-Hans": "精准"
+    "zh-Hans": "精准",
+    "ja": "精密"
   },
   "RixeCrosshairPanel,Presets": {
     "en": "Presets",
-    "zh-Hans": "预设"
+    "zh-Hans": "预设",
+    "ja": "プリセット"
   },
   "RixeCrosshairPanel,Profile": {
     "en": "Profile {0}",
-    "zh-Hans": "配置 {0}"
+    "zh-Hans": "配置 {0}",
+    "ja": "プロファイル {0}"
   },
   "RixeCrosshairPanel,Red": {
     "en": "Red",
-    "zh-Hans": "红色"
+    "zh-Hans": "红色",
+    "ja": "赤"
   },
   "RixeCrosshairPanel,Reset": {
     "en": "Reset",
-    "zh-Hans": "重置"
+    "zh-Hans": "重置",
+    "ja": "リセット"
   },
   "RixeCrosshairPanel,Round": {
     "en": "Circle",
-    "zh-Hans": "圆形"
+    "zh-Hans": "圆形",
+    "ja": "円"
   },
   "RixeCrosshairPanel,RoundPreset": {
     "en": "Circle",
-    "zh-Hans": "圆形"
+    "zh-Hans": "圆形",
+    "ja": "円"
   },
   "RixeCrosshairPanel,SaveProfile": {
     "en": "Save",
-    "zh-Hans": "保存"
+    "zh-Hans": "保存",
+    "ja": "保存"
   },
   "RixeCrosshairPanel,Shape": {
     "en": "Shape",
-    "zh-Hans": "形状"
+    "zh-Hans": "形状",
+    "ja": "形状"
   },
   "RixeCrosshairPanel,Size": {
     "en": "Size",
-    "zh-Hans": "大小"
+    "zh-Hans": "大小",
+    "ja": "サイズ"
   },
   "RixeCrosshairPanel,Thickness": {
     "en": "Thickness",
-    "zh-Hans": "粗细"
+    "zh-Hans": "粗细",
+    "ja": "太さ"
   },
   "RixeCrosshairPanel,Title": {
     "en": "Crosshair",
-    "zh-Hans": "准星"
+    "zh-Hans": "准星",
+    "ja": "クロスヘア"
   },
   "RixeCrosshairPanel,White": {
     "en": "White",
-    "zh-Hans": "白色"
+    "zh-Hans": "白色",
+    "ja": "白"
   },
   "RixeCrosshairPanel,Yellow": {
     "en": "Yellow",
-    "zh-Hans": "黄色"
+    "zh-Hans": "黄色",
+    "ja": "黄色"
   },
   "RixeDeathRecap,HitArea": {
     "en": ", explosion",
-    "zh-Hans": "，爆炸"
+    "zh-Hans": "，爆炸",
+    "ja": "、爆発"
   },
   "RixeDeathRecap,HitBody": {
     "en": ", body",
-    "zh-Hans": "，身体"
+    "zh-Hans": "，身体",
+    "ja": "、胴体"
   },
   "RixeDeathRecap,HitSelf": {
     "en": "you",
-    "zh-Hans": "你"
+    "zh-Hans": "你",
+    "ja": "自分"
   },
   "RixeDeathRecap,Label0Hp155": {
     "en": "   -{0} HP",
-    "zh-Hans": "   -{0} 生命值"
+    "zh-Hans": "   -{0} 生命值",
+    "ja": "   -{0} HP"
   },
   "RixeDeathRecap,Label0More163": {
     "en": ", +{0} more",
-    "zh-Hans": "，另有 {0} 人"
+    "zh-Hans": "，另有 {0} 人",
+    "ja": "、ほか{0}件"
   },
   "RixeDeathRecap,LabelBackspaceOrBControllerClose164": {
     "en": "Backspace or B (controller): close",
-    "zh-Hans": "退格键或手柄 B：关闭"
+    "zh-Hans": "退格键或手柄 B：关闭",
+    "ja": "BackspaceまたはB（コントローラー）：閉じる"
   },
   "RixeDeathRecap,LabelEarlierHitsHidden0161": {
     "en": "Earlier hits hidden: {0}",
-    "zh-Hans": "已隐藏 {0} 条较早记录"
+    "zh-Hans": "已隐藏 {0} 条较早记录",
+    "ja": "非表示の以前のヒット：{0}"
   },
   "RixeDeathRecap,LabelEarlierHitsHidden0161Plural": {
     "en": "Earlier hits hidden: {0}",
-    "zh-Hans": "已隐藏 {0} 条较早记录"
+    "zh-Hans": "已隐藏 {0} 条较早记录",
+    "ja": "非表示の以前のヒット：{0}"
   },
   "RixeDeathRecap,LabelEliminationCreditedTo0160": {
     "en": "Elimination credited to {0}",
-    "zh-Hans": "击杀归属：{0}"
+    "zh-Hans": "击杀归属：{0}",
+    "ja": "キル判定：{0}"
   },
   "RixeDeathRecap,LabelFallOrEnvironment151": {
     "en": "fall or environment",
-    "zh-Hans": "坠落或环境"
+    "zh-Hans": "坠落或环境",
+    "ja": "落下または環境"
   },
   "RixeDeathRecap,LabelFinalHit01157": {
     "en": "Final hit: {0} ({1})",
-    "zh-Hans": "最后一击：{0}（{1}）"
+    "zh-Hans": "最后一击：{0}（{1}）",
+    "ja": "最後のダメージ：{0}（{1}）"
   },
   "RixeDeathRecap,LabelFinalHitFallOrEnvironment159": {
     "en": "Final hit: fall or environment",
-    "zh-Hans": "最后一击：坠落或环境"
+    "zh-Hans": "最后一击：坠落或环境",
+    "ja": "最後のダメージ：落下または環境"
   },
   "RixeDeathRecap,LabelFinalHitYourOwnShot158": {
     "en": "Final hit: your own shot",
-    "zh-Hans": "最后一击：自己的射击"
+    "zh-Hans": "最后一击：自己的射击",
+    "ja": "最後のダメージ：自分の射撃"
   },
   "RixeDeathRecap,LabelHeadshot154": {
     "en": ", headshot",
-    "zh-Hans": "，爆头"
+    "zh-Hans": "，爆头",
+    "ja": "、ヘッドショット"
   },
   "RixeDeathRecap,LabelHpLost162": {
     "en": "HP lost: ",
-    "zh-Hans": "损失生命值："
+    "zh-Hans": "损失生命值：",
+    "ja": "失ったHP："
   },
   "RixeDeathRecap,LabelIn0Hits156": {
     "en": " in {0} hits",
-    "zh-Hans": "（{0} 次命中）"
+    "zh-Hans": "（{0} 次命中）",
+    "ja": "（{0}ヒット）"
   },
   "RixeDeathRecap,LabelUnknownPlayer152": {
     "en": "unknown player",
-    "zh-Hans": "未知玩家"
+    "zh-Hans": "未知玩家",
+    "ja": "不明なプレイヤー"
   },
   "RixeDeathRecap,LabelUnknownWeapon153": {
     "en": "unknown weapon",
-    "zh-Hans": "未知武器"
+    "zh-Hans": "未知武器",
+    "ja": "不明な武器"
   },
   "RixeDistinctions,LabelAwardsUpTo0KillsAnd1AssistsPerOp173": {
     "en": "Awards: up to {0} kills and {1} assists per opponent. Bots excluded.",
-    "zh-Hans": "荣誉：每名对手最多计 {0} 次击杀和 {1} 次助攻，不含机器人。"
+    "zh-Hans": "荣誉：每名对手最多计 {0} 次击杀和 {1} 次助攻，不含机器人。",
+    "ja": "表彰：対戦相手1人につき最大{0}キルと{1}アシスト。ボットは対象外です。"
   },
   "RixeDistinctions,LabelAwardsUpTo0KillsPerOpponentBotsA171": {
     "en": "Awards: up to {0} kills per opponent. Bots and winner excluded.",
-    "zh-Hans": "荣誉：每名对手最多计 {0} 次击杀，不含机器人和胜者。"
+    "zh-Hans": "荣誉：每名对手最多计 {0} 次击杀，不含机器人和胜者。",
+    "ja": "表彰：対戦相手1人につき最大{0}キル。ボットと勝者は対象外です。"
   },
   "RixeDistinctions,LabelBlue741": {
     "en": "blue",
-    "zh-Hans": "蓝"
+    "zh-Hans": "蓝",
+    "ja": "ブルー"
   },
   "RixeDistinctions,LabelCoolHead01CreditedKillsInOneLife166": {
     "en": "COOL HEAD: {0}, {1} credited kills in one life",
-    "zh-Hans": "沉着冷静：{0}，单次存活有效击杀 {1} 人"
+    "zh-Hans": "沉着冷静：{0}，单次存活有效击杀 {1} 人",
+    "ja": "冷静沈着：{0}、1ライフで{1}キル"
   },
   "RixeDistinctions,LabelHostCalculatedOneAwardPerPlayerN170": {
     "en": "Host calculated. One award per player, no bonuses.",
-    "zh-Hans": "由房主计算，每人最多一项，无额外奖励。"
+    "zh-Hans": "由房主计算，每人最多一项，无额外奖励。",
+    "ja": "ホストが計算します。プレイヤー1人につき賞は1つ。ボーナスはありません。"
   },
   "RixeDistinctions,LabelMinimum0Kills1AssistsOr2KillsInO174": {
     "en": "Minimum: {0} kills, {1} assists or {2} kills in one life against {3} opponents.",
-    "zh-Hans": "最低要求：{0} 次击杀、{1} 次助攻或单次存活对 {3} 名对手完成 {2} 次击杀。"
+    "zh-Hans": "最低要求：{0} 次击杀、{1} 次助攻或单次存活对 {3} 名对手完成 {2} 次击杀。",
+    "ja": "最低条件：{0}キル、{1}アシスト、または1ライフで{3}人に対して{2}キル。"
   },
   "RixeDistinctions,LabelMinimum0Kills1OpponentsOr2KillsI172": {
     "en": "Minimum: {0} kills, {1} opponents or {2} kills in one life against {3} opponents.",
-    "zh-Hans": "最低要求：{0} 次击杀、{1} 名对手或单次存活对 {3} 名对手完成 {2} 次击杀。"
+    "zh-Hans": "最低要求：{0} 次击杀、{1} 名对手或单次存活对 {3} 名对手完成 {2} 次击杀。",
+    "ja": "最低条件：{0}キル、{1}人の対戦相手、または1ライフで{3}人に対して{2}キル。"
   },
   "RixeDistinctions,LabelRed740": {
     "en": "red",
-    "zh-Hans": "红"
+    "zh-Hans": "红",
+    "ja": "レッド"
   },
   "RixeDistinctions,LabelTeam0Kills1AssistedBy2DifferentP175": {
     "en": "Team: {0} kills, {1} assisted by {2} different players.",
-    "zh-Hans": "团队：{0} 次击杀，其中 {1} 次由 {2} 名不同玩家协助。"
+    "zh-Hans": "团队：{0} 次击杀，其中 {1} 次由 {2} 名不同玩家协助。",
+    "ja": "チーム：{0}キル、{2}人によるアシスト付きキル{1}件。"
   },
   "RixeDistinctions,LabelTeamwork0Team1AssistedKillsOutOf169": {
     "en": "TEAMWORK: {0} team, {1} assisted kills out of {2} credited",
-    "zh-Hans": "团队合作：{0}队，有效击杀中有 {1} 次协作击杀，共 {2} 次"
+    "zh-Hans": "团队合作：{0}队，有效击杀中有 {1} 次协作击杀，共 {2} 次",
+    "ja": "チームワーク：{0}チーム、計{2}件中{1}件のアシスト付きキル"
   },
   "RixeDistinctions,LabelTopAttacker01CreditedKills167": {
     "en": "TOP ATTACKER: {0}, {1} credited kills",
-    "zh-Hans": "最佳进攻：{0}，有效击杀 {1} 人"
+    "zh-Hans": "最佳进攻：{0}，有效击杀 {1} 人",
+    "ja": "トップアタッカー：{0}、{1}キル"
   },
   "RixeDistinctions,LabelTopSupport01CreditedAssists165": {
     "en": "TOP SUPPORT: {0}, {1} credited assists",
-    "zh-Hans": "最佳支援：{0}，有效助攻 {1} 次"
+    "zh-Hans": "最佳支援：{0}，有效助攻 {1} 次",
+    "ja": "トップサポート：{0}、{1}アシスト"
   },
   "RixeDistinctions,LabelVersatile01DifferentOpponentsEli168": {
     "en": "VERSATILE: {0}, {1} different opponents eliminated",
-    "zh-Hans": "多面手：{0}，击杀 {1} 名不同对手"
+    "zh-Hans": "多面手：{0}，击杀 {1} 名不同对手",
+    "ja": "万能：{0}、異なる{1}人の対戦相手をキル"
   },
   "RixeFriendsPanel,Add": {
     "en": "Add",
-    "zh-Hans": "添加"
+    "zh-Hans": "添加",
+    "ja": "追加"
   },
   "RixeFriendsPanel,Bug": {
     "en": "Report a bug",
-    "zh-Hans": "报告错误"
+    "zh-Hans": "报告错误",
+    "ja": "不具合を報告"
   },
   "RixeFriendsPanel,Close": {
     "en": "Close (Esc)",
-    "zh-Hans": "关闭（Esc）"
+    "zh-Hans": "关闭（Esc）",
+    "ja": "閉じる（Esc）"
   },
   "RixeFriendsPanel,Copy": {
     "en": "Copy my friend code",
-    "zh-Hans": "复制我的好友代码"
+    "zh-Hans": "复制我的好友代码",
+    "ja": "自分のフレンドコードをコピー"
   },
   "RixeFriendsPanel,Data": {
     "en": "My data (backup, deletion)",
-    "zh-Hans": "我的数据（备份、删除）"
+    "zh-Hans": "我的数据（备份、删除）",
+    "ja": "自分のデータ（バックアップ、削除）"
   },
   "RixeFriendsPanel,Empty": {
     "en": "No friends saved.",
-    "zh-Hans": "尚未添加好友。"
+    "zh-Hans": "尚未添加好友。",
+    "ja": "保存済みのフレンドはいません。"
   },
   "RixeFriendsPanel,Hint": {
     "en": "Friend code (Name~...)",
-    "zh-Hans": "好友代码（名称~...）"
+    "zh-Hans": "好友代码（名称~...）",
+    "ja": "フレンドコード（名前~...）"
   },
   "RixeFriendsPanel,LabelFriendCodeCopiedOnlyShareItWithP179": {
     "en": "Friend code copied. Only share it with people you choose.",
-    "zh-Hans": "好友代码已复制。请仅与信任的人分享。"
+    "zh-Hans": "好友代码已复制。请仅与信任的人分享。",
+    "ja": "フレンドコードをコピーしました。選んだ相手にのみ共有してください。"
   },
   "RixeFriendsPanel,LabelFriendRemoved178": {
     "en": "Friend removed.",
-    "zh-Hans": "已移除好友。"
+    "zh-Hans": "已移除好友。",
+    "ja": "フレンドを削除しました。"
   },
   "RixeFriendsPanel,LabelPasteAFriendCodeFirst177": {
     "en": "Paste a friend code first.",
-    "zh-Hans": "请先粘贴好友代码。"
+    "zh-Hans": "请先粘贴好友代码。",
+    "ja": "まずフレンドコードを貼り付けてください。"
   },
   "RixeFriendsPanel,Limits": {
     "en": "Your list stays on this PC. No online status or automatic invitations: send your code to friends however you choose and paste theirs here.",
-    "zh-Hans": "好友列表仅保存在本机。没有在线状态或自动邀请：自行将代码发给好友，并在此粘贴他们的代码。"
+    "zh-Hans": "好友列表仅保存在本机。没有在线状态或自动邀请：自行将代码发给好友，并在此粘贴他们的代码。",
+    "ja": "リストはこのPCに保存されます。オンライン状態の表示や自動招待はありません。任意の方法で自分のコードを送り、相手のコードをここに貼り付けてください。"
   },
   "RixeFriendsPanel,PseudonymHint": {
     "en": "My nickname (in my friend code)",
-    "zh-Hans": "我的昵称（包含在好友代码中）"
+    "zh-Hans": "我的昵称（包含在好友代码中）",
+    "ja": "ニックネーム（フレンドコード内）"
   },
   "RixeFriendsPanel,Remove": {
     "en": "Remove",
-    "zh-Hans": "移除"
+    "zh-Hans": "移除",
+    "ja": "削除"
   },
   "RixeFriendsPanel,Save": {
     "en": "Save",
-    "zh-Hans": "保存"
+    "zh-Hans": "保存",
+    "ja": "保存"
   },
   "RixeFriendsPanel,Title": {
     "en": "Friends",
-    "zh-Hans": "好友"
+    "zh-Hans": "好友",
+    "ja": "フレンド"
   },
   "RixeGraphicsPanel,Anisotropy0": {
     "en": "Auto",
-    "zh-Hans": "自动"
+    "zh-Hans": "自动",
+    "ja": "自動"
   },
   "RixeGraphicsPanel,Anisotropy1": {
     "en": "2×",
-    "zh-Hans": "2×"
+    "zh-Hans": "2×",
+    "ja": "2倍"
   },
   "RixeGraphicsPanel,Anisotropy2": {
     "en": "4×",
-    "zh-Hans": "4×"
+    "zh-Hans": "4×",
+    "ja": "4倍"
   },
   "RixeGraphicsPanel,Anisotropy3": {
     "en": "8×",
-    "zh-Hans": "8×"
+    "zh-Hans": "8×",
+    "ja": "8倍"
   },
   "RixeGraphicsPanel,Anisotropy4": {
     "en": "16×",
-    "zh-Hans": "16×"
+    "zh-Hans": "16×",
+    "ja": "16倍"
   },
   "RixeGraphicsPanel,BenchAdvice": {
     "en": "RECOMMENDATION",
-    "zh-Hans": "推荐"
+    "zh-Hans": "推荐",
+    "ja": "推奨"
   },
   "RixeGraphicsPanel,BenchAgain": {
     "en": "Run test again",
-    "zh-Hans": "重新测试"
+    "zh-Hans": "重新测试",
+    "ja": "再テスト"
   },
   "RixeGraphicsPanel,BenchBack": {
     "en": "‹ Back to settings",
-    "zh-Hans": "‹ 返回设置"
+    "zh-Hans": "‹ 返回设置",
+    "ja": "‹ 設定に戻る"
   },
   "RixeGraphicsPanel,BenchBtn": {
     "en": "Test my PC (45 s)",
-    "zh-Hans": "测试本机（45 秒）"
+    "zh-Hans": "测试本机（45 秒）",
+    "ja": "PCをテスト（45秒）"
   },
   "RixeGraphicsPanel,BenchCancel": {
     "en": "Cancel test",
-    "zh-Hans": "取消测试"
+    "zh-Hans": "取消测试",
+    "ja": "テストを中止"
   },
   "RixeGraphicsPanel,BenchEnding": {
     "en": "Finishing test…",
-    "zh-Hans": "即将结束测试…"
+    "zh-Hans": "即将结束测试…",
+    "ja": "テスト終了処理中…"
   },
   "RixeGraphicsPanel,BenchHelp": {
     "en": "Tests all six presets in the current view (about 45 seconds) and recommends one. Your settings are restored afterwards. Do not touch anything during the test; the firing range is ideal.",
-    "zh-Hans": "在当前视角测试全部六个预设（约 45 秒），并给出推荐。测试结束后自动恢复设置。测试期间不要操作；靶场最适合测试。"
+    "zh-Hans": "在当前视角测试全部六个预设（约 45 秒），并给出推荐。测试结束后自动恢复设置。测试期间不要操作；靶场最适合测试。",
+    "ja": "現在の視点で6種類のプリセットをテストし（約45秒）、推奨設定を提案します。終了後に元の設定に戻ります。テスト中は操作しないでください。射撃場での実施を推奨します。"
   },
   "RixeGraphicsPanel,BenchMeta": {
     "en": "Test on {0}, map {1}, {2} × {3}, {4} s per preset, actual rendered frames. Fixed view: not a guarantee in a match.",
-    "zh-Hans": "测试时间 {0}，地图 {1}，{2} × {3}，每个预设测量 {4} 秒，统计实际渲染帧数。固定视角：不保证实战表现。"
+    "zh-Hans": "测试时间 {0}，地图 {1}，{2} × {3}，每个预设测量 {4} 秒，统计实际渲染帧数。固定视角：不保证实战表现。",
+    "ja": "{0}でテスト、マップ{1}、{2} × {3}、プリセットごとに{4}秒、実際に描画されたフレーム。固定視点での測定であり実戦での性能を保証するものではありません。"
   },
   "RixeGraphicsPanel,BenchRunning": {
     "en": "Measuring: {0} ({1}/6), {2} %",
-    "zh-Hans": "正在测量：{0}（{1}/6），{2} %"
+    "zh-Hans": "正在测量：{0}（{1}/6），{2} %",
+    "ja": "計測中：{0}（{1}/6）、{2}%"
   },
   "RixeGraphicsPanel,BenchStart": {
     "en": "Start test",
-    "zh-Hans": "开始测试"
+    "zh-Hans": "开始测试",
+    "ja": "テスト開始"
   },
   "RixeGraphicsPanel,BenchTitle": {
     "en": "TEST MY PC",
-    "zh-Hans": "测试本机"
+    "zh-Hans": "测试本机",
+    "ja": "PCをテスト"
   },
   "RixeGraphicsPanel,Bloom0": {
     "en": "Auto",
-    "zh-Hans": "自动"
+    "zh-Hans": "自动",
+    "ja": "自動"
   },
   "RixeGraphicsPanel,Bloom1": {
     "en": "Off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,Bloom2": {
     "en": "Light",
-    "zh-Hans": "轻微"
+    "zh-Hans": "轻微",
+    "ja": "軽い"
   },
   "RixeGraphicsPanel,Bloom3": {
     "en": "Normal",
-    "zh-Hans": "正常"
+    "zh-Hans": "正常",
+    "ja": "標準"
   },
   "RixeGraphicsPanel,Blur0": {
     "en": "Off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,Blur1": {
     "en": "Light",
-    "zh-Hans": "轻微"
+    "zh-Hans": "轻微",
+    "ja": "軽い"
   },
   "RixeGraphicsPanel,Blur2": {
     "en": "Moderate",
-    "zh-Hans": "适中"
+    "zh-Hans": "适中",
+    "ja": "適度"
   },
   "RixeGraphicsPanel,Close": {
     "en": "Close (Esc)",
-    "zh-Hans": "关闭（Esc）"
+    "zh-Hans": "关闭（Esc）",
+    "ja": "閉じる（Esc）"
   },
   "RixeGraphicsPanel,ColAvg": {
     "en": "FPS",
-    "zh-Hans": "帧/秒"
+    "zh-Hans": "帧/秒",
+    "ja": "FPS"
   },
   "RixeGraphicsPanel,ColLow": {
     "en": "1% low",
-    "zh-Hans": "1% 低帧"
+    "zh-Hans": "1% 低帧",
+    "ja": "1%最低FPS"
   },
   "RixeGraphicsPanel,ColPreset": {
     "en": "Preset",
-    "zh-Hans": "预设"
+    "zh-Hans": "预设",
+    "ja": "プリセット"
   },
   "RixeGraphicsPanel,ColPrev": {
     "en": "Previous (change)",
-    "zh-Hans": "上次（差值）"
+    "zh-Hans": "上次（差值）",
+    "ja": "前へ（変更）"
   },
   "RixeGraphicsPanel,ColWorst": {
     "en": "Worst frame",
-    "zh-Hans": "最差帧"
+    "zh-Hans": "最差帧",
+    "ja": "最も遅いフレーム"
   },
   "RixeGraphicsPanel,Custom": {
     "en": "CUSTOM",
-    "zh-Hans": "自定义"
+    "zh-Hans": "自定义",
+    "ja": "カスタム"
   },
   "RixeGraphicsPanel,CustomNamed": {
     "en": "CUSTOM (active: {0})",
-    "zh-Hans": "自定义（已启用：{0}）"
+    "zh-Hans": "自定义（已启用：{0}）",
+    "ja": "カスタム（使用中：{0}）"
   },
   "RixeGraphicsPanel,CustomOn": {
     "en": "CUSTOM (active)",
-    "zh-Hans": "自定义（已启用）"
+    "zh-Hans": "自定义（已启用）",
+    "ja": "カスタム（使用中）"
   },
   "RixeGraphicsPanel,Delete": {
     "en": "Delete",
-    "zh-Hans": "删除"
+    "zh-Hans": "删除",
+    "ja": "削除"
   },
   "RixeGraphicsPanel,DisplayBack": {
     "en": "Revert (Esc)",
-    "zh-Hans": "恢复（Esc）"
+    "zh-Hans": "恢复（Esc）",
+    "ja": "元に戻す（Esc）"
   },
   "RixeGraphicsPanel,DisplayHelp": {
     "en": "Test for {0} seconds: without confirmation, the previous display settings return automatically.",
-    "zh-Hans": "试用 {0} 秒：如果未确认，将自动恢复之前的显示设置。"
+    "zh-Hans": "试用 {0} 秒：如果未确认，将自动恢复之前的显示设置。",
+    "ja": "{0}秒間テストします。確定しない場合は以前の表示設定に自動的に戻ります。"
   },
   "RixeGraphicsPanel,DisplayKeep": {
     "en": "Keep",
-    "zh-Hans": "保留"
+    "zh-Hans": "保留",
+    "ja": "維持"
   },
   "RixeGraphicsPanel,DisplayTitle": {
     "en": "Display",
-    "zh-Hans": "显示"
+    "zh-Hans": "显示",
+    "ja": "ディスプレイ"
   },
   "RixeGraphicsPanel,FallbackFmt": {
     "en": "Adjusted for this PC, {0}: {1} replaced with {2} ({3}).",
-    "zh-Hans": "已针对本机调整，{0}：{1} 替换为 {2}（{3}）。"
+    "zh-Hans": "已针对本机调整，{0}：{1} 替换为 {2}（{3}）。",
+    "ja": "このPCに合わせて調整：{0}の{1}を{2}に変更（{3}）。"
   },
   "RixeGraphicsPanel,FixedControls": {
     "en": "Display and refresh rate are managed by Windows. Depth of field has no dedicated focus control. Volumetrics and particles follow quality groups to preserve tactical visibility.",
-    "zh-Hans": "显示器和刷新率由 Windows 管理。景深没有单独的焦点控制。体积效果和粒子随质量组调整，以保持游戏可见性。"
+    "zh-Hans": "显示器和刷新率由 Windows 管理。景深没有单独的焦点控制。体积效果和粒子随质量组调整，以保持游戏可见性。",
+    "ja": "表示とリフレッシュレートはWindowsで管理します。被写界深度には専用のフォーカス設定がありません。ボリュームエフェクトとパーティクルは戦術的な視認性を保つため品質グループに従います。"
   },
   "RixeGraphicsPanel,FrameGenHint": {
     "en": "Generated frames do not make controls more responsive. Latency may increase.",
-    "zh-Hans": "生成的插帧不会提高操控响应速度，延迟可能增加。"
+    "zh-Hans": "生成的插帧不会提高操控响应速度，延迟可能增加。",
+    "ja": "生成フレームで操作の応答性が向上するわけではありません。遅延が増える場合があります。"
   },
   "RixeGraphicsPanel,FrameGenOff": {
     "en": "OFF",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,FrameGenOn": {
     "en": "ON",
-    "zh-Hans": "开启"
+    "zh-Hans": "开启",
+    "ja": "オン"
   },
   "RixeGraphicsPanel,FrameGenTitle": {
     "en": "AMD FSR · Frame generation",
-    "zh-Hans": "AMD FSR · 帧生成"
+    "zh-Hans": "AMD FSR · 帧生成",
+    "ja": "AMD FSR · フレーム生成"
   },
   "RixeGraphicsPanel,FramePacingActive": {
     "en": "Engine limit: {0} · VSync: {1}. The visual preset remains unchanged. VSync may increase latency.",
-    "zh-Hans": "引擎帧率上限：{0} · 垂直同步：{1}。画面预设保持不变。垂直同步可能增加延迟。"
+    "zh-Hans": "引擎帧率上限：{0} · 垂直同步：{1}。画面预设保持不变。垂直同步可能增加延迟。",
+    "ja": "エンジン上限：{0} · VSync：{1}。ビジュアルプリセットは変更されません。VSyncは遅延を増やす場合があります。"
   },
   "RixeGraphicsPanel,FramePacingNoLimit": {
     "en": "unlimited",
-    "zh-Hans": "无限制"
+    "zh-Hans": "无限制",
+    "ja": "無制限"
   },
   "RixeGraphicsPanel,FramePacingTitle": {
     "en": "Frame rate limit",
-    "zh-Hans": "帧率上限"
+    "zh-Hans": "帧率上限",
+    "ja": "フレームレート上限"
   },
   "RixeGraphicsPanel,FramePacingUnlimited": {
     "en": "Unlimited",
-    "zh-Hans": "无限制"
+    "zh-Hans": "无限制",
+    "ja": "無制限"
   },
   "RixeGraphicsPanel,Fringe0": {
     "en": "Off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,Fringe1": {
     "en": "Light",
-    "zh-Hans": "轻微"
+    "zh-Hans": "轻微",
+    "ja": "軽い"
   },
   "RixeGraphicsPanel,Fringe2": {
     "en": "Moderate",
-    "zh-Hans": "适中"
+    "zh-Hans": "适中",
+    "ja": "適度"
   },
   "RixeGraphicsPanel,G0": {
     "en": "View distance",
-    "zh-Hans": "视距"
+    "zh-Hans": "视距",
+    "ja": "描画距離"
   },
   "RixeGraphicsPanel,G1": {
     "en": "Anti-aliasing",
-    "zh-Hans": "抗锯齿"
+    "zh-Hans": "抗锯齿",
+    "ja": "アンチエイリアス"
   },
   "RixeGraphicsPanel,G10": {
     "en": "Terrain",
-    "zh-Hans": "地形"
+    "zh-Hans": "地形",
+    "ja": "地形"
   },
   "RixeGraphicsPanel,G11": {
     "en": "3D resolution",
-    "zh-Hans": "3D 分辨率"
+    "zh-Hans": "3D 分辨率",
+    "ja": "3D解像度"
   },
   "RixeGraphicsPanel,G12": {
     "en": "Ray tracing",
-    "zh-Hans": "光线追踪"
+    "zh-Hans": "光线追踪",
+    "ja": "レイトレーシング"
   },
   "RixeGraphicsPanel,G2": {
     "en": "Dynamic shadows",
-    "zh-Hans": "动态阴影"
+    "zh-Hans": "动态阴影",
+    "ja": "動的シャドウ"
   },
   "RixeGraphicsPanel,G3": {
     "en": "Lighting",
-    "zh-Hans": "光照"
+    "zh-Hans": "光照",
+    "ja": "ライティング"
   },
   "RixeGraphicsPanel,G4": {
     "en": "Reflections",
-    "zh-Hans": "反射"
+    "zh-Hans": "反射",
+    "ja": "反射"
   },
   "RixeGraphicsPanel,G5": {
     "en": "Image filters",
-    "zh-Hans": "图像滤镜"
+    "zh-Hans": "图像滤镜",
+    "ja": "画像フィルター"
   },
   "RixeGraphicsPanel,G6": {
     "en": "Textures",
-    "zh-Hans": "纹理"
+    "zh-Hans": "纹理",
+    "ja": "テクスチャ"
   },
   "RixeGraphicsPanel,G7": {
     "en": "Effects",
-    "zh-Hans": "特效"
+    "zh-Hans": "特效",
+    "ja": "エフェクト"
   },
   "RixeGraphicsPanel,G8": {
     "en": "Vegetation",
-    "zh-Hans": "植被"
+    "zh-Hans": "植被",
+    "ja": "植生"
   },
   "RixeGraphicsPanel,G9": {
     "en": "Materials and weapons",
-    "zh-Hans": "材质和武器"
+    "zh-Hans": "材质和武器",
+    "ja": "マテリアルと武器"
   },
   "RixeGraphicsPanel,GAnisotropy": {
     "en": "Anisotropic filtering",
-    "zh-Hans": "各向异性过滤"
+    "zh-Hans": "各向异性过滤",
+    "ja": "異方性フィルタリング"
   },
   "RixeGraphicsPanel,GBloom": {
     "en": "Bloom",
-    "zh-Hans": "泛光"
+    "zh-Hans": "泛光",
+    "ja": "ブルーム"
   },
   "RixeGraphicsPanel,GBlur": {
     "en": "Motion blur",
-    "zh-Hans": "动态模糊"
+    "zh-Hans": "动态模糊",
+    "ja": "モーションブラー"
   },
   "RixeGraphicsPanel,GFringe": {
     "en": "Chromatic aberration",
-    "zh-Hans": "色差"
+    "zh-Hans": "色差",
+    "ja": "色収差"
   },
   "RixeGraphicsPanel,GGrain": {
     "en": "Film grain",
-    "zh-Hans": "胶片颗粒"
+    "zh-Hans": "胶片颗粒",
+    "ja": "フィルムグレイン"
   },
   "RixeGraphicsPanel,GOcclusion": {
     "en": "Ambient occlusion",
-    "zh-Hans": "环境光遮蔽"
+    "zh-Hans": "环境光遮蔽",
+    "ja": "アンビエントオクルージョン"
   },
   "RixeGraphicsPanel,GReconstruction": {
     "en": "Image reconstruction",
-    "zh-Hans": "图像重建"
+    "zh-Hans": "图像重建",
+    "ja": "画像再構成"
   },
   "RixeGraphicsPanel,GVignette": {
     "en": "Vignette",
-    "zh-Hans": "暗角"
+    "zh-Hans": "暗角",
+    "ja": "ビネット"
   },
   "RixeGraphicsPanel,GpuOptionsHint": {
     "en": "Only GPU options supported by this PC are shown. DLSS is unavailable in this version.",
-    "zh-Hans": "仅显示本机支持的 GPU 选项。此版本暂不支持 DLSS。"
+    "zh-Hans": "仅显示本机支持的 GPU 选项。此版本暂不支持 DLSS。",
+    "ja": "このPCが対応しているGPUオプションのみ表示されます。このバージョンではDLSSを使用できません。"
   },
   "RixeGraphicsPanel,Grain0": {
     "en": "Off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,Grain1": {
     "en": "Light",
-    "zh-Hans": "轻微"
+    "zh-Hans": "轻微",
+    "ja": "軽い"
   },
   "RixeGraphicsPanel,Grain2": {
     "en": "Moderate",
-    "zh-Hans": "适中"
+    "zh-Hans": "适中",
+    "ja": "適度"
   },
   "RixeGraphicsPanel,H0": {
     "en": "Detail of distant objects. Never below Medium: distant opponents stay visible.",
-    "zh-Hans": "远处物体的细节。不低于中等：远处的对手始终可见。"
+    "zh-Hans": "远处物体的细节。不低于中等：远处的对手始终可见。",
+    "ja": "遠くのオブジェクトの詳細度。遠方の対戦相手の視認性を保つため、中未満にはなりません。"
   },
   "RixeGraphicsPanel,H1": {
     "en": "Anti-aliasing quality. In Auto, the level selects the method: TAA at Low and Medium, TSR above.",
-    "zh-Hans": "抗锯齿质量。自动模式下，低和中使用 TAA，更高等级使用 TSR。"
+    "zh-Hans": "抗锯齿质量。自动模式下，低和中使用 TAA，更高等级使用 TSR。",
+    "ja": "アンチエイリアスの品質。自動では低・中でTAA、それ以上でTSRを選択します。"
   },
   "RixeGraphicsPanel,H10": {
     "en": "Outdoor ground detail.",
-    "zh-Hans": "室外地面细节。"
+    "zh-Hans": "室外地面细节。",
+    "ja": "屋外の地面の詳細度。"
   },
   "RixeGraphicsPanel,H11": {
     "en": "3D scene resolution (the interface stays sharp). Lower = smoother and blurrier.",
-    "zh-Hans": "3D 场景渲染分辨率（界面仍保持清晰）。越低越流畅，但画面越模糊。"
+    "zh-Hans": "3D 场景渲染分辨率（界面仍保持清晰）。越低越流畅，但画面越模糊。",
+    "ja": "3Dシーンの解像度（UIの鮮明さは維持）。低いほど滑らかになりますが、ぼやけます。"
   },
   "RixeGraphicsPanel,H12": {
     "en": "Hardware ray-traced lighting and reflections: best-looking and most demanding. DXR cards only.",
-    "zh-Hans": "硬件光线追踪光照和反射：画质最佳，性能开销最大。仅支持 DXR 显卡。"
+    "zh-Hans": "硬件光线追踪光照和反射：画质最佳，性能开销最大。仅支持 DXR 显卡。",
+    "ja": "ハードウェアレイトレーシングによる照明と反射：最高品質で最も高負荷です。DXR対応カードのみ。"
   },
   "RixeGraphicsPanel,H2": {
     "en": "Shadows from objects and players. One of the most demanding settings.",
-    "zh-Hans": "物体和玩家的阴影。最耗费性能的选项之一。"
+    "zh-Hans": "物体和玩家的阴影。最耗费性能的选项之一。",
+    "ja": "オブジェクトとプレイヤーの影。特に負荷の高い設定です。"
   },
   "RixeGraphicsPanel,H3": {
     "en": "Light bouncing off surfaces (Lumen). Very demanding; Low disables it.",
-    "zh-Hans": "表面间的反弹光照（Lumen）。非常耗费性能，低档会关闭此功能。"
+    "zh-Hans": "表面间的反弹光照（Lumen）。非常耗费性能，低档会关闭此功能。",
+    "ja": "表面で反射する間接光（Lumen）。負荷が非常に高く、低では無効になります。"
   },
   "RixeGraphicsPanel,H4": {
     "en": "Reflections on floors, glass and metal.",
-    "zh-Hans": "地面、玻璃和金属表面的反射。"
+    "zh-Hans": "地面、玻璃和金属表面的反射。",
+    "ja": "床、ガラス、金属の反射。"
   },
   "RixeGraphicsPanel,H5": {
     "en": "Filter quality. Motion blur and bloom can be adjusted under More options.",
-    "zh-Hans": "滤镜质量。动态模糊和泛光可在更多选项中单独调整。"
+    "zh-Hans": "滤镜质量。动态模糊和泛光可在更多选项中单独调整。",
+    "ja": "フィルターの品質。モーションブラーやブルームは詳細オプションで調整できます。"
   },
   "RixeGraphicsPanel,H6": {
     "en": "Surface sharpness. Mainly uses graphics card memory.",
-    "zh-Hans": "表面清晰度。主要消耗显卡显存。"
+    "zh-Hans": "表面清晰度。主要消耗显卡显存。",
+    "ja": "表面の鮮明さ。主にグラフィックカードのメモリを使用します。"
   },
   "RixeGraphicsPanel,H7": {
     "en": "Smoke, explosions and tracers. Never below Medium: gameplay effects stay visible.",
-    "zh-Hans": "烟雾、爆炸和弹道曳光。不低于中等：游戏特效保持可见。"
+    "zh-Hans": "烟雾、爆炸和弹道曳光。不低于中等：游戏特效保持可见。",
+    "ja": "煙、爆発、弾道エフェクト。ゲームプレイに必要な効果の視認性を保つため中未満にはなりません。"
   },
   "RixeGraphicsPanel,H8": {
     "en": "Density and draw distance of grass and plants.",
-    "zh-Hans": "草木的密度与显示距离。"
+    "zh-Hans": "草木的密度与显示距离。",
+    "ja": "草木の密度と描画距離。"
   },
   "RixeGraphicsPanel,H9": {
     "en": "Material detail.",
-    "zh-Hans": "材质细节。"
+    "zh-Hans": "材质细节。",
+    "ja": "マテリアルの詳細度。"
   },
   "RixeGraphicsPanel,HAnisotropy": {
     "en": "Texture sharpness at oblique angles. Auto follows texture quality.",
-    "zh-Hans": "提高斜角观看时的纹理清晰度。自动模式跟随纹理质量。"
+    "zh-Hans": "提高斜角观看时的纹理清晰度。自动模式跟随纹理质量。",
+    "ja": "斜めから見たテクスチャの鮮明さ。自動設定はテクスチャ品質に従います。"
   },
   "RixeGraphicsPanel,HBloom": {
     "en": "Glow intensity around light sources.",
-    "zh-Hans": "光源周围的光晕强度。"
+    "zh-Hans": "光源周围的光晕强度。",
+    "ja": "光源周辺の輝きの強さ。"
   },
   "RixeGraphicsPanel,HBlur": {
     "en": "Motion blur while moving, including the weapon. Off by default.",
-    "zh-Hans": "移动时对整个画面（包括武器）添加模糊。默认关闭。"
+    "zh-Hans": "移动时对整个画面（包括武器）添加模糊。默认关闭。",
+    "ja": "移動時に武器を含む映像をぼかします。デフォルトはオフです。"
   },
   "RixeGraphicsPanel,HFringe": {
     "en": "Colour shift at the image edges. Requires High filters or higher.",
-    "zh-Hans": "画面边缘的颜色偏移。需要高或更高级别的滤镜。"
+    "zh-Hans": "画面边缘的颜色偏移。需要高或更高级别的滤镜。",
+    "ja": "画面周辺の色ずれ。画像フィルターが高以上の場合に使用できます。"
   },
   "RixeGraphicsPanel,HGrain": {
     "en": "Film-like grain across the image. Off by default.",
-    "zh-Hans": "在整个画面上添加胶片颗粒。默认关闭。"
+    "zh-Hans": "在整个画面上添加胶片颗粒。默认关闭。",
+    "ja": "映像全体にフィルムのような粒状感を加えます。デフォルトはオフです。"
   },
   "RixeGraphicsPanel,HOcclusion": {
     "en": "Screen-space contact shadows. Does not affect Lumen indirect lighting.",
-    "zh-Hans": "屏幕空间接触阴影。不影响 Lumen 间接光照。"
+    "zh-Hans": "屏幕空间接触阴影。不影响 Lumen 间接光照。",
+    "ja": "スクリーンスペースの接触影。Lumenの間接光には影響しません。"
   },
   "RixeGraphicsPanel,HReconstruction": {
     "en": "Auto follows the anti-aliasing level. At 100%, the scene is rendered at native resolution.",
-    "zh-Hans": "自动模式跟随抗锯齿等级。100% 时场景以原生分辨率渲染。"
+    "zh-Hans": "自动模式跟随抗锯齿等级。100% 时场景以原生分辨率渲染。",
+    "ja": "自動設定はアンチエイリアスのレベルに従います。100%ではネイティブ解像度で描画します。"
   },
   "RixeGraphicsPanel,HVignette": {
     "en": "Darkens the edges of the image.",
-    "zh-Hans": "使画面边缘变暗。"
+    "zh-Hans": "使画面边缘变暗。",
+    "ja": "画面の周辺を暗くします。"
   },
   "RixeGraphicsPanel,HideSaved": {
     "en": "Hide my configurations",
-    "zh-Hans": "隐藏我的配置"
+    "zh-Hans": "隐藏我的配置",
+    "ja": "自分の設定を非表示"
   },
   "RixeGraphicsPanel,InterfaceLobby": {
     "en": "The lobby always fills the screen: this setting does not affect it.",
-    "zh-Hans": "大厅始终占满屏幕，此设置不会改变大厅大小。"
+    "zh-Hans": "大厅始终占满屏幕，此设置不会改变大厅大小。",
+    "ja": "ロビーは常に全画面表示です。この設定の影響を受けません。"
   },
   "RixeGraphicsPanel,InterfaceNormal": {
     "en": "100% (recommended)",
-    "zh-Hans": "100%（推荐）"
+    "zh-Hans": "100%（推荐）",
+    "ja": "100%（推奨）"
   },
   "RixeGraphicsPanel,InterfaceTitle": {
     "en": "Menu and HUD size",
-    "zh-Hans": "菜单与 HUD 大小"
+    "zh-Hans": "菜单与 HUD 大小",
+    "ja": "メニューとHUDのサイズ"
   },
   "RixeGraphicsPanel,KeepCountdown": {
     "en": "Reverting display settings in {0} s",
-    "zh-Hans": "将在 {0} 秒后恢复之前的显示设置"
+    "zh-Hans": "将在 {0} 秒后恢复之前的显示设置",
+    "ja": "{0}秒後に表示設定を元に戻します"
   },
   "RixeGraphicsPanel,KeepTitle": {
     "en": "Keep these display settings?",
-    "zh-Hans": "保留当前显示设置？"
+    "zh-Hans": "保留当前显示设置？",
+    "ja": "この表示設定を維持しますか？"
   },
   "RixeGraphicsPanel,L0": {
     "en": "Low",
-    "zh-Hans": "低"
+    "zh-Hans": "低",
+    "ja": "低"
   },
   "RixeGraphicsPanel,L1": {
     "en": "Medium",
-    "zh-Hans": "中"
+    "zh-Hans": "中",
+    "ja": "中"
   },
   "RixeGraphicsPanel,L2": {
     "en": "High",
-    "zh-Hans": "高"
+    "zh-Hans": "高",
+    "ja": "高"
   },
   "RixeGraphicsPanel,L3": {
     "en": "Epic",
-    "zh-Hans": "史诗"
+    "zh-Hans": "史诗",
+    "ja": "エピック"
   },
   "RixeGraphicsPanel,L4": {
     "en": "Cinematic",
-    "zh-Hans": "电影级"
+    "zh-Hans": "电影级",
+    "ja": "シネマティック"
   },
   "RixeGraphicsPanel,LabelCannotDeleteConfigurationWriteFa188": {
     "en": "Cannot delete configuration. Write failed.",
-    "zh-Hans": "无法删除配置，写入失败。"
+    "zh-Hans": "无法删除配置，写入失败。",
+    "ja": "設定を削除できません。書き込みに失敗しました。"
   },
   "RixeGraphicsPanel,LabelConfigurationNotFound185": {
     "en": "Configuration not found.",
-    "zh-Hans": "未找到配置。"
+    "zh-Hans": "未找到配置。",
+    "ja": "設定が見つかりません。"
   },
   "RixeGraphicsPanel,LabelDeleted0187": {
     "en": "Deleted “{0}”.",
-    "zh-Hans": "已删除“{0}”。"
+    "zh-Hans": "已删除“{0}”。",
+    "ja": "「{0}」を削除しました。"
   },
   "RixeGraphicsPanel,LabelDisplayUnchangedCouldNotBackUpPr183": {
     "en": "Display unchanged. Could not back up previous settings.",
-    "zh-Hans": "无法备份原设置，显示未更改。"
+    "zh-Hans": "无法备份原设置，显示未更改。",
+    "ja": "表示設定は変更されませんでした。以前の設定をバックアップできませんでした。"
   },
   "RixeGraphicsPanel,LabelGraphicsSettingsCouldNotBeSaved182": {
     "en": "Graphics settings could not be saved.",
-    "zh-Hans": "无法保存图像设置。"
+    "zh-Hans": "无法保存图像设置。",
+    "ja": "グラフィック設定を保存できませんでした。"
   },
   "RixeGraphicsPanel,LabelRenamed0To1186": {
     "en": "Renamed “{0}” to “{1}”.",
-    "zh-Hans": "已将“{0}”重命名为“{1}”。"
+    "zh-Hans": "已将“{0}”重命名为“{1}”。",
+    "ja": "「{0}」を「{1}」に変更しました。"
   },
   "RixeGraphicsPanel,LabelSaved0184": {
     "en": "Saved “{0}”.",
-    "zh-Hans": "已保存“{0}”。"
+    "zh-Hans": "已保存“{0}”。",
+    "ja": "「{0}」を保存しました。"
   },
   "RixeGraphicsPanel,Less": {
     "en": "Fewer options",
-    "zh-Hans": "收起选项"
+    "zh-Hans": "收起选项",
+    "ja": "オプションを減らす"
   },
   "RixeGraphicsPanel,MatchGame": {
     "en": "Same as in game",
-    "zh-Hans": "与游戏内相同"
+    "zh-Hans": "与游戏内相同",
+    "ja": "ゲーム内と同じ"
   },
   "RixeGraphicsPanel,MenuButton": {
     "en": "{0}  ›  edit",
-    "zh-Hans": "{0}  ›  修改"
+    "zh-Hans": "{0}  ›  修改",
+    "ja": "{0}  ›  編集"
   },
   "RixeGraphicsPanel,MenuFPS": {
     "en": "Main menu and pause · additional limit",
-    "zh-Hans": "主菜单和暂停 · 额外帧率限制"
+    "zh-Hans": "主菜单和暂停 · 额外帧率限制",
+    "ja": "メインメニューとポーズ画面 · 追加上限"
   },
   "RixeGraphicsPanel,MenuRow": {
     "en": "Graphics quality",
-    "zh-Hans": "画面质量"
+    "zh-Hans": "画面质量",
+    "ja": "グラフィック品質"
   },
   "RixeGraphicsPanel,ModeBorderless": {
     "en": "Borderless fullscreen",
-    "zh-Hans": "无边框全屏"
+    "zh-Hans": "无边框全屏",
+    "ja": "ボーダーレスフルスクリーン"
   },
   "RixeGraphicsPanel,ModeFull": {
     "en": "Fullscreen",
-    "zh-Hans": "全屏"
+    "zh-Hans": "全屏",
+    "ja": "フルスクリーン"
   },
   "RixeGraphicsPanel,ModeWindow": {
     "en": "Windowed",
-    "zh-Hans": "窗口模式"
+    "zh-Hans": "窗口模式",
+    "ja": "ウィンドウ"
   },
   "RixeGraphicsPanel,More": {
     "en": "More options",
-    "zh-Hans": "更多选项"
+    "zh-Hans": "更多选项",
+    "ja": "詳細オプション"
   },
   "RixeGraphicsPanel,MotionNormal": {
     "en": "Normal",
-    "zh-Hans": "正常"
+    "zh-Hans": "正常",
+    "ja": "標準"
   },
   "RixeGraphicsPanel,MotionReduced": {
     "en": "Reduced",
-    "zh-Hans": "减少"
+    "zh-Hans": "减少",
+    "ja": "軽減"
   },
   "RixeGraphicsPanel,MotionTitle": {
     "en": "Weapon motion and damage vignette",
-    "zh-Hans": "武器晃动与受伤暗角"
+    "zh-Hans": "武器晃动与受伤暗角",
+    "ja": "武器の動きとダメージビネット"
   },
   "RixeGraphicsPanel,MsFmt": {
     "en": "{0} ms",
-    "zh-Hans": "{0} ms"
+    "zh-Hans": "{0} ms",
+    "ja": "{0} ms"
   },
   "RixeGraphicsPanel,NameHint": {
     "en": "Name (e.g. Tournament, Laptop)",
-    "zh-Hans": "名称（例如：比赛、笔记本）"
+    "zh-Hans": "名称（例如：比赛、笔记本）",
+    "ja": "名前（例：大会、ノートPC）"
   },
   "RixeGraphicsPanel,NamedPreset": {
     "en": "{0}: {1}",
-    "zh-Hans": "{0}：{1}"
+    "zh-Hans": "{0}：{1}",
+    "ja": "{0}：{1}"
   },
   "RixeGraphicsPanel,Native": {
     "en": "100% = native resolution. Auto follows the quality groups. Weapon blur cannot be separated from world blur.",
-    "zh-Hans": "100% = 原生分辨率。自动模式跟随质量设置。武器模糊无法与场景模糊分开。"
+    "zh-Hans": "100% = 原生分辨率。自动模式跟随质量设置。武器模糊无法与场景模糊分开。",
+    "ja": "100%はネイティブ解像度です。自動設定は品質グループに従います。武器のブラーと背景のブラーは個別に設定できません。"
   },
   "RixeGraphicsPanel,NoConfig": {
     "en": "No configurations: enter a name then select Save (20 maximum).",
-    "zh-Hans": "没有配置：输入名称后点击“保存”（最多 20 个）。"
+    "zh-Hans": "没有配置：输入名称后点击“保存”（最多 20 个）。",
+    "ja": "設定がありません。名前を入力して保存を選択してください（最大20件）。"
   },
   "RixeGraphicsPanel,NoRT": {
     "en": "Not supported",
-    "zh-Hans": "不支持"
+    "zh-Hans": "不支持",
+    "ja": "非対応"
   },
   "RixeGraphicsPanel,Occlusion0": {
     "en": "Auto",
-    "zh-Hans": "自动"
+    "zh-Hans": "自动",
+    "ja": "自動"
   },
   "RixeGraphicsPanel,Occlusion1": {
     "en": "Off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,Off": {
     "en": "Disabled",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "無効"
   },
   "RixeGraphicsPanel,On": {
     "en": "Enabled",
-    "zh-Hans": "开启"
+    "zh-Hans": "开启",
+    "ja": "有効"
   },
   "RixeGraphicsPanel,P0": {
     "en": "Maximum performance: no shadows, reflections or advanced lighting, 75% resolution.",
-    "zh-Hans": "性能优先：关闭阴影、反射和高级光照，分辨率 75%。"
+    "zh-Hans": "性能优先：关闭阴影、反射和高级光照，分辨率 75%。",
+    "ja": "最大パフォーマンス：影、反射、高度なライティングを無効にし、解像度を75%にします。"
   },
   "RixeGraphicsPanel,P1": {
     "en": "Prioritises performance, keeps simple effects, 75% resolution.",
-    "zh-Hans": "优先保证流畅度，保留简单特效，分辨率 75%。"
+    "zh-Hans": "优先保证流畅度，保留简单特效，分辨率 75%。",
+    "ja": "パフォーマンスを優先し、シンプルなエフェクトを維持します。解像度75%。"
   },
   "RixeGraphicsPanel,P2": {
     "en": "Recommended · 75% image, filtered textures and sharper edges.",
-    "zh-Hans": "推荐 · 75% 分辨率、纹理过滤及边缘增强。"
+    "zh-Hans": "推荐 · 75% 分辨率、纹理过滤及边缘增强。",
+    "ja": "推奨 · 75%解像度、テクスチャフィルタリング、鮮明な輪郭。"
   },
   "RixeGraphicsPanel,P3": {
     "en": "Improved textures, shadows and effects.",
-    "zh-Hans": "提升纹理、阴影和特效质量。"
+    "zh-Hans": "提升纹理、阴影和特效质量。",
+    "ja": "テクスチャ、影、エフェクトを改善します。"
   },
   "RixeGraphicsPanel,P4": {
     "en": "Enhanced detail and lighting.",
-    "zh-Hans": "更精细的细节和光照。"
+    "zh-Hans": "更精细的细节和光照。",
+    "ja": "ディテールとライティングを向上します。"
   },
   "RixeGraphicsPanel,P5": {
     "en": "Cinematic rendering at 100%, ray tracing if supported.",
-    "zh-Hans": "100% 分辨率的电影级渲染，支持时启用光线追踪。"
+    "zh-Hans": "100% 分辨率的电影级渲染，支持时启用光线追踪。",
+    "ja": "解像度100%でシネマティックな描画を行い、対応する場合はレイトレーシングを使用します。"
   },
   "RixeGraphicsPanel,P6": {
     "en": "Your own settings.",
-    "zh-Hans": "你的自定义设置。"
+    "zh-Hans": "你的自定义设置。",
+    "ja": "自分の設定。"
   },
   "RixeGraphicsPanel,Percent": {
     "en": "{0} %",
-    "zh-Hans": "{0} %"
+    "zh-Hans": "{0} %",
+    "ja": "{0} %"
   },
   "RixeGraphicsPanel,Presets": {
     "en": "PRESET  /  3D RESOLUTION",
-    "zh-Hans": "预设 / 3D 分辨率"
+    "zh-Hans": "预设 / 3D 分辨率",
+    "ja": "プリセット  /  3D解像度"
   },
   "RixeGraphicsPanel,PrevFmt": {
     "en": "{0} ({1}{2} %)",
-    "zh-Hans": "{0} ({1}{2} %)"
+    "zh-Hans": "{0} ({1}{2} %)",
+    "ja": "{0}（{1}{2}%）"
   },
   "RixeGraphicsPanel,Promise": {
     "en": "Applied immediately. No effect on gameplay.",
-    "zh-Hans": "立即应用。不影响游戏规则。"
+    "zh-Hans": "立即应用。不影响游戏规则。",
+    "ja": "すぐに適用されます。ゲームプレイには影響しません。"
   },
   "RixeGraphicsPanel,RecActive": {
     "en": "{0} is already active",
-    "zh-Hans": "{0} 已启用"
+    "zh-Hans": "{0} 已启用",
+    "ja": "{0}は既に有効です"
   },
   "RixeGraphicsPanel,RecApply": {
     "en": "Apply {0}",
-    "zh-Hans": "应用 {0}"
+    "zh-Hans": "应用 {0}",
+    "ja": "{0}を適用"
   },
   "RixeGraphicsPanel,RecNo": {
     "en": "No preset reaches {0} FPS here: {1} is the smoothest.",
-    "zh-Hans": "这里没有预设达到 {0} 帧/秒：{1} 最流畅。"
+    "zh-Hans": "这里没有预设达到 {0} 帧/秒：{1} 最流畅。",
+    "ja": "ここでは{0} FPSに達するプリセットがありません。{1}が最も滑らかです。"
   },
   "RixeGraphicsPanel,RecYes": {
     "en": "Recommended for {0} FPS: {1}.",
-    "zh-Hans": "针对 {0} 帧/秒，推荐：{1}。"
+    "zh-Hans": "针对 {0} 帧/秒，推荐：{1}。",
+    "ja": "{0} FPSに推奨：{1}。"
   },
   "RixeGraphicsPanel,Reconstruction0": {
     "en": "Auto",
-    "zh-Hans": "自动"
+    "zh-Hans": "自动",
+    "ja": "自動"
   },
   "RixeGraphicsPanel,Reconstruction1": {
     "en": "TAA",
-    "zh-Hans": "TAA"
+    "zh-Hans": "TAA",
+    "ja": "TAA"
   },
   "RixeGraphicsPanel,Reconstruction2": {
     "en": "TSR",
-    "zh-Hans": "TSR"
+    "zh-Hans": "TSR",
+    "ja": "TSR"
   },
   "RixeGraphicsPanel,ReflexBoost": {
     "en": "ON + Boost",
-    "zh-Hans": "开启 + Boost"
+    "zh-Hans": "开启 + Boost",
+    "ja": "オン + Boost"
   },
   "RixeGraphicsPanel,ReflexHint": {
     "en": "Boost may increase GPU power consumption and heat.",
-    "zh-Hans": "Boost 可能增加 GPU 功耗和发热。"
+    "zh-Hans": "Boost 可能增加 GPU 功耗和发热。",
+    "ja": "BoostはGPUの消費電力と発熱を増やす場合があります。"
   },
   "RixeGraphicsPanel,ReflexOff": {
     "en": "OFF",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,ReflexOn": {
     "en": "ON",
-    "zh-Hans": "开启"
+    "zh-Hans": "开启",
+    "ja": "オン"
   },
   "RixeGraphicsPanel,ReflexTitle": {
     "en": "NVIDIA Reflex · Latency reduction",
-    "zh-Hans": "NVIDIA Reflex · 降低延迟"
+    "zh-Hans": "NVIDIA Reflex · 降低延迟",
+    "ja": "NVIDIA Reflex · 遅延低減"
   },
   "RixeGraphicsPanel,Rename": {
     "en": "Rename",
-    "zh-Hans": "重命名"
+    "zh-Hans": "重命名",
+    "ja": "名前変更"
   },
   "RixeGraphicsPanel,RenameHelp": {
     "en": "Enter the new name in the field, then click here.",
-    "zh-Hans": "在输入框输入新名称，然后点击这里。"
+    "zh-Hans": "在输入框输入新名称，然后点击这里。",
+    "ja": "新しい名前を欄に入力し、ここをクリックしてください。"
   },
   "RixeGraphicsPanel,Save": {
     "en": "Save current settings",
-    "zh-Hans": "保存当前设置"
+    "zh-Hans": "保存当前设置",
+    "ja": "現在の設定を保存"
   },
   "RixeGraphicsPanel,Saved": {
     "en": "My configurations",
-    "zh-Hans": "我的配置"
+    "zh-Hans": "我的配置",
+    "ja": "自分の設定"
   },
   "RixeGraphicsPanel,Scale": {
     "en": "PERFORMANCE    →    DETAIL",
-    "zh-Hans": "流畅度    →    画质"
+    "zh-Hans": "流畅度    →    画质",
+    "ja": "パフォーマンス    →    ディテール"
   },
   "RixeGraphicsPanel,ShadowCine": {
     "en": "Cinematic",
-    "zh-Hans": "电影级"
+    "zh-Hans": "电影级",
+    "ja": "シネマティック"
   },
   "RixeGraphicsPanel,ShadowHigh": {
     "en": "High",
-    "zh-Hans": "高"
+    "zh-Hans": "高",
+    "ja": "高"
   },
   "RixeGraphicsPanel,ShadowLow": {
     "en": "Low",
-    "zh-Hans": "低"
+    "zh-Hans": "低",
+    "ja": "低"
   },
   "RixeGraphicsPanel,ShadowMedium": {
     "en": "Medium",
-    "zh-Hans": "中"
+    "zh-Hans": "中",
+    "ja": "中"
   },
   "RixeGraphicsPanel,ShadowOff": {
     "en": "Off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,Target": {
     "en": "Target FPS:",
-    "zh-Hans": "目标帧率："
+    "zh-Hans": "目标帧率：",
+    "ja": "目標FPS："
   },
   "RixeGraphicsPanel,Tile": {
     "en": "{0}\n{1} %",
-    "zh-Hans": "{0}\n{1} %"
+    "zh-Hans": "{0}\n{1} %",
+    "ja": "{0}\n{1} %"
   },
   "RixeGraphicsPanel,Title": {
     "en": "Graphics",
-    "zh-Hans": "画面设置"
+    "zh-Hans": "画面设置",
+    "ja": "グラフィック"
   },
   "RixeGraphicsPanel,TryDisplay": {
     "en": "Try",
-    "zh-Hans": "试用"
+    "zh-Hans": "试用",
+    "ja": "試す"
   },
   "RixeGraphicsPanel,Undo": {
     "en": "Undo my changes",
-    "zh-Hans": "撤销我的更改"
+    "zh-Hans": "撤销我的更改",
+    "ja": "変更を元に戻す"
   },
   "RixeGraphicsPanel,UpscaleDefault": {
     "en": "Unreal",
-    "zh-Hans": "Unreal"
+    "zh-Hans": "Unreal",
+    "ja": "Unreal"
   },
   "RixeGraphicsPanel,UpscaleFSR": {
     "en": "AMD FSR · Quality",
-    "zh-Hans": "AMD FSR · 质量"
+    "zh-Hans": "AMD FSR · 质量",
+    "ja": "AMD FSR · 品質"
   },
   "RixeGraphicsPanel,UpscaleTitle": {
     "en": "Upscaling · Quality mode overrides the preset percentage",
-    "zh-Hans": "超分辨率 · 质量模式覆盖预设的分辨率百分比"
+    "zh-Hans": "超分辨率 · 质量模式覆盖预设的分辨率百分比",
+    "ja": "アップスケーリング · 品質モードはプリセットの解像度割合より優先されます"
   },
   "RixeGraphicsPanel,UpscaleXeSS": {
     "en": "Intel XeSS · Quality",
-    "zh-Hans": "Intel XeSS · 质量"
+    "zh-Hans": "Intel XeSS · 质量",
+    "ja": "Intel XeSS · 品質"
   },
   "RixeGraphicsPanel,VSyncActive": {
     "en": "on",
-    "zh-Hans": "开启"
+    "zh-Hans": "开启",
+    "ja": "オン"
   },
   "RixeGraphicsPanel,VSyncInactive": {
     "en": "off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,VSyncOff": {
     "en": "Disabled",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "無効"
   },
   "RixeGraphicsPanel,VSyncOn": {
     "en": "Enabled",
-    "zh-Hans": "开启"
+    "zh-Hans": "开启",
+    "ja": "有効"
   },
   "RixeGraphicsPanel,VSyncTitle": {
     "en": "Vertical sync (VSync)",
-    "zh-Hans": "垂直同步（VSync）"
+    "zh-Hans": "垂直同步（VSync）",
+    "ja": "垂直同期（VSync）"
   },
   "RixeGraphicsPanel,Vignette0": {
     "en": "Auto",
-    "zh-Hans": "自动"
+    "zh-Hans": "自动",
+    "ja": "自動"
   },
   "RixeGraphicsPanel,Vignette1": {
     "en": "Off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPanel,Vignette2": {
     "en": "Light",
-    "zh-Hans": "轻微"
+    "zh-Hans": "轻微",
+    "ja": "軽い"
   },
   "RixeGraphicsPanel,Vignette3": {
     "en": "Normal",
-    "zh-Hans": "正常"
+    "zh-Hans": "正常",
+    "ja": "標準"
   },
   "RixeGraphicsPresets,Disabled": {
     "en": "Disabled",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "無効"
   },
   "RixeGraphicsPresets,LabelBalanced193": {
     "en": "Balanced",
-    "zh-Hans": "均衡"
+    "zh-Hans": "均衡",
+    "ja": "バランス"
   },
   "RixeGraphicsPresets,LabelCouldNotRenameConfiguration221": {
     "en": "Could not rename configuration.",
-    "zh-Hans": "无法重命名配置。"
+    "zh-Hans": "无法重命名配置。",
+    "ja": "設定名を変更できませんでした。"
   },
   "RixeGraphicsPresets,LabelCouldNotSaveConfiguration220": {
     "en": "Could not save configuration.",
-    "zh-Hans": "无法保存配置。"
+    "zh-Hans": "无法保存配置。",
+    "ja": "設定を保存できませんでした。"
   },
   "RixeGraphicsPresets,LabelCustom196": {
     "en": "Custom",
-    "zh-Hans": "自定义"
+    "zh-Hans": "自定义",
+    "ja": "カスタム"
   },
   "RixeGraphicsPresets,LabelGpuLacksDxrSupportOrDriverIsOutd206": {
     "en": "GPU lacks DXR support or driver is outdated",
-    "zh-Hans": "显卡不支持 DXR 或驱动过旧"
+    "zh-Hans": "显卡不支持 DXR 或驱动过旧",
+    "ja": "GPUがDXRに対応していないか、ドライバーが古くなっています"
   },
   "RixeGraphicsPresets,LabelGpuOrRendererDoesNotSupportLumen202": {
     "en": "GPU or renderer does not support Lumen",
-    "zh-Hans": "显卡或渲染路径不支持 Lumen"
+    "zh-Hans": "显卡或渲染路径不支持 Lumen",
+    "ja": "GPUまたはレンダラーがLumenに対応していません"
   },
   "RixeGraphicsPresets,LabelGpuOrRendererDoesNotSupportVirtu210": {
     "en": "GPU or renderer does not support virtual shadows",
-    "zh-Hans": "显卡或渲染路径不支持虚拟阴影"
+    "zh-Hans": "显卡或渲染路径不支持虚拟阴影",
+    "ja": "GPUまたはレンダラーが仮想シャドウに対応していません"
   },
   "RixeGraphicsPresets,LabelHigh194": {
     "en": "High",
-    "zh-Hans": "高画质"
+    "zh-Hans": "高画质",
+    "ja": "高"
   },
   "RixeGraphicsPresets,LabelInvalidName10CharactersLettersDi211": {
     "en": "Invalid name (1–{0} characters: letters, digits, spaces, - _ ' .).",
-    "zh-Hans": "名称无效（1 至 {0} 个字符：字母、数字、空格、- _ ' .）。"
+    "zh-Hans": "名称无效（1 至 {0} 个字符：字母、数字、空格、- _ ' .）。",
+    "ja": "無効な名前（1～{0}文字：英数字、スペース、- _ ' .）。"
   },
   "RixeGraphicsPresets,LabelInvalidName213": {
     "en": "Invalid name.",
-    "zh-Hans": "名称无效。"
+    "zh-Hans": "名称无效。",
+    "ja": "無効な名前です。"
   },
   "RixeGraphicsPresets,LabelLevelUnavailableWithThisRenderer197": {
     "en": "Level unavailable with this renderer",
-    "zh-Hans": "此渲染路径不支持该等级"
+    "zh-Hans": "此渲染路径不支持该等级",
+    "ja": "このレンダラーでは使用できないレベルです"
   },
   "RixeGraphicsPresets,LabelLumenHardwareRayTracing204": {
     "en": "Lumen hardware ray tracing",
-    "zh-Hans": "Lumen 硬件光追"
+    "zh-Hans": "Lumen 硬件光追",
+    "ja": "Lumenハードウェアレイトレーシング"
   },
   "RixeGraphicsPresets,LabelMaximumOf0Configurations212": {
     "en": "Maximum of {0} configurations.",
-    "zh-Hans": "最多 {0} 个配置。"
+    "zh-Hans": "最多 {0} 个配置。",
+    "ja": "最大{0}件の設定。"
   },
   "RixeGraphicsPresets,LabelNameAlreadyInUse214": {
     "en": "Name already in use.",
-    "zh-Hans": "该名称已被使用。"
+    "zh-Hans": "该名称已被使用。",
+    "ja": "この名前は既に使用されています。"
   },
   "RixeGraphicsPresets,LabelNotNeededWithoutLumenGiOrReflect207": {
     "en": "Not needed without Lumen GI or reflections",
-    "zh-Hans": "未使用 Lumen 全局光照或反射，无需开启"
+    "zh-Hans": "未使用 Lumen 全局光照或反射，无需开启",
+    "ja": "Lumen GIまたは反射を使わない場合は不要です"
   },
   "RixeGraphicsPresets,LabelOutsideSupportedRange201": {
     "en": "Outside supported range",
-    "zh-Hans": "超出支持范围"
+    "zh-Hans": "超出支持范围",
+    "ja": "対応範囲外"
   },
   "RixeGraphicsPresets,LabelPerformance744": {
     "en": "Performance",
-    "zh-Hans": "性能"
+    "zh-Hans": "性能",
+    "ja": "パフォーマンス"
   },
   "RixeGraphicsPresets,LabelRaisedToKeepDistantOpponentsAndC199": {
     "en": "Raised to keep distant opponents and cues visible",
-    "zh-Hans": "已调高以显示远处的对手和提示"
+    "zh-Hans": "已调高以显示远处的对手和提示",
+    "ja": "遠方の対戦相手と重要な表示の視認性を保つため引き上げられました"
   },
   "RixeGraphicsPresets,LabelRaisedToKeepSmokeExplosionsAndTr200": {
     "en": "Raised to keep smoke, explosions and tracers visible",
-    "zh-Hans": "已调高以显示烟雾、爆炸和曳光弹"
+    "zh-Hans": "已调高以显示烟雾、爆炸和曳光弹",
+    "ja": "煙、爆発、弾道エフェクトの視認性を保つため引き上げられました"
   },
   "RixeGraphicsPresets,LabelRequiresHighOrBetterFilters198": {
     "en": "Requires high or better filters",
-    "zh-Hans": "需要高或更高等级的滤镜"
+    "zh-Hans": "需要高或更高等级的滤镜",
+    "ja": "高以上のフィルターが必要です"
   },
   "RixeGraphicsPresets,LabelScreenSpaceReflectionsLevel1203": {
     "en": "Screen space reflections (level 1)",
-    "zh-Hans": "屏幕空间反射（等级 1）"
+    "zh-Hans": "屏幕空间反射（等级 1）",
+    "ja": "スクリーンスペースリフレクション（レベル1）"
   },
   "RixeGraphicsPresets,LabelSoftwareLumen205": {
     "en": "Software Lumen",
-    "zh-Hans": "软件 Lumen"
+    "zh-Hans": "软件 Lumen",
+    "ja": "ソフトウェアLumen"
   },
   "RixeGraphicsPresets,LabelStandardShadows209": {
     "en": "Standard shadows",
-    "zh-Hans": "常规阴影"
+    "zh-Hans": "常规阴影",
+    "ja": "標準シャドウ"
   },
   "RixeGraphicsPresets,LabelUltra745": {
     "en": "Ultra",
-    "zh-Hans": "极致"
+    "zh-Hans": "极致",
+    "ja": "ウルトラ"
   },
   "RixeGraphicsPresets,LabelUltraPerformance192": {
     "en": "Ultra performance",
-    "zh-Hans": "超高性能"
+    "zh-Hans": "超高性能",
+    "ja": "ウルトラパフォーマンス"
   },
   "RixeGraphicsPresets,LabelVeryHigh195": {
     "en": "Very high",
-    "zh-Hans": "超高画质"
+    "zh-Hans": "超高画质",
+    "ja": "非常に高い"
   },
   "RixeGraphicsPresets,LabelVirtualShadows208": {
     "en": "Virtual shadows",
-    "zh-Hans": "虚拟阴影"
+    "zh-Hans": "虚拟阴影",
+    "ja": "仮想シャドウ"
   },
   "RixeGraphicsPresets,Off": {
     "en": "Off",
-    "zh-Hans": "关闭"
+    "zh-Hans": "关闭",
+    "ja": "オフ"
   },
   "RixeGraphicsPresets,OffLevel": {
     "en": "Off (level 0)",
-    "zh-Hans": "关闭（等级 0）"
+    "zh-Hans": "关闭（等级 0）",
+    "ja": "オフ（レベル0）"
   },
   "RixeGraphicsPresets,On": {
     "en": "On",
-    "zh-Hans": "开启"
+    "zh-Hans": "开启",
+    "ja": "オン"
   },
   "RixeInspection,Label0BasePreviewSelectedFinish1265": {
     "en": "{0}   /   Base preview     /     Selected finish: {1}",
-    "zh-Hans": "{0}   /   基础预览     /     已选涂装：{1}"
+    "zh-Hans": "{0}   /   基础预览     /     已选涂装：{1}",
+    "ja": "{0}   /   基本プレビュー     /     選択中の外観：{1}"
   },
   "RixeInspection,Label0Head1235": {
     "en": "{0}   /   head {1}",
-    "zh-Hans": "{0}   /   头部 {1}"
+    "zh-Hans": "{0}   /   头部 {1}",
+    "ja": "{0}   /   頭部 {1}"
   },
   "RixeInspection,LabelArctic260": {
     "en": "ARCTIC",
-    "zh-Hans": "极地"
+    "zh-Hans": "极地",
+    "ja": "アークティック"
   },
   "RixeInspection,LabelAurora263": {
     "en": "AURORA",
-    "zh-Hans": "极光"
+    "zh-Hans": "极光",
+    "ja": "オーロラ"
   },
   "RixeInspection,LabelAuto742": {
     "en": "Auto",
-    "zh-Hans": "全自动"
+    "zh-Hans": "全自动",
+    "ja": "自動"
   },
   "RixeInspection,LabelBackTo2D267": {
     "en": "Back to 2D",
-    "zh-Hans": "返回 2D"
+    "zh-Hans": "返回 2D",
+    "ja": "2Dに戻る"
   },
   "RixeInspection,LabelBackToLoadouts276": {
     "en": "Back to loadouts",
-    "zh-Hans": "返回装备"
+    "zh-Hans": "返回装备",
+    "ja": "ロードアウトに戻る"
   },
   "RixeInspection,LabelCenter275": {
     "en": "Center",
-    "zh-Hans": "居中"
+    "zh-Hans": "居中",
+    "ja": "中央に戻す"
   },
   "RixeInspection,LabelCompare274": {
     "en": "Compare",
-    "zh-Hans": "对比"
+    "zh-Hans": "对比",
+    "ja": "比較"
   },
   "RixeInspection,LabelDamage0FireRate1Rpm23RoundsReloa236": {
     "en": "Damage    {0}\nFire rate    {1} RPM\n{2}    ·    {3} rounds\nReload    {4} s\nRange    {5} m\nMobility    {6}%\nSpread    {7}°\nRecoil    {8}    ·    FOV ×{9}",
-    "zh-Hans": "伤害    {0}\n射速    {1} 发/分\n{2}    ·    {3} 发\n换弹    {4} 秒\n射程    {5} 米\n机动性    {6}%\n散布    {7}°\n后坐力    {8}    ·    视野 ×{9}"
+    "zh-Hans": "伤害    {0}\n射速    {1} 发/分\n{2}    ·    {3} 发\n换弹    {4} 秒\n射程    {5} 米\n机动性    {6}%\n散布    {7}°\n后坐力    {8}    ·    视野 ×{9}",
+    "ja": "ダメージ    {0}\n連射速度    {1} RPM\n{2}    ·    {3}発\nリロード    {4}秒\n射程    {5} m\n機動性    {6}%\n拡散    {7}°\n反動    {8}    ·    FOV ×{9}"
   },
   "RixeInspection,LabelDataUnavailable234": {
     "en": "Data unavailable",
-    "zh-Hans": "数据不可用"
+    "zh-Hans": "数据不可用",
+    "ja": "データがありません"
   },
   "RixeInspection,LabelDragArrowsRightStickZoomWheelLbR271": {
     "en": "Drag / arrows / right stick    ·    Zoom: wheel / ± / LB RB",
-    "zh-Hans": "拖动 / 方向键 / 右摇杆    ·    缩放：滚轮 / ± / LB RB"
+    "zh-Hans": "拖动 / 方向键 / 右摇杆    ·    缩放：滚轮 / ± / LB RB",
+    "ja": "ドラッグ / 矢印キー / 右スティック    ·    ズーム：ホイール / ± / LB RB"
   },
   "RixeInspection,LabelGold262": {
     "en": "GOLD",
-    "zh-Hans": "黄金"
+    "zh-Hans": "黄金",
+    "ja": "ゴールド"
   },
   "RixeInspection,LabelInspect272": {
     "en": "Inspect",
-    "zh-Hans": "检视"
+    "zh-Hans": "检视",
+    "ja": "武器を確認"
   },
   "RixeInspection,LabelLoadout270": {
     "en": "LOADOUT   /   ",
-    "zh-Hans": "装备   /   "
+    "zh-Hans": "装备   /   ",
+    "ja": "ロードアウト   /   "
   },
   "RixeInspection,LabelMagazine277": {
     "en": "Magazine",
-    "zh-Hans": "弹匣"
+    "zh-Hans": "弹匣",
+    "ja": "マガジン"
   },
   "RixeInspection,LabelMagenta259": {
     "en": "MAGENTA",
-    "zh-Hans": "品红"
+    "zh-Hans": "品红",
+    "ja": "マゼンタ"
   },
   "RixeInspection,LabelNextFinish273": {
     "en": "Next finish",
-    "zh-Hans": "切换涂装"
+    "zh-Hans": "切换涂装",
+    "ja": "次の外観"
   },
   "RixeInspection,LabelOnyx258": {
     "en": "ONYX",
-    "zh-Hans": "缟玛瑙"
+    "zh-Hans": "缟玛瑙",
+    "ja": "オニキス"
   },
   "RixeInspection,LabelOriginal257": {
     "en": "ORIGINAL",
-    "zh-Hans": "原版"
+    "zh-Hans": "原版",
+    "ja": "オリジナル"
   },
   "RixeInspection,LabelPreview269": {
     "en": "PREVIEW   /   ",
-    "zh-Hans": "预览   /   "
+    "zh-Hans": "预览   /   ",
+    "ja": "プレビュー   /   "
   },
   "RixeInspection,LabelPreviewUnavailable264": {
     "en": "Preview unavailable",
-    "zh-Hans": "无法预览"
+    "zh-Hans": "无法预览",
+    "ja": "プレビューは利用できません"
   },
   "RixeInspection,LabelSemiAuto743": {
     "en": "Semi-auto",
-    "zh-Hans": "半自动"
+    "zh-Hans": "半自动",
+    "ja": "セミオート"
   },
   "RixeInspection,LabelToxic261": {
     "en": "TOXIC",
-    "zh-Hans": "剧毒"
+    "zh-Hans": "剧毒",
+    "ja": "トキシック"
   },
   "RixeInspection,LabelViewWeapon268": {
     "en": "View weapon",
-    "zh-Hans": "查看武器"
+    "zh-Hans": "查看武器",
+    "ja": "武器を見る"
   },
   "RixeKeyBindings,Comma": {
     "en": ", ",
-    "zh-Hans": "、"
+    "zh-Hans": "、",
+    "ja": "、"
   },
   "RixeKeyBindings,More": {
     "en": "…",
-    "zh-Hans": "…"
+    "zh-Hans": "…",
+    "ja": "…"
   },
   "RixeKeyBindings,OneKey": {
     "en": "{0}: {1}",
-    "zh-Hans": "{0}：{1}"
+    "zh-Hans": "{0}：{1}",
+    "ja": "{0}：{1}"
   },
   "RixeKeyBindings,Reset": {
     "en": "Default",
-    "zh-Hans": "默认"
+    "zh-Hans": "默认",
+    "ja": "デフォルト"
   },
   "RixeKeyBindings,ResetTip": {
     "en": "Restore default key bindings for this action",
-    "zh-Hans": "恢复此操作的默认按键"
+    "zh-Hans": "恢复此操作的默认按键",
+    "ja": "このアクションの既定キーに戻す"
   },
   "RixeKeyBindings,Shared": {
     "en": "Same key used for multiple actions:",
-    "zh-Hans": "多个操作使用同一个按键："
+    "zh-Hans": "多个操作使用同一个按键：",
+    "ja": "同じキーが複数のアクションに割り当てられています："
   },
   "RixeKeyBindings,UseFullscreen": {
     "en": "Fullscreen",
-    "zh-Hans": "全屏"
+    "zh-Hans": "全屏",
+    "ja": "フルスクリーン"
   },
   "RixeKeyBindings,UseMenu": {
     "en": "Menu",
-    "zh-Hans": "菜单"
+    "zh-Hans": "菜单",
+    "ja": "メニュー"
   },
   "RixeKeyBindings,UsePing": {
     "en": "Team marker",
-    "zh-Hans": "队伍标记"
+    "zh-Hans": "队伍标记",
+    "ja": "チームマーカー"
   },
   "RixeKeyBindings,UseScores": {
     "en": "Scoreboard",
-    "zh-Hans": "计分板"
+    "zh-Hans": "计分板",
+    "ja": "スコアボード"
   },
   "RixeLoadingImage,Dimensions": {
     "en": "Image rejected: each side must be between 64 and 8192 pixels.",
-    "zh-Hans": "图片被拒绝：每条边必须在 64 至 8192 像素之间。"
+    "zh-Hans": "图片被拒绝：每条边必须在 64 至 8192 像素之间。",
+    "ja": "画像を使用できません。縦横とも64～8192ピクセルにしてください。"
   },
   "RixeLoadingImage,Format": {
     "en": "Image rejected: only valid PNG and JPEG files are accepted.",
-    "zh-Hans": "图片被拒绝：仅接受有效的 PNG 和 JPEG 文件。"
+    "zh-Hans": "图片被拒绝：仅接受有效的 PNG 和 JPEG 文件。",
+    "ja": "画像を使用できません。有効なPNGまたはJPEGのみ対応しています。"
   },
   "RixeLoadingImage,TooBig": {
     "en": "Image rejected: larger than 20 MB.",
-    "zh-Hans": "图片被拒绝：超过 20 MB。"
+    "zh-Hans": "图片被拒绝：超过 20 MB。",
+    "ja": "画像を使用できません。20 MBを超えています。"
   },
   "RixeLoadingPanel,Arena": {
     "en": "ARENA",
-    "zh-Hans": "竞技场"
+    "zh-Hans": "竞技场",
+    "ja": "アリーナ"
   },
   "RixeLoadingPanel,Back": {
     "en": "Back",
-    "zh-Hans": "返回"
+    "zh-Hans": "返回",
+    "ja": "戻る"
   },
   "RixeLoadingPanel,Brand": {
     "en": "FRAYSHIFT",
-    "zh-Hans": "FRAYSHIFT"
+    "zh-Hans": "FRAYSHIFT",
+    "ja": "FRAYSHIFT"
   },
   "RixeLoadingPanel,Cancel": {
     "en": "Cancel",
-    "zh-Hans": "取消"
+    "zh-Hans": "取消",
+    "ja": "キャンセル"
   },
   "RixeLoadingPanel,Choose": {
     "en": "Choose an image",
-    "zh-Hans": "选择图片"
+    "zh-Hans": "选择图片",
+    "ja": "画像を選択"
   },
   "RixeLoadingPanel,Confirm": {
     "en": "Confirm",
-    "zh-Hans": "确认"
+    "zh-Hans": "确认",
+    "ja": "確定"
   },
   "RixeLoadingPanel,Default": {
     "en": "Default background",
-    "zh-Hans": "默认背景"
+    "zh-Hans": "默认背景",
+    "ja": "デフォルト背景"
   },
   "RixeLoadingPanel,Depot": {
     "en": "DEPOT",
-    "zh-Hans": "车站"
+    "zh-Hans": "车站",
+    "ja": "デポ"
   },
   "RixeLoadingPanel,Loading": {
     "en": "Loading the match",
-    "zh-Hans": "正在加载对局"
+    "zh-Hans": "正在加载对局",
+    "ja": "マッチをロード中"
   },
   "RixeLoadingPanel,PanX": {
     "en": "Horizontal position",
-    "zh-Hans": "水平位置"
+    "zh-Hans": "水平位置",
+    "ja": "水平位置"
   },
   "RixeLoadingPanel,PanY": {
     "en": "Vertical position",
-    "zh-Hans": "垂直位置"
+    "zh-Hans": "垂直位置",
+    "ja": "垂直位置"
   },
   "RixeLoadingPanel,Privacy": {
     "en": "The image stays on this PC. It is never sent or included in exported backups.",
-    "zh-Hans": "图片仅保存在本机，不会发送，也不会包含在导出的备份中。"
+    "zh-Hans": "图片仅保存在本机，不会发送，也不会包含在导出的备份中。",
+    "ja": "画像はこのPCに保存されます。送信されたり、エクスポートしたバックアップに含まれたりすることはありません。"
   },
   "RixeLoadingPanel,Range": {
     "en": "FIRING RANGE",
-    "zh-Hans": "靶场"
+    "zh-Hans": "靶场",
+    "ja": "射撃場"
   },
   "RixeLoadingPanel,Recentre": {
     "en": "Recentre",
-    "zh-Hans": "重新居中"
+    "zh-Hans": "重新居中",
+    "ja": "中央に戻す"
   },
   "RixeLoadingPanel,Title": {
     "en": "Loading screen",
-    "zh-Hans": "加载界面"
+    "zh-Hans": "加载界面",
+    "ja": "ロード画面"
   },
   "RixeLoadingPanel,Veil": {
     "en": "Darkening",
-    "zh-Hans": "暗化"
+    "zh-Hans": "暗化",
+    "ja": "暗さ"
   },
   "RixeLoadingPanel,Zoom": {
     "en": "Zoom",
-    "zh-Hans": "缩放"
+    "zh-Hans": "缩放",
+    "ja": "ズーム"
   },
   "RixeLoadingScreen,Choosing": {
     "en": "Choose a PNG or JPEG file…",
-    "zh-Hans": "选择 PNG 或 JPEG 文件…"
+    "zh-Hans": "选择 PNG 或 JPEG 文件…",
+    "ja": "PNGまたはJPEGファイルを選択…"
   },
   "RixeLoadingScreen,FramingNotSaved": {
     "en": "Framing not saved (write failed).",
-    "zh-Hans": "未保存构图（无法写入）。"
+    "zh-Hans": "未保存构图（无法写入）。",
+    "ja": "構図を保存できませんでした（書き込み失敗）。"
   },
   "RixeLoadingScreen,NotRemoved": {
     "en": "The image could not be removed.",
-    "zh-Hans": "无法移除图片。"
+    "zh-Hans": "无法移除图片。",
+    "ja": "画像を削除できませんでした。"
   },
   "RixeLoadingScreen,NotSaved": {
     "en": "The image could not be saved.",
-    "zh-Hans": "无法保存图片。"
+    "zh-Hans": "无法保存图片。",
+    "ja": "画像を保存できませんでした。"
   },
   "RixeLoadingScreen,Preview": {
     "en": "Preview: select Confirm to keep this image.",
-    "zh-Hans": "预览：点击“确认”保留此图片。"
+    "zh-Hans": "预览：点击“确认”保留此图片。",
+    "ja": "プレビュー：この画像を使うには確定を選択してください。"
   },
   "RixeLoadingScreen,Removed": {
     "en": "Default background restored.",
-    "zh-Hans": "已恢复默认背景。"
+    "zh-Hans": "已恢复默认背景。",
+    "ja": "デフォルト背景に戻しました。"
   },
   "RixeLoadingScreen,Saved": {
     "en": "Image saved on this PC.",
-    "zh-Hans": "图片已保存至本机。"
+    "zh-Hans": "图片已保存至本机。",
+    "ja": "画像をこのPCに保存しました。"
   },
   "RixeLoadingScreen,Unreadable": {
     "en": "File missing or unreadable.",
-    "zh-Hans": "文件不存在或无法读取。"
+    "zh-Hans": "文件不存在或无法读取。",
+    "ja": "ファイルが存在しないか、読み取れません。"
   },
   "RixeLobby,LabelLobbyControllerUnavailable300": {
     "en": "Lobby controller unavailable",
-    "zh-Hans": "大厅控制器不可用"
+    "zh-Hans": "大厅控制器不可用",
+    "ja": "ロビーコントローラーが使用できません"
   },
   "RixeLobby,LabelPrivateSessionUnavailable299": {
     "en": "Private session unavailable",
-    "zh-Hans": "私人对局不可用"
+    "zh-Hans": "私人对局不可用",
+    "ja": "プライベートセッションが使用できません"
   },
   "RixeLobbyPanel,AddFriend": {
     "en": "Add",
-    "zh-Hans": "添加"
+    "zh-Hans": "添加",
+    "ja": "追加"
   },
   "RixeLobbyPanel,Arena": {
     "en": "ARENA",
-    "zh-Hans": "竞技场"
+    "zh-Hans": "竞技场",
+    "ja": "アリーナ"
   },
   "RixeLobbyPanel,BugReport": {
     "en": "Report a bug",
-    "zh-Hans": "报告错误"
+    "zh-Hans": "报告错误",
+    "ja": "不具合を報告"
   },
   "RixeLobbyPanel,Classes": {
     "en": "LOADOUTS",
-    "zh-Hans": "装备配置"
+    "zh-Hans": "装备配置",
+    "ja": "ロードアウト"
   },
   "RixeLobbyPanel,CodeInactive": {
     "en": "CODE INACTIVE",
-    "zh-Hans": "代码未启用"
+    "zh-Hans": "代码未启用",
+    "ja": "コード無効"
   },
   "RixeLobbyPanel,CodeWarning": {
     "en": "The code contains your IP address. Only share it with friends.",
-    "zh-Hans": "代码包含你的 IP 地址。请仅与好友分享。"
+    "zh-Hans": "代码包含你的 IP 地址。请仅与好友分享。",
+    "ja": "コードにはあなたのIPアドレスが含まれます。フレンドにのみ共有してください。"
   },
   "RixeLobbyPanel,CopyFriendCode": {
     "en": "Copy my friend code",
-    "zh-Hans": "复制我的好友代码"
+    "zh-Hans": "复制我的好友代码",
+    "ja": "自分のフレンドコードをコピー"
   },
   "RixeLobbyPanel,CopyLobbyCode": {
     "en": "Copy lobby code",
-    "zh-Hans": "复制大厅代码"
+    "zh-Hans": "复制大厅代码",
+    "ja": "ロビーコードをコピー"
   },
   "RixeLobbyPanel,Depot": {
     "en": "DEPOT",
-    "zh-Hans": "车站"
+    "zh-Hans": "车站",
+    "ja": "デポ"
   },
   "RixeLobbyPanel,FixedView": {
     "en": "Fixed view",
-    "zh-Hans": "固定视角"
+    "zh-Hans": "固定视角",
+    "ja": "固定ビュー"
   },
   "RixeLobbyPanel,FriendCodeCopied": {
     "en": "Friend code copied",
-    "zh-Hans": "已复制好友代码"
+    "zh-Hans": "已复制好友代码",
+    "ja": "フレンドコードをコピーしました"
   },
   "RixeLobbyPanel,FriendCodeHint": {
     "en": "Paste a friend code",
-    "zh-Hans": "粘贴好友代码"
+    "zh-Hans": "粘贴好友代码",
+    "ja": "フレンドコードを貼り付け"
   },
   "RixeLobbyPanel,Friends": {
     "en": "Friends",
-    "zh-Hans": "好友"
+    "zh-Hans": "好友",
+    "ja": "フレンド"
   },
   "RixeLobbyPanel,FriendsHeader": {
     "en": "FRIENDS",
-    "zh-Hans": "好友"
+    "zh-Hans": "好友",
+    "ja": "フレンド"
   },
   "RixeLobbyPanel,GunGame": {
     "en": "GUN GAME",
-    "zh-Hans": "枪王模式"
+    "zh-Hans": "枪王模式",
+    "ja": "ガンゲーム"
   },
   "RixeLobbyPanel,HostBadge": {
     "en": "  ·  HOST",
-    "zh-Hans": "  ·  房主"
+    "zh-Hans": "  ·  房主",
+    "ja": "  ·  ホスト"
   },
   "RixeLobbyPanel,Launch": {
     "en": "START MATCH",
-    "zh-Hans": "开始对局"
+    "zh-Hans": "开始对局",
+    "ja": "マッチ開始"
   },
   "RixeLobbyPanel,LaunchUnavailable": {
     "en": "Cannot start match",
-    "zh-Hans": "无法开始对局"
+    "zh-Hans": "无法开始对局",
+    "ja": "マッチを開始できません"
   },
   "RixeLobbyPanel,Launching": {
     "en": "Starting match…",
-    "zh-Hans": "正在开始对局…"
+    "zh-Hans": "正在开始对局…",
+    "ja": "マッチを開始中…"
   },
   "RixeLobbyPanel,LeaveLobby": {
     "en": "Leave lobby",
-    "zh-Hans": "退出大厅"
+    "zh-Hans": "退出大厅",
+    "ja": "ロビーから退出"
   },
   "RixeLobbyPanel,LobbyCodeCopied": {
     "en": "Lobby code copied",
-    "zh-Hans": "已复制大厅代码"
+    "zh-Hans": "已复制大厅代码",
+    "ja": "ロビーコードをコピーしました"
   },
   "RixeLobbyPanel,ManageCode": {
     "en": "Manage code",
-    "zh-Hans": "管理代码"
+    "zh-Hans": "管理代码",
+    "ja": "コード管理"
   },
   "RixeLobbyPanel,MapUnavailable": {
     "en": "MAP UNAVAILABLE",
-    "zh-Hans": "地图不可用"
+    "zh-Hans": "地图不可用",
+    "ja": "マップを使用できません"
   },
   "RixeLobbyPanel,MaskedCode": {
     "en": "LOBBY CODE    RIXE-••••-{0}",
-    "zh-Hans": "大厅代码    RIXE-••••-{0}"
+    "zh-Hans": "大厅代码    RIXE-••••-{0}",
+    "ja": "ロビーコード    RIXE-••••-{0}"
   },
   "RixeLobbyPanel,NoFriends": {
     "en": "No friends saved",
-    "zh-Hans": "尚未添加好友"
+    "zh-Hans": "尚未添加好友",
+    "ja": "保存済みのフレンドはいません"
   },
   "RixeLobbyPanel,NotReady": {
     "en": "Not ready",
-    "zh-Hans": "未准备"
+    "zh-Hans": "未准备",
+    "ja": "準備中"
   },
   "RixeLobbyPanel,PausePreview": {
     "en": "Pause preview",
-    "zh-Hans": "暂停预览"
+    "zh-Hans": "暂停预览",
+    "ja": "プレビューを一時停止"
   },
   "RixeLobbyPanel,Play": {
     "en": "PLAY",
-    "zh-Hans": "开始游戏"
+    "zh-Hans": "开始游戏",
+    "ja": "プレイ"
   },
   "RixeLobbyPanel,PrivateLobby": {
     "en": "PRIVATE LOBBY",
-    "zh-Hans": "私人大厅"
+    "zh-Hans": "私人大厅",
+    "ja": "プライベートロビー"
   },
   "RixeLobbyPanel,Profile": {
     "en": "PROFILE",
-    "zh-Hans": "个人资料"
+    "zh-Hans": "个人资料",
+    "ja": "プロフィール"
   },
   "RixeLobbyPanel,Ready": {
     "en": "Ready",
-    "zh-Hans": "已准备"
+    "zh-Hans": "已准备",
+    "ja": "準備完了"
   },
   "RixeLobbyPanel,ReadyAction": {
     "en": "Ready",
-    "zh-Hans": "准备就绪"
+    "zh-Hans": "准备就绪",
+    "ja": "準備完了"
   },
   "RixeLobbyPanel,ReadyTooltip": {
     "en": "All players must be ready.",
-    "zh-Hans": "所有玩家必须准备就绪。"
+    "zh-Hans": "所有玩家必须准备就绪。",
+    "ja": "全プレイヤーが準備を完了する必要があります。"
   },
   "RixeLobbyPanel,RemoveFriend": {
     "en": "Remove",
-    "zh-Hans": "移除"
+    "zh-Hans": "移除",
+    "ja": "削除"
   },
   "RixeLobbyPanel,ResumePreview": {
     "en": "Resume preview",
-    "zh-Hans": "继续预览"
+    "zh-Hans": "继续预览",
+    "ja": "プレビュー再開"
   },
   "RixeLobbyPanel,RosterCount": {
     "en": "PLAYERS   {0}     /     READY   {1}",
-    "zh-Hans": "玩家   {0}     /     已准备   {1}"
+    "zh-Hans": "玩家   {0}     /     已准备   {1}",
+    "ja": "プレイヤー   {0}     /     準備完了   {1}"
   },
   "RixeLobbyPanel,Settings": {
     "en": "SETTINGS",
-    "zh-Hans": "设置"
+    "zh-Hans": "设置",
+    "ja": "設定"
   },
   "RixeLobbyPanel,Stats": {
     "en": "STATISTICS",
-    "zh-Hans": "统计"
+    "zh-Hans": "统计",
+    "ja": "戦績"
   },
   "RixeLobbyPanel,TeamDeathmatch": {
     "en": "TEAM DEATHMATCH",
-    "zh-Hans": "团队死斗"
+    "zh-Hans": "团队死斗",
+    "ja": "チームデスマッチ"
   },
   "RixeLobbyPanel,UnreadyAction": {
     "en": "Not ready",
-    "zh-Hans": "取消准备"
+    "zh-Hans": "取消准备",
+    "ja": "準備中"
   },
   "RixeLobbyPanel,YouPrefix": {
     "en": "YOU  ·  ",
-    "zh-Hans": "你  ·  "
+    "zh-Hans": "你  ·  ",
+    "ja": "自分  ·  "
   },
   "RixeLocalProfileSubsystem,LabelAllLocalGameDataErasedIdNameFrie379": {
     "en": "All local game data erased (ID, name, friends, favorites, progress, blocks, settings, crosshair, logs and crash reports). Restart for defaults. External backups, copied codes and Windows or cloud copies remain.",
-    "zh-Hans": "已清除本机游戏数据（标识、昵称、好友、收藏、进度、屏蔽、设置、准星、日志和崩溃报告）。请重启恢复默认设置。外部备份、已复制的代码以及 Windows 或云端副本仍保留。"
+    "zh-Hans": "已清除本机游戏数据（标识、昵称、好友、收藏、进度、屏蔽、设置、准星、日志和崩溃报告）。请重启恢复默认设置。外部备份、已复制的代码以及 Windows 或云端副本仍保留。",
+    "ja": "すべてのローカルゲームデータを削除しました（ID、名前、フレンド、お気に入り、進行状況、ブロック、設定、クロスヘア、ログ、クラッシュレポート）。既定の設定に戻すには再起動してください。外部バックアップ、コピー済みコード、Windowsやクラウドのコピーは残ります。"
   },
   "RixeLocalProfileSubsystem,LabelBackupFailedCheckFreeSpaceAndWri368": {
     "en": "Backup failed. Check free space and write permissions.",
-    "zh-Hans": "备份失败，请检查可用空间和写入权限。"
+    "zh-Hans": "备份失败，请检查可用空间和写入权限。",
+    "ja": "バックアップに失敗しました。空き容量と書き込み権限を確認してください。"
   },
   "RixeLocalProfileSubsystem,LabelBackupFileMissingOrUnreadable374": {
     "en": "Backup file missing or unreadable.",
-    "zh-Hans": "找不到或无法读取备份文件。"
+    "zh-Hans": "找不到或无法读取备份文件。",
+    "ja": "バックアップファイルが存在しないか、読み取れません。"
   },
   "RixeLocalProfileSubsystem,LabelBackupFolder0BackupsHereAreEncry365": {
     "en": "Backup folder: {0}. Backups here are encrypted. A sync service can see file names, sizes and dates and keep old versions.",
-    "zh-Hans": "备份目录：{0}。备份始终加密。同步服务可以看到文件名、大小和日期，并可能保留旧版本。"
+    "zh-Hans": "备份目录：{0}。备份始终加密。同步服务可以看到文件名、大小和日期，并可能保留旧版本。",
+    "ja": "バックアップフォルダー：{0}。ここに保存されるバックアップは暗号化されています。同期サービスはファイル名、サイズ、日時を確認でき、古いバージョンを保持する場合があります。"
   },
   "RixeLocalProfileSubsystem,LabelBackupFolderForgottenExistingFil360": {
     "en": "Backup folder forgotten. Existing files are still there.",
-    "zh-Hans": "已忘记备份目录。原有文件仍保留。"
+    "zh-Hans": "已忘记备份目录。原有文件仍保留。",
+    "ja": "バックアップフォルダーの選択を解除しました。既存のファイルは残っています。"
   },
   "RixeLocalProfileSubsystem,LabelBackupOrRestoreAlreadyInProgress376": {
     "en": "Backup or restore already in progress.",
-    "zh-Hans": "正在备份或恢复。"
+    "zh-Hans": "正在备份或恢复。",
+    "ja": "バックアップまたは復元を実行中です。"
   },
   "RixeLocalProfileSubsystem,LabelCannotBackUpTheCurrentProfileNoC328": {
     "en": "Cannot back up the current profile. No changes made.",
-    "zh-Hans": "无法备份当前个人资料，未作更改。"
+    "zh-Hans": "无法备份当前个人资料，未作更改。",
+    "ja": "現在のプロフィールをバックアップできません。変更はありません。"
   },
   "RixeLocalProfileSubsystem,LabelChooseAFolderOutsideTheGameDataC363": {
     "en": "Choose a folder outside the game data cleared by /profil effacer.",
-    "zh-Hans": "请选择游戏数据以外的目录，避免被 /profil effacer 清除。"
+    "zh-Hans": "请选择游戏数据以外的目录，避免被 /profil effacer 清除。",
+    "ja": "/profil effacerで削除されるゲームデータの外部にあるフォルダーを選択してください。"
   },
   "RixeLocalProfileSubsystem,LabelConnectingToServer325": {
     "en": "Connecting to server...",
-    "zh-Hans": "正在连接服务器…"
+    "zh-Hans": "正在连接服务器…",
+    "ja": "サーバーに接続中…"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotClearEverythingAFileIsLo359": {
     "en": "Could not clear everything. A file is locked. Try again.",
-    "zh-Hans": "未完全清除，文件已锁定。请重试。"
+    "zh-Hans": "未完全清除，文件已锁定。请重试。",
+    "ja": "すべて削除できませんでした。ファイルがロックされています。もう一度お試しください。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotDelete0LocationsCloseThe378": {
     "en": "Could not delete {0} locations. Close the game and retry.",
-    "zh-Hans": "有 {0} 个位置无法删除。请关闭游戏后重试。"
+    "zh-Hans": "有 {0} 个位置无法删除。请关闭游戏后重试。",
+    "ja": "{0}か所を削除できませんでした。ゲームを終了して再試行してください。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotRemoveFriend313": {
     "en": "Could not remove friend.",
-    "zh-Hans": "无法移除好友。"
+    "zh-Hans": "无法移除好友。",
+    "ja": "フレンドを削除できませんでした。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotRemoveServer322": {
     "en": "Could not remove server.",
-    "zh-Hans": "无法移除服务器。"
+    "zh-Hans": "无法移除服务器。",
+    "ja": "サーバーを削除できませんでした。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotSaveDisplayName315": {
     "en": "Could not save display name.",
-    "zh-Hans": "无法保存昵称。"
+    "zh-Hans": "无法保存昵称。",
+    "ja": "表示名を保存できませんでした。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotSaveFriend309": {
     "en": "Could not save friend.",
-    "zh-Hans": "无法保存好友。"
+    "zh-Hans": "无法保存好友。",
+    "ja": "フレンドを保存できませんでした。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotSaveProgress332": {
     "en": " Could not save progress.",
-    "zh-Hans": " 无法保存进度。"
+    "zh-Hans": " 无法保存进度。",
+    "ja": " 進行状況を保存できませんでした。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotSaveServer320": {
     "en": "Could not save server.",
-    "zh-Hans": "无法保存服务器。"
+    "zh-Hans": "无法保存服务器。",
+    "ja": "サーバーを保存できませんでした。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotSaveSettingWriteDenied355": {
     "en": "Could not save setting. Write denied.",
-    "zh-Hans": "写入被拒绝，无法保存设置。"
+    "zh-Hans": "写入被拒绝，无法保存设置。",
+    "ja": "設定を保存できませんでした。書き込みが拒否されました。"
   },
   "RixeLocalProfileSubsystem,LabelCouldNotSaveTheFolderSelection364": {
     "en": "Could not save the folder selection.",
-    "zh-Hans": "无法保存目录选择。"
+    "zh-Hans": "无法保存目录选择。",
+    "ja": "フォルダーの選択を保存できませんでした。"
   },
   "RixeLocalProfileSubsystem,LabelDisplayNameSaved0316": {
     "en": "Display name saved: {0}",
-    "zh-Hans": "昵称已保存：{0}"
+    "zh-Hans": "昵称已保存：{0}",
+    "ja": "表示名を保存しました：{0}"
   },
   "RixeLocalProfileSubsystem,LabelEmptyOrInvalidDisplayName314": {
     "en": "Empty or invalid display name.",
-    "zh-Hans": "昵称为空或无效。"
+    "zh-Hans": "昵称为空或无效。",
+    "ja": "表示名が空欄または無効です。"
   },
   "RixeLocalProfileSubsystem,LabelEncryptedBackupSaved0WithoutTheP369": {
     "en": "Encrypted backup saved: {0}. Without the password it cannot be read or recovered.",
-    "zh-Hans": "已保存加密备份：{0}。没有密码将无法读取或恢复。"
+    "zh-Hans": "已保存加密备份：{0}。没有密码将无法读取或恢复。",
+    "ja": "暗号化バックアップを保存しました：{0}。パスワードがないと読み取りや復元ができません。"
   },
   "RixeLocalProfileSubsystem,LabelEncryptedExportCodeCopiedKeepYou348": {
     "en": "Encrypted export code copied. Keep your password safe. Without it the data cannot be recovered.",
-    "zh-Hans": "已复制加密导出代码。请妥善保管密码，遗失后无法恢复数据。"
+    "zh-Hans": "已复制加密导出代码。请妥善保管密码，遗失后无法恢复数据。",
+    "ja": "暗号化されたエクスポートコードをコピーしました。パスワードを大切に保管してください。パスワードがないとデータを復元できません。"
   },
   "RixeLocalProfileSubsystem,LabelEncrypting377": {
     "en": "Encrypting…",
-    "zh-Hans": "正在加密…"
+    "zh-Hans": "正在加密…",
+    "ja": "暗号化中…"
   },
   "RixeLocalProfileSubsystem,LabelEnterAFullPathEGDBackupsRixe361": {
     "en": "Enter a full path, e.g. D:\\Backups.",
-    "zh-Hans": "请输入完整路径，例如 D:\\Backups。"
+    "zh-Hans": "请输入完整路径，例如 D:\\Backups。",
+    "ja": "完全パスを入力してください（例：D:\\Backups）。"
   },
   "RixeLocalProfileSubsystem,LabelEnterAServerName317": {
     "en": "Enter a server name.",
-    "zh-Hans": "请输入服务器名称。"
+    "zh-Hans": "请输入服务器名称。",
+    "ja": "サーバー名を入力してください。"
   },
   "RixeLocalProfileSubsystem,LabelEnterTheFullBackupFilePath372": {
     "en": "Enter the full backup file path.",
-    "zh-Hans": "请输入备份文件的完整路径。"
+    "zh-Hans": "请输入备份文件的完整路径。",
+    "ja": "バックアップファイルの完全パスを入力してください。"
   },
   "RixeLocalProfileSubsystem,LabelExportCodeCopiedProfileFriendsPr344": {
     "en": "Export code copied (profile, friends, progress, blocks and servers, no settings). Unencrypted. Do not share it. Use exporter-chiffre for settings.",
-    "zh-Hans": "已复制导出代码（个人资料、好友、进度、屏蔽列表和服务器，不含设置）。未加密，请勿分享。使用 exporter-chiffre 导出设置。"
+    "zh-Hans": "已复制导出代码（个人资料、好友、进度、屏蔽列表和服务器，不含设置）。未加密，请勿分享。使用 exporter-chiffre 导出设置。",
+    "ja": "エクスポートコードをコピーしました（プロフィール、フレンド、進行状況、ブロック、サーバー。設定は含まれません）。暗号化されていないため共有しないでください。設定にはexporter-chiffreを使用してください。"
   },
   "RixeLocalProfileSubsystem,LabelFileTooLargeForARixeBackupNoChan373": {
     "en": "File too large for a RIXE backup. No changes made.",
-    "zh-Hans": "文件过大，并非 RIXE 备份。未作更改。"
+    "zh-Hans": "文件过大，并非 RIXE 备份。未作更改。",
+    "ja": "RIXEバックアップとしてファイルが大きすぎます。変更はありません。"
   },
   "RixeLocalProfileSubsystem,LabelFilesRestored0334": {
     "en": " Files restored: {0}.",
-    "zh-Hans": " 已恢复 {0} 个文件。"
+    "zh-Hans": " 已恢复 {0} 个文件。",
+    "ja": " 復元されたファイル：{0}。"
   },
   "RixeLocalProfileSubsystem,LabelFolderDoesNotExistCreateItFirst362": {
     "en": "Folder does not exist. Create it first.",
-    "zh-Hans": "目录不存在，请先创建。"
+    "zh-Hans": "目录不存在，请先创建。",
+    "ja": "フォルダーが存在しません。先に作成してください。"
   },
   "RixeLocalProfileSubsystem,LabelFriendAdded0312": {
     "en": "Friend added: {0}.",
-    "zh-Hans": "已添加好友：{0}。"
+    "zh-Hans": "已添加好友：{0}。",
+    "ja": "フレンドを追加しました：{0}。"
   },
   "RixeLocalProfileSubsystem,LabelFriendCodeCopied0339": {
     "en": "Friend code copied: {0}",
-    "zh-Hans": "好友代码已复制：{0}"
+    "zh-Hans": "好友代码已复制：{0}",
+    "ja": "フレンドコードをコピーしました：{0}"
   },
   "RixeLocalProfileSubsystem,LabelFriendListFull311": {
     "en": "Friend list full.",
-    "zh-Hans": "好友列表已满。"
+    "zh-Hans": "好友列表已满。",
+    "ja": "フレンドリストがいっぱいです。"
   },
   "RixeLocalProfileSubsystem,LabelFriendUpdated0310": {
     "en": "Friend updated: {0}.",
-    "zh-Hans": "好友已更新：{0}。"
+    "zh-Hans": "好友已更新：{0}。",
+    "ja": "フレンドを更新しました：{0}。"
   },
   "RixeLocalProfileSubsystem,LabelFriends01759": {
     "en": "Friends ({0}): {1}",
-    "zh-Hans": "好友（{0}）：{1}"
+    "zh-Hans": "好友（{0}）：{1}",
+    "ja": "フレンド（{0}）：{1}"
   },
   "RixeLocalProfileSubsystem,LabelFriendsOpenEscToClose340": {
     "en": "Friends open (Esc to close).",
-    "zh-Hans": "已打开好友界面（Esc 关闭）。"
+    "zh-Hans": "已打开好友界面（Esc 关闭）。",
+    "ja": "フレンド画面を開きました（Escで閉じる）。"
   },
   "RixeLocalProfileSubsystem,LabelHistoryClearedTotalStatsAndXpKep358": {
     "en": "History cleared. Total stats and XP kept.",
-    "zh-Hans": "已清空对局记录，保留累计统计和经验值。"
+    "zh-Hans": "已清空对局记录，保留累计统计和经验值。",
+    "ja": "履歴を消去しました。累計戦績とXPは保持されます。"
   },
   "RixeLocalProfileSubsystem,LabelHistoryOffExistingMatchesKeptFut357": {
     "en": "History off. Existing matches kept. Future matches will not be saved.",
-    "zh-Hans": "已关闭记录。保留现有记录，今后的对局将不再保存。"
+    "zh-Hans": "已关闭记录。保留现有记录，今后的对局将不再保存。",
+    "ja": "履歴が無効です。既存のマッチは保持されます。今後のマッチは保存されません。"
   },
   "RixeLocalProfileSubsystem,LabelHistoryOnFutureCompletedMatchesW356": {
     "en": "History on. Future completed matches will be saved locally.",
-    "zh-Hans": "已开启记录。今后完成的对局将保存在本机。"
+    "zh-Hans": "已开启记录。今后完成的对局将保存在本机。",
+    "ja": "履歴が有効です。今後完了したマッチはローカルに保存されます。"
   },
   "RixeLocalProfileSubsystem,LabelImportCodeTooLongNoChangesMade326": {
     "en": "Import code too long. No changes made.",
-    "zh-Hans": "导入代码过长，未作更改。"
+    "zh-Hans": "导入代码过长，未作更改。",
+    "ja": "インポートコードが長すぎます。変更はありません。"
   },
   "RixeLocalProfileSubsystem,LabelImportFailedWriteDeniedCurrentPr329": {
     "en": "Import failed. Write denied. Current profile kept.",
-    "zh-Hans": "导入失败，写入被拒绝。已保留当前资料。"
+    "zh-Hans": "导入失败，写入被拒绝。已保留当前资料。",
+    "ja": "インポートに失敗しました。書き込みが拒否されました。現在のプロフィールは保持されます。"
   },
   "RixeLocalProfileSubsystem,LabelInvalidAddressExample20301135Or2318": {
     "en": "Invalid address. Example: 203.0.113.5 or 203.0.113.5:7777.",
-    "zh-Hans": "地址无效。示例：203.0.113.5 或 203.0.113.5:7777。"
+    "zh-Hans": "地址无效。示例：203.0.113.5 或 203.0.113.5:7777。",
+    "ja": "無効なアドレスです。例：203.0.113.5 または 203.0.113.5:7777。"
   },
   "RixeLocalProfileSubsystem,LabelInvalidFriendCode307": {
     "en": "Invalid friend code.",
-    "zh-Hans": "好友代码无效。"
+    "zh-Hans": "好友代码无效。",
+    "ja": "フレンドコードが無効です。"
   },
   "RixeLocalProfileSubsystem,LabelInvalidImportCodeNoChangesMade327": {
     "en": "Invalid import code. No changes made.",
-    "zh-Hans": "导入代码无效，未作更改。"
+    "zh-Hans": "导入代码无效，未作更改。",
+    "ja": "インポートコードが無効です。変更はありません。"
   },
   "RixeLocalProfileSubsystem,LabelMatchesSkipped0335": {
     "en": " Matches skipped: {0}.",
-    "zh-Hans": " 已跳过 {0} 场对局。"
+    "zh-Hans": " 已跳过 {0} 场对局。",
+    "ja": " スキップされたマッチ：{0}。"
   },
   "RixeLocalProfileSubsystem,LabelNoBackupFolderSelectedUseProfilD370": {
     "en": "No backup folder selected. Use /profil dossier PATH or specify a file.",
-    "zh-Hans": "未选择备份目录。请使用 /profil dossier 路径 或指定文件。"
+    "zh-Hans": "未选择备份目录。请使用 /profil dossier 路径 或指定文件。",
+    "ja": "バックアップフォルダーが選択されていません。/profil dossier PATHを使うか、ファイルを指定してください。"
   },
   "RixeLocalProfileSubsystem,LabelNoRixeBackupRixeFileInTheBackupF371": {
     "en": "No RIXE-Backup-*.rixe file in the backup folder.",
-    "zh-Hans": "备份目录中没有 RIXE-Backup-*.rixe 文件。"
+    "zh-Hans": "备份目录中没有 RIXE-Backup-*.rixe 文件。",
+    "ja": "バックアップフォルダーにRIXE-Backup-*.rixeファイルがありません。"
   },
   "RixeLocalProfileSubsystem,LabelNoSavedFriends343": {
     "en": "No saved friends.",
-    "zh-Hans": "尚未保存好友。"
+    "zh-Hans": "尚未保存好友。",
+    "ja": "保存済みのフレンドはいません。"
   },
   "RixeLocalProfileSubsystem,LabelNoSavedProgressYet346": {
     "en": "No saved progress yet.",
-    "zh-Hans": "尚未保存进度。"
+    "zh-Hans": "尚未保存进度。",
+    "ja": "まだ保存された進行状況はありません。"
   },
   "RixeLocalProfileSubsystem,LabelNoValidBackupFolderSetOneWithPro366": {
     "en": "No valid backup folder. Set one with /profil dossier PATH.",
-    "zh-Hans": "备份目录无效。请使用 /profil dossier 路径 设置。"
+    "zh-Hans": "备份目录无效。请使用 /profil dossier 路径 设置。",
+    "ja": "有効なバックアップフォルダーがありません。/profil dossier PATHで設定してください。"
   },
   "RixeLocalProfileSubsystem,LabelPasswordTooShortMinimum0Characte367": {
     "en": "Password too short. Minimum {0} characters, no spaces.",
-    "zh-Hans": "密码过短。至少 {0} 个字符，不能含空格。"
+    "zh-Hans": "密码过短。至少 {0} 个字符，不能含空格。",
+    "ja": "パスワードが短すぎます。空白を含まない{0}文字以上にしてください。"
   },
   "RixeLocalProfileSubsystem,LabelProfileImported0Friends333": {
     "en": "Profile imported: {0} friends.",
-    "zh-Hans": "已导入个人资料：{0} 名好友。"
+    "zh-Hans": "已导入个人资料：{0} 名好友。",
+    "ja": "プロフィールをインポートしました：フレンド{0}人。"
   },
   "RixeLocalProfileSubsystem,LabelProgress0Counters331": {
     "en": " Progress: {0} counters.",
-    "zh-Hans": " 进度：{0} 项计数。"
+    "zh-Hans": " 进度：{0} 项计数。",
+    "ja": " 進行状況：{0}項目。"
   },
   "RixeLocalProfileSubsystem,LabelProgressNotImportedLocalSaveIsFr330": {
     "en": " Progress not imported. Local save is from a newer game version.",
-    "zh-Hans": " 本地存档来自新版游戏，未导入进度。"
+    "zh-Hans": " 本地存档来自新版游戏，未导入进度。",
+    "ja": " 進行状況はインポートされませんでした。ローカルセーブは新しいゲームバージョンのものです。"
   },
   "RixeLocalProfileSubsystem,LabelReadOnlyProfileAFileIsLockedOrFr306": {
     "en": "Read-only profile. A file is locked or from a newer version. No changes made.",
-    "zh-Hans": "个人资料只读。文件已锁定或来自新版游戏，未作更改。"
+    "zh-Hans": "个人资料只读。文件已锁定或来自新版游戏，未作更改。",
+    "ja": "読み取り専用プロフィールです。ファイルがロックされているか、新しいバージョンのものです。変更はありません。"
   },
   "RixeLocalProfileSubsystem,LabelRestartNowToApplySettings336": {
     "en": " Restart now to apply settings.",
-    "zh-Hans": " 请立即重启游戏以应用设置。"
+    "zh-Hans": " 请立即重启游戏以应用设置。",
+    "ja": " 設定を適用するには今すぐ再起動してください。"
   },
   "RixeLocalProfileSubsystem,LabelRestoredFrom0375": {
     "en": "Restored from {0}. ",
-    "zh-Hans": "已从 {0} 恢复。"
+    "zh-Hans": "已从 {0} 恢复。",
+    "ja": "{0}から復元しました。 "
   },
   "RixeLocalProfileSubsystem,LabelServerListFull319": {
     "en": "Server list full.",
-    "zh-Hans": "服务器列表已满。"
+    "zh-Hans": "服务器列表已满。",
+    "ja": "サーバーリストがいっぱいです。"
   },
   "RixeLocalProfileSubsystem,LabelServerSaved0321": {
     "en": "Server saved: {0}",
-    "zh-Hans": "服务器已保存：{0}"
+    "zh-Hans": "服务器已保存：{0}",
+    "ja": "サーバーを保存しました：{0}"
   },
   "RixeLocalProfileSubsystem,LabelThisIsYourOwnCode308": {
     "en": "This is your own code.",
-    "zh-Hans": "这是你自己的代码。"
+    "zh-Hans": "这是你自己的代码。",
+    "ja": "これは自分のコードです。"
   },
   "RixeLocalProfileSubsystem,LabelUnableToJoinRightNow324": {
     "en": "Unable to join right now.",
-    "zh-Hans": "暂时无法加入。"
+    "zh-Hans": "暂时无法加入。",
+    "ja": "現在参加できません。"
   },
   "RixeLocalProfileSubsystem,LabelUnknownServer323": {
     "en": "Unknown server.",
-    "zh-Hans": "未知服务器。"
+    "zh-Hans": "未知服务器。",
+    "ja": "不明なサーバーです。"
   },
   "RixeMatchClock,Label01Tier23Kills4400": {
     "en": "{0}. {1}: tier {2}/{3}, kills: {4}",
-    "zh-Hans": "{0}. {1}：等级 {2}/{3}，击杀 {4}"
+    "zh-Hans": "{0}. {1}：等级 {2}/{3}，击杀 {4}",
+    "ja": "{0}. {1}：段階 {2}/{3}、キル：{4}"
   },
   "RixeMatchClock,Label01Tier23Kills4400Plural": {
     "en": "{0}. {1}: tier {2}/{3}, kills: {4}",
-    "zh-Hans": "{0}. {1}：等级 {2}/{3}，击杀 {4}"
+    "zh-Hans": "{0}. {1}：等级 {2}/{3}，击杀 {4}",
+    "ja": "{0}. {1}：段階 {2}/{3}、キル：{4}"
   },
   "RixeMatchClock,LabelBlueTeamWins392": {
     "en": "BLUE TEAM WINS",
-    "zh-Hans": "蓝队获胜"
+    "zh-Hans": "蓝队获胜",
+    "ja": "ブルーチームの勝利"
   },
   "RixeMatchClock,LabelDraw393": {
     "en": "DRAW",
-    "zh-Hans": "平局"
+    "zh-Hans": "平局",
+    "ja": "引き分け"
   },
   "RixeMatchClock,LabelFinalWeapon398": {
     "en": "FINAL WEAPON",
-    "zh-Hans": "最后一把武器"
+    "zh-Hans": "最后一把武器",
+    "ja": "最終武器"
   },
   "RixeMatchClock,LabelMatchOver394": {
     "en": "MATCH OVER",
-    "zh-Hans": "对局结束"
+    "zh-Hans": "对局结束",
+    "ja": "マッチ終了"
   },
   "RixeMatchClock,LabelNext397": {
     "en": "NEXT: ",
-    "zh-Hans": "下一级："
+    "zh-Hans": "下一级：",
+    "ja": "次："
   },
   "RixeMatchClock,LabelRedTeamWins391": {
     "en": "RED TEAM WINS",
-    "zh-Hans": "红队获胜"
+    "zh-Hans": "红队获胜",
+    "ja": "レッドチームの勝利"
   },
   "RixeMatchClock,LabelReturningToLobbyInAFewSeconds384": {
     "en": "Returning to lobby in a few seconds",
-    "zh-Hans": "几秒后返回大厅"
+    "zh-Hans": "几秒后返回大厅",
+    "ja": "数秒後にロビーに戻ります"
   },
   "RixeMatchClock,LabelTarget0401": {
     "en": "TARGET {0}",
-    "zh-Hans": "目标 {0}"
+    "zh-Hans": "目标 {0}",
+    "ja": "目標 {0}"
   },
   "RixeMatchClock,LabelTier012396": {
     "en": "TIER {0}/{1}: {2}",
-    "zh-Hans": "等级 {0}/{1}：{2}"
+    "zh-Hans": "等级 {0}/{1}：{2}",
+    "ja": "段階 {0}/{1}：{2}"
   },
   "RixeMatchClock,LabelTopOpponent0Tier1399": {
     "en": "TOP OPPONENT: {0}, TIER {1}",
-    "zh-Hans": "最强对手：{0}，等级 {1}"
+    "zh-Hans": "最强对手：{0}，等级 {1}",
+    "ja": "最高位の対戦相手：{0}、段階{1}"
   },
   "RixeMatchClock,LabelWinner395": {
     "en": "WINNER: ",
-    "zh-Hans": "胜者："
+    "zh-Hans": "胜者：",
+    "ja": "勝者："
   },
   "RixeMatchHistory,LabelArena402": {
     "en": "Arena",
-    "zh-Hans": "竞技场"
+    "zh-Hans": "竞技场",
+    "ja": "アリーナ"
   },
   "RixeMatchHistory,LabelDepot403": {
     "en": "Depot",
-    "zh-Hans": "车站"
+    "zh-Hans": "车站",
+    "ja": "デポ"
   },
   "RixeMatchHistoryPanel,Back": {
     "en": "Back to my data",
-    "zh-Hans": "返回我的数据"
+    "zh-Hans": "返回我的数据",
+    "ja": "自分のデータに戻る"
   },
   "RixeMatchHistoryPanel,BotsAll": {
     "en": "With or without bots",
-    "zh-Hans": "有无机器人皆可"
+    "zh-Hans": "有无机器人皆可",
+    "ja": "ボットの有無を問わない"
   },
   "RixeMatchHistoryPanel,BotsWith": {
     "en": "With bots",
-    "zh-Hans": "有机器人"
+    "zh-Hans": "有机器人",
+    "ja": "ボットあり"
   },
   "RixeMatchHistoryPanel,BotsWithout": {
     "en": "Without bots",
-    "zh-Hans": "无机器人"
+    "zh-Hans": "无机器人",
+    "ja": "ボットなし"
   },
   "RixeMatchHistoryPanel,Erase": {
     "en": "Clear match history",
-    "zh-Hans": "清除对局记录"
+    "zh-Hans": "清除对局记录",
+    "ja": "マッチ履歴を消去"
   },
   "RixeMatchHistoryPanel,EraseConfirm": {
     "en": "Confirm deletion",
-    "zh-Hans": "确认删除"
+    "zh-Hans": "确认删除",
+    "ja": "削除を確認"
   },
   "RixeMatchHistoryPanel,Label0Min1435": {
     "en": " · {0} min · {1}",
-    "zh-Hans": " · {0} 分钟 · {1}"
+    "zh-Hans": " · {0} 分钟 · {1}",
+    "ja": " · {0}分 · {1}"
   },
   "RixeMatchHistoryPanel,Label0Wins415": {
     "en": " ({0}% wins)",
-    "zh-Hans": "（胜率 {0}%）"
+    "zh-Hans": "（胜率 {0}%）",
+    "ja": "（勝率{0}%）"
   },
   "RixeMatchHistoryPanel,LabelAssist425": {
     "en": "assist",
-    "zh-Hans": "次助攻"
+    "zh-Hans": "次助攻",
+    "ja": "アシスト"
   },
   "RixeMatchHistoryPanel,LabelAssists426": {
     "en": "assists",
-    "zh-Hans": "次助攻"
+    "zh-Hans": "次助攻",
+    "ja": "アシスト"
   },
   "RixeMatchHistoryPanel,LabelBlueTeam406": {
     "en": "blue team",
-    "zh-Hans": "蓝队"
+    "zh-Hans": "蓝队",
+    "ja": "ブルーチーム"
   },
   "RixeMatchHistoryPanel,LabelBot438": {
     "en": "bot",
-    "zh-Hans": "个机器人"
+    "zh-Hans": "个机器人",
+    "ja": "ボット"
   },
   "RixeMatchHistoryPanel,LabelBots439": {
     "en": "bots",
-    "zh-Hans": "个机器人"
+    "zh-Hans": "个机器人",
+    "ja": "ボット"
   },
   "RixeMatchHistoryPanel,LabelClickAgainToPermanentlyClearMatc418": {
     "en": "Click again to permanently clear match history.",
-    "zh-Hans": "再次点击将永久清空对局记录。"
+    "zh-Hans": "再次点击将永久清空对局记录。",
+    "ja": "もう一度クリックするとマッチ履歴が完全に削除されます。"
   },
   "RixeMatchHistoryPanel,LabelContribution01PerMatch427": {
     "en": ", contribution {0} ({1} per match)",
-    "zh-Hans": "，贡献 {0}（每场 {1}）"
+    "zh-Hans": "，贡献 {0}（每场 {1}）",
+    "ja": "、貢献度{0}（1マッチあたり{1}）"
   },
   "RixeMatchHistoryPanel,LabelContribution0434": {
     "en": ", contribution {0}",
-    "zh-Hans": "，贡献 {0}"
+    "zh-Hans": "，贡献 {0}",
+    "ja": "、貢献度{0}"
   },
   "RixeMatchHistoryPanel,LabelDeath423": {
     "en": "death",
-    "zh-Hans": "次死亡"
+    "zh-Hans": "次死亡",
+    "ja": "デス"
   },
   "RixeMatchHistoryPanel,LabelDeaths424": {
     "en": "deaths",
-    "zh-Hans": "次死亡"
+    "zh-Hans": "次死亡",
+    "ja": "デス"
   },
   "RixeMatchHistoryPanel,LabelDraw413": {
     "en": "draw",
-    "zh-Hans": "平"
+    "zh-Hans": "平",
+    "ja": "引き分け"
   },
   "RixeMatchHistoryPanel,LabelDraw433": {
     "en": " · draw",
-    "zh-Hans": " · 平"
+    "zh-Hans": " · 平",
+    "ja": " · 引き分け"
   },
   "RixeMatchHistoryPanel,LabelDraws414": {
     "en": "draws",
-    "zh-Hans": "平"
+    "zh-Hans": "平",
+    "ja": "引き分け"
   },
   "RixeMatchHistoryPanel,LabelFewerThan0MatchesAPercentageWoul428": {
     "en": "Fewer than {0} matches. A percentage would be misleading.",
-    "zh-Hans": "不足 {0} 场，暂不显示胜率。"
+    "zh-Hans": "不足 {0} 场，暂不显示胜率。",
+    "ja": "マッチ数が{0}未満のため、割合を表示すると誤解を招く可能性があります。"
   },
   "RixeMatchHistoryPanel,LabelGunGame419": {
     "en": "Gun Game",
-    "zh-Hans": "枪王模式"
+    "zh-Hans": "枪王模式",
+    "ja": "ガンゲーム"
   },
   "RixeMatchHistoryPanel,LabelKill421": {
     "en": "kill",
-    "zh-Hans": "次击杀"
+    "zh-Hans": "次击杀",
+    "ja": "キル"
   },
   "RixeMatchHistoryPanel,LabelKills422": {
     "en": "kills",
-    "zh-Hans": "次击杀"
+    "zh-Hans": "次击杀",
+    "ja": "キル"
   },
   "RixeMatchHistoryPanel,LabelLoss411": {
     "en": "loss",
-    "zh-Hans": "负"
+    "zh-Hans": "负",
+    "ja": "敗北"
   },
   "RixeMatchHistoryPanel,LabelLoss432": {
     "en": " · loss",
-    "zh-Hans": " · 负"
+    "zh-Hans": " · 负",
+    "ja": " · 敗北"
   },
   "RixeMatchHistoryPanel,LabelLosses412": {
     "en": "losses",
-    "zh-Hans": "负"
+    "zh-Hans": "负",
+    "ja": "敗北"
   },
   "RixeMatchHistoryPanel,LabelMatch407": {
     "en": "match",
-    "zh-Hans": "场对局"
+    "zh-Hans": "场对局",
+    "ja": "試合"
   },
   "RixeMatchHistoryPanel,LabelMatches408": {
     "en": "matches",
-    "zh-Hans": "场对局"
+    "zh-Hans": "场对局",
+    "ja": "試合"
   },
   "RixeMatchHistoryPanel,LabelNoMatchesForTheseFilters416": {
     "en": "No matches for these filters.",
-    "zh-Hans": "没有符合条件的对局。"
+    "zh-Hans": "没有符合条件的对局。",
+    "ja": "この絞り込み条件に該当するマッチはありません。"
   },
   "RixeMatchHistoryPanel,LabelNoSavedMatchesYet417": {
     "en": "No saved matches yet.",
-    "zh-Hans": "暂无对局记录。"
+    "zh-Hans": "暂无对局记录。",
+    "ja": "まだ保存されたマッチはありません。"
   },
   "RixeMatchHistoryPanel,LabelPlayer436": {
     "en": "player",
-    "zh-Hans": "名玩家"
+    "zh-Hans": "名玩家",
+    "ja": "プレイヤー"
   },
   "RixeMatchHistoryPanel,LabelPlayers437": {
     "en": "players",
-    "zh-Hans": "名玩家"
+    "zh-Hans": "名玩家",
+    "ja": "プレイヤー"
   },
   "RixeMatchHistoryPanel,LabelRedTeam405": {
     "en": "red team",
-    "zh-Hans": "红队"
+    "zh-Hans": "红队",
+    "ja": "レッドチーム"
   },
   "RixeMatchHistoryPanel,LabelTeam430": {
     "en": "team",
-    "zh-Hans": "团队"
+    "zh-Hans": "团队",
+    "ja": "チーム"
   },
   "RixeMatchHistoryPanel,LabelTeamDeathmatch420": {
     "en": "Team Deathmatch",
-    "zh-Hans": "团队死斗"
+    "zh-Hans": "团队死斗",
+    "ja": "チームデスマッチ"
   },
   "RixeMatchHistoryPanel,LabelTheseMatchesSpanGameVersionsMaps429": {
     "en": "These matches span game versions. Maps may have changed.",
-    "zh-Hans": "对局来自多个版本，地图可能已有变化。"
+    "zh-Hans": "对局来自多个版本，地图可能已有变化。",
+    "ja": "異なるゲームバージョンのマッチが含まれています。マップが変更されている場合があります。"
   },
   "RixeMatchHistoryPanel,LabelWin409": {
     "en": "win",
-    "zh-Hans": "胜"
+    "zh-Hans": "胜",
+    "ja": "勝利"
   },
   "RixeMatchHistoryPanel,LabelWin431": {
     "en": " · win",
-    "zh-Hans": " · 胜"
+    "zh-Hans": " · 胜",
+    "ja": " · 勝利"
   },
   "RixeMatchHistoryPanel,LabelWins410": {
     "en": "wins",
-    "zh-Hans": "胜"
+    "zh-Hans": "胜",
+    "ja": "勝利"
   },
   "RixeMatchHistoryPanel,Note": {
     "en": "Up to your last 500 completed matches, stored only on this PC. Matches you leave before the end are not included.",
-    "zh-Hans": "最多保存最近 500 场已完成的对局，仅存储在本机。提前退出的对局不计入。"
+    "zh-Hans": "最多保存最近 500 场已完成的对局，仅存储在本机。提前退出的对局不计入。",
+    "ja": "直近500件までの完了したマッチを、このPCのみに保存します。終了前に退出したマッチは含まれません。"
   },
   "RixeMatchHistoryPanel,Off": {
     "en": "History: disabled",
-    "zh-Hans": "记录：关闭"
+    "zh-Hans": "记录：关闭",
+    "ja": "履歴：無効"
   },
   "RixeMatchHistoryPanel,On": {
     "en": "History: enabled",
-    "zh-Hans": "记录：开启"
+    "zh-Hans": "记录：开启",
+    "ja": "履歴：有効"
   },
   "RixeMatchHistoryPanel,Title": {
     "en": "Match history",
-    "zh-Hans": "对局记录"
+    "zh-Hans": "对局记录",
+    "ja": "マッチ履歴"
   },
   "RixeMenuButtons,Arena": {
     "en": "Arena",
-    "zh-Hans": "竞技场"
+    "zh-Hans": "竞技场",
+    "ja": "アリーナ"
   },
   "RixeMenuButtons,BackHome": {
     "en": "‹ HOME",
-    "zh-Hans": "‹ 主页"
+    "zh-Hans": "‹ 主页",
+    "ja": "‹ ホーム"
   },
   "RixeMenuButtons,BackLobby": {
     "en": "‹ LOBBY",
-    "zh-Hans": "‹ 大厅"
+    "zh-Hans": "‹ 大厅",
+    "ja": "‹ ロビー"
   },
   "RixeMenuButtons,Classes": {
     "en": "LOADOUTS",
-    "zh-Hans": "装备配置"
+    "zh-Hans": "装备配置",
+    "ja": "ロードアウト"
   },
   "RixeMenuButtons,Colours": {
     "en": "Team colours",
-    "zh-Hans": "队伍颜色"
+    "zh-Hans": "队伍颜色",
+    "ja": "チームカラー"
   },
   "RixeMenuButtons,CreateLobby": {
     "en": "CREATE PRIVATE LOBBY",
-    "zh-Hans": "创建私人大厅"
+    "zh-Hans": "创建私人大厅",
+    "ja": "プライベートロビーを作成"
   },
   "RixeMenuButtons,Crosshair": {
     "en": "Crosshair",
-    "zh-Hans": "准星"
+    "zh-Hans": "准星",
+    "ja": "クロスヘア"
   },
   "RixeMenuButtons,Depot": {
     "en": "Depot",
-    "zh-Hans": "车站"
+    "zh-Hans": "车站",
+    "ja": "デポ"
   },
   "RixeMenuButtons,EditAttachments": {
     "en": "Select the primary weapon to edit its attachments.",
-    "zh-Hans": "选择主武器以修改配件。"
+    "zh-Hans": "选择主武器以修改配件。",
+    "ja": "アタッチメントを編集するにはメイン武器を選択してください。"
   },
   "RixeMenuButtons,FovNote": {
     "en": "Horizontal field of view on a 16:9 screen. A higher value may reduce performance.",
-    "zh-Hans": "16:9 屏幕上的水平视野角度。较高的数值可能降低性能。"
+    "zh-Hans": "16:9 屏幕上的水平视野角度。较高的数值可能降低性能。",
+    "ja": "16:9画面での水平視野角。値を上げるとパフォーマンスが低下する場合があります。"
   },
   "RixeMenuButtons,FovReset": {
     "en": "Reset",
-    "zh-Hans": "重置"
+    "zh-Hans": "重置",
+    "ja": "リセット"
   },
   "RixeMenuButtons,Friends": {
     "en": "Friends",
-    "zh-Hans": "好友"
+    "zh-Hans": "好友",
+    "ja": "フレンド"
   },
   "RixeMenuButtons,GunGame": {
     "en": "Gun Game",
-    "zh-Hans": "枪王模式"
+    "zh-Hans": "枪王模式",
+    "ja": "ガンゲーム"
   },
   "RixeMenuButtons,HomeHint": {
     "en": "HOME",
-    "zh-Hans": "主页"
+    "zh-Hans": "主页",
+    "ja": "ホーム"
   },
   "RixeMenuButtons,JoinLobby": {
     "en": "Join with code",
-    "zh-Hans": "通过代码加入"
+    "zh-Hans": "通过代码加入",
+    "ja": "コードで参加"
   },
   "RixeMenuButtons,Label0XpToNextLevel460": {
     "en": "{0} XP to next level",
-    "zh-Hans": "距升级还差 {0} 经验"
+    "zh-Hans": "距升级还差 {0} 经验",
+    "ja": "次のレベルまで {0} XP"
   },
   "RixeMenuButtons,LabelArena491": {
     "en": "ARENA",
-    "zh-Hans": "竞技场"
+    "zh-Hans": "竞技场",
+    "ja": "アリーナ"
   },
   "RixeMenuButtons,LabelCompletedMatches0451": {
     "en": "Completed matches    {0}",
-    "zh-Hans": "完成对局    {0}"
+    "zh-Hans": "完成对局    {0}",
+    "ja": "完了したマッチ    {0}"
   },
   "RixeMenuButtons,LabelDepot488": {
     "en": "DEPOT",
-    "zh-Hans": "车站"
+    "zh-Hans": "车站",
+    "ja": "デポ"
   },
   "RixeMenuButtons,LabelFiringRange490": {
     "en": "FIRING RANGE",
-    "zh-Hans": "靶场"
+    "zh-Hans": "靶场",
+    "ja": "射撃場"
   },
   "RixeMenuButtons,LabelFriendCodeDisplayName461": {
     "en": "Friend code display name",
-    "zh-Hans": "好友代码昵称"
+    "zh-Hans": "好友代码昵称",
+    "ja": "フレンドコードの表示名"
   },
   "RixeMenuButtons,LabelGunGame0Matches1Wins2Kills3Death458": {
     "en": "Gun Game    {0} matches       {1} wins       {2} kills       {3} deaths",
-    "zh-Hans": "枪王模式    {0} 场       {1} 胜       {2} 次击杀       {3} 次死亡"
+    "zh-Hans": "枪王模式    {0} 场       {1} 胜       {2} 次击杀       {3} 次死亡",
+    "ja": "ガンゲーム    {0}試合       {1}勝       {2}キル       {3}デス"
   },
   "RixeMenuButtons,LabelGunGame496": {
     "en": "     ·     GUN GAME",
-    "zh-Hans": "     ·     枪王模式"
+    "zh-Hans": "     ·     枪王模式",
+    "ja": "     ·     ガンゲーム"
   },
   "RixeMenuButtons,LabelHost493": {
     "en": "HOST",
-    "zh-Hans": "房主"
+    "zh-Hans": "房主",
+    "ja": "ホスト"
   },
   "RixeMenuButtons,LabelKDRatio0456": {
     "en": "K/D ratio    {0}",
-    "zh-Hans": "击杀死亡比    {0}"
+    "zh-Hans": "击杀死亡比    {0}",
+    "ja": "K/D比    {0}"
   },
   "RixeMenuButtons,LabelKDRatio457": {
     "en": "K/D ratio    —",
-    "zh-Hans": "击杀死亡比    —"
+    "zh-Hans": "击杀死亡比    —",
+    "ja": "K/D比    —"
   },
   "RixeMenuButtons,LabelKills0Deaths1455": {
     "en": "Kills    {0}       Deaths    {1}",
-    "zh-Hans": "击杀    {0}       死亡    {1}"
+    "zh-Hans": "击杀    {0}       死亡    {1}",
+    "ja": "キル    {0}       デス    {1}"
   },
   "RixeMenuButtons,LabelLevel01TotalXp459": {
     "en": "Level {0}       {1} total XP",
-    "zh-Hans": "等级 {0}       总经验 {1}"
+    "zh-Hans": "等级 {0}       总经验 {1}",
+    "ja": "レベル {0}       累計XP {1}"
   },
   "RixeMenuButtons,LabelLobby012Players3495": {
     "en": "LOBBY   /   {0}     ·     {1}{2}     ·     PLAYERS: {3}",
-    "zh-Hans": "大厅   /   {0}     ·     {1}{2}     ·     {3} 名玩家"
+    "zh-Hans": "大厅   /   {0}     ·     {1}{2}     ·     {3} 名玩家",
+    "ja": "ロビー   /   {0}     ·     {1}{2}     ·     プレイヤー：{3}"
   },
   "RixeMenuButtons,LabelLobby012Players3495Plural": {
     "en": "LOBBY   /   {0}     ·     {1}{2}     ·     PLAYERS: {3}",
-    "zh-Hans": "大厅   /   {0}     ·     {1}{2}     ·     {3} 名玩家"
+    "zh-Hans": "大厅   /   {0}     ·     {1}{2}     ·     {3} 名玩家",
+    "ja": "ロビー   /   {0}     ·     {1}{2}     ·     プレイヤー：{3}"
   },
   "RixeMenuButtons,LabelLocal492": {
     "en": "LOCAL",
-    "zh-Hans": "本地"
+    "zh-Hans": "本地",
+    "ja": "ローカル"
   },
   "RixeMenuButtons,LabelLocalProfile449": {
     "en": "LOCAL PROFILE",
-    "zh-Hans": "本地资料"
+    "zh-Hans": "本地资料",
+    "ja": "ローカルプロフィール"
   },
   "RixeMenuButtons,LabelLocalStats448": {
     "en": "LOCAL STATS",
-    "zh-Hans": "本地统计"
+    "zh-Hans": "本地统计",
+    "ja": "ローカル戦績"
   },
   "RixeMenuButtons,LabelOnline494": {
     "en": "ONLINE",
-    "zh-Hans": "在线"
+    "zh-Hans": "在线",
+    "ja": "オンライン"
   },
   "RixeMenuButtons,LabelProfileUnavailable450": {
     "en": "Profile unavailable.",
-    "zh-Hans": "个人资料不可用。"
+    "zh-Hans": "个人资料不可用。",
+    "ja": "プロフィールを使用できません。"
   },
   "RixeMenuButtons,LabelWinRate0453": {
     "en": "Win rate    {0}%",
-    "zh-Hans": "胜率    {0}%"
+    "zh-Hans": "胜率    {0}%",
+    "ja": "勝率    {0}%"
   },
   "RixeMenuButtons,LabelWinRate454": {
     "en": "Win rate    —",
-    "zh-Hans": "胜率    —"
+    "zh-Hans": "胜率    —",
+    "ja": "勝率    —"
   },
   "RixeMenuButtons,LabelWins0Losses1Draws2452": {
     "en": "Wins    {0}       Losses    {1}       Draws    {2}",
-    "zh-Hans": "胜    {0}       负    {1}       平    {2}"
+    "zh-Hans": "胜    {0}       负    {1}       平    {2}",
+    "ja": "勝利 {0}       敗北 {1}       引き分け {2}"
   },
   "RixeMenuButtons,Language": {
     "en": "Language  ·  English  ›",
-    "zh-Hans": "语言  ·  简体中文  ›"
+    "zh-Hans": "语言  ·  简体中文  ›",
+    "ja": "言語  ·  日本語  ›"
   },
   "RixeMenuButtons,LeaveMatch": {
     "en": "LEAVE MATCH",
-    "zh-Hans": "退出对局"
+    "zh-Hans": "退出对局",
+    "ja": "マッチから退出"
   },
   "RixeMenuButtons,LoadingScreen": {
     "en": "Loading screen",
-    "zh-Hans": "加载界面"
+    "zh-Hans": "加载界面",
+    "ja": "ロード画面"
   },
   "RixeMenuButtons,MainAttachments": {
     "en": "Primary weapon attachments",
-    "zh-Hans": "主武器配件"
+    "zh-Hans": "主武器配件",
+    "ja": "メイン武器のアタッチメント"
   },
   "RixeMenuButtons,MapLabel": {
     "en": "Map",
-    "zh-Hans": "地图"
+    "zh-Hans": "地图",
+    "ja": "マップ"
   },
   "RixeMenuButtons,ModeLabel": {
     "en": "Mode",
-    "zh-Hans": "模式"
+    "zh-Hans": "模式",
+    "ja": "モード"
   },
   "RixeMenuButtons,NameHint": {
     "en": "Your username",
-    "zh-Hans": "你的昵称"
+    "zh-Hans": "你的昵称",
+    "ja": "あなたのユーザー名"
   },
   "RixeMenuButtons,NextLook": {
     "en": "Browse models in this category. STANDARD restores the original model.",
-    "zh-Hans": "浏览此类别中的模型。选择“标准”恢复原始模型。"
+    "zh-Hans": "浏览此类别中的模型。选择“标准”恢复原始模型。",
+    "ja": "このカテゴリのモデルを閲覧できます。標準を選ぶと元のモデルに戻ります。"
   },
   "RixeMenuButtons,Play": {
     "en": "PLAY",
-    "zh-Hans": "开始游戏"
+    "zh-Hans": "开始游戏",
+    "ja": "プレイ"
   },
   "RixeMenuButtons,Private": {
     "en": "Private match",
-    "zh-Hans": "私人对局"
+    "zh-Hans": "私人对局",
+    "ja": "プライベートマッチ"
   },
   "RixeMenuButtons,Profile": {
     "en": "PROFILE",
-    "zh-Hans": "个人资料"
+    "zh-Hans": "个人资料",
+    "ja": "プロフィール"
   },
   "RixeMenuButtons,QuitLobby": {
     "en": "LEAVE LOBBY",
-    "zh-Hans": "退出大厅"
+    "zh-Hans": "退出大厅",
+    "ja": "ロビーから退出"
   },
   "RixeMenuButtons,Radar": {
     "en": "Radar and markers",
-    "zh-Hans": "雷达和标记"
+    "zh-Hans": "雷达和标记",
+    "ja": "レーダーとマーカー"
   },
   "RixeMenuButtons,ResumeLobby": {
     "en": "RETURN TO LOBBY",
-    "zh-Hans": "返回大厅"
+    "zh-Hans": "返回大厅",
+    "ja": "ロビーに戻る"
   },
   "RixeMenuButtons,RowLabel": {
     "en": "With friends",
-    "zh-Hans": "与好友同玩"
+    "zh-Hans": "与好友同玩",
+    "ja": "フレンドとプレイ"
   },
   "RixeMenuButtons,SaveName": {
     "en": "Save",
-    "zh-Hans": "保存"
+    "zh-Hans": "保存",
+    "ja": "保存"
   },
   "RixeMenuButtons,SelectedMap": {
     "en": "{0} ✓",
-    "zh-Hans": "{0} ✓"
+    "zh-Hans": "{0} ✓",
+    "ja": "{0} ✓"
   },
   "RixeMenuButtons,Settings": {
     "en": "SETTINGS",
-    "zh-Hans": "设置"
+    "zh-Hans": "设置",
+    "ja": "設定"
   },
   "RixeMenuButtons,Sounds": {
     "en": "Audio and indicator",
-    "zh-Hans": "音效和指示器"
+    "zh-Hans": "音效和指示器",
+    "ja": "オーディオとインジケーター"
   },
   "RixeMenuButtons,SprintHold": {
     "en": "HOLD",
-    "zh-Hans": "按住"
+    "zh-Hans": "按住",
+    "ja": "長押し"
   },
   "RixeMenuButtons,SprintMode": {
     "en": "Sprint mode",
-    "zh-Hans": "冲刺模式"
+    "zh-Hans": "冲刺模式",
+    "ja": "ダッシュ方式"
   },
   "RixeMenuButtons,SprintToggle": {
     "en": "TOGGLE",
-    "zh-Hans": "切换"
+    "zh-Hans": "切换",
+    "ja": "切り替え"
   },
   "RixeMenuButtons,Stats": {
     "en": "STATISTICS",
-    "zh-Hans": "统计"
+    "zh-Hans": "统计",
+    "ja": "戦績"
   },
   "RixeMenuButtons,TeamMatch": {
     "en": "Team Deathmatch",
-    "zh-Hans": "团队死斗"
+    "zh-Hans": "团队死斗",
+    "ja": "チームデスマッチ"
   },
   "RixeMenuButtons,Training": {
     "en": "PLAY LOCALLY",
-    "zh-Hans": "本地游戏"
+    "zh-Hans": "本地游戏",
+    "ja": "ローカルプレイ"
   },
   "RixeMenuButtons,WeaponCharacteristics": {
     "en": "STATS",
-    "zh-Hans": "武器属性"
+    "zh-Hans": "武器属性",
+    "ja": "戦績"
   },
   "RixeModeration,Label0WasKicked520": {
     "en": "{0} was kicked.",
-    "zh-Hans": "已移出 {0}。"
+    "zh-Hans": "已移出 {0}。",
+    "ja": "{0}をキックしました。"
   },
   "RixeModeration,Label0WasKickedAndBannedFor1Days523": {
     "en": "{0} was kicked and banned for {1} days.",
-    "zh-Hans": "已移出 {0} 并封禁 {1} 天。"
+    "zh-Hans": "已移出 {0} 并封禁 {1} 天。",
+    "ja": "{0}をキックし、{1}日間BANしました。"
   },
   "RixeModeration,Label0WasKickedAndBannedUntilTheGameC521": {
     "en": "{0} was kicked and banned until the game closes.",
-    "zh-Hans": "已移出 {0} 并封禁至游戏关闭。"
+    "zh-Hans": "已移出 {0} 并封禁至游戏关闭。",
+    "ja": "{0}をキックし、ゲーム終了までBANしました。"
   },
   "RixeModeration,Label0WasKickedAndPermanentlyBanned522": {
     "en": "{0} was kicked and permanently banned.",
-    "zh-Hans": "已移出并永久封禁 {0}。"
+    "zh-Hans": "已移出并永久封禁 {0}。",
+    "ja": "{0}をキックし、永久BANしました。"
   },
   "RixeModeration,LabelBans540": {
     "en": "Bans: ",
-    "zh-Hans": "封禁："
+    "zh-Hans": "封禁：",
+    "ja": "BAN一覧："
   },
   "RixeModeration,LabelBansLifted0514": {
     "en": "Bans lifted: {0}.",
-    "zh-Hans": "已解除 {0} 项封禁。"
+    "zh-Hans": "已解除 {0} 项封禁。",
+    "ja": "BAN解除：{0}件。"
   },
   "RixeModeration,LabelCanUseKick526": {
     "en": " can use /kick.",
-    "zh-Hans": " 可以使用 /kick。"
+    "zh-Hans": " 可以使用 /kick。",
+    "ja": "は/kickを使用できます。"
   },
   "RixeModeration,LabelHostOnly497": {
     "en": "Host only.",
-    "zh-Hans": "仅限房主。"
+    "zh-Hans": "仅限房主。",
+    "ja": "ホストのみ実行できます。"
   },
   "RixeModeration,LabelIsNoLongerAModerator527": {
     "en": " is no longer a moderator.",
-    "zh-Hans": " 不再是管理员。"
+    "zh-Hans": " 不再是管理员。",
+    "ja": "のモデレーター権限を解除しました。"
   },
   "RixeModeration,LabelKickRequestSentToServer512": {
     "en": "Kick request sent to server.",
-    "zh-Hans": "已向服务器发送移出请求。"
+    "zh-Hans": "已向服务器发送移出请求。",
+    "ja": "キック要求をサーバーに送信しました。"
   },
   "RixeModeration,LabelKickedByHost498": {
     "en": "Kicked by host.",
-    "zh-Hans": "已被房主移出。"
+    "zh-Hans": "已被房主移出。",
+    "ja": "ホストによりキックされました。"
   },
   "RixeModeration,LabelMod529": {
     "en": " (mod)",
-    "zh-Hans": "（管理员）"
+    "zh-Hans": "（管理员）",
+    "ja": "（モデレーター）"
   },
   "RixeModeration,LabelNoBans539": {
     "en": "No bans.",
-    "zh-Hans": "无封禁记录。"
+    "zh-Hans": "无封禁记录。",
+    "ja": " BANされたプレイヤーはいません。"
   },
   "RixeModeration,LabelNoRemotePlayerNamed0UseJoueursTo515": {
     "en": "No remote player named {0}. Use /joueurs to list players.",
-    "zh-Hans": "找不到名为 {0} 的远程玩家。使用 /joueurs 查看玩家。"
+    "zh-Hans": "找不到名为 {0} 的远程玩家。使用 /joueurs 查看玩家。",
+    "ja": "{0}というリモートプレイヤーはいません。/joueursでプレイヤー一覧を表示できます。"
   },
   "RixeModeration,LabelNoRemotePlayers530": {
     "en": "No remote players.",
-    "zh-Hans": "没有远程玩家。"
+    "zh-Hans": "没有远程玩家。",
+    "ja": "リモートプレイヤーはいません。"
   },
   "RixeModeration,LabelPermanent537": {
     "en": " (permanent)",
-    "zh-Hans": "（永久）"
+    "zh-Hans": "（永久）",
+    "ja": "（永久）"
   },
   "RixeModeration,LabelPlayers531": {
     "en": "Players: ",
-    "zh-Hans": "玩家："
+    "zh-Hans": "玩家：",
+    "ja": "プレイヤー："
   },
   "RixeModeration,LabelUnreadableListServerbansTxt536": {
     "en": "unreadable list (ServerBans.txt)",
-    "zh-Hans": "无法读取列表（ServerBans.txt）"
+    "zh-Hans": "无法读取列表（ServerBans.txt）",
+    "ja": "リストを読み取れません（ServerBans.txt）"
   },
   "RixeModeration,LabelUntil538": {
     "en": " (until ",
-    "zh-Hans": "（截至 "
+    "zh-Hans": "（截至 ",
+    "ja": "（期限："
   },
   "RixeModeration,LabelUntilShutdown535": {
     "en": " (until shutdown)",
-    "zh-Hans": "（至游戏关闭）"
+    "zh-Hans": "（至游戏关闭）",
+    "ja": "（終了まで）"
   },
   "RixeModeration,LabelUsage0NameJoueursToListPlayers511": {
     "en": "Usage: {0} NAME (/joueurs to list players)",
-    "zh-Hans": "用法：{0} 名称（/joueurs 查看玩家）"
+    "zh-Hans": "用法：{0} 名称（/joueurs 查看玩家）",
+    "ja": "使用方法：{0} NAME（/joueursでプレイヤー一覧）"
   },
   "RixeNetStatsSubsystem,LabelHostNotResponding546": {
     "en": "HOST NOT RESPONDING",
-    "zh-Hans": "房主无响应"
+    "zh-Hans": "房主无响应",
+    "ja": "ホストが応答しません"
   },
   "RixeNetStatsSubsystem,LabelSlowConnectionHighPing544": {
     "en": "SLOW CONNECTION: HIGH PING",
-    "zh-Hans": "连接缓慢：延迟高"
+    "zh-Hans": "连接缓慢：延迟高",
+    "ja": "接続が遅い：高Ping"
   },
   "RixeNetStatsSubsystem,LabelUnstableConnectionJitter545": {
     "en": "UNSTABLE CONNECTION: JITTER",
-    "zh-Hans": "连接不稳定：延迟波动"
+    "zh-Hans": "连接不稳定：延迟波动",
+    "ja": "接続不安定：ジッター"
   },
   "RixeNetStatsSubsystem,LabelUnstableConnectionPacketLoss543": {
     "en": "UNSTABLE CONNECTION: PACKET LOSS",
-    "zh-Hans": "连接不稳定：丢包"
+    "zh-Hans": "连接不稳定：丢包",
+    "ja": "接続不安定：パケットロス"
   },
   "RixePing,Danger": {
     "en": "Possible danger",
-    "zh-Hans": "可能有危险"
+    "zh-Hans": "可能有危险",
+    "ja": "危険の可能性"
   },
   "RixePing,Defend": {
     "en": "Defend",
-    "zh-Hans": "防守"
+    "zh-Hans": "防守",
+    "ja": "防衛"
   },
   "RixePing,Enemy": {
     "en": "Enemy spotted",
-    "zh-Hans": "发现敌人"
+    "zh-Hans": "发现敌人",
+    "ja": "敵を発見"
   },
   "RixePing,Help": {
     "en": "Need help",
-    "zh-Hans": "需要支援"
+    "zh-Hans": "需要支援",
+    "ja": "援護が必要"
   },
   "RixePing,Here": {
     "en": "Go here",
-    "zh-Hans": "前往此处"
+    "zh-Hans": "前往此处",
+    "ja": "ここへ移動"
   },
   "RixePing,Regroup": {
     "en": "Regroup",
-    "zh-Hans": "集合"
+    "zh-Hans": "集合",
+    "ja": "集合"
   },
   "RixePresentation,Label01Min23Pts555": {
     "en": "{0}\n{1}/min   {2}{3} pts",
-    "zh-Hans": "{0}\n{1}/分   {2}{3} 点"
+    "zh-Hans": "{0}\n{1}/分   {2}{3} 点",
+    "ja": "{0}\n{1}/分   {2}{3} pts"
   },
   "RixePresentation,LabelAssaultRifle548": {
     "en": "Assault rifle",
-    "zh-Hans": "突击步枪"
+    "zh-Hans": "突击步枪",
+    "ja": "アサルトライフル"
   },
   "RixePresentation,LabelMachineGun550": {
     "en": "Machine gun",
-    "zh-Hans": "机枪"
+    "zh-Hans": "机枪",
+    "ja": "マシンガン"
   },
   "RixePresentation,LabelMarksmanRifle551": {
     "en": "Marksman rifle",
-    "zh-Hans": "精确射手步枪"
+    "zh-Hans": "精确射手步枪",
+    "ja": "マークスマン"
   },
   "RixePresentation,LabelPistol554": {
     "en": "Pistol",
-    "zh-Hans": "手枪"
+    "zh-Hans": "手枪",
+    "ja": "ピストル"
   },
   "RixePresentation,LabelRevolver755": {
     "en": "Revolver",
-    "zh-Hans": "左轮手枪"
+    "zh-Hans": "左轮手枪",
+    "ja": "リボルバー"
   },
   "RixePresentation,LabelShotgun553": {
     "en": "Shotgun",
-    "zh-Hans": "霰弹枪"
+    "zh-Hans": "霰弹枪",
+    "ja": "ショットガン"
   },
   "RixePresentation,LabelSmg549": {
     "en": "SMG",
-    "zh-Hans": "冲锋枪"
+    "zh-Hans": "冲锋枪",
+    "ja": "サブマシンガン"
   },
   "RixePresentation,LabelSniperRifle552": {
     "en": "Sniper rifle",
-    "zh-Hans": "狙击步枪"
+    "zh-Hans": "狙击步枪",
+    "ja": "スナイパー"
   },
   "RixePrivateCodeSubsystem,LabelAConnectedPlayerIsUsingThisCodeT573": {
     "en": "A connected player is using this code. Try again shortly.",
-    "zh-Hans": "在线玩家正在使用该代码，请稍后重试。"
+    "zh-Hans": "在线玩家正在使用该代码，请稍后重试。",
+    "ja": "接続中のプレイヤーがこのコードを使用しています。しばらくしてから再試行してください。"
   },
   "RixePrivateCodeSubsystem,LabelAutomaticReconnectStopped591": {
     "en": "Automatic reconnect stopped.",
-    "zh-Hans": "自动重连已停止。"
+    "zh-Hans": "自动重连已停止。",
+    "ja": "自動再接続を停止しました。"
   },
   "RixePrivateCodeSubsystem,LabelCannotConnectToHost579": {
     "en": "Cannot connect to host.",
-    "zh-Hans": "无法连接房主。"
+    "zh-Hans": "无法连接房主。",
+    "ja": "ホストに接続できません。"
   },
   "RixePrivateCodeSubsystem,LabelCannotFindThisPcSAddressEnterItM563": {
     "en": "Cannot find this PC’s address. Enter it manually.",
-    "zh-Hans": "无法找到本机地址，请手动输入。"
+    "zh-Hans": "无法找到本机地址，请手动输入。",
+    "ja": "このPCのアドレスを取得できません。手動で入力してください。"
   },
   "RixePrivateCodeSubsystem,LabelCodeCopiedToClipboard587": {
     "en": "Code copied to clipboard.",
-    "zh-Hans": "代码已复制到剪贴板。"
+    "zh-Hans": "代码已复制到剪贴板。",
+    "ja": "コードをクリップボードにコピーしました。"
   },
   "RixePrivateCodeSubsystem,LabelCodeHasReachedItsPlayerLimit571": {
     "en": "Code has reached its player limit.",
-    "zh-Hans": "代码已达到人数上限。"
+    "zh-Hans": "代码已达到人数上限。",
+    "ja": "コードの参加人数上限に達しました。"
   },
   "RixePrivateCodeSubsystem,LabelCodeRevokedOrReplacedAskTheHostF570": {
     "en": "Code revoked or replaced. Ask the host for a new code.",
-    "zh-Hans": "代码已撤销或更换，请向房主索取新代码。"
+    "zh-Hans": "代码已撤销或更换，请向房主索取新代码。",
+    "ja": "コードが無効化または置き換えられました。ホストに新しいコードを依頼してください。"
   },
   "RixePrivateCodeSubsystem,LabelCodeRevokedTheMatchStaysPrivateN566": {
     "en": "Code revoked. The match stays private. Nobody can join with this code.",
-    "zh-Hans": "代码已撤销，无法再使用该代码加入。对局仍为私人对局。"
+    "zh-Hans": "代码已撤销，无法再使用该代码加入。对局仍为私人对局。",
+    "ja": "コードを無効化しました。マッチは非公開のままで、このコードでは参加できません。"
   },
   "RixePrivateCodeSubsystem,LabelCodeValidFor0MinUpTo1Players564": {
     "en": "Code valid for {0} min, up to {1} players.",
-    "zh-Hans": "代码有效期 {0} 分钟，最多 {1} 名玩家。"
+    "zh-Hans": "代码有效期 {0} 分钟，最多 {1} 名玩家。",
+    "ja": "コードは{0}分間有効、最大{1}人。"
   },
   "RixePrivateCodeSubsystem,LabelCodesAreUnavailableOnThisMap562": {
     "en": "Codes are unavailable on this map.",
-    "zh-Hans": "此地图不支持代码。"
+    "zh-Hans": "此地图不支持代码。",
+    "ja": "このマップではコードを使用できません。"
   },
   "RixePrivateCodeSubsystem,LabelConfirmInTheWindowTheHostWillSee584": {
     "en": "Confirm in the window. The host will see your IP address.",
-    "zh-Hans": "请在窗口中确认。房主将看到你的 IP 地址。"
+    "zh-Hans": "请在窗口中确认。房主将看到你的 IP 地址。",
+    "ja": "ウィンドウで確定してください。ホストにあなたのIPアドレスが表示されます。"
   },
   "RixePrivateCodeSubsystem,LabelConnectingToHost569": {
     "en": "Connecting to host...",
-    "zh-Hans": "正在连接房主…"
+    "zh-Hans": "正在连接房主…",
+    "ja": "ホストに接続中…"
   },
   "RixePrivateCodeSubsystem,LabelCopiedSendToYourFriendsYouWillSe589": {
     "en": " Copied. Send to your friends. You will see their IP addresses and the code contains yours.",
-    "zh-Hans": " 已复制。请发送给好友。你会看到他们的 IP 地址，代码也包含你的 IP 地址。"
+    "zh-Hans": " 已复制。请发送给好友。你会看到他们的 IP 地址，代码也包含你的 IP 地址。",
+    "ja": " コピーしました。フレンドに送ってください。参加者のIPアドレスが表示され、コードには自分のIPが含まれます。"
   },
   "RixePrivateCodeSubsystem,LabelHostAMatchFirstToCreateACode561": {
     "en": "Host a match first to create a code.",
-    "zh-Hans": "请先创建对局再生成代码。"
+    "zh-Hans": "请先创建对局再生成代码。",
+    "ja": "コードを作成するには先にマッチをホストしてください。"
   },
   "RixePrivateCodeSubsystem,LabelHostNotRespondingTheyMayHaveLeft578": {
     "en": "Host not responding. They may have left or a firewall may be blocking the connection.",
-    "zh-Hans": "房主无响应，可能已离开或防火墙阻止了连接。"
+    "zh-Hans": "房主无响应，可能已离开或防火墙阻止了连接。",
+    "ja": "ホストが応答しません。退出したか、ファイアウォールで接続がブロックされている可能性があります。"
   },
   "RixePrivateCodeSubsystem,LabelInvalidJoinCodeItMustStartWithRi583": {
     "en": "Invalid join code. It must start with RIXE-.",
-    "zh-Hans": "加入代码无效，必须以 RIXE- 开头。"
+    "zh-Hans": "加入代码无效，必须以 RIXE- 开头。",
+    "ja": "参加コードが無効です。RIXE-から始まる必要があります。"
   },
   "RixePrivateCodeSubsystem,LabelLocalAddressOnlyWorksOnTheSameNe565": {
     "en": " Local address. Only works on the same network or VPN.",
-    "zh-Hans": " 本地地址仅限同一网络或 VPN 使用。"
+    "zh-Hans": " 本地地址仅限同一网络或 VPN 使用。",
+    "ja": " ローカルアドレスです。同一ネットワークまたはVPNでのみ使用できます。"
   },
   "RixePrivateCodeSubsystem,LabelLostConnectionToHost582": {
     "en": "Lost connection to host.",
-    "zh-Hans": "与房主的连接已断开。"
+    "zh-Hans": "与房主的连接已断开。",
+    "ja": "ホストとの接続が切断されました。"
   },
   "RixePrivateCodeSubsystem,LabelMatchCode01MinLeft588": {
     "en": "Match code: {0} ({1} min left).",
-    "zh-Hans": "对局代码：{0}（剩余 {1} 分钟）。"
+    "zh-Hans": "对局代码：{0}（剩余 {1} 分钟）。",
+    "ja": "マッチコード：{0}（残り{1}分）。"
   },
   "RixePrivateCodeSubsystem,LabelMatchFull576": {
     "en": "Match full.",
-    "zh-Hans": "对局已满。"
+    "zh-Hans": "对局已满。",
+    "ja": "マッチが満員です。"
   },
   "RixePrivateCodeSubsystem,LabelNoActiveCodeUseCodeMinutesToCrea586": {
     "en": "No active code. Use /code [minutes] to create one.",
-    "zh-Hans": "没有有效代码。使用 /code [分钟] 创建。"
+    "zh-Hans": "没有有效代码。使用 /code [分钟] 创建。",
+    "ja": "有効なコードがありません。/code [minutes]で作成してください。"
   },
   "RixePrivateCodeSubsystem,LabelNoReconnectInProgress592": {
     "en": "No reconnect in progress.",
-    "zh-Hans": "当前未在重连。"
+    "zh-Hans": "当前未在重连。",
+    "ja": "再接続は実行されていません。"
   },
   "RixePrivateCodeSubsystem,LabelPrivateMatchAskTheHostForACodeTh574": {
     "en": "Private match. Ask the host for a code. The address alone is not enough.",
-    "zh-Hans": "私人对局不能仅凭地址加入，请向房主索取代码。"
+    "zh-Hans": "私人对局不能仅凭地址加入，请向房主索取代码。",
+    "ja": "プライベートマッチです。ホストにコードを依頼してください。アドレスだけでは参加できません。"
   },
   "RixePrivateCodeSubsystem,LabelPrivateMatchOpenEscToClose585": {
     "en": "Private match open (Esc to close).",
-    "zh-Hans": "已打开私人对局（Esc 关闭）。"
+    "zh-Hans": "已打开私人对局（Esc 关闭）。",
+    "ja": "プライベートマッチを開きました（Escで閉じる）。"
   },
   "RixePrivateCodeSubsystem,LabelTheHostLeftTheMatch581": {
     "en": "The host left the match.",
-    "zh-Hans": "房主已离开对局。"
+    "zh-Hans": "房主已离开对局。",
+    "ja": "ホストがマッチを退出しました。"
   },
   "RixePrivateCodeSubsystem,LabelTheHostRemovedYouFromThisMatch572": {
     "en": "The host removed you from this match.",
-    "zh-Hans": "房主已将你移出对局。"
+    "zh-Hans": "房主已将你移出对局。",
+    "ja": "ホストによりマッチから退出させられました。"
   },
   "RixePrivateCodeSubsystem,LabelTooManyAttemptsWaitAMinute567": {
     "en": "Too many attempts. Wait a minute.",
-    "zh-Hans": "尝试次数过多，请等待一分钟。"
+    "zh-Hans": "尝试次数过多，请等待一分钟。",
+    "ja": "試行回数が多すぎます。1分お待ちください。"
   },
   "RixePrivateCodeSubsystem,LabelVersionMismatchWithHostUpdateThe577": {
     "en": "Version mismatch with host. Update the game.",
-    "zh-Hans": "版本与房主不符，请更新游戏。"
+    "zh-Hans": "版本与房主不符，请更新游戏。",
+    "ja": "ホストとバージョンが異なります。ゲームを更新してください。"
   },
   "RixePrivateCodeSubsystem,LabelYourOwnCodeSendItToFriends568": {
     "en": "Your own code. Send it to friends.",
-    "zh-Hans": "这是你自己的代码，请发送给好友。"
+    "zh-Hans": "这是你自己的代码，请发送给好友。",
+    "ja": "これは自分のコードです。フレンドに送ってください。"
   },
   "RixeRadar,Back": {
     "en": "Back",
-    "zh-Hans": "返回"
+    "zh-Hans": "返回",
+    "ja": "戻る"
   },
   "RixeRadar,Cancel": {
     "en": "Centre: cancel",
-    "zh-Hans": "回到中心：取消"
+    "zh-Hans": "回到中心：取消",
+    "ja": "中央：キャンセル"
   },
   "RixeRadar,Contrast": {
     "en": "High contrast (white on black)",
-    "zh-Hans": "高对比度（黑底白字）"
+    "zh-Hans": "高对比度（黑底白字）",
+    "ja": "ハイコントラスト（黒地に白）"
   },
   "RixeRadar,Key": {
     "en": "Key: {0}",
-    "zh-Hans": "按键：{0}"
+    "zh-Hans": "按键：{0}",
+    "ja": "キー：{0}"
   },
   "RixeRadar,Left": {
     "en": "Position: top left",
-    "zh-Hans": "位置：左上角"
+    "zh-Hans": "位置：左上角",
+    "ja": "位置：左上"
   },
   "RixeRadar,Marker": {
     "en": "{0} · {1} m",
-    "zh-Hans": "{0} · {1} 米"
+    "zh-Hans": "{0} · {1} 米",
+    "ja": "{0} · {1} m"
   },
   "RixeRadar,MarkerSize": {
     "en": "Marker size",
-    "zh-Hans": "标记大小"
+    "zh-Hans": "标记大小",
+    "ja": "マーカーサイズ"
   },
   "RixeRadar,Near": {
     "en": "Range: 20 m",
-    "zh-Hans": "范围：20 米"
+    "zh-Hans": "范围：20 米",
+    "ja": "範囲：20 m"
   },
   "RixeRadar,Opacity": {
     "en": "Opacity",
-    "zh-Hans": "不透明度"
+    "zh-Hans": "不透明度",
+    "ja": "不透明度"
   },
   "RixeRadar,PingHeading": {
     "en": "Team markers",
-    "zh-Hans": "队伍标记"
+    "zh-Hans": "队伍标记",
+    "ja": "チームマーカー"
   },
   "RixeRadar,PingHelp": {
     "en": "Tap: targeted location. Hold: choose the message.\nController: D-pad up, then right stick.",
-    "zh-Hans": "短按：标记瞄准位置。长按：选择消息。\n手柄：方向键上，然后使用右摇杆。"
+    "zh-Hans": "短按：标记瞄准位置。长按：选择消息。\n手柄：方向键上，然后使用右摇杆。",
+    "ja": "タップ：指定位置。長押し：メッセージを選択。\nコントローラー：方向キー上を押し、右スティックで選択。"
   },
   "RixeRadar,PingSound": {
     "en": "Sound when receiving markers",
-    "zh-Hans": "收到标记时播放提示音"
+    "zh-Hans": "收到标记时播放提示音",
+    "ja": "マーカー受信時の音"
   },
   "RixeRadar,RadarHeading": {
     "en": "Radar",
-    "zh-Hans": "雷达"
+    "zh-Hans": "雷达",
+    "ja": "レーダー"
   },
   "RixeRadar,Release": {
     "en": "Release: send",
-    "zh-Hans": "松开：发送"
+    "zh-Hans": "松开：发送",
+    "ja": "離す：送信"
   },
   "RixeRadar,Reset": {
     "en": "Reset",
-    "zh-Hans": "重置"
+    "zh-Hans": "重置",
+    "ja": "リセット"
   },
   "RixeRadar,Right": {
     "en": "Position: top right",
-    "zh-Hans": "位置：右上角"
+    "zh-Hans": "位置：右上角",
+    "ja": "位置：右上"
   },
   "RixeRadar,SaveFailed": {
     "en": "Settings not saved (write failed).",
-    "zh-Hans": "未保存设置（无法写入）。"
+    "zh-Hans": "未保存设置（无法写入）。",
+    "ja": "設定を保存できませんでした（書き込み失敗）。"
   },
   "RixeRadar,ShowPings": {
     "en": "Show team markers",
-    "zh-Hans": "显示队伍标记"
+    "zh-Hans": "显示队伍标记",
+    "ja": "チームマーカーを表示"
   },
   "RixeRadar,ShowRadar": {
     "en": "Show radar (walls, allies, markers)",
-    "zh-Hans": "显示雷达（墙体、队友、标记）"
+    "zh-Hans": "显示雷达（墙体、队友、标记）",
+    "ja": "レーダーを表示（壁、味方、マーカー）"
   },
   "RixeRadar,Size": {
     "en": "Size",
-    "zh-Hans": "大小"
+    "zh-Hans": "大小",
+    "ja": "サイズ"
   },
   "RixeRadar,Title": {
     "en": "Radar and markers",
-    "zh-Hans": "雷达和标记"
+    "zh-Hans": "雷达和标记",
+    "ja": "レーダーとマーカー"
   },
   "RixeRadar,TooMany": {
     "en": "Too many markers: please wait",
-    "zh-Hans": "标记过多，请稍候"
+    "zh-Hans": "标记过多，请稍候",
+    "ja": "マーカーが多すぎます。しばらくお待ちください"
   },
   "RixeRadar,Wide": {
     "en": "Range: 30 m",
-    "zh-Hans": "范围：30 米"
+    "zh-Hans": "范围：30 米",
+    "ja": "範囲：30 m"
   },
   "RixeRadar,You": {
     "en": "You",
-    "zh-Hans": "你"
+    "zh-Hans": "你",
+    "ja": "自分"
   },
   "RixeRejoin,Label0DisconnectedRejoinWithin1599": {
     "en": "{0} disconnected. Rejoin within {1}.",
-    "zh-Hans": "{0} 已断开，可在 {1} 内重连。"
+    "zh-Hans": "{0} 已断开，可在 {1} 内重连。",
+    "ja": "{0}が切断されました。{1}以内に再参加してください。"
   },
   "RixeRejoin,Label0IsBack597": {
     "en": "{0} is back.",
-    "zh-Hans": "{0} 已返回。"
+    "zh-Hans": "{0} 已返回。",
+    "ja": "{0}が戻りました。"
   },
   "RixeRejoin,Label0Min598": {
     "en": "{0} min",
-    "zh-Hans": "{0} 分钟"
+    "zh-Hans": "{0} 分钟",
+    "ja": "{0}分"
   },
   "RixeRejoin,LabelConnectionLostReconnectingAutoma600": {
     "en": "Connection lost. Reconnecting automatically. Type /join stop in chat to stay here.",
-    "zh-Hans": "连接已断开，正在自动重连。在聊天中输入 /join stop 可留在此处。"
+    "zh-Hans": "连接已断开，正在自动重连。在聊天中输入 /join stop 可留在此处。",
+    "ja": "接続が切断されました。自動的に再接続します。この画面に留まるにはチャットで/join stopと入力してください。"
   },
   "RixeSafetySubsystem,Label0IsNotBlocked606": {
     "en": "{0} is not blocked.",
-    "zh-Hans": "未屏蔽 {0}。"
+    "zh-Hans": "未屏蔽 {0}。",
+    "ja": "{0}はブロックされていません。"
   },
   "RixeSafetySubsystem,LabelBlocked0ChatHiddenOnThisPc605": {
     "en": "Blocked {0}. Chat hidden on this PC.",
-    "zh-Hans": "已屏蔽 {0}，本机不再显示其聊天。"
+    "zh-Hans": "已屏蔽 {0}，本机不再显示其聊天。",
+    "ja": "{0}をブロックしました。このPCではチャットを非表示にします。"
   },
   "RixeSafetySubsystem,LabelBlocked0MultiplePlayersUseThisNa604": {
     "en": "Blocked {0}. Multiple players use this name. All are hidden on this PC.",
-    "zh-Hans": "已屏蔽 {0}。多名玩家使用此名称，本机已全部隐藏。"
+    "zh-Hans": "已屏蔽 {0}。多名玩家使用此名称，本机已全部隐藏。",
+    "ja": "{0}をブロックしました。複数のプレイヤーがこの名前を使用しているため、このPCでは全員が非表示になります。"
   },
   "RixeSafetySubsystem,LabelBlocked610": {
     "en": "Blocked: ",
-    "zh-Hans": "已屏蔽："
+    "zh-Hans": "已屏蔽：",
+    "ja": "ブロック済み："
   },
   "RixeSafetySubsystem,LabelNoBlockedPlayers611": {
     "en": "No blocked players.",
-    "zh-Hans": "没有已屏蔽玩家。"
+    "zh-Hans": "没有已屏蔽玩家。",
+    "ja": "ブロック済みプレイヤーはいません。"
   },
   "RixeSafetySubsystem,LabelNoReportingServiceBlockThePlayer612": {
     "en": "No reporting service. Block the player (/block name) or contact the community server administrator.",
-    "zh-Hans": "暂无举报服务。请屏蔽玩家（/block 名称）或联系社区服务器管理员。"
+    "zh-Hans": "暂无举报服务。请屏蔽玩家（/block 名称）或联系社区服务器管理员。",
+    "ja": "報告サービスはありません。プレイヤーをブロックする（/block name）か、コミュニティサーバーの管理者に連絡してください。"
   },
   "RixeSafetySubsystem,LabelSpecifyANameBlockName602": {
     "en": "Specify a name (/block name).",
-    "zh-Hans": "请指定名称（/block 名称）。"
+    "zh-Hans": "请指定名称（/block 名称）。",
+    "ja": "名前を指定してください（/block name）。"
   },
   "RixeSafetySubsystem,LabelUnblocked0607": {
     "en": "Unblocked {0}.",
-    "zh-Hans": "已取消屏蔽 {0}。"
+    "zh-Hans": "已取消屏蔽 {0}。",
+    "ja": "{0}のブロックを解除しました。"
   },
   "RixeSafetySubsystem,LabelUsageUnblockName609": {
     "en": "Usage: /unblock name",
-    "zh-Hans": "用法：/unblock 名称"
+    "zh-Hans": "用法：/unblock 名称",
+    "ja": "使用方法：/unblock name"
   },
   "RixeSafetySubsystem,LabelWriteFailedThisChangeOnlyLastsUn601": {
     "en": " Write failed. This change only lasts until the game closes.",
-    "zh-Hans": " 写入失败。更改仅在本次游戏中有效。"
+    "zh-Hans": " 写入失败。更改仅在本次游戏中有效。",
+    "ja": " 書き込みに失敗しました。この変更はゲームを終了するまで有効です。"
   },
   "RixeSafetySubsystem,LabelYouCannotBlockYourself603": {
     "en": "You cannot block yourself.",
-    "zh-Hans": "无法屏蔽自己。"
+    "zh-Hans": "无法屏蔽自己。",
+    "ja": "自分自身をブロックすることはできません。"
   },
   "RixeSavePanel,Back": {
     "en": "Back",
-    "zh-Hans": "返回"
+    "zh-Hans": "返回",
+    "ja": "戻る"
   },
   "RixeSavePanel,Backup": {
     "en": "Back up",
-    "zh-Hans": "备份"
+    "zh-Hans": "备份",
+    "ja": "バックアップ"
   },
   "RixeSavePanel,Choose": {
     "en": "Choose",
-    "zh-Hans": "选择"
+    "zh-Hans": "选择",
+    "ja": "選択"
   },
   "RixeSavePanel,Erase": {
     "en": "Erase all my data",
-    "zh-Hans": "删除我的所有数据"
+    "zh-Hans": "删除我的所有数据",
+    "ja": "すべての自分のデータを削除"
   },
   "RixeSavePanel,EraseConfirm": {
     "en": "Confirm: permanently erase",
-    "zh-Hans": "确认：永久删除"
+    "zh-Hans": "确认：永久删除",
+    "ja": "確認：完全に削除"
   },
   "RixeSavePanel,EraseNote": {
     "en": "Erase: identifier, nickname, friends, servers, progression, match history, blocks, settings and logs on this PC. Your external backups are not deleted.",
-    "zh-Hans": "删除本机上的标识符、昵称、好友、服务器、进度、对局记录、屏蔽列表、设置和日志。不会删除外部备份。"
+    "zh-Hans": "删除本机上的标识符、昵称、好友、服务器、进度、对局记录、屏蔽列表、设置和日志。不会删除外部备份。",
+    "ja": "このPC上の識別子、ニックネーム、フレンド、サーバー、進行状況、マッチ履歴、ブロック、設定、ログを削除します。外部バックアップは削除されません。"
   },
   "RixeSavePanel,Export": {
     "en": "Export (CSV and JSON)",
-    "zh-Hans": "导出（CSV 和 JSON）"
+    "zh-Hans": "导出（CSV 和 JSON）",
+    "ja": "エクスポート（CSVとJSON）"
   },
   "RixeSavePanel,ExportNote": {
     "en": "Export my statistics to this folder for a spreadsheet or script: readable CSV and JSON files, without your friends or identifier.",
-    "zh-Hans": "将我的统计数据导出至此文件夹，以便在表格或脚本中使用：可读取的 CSV 和 JSON 文件，不包含好友或标识符。"
+    "zh-Hans": "将我的统计数据导出至此文件夹，以便在表格或脚本中使用：可读取的 CSV 和 JSON 文件，不包含好友或标识符。",
+    "ja": "スプレッドシートやスクリプトで使えるように戦績をこのフォルダーにエクスポートします。読み取り可能なCSVとJSONファイルで、フレンドや識別子は含まれません。"
   },
   "RixeSavePanel,Folder": {
     "en": "Backup folder (full path to an existing folder you own):",
-    "zh-Hans": "备份文件夹（你拥有的现有文件夹完整路径）："
+    "zh-Hans": "备份文件夹（你拥有的现有文件夹完整路径）：",
+    "ja": "バックアップフォルダー（所有している既存フォルダーの完全パス）："
   },
   "RixeSavePanel,FolderHint": {
     "en": "D:\\Backups",
-    "zh-Hans": "D:\\备份"
+    "zh-Hans": "D:\\备份",
+    "ja": "D:\\Backups"
   },
   "RixeSavePanel,History": {
     "en": "Match history",
-    "zh-Hans": "对局记录"
+    "zh-Hans": "对局记录",
+    "ja": "マッチ履歴"
   },
   "RixeSavePanel,LabelChooseTheBackupFolderAboveFirst613": {
     "en": "Choose the backup folder above first.",
-    "zh-Hans": "请先在上方选择备份目录。"
+    "zh-Hans": "请先在上方选择备份目录。",
+    "ja": "まず上のバックアップフォルダーを選択してください。"
   },
   "RixeSavePanel,LabelClickAgainToPermanentlyEraseEver616": {
     "en": "Click again to permanently erase everything.",
-    "zh-Hans": "再次点击将永久清除全部数据。"
+    "zh-Hans": "再次点击将永久清除全部数据。",
+    "ja": "もう一度クリックするとすべて完全に削除されます。"
   },
   "RixeSavePanel,LabelExportAlreadyInProgress614": {
     "en": "Export already in progress.",
-    "zh-Hans": "正在导出。"
+    "zh-Hans": "正在导出。",
+    "ja": "エクスポートを実行中です。"
   },
   "RixeSavePanel,LabelExporting615": {
     "en": "Exporting...",
-    "zh-Hans": "正在导出…"
+    "zh-Hans": "正在导出…",
+    "ja": "エクスポート中…"
   },
   "RixeSavePanel,LabelLevel01Xp2ToNextLevelLocalStatsU617": {
     "en": "Level {0}: {1} XP, {2} to next level.\nLocal stats (unverified): {3} matches, {4} wins, {5} losses, {6} draws, {7} kills, {8} deaths.\nGun Game (no XP): {9} matches, {10} wins, {11} kills, {12} deaths.",
-    "zh-Hans": "等级 {0}：{1} 经验，距升级还差 {2}。\n本机统计（未经验证）：{3} 场，{4} 胜，{5} 负，{6} 平，{7} 次击杀，{8} 次死亡。\n枪王模式（无经验）：{9} 场，{10} 胜，{11} 次击杀，{12} 次死亡。"
+    "zh-Hans": "等级 {0}：{1} 经验，距升级还差 {2}。\n本机统计（未经验证）：{3} 场，{4} 胜，{5} 负，{6} 平，{7} 次击杀，{8} 次死亡。\n枪王模式（无经验）：{9} 场，{10} 胜，{11} 次击杀，{12} 次死亡。",
+    "ja": "レベル{0}：{1} XP、次のレベルまで{2}。\nローカル戦績（未検証）：{3}試合、{4}勝、{5}敗、{6}分、{7}キル、{8}デス。\nガンゲーム（XPなし）：{9}試合、{10}勝、{11}キル、{12}デス。"
   },
   "RixeSavePanel,LabelSinceTrackingBegan0Assists1Contr620": {
     "en": "\nSince tracking began: {0} assists, {1} contribution.",
-    "zh-Hans": "\n自开始统计以来：助攻 {0} 次，贡献 {1}。"
+    "zh-Hans": "\n自开始统计以来：助攻 {0} 次，贡献 {1}。",
+    "ja": "\n記録開始以降：{0}アシスト、貢献度{1}。"
   },
   "RixeSavePanel,Passphrase": {
     "en": "Backup password (at least 8 characters, no spaces). Without it, the backup cannot be read and the password cannot be recovered.",
-    "zh-Hans": "备份密码（至少 8 个字符，不含空格）。没有密码就无法读取备份，也无法找回密码。"
+    "zh-Hans": "备份密码（至少 8 个字符，不含空格）。没有密码就无法读取备份，也无法找回密码。",
+    "ja": "バックアップパスワード（空白なし、8文字以上）。パスワードがなければバックアップを読み取れず、パスワードの復元もできません。"
   },
   "RixeSavePanel,Restore": {
     "en": "Restore latest backup",
-    "zh-Hans": "恢复最新备份"
+    "zh-Hans": "恢复最新备份",
+    "ja": "最新のバックアップを復元"
   },
   "RixeSavePanel,Title": {
     "en": "My data",
-    "zh-Hans": "我的数据"
+    "zh-Hans": "我的数据",
+    "ja": "自分のデータ"
   },
   "RixeScoreboard,Label0More632": {
     "en": "+ {0} more",
-    "zh-Hans": "另有 {0} 人"
+    "zh-Hans": "另有 {0} 人",
+    "ja": "ほか {0} 件"
   },
   "RixeScoreboard,Label0Team630": {
     "en": "{0} TEAM",
-    "zh-Hans": "{0}队"
+    "zh-Hans": "{0}队",
+    "ja": "{0}チーム"
   },
   "RixeScoreboard,LabelAst751": {
     "en": "AST",
-    "zh-Hans": "助攻"
+    "zh-Hans": "助攻",
+    "ja": "アシスト"
   },
   "RixeScoreboard,LabelBlue747": {
     "en": "BLUE",
-    "zh-Hans": "蓝"
+    "zh-Hans": "蓝",
+    "ja": "ブルー"
   },
   "RixeScoreboard,LabelBot754": {
     "en": "BOT",
-    "zh-Hans": "电脑"
+    "zh-Hans": "电脑",
+    "ja": "ボット"
   },
   "RixeScoreboard,LabelDeaths752": {
     "en": "DEATHS",
-    "zh-Hans": "死亡"
+    "zh-Hans": "死亡",
+    "ja": "デス"
   },
   "RixeScoreboard,LabelFreeForAll629": {
     "en": "FREE FOR ALL",
-    "zh-Hans": "自由混战"
+    "zh-Hans": "自由混战",
+    "ja": "フリーフォーオール"
   },
   "RixeScoreboard,LabelKills631": {
     "en": "KILLS",
-    "zh-Hans": "击杀"
+    "zh-Hans": "击杀",
+    "ja": "キル"
   },
   "RixeScoreboard,LabelMatchOver626": {
     "en": "MATCH OVER",
-    "zh-Hans": "对局结束"
+    "zh-Hans": "对局结束",
+    "ja": "マッチ終了"
   },
   "RixeScoreboard,LabelPing753": {
     "en": "PING",
-    "zh-Hans": "延迟"
+    "zh-Hans": "延迟",
+    "ja": "Ping"
   },
   "RixeScoreboard,LabelPlayer748": {
     "en": "PLAYER",
-    "zh-Hans": "玩家"
+    "zh-Hans": "玩家",
+    "ja": "プレイヤー"
   },
   "RixeScoreboard,LabelPointsKill0Assist1TeamWin2628": {
     "en": "Points: kill {0}, assist {1}, team win {2}",
-    "zh-Hans": "得分：击杀 {0}，助攻 {1}，团队获胜 {2}"
+    "zh-Hans": "得分：击杀 {0}，助攻 {1}，团队获胜 {2}",
+    "ja": "ポイント：キル {0}、アシスト {1}、チーム勝利 {2}"
   },
   "RixeScoreboard,LabelPts750": {
     "en": "PTS",
-    "zh-Hans": "得分"
+    "zh-Hans": "得分",
+    "ja": "ポイント"
   },
   "RixeScoreboard,LabelRed746": {
     "en": "RED",
-    "zh-Hans": "红"
+    "zh-Hans": "红",
+    "ja": "レッド"
   },
   "RixeScoreboard,LabelScoreboard627": {
     "en": "SCOREBOARD",
-    "zh-Hans": "计分板"
+    "zh-Hans": "计分板",
+    "ja": "スコアボード"
   },
   "RixeScoreboard,LabelTier749": {
     "en": "TIER",
-    "zh-Hans": "等级"
+    "zh-Hans": "等级",
+    "ja": "段階"
   },
   "RixeSecureExport,LabelEncryptedExportCodeTooLong634": {
     "en": "Encrypted export code too long.",
-    "zh-Hans": "加密导出代码过长。"
+    "zh-Hans": "加密导出代码过长。",
+    "ja": "暗号化されたエクスポートコードが長すぎます。"
   },
   "RixeSecureExport,LabelEncryptedExportCodeUnreadableOrI636": {
     "en": "Encrypted export code unreadable or incomplete.",
-    "zh-Hans": "加密导出代码无法读取或不完整。"
+    "zh-Hans": "加密导出代码无法读取或不完整。",
+    "ja": "暗号化されたエクスポートコードを読み取れないか、不完全です。"
   },
   "RixeSecureExport,LabelExpectedAnEncryptedExportCodeRix635": {
     "en": "Expected an encrypted export code (RIXE2:).",
-    "zh-Hans": "需要加密导出代码（RIXE2:）。"
+    "zh-Hans": "需要加密导出代码（RIXE2:）。",
+    "ja": "暗号化されたエクスポートコード（RIXE2:）が必要です。"
   },
   "RixeSecureExport,LabelInvalidEncryptedExportCode638": {
     "en": "Invalid encrypted export code.",
-    "zh-Hans": "加密导出代码无效。"
+    "zh-Hans": "加密导出代码无效。",
+    "ja": "暗号化されたエクスポートコードが無効です。"
   },
   "RixeSecureExport,LabelUnknownEncryptedExportFormatChec637": {
     "en": "Unknown encrypted export format. Check the game version.",
-    "zh-Hans": "未知加密导出格式，请检查游戏版本。"
+    "zh-Hans": "未知加密导出格式，请检查游戏版本。",
+    "ja": "不明な暗号化エクスポート形式です。ゲームのバージョンを確認してください。"
   },
   "RixeSecureExport,LabelWrongPasswordOrModifiedCode639": {
     "en": "Wrong password or modified code.",
-    "zh-Hans": "密码错误或代码已更改。"
+    "zh-Hans": "密码错误或代码已更改。",
+    "ja": "パスワードが違うか、コードが変更されています。"
   },
   "RixeSoundPanel,Back": {
     "en": "Back",
-    "zh-Hans": "返回"
+    "zh-Hans": "返回",
+    "ja": "戻る"
   },
   "RixeSoundPanel,Body": {
     "en": "Hit",
-    "zh-Hans": "命中"
+    "zh-Hans": "命中",
+    "ja": "ヒット"
   },
   "RixeSoundPanel,Choice": {
     "en": "Sound {0}",
-    "zh-Hans": "音效 {0}"
+    "zh-Hans": "音效 {0}",
+    "ja": "サウンド {0}"
   },
   "RixeSoundPanel,Damage": {
     "en": "Damage taken",
-    "zh-Hans": "受到伤害"
+    "zh-Hans": "受到伤害",
+    "ja": "受けたダメージ"
   },
   "RixeSoundPanel,Elim": {
     "en": "Elimination",
-    "zh-Hans": "击杀"
+    "zh-Hans": "击杀",
+    "ja": "キル"
   },
   "RixeSoundPanel,Explosions": {
     "en": "Explosions (star)",
-    "zh-Hans": "爆炸（星形）"
+    "zh-Hans": "爆炸（星形）",
+    "ja": "爆発（星形）"
   },
   "RixeSoundPanel,Head": {
     "en": "Headshot",
-    "zh-Hans": "爆头"
+    "zh-Hans": "爆头",
+    "ja": "ヘッドショット"
   },
   "RixeSoundPanel,Indicator": {
     "en": "Visual sound indicator (accessibility)",
-    "zh-Hans": "声音可视化指示器（无障碍）"
+    "zh-Hans": "声音可视化指示器（无障碍）",
+    "ja": "視覚的サウンドインジケーター（アクセシビリティ）"
   },
   "RixeSoundPanel,IndicatorOn": {
     "en": "Enable",
-    "zh-Hans": "启用"
+    "zh-Hans": "启用",
+    "ja": "有効化"
   },
   "RixeSoundPanel,Interactions": {
     "en": "Doors and objects (diamond)",
-    "zh-Hans": "门和物体（菱形）"
+    "zh-Hans": "门和物体（菱形）",
+    "ja": "ドアとオブジェクト（ひし形）"
   },
   "RixeSoundPanel,Listen": {
     "en": "Preview",
-    "zh-Hans": "试听"
+    "zh-Hans": "试听",
+    "ja": "プレビュー"
   },
   "RixeSoundPanel,NotSaved": {
     "en": "Settings not saved (write failed).",
-    "zh-Hans": "未保存设置（无法写入）。"
+    "zh-Hans": "未保存设置（无法写入）。",
+    "ja": "設定を保存できませんでした（書き込み失敗）。"
   },
   "RixeSoundPanel,Opacity": {
     "en": "Opacity",
-    "zh-Hans": "不透明度"
+    "zh-Hans": "不透明度",
+    "ja": "不透明度"
   },
   "RixeSoundPanel,OutputTitle": {
     "en": "Test headphones or speakers",
-    "zh-Hans": "测试耳机或扬声器"
+    "zh-Hans": "测试耳机或扬声器",
+    "ja": "ヘッドホンまたはスピーカーをテスト"
   },
   "RixeSoundPanel,Radius": {
     "en": "Distance from centre",
-    "zh-Hans": "与中心的距离"
+    "zh-Hans": "与中心的距离",
+    "ja": "中央からの距離"
   },
   "RixeSoundPanel,Reloads": {
     "en": "Reloads (square)",
-    "zh-Hans": "换弹（正方形）"
+    "zh-Hans": "换弹（正方形）",
+    "ja": "リロード（四角形）"
   },
   "RixeSoundPanel,Reset": {
     "en": "Reset",
-    "zh-Hans": "重置"
+    "zh-Hans": "重置",
+    "ja": "リセット"
   },
   "RixeSoundPanel,Shots": {
     "en": "Gunfire (triangle)",
-    "zh-Hans": "枪声（三角形）"
+    "zh-Hans": "枪声（三角形）",
+    "ja": "射撃音（三角形）"
   },
   "RixeSoundPanel,Size": {
     "en": "Size",
-    "zh-Hans": "大小"
+    "zh-Hans": "大小",
+    "ja": "サイズ"
   },
   "RixeSoundPanel,Steps": {
     "en": "Footsteps (zigzag)",
-    "zh-Hans": "脚步（锯齿形）"
+    "zh-Hans": "脚步（锯齿形）",
+    "ja": "足音（ジグザグ）"
   },
   "RixeSoundPanel,TestBoth": {
     "en": "Test both",
-    "zh-Hans": "测试双声道"
+    "zh-Hans": "测试双声道",
+    "ja": "左右をテスト"
   },
   "RixeSoundPanel,TestLeft": {
     "en": "Test left",
-    "zh-Hans": "测试左声道"
+    "zh-Hans": "测试左声道",
+    "ja": "左をテスト"
   },
   "RixeSoundPanel,TestRight": {
     "en": "Test right",
-    "zh-Hans": "测试右声道"
+    "zh-Hans": "测试右声道",
+    "ja": "右をテスト"
   },
   "RixeSoundPanel,Title": {
     "en": "Audio",
-    "zh-Hans": "音频"
+    "zh-Hans": "音频",
+    "ja": "オーディオ"
   },
   "RixeSoundPanel,VolExplosions": {
     "en": "Explosions",
-    "zh-Hans": "爆炸"
+    "zh-Hans": "爆炸",
+    "ja": "爆発"
   },
   "RixeSoundPanel,VolInterface": {
     "en": "UI and keys",
-    "zh-Hans": "界面和按键"
+    "zh-Hans": "界面和按键",
+    "ja": "UIとキー"
   },
   "RixeSoundPanel,VolMessages": {
     "en": "Messages",
-    "zh-Hans": "消息"
+    "zh-Hans": "消息",
+    "ja": "メッセージ"
   },
   "RixeSoundPanel,VolSteps": {
     "en": "Footsteps and movement",
-    "zh-Hans": "脚步和移动"
+    "zh-Hans": "脚步和移动",
+    "ja": "足音と移動"
   },
   "RixeSoundPanel,VolWeapons": {
     "en": "Weapons",
-    "zh-Hans": "武器"
+    "zh-Hans": "武器",
+    "ja": "武器"
   },
   "RixeSoundPanel,Volumes": {
     "en": "Volume by sound type",
-    "zh-Hans": "各类音效音量"
+    "zh-Hans": "各类音效音量",
+    "ja": "サウンド種別ごとの音量"
   },
   "RixeStatsExport,LabelAllDates734": {
     "en": "All dates",
-    "zh-Hans": "所有日期"
+    "zh-Hans": "所有日期",
+    "ja": "すべての日付"
   },
   "RixeStatsExport,LabelAllModes733": {
     "en": "All modes",
-    "zh-Hans": "所有模式"
+    "zh-Hans": "所有模式",
+    "ja": "すべてのモード"
   },
   "RixeStatsExport,LabelCannotExportFolderMissingFullOrR728": {
     "en": "Cannot export. Folder missing, full or read-only.",
-    "zh-Hans": "无法导出。目录不存在、空间不足或只读。"
+    "zh-Hans": "无法导出。目录不存在、空间不足或只读。",
+    "ja": "エクスポートできません。フォルダーが存在しない、空き容量がない、または読み取り専用です。"
   },
   "RixeStatsExport,LabelGunGame732": {
     "en": "Gun Game",
-    "zh-Hans": "枪王模式"
+    "zh-Hans": "枪王模式",
+    "ja": "ガンゲーム"
   },
   "RixeStatsExport,LabelLast0Days735": {
     "en": "Last {0} days",
-    "zh-Hans": "最近 {0} 天"
+    "zh-Hans": "最近 {0} 天",
+    "ja": "過去{0}日間"
   },
   "RixeStatsExport,LabelMatchHistory0PartiesCsv1730": {
     "en": " Match history: {0}-parties.csv ({1}).",
-    "zh-Hans": " 对局记录：{0}-parties.csv（{1}）。"
+    "zh-Hans": " 对局记录：{0}-parties.csv（{1}）。",
+    "ja": " マッチ履歴：{0}-parties.csv（{1}）。"
   },
   "RixeStatsExport,LabelStatsExportedTo0CsvAnd1JsonFiles729": {
     "en": "Stats exported to {0}.csv and {1}.json. Files are unencrypted.",
-    "zh-Hans": "统计已导出至 {0}.csv 和 {1}.json。文件未加密。"
+    "zh-Hans": "统计已导出至 {0}.csv 和 {1}.json。文件未加密。",
+    "ja": "戦績を{0}.csvと{1}.jsonにエクスポートしました。ファイルは暗号化されていません。"
   },
   "RixeStatsExport,LabelTeamDeathmatch731": {
     "en": "Team Deathmatch",
-    "zh-Hans": "团队死斗"
+    "zh-Hans": "团队死斗",
+    "ja": "チームデスマッチ"
   },
   "RixeTeamColourPanel,AllyHue": {
     "en": "Ally colour",
-    "zh-Hans": "队友色调"
+    "zh-Hans": "队友色调",
+    "ja": "味方の色"
   },
   "RixeTeamColourPanel,AllySide": {
     "en": "ALLY",
-    "zh-Hans": "队友"
+    "zh-Hans": "队友",
+    "ja": "味方"
   },
   "RixeTeamColourPanel,Back": {
     "en": "Back",
-    "zh-Hans": "返回"
+    "zh-Hans": "返回",
+    "ja": "戻る"
   },
   "RixeTeamColourPanel,Chosen": {
     "en": "> {0} <",
-    "zh-Hans": "> {0} <"
+    "zh-Hans": "> {0} <",
+    "ja": "> {0} <"
   },
   "RixeTeamColourPanel,Custom": {
     "en": "Custom",
-    "zh-Hans": "自定义"
+    "zh-Hans": "自定义",
+    "ja": "カスタム"
   },
   "RixeTeamColourPanel,Deutan": {
     "en": "Deuteranopia",
-    "zh-Hans": "绿色盲"
+    "zh-Hans": "绿色盲",
+    "ja": "2型色覚"
   },
   "RixeTeamColourPanel,EnemyHue": {
     "en": "Enemy colour",
-    "zh-Hans": "敌方色调"
+    "zh-Hans": "敌方色调",
+    "ja": "敵の色"
   },
   "RixeTeamColourPanel,EnemySide": {
     "en": "ENEMY",
-    "zh-Hans": "敌人"
+    "zh-Hans": "敌人",
+    "ja": "敵"
   },
   "RixeTeamColourPanel,NotSaved": {
     "en": "Settings not saved (write failed).",
-    "zh-Hans": "未保存设置（无法写入）。"
+    "zh-Hans": "未保存设置（无法写入）。",
+    "ja": "設定を保存できませんでした（書き込み失敗）。"
   },
   "RixeTeamColourPanel,Official": {
     "en": "Default (red / blue)",
-    "zh-Hans": "默认（红 / 蓝）"
+    "zh-Hans": "默认（红 / 蓝）",
+    "ja": "デフォルト（赤 / 青）"
   },
   "RixeTeamColourPanel,Ok": {
     "en": "Sufficient contrast.",
-    "zh-Hans": "对比度足够。"
+    "zh-Hans": "对比度足够。",
+    "ja": "十分なコントラストです。"
   },
   "RixeTeamColourPanel,Protan": {
     "en": "Protanopia",
-    "zh-Hans": "红色盲"
+    "zh-Hans": "红色盲",
+    "ja": "1型色覚"
   },
   "RixeTeamColourPanel,Refused": {
     "en": "Rejected: insufficient contrast. Default colours remain active in game.",
-    "zh-Hans": "已拒绝：对比度不足。游戏中仍使用默认颜色。"
+    "zh-Hans": "已拒绝：对比度不足。游戏中仍使用默认颜色。",
+    "ja": "拒否：コントラストが不十分です。ゲーム内では既定の色が維持されます。"
   },
   "RixeTeamColourPanel,Reset": {
     "en": "Reset",
-    "zh-Hans": "重置"
+    "zh-Hans": "重置",
+    "ja": "リセット"
   },
   "RixeTeamColourPanel,Scope": {
     "en": "Visible on this PC only.",
-    "zh-Hans": "仅在本机可见。"
+    "zh-Hans": "仅在本机可见。",
+    "ja": "このPCでのみ表示されます。"
   },
   "RixeTeamColourPanel,Title": {
     "en": "Team colours",
-    "zh-Hans": "队伍颜色"
+    "zh-Hans": "队伍颜色",
+    "ja": "チームカラー"
   },
   "RixeTeamColourPanel,Tritan": {
     "en": "Tritanopia",
-    "zh-Hans": "蓝黄色盲"
+    "zh-Hans": "蓝黄色盲",
+    "ja": "3型色覚"
   },
   "RixeTeamColourPanel,Warning": {
     "en": "Warning: may be difficult to distinguish with some types of colour blindness.",
-    "zh-Hans": "注意：部分色觉障碍可能难以区分这些颜色。"
+    "zh-Hans": "注意：部分色觉障碍可能难以区分这些颜色。",
+    "ja": "警告：一部の色覚特性では識別しにくい場合があります。"
   },
   "RixeVoice,HudHelp": {
     "en": "Enter: chat    M: menu",
-    "zh-Hans": "Enter：聊天    M：菜单"
+    "zh-Hans": "Enter：聊天    M：菜单",
+    "ja": "Enter：チャット　M：メニュー"
   }
 }

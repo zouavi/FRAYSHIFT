@@ -109,7 +109,7 @@ def build(root):
 def validate_drafts(inventory, translations):
     expected = {f"{entry['namespace']},{entry['text_id']}": entry["fr_source"] for entry in inventory["keys"]}
     for ident, values in translations.items():
-        if (ident not in expected or not isinstance(values, dict) or set(values) - {"en", "zh-Hans"}
+        if (ident not in expected or not isinstance(values, dict) or set(values) - {"en", "zh-Hans", "ja"}
                 or "en" not in values or not all(isinstance(v, str) and v.strip() for v in values.values())):
             raise ValueError(f"invalid draft entry: {ident}")
         original = sorted(PLACEHOLDER.findall(expected[ident]))
@@ -135,7 +135,7 @@ def main():
     parser.add_argument("--normalize-po", action="store_true", help="remove duplicate UE identifier comments after export")
     args = parser.parse_args()
     if args.normalize_po:
-        for language in ("fr", "en", "zh-Hans"):
+        for language in ("fr", "en", "zh-Hans", "ja"):
             po = ROOT / "Content/Localization/FRAYSHIFT" / language / "FRAYSHIFT.po"
             original = po.read_text(encoding="utf-8")
             normalized = normalize_po(original)
@@ -158,6 +158,7 @@ def main():
           f"{sum(len(c['literal_text_candidates']) for c in inventory['from_string_review'])} literal FromString candidates; "
           f"{sum('en' in v for v in translations.values())} unvalidated EN drafts; "
           f"{sum('zh-Hans' in v for v in translations.values())} unvalidated zh-Hans drafts; "
+          f"{sum('ja' in v for v in translations.values())} unvalidated JA drafts; "
           f"{len(inventory['ui_assets_for_gather'])} UI assets listed, not parsed.")
 
 
