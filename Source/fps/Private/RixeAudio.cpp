@@ -2,6 +2,7 @@
 #include "RixeAudio.h"
 
 #include "RixeCharacterMovement.h"
+#include "RixeCharacter.h"
 #include "RixeDoor.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
@@ -415,8 +416,20 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 	Pending.Reset();
 
 	const AGameStateBase* GS = World->GetGameState();
-	if (GS != TrackedGameState.Get())
+	// Pawn and clock replicate on separate channels. Wait for both before the start cue.
+	const ARixeGameState* State = Cast<ARixeGameState>(GS);
+	const ARixeCharacter* Character = Cast<ARixeCharacter>(PC->GetPawn());
+	const bool bPractice = State && (!State->HasOfficiallyStarted() || (Character && Character->bPracticePawn));
+	if (GS != TrackedGameState.Get() || bPracticeAudio != bPractice)
 	{
+		if (bPracticeAudio)
+		{
+			// A fresh official pawn is not a respawn. Discard practice tails and indicators.
+			StopFinished(true);
+			Markers.Reset();
+			Events.Reset();
+		}
+		bPracticeAudio = bPractice;
 		TrackedGameState = GS;
 		Tracker.Reset();
 		bChatKnown = false;
@@ -436,7 +449,7 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 	LocalSnapshot.Reset();
 	for (TActorIterator<ACharacter> It(World); It; ++It)
 	{
-		if (const ARixeGameState* State = Cast<ARixeGameState>(GS); State && !State->CanObserve(LocalPawn, *It)) continue;
+		if (State && !State->CanObserve(LocalPawn, *It)) continue;
 		const FRixePawnSnapshot S = Snapshot(*It, *It == LocalPawn);
 		Tracker.ObservePawn(S, DeltaTime, Events);
 		if (S.bLocal)
@@ -459,7 +472,7 @@ bool URixeAudioSubsystem::Tick(float DeltaTime)
 			Winning = URixeMatchLibrary::FreeForAllResultFor(Match->GunGameWinners, PC->PlayerState ? PC->PlayerState->GetPlayerName() : FString());
 			LocalTeam = 0;
 		}
-		Tracker.ObserveMatch(Winning, LocalTeam, Match->GetRemainingSeconds(), Match->HasOfficiallyStarted() && Local.Key != 0, Events);
+		Tracker.ObserveMatch(Winning, LocalTeam, Match->GetRemainingSeconds(), !bPracticeAudio && Local.Key != 0, Events);
 	}
 	if (const ARixePlayerState* PS = Cast<ARixePlayerState>(PC->PlayerState))
 	{
