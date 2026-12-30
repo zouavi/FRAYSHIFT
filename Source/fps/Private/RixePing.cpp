@@ -25,7 +25,7 @@ bool FRixePingRate::Allow(double Now)
 
 TConstArrayView<ERixePing> RixePings::Wheel()
 {
-	static const ERixePing Kinds[] = { ERixePing::Here, ERixePing::Enemy, ERixePing::Danger, ERixePing::Help, ERixePing::Regroup, ERixePing::Defend };
+	static const ERixePing Kinds[] = { ERixePing::Here, ERixePing::Enemy, ERixePing::Danger, ERixePing::Help, ERixePing::Regroup, ERixePing::Defend, ERixePing::Reloading, ERixePing::WellPlayed, ERixePing::Thanks };
 	return Kinds;
 }
 
@@ -49,6 +49,9 @@ FText RixePings::Label(ERixePing Kind)
 	case ERixePing::Help: return LOCTEXT("Help", "Besoin d'aide");
 	case ERixePing::Regroup: return LOCTEXT("Regroup", "Regroupement");
 	case ERixePing::Defend: return LOCTEXT("Defend", "À défendre");
+	case ERixePing::Reloading: return LOCTEXT("Reloading", "Je recharge");
+	case ERixePing::WellPlayed: return LOCTEXT("WellPlayed", "Bien joué");
+	case ERixePing::Thanks: return LOCTEXT("Thanks", "Merci");
 	default: return LOCTEXT("Here", "Aller ici");
 	}
 }
@@ -104,7 +107,8 @@ bool RixePings::Make(const APlayerController& Sender, ERixePing Asked, FRixePing
 		return false;
 	}
 	Out.Sender = Sender.PlayerState;
-	if (Asked == ERixePing::Help || Asked == ERixePing::Regroup)
+	if (Asked == ERixePing::Help || Asked == ERixePing::Regroup ||
+		Asked == ERixePing::Reloading || Asked == ERixePing::WellPlayed || Asked == ERixePing::Thanks)
 	{
 		Out.Kind = Asked;
 		Out.Location = Pawn->GetActorLocation();

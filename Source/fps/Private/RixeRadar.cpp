@@ -431,6 +431,12 @@ namespace
 				{ P(-1, 0.35f), P(-0.35f, 0.35f), P(-0.35f, 1) }, { P(1, 0.35f), P(0.35f, 0.35f), P(0.35f, 1) } };
 		case ERixePing::Defend:	// a shield
 			return { { P(-0.9f, -0.9f), P(0.9f, -0.9f), P(0.9f, 0.1f), P(0, 1.1f), P(-0.9f, 0.1f), P(-0.9f, -0.9f) } };
+		case ERixePing::Reloading: // circular arrow
+			return { { P(0.7f, -0.8f), P(-0.2f, -1), P(-1, -0.2f), P(-0.8f, 0.6f), P(0.1f, 1), P(0.9f, 0.4f) }, { P(0.4f, 0.3f), P(0.9f, 0.4f), P(1, 0.95f) } };
+		case ERixePing::WellPlayed: // check
+			return { { P(-1, 0), P(-0.2f, 0.8f), P(1, -1) } };
+		case ERixePing::Thanks: // heart
+			return { { P(0, -0.45f), P(-0.55f, -0.9f), P(-1, -0.45f), P(-0.8f, 0.2f), P(0, 1), P(0.8f, 0.2f), P(1, -0.45f), P(0.55f, -0.9f), P(0, -0.45f) } };
 		default:	// a diamond
 			return { { P(0, -1), P(1, 0), P(0, 1), P(-1, 0), P(0, -1) } };
 		}
@@ -921,7 +927,7 @@ void URixeRadarWidget::PaintWheel(const FGeometry& Geometry, FSlateWindowElement
 	{
 		float Sin, Cos;
 		FMath::SinCos(&Sin, &Cos, UE_TWO_PI * i / Kinds.Num());
-		const FVector2f At = Middle + FVector2f(Sin * 190.f, -Cos * 130.f);
+		const FVector2f At = Middle + FVector2f(Sin * 225.f, -Cos * 152.f);
 		const bool bChosen = i == Chosen;
 		DrawPing(Geometry, Out, Layer, Kinds[i], At - FVector2f(0.f, 18.f), bChosen ? 15.f : 11.f, bChosen ? RixePresentation::Signal : FLinearColor::White);
 		DrawLabel(Geometry, Out, Layer + 2, RixePings::Label(Kinds[i]).ToString(), At + FVector2f(0.f, 4.f), bChosen ? 16 : 14,

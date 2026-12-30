@@ -602,7 +602,7 @@ static void Press(URixeMenuButtonsSubsystem* Menu, const TCHAR* Handler)
 
 struct FLobbyRun
 {
-	bool bHost = false, bGunGame = false, bCreated = false, bCode = false, bLeft = false;
+	bool bHost = false, bGunGame = false, bCreated = false, bCode = false, bLeft = false, bRotate = false;
 	int32 Members = 1, Rounds = 1, Launched = 0;
 	TWeakObjectPtr<UWorld> Seen, Left;
 };
@@ -637,7 +637,11 @@ static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
 	if (Run.Seen != W)
 	{
 		Run.Seen = W;
+		if (Run.bHost && Run.bRotate && Run.Launched == 0 && !Lobby->bAutoRotation)
+			if (auto* Mode = W->GetAuthGameMode<ARixeLobbyMode>()) Mode->ToggleRotation();
 		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: in lobby, gungame %d, map %s"), Lobby->bGunGame ? 1 : 0, *Lobby->MapPackage());
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.playlist: selected %s, gungame %d, rotation %d, revision %d"),
+			*Lobby->SelectedMapPackage(), Lobby->bGunGame ? 1 : 0, Lobby->bAutoRotation ? 1 : 0, Lobby->PlaylistRevision);
 	}
 	if (Run.bHost && !Run.bCode)
 	{
@@ -647,7 +651,7 @@ static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
 	}
 	if (!Me->bLobbyReady)
 	{
-		Me->ServerSetReady(true);
+		Me->ServerSetReady(true, Lobby->PlaylistRevision);
 		return;
 	}
 	ARixeLobbyMode* Mode = Run.bHost ? W->GetAuthGameMode<ARixeLobbyMode>() : nullptr;
@@ -668,6 +672,7 @@ static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
 		}
 		++Run.Launched;
 		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.lobby: launch %d, gungame %d, %d members"), Run.Launched, Lobby->bGunGame ? 1 : 0, Lobby->PlayerArray.Num());
+		UE_LOG(LogRixeTest, Log, TEXT("rixe.test.playlist: launch %d map %s gungame %d"), Run.Launched, *Lobby->SelectedMapPackage(), Lobby->bGunGame ? 1 : 0);
 		if (!Mode->Launch())
 		{
 			UE_LOG(LogRixeTest, Error, TEXT("rixe.test.lobby: launch refused"));
@@ -678,7 +683,7 @@ static void LobbyStep(UGameInstance* GI, FLobbyRun& Run)
 static void Lobby(const TArray<FString>& Args, UWorld* World)
 {
 	FLobbyRun Run;
-	Run.bHost = Args.Num() == 4 && Args[0] == TEXT("host");
+	Run.bHost = (Args.Num() == 4 || (Args.Num() == 5 && Args[4] == TEXT("rotate"))) && Args[0] == TEXT("host");
 	if (!World || (!Run.bHost && !(Args.Num() == 1 && Args[0] == TEXT("guest"))))
 	{
 		UE_LOG(LogRixeTest, Warning, TEXT("Usage: rixe.test.lobby host GUNGAME MEMBERS ROUNDS | guest"));
@@ -689,6 +694,7 @@ static void Lobby(const TArray<FString>& Args, UWorld* World)
 		Run.bGunGame = FCString::Atoi(*Args[1]) != 0;
 		Run.Members = FMath::Max(1, FCString::Atoi(*Args[2]));
 		Run.Rounds = FMath::Max(1, FCString::Atoi(*Args[3]));
+		Run.bRotate = Args.Num() == 5;
 		IFileManager::Get().Delete(*CodeFile(), false, false, true);
 	}
 	TWeakObjectPtr<UGameInstance> WeakGI = World->GetGameInstance();

@@ -22,7 +22,7 @@ public:
 	bool bLobbyHost = false;
 
 	UFUNCTION(Server, Reliable)
-	void ServerSetReady(bool bValue);
+	void ServerSetReady(bool bValue, int32 ChoiceRevision);
 };
 
 UCLASS()
@@ -34,6 +34,8 @@ public:
 	virtual void HandleBeginPlay() override;
 	virtual void OnRep_ReplicatedHasBegunPlay() override;
 	FString MapPackage() const;
+	/** Replicated choice shown to guests before readiness; backdrop stays the loaded map. */
+	FString SelectedMapPackage() const { return NextMapPackage.IsEmpty() ? MapPackage() : NextMapPackage; }
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 
 	UPROPERTY(Replicated)
@@ -42,6 +44,15 @@ public:
 	/** The next match is a Gun Game (spec 52), so every guest sees the mode before being ready. */
 	UPROPERTY(Replicated)
 	bool bGunGame = false;
+
+	UPROPERTY(Replicated)
+	bool bAutoRotation = false;
+
+	UPROPERTY(Replicated)
+	int32 PlaylistRevision = 0;
+
+	UPROPERTY(Replicated)
+	FString NextMapPackage;
 };
 
 UCLASS()
@@ -58,10 +69,15 @@ public:
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override {}
 	bool CanLaunch() const;
 	bool Launch();
+	/** Only called by the local authoritative host lobby panel. Changing the playlist clears readiness. */
+	void ToggleRotation();
 	/** Map URL of the match started from this lobby. */
 	static FString MatchUrl(const FString& MapPackage, bool bGunGame);
 	/** Map URL of the lobby a finished match returns to; keeps the mode. */
 	static FString ReturnUrl(const FString& MapPackage, bool bGunGame);
+private:
+	void RefreshPlaylist();
+	bool bManualGunGame = false;
 };
 
 // A local view target. Its models live in the level but are never pawns or replicated.

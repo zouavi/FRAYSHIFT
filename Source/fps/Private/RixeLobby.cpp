@@ -15,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -25,10 +26,10 @@ void ARixeLobbyMember::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ARixeLobbyMember, bLobbyHost);
 }
 
-void ARixeLobbyMember::ServerSetReady_Implementation(bool bValue)
+void ARixeLobbyMember::ServerSetReady_Implementation(bool bValue, int32 ChoiceRevision)
 {
 	const auto* State = GetWorld()->GetGameState<ARixeLobbyState>();
-	if (!State || State->bLaunching || bLobbyReady == bValue) return;
+	if (!State || State->bLaunching || bLobbyReady == bValue || (bValue && ChoiceRevision != State->PlaylistRevision)) return;
 	bLobbyReady = bValue;
 	ForceNetUpdate();
 }
@@ -53,6 +54,9 @@ void ARixeLobbyState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARixeLobbyState, bLaunching);
 	DOREPLIFETIME(ARixeLobbyState, bGunGame);
+	DOREPLIFETIME(ARixeLobbyState, bAutoRotation);
+	DOREPLIFETIME(ARixeLobbyState, PlaylistRevision);
+	DOREPLIFETIME(ARixeLobbyState, NextMapPackage);
 }
 
 void ARixeLobbyState::HandleBeginPlay()
@@ -107,7 +111,12 @@ void ARixeLobbyMode::InitGame(const FString& MapName, const FString& Options, FS
 void ARixeLobbyMode::InitGameState()
 {
 	Super::InitGameState();
-	GetGameState<ARixeLobbyState>()->bGunGame = FRixeGunGameNames::IsRequested(OptionsString);
+	auto* State = GetGameState<ARixeLobbyState>();
+	bManualGunGame = FRixeGunGameNames::IsRequested(OptionsString);
+	State->bGunGame = bManualGunGame;
+	if (UGameplayStatics::HasOption(OptionsString, TEXT("RixeLobbyReturn")))
+		GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>()->RecordPlaylist({State->MapPackage(), bManualGunGame});
+	RefreshPlaylist();
 }
 
 FString ARixeLobbyMode::MatchUrl(const FString& MapPackage, bool bGunGame)
@@ -139,10 +148,46 @@ void ARixeLobbyMode::GenericPlayerInitialization(AController* NewPlayer)
 	}
 }
 
+void ARixeLobbyMode::RefreshPlaylist()
+{
+	auto* State = GetGameState<ARixeLobbyState>();
+	auto* Codes = GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>();
+	if (!State || !Codes) return;
+	State->bAutoRotation = Codes->RotationEnabled();
+	State->NextMapPackage = State->MapPackage();
+	State->bGunGame = bManualGunGame;
+	if (State->bAutoRotation && !Codes->RecentPlaylist().IsEmpty())
+	{
+		TArray<FRixePlaylistChoice> Eligible;
+		for (const TCHAR* Map : { TEXT("/Game/Variant_Shooter/Lvl_ArenaShooter"), TEXT("/Game/Rixe/Maps/Lvl_RixeDepot") })
+			if (FPackageName::DoesPackageExist(Map))
+				for (const bool bGun : { false, true }) Eligible.Add({FString(Map), bGun});
+		if (const auto Pick = RixePlaylist::Choose(Eligible, Codes->RecentPlaylist()); Pick.IsSet())
+		{
+			State->NextMapPackage = Pick->MapPackage;
+			State->bGunGame = Pick->bGunGame;
+		}
+	}
+	State->ForceNetUpdate();
+}
+
+void ARixeLobbyMode::ToggleRotation()
+{
+	auto* State = GetGameState<ARixeLobbyState>();
+	if (!State || State->bLaunching || !HasAuthority()) return;
+	auto* Codes = GetGameInstance()->GetSubsystem<URixePrivateCodeSubsystem>();
+	if (!Codes) return;
+	Codes->SetRotationEnabled(!Codes->RotationEnabled());
+	++State->PlaylistRevision;
+	for (APlayerState* PS : State->PlayerArray)
+		if (auto* Member = Cast<ARixeLobbyMember>(PS)) { Member->bLobbyReady = false; Member->ForceNetUpdate(); }
+	RefreshPlaylist();
+}
+
 bool ARixeLobbyMode::CanLaunch() const
 {
 	const auto* State = GetWorld()->GetGameState<ARixeLobbyState>();
-	if (!State || State->MapPackage().IsEmpty()) return false;
+	if (!State || State->SelectedMapPackage().IsEmpty()) return false;
 	int32 Ready = 0;
 	for (const APlayerState* PS : State->PlayerArray)
 	{
@@ -155,11 +200,11 @@ bool ARixeLobbyMode::CanLaunch() const
 bool ARixeLobbyMode::Launch()
 {
 	if (!CanLaunch()) return false;
-	// Drop the lobby GameMode override, keep the same map, net driver and private seats.
+	// Drop the lobby GameMode override; travel to the displayed selection, keep the net driver and private seats.
 	auto* State = GetWorld()->GetGameState<ARixeLobbyState>();
 	State->bLaunching = true;
 	State->ForceNetUpdate();
-	if (!GetWorld()->ServerTravel(MatchUrl(State->MapPackage(), State->bGunGame), true))
+	if (!GetWorld()->ServerTravel(MatchUrl(State->SelectedMapPackage(), State->bGunGame), true))
 	{
 		State->bLaunching = false;
 		State->ForceNetUpdate();
