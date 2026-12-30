@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for tool in RixeBugReport RixeIntegrity RixeNetCheck; do
+          for tool in RixeBugReport RixeIntegrity RixeNetCheck RixeLauncher; do
             manifest="Tools/$tool/Cargo.toml"
             cargo "+$RUST_TOOLCHAIN" fmt --manifest-path "$manifest" -- --check
             cargo "+$RUST_TOOLCHAIN" clippy --locked --all-targets --manifest-path "$manifest" -- -D warnings
@@ -62,7 +62,7 @@ jobs:
       - name: Check and test the Rust tools
         shell: pwsh
         run: |
-          foreach ($tool in 'RixeBugReport', 'RixeIntegrity', 'RixeNetCheck') {
+          foreach ($tool in 'RixeBugReport', 'RixeIntegrity', 'RixeNetCheck', 'RixeLauncher') {
             $manifest = "Tools/$tool/Cargo.toml"
             cargo "+$env:RUST_TOOLCHAIN" fmt --manifest-path $manifest -- --check
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
