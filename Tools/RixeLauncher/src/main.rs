@@ -1,5 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 #[cfg(windows)]
+mod location;
+#[cfg(windows)]
 mod ui;
 #[cfg(windows)]
 fn main() {

@@ -1,9 +1,9 @@
-//! Minimal native Win32 interface, without WebView, browser runtime, service,
-//! tray process or background telemetry. Network and hashing run on one worker.
+//! Native launcher UI. One prominent next action, status, progress and optional
+//! maintenance; no web renderer and no background service.
+use crate::location;
 use frayshift_launcher::{client, install::InstallRoot, platform, winhttp::WinHttp};
 use std::{
     cell::RefCell,
-    path::PathBuf,
     ptr::null_mut,
     sync::{
         Arc,
@@ -12,27 +12,57 @@ use std::{
     },
     thread,
 };
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 use windows_sys::Win32::{
     Foundation::*,
+    Globalization::GetUserDefaultUILanguage,
     Graphics::Gdi::*,
     System::LibraryLoader::GetModuleHandleW,
-    UI::{Shell::ShellExecuteW, WindowsAndMessaging::*},
+    UI::{
+        Controls::{DRAWITEMSTRUCT, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED},
+        Input::KeyboardAndMouse::EnableWindow,
+        Shell::ShellExecuteW,
+        WindowsAndMessaging::*,
+    },
 };
-const UPDATE: u16 = 101;
-const VERIFY: u16 = 102;
-const PLAY: u16 = 103;
+const PRIMARY: u16 = 101;
+const UPDATE: u16 = 102;
+const VERIFY: u16 = 103;
 const REPAIR: u16 = 104;
 const ROLLBACK: u16 = 105;
 const ZIP: u16 = 106;
 const CANCEL: u16 = 107;
-const BG: u32 = 0x1d1714;
-const INK: u32 = 0xe8e5de;
-
+const LOCATION: u16 = 108;
+const STATUS: u16 = 201;
+const STATUS_TITLE: u16 = 202;
+const DETAIL: u16 = 203;
+const BG: u32 = 0x171310;
+const PANEL: u32 = 0x241e19;
+const OUTLINE: u32 = 0x433a32;
+const ACCENT: u32 = 0xb3e37d;
+const TEXT: u32 = 0xf3efe9;
+const MUTED: u32 = 0xb6aaa0;
+const INK: u32 = 0x201c15;
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lang {
+    En,
+    Fr,
+}
+impl Lang {
+    fn current() -> Self {
+        if unsafe { GetUserDefaultUILanguage() } & 0x3ff == 0x0c {
+            Self::Fr
+        } else {
+            Self::En
+        }
+    }
+    fn t(self, en: &'static str, fr: &'static str) -> &'static str {
+        if self == Self::Fr { fr } else { en }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
     Update,
     Verify,
@@ -40,59 +70,95 @@ enum Action {
     Repair,
     Rollback,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Setup,
+    Install,
+    Ready,
+    Busy,
+}
+impl Mode {
+    fn from(key: bool, installed: bool, busy: bool) -> Self {
+        if busy {
+            Self::Busy
+        } else if !key {
+            Self::Setup
+        } else if installed {
+            Self::Ready
+        } else {
+            Self::Install
+        }
+    }
+    fn primary(self) -> Option<Action> {
+        match self {
+            Self::Install => Some(Action::Update),
+            Self::Ready => Some(Action::Play),
+            _ => None,
+        }
+    }
+    fn title(self, l: Lang) -> &'static str {
+        match self {
+            Self::Setup => l.t("Release setup required", "Publication à configurer"),
+            Self::Install => l.t("Get ready to play", "Prêt à installer"),
+            Self::Ready => l.t("Game installed", "Jeu installé"),
+            Self::Busy => l.t("Working on your game", "Préparation de votre jeu"),
+        }
+    }
+    fn primary_text(self, l: Lang) -> &'static str {
+        match self {
+            Self::Setup => l.t("Not available yet", "Bientôt disponible"),
+            Self::Install => l.t("INSTALL FRAYSHIFT", "INSTALLER FRAYSHIFT"),
+            Self::Ready => l.t("PLAY FRAYSHIFT", "JOUER À FRAYSHIFT"),
+            Self::Busy => l.t("PLEASE WAIT…", "PATIENTEZ…"),
+        }
+    }
+}
 enum Event {
-    Status(String),
+    Progress(String, u32),
     Done(Result<String, String>),
     Exit,
 }
 struct Ui {
     status: HWND,
-    buttons: Vec<HWND>,
+    title: HWND,
+    path: HWND,
+    primary: HWND,
+    update: HWND,
+    manage: [HWND; 3],
     cancel_button: HWND,
+    location_button: HWND,
     brush: HBRUSH,
+    panel_brush: HBRUSH,
     header_font: HFONT,
+    title_font: HFONT,
+    body_font: HFONT,
+    small_font: HFONT,
+    button_font: HFONT,
     rx: Option<Receiver<Event>>,
     cancel: Arc<AtomicBool>,
     closing: bool,
     key: Option<[u8; 32]>,
+    installed: bool,
+    percent: Option<u32>,
+    lang: Lang,
 }
 thread_local! {static UI:RefCell<Option<Ui>>=const{RefCell::new(None)};}
-fn configured_path() -> Result<PathBuf, String> {
-    let p = PathBuf::from(
-        std::env::var_os("LOCALAPPDATA").ok_or("Local application directory unavailable")?,
-    );
-    let root = std::env::var_os("FRAYSHIFT_INSTALL_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| p.join("FRAYSHIFT-Launcher"));
-    if !root.is_absolute() {
-        return Err("Install directory must be absolute".into());
-    }
-    Ok(root)
-}
-fn root_path() -> Result<PathBuf, String> {
-    let root = configured_path()?;
-    if !root.exists() {
-        std::fs::create_dir(&root).map_err(|e| e.to_string())?;
-    }
-    Ok(root)
-}
 fn action(
     a: Action,
     key: [u8; 32],
     cancel: Arc<AtomicBool>,
     tx: Sender<Event>,
 ) -> Result<String, String> {
-    let root = InstallRoot::open(&root_path()?)?;
+    let root = InstallRoot::open(&location::create_root()?)?;
     if !matches!(a, Action::Verify) && !platform::game_closed()? {
         return Err("Close FRAYSHIFT before this operation.".into());
     }
-    let mut last_progress = String::new();
+    let mut last = (String::new(), 0u32);
     let mut progress = |label: &str, n: u64, total: u64| {
         let pct = (u128::from(n) * 100 / u128::from(total.max(1))) as u32;
-        let msg = format!("{label}: {pct}%");
-        if msg != last_progress {
-            last_progress = msg.clone();
-            let _ = tx.send(Event::Status(msg));
+        if last.0 != label || last.1 != pct {
+            last = (label.into(), pct);
+            let _ = tx.send(Event::Progress(label.into(), pct));
         }
     };
     match a {
@@ -149,50 +215,100 @@ fn action(
         }
     }
 }
-fn set_status(ui: &Ui, value: &str) {
+fn set(h: HWND, text: &str) {
     unsafe {
-        SetWindowTextW(ui.status, wide(value).as_ptr());
+        SetWindowTextW(h, wide(text).as_ptr());
     }
 }
-fn controls(ui: &Ui, busy: bool) {
+fn mode(ui: &Ui) -> Mode {
+    Mode::from(ui.key.is_some(), ui.installed, ui.rx.is_some())
+}
+fn describe(ui: &Ui) {
+    let l = ui.lang;
+    let text=match mode(ui){Mode::Setup=>l.t("This is a private preview. An official signed download must be configured before installation.","Version privée. Le téléchargement signé doit être configuré avant de pouvoir installer le jeu."),Mode::Install=>l.t("Install the game in the selected folder. Files are verified before the first launch.","Installez le jeu dans le dossier choisi. Tous les fichiers sont vérifiés avant le premier lancement."),Mode::Ready=>l.t("Click Play to verify and start, or check for an update. Your saves stay intact.","Cliquez sur Jouer pour vérifier et lancer, ou recherchez une mise à jour. Vos sauvegardes sont conservées."),Mode::Busy=>l.t("The launcher verifies each step. You can pause downloads without losing progress.","Chaque étape est vérifiée. Vous pouvez mettre le téléchargement en pause sans perdre sa progression.")};
+    set(ui.status, text);
+}
+fn refresh(ui: &Ui) {
+    let l = ui.lang;
+    let m = mode(ui);
+    set(ui.title, m.title(l));
+    set(ui.primary, m.primary_text(l));
+    set(
+        ui.path,
+        &location::configured_path()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| l.t("Location unavailable", "Dossier indisponible").into()),
+    );
     unsafe {
-        for h in &ui.buttons {
-            EnableWindow(*h, (!busy && ui.key.is_some()) as i32);
+        EnableWindow(ui.primary, m.primary().is_some() as i32);
+        EnableWindow(ui.update, (m == Mode::Ready) as i32);
+        for h in ui.manage {
+            EnableWindow(h, (m == Mode::Ready) as i32);
         }
-        EnableWindow(ui.cancel_button, busy as i32);
+        EnableWindow(ui.cancel_button, (m == Mode::Busy) as i32);
+        ShowWindow(
+            ui.cancel_button,
+            if m == Mode::Busy { SW_SHOW } else { SW_HIDE },
+        );
+        EnableWindow(
+            ui.location_button,
+            (m != Mode::Busy && std::env::var_os("FRAYSHIFT_INSTALL_ROOT").is_none()) as i32,
+        );
     }
 }
-fn begin(a: Action) {
-    UI.with_borrow_mut(|state| {
-        let Some(ui) = state.as_mut() else {
+fn begin(hwnd: HWND, a: Action) {
+    UI.with_borrow_mut(|s| {
+        let Some(ui) = s.as_mut() else {
             return;
         };
         if ui.rx.is_some() {
             return;
         }
         let Some(key) = ui.key else {
-            set_status(ui, "Production signing key is not configured.");
             return;
         };
         ui.cancel.store(false, Ordering::Relaxed);
         let cancel = Arc::clone(&ui.cancel);
         let (tx, rx) = mpsc::channel();
         ui.rx = Some(rx);
-        controls(ui, true);
-        set_status(ui, "Working — keep this window open.");
+        ui.percent = None;
+        refresh(ui);
+        describe(ui);
+        let _ = unsafe { InvalidateRect(hwnd, std::ptr::null(), 1) };
         thread::spawn(move || {
-            let result = action(a, key, cancel, tx.clone());
-            let _ = tx.send(Event::Done(result));
+            let r = action(a, key, cancel, tx.clone());
+            let _ = tx.send(Event::Done(r));
         });
     });
 }
-unsafe fn child(
+fn font(height: i32, weight: i32) -> HFONT {
+    unsafe {
+        CreateFontW(
+            height,
+            0,
+            0,
+            0,
+            weight,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET as u32,
+            OUT_DEFAULT_PRECIS as u32,
+            CLIP_DEFAULT_PRECIS as u32,
+            CLEARTYPE_QUALITY as u32,
+            DEFAULT_PITCH as u32,
+            wide("Segoe UI").as_ptr(),
+        )
+    }
+}
+fn child(
     parent: HWND,
     class: &str,
     text: &str,
     id: u16,
     rect: (i32, i32, i32, i32),
     style: u32,
+    font: HFONT,
 ) -> HWND {
     let (x, y, w, h) = rect;
     let handle = unsafe {
@@ -211,156 +327,271 @@ unsafe fn child(
             null_mut(),
         )
     };
-    unsafe {
-        SendMessageW(
-            handle,
-            WM_SETFONT,
-            GetStockObject(DEFAULT_GUI_FONT) as usize,
-            1,
-        )
-    };
+    unsafe { SendMessageW(handle, WM_SETFONT, font as usize, 1) };
     handle
+}
+fn button(parent: HWND, text: &str, id: u16, rect: (i32, i32, i32, i32), f: HFONT) -> HWND {
+    child(
+        parent,
+        "BUTTON",
+        text,
+        id,
+        rect,
+        WS_TABSTOP | BS_OWNERDRAW as u32,
+        f,
+    )
+}
+fn label(parent: HWND, text: &str, id: u16, rect: (i32, i32, i32, i32), f: HFONT) -> HWND {
+    child(
+        parent, "STATIC", text, id, rect, 0x0080, // SS_NOPREFIX (left-aligned static text)
+        f,
+    )
+}
+fn fill(hdc: HDC, rect: RECT, c: u32) {
+    unsafe {
+        let b = CreateSolidBrush(c);
+        FillRect(hdc, &rect, b);
+        DeleteObject(b);
+    }
+}
+fn rect(x: i32, y: i32, w: i32, h: i32) -> RECT {
+    RECT {
+        left: x,
+        top: y,
+        right: x + w,
+        bottom: y + h,
+    }
+}
+fn draw_button(d: &DRAWITEMSTRUCT) -> LRESULT {
+    let disabled = d.itemState & ODS_DISABLED != 0;
+    let pressed = d.itemState & ODS_SELECTED != 0;
+    let primary = d.CtlID == PRIMARY as u32;
+    let (bg, fg, border) = if disabled {
+        (0x302a25, 0x9b8e82, 0x3b342d)
+    } else if primary {
+        (if pressed { 0x8dbd5e } else { ACCENT }, INK, ACCENT)
+    } else {
+        (if pressed { 0x473b30 } else { 0x302a24 }, TEXT, OUTLINE)
+    };
+    let r = d.rcItem;
+    fill(d.hDC, r, BG);
+    unsafe {
+        let brush = CreateSolidBrush(bg);
+        let pen = CreatePen(PS_SOLID, 1, border);
+        let oldb = SelectObject(d.hDC, brush);
+        let oldp = SelectObject(d.hDC, pen);
+        RoundRect(d.hDC, r.left, r.top, r.right, r.bottom, 9, 9);
+        SelectObject(d.hDC, oldb);
+        SelectObject(d.hDC, oldp);
+        DeleteObject(brush);
+        DeleteObject(pen);
+        let mut text = [0u16; 256];
+        let n = GetWindowTextW(d.hwndItem, text.as_mut_ptr(), text.len() as i32).max(0);
+        let f = SendMessageW(d.hwndItem, WM_GETFONT, 0, 0) as HGDIOBJ;
+        let oldf = if f.is_null() {
+            null_mut()
+        } else {
+            SelectObject(d.hDC, f)
+        };
+        SetTextColor(d.hDC, fg);
+        SetBkMode(d.hDC, TRANSPARENT as i32);
+        let mut r = r;
+        DrawTextW(
+            d.hDC,
+            text.as_ptr(),
+            n,
+            &mut r,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS,
+        );
+        if !oldf.is_null() {
+            SelectObject(d.hDC, oldf);
+        }
+        if d.itemState & ODS_FOCUS != 0 && !disabled {
+            let r = rect(
+                r.left + 4,
+                r.top + 4,
+                r.right - r.left - 8,
+                r.bottom - r.top - 8,
+            );
+            DrawFocusRect(d.hDC, &r);
+        }
+    }
+    1
+}
+fn progress_text(l: Lang, label: &str, pct: u32) -> String {
+    let name = match label {
+        "Manifest" => l.t("Checking release", "Vérification de la version"),
+        "Game" => l.t("Downloading game", "Téléchargement du jeu"),
+        "Differential update" => l.t("Downloading update", "Téléchargement de la mise à jour"),
+        "Launcher" => l.t("Updating launcher", "Mise à jour du launcher"),
+        "Repair download" => l.t("Downloading repair files", "Téléchargement pour réparation"),
+        _ => l.t(
+            "Preparing full download",
+            "Préparation du téléchargement complet",
+        ),
+    };
+    format!("{name} — {pct}%")
 }
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match msg {
         WM_CREATE => {
+            let lang = Lang::current();
             let brush = unsafe { CreateSolidBrush(BG) };
-            let font = unsafe {
-                CreateFontW(
-                    32,
-                    0,
-                    0,
-                    0,
-                    FW_BOLD as i32,
-                    0,
-                    0,
-                    0,
-                    DEFAULT_CHARSET as u32,
-                    OUT_DEFAULT_PRECIS as u32,
-                    CLIP_DEFAULT_PRECIS as u32,
-                    DEFAULT_QUALITY as u32,
-                    DEFAULT_PITCH as u32,
-                    wide("Segoe UI").as_ptr(),
-                )
-            };
-            let header = unsafe { child(hwnd, "STATIC", "FRAYSHIFT", 0, (28, 20, 440, 48), 0) };
-            unsafe {
-                SendMessageW(header, WM_SETFONT, font as usize, 1);
-            }
-            unsafe {
-                child(
+            let panel_brush = unsafe { CreateSolidBrush(PANEL) };
+            let header_font = font(38, 800);
+            let title_font = font(24, 650);
+            let body_font = font(18, 400);
+            let small_font = font(15, 400);
+            let button_font = font(18, 650);
+            label(hwnd, "FRAYSHIFT", 204, (28, 17, 300, 45), header_font);
+            label(
+                hwnd,
+                lang.t("//  GAME LAUNCHER", "//  LANCEUR DU JEU"),
+                0,
+                (313, 34, 355, 25),
+                small_font,
+            );
+            let title = label(hwnd, "", STATUS_TITLE, (43, 93, 620, 35), title_font);
+            let status = label(hwnd, "", STATUS, (45, 134, 610, 47), body_font);
+            let primary = button(hwnd, "", PRIMARY, (44, 190, 303, 46), button_font);
+            let update = button(
+                hwnd,
+                lang.t("Check for updates", "Rechercher une mise à jour"),
+                UPDATE,
+                (359, 190, 305, 46),
+                body_font,
+            );
+            let cancel_button = button(
+                hwnd,
+                lang.t("Pause", "Pause"),
+                CANCEL,
+                (560, 245, 104, 30),
+                small_font,
+            );
+            label(
+                hwnd,
+                lang.t("INSTALLATION FOLDER", "DOSSIER D’INSTALLATION"),
+                0,
+                (28, 291, 380, 22),
+                small_font,
+            );
+            let path = label(hwnd, "", DETAIL, (28, 318, 530, 27), body_font);
+            let location_button = button(
+                hwnd,
+                lang.t("Change", "Modifier"),
+                LOCATION,
+                (563, 306, 117, 36),
+                body_font,
+            );
+            label(
+                hwnd,
+                lang.t("MANAGE GAME", "GÉRER LE JEU"),
+                0,
+                (28, 360, 360, 22),
+                small_font,
+            );
+            let manage = [
+                button(
                     hwnd,
-                    "STATIC",
-                    "WINDOWS LAUNCHER   /   Private development",
-                    0,
-                    (30, 72, 540, 24),
-                    0,
-                );
-                child(
+                    lang.t("Verify files", "Vérifier les fichiers"),
+                    VERIFY,
+                    (28, 385, 210, 39),
+                    body_font,
+                ),
+                button(
                     hwnd,
-                    "STATIC",
-                    "Fast updates  •  verified files  •  no background service",
-                    0,
-                    (30, 100, 540, 24),
-                    0,
-                );
-            }
+                    lang.t("Repair game", "Réparer le jeu"),
+                    REPAIR,
+                    (249, 385, 210, 39),
+                    body_font,
+                ),
+                button(
+                    hwnd,
+                    lang.t("Restore previous", "Version précédente"),
+                    ROLLBACK,
+                    (470, 385, 210, 39),
+                    body_font,
+                ),
+            ];
+            button(
+                hwnd,
+                lang.t("Download ZIP instead", "Télécharger le ZIP"),
+                ZIP,
+                (28, 442, 207, 36),
+                body_font,
+            );
+            label(
+                hwnd,
+                lang.t(
+                    "No background service. Player data stays separate.",
+                    "Aucun service en arrière-plan. Sauvegardes séparées.",
+                ),
+                0,
+                (247, 451, 440, 28),
+                small_font,
+            );
             let key = client::production_key();
-            let status_text = if key.is_some() {
-                "Ready. Check for an update or launch your verified game."
-            } else {
-                "Signing key not configured. This private build cannot download or launch public releases."
-            };
-            let status = unsafe { child(hwnd, "STATIC", status_text, 0, (30, 138, 535, 64), 0) };
-            let mut buttons = Vec::new();
-            for (id, label, rect) in [
-                (UPDATE, "Install / update", (30, 218, 162, 42)),
-                (PLAY, "Play", (206, 218, 162, 42)),
-                (VERIFY, "Verify files", (382, 218, 162, 42)),
-                (REPAIR, "Repair", (30, 274, 162, 36)),
-                (ROLLBACK, "Restore previous", (206, 274, 162, 36)),
-            ] {
-                buttons.push(unsafe {
-                    child(
-                        hwnd,
-                        "BUTTON",
-                        label,
-                        id,
-                        rect,
-                        WS_TABSTOP | BS_PUSHBUTTON as u32,
-                    )
-                });
-            }
-            unsafe {
-                child(
-                    hwnd,
-                    "BUTTON",
-                    "ZIP backup",
-                    ZIP,
-                    (382, 274, 162, 36),
-                    WS_TABSTOP | BS_PUSHBUTTON as u32,
-                );
-            }
-            let cancel_button = unsafe {
-                child(
-                    hwnd,
-                    "BUTTON",
-                    "Pause download",
-                    CANCEL,
-                    (30, 326, 162, 34),
-                    WS_TABSTOP | BS_PUSHBUTTON as u32,
-                )
-            };
-            unsafe {
-                child(
-                    hwnd,
-                    "STATIC",
-                    "Your player data is separate from all installed versions.",
-                    0,
-                    (205, 334, 355, 36),
-                    0,
-                );
-            }
+            let installed = location::installed();
             let ui = Ui {
                 status,
-                buttons,
+                title,
+                path,
+                primary,
+                update,
+                manage,
                 cancel_button,
+                location_button,
                 brush,
-                header_font: font,
+                panel_brush,
+                header_font,
+                title_font,
+                body_font,
+                small_font,
+                button_font,
                 rx: None,
                 cancel: Arc::new(AtomicBool::new(false)),
                 closing: false,
                 key,
+                installed,
+                percent: None,
+                lang,
             };
-            controls(&ui, false);
+            refresh(&ui);
+            describe(&ui);
             UI.with_borrow_mut(|s| *s = Some(ui));
             unsafe {
                 SetTimer(hwnd, 1, 125, None);
-            }
-            // Existing installations check and apply new authenticated releases on startup.
-            if key.is_some() && configured_path().is_ok_and(|p| p.join("activations").is_dir()) {
-                begin(Action::Update);
+            };
+            if key.is_some() && installed {
+                begin(hwnd, Action::Update);
             }
             0
         }
+        WM_DRAWITEM => {
+            if l == 0 {
+                0
+            } else {
+                draw_button(unsafe { &*(l as *const DRAWITEMSTRUCT) })
+            }
+        }
         WM_COMMAND => {
             match (w & 0xffff) as u16 {
-                UPDATE => begin(Action::Update),
-                VERIFY => begin(Action::Verify),
-                PLAY => begin(Action::Play),
-                REPAIR => begin(Action::Repair),
+                PRIMARY => {
+                    let action = UI.with_borrow(|s| s.as_ref().and_then(|ui| mode(ui).primary()));
+                    if let Some(action) = action {
+                        begin(hwnd, action);
+                    }
+                }
+                UPDATE => begin(hwnd, Action::Update),
+                VERIFY => begin(hwnd, Action::Verify),
+                REPAIR => begin(hwnd, Action::Repair),
                 ROLLBACK => {
+                    let lang = UI.with_borrow(|s| s.as_ref().map(|u| u.lang).unwrap_or(Lang::En));
                     if unsafe {
-                        MessageBoxW(
-                            hwnd,
-                            wide("Restore the last verified version? Player data stays in place.")
-                                .as_ptr(),
-                            wide("FRAYSHIFT").as_ptr(),
-                            MB_YESNO | MB_ICONQUESTION,
-                        )
+                        MessageBoxW(hwnd,wide(lang.t("Restore the last verified version? Player data stays in place.","Restaurer la version précédente vérifiée ? Vos sauvegardes restent en place.")).as_ptr(),wide("FRAYSHIFT").as_ptr(),MB_YESNO|MB_ICONQUESTION)
                     } == IDYES
                     {
-                        begin(Action::Rollback);
+                        begin(hwnd, Action::Rollback);
                     }
                 }
                 ZIP => unsafe {
@@ -376,11 +607,52 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                 CANCEL => UI.with_borrow(|s| {
                     if let Some(ui) = s.as_ref() {
                         ui.cancel.store(true, Ordering::Relaxed);
-                        set_status(ui, "Pausing safely…");
+                        set(ui.status, ui.lang.t("Pausing safely…", "Mise en pause…"));
                     }
                 }),
+                LOCATION => {
+                    let lang = UI.with_borrow(|s| s.as_ref().map(|u| u.lang).unwrap_or(Lang::En));
+                    match location::choose_folder(
+                        hwnd,
+                        lang.t(
+                            "Choose the directory where FRAYSHIFT will be installed.",
+                            "Choisissez le disque ou dossier d'installation de FRAYSHIFT.",
+                        ),
+                    ) {
+                        Ok(Some(path)) => {
+                            let agree = if location::installed() {
+                                (unsafe {
+                                    MessageBoxW(hwnd,wide(lang.t("Changing the folder does not move your existing game or saves. Continue?","Changer le dossier ne déplace pas le jeu ni vos sauvegardes actuelles. Continuer ?")).as_ptr(),wide("FRAYSHIFT").as_ptr(),MB_YESNO|MB_ICONQUESTION)
+                                }) == IDYES
+                            } else {
+                                true
+                            };
+                            if agree {
+                                let result = location::save_path(&path);
+                                UI.with_borrow_mut(|s| {
+                                    if let Some(ui) = s.as_mut() {
+                                        match result {
+                                            Ok(()) => {
+                                                ui.installed = location::installed();
+                                                refresh(ui);
+                                                describe(ui);
+                                            }
+                                            Err(e) => set(ui.status, &e),
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(e) => UI.with_borrow(|s| {
+                            if let Some(ui) = s.as_ref() {
+                                set(ui.status, &e);
+                            }
+                        }),
+                    }
+                }
                 _ => {}
-            };
+            }
             0
         }
         WM_TIMER => {
@@ -394,11 +666,35 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                         .unwrap_or_default();
                     for e in events {
                         match e {
-                            Event::Status(t) => set_status(ui, &t),
-                            Event::Done(r) => {
-                                set_status(ui, &r.unwrap_or_else(|e| format!("Stopped: {e}")));
+                            Event::Progress(label, pct) => {
+                                ui.percent = Some(pct);
+                                set(ui.status, &progress_text(ui.lang, &label, pct));
+                                unsafe { InvalidateRect(hwnd, std::ptr::null(), 1) };
+                            }
+                            Event::Done(result) => {
                                 ui.rx = None;
-                                controls(ui, false);
+                                ui.installed = location::installed();
+                                ui.percent = None;
+                                refresh(ui);
+                                match result {
+                                    Ok(t) => {
+                                        if ui.lang == Lang::Fr {
+                                            set(ui.status, "Opération terminée et vérifiée.");
+                                        } else {
+                                            set(ui.status, &t);
+                                        }
+                                    }
+                                    Err(e) => {
+                                        set(
+                                            ui.status,
+                                            &format!(
+                                                "{} {e}",
+                                                ui.lang.t("Stopped:", "Interrompu :")
+                                            ),
+                                        );
+                                    }
+                                }
+                                unsafe { InvalidateRect(hwnd, std::ptr::null(), 1) };
                                 if ui.closing {
                                     close = true;
                                 }
@@ -415,29 +711,60 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             }
             0
         }
-        WM_CTLCOLORSTATIC => UI.with_borrow(|s| {
-            if let Some(ui) = s.as_ref() {
-                unsafe {
-                    SetTextColor(w as HDC, INK);
-                    SetBkColor(w as HDC, BG);
+        WM_CTLCOLORSTATIC => UI.with(|s| {
+            if let Ok(state) = s.try_borrow()
+                && let Some(ui) = state.as_ref()
+            {
+                let id = unsafe { GetDlgCtrlID(l as HWND) } as u16;
+                let (brush, bg, color) = if matches!(id, STATUS | STATUS_TITLE) {
+                    (
+                        ui.panel_brush,
+                        PANEL,
+                        if id == STATUS_TITLE { TEXT } else { MUTED },
+                    )
+                } else if id == DETAIL || id == 204 {
+                    (ui.brush, BG, TEXT)
+                } else {
+                    (
+                        ui.brush,
+                        BG,
+                        if l as HWND == ui.title { TEXT } else { MUTED },
+                    )
                 };
-                ui.brush as LRESULT
-            } else {
-                unsafe { DefWindowProcW(hwnd, msg, w, l) }
-            }
-        }),
-        WM_ERASEBKGND => UI.with_borrow(|s| {
-            if let Some(ui) = s.as_ref() {
-                let mut rect: RECT = unsafe { std::mem::zeroed() };
                 unsafe {
-                    GetClientRect(hwnd, &mut rect);
-                    FillRect(w as HDC, &rect, ui.brush);
+                    SetTextColor(w as HDC, color);
+                    SetBkColor(w as HDC, bg);
                 }
-                1
+                brush as LRESULT
             } else {
                 unsafe { DefWindowProcW(hwnd, msg, w, l) }
             }
         }),
+        WM_ERASEBKGND => {
+            let mut r: RECT = unsafe { std::mem::zeroed() };
+            unsafe {
+                GetClientRect(hwnd, &mut r);
+            };
+            fill(w as HDC, r, BG);
+            fill(w as HDC, rect(24, 81, 660, 195), PANEL);
+            fill(w as HDC, rect(24, 81, 3, 195), ACCENT);
+            fill(w as HDC, rect(28, 350, 652, 1), OUTLINE);
+            fill(w as HDC, rect(28, 432, 652, 1), OUTLINE);
+            UI.with(|s| {
+                if let Ok(state) = s.try_borrow()
+                    && let Some(ui) = state.as_ref()
+                    && let Some(pct) = ui.percent
+                {
+                    fill(w as HDC, rect(45, 253, 499, 9), OUTLINE);
+                    fill(
+                        w as HDC,
+                        rect(45, 253, (499 * pct.min(100) / 100) as i32, 9),
+                        ACCENT,
+                    );
+                }
+            });
+            1
+        }
         WM_CLOSE => {
             let busy = UI.with_borrow_mut(|s| {
                 if let Some(ui) = s.as_mut()
@@ -445,7 +772,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                 {
                     ui.closing = true;
                     ui.cancel.store(true, Ordering::Relaxed);
-                    set_status(ui, "Stopping safely.");
+                    set(ui.status, ui.lang.t("Stopping safely…", "Arrêt en cours…"));
                     return true;
                 }
                 false
@@ -465,7 +792,16 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                 if let Some(ui) = s.take() {
                     unsafe {
                         DeleteObject(ui.brush);
-                        DeleteObject(ui.header_font);
+                        DeleteObject(ui.panel_brush);
+                        for f in [
+                            ui.header_font,
+                            ui.title_font,
+                            ui.body_font,
+                            ui.small_font,
+                            ui.button_font,
+                        ] {
+                            DeleteObject(f);
+                        }
                     }
                 }
             });
@@ -498,8 +834,8 @@ pub fn run() -> Result<(), String> {
             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
-            600,
-            420,
+            720,
+            540,
             null_mut(),
             null_mut(),
             instance,
@@ -510,6 +846,13 @@ pub fn run() -> Result<(), String> {
         return Err("Cannot create launcher window".into());
     }
     unsafe {
+        let dark: i32 = 1;
+        let _ = windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(
+            hwnd,
+            20,
+            (&dark as *const i32).cast(),
+            4,
+        );
         ShowWindow(hwnd, SW_SHOW);
         UpdateWindow(hwnd);
     };
@@ -520,9 +863,26 @@ pub fn run() -> Result<(), String> {
             break;
         }
         unsafe {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
+            if IsDialogMessageW(hwnd, &msg) == 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
         }
     }
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn main_action_matches_truth() {
+        assert_eq!(Mode::from(false, false, false).primary(), None);
+        assert_eq!(
+            Mode::from(true, false, false).primary(),
+            Some(Action::Update)
+        );
+        assert_eq!(Mode::from(true, true, false).primary(), Some(Action::Play));
+        assert_eq!(Mode::from(true, true, true).primary(), None);
+        assert_eq!(Mode::Ready.primary_text(Lang::Fr), "JOUER À FRAYSHIFT");
+    }
 }
