@@ -33,7 +33,29 @@ pub fn redact_logs(text: &str, keep: usize) -> String {
 /// so any line mentioning "chat" (for example `rixe.test.chat`, `[Chat]`) or "voice" goes.
 pub fn is_private_line(line: &str) -> bool {
     let lower = line.to_lowercase();
-    lower.contains("voice") || lower.contains("chat")
+    lower.contains("voice")
+        || lower.contains("chat")
+        || lower.contains("logrixelocalmusic:")
+        || lower.contains("logrixeaudiocheck:")
+        || has_media_filename(&lower)
+}
+
+// Local-media names can themselves expose private information. Do not retain a
+// filename even when a path was already partly redacted; the caller can emit a
+// separate path-free diagnostic code. Match whole extension tokens, not ".wavetable".
+fn has_media_filename(lower: &str) -> bool {
+    [
+        ".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wma", ".aiff", ".aif",
+    ]
+    .iter()
+    .any(|ext| {
+        lower.match_indices(ext).any(|(start, _)| {
+            lower[start + ext.len()..]
+                .chars()
+                .next()
+                .is_none_or(|c| !c.is_alphanumeric() && c != '_')
+        })
+    })
 }
 
 pub fn redact_line(line: &str) -> String {
@@ -535,5 +557,42 @@ mod tests {
         assert_eq!(redact_logs(text, 3), "three <email>\nfour\n");
         assert_eq!(redact_logs(text, 400), "one\nthree <email>\nfour\n");
         assert_eq!(redact_logs("", 5), "");
+    }
+}
+
+#[cfg(test)]
+mod private_media_tests {
+    use super::*;
+    #[test]
+    fn local_media_and_audio_device_details_not_exported() {
+        let cases = [
+            r#"LogAudio: Warning: open failed D:\Chill Mix\Fictional Private Song.wav"#,
+            r#"LogAudio: Error: file="C:/Users/Test Person/Music/Private Album.MP3""#,
+            r#"LogAudio: Warning: \\nas\Music\Secret name.ogg"#,
+            r#"LogAudio: Error: /home/fake/Music/秘密.flac"#,
+            r#"LogAudio: Error: file:///D:/music/track%20private.m4a"#,
+            "LogRixeLocalMusic: Error: fictional path without suffix",
+            "LogRixeAudioCheck: Warning: fictional mic device name",
+            "LogAudio: Warning: lovely secret song.opus",
+            "LogRixeLocalMusic: Display: private file selected",
+        ];
+        for line in cases {
+            assert!(
+                is_private_line(line),
+                "must classify synthetic sensitive log"
+            );
+            assert!(
+                redact_logs(line, 10).is_empty(),
+                "must not export private media"
+            );
+        }
+    }
+    #[test]
+    fn normal_diagnostics_kept() {
+        let text = "LogAudio: Warning: output failed code=3\nLogRenderer: Error: shader missing\nLogAsset: Warning: file.wavetable invalid";
+        let report = redact_logs(text, 10);
+        assert!(report.contains("output failed"));
+        assert!(report.contains("shader missing"));
+        assert!(report.contains("wavetable invalid"));
     }
 }

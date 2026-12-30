@@ -63,6 +63,17 @@ bool FRixeBugSanitizeTest::RunTest(const FString& Parameters)
 		TEXT("[2026.12.12-10.00.03:000][  4]LogRixe: Warning: token=abc123\n")
 		TEXT("[2026.12.12-10.00.04:000][  5]LogRenderer: Error: shader missing\n");
 	const FString Kept = RixeBugReport::ErrorLines(Log, Names);
+	const FString PrivateMedia = TEXT("LogAudio: Warning: D:\\Chill Mix\\Fictional Private Song.wav\n")
+		TEXT("LogAudio: Error: C:/Music/Private Album.MP3\n")
+		TEXT("LogRixeLocalMusic: Error: fictional file without extension\n")
+		TEXT("LogRixeAudioCheck: Warning: fictional microphone name\n")
+		TEXT("LogAudio: Warning: output failed code=3\n")
+		TEXT("LogAsset: Warning: file.wavetable invalid\n");
+	const FString KeptMedia = RixeBugReport::ErrorLines(PrivateMedia, Names);
+	TestFalse(TEXT("no private media or device names"), KeptMedia.Contains(TEXT("Private Song")) ||
+		KeptMedia.Contains(TEXT("Private Album")) || KeptMedia.Contains(TEXT("fictional file")) || KeptMedia.Contains(TEXT("fictional microphone")));
+	TestTrue(TEXT("safe audio diagnostics preserved"), KeptMedia.Contains(TEXT("output failed")) && KeptMedia.Contains(TEXT("wavetable invalid")));
+
 	TestTrue(TEXT("error lines kept"), Kept.Contains(TEXT("LogRenderer: Error: shader missing")) && Kept.Contains(TEXT("TIMED OUT")));
 	TestFalse(TEXT("other lines, addresses, chat, secrets and stamps left out"), Kept.Contains(TEXT("Join request")) || Kept.Contains(TEXT("10.0.0.9"))
 		|| Kept.Contains(TEXT("Bob")) || Kept.Contains(TEXT("abc123")) || Kept.Contains(TEXT("2026.12.12")));

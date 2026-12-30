@@ -329,8 +329,22 @@ namespace RixeBugReport
 			{
 				continue;
 			}
+			// Personal media filenames and audio-device checks never enter a report.
+			// The media/audio feature should report safe error codes rather than names/paths.
+			const FString Lower = Line.ToLower();
+			bool bPrivate = Lower.Contains(TEXT("logrixelocalmusic:")) || Lower.Contains(TEXT("logrixeaudiocheck:"));
+			for (const TCHAR* Extension : { TEXT(".wav"), TEXT(".mp3"), TEXT(".flac"), TEXT(".ogg"), TEXT(".opus"),
+				TEXT(".m4a"), TEXT(".aac"), TEXT(".wma"), TEXT(".aiff"), TEXT(".aif") })
+			{
+				for (int32 At = Lower.Find(Extension); At != INDEX_NONE;)
+				{
+					const int32 End = At + FCString::Strlen(Extension);
+					bPrivate |= End == Lower.Len() || (!FChar::IsAlnum(Lower[End]) && Lower[End] != TEXT('_'));
+					if (bPrivate || End >= Lower.Len()) break;
+					At = Lower.Find(Extension, ESearchCase::CaseSensitive, ESearchDir::FromStart, End);
+				}
+			}
 			// Nothing of a line that speaks of a secret or of what players wrote.
-			bool bPrivate = false;
 			for (const TCHAR* Word : { TEXT("password"), TEXT("passphrase"), TEXT("token"), TEXT("secret"), TEXT("chat"),
 				TEXT("Name="), TEXT("/profil"), TEXT("Authorization") })
 			{
