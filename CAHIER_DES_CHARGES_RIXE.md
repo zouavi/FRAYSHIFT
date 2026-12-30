@@ -2135,9 +2135,17 @@ Créer un mode indépendant des parties compétitives dans lequel les joueurs pa
 - Afficher un chronomètre précis, les temps intermédiaires et le temps final. Permettre de recommencer rapidement un parcours.
 - Prévoir plusieurs niveaux de difficulté et des parcours de durées variées, des circuits courts axés sur un mouvement précis aux parcours plus longs combinant plusieurs techniques.
 - Enregistrer les meilleurs temps personnels et, si un classement en ligne est proposé, séparer clairement les classements par parcours, difficulté et version du circuit.
-- Garantir des conditions de comparaison identiques : même configuration du parcours, mêmes règles de déplacement et détection des raccourcis ou exploits qui invalideraient un temps.
+- Garantir des conditions de comparaison identiques : même configuration du parcours et mêmes règles de déplacement. Les raccourcis accessibles par les mouvements normaux sont valides ; seuls les exploits (téléportation incohérente, sortie illégitime du monde, manipulation du chronomètre ou des règles) invalident un temps.
 - Permettre de s'entraîner sans pression de classement et de consulter ses temps précédents pour mesurer ses progrès.
 - Ne donner aucun avantage, bonus ou progression compétitive aux résultats obtenus dans ce mode.
+
+### 48.1.1 Précision du propriétaire du 30 décembre 2026 : parkour libre
+- Prendre VHOLUME (Steam) comme référence de liberté de mouvement et de fluidité du parkour FPS, sans copier ses niveaux, ressources, musique ni code. Créer une identité visuelle propre à FRAYSHIFT.
+- Prévoir **deux cartes distinctes et leurs décors originaux** au premier lancement de ce mode. Les alternatives de difficulté dans un même décor ne remplacent pas deux cartes. Étendre ensuite le nombre de cartes progressivement.
+- Permettre de courir, conserver son élan en l'air, sauter, glisser, grimper et enchaîner des déplacements sur les murs et des sauts muraux. Les adaptations spécifiques au parkour restent isolées du déplacement et de l'équilibrage des modes PvP.
+- Privilégier des niveaux ouverts comportant plusieurs itinéraires et des raccourcis découverts librement. Le chronomètre mesure le trajet entre le départ et l'arrivée spatiale ; les repères et temps intermédiaires ne doivent pas imposer un slalom. La marche arrière et l'exploration légitime ne doivent pas invalider un record.
+- Permettre une session sans pression : explorer à son rythme, recommencer immédiatement, afficher son temps et ses records si souhaité. Les huit secondes d'échauffement communes sont exclues du temps officiel. Aucune progression compétitive dans ce mode.
+- Avant de déclarer ce mode terminé, valider de vrais parcours et leurs raccourcis sur les deux cartes, les mouvements chaînés, les retours/restarts, la musique facultative et le rendu sur les préréglages graphiques. Cette précision décrit l'objectif, pas l'état d'implémentation.
 
 ### 48.2 Ambiance musicale et satisfaction
 - Intégrer au lancement une sélection de trois morceaux musicaux au maximum, originaux ou correctement licenciés, spécialement choisis ou composés pour rendre les parcours agréables, rythmés et satisfaisants à terminer. Cette limite concerne la sélection officielle intégrée au jeu et pourra évoluer ultérieurement après décision explicite.
