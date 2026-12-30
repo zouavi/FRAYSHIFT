@@ -41,4 +41,4 @@ Versionner manifeste, PO, archives, locmeta et locres ensemble. Les tests compar
 
 Rejouer les quatre langues depuis l’accueil et au redémarrage, à 960 × 600 et 1920 × 1080. Vérifier les touches, les réglages, les classes, les erreurs, le salon et le HUD. Inspecter le contenu du package et la police CJK, et tester le changement sans arguments de langue. Faire relire les traductions en contexte et contrôler l’IME. Ne pas déduire d’un test local la validation réseau ou la conformité d’une distribution publique.
 
-Le japonais (`ja`) est en cours de validation locale ; aucune disponibilité publique n’est déclarée avant contrôle des ressources et du rendu. Vérifier les glyphes japonais et les noms de touches dynamiques en jeu.
+Le japonais (`ja`) a passé les contrôles locaux du 30 décembre : deux compilations, 147 tests Unreal, sept parcours de menus et un parcours de match Development (voir SUIVI_PHASES_RIXE.md §285). La persistance, les glyphes et les noms de touches ont été observés ; le contrôle par un locuteur natif, l'IME, les chaînes dynamiques non parcourues, le paquet Shipping et la distribution publique restent à valider.
