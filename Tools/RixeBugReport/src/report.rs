@@ -126,6 +126,26 @@ pub fn load_attachment(path: &Path, index: usize) -> Result<(String, Vec<u8>)> {
     Ok((format!("attachment-{index}.{ext}"), bytes))
 }
 
+/// UTF-8, or UTF-16 with its byte order mark (a log saved again by Notepad or PowerShell).
+fn decode_log(bytes: &[u8]) -> String {
+    let utf16 = |unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = bytes[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| unit(*pair))
+            .collect();
+        String::from_utf16_lossy(&units)
+    };
+    if bytes.starts_with(&[0xFF, 0xFE]) {
+        utf16(u16::from_le_bytes)
+    } else if bytes.starts_with(&[0xFE, 0xFF]) {
+        utf16(u16::from_be_bytes)
+    } else {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+}
+
 fn read_log(path: &Path, keep: usize, index: usize) -> Result<String> {
     let size = fs::metadata(path)
         .map_err(|e| Error::Failure(format!("cannot read log {}: {e}", path.display())))?
@@ -136,7 +156,7 @@ fn read_log(path: &Path, keep: usize, index: usize) -> Result<String> {
             path.display()
         )));
     }
-    let text = String::from_utf8_lossy(&fs::read(path)?).into_owned();
+    let text = decode_log(&fs::read(path)?);
     Ok(format!(
         "== log-{index} ==\n{}",
         redact::redact_logs(&text, keep)
@@ -312,11 +332,12 @@ pub fn render_text(report: &Value) -> Result<String> {
         Some(info) => {
             t += "System information (opt-in):\n";
             for key in ["game_version", "build", "os", "arch", "logical_cpus"] {
-                let v = &info[key];
-                let shown = v
-                    .as_str()
-                    .map(String::from)
-                    .or_else(|| v.as_u64().map(|n| n.to_string()));
+                // `get`, not `[key]`: indexing a map panics when a damaged file lacks the key.
+                let shown = info.get(key).and_then(|v| {
+                    v.as_str()
+                        .map(String::from)
+                        .or_else(|| v.as_u64().map(|n| n.to_string()))
+                });
                 t += &format!(
                     "  {key}: {}\n",
                     shown.unwrap_or_else(|| "(not given)".into())
@@ -532,6 +553,43 @@ mod tests {
             create(&queue_dir, &missing, NOW),
             Err(Error::Failure(_))
         ));
+    }
+
+    #[test]
+    fn utf16_logs_are_redacted() {
+        let text = "LogNet: bob@example.org at 10.1.2.3\r\n[Chat] hi\r\npassword=abc\r\n";
+        let clean = "LogNet: <email> at <ip>\npassword=<redacted>\n";
+        let le: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let be: Vec<u8> = text.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let cases = [
+            [&[0xFF, 0xFE][..], &le[..]].concat(),
+            [&[0xFE, 0xFF][..], &be[..]].concat(),
+            // No byte order mark; then a file cut in the middle of a character.
+            le.clone(),
+            [&[0xFF, 0xFE][..], &le[..], &[0x41][..]].concat(),
+        ];
+        let t = tempfile::tempdir().unwrap();
+        let log = t.path().join("wide.log");
+        for bytes in cases {
+            fs::write(&log, bytes).unwrap();
+            assert_eq!(
+                read_log(&log, 10, 1).unwrap(),
+                format!("== log-1 ==\n{clean}")
+            );
+        }
+    }
+
+    #[test]
+    fn amend_survives_missing_system_info_keys() {
+        let q = tempfile::tempdir().unwrap();
+        let id = create(q.path(), &input("a"), NOW).unwrap().id;
+        let dir = q.path().join(id);
+        let mut json = queue::read_report_json(&dir).unwrap();
+        json["system_info"] = serde_json::json!({});
+        fs::write(dir.join("report.json"), json.to_string()).unwrap();
+        amend(&dir, "note", NOW).unwrap();
+        let text = fs::read_to_string(dir.join("report.txt")).unwrap();
+        assert!(text.contains("  os: (not given)"));
     }
 
     #[test]

@@ -156,7 +156,7 @@ pub fn list(queue: &Path) -> Result<Vec<ListEntry>> {
             (Some(category), Some(date)) => ListEntry {
                 id,
                 category,
-                date: date[..date.len().min(10)].to_string(),
+                date: date.chars().take(10).collect(),
                 status: STATUS.to_string(),
             },
             _ => ListEntry {
@@ -252,6 +252,17 @@ mod tests {
         assert!(q.join("RIXE-20261218-ZZZZZZZZ").exists());
         assert!(q.join("RIXE-20261218-cccccccc").exists());
         assert_eq!(purge(&q.join("missing")).unwrap(), 0);
+    }
+
+    #[test]
+    fn list_survives_a_damaged_date() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("RIXE-20261218-aaaaaaaa");
+        fs::create_dir(&dir).unwrap();
+        // Byte 10 falls inside the "é".
+        let json = r#"{"category":"crash","created_utc":"2026-12-1é tail"}"#;
+        fs::write(dir.join("report.json"), json).unwrap();
+        assert_eq!(list(tmp.path()).unwrap()[0].date, "2026-12-1é");
     }
 
     #[test]
