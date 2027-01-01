@@ -170,57 +170,93 @@ fn repairs_signed_current_and_retains_profile() {
     assert!(r.current_verified(&a.key).is_ok());
 }
 
+/// The public feed, answered from memory.
+struct Feed {
+    fixture: Fixture,
+    bytes: Vec<u8>,
+}
+impl frayshift_launcher::download::Transport for Feed {
+    fn get(
+        &self,
+        url: &str,
+        offset: u64,
+    ) -> Result<frayshift_launcher::download::Response, String> {
+        let full = if url.ends_with("FRAYSHIFT-release.json") {
+            self.fixture.desc.clone()
+        } else if url.ends_with("FRAYSHIFT-release.sig") {
+            self.fixture.sig.to_vec()
+        } else if url.ends_with("manifest.json") {
+            self.fixture.manifest.clone()
+        } else if url.ends_with("game.zip") {
+            self.bytes.clone()
+        } else {
+            return Err("unknown URL".into());
+        };
+        if offset > full.len() as u64 {
+            return Err("invalid test range".into());
+        }
+        let tail = full[offset as usize..].to_vec();
+        Ok(frayshift_launcher::download::Response {
+            status: if offset == 0 { 200 } else { 206 },
+            length: Some(tail.len() as u64),
+            content_range: if offset == 0 {
+                None
+            } else {
+                Some(format!(
+                    "bytes {}-{}/{}",
+                    offset,
+                    full.len() - 1,
+                    full.len()
+                ))
+            },
+            body: Box::new(std::io::Cursor::new(tail)),
+        })
+    }
+}
+fn feed(fixture: Fixture) -> Feed {
+    let bytes = fs::read(&fixture.zip).unwrap();
+    Feed { fixture, bytes }
+}
+#[test]
+fn paused_complete_download_keeps_previous_activation_and_resumes() {
+    use frayshift_launcher::client;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"previous", None);
+    let old = install(&r, &a).unwrap();
+    fs::write(r.profile_dir().join("career.sav"), b"keep").unwrap();
+    let next = feed(fixture(&source, 2, b"next", None));
+    let cancel = AtomicBool::new(false);
+    let result = client::install_latest(&next, &r, &a.key, &cancel, |label, n, total| {
+        if label == "Game" && n == total {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    });
+    assert_eq!(result.unwrap_err(), "download paused");
+    assert_eq!(r.current_id().unwrap(), Some(old));
+    assert_eq!(r.highest_accepted().unwrap(), 1);
+    assert_eq!(
+        fs::read(r.profile_dir().join("career.sav")).unwrap(),
+        b"keep"
+    );
+    cancel.store(false, Ordering::Relaxed);
+    client::install_latest(&next, &r, &a.key, &cancel, |_, _, _| {}).unwrap();
+    assert_eq!(r.highest_accepted().unwrap(), 2);
+    assert_eq!(
+        fs::read(r.profile_dir().join("career.sav")).unwrap(),
+        b"keep"
+    );
+}
 #[test]
 fn signed_feed_end_to_end_and_same_version_is_noop() {
-    use frayshift_launcher::{
-        client,
-        download::{Response, Transport},
-    };
-    use std::{io::Cursor, sync::atomic::AtomicBool};
-    struct Feed {
-        fixture: Fixture,
-        bytes: Vec<u8>,
-    }
-    impl Transport for Feed {
-        fn get(&self, url: &str, offset: u64) -> Result<Response, String> {
-            let full = if url.ends_with("FRAYSHIFT-release.json") {
-                self.fixture.desc.clone()
-            } else if url.ends_with("FRAYSHIFT-release.sig") {
-                self.fixture.sig.to_vec()
-            } else if url.ends_with("manifest.json") {
-                self.fixture.manifest.clone()
-            } else if url.ends_with("game.zip") {
-                self.bytes.clone()
-            } else {
-                return Err("unknown URL".into());
-            };
-            if offset > full.len() as u64 {
-                return Err("invalid test range".into());
-            }
-            let tail = full[offset as usize..].to_vec();
-            Ok(Response {
-                status: if offset == 0 { 200 } else { 206 },
-                length: Some(tail.len() as u64),
-                content_range: if offset == 0 {
-                    None
-                } else {
-                    Some(format!(
-                        "bytes {}-{}/{}",
-                        offset,
-                        full.len() - 1,
-                        full.len()
-                    ))
-                },
-                body: Box::new(Cursor::new(tail)),
-            })
-        }
-    }
+    use frayshift_launcher::client;
+    use std::sync::atomic::AtomicBool;
     let (_t, game, source) = folders();
     let r = InstallRoot::open(&game).unwrap();
     let f = fixture(&source, 1, b"trusted", None);
     let k = f.key;
-    let bytes = fs::read(&f.zip).unwrap();
-    let feed = Feed { fixture: f, bytes };
+    let feed = feed(f);
     let cancel = AtomicBool::new(false);
     assert!(
         client::install_latest(&feed, &r, &k, &cancel, |_, _, _| {})
@@ -232,6 +268,16 @@ fn signed_feed_end_to_end_and_same_version_is_noop() {
             .unwrap()
             .contains("Already up to date")
     );
+    // The same feed, stopped before its activation: finished without downloading again.
+    forget_activation(&game, 1);
+    fs::rename(game.join("downloads"), source.join("old-downloads")).unwrap();
+    fs::create_dir(game.join("downloads")).unwrap();
+    assert!(
+        client::install_latest(&feed, &r, &k, &cancel, |_, _, _| {})
+            .unwrap()
+            .contains("Installed and verified")
+    );
+    assert_eq!(fs::read_dir(game.join("downloads")).unwrap().count(), 0);
     let payload = r.current_verified(&k).unwrap().unwrap();
     assert_eq!(fs::read(payload.join("fps.exe")).unwrap(), b"trusted");
     fs::write(payload.join("fps.exe"), b"broken").unwrap();
@@ -324,10 +370,67 @@ fn signed_differential_builds_exact_new_version_and_leaves_old_untouched() {
     let key = SigningKey::from_bytes(&[9; 32]);
     let sig = key.sign(&desc).to_bytes();
     fs::write(root.profile_dir().join("career.sav"), b"persist").unwrap();
+    // Existing unrelated staging artefacts are never swept. A malformed but
+    // correctly signed patch fails after creating its own working directory.
+    let preserve = game.join("versions/.patch-preexisting-fixture");
+    fs::create_dir(&preserve).unwrap();
+    fs::write(preserve.join("keep.txt"), b"keep").unwrap();
+    let bad_zip = source.join("bad-patch.zip");
+    let mut bad = zip::ZipWriter::new(File::create(&bad_zip).unwrap());
+    bad.start_file("manifest.json", SimpleFileOptions::default())
+        .unwrap();
+    bad.write_all(&b.manifest).unwrap();
+    bad.start_file("files/unexpected.zst", SimpleFileOptions::default())
+        .unwrap();
+    bad.write_all(b"unexpected").unwrap();
+    bad.finish().unwrap();
+    let (bad_size, bad_hash) = hash_file(&bad_zip).unwrap();
+    let mut bad_desc: serde_json::Value = serde_json::from_slice(&desc).unwrap();
+    bad_desc["patches"][0]["asset"] =
+        json!({"name":"bad-patch.zip","bytes":bad_size,"sha256":bad_hash});
+    let bad_desc = serde_json::to_vec(&bad_desc).unwrap();
+    let bad_sig = key.sign(&bad_desc).to_bytes();
+    let failure = root
+        .install_patch(&bad_desc, &bad_sig, &b.key, &b.manifest, &bad_zip)
+        .unwrap_err();
+    assert!(
+        failure.contains("unexpected or oversized patch frame"),
+        "{failure}"
+    );
+    let assert_stages = || {
+        let stages: Vec<_> = fs::read_dir(game.join("versions"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(".patch-")
+            })
+            .collect();
+        assert_eq!(stages, vec![preserve.clone()]);
+        assert_eq!(fs::read(preserve.join("keep.txt")).unwrap(), b"keep");
+        assert_eq!(
+            fs::read(root.profile_dir().join("career.sav")).unwrap(),
+            b"persist"
+        );
+    };
+    assert_stages();
+    assert_eq!(root.current_verified(&a.key).unwrap().unwrap(), old_payload);
     let id2 = root
         .install_patch(&desc, &sig, &b.key, &b.manifest, &patch_zip)
         .unwrap();
     assert_ne!(old_id, id2);
+    assert_stages();
+    // The same differential update can finish after a stop before activation.
+    forget_activation(&game, 2);
+    assert_eq!(root.highest_accepted().unwrap(), 1);
+    assert_eq!(
+        root.install_patch(&desc, &sig, &b.key, &b.manifest, &patch_zip)
+            .unwrap(),
+        id2
+    );
+    assert_stages();
     assert_eq!(
         fs::read(
             root.current_verified(&b.key)
@@ -379,4 +482,315 @@ fn launcher_replay_rejected_after_newer_signed_candidate() {
     r.prepare_launcher(&b, &sig_b, &f.key, 2, &binary).unwrap();
     assert_eq!(r.highest_launcher_sequence(&f.key).unwrap(), 3);
     assert!(r.prepare_launcher(&a, &sig_a, &f.key, 1, &binary).is_err());
+}
+
+/// The signed inventory asks for more room than any disk has: nothing may be
+/// downloaded or staged, and the installed version must stay active.
+/// Free space is only measured on Windows, the only system of the launcher.
+#[cfg(windows)]
+#[test]
+fn refuses_before_downloading_when_the_disk_is_too_small() {
+    use frayshift_launcher::{
+        client,
+        download::{Response, Transport},
+    };
+    use std::{cell::RefCell, io::Cursor, sync::atomic::AtomicBool};
+    struct Feed {
+        desc: Vec<u8>,
+        sig: Vec<u8>,
+        manifest: Vec<u8>,
+        asked: RefCell<Vec<String>>,
+    }
+    impl Transport for Feed {
+        fn get(&self, url: &str, _: u64) -> Result<Response, String> {
+            let name = url.rsplit('/').next().unwrap().to_string();
+            self.asked.borrow_mut().push(name.clone());
+            let bytes = match name.as_str() {
+                "FRAYSHIFT-release.json" => self.desc.clone(),
+                "FRAYSHIFT-release.sig" => self.sig.clone(),
+                "manifest.json" => self.manifest.clone(),
+                _ => return Err("payload requested".into()),
+            };
+            Ok(Response {
+                status: 200,
+                length: Some(bytes.len() as u64),
+                content_range: None,
+                body: Box::new(Cursor::new(bytes)),
+            })
+        }
+    }
+    let (_t, game, source) = folders();
+    let root = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"first", None);
+    install(&root, &a).unwrap();
+    let (base_size, base_hash) = hash_file(&a.zip).unwrap();
+    let manifest = manifest_to_json(&Manifest {
+        version: "v1.0.2".into(),
+        files: vec![Entry {
+            path: "fps.exe".into(),
+            size: 1 << 60,
+            sha256: "0".repeat(64),
+        }],
+    })
+    .into_bytes();
+    let desc = serde_json::to_vec(&json!({
+        "format":1,"sequence":2,"version":"v1.0.2",
+        "archive":{"name":"game.zip","bytes":base_size,"sha256":"1".repeat(64)},
+        "manifest":{"name":"manifest.json","bytes":manifest.len(),"sha256":hex(&Sha256::digest(&manifest))},
+        "patches":[{"from_sequence":1,"from_archive_sha256":base_hash,
+            "asset":{"name":"patch.zip","bytes":10,"sha256":"2".repeat(64)}}]
+    }))
+    .unwrap();
+    let sig = SigningKey::from_bytes(&[9; 32]).sign(&desc).to_bytes();
+    let feed = Feed {
+        desc,
+        sig: sig.to_vec(),
+        manifest,
+        asked: RefCell::default(),
+    };
+    let before = fs::read_dir(game.join("versions")).unwrap().count();
+    let failure =
+        client::install_latest(&feed, &root, &a.key, &AtomicBool::new(false), |_, _, _| {})
+            .unwrap_err();
+    assert!(failure.contains("Not enough free disk space"), "{failure}");
+    assert_eq!(
+        *feed.asked.borrow(),
+        [
+            "FRAYSHIFT-release.json",
+            "FRAYSHIFT-release.sig",
+            "manifest.json"
+        ]
+    );
+    assert_eq!(fs::read_dir(game.join("versions")).unwrap().count(), before);
+    assert!(root.current_verified(&a.key).unwrap().is_some());
+    assert_eq!(root.highest_accepted().unwrap(), 1);
+}
+
+/// Undo only the activation record, as if the process had stopped between the
+/// rename of the verified folder and the write of its activation.
+fn forget_activation(game: &Path, generation: u64) {
+    fs::remove_file(game.join("activations").join(format!("{generation}.json"))).unwrap();
+}
+fn hidden(game: &Path, prefix: &str) -> usize {
+    fs::read_dir(game.join("versions"))
+        .unwrap()
+        .filter(|e| {
+            e.as_ref()
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(prefix)
+        })
+        .count()
+}
+#[test]
+fn update_interrupted_before_activation_can_be_finished() {
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"one", None);
+    install(&r, &a).unwrap();
+    let b = fixture(&source, 2, b"two", None);
+    let id = install(&r, &b).unwrap();
+    forget_activation(&game, 2);
+    assert_eq!(r.highest_accepted().unwrap(), 1);
+    assert_eq!(install(&r, &b).unwrap(), id);
+    let payload = r.current_verified(&b.key).unwrap().unwrap();
+    assert_eq!(fs::read(payload.join("fps.exe")).unwrap(), b"two");
+    // An active version is still never installed twice.
+    assert!(install(&r, &b).is_err());
+}
+#[test]
+fn damaged_folder_without_activation_is_set_aside_not_activated() {
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"first install", None);
+    let id = install(&r, &a).unwrap();
+    forget_activation(&game, 1);
+    let exe = game.join("versions").join(&id).join("payload/fps.exe");
+    fs::write(&exe, b"damaged").unwrap();
+    assert_eq!(install(&r, &a).unwrap(), id);
+    assert_eq!(fs::read(&exe).unwrap(), b"first install");
+    assert!(r.current_verified(&a.key).unwrap().is_some());
+    // Nothing is deleted: the damaged folder keeps its content under another name.
+    assert_eq!(hidden(&game, ".damaged-"), 1);
+}
+#[cfg(windows)]
+#[test]
+fn folder_in_use_is_left_in_place_until_it_can_be_read() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"in use", None);
+    let id = install(&r, &a).unwrap();
+    forget_activation(&game, 1);
+    let folder = game.join("versions").join(&id);
+    // Another program (an antivirus, for example) holds one file without sharing it.
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(folder.join("payload/fps.exe"))
+        .unwrap();
+    assert!(install(&r, &a).is_err());
+    assert!(folder.is_dir());
+    assert_eq!(hidden(&game, ".damaged-"), 0);
+    assert_eq!(r.current_id().unwrap(), None);
+    drop(held);
+    assert_eq!(install(&r, &a).unwrap(), id);
+    assert_eq!(hidden(&game, ".damaged-"), 0);
+}
+#[test]
+fn repair_leaves_no_full_copy_behind() {
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"original", None);
+    install(&r, &a).unwrap();
+    let exe = r.current_verified(&a.key).unwrap().unwrap().join("fps.exe");
+    for _ in 0..2 {
+        fs::write(&exe, b"damaged").unwrap();
+        r.repair_current(&a.key, &a.zip).unwrap();
+    }
+    assert_eq!(fs::read(&exe).unwrap(), b"original");
+    assert_eq!(hidden(&game, ".repair-"), 0);
+    // The damaged files stay available in the backup folder.
+    assert!(fs::read_dir(game.join("repair-backups")).unwrap().count() > 0);
+}
+#[test]
+fn repair_restores_damaged_signed_metadata() {
+    use frayshift_launcher::client;
+    use std::sync::atomic::AtomicBool;
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let f = fixture(&source, 1, b"only version", None);
+    let k = f.key;
+    let id = install(&r, &f).unwrap();
+    fs::write(r.profile_dir().join("career.sav"), b"player progress").unwrap();
+    let folder = game.join("versions").join(&id);
+    let feed = feed(f);
+    let cancel = AtomicBool::new(false);
+    for name in ["release.json", "release.sig", "manifest.json"] {
+        fs::write(folder.join(name), b"damaged").unwrap();
+        assert!(r.current_verified(&k).is_err());
+        client::repair(&feed, &r, &k, &cancel, |_, _| {}).unwrap();
+        fs::remove_file(folder.join(name)).unwrap();
+        client::repair(&feed, &r, &k, &cancel, |_, _| {}).unwrap();
+    }
+    // Even when the whole version folder is lost.
+    fs::rename(&folder, source.join("lost")).unwrap();
+    client::repair(&feed, &r, &k, &cancel, |_, _| {}).unwrap();
+    let payload = r.current_verified(&k).unwrap().unwrap();
+    assert_eq!(fs::read(payload.join("fps.exe")).unwrap(), b"only version");
+    assert_eq!(
+        fs::read(r.profile_dir().join("career.sav")).unwrap(),
+        b"player progress"
+    );
+    // Only the version and its three signed files: no temporary file is left.
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 4);
+}
+#[test]
+fn repair_never_restores_metadata_of_another_release() {
+    use frayshift_launcher::client;
+    use std::sync::atomic::AtomicBool;
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"one", None);
+    let id = install(&r, &a).unwrap();
+    let release = game.join("versions").join(&id).join("release.json");
+    fs::write(&release, b"damaged").unwrap();
+    let cancel = AtomicBool::new(false);
+    // Wrong signature, then a correctly signed but different release.
+    let mut forged = fixture(&source, 1, b"one", None);
+    forged.sig[0] ^= 1;
+    assert!(client::repair(&feed(forged), &r, &a.key, &cancel, |_, _| {}).is_err());
+    let newer = feed(fixture(&source, 2, b"two", None));
+    let error = client::repair(&newer, &r, &a.key, &cancel, |_, _| {}).unwrap_err();
+    assert!(error.contains("not the published one"), "{error}");
+    // Refused before anything of the other release is written.
+    assert_eq!(hidden(&game, "2-"), 0);
+    assert_eq!(fs::read(&release).unwrap(), b"damaged");
+    assert_eq!(r.current_id().unwrap(), Some(id));
+    // The newer release still installs normally over the damaged one.
+    client::install_latest(&newer, &r, &a.key, &cancel, |_, _, _| {}).unwrap();
+    let payload = r.current_verified(&a.key).unwrap().unwrap();
+    assert_eq!(fs::read(payload.join("fps.exe")).unwrap(), b"two");
+}
+/// After a rollback the update button changes nothing, so the message must not send there.
+#[test]
+fn repair_after_a_rollback_names_the_way_out() {
+    use frayshift_launcher::client;
+    use std::sync::atomic::AtomicBool;
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"one", None);
+    let b = fixture(&source, 2, b"two", None);
+    let k = a.key;
+    let first = install(&r, &a).unwrap();
+    let second = install(&r, &b).unwrap();
+    r.rollback_previous(&k).unwrap();
+    assert_eq!(r.current_id().unwrap(), Some(first.clone()));
+    fs::write(
+        game.join("versions").join(&first).join("release.json"),
+        b"damaged",
+    )
+    .unwrap();
+    let feed = feed(b);
+    let cancel = AtomicBool::new(false);
+    let error = client::repair(&feed, &r, &k, &cancel, |_, _| {}).unwrap_err();
+    assert!(error.contains("Restore previous"), "{error}");
+    assert!(client::install_latest(&feed, &r, &k, &cancel, |_, _, _| {}).is_err());
+    assert_eq!(r.current_id().unwrap(), Some(first));
+    r.rollback_previous(&k).unwrap();
+    assert_eq!(r.current_id().unwrap(), Some(second));
+    let payload = r.current_verified(&k).unwrap().unwrap();
+    assert_eq!(fs::read(payload.join("fps.exe")).unwrap(), b"two");
+}
+#[test]
+fn repair_names_the_unlisted_files_that_block_verification() {
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"original", None);
+    let id = install(&r, &a).unwrap();
+    let payload = r.current_verified(&a.key).unwrap().unwrap();
+    let extra = payload.join("desktop.ini");
+    fs::write(&extra, b"added by another program").unwrap();
+    // The whole text: the window has room for about two lines of it.
+    let folder = Path::new("versions").join(&id).join("payload");
+    assert_eq!(
+        r.repair_current(&a.key, &a.zip).unwrap_err(),
+        format!(
+            "repair incomplete. Not part of the game, move out: desktop.ini. Folder: {}",
+            folder.display()
+        )
+    );
+    // Many files: three names, then how many others.
+    for n in 1..=4 {
+        fs::write(payload.join(format!("extra{n}.txt")), b"added").unwrap();
+    }
+    let error = r.repair_current(&a.key, &a.zip).unwrap_err();
+    assert!(error.contains(" (+2). Folder: "), "{error}");
+    // Reported, never removed.
+    assert!(extra.is_file());
+}
+/// Both causes are named when a damaged game file could not be replaced either.
+#[cfg(windows)]
+#[test]
+fn repair_names_unlisted_files_and_remaining_damage() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"original", None);
+    install(&r, &a).unwrap();
+    let payload = r.current_verified(&a.key).unwrap().unwrap();
+    fs::write(payload.join("desktop.ini"), b"added by another program").unwrap();
+    let exe = payload.join("fps.exe");
+    fs::write(&exe, b"damaged!").unwrap();
+    // Another program reads the file and refuses its replacement (FILE_SHARE_READ only).
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&exe)
+        .unwrap();
+    let error = r.repair_current(&a.key, &a.zip).unwrap_err();
+    assert!(error.contains("desktop.ini"), "{error}");
+    assert!(error.contains("damaged files remain"), "{error}");
+    drop(held);
 }

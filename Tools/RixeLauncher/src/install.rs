@@ -86,6 +86,64 @@ fn nonce() -> R<String> {
             .as_nanos()
     ))
 }
+// Own only one staging directory created by this operation. Never scan or
+// remove existing versions, download caches, profiles, or earlier staging
+// directories. The install-root lock is held for the lifetime of this guard.
+struct OwnedStage {
+    parent: PathBuf,
+    path: PathBuf,
+}
+impl OwnedStage {
+    fn create(versions: &Path, prefix: &str) -> R<Self> {
+        if !matches!(prefix, ".patch-" | ".staging-" | ".repair-") {
+            return Err("invalid stage kind".into());
+        }
+        directory(versions)?;
+        let parent = versions.canonicalize().map_err(err)?;
+        let path = parent.join(format!("{prefix}{}", nonce()?));
+        fs::create_dir(&path).map_err(err)?;
+        Ok(Self { parent, path })
+    }
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+impl Drop for OwnedStage {
+    fn drop(&mut self) {
+        // The path is absent if a full stage was successfully renamed into
+        // a version. If it has been replaced or redirected, leave it alone.
+        if self.path.parent() != Some(self.parent.as_path())
+            || directory(&self.parent).is_err()
+            || directory(&self.path).is_err()
+            || self.parent.canonicalize().ok().as_ref() != Some(&self.parent)
+            || self.path.canonicalize().ok().as_ref() != Some(&self.path)
+        {
+            return;
+        }
+        // std::fs::remove_dir_all does not follow symbolic links. Best effort:
+        // a cleanup error must not roll back an already verified activation.
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+/// Size of the installed game described by a manifest.
+pub fn payload_bytes(manifest: &Manifest) -> R<u64> {
+    manifest
+        .files
+        .iter()
+        .try_fold(0u64, |acc, e| acc.checked_add(e.size))
+        .ok_or_else(|| "manifest sizes overflow".into())
+}
+fn check_space(needed: u64, free: u64) -> R<()> {
+    if needed <= free {
+        return Ok(());
+    }
+    const MIB: u64 = 1024 * 1024;
+    Err(format!(
+        "Not enough free disk space: {} MiB needed, {} MiB available. Nothing was changed.",
+        needed.div_ceil(MIB),
+        free / MIB
+    ))
+}
 fn version_id(r: &Release) -> String {
     format!("{}-{}", r.sequence, &r.archive.sha256[..16])
 }
@@ -319,6 +377,15 @@ impl InstallRoot {
     pub fn highest_accepted(&self) -> R<u64> {
         Ok(self.state()?.highest)
     }
+    /// Refuse an operation before it starts when its files cannot fit on the install drive.
+    /// An unknown amount of free space does not block: every later write is still checked.
+    pub fn require_space(&self, needed: u64) -> R<()> {
+        #[cfg(windows)]
+        if let Some(free) = crate::platform::free_space(&self.root) {
+            return check_space(needed, free);
+        }
+        check_space(needed, u64::MAX)
+    }
     pub fn downloads_dir(&self) -> R<PathBuf> {
         let p = self.root.join("downloads");
         directory(&p)?;
@@ -353,6 +420,54 @@ impl InstallRoot {
         directory(&payload)?;
         Ok((rel, manifest, payload))
     }
+    /// Refuse any release that is not the active version, and name what does work: an update
+    /// does nothing for a release already accepted before a rollback.
+    pub fn require_current(&self, release: &Release) -> R<()> {
+        if self.current_id()?.ok_or("no installed version")? != version_id(release) {
+            let way_out = if release.sequence > self.highest_accepted()? {
+                "Update the game instead"
+            } else {
+                "Use Restore previous (Version précédente) to return to another installed version"
+            };
+            return Err(format!(
+                "Installed version is not the published one; its signed files cannot be restored. {way_out}"
+            ));
+        }
+        Ok(())
+    }
+    /// Write the three signed files of the active version again. The game files are not
+    /// changed or trusted here: the repair that follows checks each of them.
+    pub fn restore_metadata(
+        &self,
+        desc: &[u8],
+        sig: &[u8],
+        key: &[u8; 32],
+        manifest_bytes: &[u8],
+    ) -> R<()> {
+        let rel = verify_release(desc, sig, key, 0)?;
+        self.require_current(&rel)?;
+        if !rel.manifest.matches_bytes(manifest_bytes) {
+            return Err("manifest does not match signed release".into());
+        }
+        let versions = self.root.join("versions");
+        let folder = ensure_dirs(&versions, Path::new(&version_id(&rel)))?;
+        ensure_dirs(&folder, Path::new("payload"))?;
+        for (name, bytes) in [
+            ("release.json", desc),
+            ("release.sig", sig),
+            ("manifest.json", manifest_bytes),
+        ] {
+            // Written beside, then renamed: an interruption never leaves a partial file in place.
+            let temporary = folder.join(format!(".{name}-{}", nonce()?));
+            let written = write_new(&temporary, bytes)
+                .and_then(|()| fs::rename(&temporary, folder.join(name)).map_err(err));
+            if written.is_err() {
+                let _ = fs::remove_file(&temporary);
+            }
+            written?;
+        }
+        Ok(())
+    }
     /// Repair current payload from a signed release archive; never from an unknown URL.
     /// Same existing RIXE integrity implementation, with backup outside the game and profile.
     pub fn repair_current(&self, key: &[u8; 32], zip: &Path) -> R<()> {
@@ -365,12 +480,9 @@ impl InstallRoot {
         {
             return Err("repair source does not match signed release".into());
         }
-        let folder = self
-            .root
-            .join("versions")
-            .join(format!(".repair-{}", nonce()?));
-        fs::create_dir(&folder).map_err(err)?;
-        let staging = ensure_dirs(&folder, Path::new("payload"))?;
+        // Removed at the end: the files it replaces are kept in repair-backups instead.
+        let folder = OwnedStage::create(&self.root.join("versions"), ".repair-")?;
+        let staging = ensure_dirs(folder.path(), Path::new("payload"))?;
         extract(zip, &manifest, &staging)?;
         if !verify(&staging, &manifest, &[])?.is_clean() {
             return Err("repair staging failed verification".into());
@@ -388,8 +500,29 @@ impl InstallRoot {
             &["saved".to_string()],
             &opts,
         )?;
-        if !report.is_complete() || !verify(&payload, &manifest, &["saved".to_string()])?.is_clean()
-        {
+        let after = verify(&payload, &manifest, &["saved".to_string()])?;
+        if !report.is_complete() || !after.is_clean() {
+            // Never removed: they do not belong to the release and may be the player's.
+            if !after.unknown.is_empty() {
+                // The launcher window shows about two lines: what to do first, the folder last,
+                // relative to the installation folder that the window already names.
+                let mut shown = after.unknown[..after.unknown.len().min(3)].join(", ");
+                if after.unknown.len() > 3 {
+                    shown += &format!(" (+{})", after.unknown.len() - 3);
+                }
+                let damaged = if report.is_complete() {
+                    ""
+                } else {
+                    ", damaged files remain: close the game"
+                };
+                return Err(format!(
+                    "repair incomplete{damaged}. Not part of the game, move out: {shown}. Folder: {}",
+                    payload
+                        .strip_prefix(&self.root)
+                        .unwrap_or(&payload)
+                        .display()
+                ));
+            }
             return Err("repair incomplete; see integrity backup".into());
         }
         Ok(())
@@ -465,14 +598,15 @@ impl InstallRoot {
         let versions = self.root.join("versions");
         directory(&versions)?;
         let destination = versions.join(&id);
-        if destination.exists() {
-            return Err("version already installed".into());
+        if destination.exists()
+            && let Some(id) = self.resume_activation(&release, key)?
+        {
+            return Ok(id);
         }
-        let work = versions.join(format!(".patch-{}", nonce()?));
-        fs::create_dir(&work).map_err(err)?;
-        let input = ensure_dirs(&work, Path::new("patch"))?;
+        let work = OwnedStage::create(&versions, ".patch-")?;
+        let input = ensure_dirs(work.path(), Path::new("patch"))?;
         extract_patch(patch_zip, &manifest, manifest_bytes, &input)?;
-        let staging = work.join("new");
+        let staging = work.path().join("new");
         fs::create_dir(&staging).map_err(err)?;
         let payload = staging.join("payload");
         let report = rixe_integrity::patch::expand(
@@ -524,6 +658,29 @@ impl InstallRoot {
         self.activate(&id)?;
         Ok(id)
     }
+    /// Finish an update that stopped after its verified folder was in place but before
+    /// its activation was recorded. `release` must come from `verify_release`.
+    /// A folder that no longer matches its signature is renamed, never activated nor
+    /// deleted, so that the normal installation can start again.
+    pub fn resume_activation(&self, release: &Release, key: &[u8; 32]) -> R<Option<String>> {
+        if release.sequence <= self.highest_accepted()? {
+            return Err("version already installed; use verified activation".into());
+        }
+        let id = version_id(release);
+        let versions = self.root.join("versions");
+        directory(&versions)?;
+        let folder = versions.join(&id);
+        if fs::symlink_metadata(&folder).is_err() {
+            return Ok(None);
+        }
+        directory(&folder)?;
+        if self.verify_installed(&id, key).is_ok() {
+            self.activate(&id)?;
+            return Ok(Some(id));
+        }
+        fs::rename(&folder, versions.join(format!(".damaged-{}", nonce()?))).map_err(err)?;
+        Ok(None)
+    }
     pub fn install(
         &self,
         descriptor: &[u8],
@@ -573,12 +730,14 @@ impl InstallRoot {
         let versions = self.root.join("versions");
         directory(&versions)?;
         let destination = versions.join(&id);
-        if destination.exists() {
-            return Err("version already installed; use verified activation".into());
+        if destination.exists()
+            && let Some(id) = self.resume_activation(&rel, trusted_key)?
+        {
+            return Ok(id);
         }
-        let staging = versions.join(format!(".staging-{}", nonce()?));
-        fs::create_dir(&staging).map_err(err)?;
-        let payload = ensure_dirs(&staging, Path::new("payload"))?;
+        let staging_guard = OwnedStage::create(&versions, ".staging-")?;
+        let staging = staging_guard.path();
+        let payload = ensure_dirs(staging, Path::new("payload"))?;
         extract(zip_path, &manifest, &payload)?;
         if !verify(&payload, &manifest, &[])?.is_clean() {
             return Err("staged files failed verification".into());
@@ -589,7 +748,7 @@ impl InstallRoot {
         if destination.exists() {
             return Err("version already exists".into());
         }
-        fs::rename(&staging, &destination).map_err(err)?;
+        fs::rename(staging, &destination).map_err(err)?;
         self.activate(&id)?;
         Ok(id)
     }
@@ -776,4 +935,20 @@ fn extract_patch(
         return Err("patch manifest missing".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_space;
+    #[test]
+    fn space_boundary_and_message() {
+        assert!(check_space(0, 0).is_ok());
+        assert!(check_space(10, 10).is_ok());
+        let message = check_space(3 * 1024 * 1024 + 1, 2 * 1024 * 1024).unwrap_err();
+        assert!(
+            message.contains("4 MiB needed, 2 MiB available"),
+            "{message}"
+        );
+        assert!(check_space(u64::MAX, 1).is_err());
+    }
 }

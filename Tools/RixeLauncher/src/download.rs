@@ -18,6 +18,12 @@ pub struct Response {
 pub trait Transport {
     fn get(&self, url: &str, offset: u64) -> Result<Response, String>;
 }
+pub(crate) fn check_paused(cancel: &AtomicBool) -> Result<(), String> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err("download paused".into());
+    }
+    Ok(())
+}
 fn error(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
@@ -82,6 +88,12 @@ fn hash_handle(f: &mut File) -> Result<String, String> {
     }
     Ok(hex(&h.finalize()))
 }
+/// Bytes still to be written for this asset, counting a partial download already on disk.
+pub fn remaining(asset: &Asset, dir: &Path) -> u64 {
+    let kept = fs::symlink_metadata(dir.join(format!("{}.part", asset.sha256)))
+        .map_or(0, |m| if m.is_file() { m.len() } else { 0 });
+    asset.bytes.saturating_sub(kept)
+}
 /// Download one signed asset into a dedicated, existing launcher-owned directory.
 /// The digest-derived filename prevents path injection and cross-version reuse.
 /// Resume is safe even if a partial prefix is corrupt: the final hash rejects it.
@@ -93,6 +105,7 @@ pub fn fetch_asset(
     cancel: &AtomicBool,
     mut progress: impl FnMut(u64, u64),
 ) -> Result<PathBuf, String> {
+    check_paused(cancel)?;
     let meta = fs::symlink_metadata(dir).map_err(error)?;
     if !meta.is_dir() || meta.file_type().is_symlink() {
         return Err("unsafe download directory".into());
@@ -122,15 +135,14 @@ pub fn fetch_asset(
     if offset == asset.bytes {
         if hash_handle(&mut f)? == asset.sha256 {
             progress(offset, asset.bytes);
+            check_paused(cancel)?;
             return Ok(path);
         }
         // Retry only the launcher-owned, single-link temporary file.
         f.set_len(0).map_err(error)?;
         offset = 0;
     }
-    if cancel.load(Ordering::Relaxed) {
-        return Err("download paused".into());
-    }
+    check_paused(cancel)?;
     let mut response = transport.get(url, offset)?;
     match response.status {
         206 if offset > 0 => {
@@ -168,6 +180,10 @@ pub fn fetch_asset(
         offset += n as u64;
         progress(offset, asset.bytes);
     }
+    if cancel.load(Ordering::Relaxed) {
+        f.sync_all().map_err(error)?;
+        return Err("download paused".into());
+    }
     if response.body.read(&mut buf[..1]).map_err(error)? != 0 {
         return Err("download exceeds signed length".into());
     }
@@ -175,6 +191,7 @@ pub fn fetch_asset(
     if hash_handle(&mut f)? != asset.sha256 {
         return Err("download hash invalid; retry required".into());
     }
+    check_paused(cancel)?;
     Ok(path)
 }
 
@@ -287,6 +304,47 @@ mod tests {
             .is_err()
         );
         assert_eq!(fs::read(&protected).unwrap(), b"old");
+    }
+    #[test]
+    fn complete_cache_respects_pause_and_reuses_authenticated_bytes() {
+        let d = tempfile::tempdir().unwrap();
+        let a = asset();
+        let p = d.path().join(format!("{}.part", a.sha256));
+        fs::write(&p, b"abcdef").unwrap();
+        let c = AtomicBool::new(true);
+        let t = fake(500, b"", None);
+        assert_eq!(
+            fetch_asset(&t, "unused", &a, d.path(), &c, |_, _| {}).unwrap_err(),
+            "download paused"
+        );
+        assert_eq!(fs::read(&p).unwrap(), b"abcdef");
+        c.store(false, Ordering::Relaxed);
+        assert_eq!(
+            fetch_asset(&t, "unused", &a, d.path(), &c, |_, _| {}).unwrap(),
+            p
+        );
+    }
+    #[test]
+    fn pause_on_final_byte_never_returns_download_as_ready() {
+        let d = tempfile::tempdir().unwrap();
+        let a = asset();
+        let c = AtomicBool::new(false);
+        let t = fake(200, b"abcdef", None);
+        assert_eq!(
+            fetch_asset(&t, "unused", &a, d.path(), &c, |n, total| {
+                if n == total {
+                    c.store(true, Ordering::Relaxed);
+                }
+            })
+            .unwrap_err(),
+            "download paused"
+        );
+        assert_eq!(
+            fs::read(d.path().join(format!("{}.part", a.sha256))).unwrap(),
+            b"abcdef"
+        );
+        c.store(false, Ordering::Relaxed);
+        assert!(fetch_asset(&fake(500, b"", None), "unused", &a, d.path(), &c, |_, _| {}).is_ok());
     }
     #[test]
     fn cancelled_transfer_does_not_consume_body() {
