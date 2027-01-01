@@ -52,7 +52,8 @@ POPULATION = {
 # Network rates (bytes/s) are only written when `stat net` runs on the host (--exec "stat net"),
 # and only on some frames, so they are averaged over their non-zero samples.
 NET = ("Replication/OutRate", "Replication/InRate", "Replication/ServerReplicateActorTimeMS")
-SCOPES = "Exclusive/GameThread/"  # game-thread time spent in one scope, its child scopes excluded
+SCOPES = "Exclusive/GameThread/"  # thread time spent in one scope, its child scopes excluded
+RENDER_SCOPES = "Exclusive/RenderThread/"
 GPU_PASSES = "GPU/"  # profiler pass timings; categories can overlap, do not add them up
 LOAD_ALLOWANCE = 40  # seconds of start-up before the capture begins
 # Unreal logs this once the CSV file is written and closed. The exit line that follows it
@@ -61,7 +62,8 @@ CAPTURE_END = "CSV finalize time"
 SPIKE_MS = 50.0  # spike threshold: a frame longer than this is visible as a hitch
 
 
-def read_csv(path: Path, scopes: bool = False, gpu_passes: bool = False) -> dict[str, list[float]]:
+def read_csv(path: Path, scopes: bool = False, gpu_passes: bool = False,
+             render_scopes: bool = False) -> dict[str, list[float]]:
     """Return per-frame columns of an Unreal CSV profiler capture (metadata rows dropped)."""
     csv.field_size_limit(2**31 - 1)  # the trailing metadata row holds very long fields
     # UE can add counters while capturing. Use the final header, retaining only
@@ -80,7 +82,8 @@ def read_csv(path: Path, scopes: bool = False, gpu_passes: bool = False) -> dict
             raise SystemExit(f"{path}: no FrameTime column")
         indices = {}
         extra = dict.fromkeys(n for n in header if (scopes and n.startswith(SCOPES))
-                              or (gpu_passes and n.startswith(GPU_PASSES)))
+                              or (gpu_passes and n.startswith(GPU_PASSES))
+                              or (render_scopes and n.startswith(RENDER_SCOPES)))
         for name in ("FrameTime", *THREADS, *MEMORY, *POPULATION, *NET, *extra):
             if name in header:
                 if header.count(name) != 1:
@@ -96,7 +99,7 @@ def read_csv(path: Path, scopes: bool = False, gpu_passes: bool = False) -> dict
             if len(headers) > 1 and i == max(headers) + 1 and row[:2] == ["[HasHeaderRowAtEnd]", "1"]:
                 continue
             for name, j in indices.items():
-                if name.startswith(SCOPES) and (j >= len(row) or not row[j].strip()):
+                if name.startswith((SCOPES, RENDER_SCOPES)) and (j >= len(row) or not row[j].strip()):
                     cols[name].append(0.0)  # this scope had not run yet
                     continue
                 try:
@@ -114,27 +117,28 @@ def pct(values: list[float], p: float) -> float:
     return s[min(len(s) - 1, max(0, int(round(p / 100 * (len(s) - 1)))))]
 
 
-def game_thread_breakdown(cols: dict[str, list[float]], start: int) -> dict:
-    """Average cost of every game-thread scope, on all frames and on the slowest 5 %."""
-    times = cols.get("GameThreadTime", [])[start:]
+def thread_breakdown(cols: dict[str, list[float]], start: int, timing: str, prefix: str,
+                     label: str) -> dict:
+    """Average exclusive scope cost on all frames and on this thread's slowest 5 %."""
+    times = cols.get(timing, [])[start:]
     if not times or any(not math.isfinite(t) or t <= 0 for t in times):
-        return {"available": False, "reason": "missing or invalid GameThreadTime"}
+        return {"available": False, "reason": f"missing or invalid {timing}"}
     threshold = pct(times, 95)
     slow = [i for i, ms in enumerate(times) if ms >= threshold]
     scopes, invalid = {}, []
     for name, column in cols.items():
-        if not name.startswith(SCOPES):
+        if not name.startswith(prefix):
             continue
         v = column[start:]
-        if any(not math.isfinite(x) or x < 0 for x in v):
-            invalid.append(name.removeprefix(SCOPES))
+        if len(v) != len(times) or any(not math.isfinite(x) or x < 0 for x in v):
+            invalid.append(name.removeprefix(prefix))
         elif any(v):
-            scopes[name.removeprefix(SCOPES)] = {
+            scopes[name.removeprefix(prefix)] = {
                 "avg_ms": round(statistics.mean(v), 3),
                 "slow_avg_ms": round(statistics.mean(v[i] for i in slow), 3),
             }
     if not scopes:
-        return {"available": False, "reason": "no game-thread scope in this capture"}
+        return {"available": False, "reason": f"no {label} scope in this capture"}
     return {
         "available": True,
         "slow_frames": len(slow),
@@ -142,6 +146,14 @@ def game_thread_breakdown(cols: dict[str, list[float]], start: int) -> dict:
         "scopes": dict(sorted(scopes.items(), key=lambda s: -s[1]["slow_avg_ms"])),
         **({"invalid_scopes": invalid} if invalid else {}),
     }
+
+
+def game_thread_breakdown(cols: dict[str, list[float]], start: int) -> dict:
+    return thread_breakdown(cols, start, "GameThreadTime", SCOPES, "game-thread")
+
+
+def render_thread_breakdown(cols: dict[str, list[float]], start: int) -> dict:
+    return thread_breakdown(cols, start, "RenderThreadTime", RENDER_SCOPES, "render-thread")
 
 
 def gpu_pass_breakdown(cols: dict[str, list[float]], start: int) -> dict:
@@ -169,13 +181,13 @@ def gpu_pass_breakdown(cols: dict[str, list[float]], start: int) -> dict:
 
 
 def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise: bool = False,
-              game_thread: bool = False, gpu_passes: bool = False) -> dict:
+              game_thread: bool = False, gpu_passes: bool = False, render_thread: bool = False) -> dict:
     def report(value: float, digits: int) -> float:
         # Keep the original display precision for summaries. Compare raw values
         # against budgets so e.g. 16.704 ms cannot round down to a pass.
         return value if precise else round(value, digits)
 
-    cols = read_csv(path, scopes=game_thread, gpu_passes=gpu_passes)
+    cols = read_csv(path, scopes=game_thread, gpu_passes=gpu_passes, render_scopes=render_thread)
     ft = cols.get("FrameTime", [])
     if not ft:
         raise SystemExit(f"{path}: no FrameTime samples")
@@ -256,6 +268,8 @@ def summarise(path: Path, warmup: float, seconds: int | None = None, *, precise:
                 out[name.split("/")[1] + "_max"] = report(max(v), 2)
     if game_thread:
         out["game_thread"] = game_thread_breakdown(cols, start)
+    if render_thread:
+        out["render_thread"] = render_thread_breakdown(cols, start)
     if gpu_passes:
         out["gpu_passes"] = gpu_pass_breakdown(cols, start)
     return out
@@ -349,6 +363,8 @@ def main() -> int:
     ap.add_argument("--summarise", type=Path, nargs="+", help="Only summarise existing CSV files")
     ap.add_argument("--game-thread", action="store_true",
                     help="Add the cost of every game-thread scope, on all frames and on the slowest 5 %%")
+    ap.add_argument("--render-thread", action="store_true",
+                    help="Report exclusive render-thread scopes on all frames and the slowest 5 %% of render-thread frames")
     ap.add_argument("--gpu-passes", action="store_true",
                     help="Report available GPU pass timings (requires r.GPUCsvStatsEnabled 1 during capture)")
     args = ap.parse_args()
@@ -359,7 +375,7 @@ def main() -> int:
 
     if args.summarise:
         for p in args.summarise:
-            print(json.dumps(summarise(p, args.warmup, args.seconds, game_thread=args.game_thread, gpu_passes=args.gpu_passes)))
+            print(json.dumps(summarise(p, args.warmup, args.seconds, game_thread=args.game_thread, gpu_passes=args.gpu_passes, render_thread=args.render_thread)))
         return 0
     if not args.build:
         ap.error("--build is required unless --summarise is given")
@@ -373,7 +389,7 @@ def main() -> int:
         path = run(exe, team, seconds, args.warmup, args.res, args.client, args.exec, args.port,
                    args.user_dir.resolve() if args.user_dir else None, map_name=args.map)
         result = {"map": args.map, "team_size": team, "client": args.client, "res": args.res,
-                  **summarise(path, args.warmup, seconds, game_thread=args.game_thread, gpu_passes=args.gpu_passes)}
+                  **summarise(path, args.warmup, seconds, game_thread=args.game_thread, gpu_passes=args.gpu_passes, render_thread=args.render_thread)}
         print(json.dumps(result), flush=True)
         time.sleep(5)
     return 0
