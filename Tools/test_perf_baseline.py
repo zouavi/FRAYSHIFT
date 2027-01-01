@@ -171,6 +171,31 @@ class GameThreadTest(unittest.TestCase):
                 self.assertTrue(report["reason"])
 
 
+class RenderThreadTest(unittest.TestCase):
+    def test_cli_uses_same_tail_window_and_render_thread_slow_frames(self):
+        data = ("FrameTime,RenderThreadTime,GameThreadTime\n" + "10,99,99\n" * 100
+                + "10,4,50,2,1\n" * 188 + "10,16,1,7,3\n" * 12
+                + "FrameTime,RenderThreadTime,GameThreadTime,Exclusive/RenderThread/RDG,"
+                  "Exclusive/RenderThread/EventWait\n[HasHeaderRowAtEnd],1\n")
+        helper = GameThreadTest()
+        report = helper.summarise(data, "--render-thread")
+        self.assertNotIn("game_thread", report)
+        self.assertEqual(report["frames"], 200)
+        self.assertEqual(report["render_thread"]["slow_frames"], 12)
+        self.assertEqual(report["render_thread"]["scopes"]["RDG"], {"avg_ms": 2.3, "slow_avg_ms": 7})
+        self.assertEqual(report["render_thread"]["scopes"]["EventWait"], {"avg_ms": 1.12, "slow_avg_ms": 3})
+        self.assertNotIn("render_thread", helper.summarise(data))
+
+    def test_missing_and_invalid_render_data_is_not_claimed(self):
+        self.assertFalse(perf_baseline.render_thread_breakdown({}, 0)["available"])
+        cols = {"RenderThreadTime": [1, 2], "Exclusive/RenderThread/Good": [0, 1],
+                "Exclusive/RenderThread/Bad": [float("nan"), 1], "Exclusive/RenderThread/Short": [1],
+                "Exclusive/GameThread/Unrelated": [1, 1]}
+        r = perf_baseline.render_thread_breakdown(cols, 0)
+        self.assertEqual(r["scopes"], {"Good": {"avg_ms": .5, "slow_avg_ms": 1}})
+        self.assertEqual(r["invalid_scopes"], ["Bad", "Short"])
+
+
 class GPUPassTest(unittest.TestCase):
     def run_cli(self, text, *flags):
         with tempfile.TemporaryDirectory() as root:
