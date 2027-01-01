@@ -27,6 +27,13 @@ class PathsTest(unittest.TestCase):
                               "archive/.env.local", "archive/Career.TXT")
         self.assertEqual(problems["private or development-only path"], 4)
 
+    def test_private_preview_track_refused_in_any_case_and_wrapper(self):
+        for name in ("fps/Content/Trial/Drift.wav", "Windows\\FPS\\Content\\TRIAL\\DRIFT.WAV",
+                     "Drift.wav"):
+            with self.subTest(name=name):
+                self.assertEqual(self.audit("fps.exe", name)["private-preview-only media"], 1)
+        self.assertFalse(self.audit("fps.exe", "docs/Drift.wav.txt"))
+
     def test_windows_spelling_and_duplicates(self):
         problems = self.audit("fps.exe", "Game/Data.bin", "game\\DATA.BIN", "notes. ")
         self.assertEqual(problems["duplicate Windows path"], 1)

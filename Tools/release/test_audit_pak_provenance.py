@@ -68,6 +68,29 @@ class AuditPakTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(json.loads(output)["blocked"], ["Content/Materials/Pending.uasset"])
 
+    def test_private_preview_media_in_pak_listing_is_blocked(self):
+        code, output = self.invoke('Display: "/Game/Maps/Arena.umap"\nDisplay: "../../../fps/Content/Trial/DRIFT.WAV"')
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(output)["private_preview_media_count"], 1)
+
+    def test_private_preview_media_loose_in_outer_archive_is_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "assets.json"
+            manifest.write_text(json.dumps(DATA), encoding="utf-8")
+            zip_path, pak_list = root / "test.zip", root / "pak.txt"
+            pak_list.write_text('Display: "/Game/Maps/Arena.umap"\n1 files (1 bytes)\n', encoding="utf-8")
+            pak = "fps/Content/Paks/fps-Windows.pak"
+            with zipfile.ZipFile(zip_path, "w") as archive:
+                for path in ("README_FIRST.txt", "licences/LICENSE", "licences/LICENSE-ARTWORK.md",
+                             "licences/THIRD_PARTY_NOTICES.md", pak, "fps/Content/Trial/Drift.wav"):
+                    archive.writestr(path, b"placeholder, not audio")
+            out = io.StringIO()
+            args = ["audit", "--manifest", str(manifest), "--archive", str(zip_path), "--archive-pak-list", pak, str(pak_list)]
+            with patch("sys.argv", args), contextlib.redirect_stdout(out):
+                self.assertEqual(main(), 1)
+            self.assertEqual(json.loads(out.getvalue())["private_preview_media_count"], 1)
+
     def test_cli_unlisted_inconclusive(self):
         code, output = self.invoke('Display: "../../../fps/Content/New.umap"')
         self.assertEqual(code, 2)
