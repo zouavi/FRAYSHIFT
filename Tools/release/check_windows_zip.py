@@ -16,6 +16,8 @@ PRIVATE_DIRS = {".git", ".idea", ".vs", "intermediate", "saved",
                 "deriveddatacache", "appdata", "crashreports"}
 PRIVATE_SUFFIXES = {".log", ".sav", ".dmp", ".pem", ".key", ".pfx", ".p12"}
 PRIVATE_NAMES = {"career.txt", "id_rsa", "id_ed25519", "credentials.json"}
+# Manifest trial_audio_private_preview: never put this track in a release ZIP.
+PRIVATE_PREVIEW_MEDIA_NAMES = {"drift.wav"}
 
 
 SHIPPING_GAME_PATH = ("fps", "binaries", "win64", "fps-win64-shipping.exe")
@@ -44,6 +46,8 @@ def audit_entries(entries, *, require_shipping_layout=False):
                 leaf == ".env" or leaf.startswith(".env.") or
                 any(leaf.endswith(ext) for ext in PRIVATE_SUFFIXES)):
             problems["private or development-only path"] += 1
+        if leaf in PRIVATE_PREVIEW_MEDIA_NAMES and not entry.is_dir():
+            problems["private-preview-only media"] += 1
         if key in seen:
             problems["duplicate Windows path"] += 1
         seen.add(key)

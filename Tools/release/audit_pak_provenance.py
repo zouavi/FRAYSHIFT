@@ -230,6 +230,10 @@ def container_paths(chunks: list[tuple[str, str]], expected: list[str], name: st
     return named
 
 
+def private_preview_media(path: str) -> bool:
+    return path.replace("\\", "/").rsplit("/", 1)[-1].casefold() == "drift.wav"
+
+
 def archive_inventory(path: Path) -> dict:
     with zipfile.ZipFile(path) as archive:
         paths = {i.filename.replace("\\", "/") for i in archive.infolist()
@@ -237,6 +241,7 @@ def archive_inventory(path: Path) -> dict:
     return {
         "pak_files": sorted(p for p in paths if p.casefold().endswith(".pak")),
         "iostore_files": sorted(p for p in paths if p.casefold().endswith((".utoc", ".ucas"))),
+        "private_preview_media_count": sum(private_preview_media(p) for p in paths),
         "missing_notices": sorted({"README_FIRST.txt", "licences/LICENSE", "licences/LICENSE-ARTWORK.md",
                                    "licences/THIRD_PARTY_NOTICES.md"} - paths),
     }
@@ -404,13 +409,16 @@ def main() -> int:
     if verified_gpu:
         report["listed_paths"]["gpu_metadata"] = len(verified_gpu)
     report["unknown_origin"] = sorted({path for path, origin in zip(paths, origins) if origin == "unknown"})
+    report["private_preview_media_count"] = sum(private_preview_media(p) for p in paths)
+    if archive is not None:
+        report["private_preview_media_count"] += archive["private_preview_media_count"]
     report["scope"] = ("paths in the supplied listings; unbound IoStore listings are positive evidence only; "
                        "not an approval to distribute")
     if archive is not None:
         report["archive_inventory"] = archive
         report["listing_coverage"] = coverage
     print(json.dumps(report, indent=2))
-    if report["blocked"] or (archive and archive["missing_notices"]):
+    if report["blocked"] or report["private_preview_media_count"] or (archive and archive["missing_notices"]):
         return 1
     incomplete_zip = archive is not None and (
         not archive["pak_files"] or coverage["missing_pak_lists"]
