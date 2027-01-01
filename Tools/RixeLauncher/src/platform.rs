@@ -45,6 +45,21 @@ pub fn game_closed() -> Result<bool, String> {
     }
     Ok(!found)
 }
+/// Room this user may still write on the drive of `folder`; None when Windows cannot say.
+pub fn free_space(folder: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let name: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
+    let mut free = 0u64;
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+            name.as_ptr(),
+            &mut free,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    (ok != 0).then_some(free)
+}
 pub fn start_verified(root: &InstallRoot, key: &[u8; 32]) -> Result<(), String> {
     if !game_closed()? {
         return Err("Close FRAYSHIFT before opening another instance".into());
