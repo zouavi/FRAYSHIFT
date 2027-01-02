@@ -47,6 +47,21 @@ class PathsTest(unittest.TestCase):
         self.assertIn("missing fps.exe at archive root or inside one wrapper",
                       self.audit("fps/Binaries/Win64/fps-Win64-Shipping.exe"))
 
+    def test_rust_launcher_or_tool_in_the_game_zip(self):
+        for name in ("FRAYSHIFT-launcher.exe", "frayshift-launcher-1.0.exe", "Windows/Tools/rixe-integrity.exe",
+                     "rixe-bugreport.exe", "RIXE-NetCheck.EXE"):
+            for shipping in (False, True):
+                with self.subTest(name=name, shipping=shipping):
+                    problems = audit_entries(map(ZipInfo, ("fps.exe", name)), require_shipping_layout=shipping)
+                    self.assertEqual(problems["Rust launcher or tool in the game ZIP"], 1)
+                    # The Shipping checks still run after this refusal.
+                    self.assertEqual("missing or empty third-party licence index" in problems, shipping)
+
+    def test_other_names_and_a_tools_zip_are_not_a_mixed_game_zip(self):
+        self.assertFalse(self.audit("fps.exe", "Tools/other.exe", "docs/frayshift-launcher.txt"))
+        self.assertEqual(list(self.audit("rixe-netcheck.exe")),
+                         ["missing fps.exe at archive root or inside one wrapper"])
+
     def test_symbolic_link(self):
         entry = ZipInfo("linked-file")
         entry.external_attr = 0o120777 << 16
@@ -76,6 +91,15 @@ class CliTest(unittest.TestCase):
         result = self.run_zip(["fps.exe"])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("payload contents and startup not checked", result.stdout)
+
+    def test_cli_refuses_a_rust_tool_in_both_configurations(self):
+        names = ["fps.exe", "fps/Binaries/Win64/fps-Win64-Shipping.exe", INSTALLER, LICENCES]
+        for shipping in (False, True):
+            with self.subTest(shipping=shipping):
+                self.assertEqual(self.run_zip(names, shipping=shipping).returncode, 0)
+                result = self.run_zip(names + ["frayshift-launcher.exe"], shipping=shipping)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Rust launcher or tool in the game ZIP (1)", result.stderr)
 
     def test_cli_wrong_digest(self):
         result = self.run_zip(["fps.exe"], digest_matches=False)

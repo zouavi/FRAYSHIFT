@@ -26,6 +26,8 @@ DEVELOPMENT_GAME_PATH = ("fps", "binaries", "win64", "fps.exe")
 RUNTIME_INSTALLER_PATH = ("engine", "extras", "redist", "en-us", "vc_redist.x64.exe")
 # Written by collect_third_party_licences.py with the licence texts.
 LICENCE_INDEX_PATH = ("licences", "third-party", "index.txt")
+# The launcher and the player tools (Rust) are delivered in their own ZIP, never in the game ZIP.
+RUST_TOOL_NAME = re.compile(r"(?:frayshift-launcher|rixe-(?:integrity|bugreport|netcheck)).*\.exe", re.I)
 
 
 def audit_entries(entries, *, require_shipping_layout=False):
@@ -62,7 +64,9 @@ def audit_entries(entries, *, require_shipping_layout=False):
     launchers = [path for path in files if path[-1] == "fps.exe" and len(path) <= 2]
     if not launchers:
         problems["missing fps.exe at archive root or inside one wrapper"] += 1
-    elif require_shipping_layout:
+    elif rust_tools := sum(bool(RUST_TOOL_NAME.fullmatch(path[-1])) for path in files):
+        problems["Rust launcher or tool in the game ZIP"] += rust_tools
+    if launchers and require_shipping_layout:
         if len(launchers) != 1:
             problems["multiple Windows launcher locations"] += 1
         else:
