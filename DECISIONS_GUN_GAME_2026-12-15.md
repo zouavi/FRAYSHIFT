@@ -47,3 +47,7 @@ with the last step". The 8-step order above is the starting version only.
 - Implementation: free-for-all scoring and spawns are new work, and the match end is team-based today
   (`Source/fps/Private/RixeMatchClock.cpp`). Acceptance still needs a multi-client test, on separate machines when
   possible (spec 52, issue #262).
+
+## 5. Additional owner decision — 30 December 2026, 18h00 Paris
+
+Bot eliminations advance the Gun Game ladder only in local standalone games and private listen-host matches. Public matches keep player-only ladder progression. The game server decides the mode at the start of each match; no client-supplied flag can enable it. A player must still use the current ladder weapon; bot deaths do not create fake player standings, and bot kills do not award career XP or mastery. Deaths caused by bots continue not to demote players. The rest of the approved ladder, end-of-match and suicide rules are unchanged. Implementation and actual validation are tracked separately.

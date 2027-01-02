@@ -3,7 +3,7 @@
 
 DEFINE_LOG_CATEGORY_STATIC(LogRixeGunGame, Log, All);
 
-bool FRixeGunGameMatch::Start(const TArray<FName>& WeaponSequence)
+bool FRixeGunGameMatch::Start(const TArray<FName>& WeaponSequence, bool bAllowBotProgression)
 {
 	*this = FRixeGunGameMatch();
 	if (WeaponSequence.IsEmpty() || WeaponSequence.Contains(NAME_None))
@@ -12,6 +12,7 @@ bool FRixeGunGameMatch::Start(const TArray<FName>& WeaponSequence)
 		return false;
 	}
 	Sequence = WeaponSequence;
+	bBotsProgress = bAllowBotProgression;
 	return true;
 }
 
@@ -91,23 +92,43 @@ bool FRixeGunGameMatch::ReportDeath(const FString& Victim, const FString& Killer
 		return true;
 	}
 
-	if (Weapon != Sequence[KillerState->Step])
+	return AdvanceOnWeapon(*KillerState, Killer, Victim, Weapon, Tick);
+}
+
+bool FRixeGunGameMatch::ReportBotElimination(const FString& Killer, FName Weapon, uint64 Tick)
+{
+	if (!bBotsProgress || Weapon.IsNone() || Sequence.IsEmpty() || (bOver && IsResultFinal(Tick)))
+	{
+		return false;
+	}
+	FRixeGunGamePlayer* KillerState = Players.Find(Killer);
+	if (!KillerState || !KillerState->bConnected)
+	{
+		return false;
+	}
+	++KillerState->Eliminations;
+	return AdvanceOnWeapon(*KillerState, Killer, TEXT("bot"), Weapon, Tick);
+}
+
+bool FRixeGunGameMatch::AdvanceOnWeapon(FRixeGunGamePlayer& KillerState, const FString& Killer,
+	const FString& VictimLabel, FName Weapon, uint64 Tick)
+{
+	if (!Sequence.IsValidIndex(KillerState.Step) || Weapon != Sequence[KillerState.Step])
 	{
 		UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s with %s, not the weapon of step %d: no progress."),
-			*Killer, *Victim, *Weapon.ToString(), KillerState->Step + 1);
+			*Killer, *VictimLabel, *Weapon.ToString(), KillerState.Step + 1);
 		return true;
 	}
-	if (KillerState->Step < Sequence.Num() - 1)
+	if (KillerState.Step < Sequence.Num() - 1)
 	{
-		++KillerState->Step;
-		UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s: step %d of %d."), *Killer, *Victim, KillerState->Step + 1, Sequence.Num());
+		++KillerState.Step;
+		UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s: step %d of %d."), *Killer, *VictimLabel, KillerState.Step + 1, Sequence.Num());
 		return true;
 	}
-
 	bOver = true;
 	WinningTick = Tick;
 	Winners.AddUnique(Killer);
-	UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s with the last weapon: %s."), *Killer, *Victim,
+	UE_LOG(LogRixeGunGame, Log, TEXT("%s killed %s with the last weapon: %s."), *Killer, *VictimLabel,
 		Winners.Num() > 1 ? TEXT("draw, same tick") : TEXT("match won"));
 	return true;
 }

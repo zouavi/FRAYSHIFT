@@ -35,7 +35,7 @@ struct FRixeGunGamePlayer
 {
 	/** Index in the ladder (0 = first weapon). */
 	int32 Step = 0;
-	/** Every elimination of another player, also those that do not move up the ladder: breaks a tie at the end of the time. */
+	/** Every eligible elimination (including bots only in practice scope), also those that do not move up the ladder: breaks a tie on time. */
 	int32 Eliminations = 0;
 	bool bConnected = true;
 };
@@ -73,7 +73,7 @@ class FPS_API FRixeGunGameMatch
 {
 public:
 	/** Starts a new match: everyone is forgotten. False, and no match, when the ladder is empty or has an unnamed step. */
-	bool Start(const TArray<FName>& WeaponSequence);
+	bool Start(const TArray<FName>& WeaponSequence, bool bAllowBotProgression = false);
 
 	/** A player enters, or comes back to, the match. */
 	void Join(const FString& Player);
@@ -93,6 +93,9 @@ public:
 	 * False when the death does not count: no match, match over, or unknown player.
 	 */
 	bool ReportDeath(const FString& Victim, const FString& Killer, ERixeGunGameDeath Cause, FName Weapon, uint64 Tick);
+
+	/** A server-confirmed bot elimination; only enabled for the approved local/private match scope. No bot entry is created. */
+	bool ReportBotElimination(const FString& Killer, FName Weapon, uint64 Tick);
 
 	/** End of the time: highest step, then most eliminations, then a draw. No effect on a match already over. */
 	void TimeUp();
@@ -123,11 +126,13 @@ public:
 
 private:
 	FName WeaponAt(const FString& Player, int32 Offset) const;
+	bool AdvanceOnWeapon(FRixeGunGamePlayer& KillerState, const FString& Killer, const FString& VictimLabel, FName Weapon, uint64 Tick);
 
 	TArray<FName> Sequence;
 	TMap<FString, FRixeGunGamePlayer> Players;
 	TArray<FString> Winners;
 	uint64 WinningTick = 0;
 	bool bOver = false;
+	bool bBotsProgress = false;
 	bool bEndedOnTime = false;
 };

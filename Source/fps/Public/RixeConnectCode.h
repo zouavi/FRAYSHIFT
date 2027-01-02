@@ -96,6 +96,8 @@ public:
 	/** Seat of a login URL when it was already let in with this same key, else empty. */
 	FString SeatOf(const FString& Options) const;
 	bool IsRefused(const FString& Seat) const { return Refused.Contains(Seat); }
+	/** Server-owned private state persists even when a code is revoked or expires. */
+	bool IsPrivate() const { return bPrivate; }
 
 private:
 	bool bOpen = false;

@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeGunGameDirector.h"
+#include "RixeConnectCode.h"
 #include "RixeMatchClock.h"
 #include "RixeScoreboard.h"
 #include "GameFramework/Pawn.h"
@@ -23,6 +24,18 @@ bool FRixeGunGameDirectorNamesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("?GunGame=1"), FRixeGunGameNames::IsRequested(TEXT("?GunGame=1?listen")));
 	TestFalse(TEXT("?GunGame=0"), FRixeGunGameNames::IsRequested(TEXT("?GunGame=0")));
 	TestFalse(TEXT("no option"), FRixeGunGameNames::IsRequested(TEXT("?listen")));
+	FRixeConnectGate Gate;
+	TestFalse(TEXT("public listen gate"), Gate.IsPrivate());
+	TestTrue(TEXT("offline bot progression"), FRixeGunGameNames::AllowsBotProgression(NM_Standalone, false));
+	TestFalse(TEXT("public bot progression refused"), FRixeGunGameNames::AllowsBotProgression(NM_ListenServer, Gate.IsPrivate()));
+	Gate.BeginPrivateLobby();
+	TestTrue(TEXT("private listen bot progression"), FRixeGunGameNames::AllowsBotProgression(NM_ListenServer, Gate.IsPrivate()));
+	Gate.Revoke();
+	TestTrue(TEXT("revoking a code does not become public"), Gate.IsPrivate());
+	TestFalse(TEXT("client may not enable bot progression"), FRixeGunGameNames::AllowsBotProgression(NM_Client, true));
+	TestFalse(TEXT("dedicated server stays player-only"), FRixeGunGameNames::AllowsBotProgression(NM_DedicatedServer, true));
+	Gate.Reset();
+	TestFalse(TEXT("new public hosting cannot inherit private scope"), FRixeGunGameNames::AllowsBotProgression(NM_ListenServer, Gate.IsPrivate()));
 
 	const FString Ana(TEXT("Ana")), Bo(TEXT("Bo")), Nobody;
 	TestTrue(TEXT("killed by a player"), FRixeGunGameNames::CauseOf(Ana, Bo, true) == ERixeGunGameDeath::Weapon);

@@ -55,6 +55,8 @@ public:
 	void RevokeConnectCode();
 	/** Discard previous seats and reject direct joins even if endpoint lookup fails. */
 	void BeginPrivateLobby();
+	/** Host-side state only, not a client URL flag or a connection secret. */
+	bool IsPrivateHosting() const { return ConnectGate.IsPrivate(); }
 
 	/** Host-only local playlist choices. Cleared on a new private lobby. */
 	bool RotationEnabled() const { return bRotationEnabled; }

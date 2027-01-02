@@ -110,6 +110,44 @@ bool FRixeGunGameProgressTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGamePracticeBotsTest, "RIXE.GunGame.PracticeBots",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeGunGamePracticeBotsTest::RunTest(const FString& Parameters)
+{
+	const FString Player(TEXT("solo")), Rival(TEXT("rival"));
+	const TArray<FName> Ladder = GetDefault<URixeGunGameSettings>()->WeaponSequence;
+	if (!TestTrue(TEXT("at least two steps"), Ladder.Num() >= 2)) return false;
+	FRixeGunGameMatch Match;
+	TestTrue(TEXT("public match starts"), Match.Start(Ladder));
+	Match.Join(Player);
+	TestFalse(TEXT("bot does not count publicly"), Match.ReportBotElimination(Player, Ladder[0], 1));
+	TestEqual(TEXT("public step stays first"), Match.Find(Player)->Step, 0);
+	TestEqual(TEXT("public bot kill never counts for tie"), Match.Find(Player)->Eliminations, 0);
+
+	TestTrue(TEXT("local private starts"), Match.Start(Ladder, true));
+	Match.Join(Player);
+	TestFalse(TEXT("unknown player cannot score"), Match.ReportBotElimination(Rival, Ladder[0], 1));
+	TestFalse(TEXT("unknown damage cannot score"), Match.ReportBotElimination(Player, NAME_None, 2));
+	TestTrue(TEXT("known old weapon elimination counts without advance"), Match.ReportBotElimination(Player, Ladder.Last(), 3));
+	TestEqual(TEXT("wrong weapon leaves step unchanged"), Match.Find(Player)->Step, 0);
+	Match.Leave(Player);
+	TestFalse(TEXT("disconnected player cannot score"), Match.ReportBotElimination(Player, Ladder[0], 4));
+	Match.Join(Player);
+	for (int32 i = 0; i < Ladder.Num(); ++i)
+	{
+		TestEqual(TEXT("correct ladder weapon"), Match.CurrentWeapon(Player), Ladder[i]);
+		TestTrue(TEXT("valid bot elimination"), Match.ReportBotElimination(Player, Ladder[i], 10 + i));
+	}
+	TestTrue(TEXT("solo can win on the final step"), Match.IsOver() && Match.GetWinners() == TArray<FString>{Player});
+	TestEqual(TEXT("no fake bot row"), Match.GetStandings().Num(), 1);
+	TestFalse(TEXT("nothing after final tick"), Match.ReportBotElimination(Player, Ladder.Last(), 30));
+
+	TestTrue(TEXT("next public match resets eligibility"), Match.Start(Ladder));
+	Match.Join(Player);
+	TestFalse(TEXT("private setting does not leak to public"), Match.ReportBotElimination(Player, Ladder[0], 31));
+	return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeGunGameVictoryTest, "RIXE.GunGame.Victory",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
