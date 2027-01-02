@@ -549,7 +549,7 @@ bool FRixeFullResetTest::RunTest(const FString& Parameters)
 		URixeLocalProfileSubsystem* Live = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
 		const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
 		const TArray<FString> L = Live->GetManagedDataLocations();
-		TestEqual(TEXT("managed locations besides RixeLocal"), L.Num(), 33);
+		TestEqual(TEXT("managed locations besides RixeLocal"), L.Num(), 33 + 6 * 2); // no id loaded: Guest records and .tmp files
 		bool bAllUnder = true;
 		for (const FString& Path : L)
 		{
