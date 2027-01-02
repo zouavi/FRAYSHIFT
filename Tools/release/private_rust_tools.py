@@ -19,6 +19,8 @@ FILES = ("rixe-integrity.exe", "rixe-netcheck.exe")
 HEX = re.compile(r"[0-9a-f]{64}")
 SAFE_COMPONENT = re.compile(r"[A-Za-z0-9_.+@-]+")
 STD_NOTICE = "Rust-stdlib-COPYRIGHT-library.html"
+# rustc writes the crate cache path, so the Windows account name, into the executable.
+USER_PATH = re.compile(rb"[a-z]:[\\/]{1,2}users[\\/]", re.I)
 
 
 def digest(path):
@@ -29,6 +31,15 @@ def digest(path):
 def validate_pin(path, pin):
     if not HEX.fullmatch(pin) or not path.is_file() or digest(path) != pin:
         raise ValueError(f"pin mismatch or missing input: {path.name}")
+
+
+def refuse_user_path(path):
+    # Heuristic only: not a full secret scan, never disclose matched bytes or the input name.
+    data = path.read_bytes()
+    # Windows programs may keep text in UTF-16: read both byte alignments too.
+    if any(USER_PATH.search(view) for view in (data, data[::2], data[1::2])):
+        raise ValueError("Windows user path in a selected program: rebuild it with "
+                         "RUSTFLAGS=--remap-path-prefix=<user profile>=/home")
 
 
 def under(root, rel):
@@ -140,6 +151,7 @@ def build(args):
     binaries = [(args.integrity.resolve(), args.integrity_sha256), (args.netcheck.resolve(), args.netcheck_sha256)]
     for file, pin in binaries:
         validate_pin(file, pin)
+        refuse_user_path(file)
     packages, notice_basis = validated_inventory(repo, notice_root, args.stdlib_sha256)
 
     payload = output / "private-tools"

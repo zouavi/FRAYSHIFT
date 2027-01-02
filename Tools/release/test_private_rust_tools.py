@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 from types import SimpleNamespace
 from unittest.mock import patch
 import private_rust_tools as m
@@ -64,4 +65,46 @@ class BundleChecks(unittest.TestCase):
         p,inv=self.inventory();inv["tools"]["RixeIntegrity"].append("missing@1.0")
         (p/"inventory.json").write_text(json.dumps(inv))
         with self.assertRaises(ValueError):m.validated_inventory(self.root,p,pin(b"stdlib"))
+    def bundle_inputs(self, integrity=b"MZ integrity", netcheck=b"MZ netcheck"):
+        repo=self.root/"repo";repo.mkdir()
+        notices=self.root/"fixture-notices";notices.mkdir()
+        (notices/m.STD_NOTICE).write_bytes(b"stdlib")
+        files=[]
+        for name,data in (("i.exe",integrity),("n.exe",netcheck)):
+            path=self.root/name;path.write_bytes(data);files.append((path,pin(data)))
+        args=SimpleNamespace(repo=repo,notices=notices,output=self.root/"out",source_commit="a"*40,
+            tested_commit="a"*40,stdlib_sha256=pin(b"stdlib"),integrity=files[0][0],integrity_sha256=files[0][1],
+            netcheck=files[1][0],netcheck_sha256=files[1][1])
+        return args
+
+    def build_synthetic(self,args):
+        # Real bundle entry point and ZIP writes, but no real programme or Cargo is started.
+        def run(exe,*argv):
+            if argv[0]=="manifest":Path(argv[-1]).write_text("{}",encoding="ascii")
+        with patch.object(m,"require_clean_source"),patch.object(m,"git",return_value=b"text"), \
+             patch.object(m,"validated_inventory",return_value=([],"fixture")),patch.object(m,"run",run):
+            return m.build(args)
+
+    def test_pinned_user_path_refused_before_any_bundle_output(self):
+        for form,payload in enumerate((b"MZ C:\\Users\\SyntheticName\\x",b"MZ\x00"+"c:/users/SyntheticName/x".encode("utf-16-le"),
+                        b"MZ\x00x"+"C:\\\\Users\\\\SyntheticName".encode("utf-16-le"))):
+            for name in ("integrity","netcheck"):
+                with self.subTest(form=form,tool=name),tempfile.TemporaryDirectory() as isolated:
+                    old=self.root;self.root=Path(isolated)
+                    try:
+                        args=self.bundle_inputs(**{name:payload})
+                        with self.assertRaisesRegex(ValueError,"Windows user path") as error:
+                            self.build_synthetic(args)
+                        self.assertNotIn("SyntheticName",str(error.exception))
+                        self.assertNotIn(getattr(args,name).name,str(error.exception))
+                        self.assertFalse(args.output.exists())
+                    finally:
+                        self.root=old
+
+    def test_remapped_synthetic_tools_still_bundle_without_new_notice_requirement(self):
+        args=self.bundle_inputs(b"MZ /home/.cargo/registry",b"MZ /rustc/abc/library/std")
+        self.build_synthetic(args)
+        with zipfile.ZipFile(args.output/"FRAYSHIFT-tools-private-win64.zip") as z:
+            self.assertEqual(z.read(m.FILES[0]),b"MZ /home/.cargo/registry")
+            self.assertIn("Notices/"+m.STD_NOTICE,z.namelist())
 if __name__=="__main__":unittest.main(verbosity=2)
