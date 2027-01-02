@@ -34,9 +34,9 @@ import sys
 import tempfile
 import time
 from collections import Counter, defaultdict
-from dataclasses import dataclass
 from pathlib import Path
 
+from match_evidence_core import COUNTER_PREFIX, TEAM_COUNTERS, Match, match, stored, sums
 from match_rules_test import CAP_FPS, OVERRIDE, ladder, shorter
 from packaged_kill_xp_test import BAD, MAPS, career, text
 
@@ -46,47 +46,11 @@ BOARD = re.compile(r"Scoreboard \((?:host|client), red (-?\d+), blue (-?\d+)\):(
 LOCAL = re.compile(r"\[([FRB]) (?:(?!\[[FRB] ).)*? K(\d+) D(\d+) local\](?: step \d+)?(?: assists (\d+) points (\d+))?")
 LOCAL_NAME = re.compile(r"\[[FRB] ((?:(?!\[[FRB] ).)*?) K\d+ D\d+ local\]")
 SOUND = re.compile(r"output test side=(\d+) voice=(\d) channels=(\d+) level=([\d.]+) muted=(\d)")
-TEAM_COUNTERS = ("matches_played", "wins", "losses", "draws", "contribution")
-
-
-@dataclass(frozen=True)
-class Match:
-    ended: str
-    version: str
-    gun_game: bool
-    map: str
-    side: int | None
-    result: str
-    kills: int
-    deaths: int
-    assists: int
-    contribution: int | None
-    seconds: int
-    humans: int
-    bots: int
-    hosted: bool
-
-
-def match(fields: list[str]) -> Match:
-    """One row of Matches.txt (15 fields, the first one is "m")."""
-    if len(fields) != 15 or fields[0] != "m":
-        raise ValueError(f"not a match row: {fields}")
-    f = fields
-    return Match(f[1], f[2], f[3] == "g", f[4], None if f[5] == "-" else int(f[5]), f[6], int(f[7]), int(f[8]), int(f[9]),
-                 None if f[10] == "-" else int(f[10]), int(f[11]), int(f[12]), int(f[13]), f[14] == "h")
 
 
 def finished(log_text: str) -> list[Match]:
     """The matches the game said it recorded. The log writes the tabs as spaces; no field may hold a space."""
     return [match(m[1].strip().split(" ")) for m in FINISHED.finditer(log_text)]
-
-
-def stored(user: Path) -> list[Match]:
-    files = sorted(user.rglob("Matches.txt"))
-    if len(files) != 1:
-        print(f"{user.name}: Matches.txt files found: {len(files)}")
-        return []
-    return [match(line.split("\t")) for line in text(files[0]).splitlines() if line.startswith("m\t")]
 
 
 def final_boards(log_text: str) -> list[tuple[int, int, str, int, int, int, int] | None]:
@@ -106,6 +70,9 @@ def final_boards(log_text: str) -> list[tuple[int, int, str, int, int, int, int]
 def row_matches_board(row: Match, board) -> bool:
     if board is None:
         return False
+    if row.domination:
+        print("Domination: the comparison with the scoreboard is not supported")
+        return False
     red, blue, team, kills, deaths, assists, points = board
     if (row.kills, row.deaths) != (kills, deaths):
         return False
@@ -113,11 +80,6 @@ def row_matches_board(row: Match, board) -> bool:
         return team == "F" and row.side is None and row.contribution is None and row.assists == 0
     result = "d" if red == blue else "w" if (red > blue) == (team == "R") else "l"
     return (row.side, row.result, row.assists, row.contribution) == (0 if team == "R" else 1, result, assists, points)
-
-
-def sums(rows: list[Match]) -> dict[str, int]:
-    return {"matches_played": len(rows), "wins": sum(r.result == "w" for r in rows), "losses": sum(r.result == "l" for r in rows),
-            "draws": sum(r.result == "d" for r in rows), "contribution": sum(r.contribution or 0 for r in rows)}
 
 
 def next_match_counts(host_log: str, log_text: str) -> dict[str, int]:
@@ -137,8 +99,13 @@ def next_match_counts(host_log: str, log_text: str) -> dict[str, int]:
 def career_grew(before: dict[str, int], after: dict[str, int], new: list[Match], exact: bool, later: dict[str, int] | None = None) -> bool:
     """Kills and deaths added to the career by a stage against its rows. Not exact when an unfinished match follows them;
     `later` is what the host logged for this player in the first moments of such a match."""
+    modes = {r.mode for r in new} or {"t"}
+    if len(modes) > 1:
+        print(f"career: rows of several modes in one stage: {sorted(modes)}")
+        return False
+    prefix = COUNTER_PREFIX[modes.pop()]
     for name in ("kills", "deaths"):
-        key = f"gungame_{name}" if new and new[0].gun_game else name
+        key = prefix + name
         grown, rows = after.get(key, 0) - before.get(key, 0), sum(getattr(r, name) for r in new)
         extra = (later or {}).get(name, 0)
         if grown < rows or (exact and grown > rows + extra):
@@ -148,7 +115,9 @@ def career_grew(before: dict[str, int], after: dict[str, int], new: list[Match],
 
 
 def career_checks(role: str, counters: dict[str, int], rows: list[Match]) -> dict[str, bool]:
-    team, gun = [r for r in rows if not r.gun_game], [r for r in rows if r.gun_game]
+    team, gun = [r for r in rows if r.mode == "t"], [r for r in rows if r.gun_game]
+    # Whole-career sums say nothing about Domination (see domination_delta_checks): its rows are never passed over silently.
+    unsupported = {f"{role}_domination_unsupported": False} if any(r.domination for r in rows) else {}
     get = lambda name: counters.get(name, 0)  # noqa: E731 - a counter never written is absent
     expected_xp = 10 * get("kills") + 100 * get("matches_played") + 50 * get("wins")
     print(f"{role}: career={counters}")
@@ -161,6 +130,7 @@ def career_checks(role: str, counters: dict[str, int], rows: list[Match]) -> dic
         == {k: v for k, v in sums(gun).items() if k in ("matches_played", "wins", "losses")}
         and get("gungame_kills") >= sum(r.kills for r in gun),
         f"{role}_no_gun_game_xp": "gungame_xp" not in counters and "gungame_contribution" not in counters,
+        **unsupported,
     }
 
 

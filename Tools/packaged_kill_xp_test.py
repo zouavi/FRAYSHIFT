@@ -49,6 +49,9 @@ import tempfile
 import time
 from pathlib import Path
 
+from career_file import saved_career
+from match_evidence_core import XP_PER_KILL, XP_PER_MATCH, XP_WIN_BONUS, XP_PER_LEVEL
+
 MAPS = {
     "arena": "/Game/Variant_Shooter/Lvl_ArenaShooter",
     "depot": "/Game/Rixe/Maps/Lvl_RixeDepot",
@@ -64,7 +67,6 @@ CLICKED = "rixe.test.datapage: export folder=1 clicked=1"
 # The accent is left out: the pattern must not depend on the encoding of the log.
 SAID = re.compile(r"rixe\.test\.datapage: export says: Statistiques export\S+ : (\S+)\.csv et (\S+)\.json\.")
 EXPORTED = ("kills", "xp", "matches_played", "wins", "level")
-XP_PER_KILL, XP_PER_MATCH, XP_WIN_BONUS, XP_PER_LEVEL = 10, 100, 50, 1000
 
 
 def text(path: Path) -> str:
@@ -72,17 +74,14 @@ def text(path: Path) -> str:
 
 
 def career(user: Path) -> dict[str, int]:
-    """Counters of the single Career.txt under a user directory ({} when missing)."""
+    """Counters of the single Career.txt under a user directory ({} when missing). ValueError when it is damaged or not alone."""
     files = sorted(user.rglob("Career.txt"))
-    if len(files) != 1:
-        print(f"{user.name}: Career.txt files found: {[str(f) for f in files]}")
+    if len(files) > 1:
+        raise ValueError(f"{user.name}: several Career.txt files: {[str(f) for f in files]}")
+    if not files:
+        print(f"{user.name}: no Career.txt")
         return {}
-    counters = {}
-    for line in text(files[0]).splitlines():
-        parts = line.split("\t")
-        if len(parts) == 3 and parts[0] == "c":
-            counters[parts[1]] = int(parts[2])
-    return counters
+    return saved_career(files[0])
 
 
 def kill_gains(aims: list[tuple[int, ...]]) -> list[tuple[int, int]]:

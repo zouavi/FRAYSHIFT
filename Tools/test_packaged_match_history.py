@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import packaged_match_history_test as runner
+from test_career_file import sealed
 
 ROW = "m 20261225101112 0.1 t Lvl_ArenaShooter 0 w 7 3 2 970 95 2 6 h"
 GUN = "m 20261225111112 0.1 g Lvl_ArenaShooter - l 4 5 0 - 80 2 6 j"
@@ -38,8 +39,12 @@ class MatchHistoryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             user = Path(temp)
             self.assertEqual(quiet(runner.stored, user), [])
-            (user / "Matches.txt").write_text("RIXE-MATCHES 1\non\t1\n" + ROW.replace(" ", "\t") + "\nSHA256 00\n", encoding="utf-8")
+            body = "RIXE-MATCHES 1\non\t1\n" + ROW.replace(" ", "\t") + "\n"
+            (user / "Matches.txt").write_bytes(sealed(body))
             self.assertEqual(runner.stored(user), [self.team])
+            (user / "Matches.txt").write_text(body + "SHA256 00\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.stored(user)
 
     def test_board_after_each_row(self):
         old = BOARD.replace("K7", "K6")

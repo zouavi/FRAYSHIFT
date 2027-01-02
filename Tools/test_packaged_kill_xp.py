@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import packaged_kill_xp_test as runner
+from test_career_file import career_bytes
 
 
 NAME = "RIXE-Statistiques-20261223-120000"
@@ -63,8 +64,8 @@ class PackagedXPTest(unittest.TestCase):
                                 "rixe.test.aim: started\n"
                                 "rixe.test.aim: target=bot clicks=1 server kills=1 career kills=1 xp=10\n"
                                 + page, encoding="utf-8")
-                (path.parent / "Career.txt").write_text(
-                    "c\tkills\t1\nc\txp\t110\nc\tmatches_played\t1\nc\twins\t0\n", encoding="utf-8")
+                (path.parent / "Career.txt").write_bytes(
+                    career_bytes({"kills": 1, "xp": 110, "matches_played": 1, "wins": 0}))
                 (path.parent / "datapage.png").touch()
                 return Mock(pid=1 if host else 2, returncode=1, **{"poll.return_value": None})
 
