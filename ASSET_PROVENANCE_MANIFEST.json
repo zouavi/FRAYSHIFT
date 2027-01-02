@@ -7638,5 +7638,67 @@
         "sha256": "c0ebdd96f527b41258dac3f0fbc65cec82595a6cb0abbc3c336e802f25150943"
       }
     ]
+  },
+  "loading_art": {
+    "license": "CC_BY_NC_4_0",
+    "redistribution": "RIXE_LICENCE",
+    "credit": "FRAYSHIFT by zouavi",
+    "owner_decision": "2027-01-02: owner approved the three Ultra loading-screen derivatives for noncommercial distribution preparation; original private; no publication or Estuaire rotation.",
+    "source_evidence": "Three exact ChatGPT-generated UI-free 31 December concept illustrations, not in-game screenshots. Original byte SHA-256 verified locally before metadata-free GDI+ JPEG derivative creation; no new image content or external source. Existing owner-controlled rights only; no commercial clearance.",
+    "sources": {
+      "01-Arene.png": {
+        "bytes": 2716375,
+        "sha256": "98242a5581bd1086891e5c7da56274d57659c244cc58c5b8fe02c6d75a1817c6",
+        "origin": "CHATGPT_IMAGE_GENERATED",
+        "width": 1672,
+        "height": 941
+      },
+      "02-Depot.png": {
+        "bytes": 3121211,
+        "sha256": "d9fff2154470243e8ca923e518c5ef69f98ff0a4acd565a69b2a774e4c081796",
+        "origin": "CHATGPT_IMAGE_GENERATED",
+        "width": 1672,
+        "height": 941
+      },
+      "03-Estuaire.png": {
+        "bytes": 3187848,
+        "sha256": "be5dd708c8369b3fe49b00be295dc2e78a2b96d6a94687b180c6cf015cf632d5",
+        "origin": "CHATGPT_IMAGE_GENERATED",
+        "width": 1672,
+        "height": 941
+      }
+    },
+    "files": [
+      {
+        "path": "Content/Slate/Loading/Arena-Ultra.jpg",
+        "bytes": 521140,
+        "sha256": "341c2dcc83873cac95bb61b94a04bdf0f01eddfdd9551616fabab79dd2b53894",
+        "runtime_sha1": "53c1076f9f393cdc06090ffbafb2ea4bd744d28e",
+        "source": "01-Arene.png",
+        "transform": "CROP_RESIZE_JPEG_1600X900_Q94",
+        "width": 1600,
+        "height": 900
+      },
+      {
+        "path": "Content/Slate/Loading/Depot-Ultra.jpg",
+        "bytes": 627379,
+        "sha256": "1c01c52c254d104c1340816cb291ff4d826b9740936e9efc25f0e69422279ae1",
+        "runtime_sha1": "b6dd7420e1028cfedae1a104c6b87504a6aa535c",
+        "source": "02-Depot.png",
+        "transform": "CROP_RESIZE_JPEG_1600X900_Q94",
+        "width": 1600,
+        "height": 900
+      },
+      {
+        "path": "Content/Slate/Loading/Estuaire-Ultra.jpg",
+        "bytes": 614720,
+        "sha256": "3197c33850d92b4862ece13ebf440d6e65899baea842a3d89727500df9fe4be0",
+        "runtime_sha1": "6e8d2daae21ef3f2dbfa69fa7b9c35ef90c377f9",
+        "source": "03-Estuaire.png",
+        "transform": "CROP_RESIZE_JPEG_1600X900_Q94",
+        "width": 1600,
+        "height": 900
+      }
+    ]
   }
 }

@@ -1604,6 +1604,7 @@ void URixeGraphicsSubsystem::ApplyAndSave()
 	ShowInterfaceSize(State.InterfaceSize);
 	RefreshMenuLabel();
 	SaveState();
+	OnSettingsApplied.Broadcast();
 	UE_LOG(LogRixeGraphics, Log, TEXT("Applied %s: %s"), *GetActive().DisplayName, *Applied.ToString());
 	for (const FRixeGraphicsFallback& F : Fallbacks)
 	{

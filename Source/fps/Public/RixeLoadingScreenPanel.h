@@ -6,9 +6,15 @@
 
 #include "RixeLoadingScreenSubsystem.h"
 
+enum class ERixeLoadingMap : uint8 { Unknown, Arena, Depot, Estuaire, Range };
+/** Only known packages are recognized; arbitrary private travel options never become text. */
+FPS_API ERixeLoadingMap RixeLoadingMapFor(const FString& Destination);
+/** Shared lobby/game packages are ambiguous on non-seamless loads; never guess a match. */
+FPS_API ERixeLoadingMap RixeLoadingMapForTravel(const FString& Destination, bool bSeamless, bool bReturningToLobby);
+
 /** Background, veil and loading text. Holds no reference: the caller keeps the texture alive. */
 FPS_API TSharedRef<SWidget> RixeMakeLoadingView(TAttribute<UTexture2D*> Texture, TAttribute<FRixeLoadingFraming> Framing,
-	const FString& Destination = FString());
+	const FString& Destination = FString(), bool bUltra = false, bool bReducedMotion = false);
 
 class FPS_API SRixeLoadingPanel : public SCompoundWidget
 {
