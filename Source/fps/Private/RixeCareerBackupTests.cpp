@@ -186,4 +186,112 @@ bool FRixeCareerFutureBackupTest::RunTest(const FString& Parameters)
     UE_LOG(LogTemp, Display, TEXT("DOT_CAREER_FUTURE_BACKUP_DIR=%s"), *Root);
     return bOK;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeCareerFuturePrimaryTest, "RIXE.Save.CareerFuturePrimary",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeCareerFuturePrimaryTest::RunTest(const FString& Parameters)
+{
+    const FString Root = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeSaveTest"),
+        TEXT("CareerFuturePrimary"), FGuid::NewGuid().ToString(EGuidFormats::Digits));
+    auto ReadBytes = [](const FString& Path)
+    {
+        TArray<uint8> Bytes;
+        FFileHelper::LoadFileToArray(Bytes, *Path);
+        return Bytes;
+    };
+    struct FCase
+    {
+        FString Name;
+        FString Text;
+        bool bUtf16 = false;
+    };
+    const TArray<FCase> Cases = {
+        { TEXT("NoV1Marker"), TEXT("RIXE-CAREER 2\nfuture payload") },
+        { TEXT("HeaderOnly"), TEXT("RIXE-CAREER 2") },
+        { TEXT("BeyondInt32"), TEXT("RIXE-CAREER 4294967296\nfuture payload") },
+        { TEXT("Utf16"), TEXT("RIXE-CAREER 2\nfuture payload"), true },
+        { TEXT("Oversized"), TEXT("RIXE-CAREER 2\n") + FString::ChrN(FRixeCareerSave::MaxFileBytes, TEXT('x')) },
+    };
+    bool bOK = true;
+    for (const FCase& C : Cases)
+    {
+        auto WriteFixture = [&](const FString& Path)
+        {
+            IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+            return C.bUtf16
+                ? FFileHelper::SaveStringToFile(C.Text, *Path, FFileHelper::EEncodingOptions::ForceUnicode)
+                : RixeSaveFile::WriteText(Path, C.Text);
+        };
+        TMap<FString, int64> ProbeCounters;
+        int32 ProbeVersion = 0;
+        bOK &= TestFalse(C.Name + TEXT(": future syntax not interpreted"),
+            FRixeCareerSave::Parse(C.Text, ProbeCounters, ProbeVersion));
+        bOK &= TestTrue(C.Name + TEXT(": version recognized before the v1 marker"),
+            ProbeVersion > FRixeCareerSave::CurrentVersion && ProbeCounters.IsEmpty());
+
+        // Independently exercise both a normal startup and a snapshot arriving after Load.
+        // A valid older backup must never silently become the active main in either case.
+        for (int32 Pass = 0; Pass < 2; ++Pass)
+        {
+            const bool bAfterLoad = Pass != 0;
+            const FString Dir = FPaths::Combine(Root, C.Name + (bAfterLoad ? TEXT("-save") : TEXT("-load")));
+            const FString Main = FPaths::Combine(Dir, TEXT("Career.txt"));
+            const FString Backup = FPaths::Combine(Dir, TEXT("Career.bak"));
+            FRixeCareerSave Seed;
+            if (!TestTrue(C.Name + TEXT(": seed valid older main and backup"),
+                Seed.Add(TEXT("xp"), 70) && Seed.Save(Dir) && Seed.Add(TEXT("xp"), 10) && Seed.Save(Dir))) return false;
+            const TArray<uint8> BeforeBackup = ReadBytes(Backup);
+            FRixeCareerSave Reader;
+            if (bAfterLoad && !TestTrue(C.Name + TEXT(": read existing main before future snapshot"),
+                Reader.Load(Dir) == FRixeCareerSave::ELoadResult::Loaded && Reader.Add(TEXT("xp"), 5))) return false;
+            if (!TestTrue(C.Name + TEXT(": synthetic newer primary written"), WriteFixture(Main))) return false;
+            const TArray<uint8> FutureBefore = ReadBytes(Main);
+            if (bAfterLoad)
+            {
+                bOK &= TestFalse(C.Name + TEXT(": save refuses newer primary"), Reader.Save(Dir));
+                bOK &= TestEqual(C.Name + TEXT(": pending XP not lost in memory"), Reader.Get(TEXT("xp")), int64(85));
+            }
+            else
+            {
+                bOK &= TestTrue(C.Name + TEXT(": startup becomes read-only"),
+                    Reader.Load(Dir) == FRixeCareerSave::ELoadResult::NewerVersionReadOnly);
+                bOK &= TestEqual(C.Name + TEXT(": old backup not loaded as current progression"), Reader.Get(TEXT("xp")), int64(0));
+            }
+            bOK &= TestTrue(C.Name + TEXT(": career remains read-only"), Reader.bReadOnly);
+            bOK &= TestTrue(C.Name + TEXT(": future main byte-for-byte unchanged"),
+                !FutureBefore.IsEmpty() && ReadBytes(Main) == FutureBefore);
+            bOK &= TestTrue(C.Name + TEXT(": existing older backup also unchanged"),
+                !BeforeBackup.IsEmpty() && ReadBytes(Backup) == BeforeBackup);
+            TArray<FString> Corrupt;
+            IFileManager::Get().FindFiles(Corrupt, *FPaths::Combine(Dir, TEXT("Career.corrupt-*")), true, false);
+            bOK &= TestTrue(C.Name + TEXT(": future main not moved aside as corruption"), Corrupt.IsEmpty());
+        }
+
+        // A missing primary must not turn a future backup into writable empty progression.
+        const FString BackupDir = FPaths::Combine(Root, C.Name + TEXT("-backup-only"));
+        const FString OnlyBackup = FPaths::Combine(BackupDir, TEXT("Career.bak"));
+        if (!TestTrue(C.Name + TEXT(": synthetic future backup without primary"), WriteFixture(OnlyBackup))) return false;
+        const TArray<uint8> BackupBefore = ReadBytes(OnlyBackup);
+        FRixeCareerSave BackupReader;
+        bOK &= TestTrue(C.Name + TEXT(": missing primary plus future backup is read-only"),
+            BackupReader.Load(BackupDir) == FRixeCareerSave::ELoadResult::NewerVersionReadOnly && BackupReader.bReadOnly);
+        bOK &= TestFalse(C.Name + TEXT(": no replacement primary written"),
+            IFileManager::Get().FileExists(*FPaths::Combine(BackupDir, TEXT("Career.txt"))));
+        bOK &= TestTrue(C.Name + TEXT(": future backup remains intact"), ReadBytes(OnlyBackup) == BackupBefore);
+    }
+
+    // Unknown bounded damage still uses the normal recovery route; no broader
+    // change to recovery of valid v1 data is intended.
+    const FString DamagedDir = FPaths::Combine(Root, TEXT("OrdinaryDamage"));
+    FRixeCareerSave Seed;
+    if (!TestTrue(TEXT("seed ordinary recovery"),
+        Seed.Add(TEXT("xp"), 70) && Seed.Save(DamagedDir) && Seed.Add(TEXT("xp"), 10) && Seed.Save(DamagedDir)
+        && RixeSaveFile::WriteText(FPaths::Combine(DamagedDir, TEXT("Career.txt")), TEXT("damaged")))) return false;
+    FRixeCareerSave Recovered;
+    bOK &= TestTrue(TEXT("ordinary damage still recovers valid backup"),
+        Recovered.Load(DamagedDir) == FRixeCareerSave::ELoadResult::RecoveredFromBackup && Recovered.Get(TEXT("xp")) == 70);
+    UE_LOG(LogTemp, Display, TEXT("DOT_CAREER_FUTURE_PRIMARY_DIR=%s"), *Root);
+    return bOK;
+}
 #endif

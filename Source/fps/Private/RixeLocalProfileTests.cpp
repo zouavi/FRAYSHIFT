@@ -879,6 +879,136 @@ bool FRixeSaveHeaderTest::RunTest(const FString& Parameters)
 		}
 	}
 
+	// UTF-16 engine branch name: accepted when well formed, refused otherwise. Synthetic headers, nothing is loaded.
+	auto AddInt32 = [](TArray<uint8>& Out, int32 Value)
+	{
+		Out.Append(reinterpret_cast<const uint8*>(&Value), 4);
+	};
+	auto AddUnits = [](TArray<uint8>& Out, const TArray<uint16>& Units)
+	{
+		for (const uint16 Unit : Units)
+		{
+			Out.Add(uint8(Unit & 0xff));
+			Out.Add(uint8(Unit >> 8));
+		}
+	};
+	const FString SyntheticClass = TEXT("/Script/fps.Synthetic");
+	// Everything up to the length of the branch name.
+	auto MakeStart = [&](int32 Version)
+	{
+		TArray<uint8> Out;
+		AddInt32(Out, 0x53415647);
+		AddInt32(Out, Version);
+		Out.AddZeroed((Version >= 3 ? 8 : 4) + 10);
+		return Out;
+	};
+	auto MakeHeader = [&](int32 Version, int32 BranchLen, const TArray<uint16>& Branch, bool bWideClass = false)
+	{
+		TArray<uint8> Out = MakeStart(Version);
+		AddInt32(Out, BranchLen);
+		AddUnits(Out, Branch);
+		AddInt32(Out, 3); // optimized custom versions
+		AddInt32(Out, 1);
+		Out.AddZeroed(20);
+		const int32 ClassLen = SyntheticClass.Len() + 1;
+		AddInt32(Out, bWideClass ? -ClassLen : ClassLen);
+		for (int32 i = 0; i < ClassLen; ++i)
+		{
+			Out.Add(i < ClassLen - 1 ? uint8(SyntheticClass[i]) : uint8(0));
+			if (bWideClass) { Out.Add(0); }
+		}
+		return Out;
+	};
+
+	TArray<uint16> LongestBranch;
+	LongestBranch.Init(0x00e9, 1023);
+	LongestBranch.Add(0);
+	TArray<uint16> TooLongBranch = LongestBranch;
+	TooLongBranch.Insert(0x00e9, 0);
+
+	struct FBranchCase
+	{
+		const TCHAR* What;
+		TArray<uint16> Units;
+		bool bAccepted;
+	};
+	const TArray<FBranchCase> BranchCases = {
+		{ TEXT("accented name"), { 0x2b, 0x2b, 0xe9, 0x74, 0xe9, 0 }, true },
+		{ TEXT("units with a zero low byte"), { 0x0100, 0x4e00, 0 }, true },
+		{ TEXT("surrogate pair"), { 0x61, 0xd83d, 0xde00, 0 }, true },
+		{ TEXT("two surrogate pairs"), { 0xd800, 0xdc00, 0xdbff, 0xdfff, 0 }, true },
+		{ TEXT("units next to the surrogate range"), { 0xd7ff, 0xe000, 0 }, true },
+		{ TEXT("terminator only"), { 0 }, true },
+		{ TEXT("longest name"), LongestBranch, true },
+		{ TEXT("name over the limit"), TooLongBranch, false },
+		{ TEXT("no terminator"), { 0x61, 0xe9, 0x62 }, false },
+		{ TEXT("single unit, no terminator"), { 0x61 }, false },
+		{ TEXT("last unit with a zero low byte"), { 0x61, 0x0100 }, false },
+		{ TEXT("null inside"), { 0x61, 0, 0x62, 0 }, false },
+		{ TEXT("null first"), { 0, 0x61, 0 }, false },
+		{ TEXT("two terminators"), { 0x61, 0, 0 }, false },
+		{ TEXT("high surrogate before the terminator"), { 0x61, 0xd83d, 0 }, false },
+		{ TEXT("high surrogate as last unit"), { 0x61, 0xd83d }, false },
+		{ TEXT("high surrogate before a letter"), { 0xd83d, 0x61, 0 }, false },
+		{ TEXT("two high surrogates"), { 0xd83d, 0xd83d, 0xde00, 0 }, false },
+		{ TEXT("low surrogate alone"), { 0x61, 0xde00, 0 }, false },
+		{ TEXT("reversed pair"), { 0xde00, 0xd83d, 0 }, false },
+	};
+	for (const int32 Version : { 2, 3 })
+	{
+		for (const FBranchCase& Case : BranchCases)
+		{
+			FString Name;
+			const bool bRead = RixeSaveFile::ReadSaveClassName(MakeHeader(Version, -Case.Units.Num(), Case.Units), Name);
+			TestEqual(*FString::Printf(TEXT("UTF-16 branch, version %d: %s"), Version, Case.What), bRead, Case.bAccepted);
+			TestEqual(*FString::Printf(TEXT("class after UTF-16 branch, version %d: %s"), Version, Case.What),
+				Name, Case.bAccepted ? SyntheticClass : FString());
+		}
+
+		// Every cut is refused, in the middle of a unit too.
+		const TArray<uint16> Accented = { 0x2b, 0xe9, 0xd83d, 0xde00, 0 };
+		const TArray<uint8> Whole = MakeHeader(Version, -Accented.Num(), Accented);
+		for (int32 Cut = 0; Cut < Whole.Num(); ++Cut)
+		{
+			FString Name;
+			if (RixeSaveFile::ReadSaveClassName(TArray<uint8>(Whole.GetData(), Cut), Name))
+			{
+				AddError(FString::Printf(TEXT("UTF-16 header version %d accepted when cut at %d"), Version, Cut));
+				break;
+			}
+		}
+
+		// Lengths that do not match the data.
+		FString Name;
+		TArray<uint8> Short = MakeStart(Version);
+		AddInt32(Short, -4);
+		AddUnits(Short, { 0x61, 0xe9, 0 });
+		TestFalse(TEXT("UTF-16 length past the end refused"), RixeSaveFile::ReadSaveClassName(Short, Name));
+		TestFalse(TEXT("smallest int32 length refused"), RixeSaveFile::ReadSaveClassName(MakeHeader(Version, MIN_int32, { 0x61, 0 }), Name));
+		TestFalse(TEXT("UTF-16 class name still refused"), RixeSaveFile::ReadSaveClassName(MakeHeader(Version, -2, { 0xe9, 0 }, true), Name));
+	}
+
+	// The real save with its branch name replaced by a UTF-16 one still gives its class.
+	int32 RealVersion = 0, RealBranchLen = 0;
+	if (TestTrue(TEXT("real save long enough"), Real.Num() > 30))
+	{
+		FMemory::Memcpy(&RealVersion, Real.GetData() + 4, 4);
+		const int32 BranchAt = MakeStart(RealVersion).Num();
+		FMemory::Memcpy(&RealBranchLen, Real.GetData() + BranchAt, 4);
+		const int32 BranchBytes = RealBranchLen >= 0 ? RealBranchLen : -RealBranchLen * 2;
+		const int32 AfterBranch = BranchAt + 4 + BranchBytes;
+		if (TestTrue(TEXT("real branch name inside the save"), BranchBytes <= 2048 && AfterBranch < Real.Num()))
+		{
+			TArray<uint8> Wide(Real.GetData(), BranchAt);
+			AddInt32(Wide, -3);
+			AddUnits(Wide, { 0xe9, 0x74, 0 });
+			Wide.Append(Real.GetData() + AfterBranch, Real.Num() - AfterBranch);
+			FString Name;
+			TestTrue(TEXT("real save with a UTF-16 branch read"), RixeSaveFile::ReadSaveClassName(Wide, Name));
+			TestEqual(TEXT("class of the real save with a UTF-16 branch"), Name, URixeCrosshairSave::StaticClass()->GetPathName());
+		}
+	}
+
 	// Oversized codes are refused before they are decoded.
 	const FString Root = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("RixeSizeTest")));
 	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
