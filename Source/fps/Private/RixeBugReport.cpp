@@ -93,7 +93,21 @@ namespace
 	bool RixeBugIsHost(const FString& Word)
 	{
 		FString W = Word.ToLower();
-		while (W.EndsWith(TEXT(".")) || W.EndsWith(TEXT(":")))
+		// Wrapper punctuation and a URL path/query/fragment without a scheme must not hide a host.
+		while (!W.IsEmpty() && (W[0] == TEXT('[') || W[0] == TEXT('{')))
+		{
+			W.RightChopInline(1);
+		}
+		for (const TCHAR Delimiter : { TEXT('/'), TEXT('?'), TEXT('#') })
+		{
+			int32 At = INDEX_NONE;
+			if (W.FindChar(Delimiter, At))
+			{
+				W.LeftInline(At);
+			}
+		}
+		while (!W.IsEmpty() && (W.EndsWith(TEXT(".")) || W.EndsWith(TEXT(":")) || W.EndsWith(TEXT("!"))
+			|| W.EndsWith(TEXT("]")) || W.EndsWith(TEXT("}"))))
 		{
 			W.LeftChopInline(1);
 		}
@@ -215,12 +229,47 @@ namespace
 			return FString();
 		}
 		const int64 Size = Reader->TotalSize();
+		if (Size <= 0 || Reader->IsError())
+		{
+			return FString();
+		}
 		const int64 Start = FMath::Max<int64>(0, Size - RixeBugLogTail);
 		TArray<uint8> Bytes;
-		Bytes.SetNumUninitialized(static_cast<int32>(Size - Start));
+		Bytes.SetNumZeroed(static_cast<int32>(Size - Start));
 		Reader->Seek(Start);
+		if (Reader->IsError())
+		{
+			return FString();
+		}
 		Reader->Serialize(Bytes.GetData(), Bytes.Num());
-		const FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR*>(Bytes.GetData()), Bytes.Num());
+		// The log can rotate or truncate between sizing and reading. Never decode a partial read.
+		if (Reader->IsError() || Reader->Tell() != Size)
+		{
+			return FString();
+		}
+		int32 First = 0;
+		if (Start > 0)
+		{
+			// The first line is cut: the word that would drop it ("password", "chat") may be missing. In bytes, so that no
+			// character is cut either.
+			while (First < Bytes.Num() && Bytes[First] != '\n')
+			{
+				++First;
+			}
+			First = FMath::Min(First + 1, Bytes.Num());
+		}
+		// A running log may end in an unfinished record or UTF-8 character. Its privacy markers
+		// might not have been written yet, so only consider complete newline-terminated records.
+		int32 Last = Bytes.Num();
+		while (Last > First && Bytes[Last - 1] != '\n')
+		{
+			--Last;
+		}
+		if (Last <= First)
+		{
+			return FString();
+		}
+		const FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR*>(Bytes.GetData() + First), Last - First);
 		return FString::ConstructFromPtrSize(Text.Get(), Text.Length());
 	}
 }
@@ -273,10 +322,9 @@ namespace RixeBugReport
 
 	FString Sanitize(const FString& Text, const TArray<FString>& Names)
 	{
-		FString Known = Text;
-		TArray<FString> Sorted = Names;
-		Sorted.Sort([](const FString& A, const FString& B) { return A.Len() > B.Len(); });	// "Jean-Paul" before "Jean"
-		for (const FString& Name : Sorted)
+		// Names and words are both read on the original text: a placeholder never hides what a word looks like.
+		TArray<FIntPoint> Found;	// X: first character, Y: one past the last
+		for (const FString& Name : Names)
 		{
 			// Whole words only: a friend called "Les" must not eat the middle of other words.
 			const FString Trimmed = Name.TrimStartAndEnd();
@@ -284,31 +332,90 @@ namespace RixeBugReport
 			{
 				continue;
 			}
-			for (int32 At = Known.Find(Trimmed, ESearchCase::IgnoreCase); At != INDEX_NONE;)
+			for (int32 At = Text.Find(Trimmed, ESearchCase::IgnoreCase); At != INDEX_NONE;
+				At = Text.Find(Trimmed, ESearchCase::IgnoreCase, ESearchDir::FromStart, At + 1))
 			{
 				const int32 End = At + Trimmed.Len();
-				const bool bWord = (At == 0 || !FChar::IsAlnum(Known[At - 1])) && (End == Known.Len() || !FChar::IsAlnum(Known[End]));
-				if (bWord)
+				if ((At == 0 || !FChar::IsAlnum(Text[At - 1])) && (End == Text.Len() || !FChar::IsAlnum(Text[End])))
 				{
-					Known = Known.Left(At) + RixeBugName + Known.Mid(End);
+					Found.Emplace(At, End);
 				}
-				At = Known.Find(Trimmed, ESearchCase::IgnoreCase, ESearchDir::FromStart, At + (bWord ? FCString::Strlen(RixeBugName) : 1));
 			}
 		}
-		FString Out, Word;
-		Out.Reserve(Known.Len());
-		for (int32 i = 0; i <= Known.Len(); ++i)
+		Found.Sort([](const FIntPoint& A, const FIntPoint& B) { return A.X < B.X; });
+		// Names that overlap ("Jean Du", "Du Pont") are one name to hide.
+		TArray<FIntPoint> Spans;
+		for (const FIntPoint& Span : Found)
 		{
-			const TCHAR C = i < Known.Len() ? Known[i] : TEXT('\0');
-			if (C != TEXT('\0') && !RixeBugIsSeparator(C))
+			if (Spans.Num() > 0 && Span.X < Spans.Last().Y)
 			{
-				Word.AppendChar(C);
+				Spans.Last().Y = FMath::Max(Spans.Last().Y, Span.Y);
+			}
+			else
+			{
+				Spans.Add(Span);
+			}
+		}
+		FString Out;
+		Out.Reserve(Text.Len());
+		int32 Start = INDEX_NONE;	// first character of the current word
+		int32 First = 0;	// first span of the current word
+		int32 Next = 0;	// first span not yet passed
+		for (int32 i = 0; i <= Text.Len(); ++i)
+		{
+			const TCHAR C = i < Text.Len() ? Text[i] : TEXT('\0');
+			while (Next < Spans.Num() && Spans[Next].Y <= i)
+			{
+				++Next;
+			}
+			// A separator inside a known name does not cut the word: "C:\\Users\\Jean Dupont" stays whole.
+			const bool bInName = Next < Spans.Num() && Spans[Next].X <= i;
+			// An apostrophe may be part of a mailbox local-part. Retain the separator only for a bounded
+			// original token containing @, never for ordinary contractions or an apostrophe before a path.
+			bool bMailboxApostrophe = false;
+			if (C == TEXT('\'') && Start != INDEX_NONE && i > Start && FChar::IsAlnum(Text[i - 1]))
+			{
+				for (int32 j = i; j < Text.Len() && j - Start < 320; ++j)
+				{
+					const TCHAR NextChar = Text[j];
+					const bool bInner = NextChar == TEXT('\'') && j + 1 < Text.Len()
+						&& FChar::IsAlnum(Text[j - 1]) && (FChar::IsAlnum(Text[j + 1]) || Text[j + 1] == TEXT('@'));
+					if (NextChar == TEXT('\0') || (RixeBugIsSeparator(NextChar) && !bInner))
+					{
+						break;
+					}
+					if (NextChar == TEXT('@')) { bMailboxApostrophe = true; break; }
+				}
+			}
+			if (C != TEXT('\0') && (bInName || bMailboxApostrophe || !RixeBugIsSeparator(C)))
+			{
+				if (Start == INDEX_NONE)
+				{
+					Start = i;
+					First = Next;
+				}
 				continue;
 			}
-			if (!Word.IsEmpty())
+			if (Start != INDEX_NONE)
 			{
-				Out += RixeBugWord(Word);
-				Word.Reset();
+				const FString Word = Text.Mid(Start, i - Start);
+				const bool bOnlyName = First < Spans.Num() && Spans[First].X == Start && Spans[First].Y == i;
+				if (!bOnlyName && RixeBugWord(Word) != Word)
+				{
+					Out += RixeBugRemoved;
+				}
+				else
+				{
+					int32 Copied = Start;
+					for (int32 s = First; s < Spans.Num() && Spans[s].X < i; ++s)
+					{
+						Out += Text.Mid(Copied, Spans[s].X - Copied);
+						Out += RixeBugName;
+						Copied = Spans[s].Y;
+					}
+					Out += Text.Mid(Copied, i - Copied);
+				}
+				Start = INDEX_NONE;
 			}
 			if (C != TEXT('\0') && C != TEXT('\r'))
 			{
