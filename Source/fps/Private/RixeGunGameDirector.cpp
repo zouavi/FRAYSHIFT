@@ -4,9 +4,11 @@
 #include "RixeLobby.h"
 #include "RixeMatchClock.h"
 #include "RixePlayerState.h"
+#include "RixePrivateCodeSubsystem.h"
 #include "RixeReflect.h"
 #include "RixeScoreboard.h"
 #include "Engine/World.h"
+#include "Engine/GameInstance.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
@@ -44,6 +46,10 @@ bool FRixeGunGameNames::IsRequested(const FString& Options)
 	return Value.IsEmpty() || Value == TEXT("1") || Value.Equals(TEXT("true"), ESearchCase::IgnoreCase);
 }
 
+bool FRixeGunGameNames::AllowsBotProgression(ENetMode Mode, bool bPrivateHosting)
+{
+	return Mode == NM_Standalone || (Mode == NM_ListenServer && bPrivateHosting);
+}
 int32 FRixeGunGameNames::ResultValue(int32 NumWinners)
 {
 	return NumWinners == 1 ? ARixeGameState::FreeForAllWin : 3;
@@ -174,7 +180,16 @@ void URixeGunGameDirector::OnWorldBeginPlay(UWorld& InWorld)
 		return;
 	}
 	const URixeGunGameSettings* Settings = GetDefault<URixeGunGameSettings>();
-	if (!Match.Start(Settings->WeaponSequence))
+	// This is decided on the server when this match starts. No client option
+	// can change the scope or turn a public match into a practice match mid-round.
+	UGameInstance* GI = InWorld.GetGameInstance();
+	const URixePrivateCodeSubsystem* PrivateCodes = GI ? GI->GetSubsystem<URixePrivateCodeSubsystem>() : nullptr;
+	if (FRixeGunGameNames::AllowsBotProgression(InWorld.GetNetMode(), PrivateCodes && PrivateCodes->IsPrivateHosting()))
+	{
+		PracticeBotPawnClass = LoadClass<APawn>(nullptr,
+			TEXT("/Game/Variant_Shooter/Blueprints/AI/BP_ShooterNPC.BP_ShooterNPC_C"));
+	}
+	if (!Match.Start(Settings->WeaponSequence, PracticeBotPawnClass != nullptr))
 	{
 		UE_LOG(LogRixeGunGameDirector, Warning, TEXT("Gun Game requested, but the weapon ladder is empty or invalid: off."));
 		return;
@@ -190,6 +205,7 @@ void URixeGunGameDirector::OnWorldBeginPlay(UWorld& InWorld)
 	SpawnHandle = InWorld.AddOnActorSpawnedHandler(FOnActorSpawned::FDelegate::CreateUObject(this, &URixeGunGameDirector::HandleSpawned));
 	InWorld.GetTimerManager().SetTimer(SyncTimer, FTimerDelegate::CreateUObject(this, &URixeGunGameDirector::SyncPlayers), 0.5f, true);
 	UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game on: %d steps."), Match.NumSteps());
+	UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game practice bot progression: %s."), PracticeBotPawnClass ? TEXT("enabled") : TEXT("disabled"));
 }
 
 void URixeGunGameDirector::Deinitialize()
@@ -495,11 +511,26 @@ void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
 	}
 	SyncPlayers();	// a player who joined since the last sync
 	const FString Victim = Death.VictimPS ? Death.VictimPS->GetPlayerName() : FString();
+	const FString Killer = Death.KillerPS ? Death.KillerPS->GetPlayerName() : FString();
 	if (Victim.IsEmpty())
 	{
-		return;	// bots are not Gun Game players
+		// Treat only the known NPC class as a bot, not every pawn without a
+		// player state (which could be a disconnected human or some other actor).
+		if (!PracticeBotPawnClass || Death.VictimPS || !Death.Victim
+			|| !Death.Victim->IsA(PracticeBotPawnClass.Get()) || Killer.IsEmpty())
+		{
+			return;
+		}
+		const URixeScoreTracker* Tracker = GetWorld()->GetSubsystem<URixeScoreTracker>();
+		const FName Weapon = Tracker ? Tracker->WeaponOf(Death.DamageCauser) : NAME_None;
+		const bool bCounted = Match.ReportBotElimination(Killer, Weapon, GFrameCounter);
+		const FRixeGunGamePlayer* State = Match.Find(Killer);
+		UE_LOG(LogRixeGunGameDirector, Log, TEXT("Gun Game practice bot elimination: %s with %s, counted %d; killer step %d%s."),
+			*Killer, *Weapon.ToString(), bCounted ? 1 : 0, State ? State->Step + 1 : 0,
+			Match.IsOver() ? TEXT(", match over") : TEXT(""));
+		ApplyDeathResult(bCounted);
+		return;
 	}
-	const FString Killer = Death.KillerPS ? Death.KillerPS->GetPlayerName() : FString();
 	// The tracker leaves KillerPawn empty for a fall or the victim's own damage.
 	const TOptional<ERixeGunGameDeath> Cause = FRixeGunGameNames::CauseOf(Victim, Killer, Death.KillerPawn != nullptr);
 	if (!Cause.IsSet())
@@ -519,6 +550,11 @@ void URixeGunGameDirector::HandleDeath(const FRixeDeathEvent& Death)
 		*Victim, bByPlayer ? *Killer : TEXT("-"), *Weapon.ToString(), bCounted ? 1 : 0,
 		KillerState ? KillerState->Step + 1 : 0, VictimState ? VictimState->Step + 1 : 0,
 		Match.IsOver() ? TEXT(", match over") : TEXT(""));
+	ApplyDeathResult(bCounted);
+}
+
+void URixeGunGameDirector::ApplyDeathResult(bool bCounted)
+{
 	if (bCounted)
 	{
 		PublishStandings();

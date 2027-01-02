@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "RixeGunGame.h"
 #include "RixeGunGameDirector.generated.h"
@@ -20,6 +21,9 @@ struct FPS_API FRixeGunGameNames
 
 	/** True when the map URL options ask for Gun Game ("?GunGame" or "?GunGame=1"). */
 	static bool IsRequested(const FString& Options);
+
+	/** Server-owned scope selection; client or public/dedicated game fails closed. */
+	static bool AllowsBotProgression(ENetMode Mode, bool bPrivateHosting);
 
 	/** What a map URL needs to ask for the mode: "?GunGame", or nothing. */
 	static const TCHAR* UrlOption(bool bGunGame) { return bGunGame ? TEXT("?GunGame") : TEXT(""); }
@@ -52,7 +56,8 @@ struct FPS_API FRixeGunGameNames
 /**
  * Server only. When the match is a Gun Game, starts FRixeGunGameMatch with the ladder of URixeGunGameSettings,
  * keeps the player list in step (rejoin = same player name, which the server keeps unique) and reports every death
- * of URixeScoreTracker: a kill by another player with a weapon counts as Weapon, a kill by a bot changes nothing, and
+ * of URixeScoreTracker: an elimination with a weapon counts; a bot elimination is eligible only in approved local/private matches,
+ * a player killed by a bot changes nothing, and
  * any other death (fall, own damage) counts as Suicide.
  * The weapon is the one its shooter held when the projectile was spawned, so a late projectile of the previous weapon
  * does not move its shooter up.
@@ -88,6 +93,7 @@ protected:
 private:
 	void SyncPlayers();
 	void HandleDeath(const FRixeDeathEvent& Death);
+	void ApplyDeathResult(bool bCounted);
 	void HandleSpawned(AActor* Actor);
 	void PublishStandings();
 	void FinishMatch();
@@ -104,6 +110,8 @@ private:
 	void EnsureWeapon(const APlayerController* PC);
 
 	FRixeGunGameMatch Match;
+	UPROPERTY(Transient)
+	TObjectPtr<UClass> PracticeBotPawnClass;
 	TSet<FString> Present;
 	TMap<FString, uint8> Teams;
 	FDelegateHandle DeathHandle;
