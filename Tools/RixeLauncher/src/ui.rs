@@ -869,7 +869,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                         ),
                     ) {
                         Ok(Some(path)) => {
-                            let agree = if location::installed() {
+                            let agree = if location::leaving_needs_confirmation() {
                                 (unsafe {
                                     MessageBoxW(hwnd,wide(lang.t("Changing the folder does not move your existing game or saves. Continue?","Changer le dossier ne déplace pas le jeu ni vos sauvegardes actuelles. Continuer ?")).as_ptr(),wide("FRAYSHIFT").as_ptr(),MB_YESNO|MB_ICONQUESTION)
                                 }) == IDYES
