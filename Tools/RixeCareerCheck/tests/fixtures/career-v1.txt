@@ -1,0 +1,5 @@
+RIXE-CAREER 1
+c	kills	7
+c	matches_played	2
+c	xp	70
+SHA256 c82018b4743a184b6b639429d77ac0dd90de8d554462be445085e19d7a78dcd1
