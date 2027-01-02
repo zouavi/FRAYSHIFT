@@ -16,7 +16,7 @@
 #![forbid(unsafe_code)]
 
 use std::io::{self, ErrorKind};
-use std::net::{Ipv6Addr, SocketAddr, ToSocketAddrs, UdpSocket};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -304,27 +304,105 @@ impl ProbeResult {
     }
 }
 
+enum Target<'a> {
+    Literal(SocketAddr),
+    Lookup(&'a str, u16),
+}
+
+/// An address that designates one PC (not "any", multicast or broadcast).
+fn is_one_host(ip: IpAddr) -> bool {
+    let ip = match ip {
+        IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(ip, IpAddr::V4),
+        _ => ip,
+    };
+    !(ip.is_unspecified() || ip.is_multicast() || matches!(ip, IpAddr::V4(v4) if v4.is_broadcast()))
+}
+
+/// Syntax only, nothing is looked up. The input is never repeated in the error:
+/// it may hold control characters or something private pasted by mistake.
+fn parse_target(input: &str) -> Result<Target<'_>, String> {
+    let bad = || "the TARGET must be HOST[:PORT] for one PC (port 1-65535)".to_string();
+    if input.chars().any(char::is_control) {
+        return Err(bad());
+    }
+    let s = input.trim();
+    let literal = s.parse::<SocketAddr>().ok().or_else(|| {
+        let bare = s.strip_prefix('[').and_then(|r| r.strip_suffix(']'));
+        let ip = match bare {
+            Some(v6) => v6.parse::<Ipv6Addr>().ok().map(IpAddr::V6),
+            None => s.parse().ok(),
+        };
+        ip.map(|ip| SocketAddr::new(ip, DEFAULT_PORT))
+    });
+    if let Some(a) = literal {
+        return if a.port() != 0 && is_one_host(a.ip()) {
+            Ok(Target::Literal(a))
+        } else {
+            Err(bad())
+        };
+    }
+    // What is left: a name, or an IPv6 address with a named zone (`fe80::1%eth0`).
+    let (host, port) = match s.strip_prefix('[') {
+        Some(rest) => {
+            let (host, tail) = rest.split_once(']').ok_or_else(bad)?;
+            if !host.contains('%') {
+                return Err(bad());
+            }
+            let port = match tail {
+                "" => None,
+                _ => Some(tail.strip_prefix(':').ok_or_else(bad)?),
+            };
+            (host, port)
+        }
+        None => match s.split_once(':') {
+            Some((h, p)) if !p.contains(':') => (h, Some(p)),
+            _ => (s, None),
+        },
+    };
+    let port = match port {
+        Some(p) => p.parse().ok().filter(|p| *p != 0).ok_or_else(bad)?,
+        None => DEFAULT_PORT,
+    };
+    let word = |w: &str| {
+        !w.is_empty()
+            && w.chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '-' | '.' | '_'))
+    };
+    let ok = match host.split_once('%') {
+        Some((ip, zone)) => ip.parse::<Ipv6Addr>().is_ok() && word(zone),
+        None => word(host),
+    };
+    if ok {
+        Ok(Target::Lookup(host, port))
+    } else {
+        Err(bad())
+    }
+}
+
+/// Checks the form of a TARGET without any lookup (a usage error if it fails).
+pub fn check_target(input: &str) -> Result<(), String> {
+    parse_target(input).map(|_| ())
+}
+
 /// `HOST[:PORT]`, an IPv4 or IPv6 literal, or a name. Without a port, `DEFAULT_PORT`.
 /// A name is resolved with the system resolver (a DNS query for that name only).
 /// IPv4 comes first when a name has both: the game and the responder listen on IPv4.
 pub fn resolve(input: &str) -> Result<SocketAddr, String> {
-    let input = input.trim();
-    if input.is_empty() {
-        return Err("empty address".to_string());
-    }
-    let found: Vec<SocketAddr> = match input.to_socket_addrs() {
-        Ok(addrs) => addrs.collect(),
-        Err(_) => (input, DEFAULT_PORT)
-            .to_socket_addrs()
-            .map_err(|e| format!("cannot resolve {input:?}: {e}"))?
-            .collect(),
+    let (host, port) = match parse_target(input)? {
+        Target::Literal(a) => return Ok(a),
+        Target::Lookup(host, port) => (host, port),
     };
+    let found: Vec<SocketAddr> = (host, port)
+        .to_socket_addrs()
+        .map_err(|e| format!("cannot resolve {host:?}: {e}"))?
+        .filter(|a| is_one_host(a.ip()))
+        .collect();
     found
         .iter()
         .find(|a| a.is_ipv4())
         .or(found.first())
         .copied()
-        .ok_or_else(|| format!("{input:?} has no address"))
+        .ok_or_else(|| format!("{host:?} has no usable address"))
 }
 
 fn new_session() -> u32 {
@@ -339,6 +417,9 @@ fn new_session() -> u32 {
 /// `cfg.timeout` count as lost; late answers are ignored. A network that cannot be
 /// used is a result ("unavailable"), not a failure of the tool.
 pub fn probe(target: SocketAddr, cfg: &ProbeConfig) -> ProbeResult {
+    if target.port() == 0 || !is_one_host(target.ip()) {
+        return ProbeResult::not_run(target.to_string(), "invalid target address".into());
+    }
     run_probe(target, cfg)
         .unwrap_or_else(|e| ProbeResult::not_run(target.to_string(), e.to_string()))
 }
@@ -367,12 +448,12 @@ fn run_probe(target: SocketAddr, cfg: &ProbeConfig) -> io::Result<ProbeResult> {
     loop {
         let now = Instant::now();
         if next < count && now >= start + cfg.interval * next as u32 {
-            match socket.send(&encode(KIND_PROBE, session, next as u32)) {
-                Ok(_) => {}
+            let packet = encode(KIND_PROBE, session, next as u32);
+            match socket.send(&packet) {
+                Ok(_) => sent_at[next] = Some(Instant::now()),
                 Err(e) if is_icmp_error(&e) => unreachable = true,
                 Err(e) => network_error = Some(e.to_string()),
             }
-            sent_at[next] = Some(Instant::now());
             next += 1;
             if next == count {
                 end = Some(Instant::now() + cfg.timeout);
@@ -421,8 +502,19 @@ fn run_probe(target: SocketAddr, cfg: &ProbeConfig) -> io::Result<ProbeResult> {
         }
     }
 
+    let rtts = only_sent(&sent_at, rtts);
     let stats = summarize(&rtts);
-    let verdict = classify(&stats);
+    let verdict = classify_completed(&stats, cfg.count);
+    if stats.sent < cfg.count {
+        let detail = format!(
+            "{} of {} planned probes could be sent",
+            stats.sent, cfg.count
+        );
+        network_error = Some(match network_error {
+            Some(e) => format!("{detail}: {e}"),
+            None => detail,
+        });
+    }
     Ok(ProbeResult {
         target: target.to_string(),
         samples: rtts,
@@ -432,6 +524,23 @@ fn run_probe(target: SocketAddr, cfg: &ProbeConfig) -> io::Result<ProbeResult> {
         network_error,
         elapsed: start.elapsed(),
     })
+}
+
+// A partially executed check cannot establish a stable connection.
+fn classify_completed(stats: &Stats, requested: u32) -> Verdict {
+    match classify(stats) {
+        Verdict::Stable if stats.sent < requested => Verdict::Variable,
+        verdict => verdict,
+    }
+}
+
+/// A probe that never left this PC is not a lost packet.
+fn only_sent(sent_at: &[Option<Instant>], rtts: Vec<Option<Duration>>) -> Vec<Option<Duration>> {
+    sent_at
+        .iter()
+        .zip(rtts)
+        .filter_map(|(sent, rtt)| sent.map(|_| rtt))
+        .collect()
 }
 
 // ----------------------------------------------------------------- the responder
@@ -537,14 +646,32 @@ pub fn to_json(r: &ProbeResult) -> String {
     )
 }
 
+fn report_text(value: &str) -> String {
+    let mut out = String::new();
+    for c in value.chars() {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 pub fn format_report(r: &ProbeResult) -> String {
     let s = &r.stats;
-    let mut out = format!("Connection check to {} (diagnostic responder)\n", r.target);
+    let mut out = format!(
+        "Connection check to {} (diagnostic responder)\n",
+        report_text(&r.target)
+    );
     let ms = |v: Option<f64>| v.map_or("n/a".to_string(), |x| format!("{x:.1} ms"));
     if r.verdict == Verdict::Unavailable {
         out.push_str("Result: test unavailable (no answer)\n");
         if let Some(e) = &r.network_error {
-            out.push_str(&format!("  The network could not be used: {e}\n"));
+            out.push_str(&format!(
+                "  The network could not be used: {}\n",
+                report_text(e)
+            ));
         }
         if r.port_unreachable_seen {
             out.push_str("  The network reported that nothing is listening on that UDP port.\n");
@@ -565,6 +692,12 @@ pub fn format_report(r: &ProbeResult) -> String {
             ms(s.jitter_ms),
             r.elapsed.as_secs_f64()
         ));
+        if let Some(e) = &r.network_error {
+            out.push_str(&format!(
+                "  Network errors during the check: {}\n",
+                report_text(e)
+            ));
+        }
         for reason in reasons(s) {
             out.push_str(&format!("  - {reason}\n"));
         }
@@ -864,5 +997,71 @@ mod tests {
     fn a_name_with_both_families_gives_ipv4() {
         assert!(resolve("localhost").unwrap().is_ipv4());
         assert!(resolve("[::1]:9000").unwrap().is_ipv6());
+    }
+
+    #[test]
+    fn probes_that_never_left_are_not_counted_as_loss() {
+        let t = Some(Instant::now());
+        let samples = only_sent(&[t, None, t, None], vec![ms(10), None, None, None]);
+        assert_eq!(samples, vec![ms(10), None]);
+        assert!(near(Some(summarize(&samples).loss_percent), 50.0));
+        assert_eq!(summarize(&only_sent(&[None; 5], vec![None; 5])).sent, 0);
+        let stable = summarize(&[ms(10), ms(10)]);
+        assert_eq!(classify_completed(&stable, 2), Verdict::Stable);
+        assert_eq!(classify_completed(&stable, 5), Verdict::Variable);
+        assert_eq!(classify_completed(&summarize(&[]), 5), Verdict::Unavailable);
+    }
+
+    #[test]
+    fn control_characters_cannot_forge_text_report_lines() {
+        let r = ProbeResult::not_run(
+            "local\nResult: stable\u{1b}[2J".into(),
+            "failed\r\nforged".into(),
+        );
+        let report = format_report(&r);
+        assert!(
+            !report
+                .lines()
+                .any(|line| line == "Result: stable" || line == "forged")
+        );
+        assert!(!report.contains('\u{1b}'));
+        assert!(report.contains("test unavailable"));
+    }
+
+    #[test]
+    fn malformed_targets_are_refused_before_any_lookup() {
+        for bad in [
+            "",
+            "192.0.2.1:0",
+            "192.0.2.1:99999",
+            "host.invalid:abc",
+            "http://u:secret@host.invalid/",
+            "a\nResult: stable\u{1b}[2J",
+            "0.0.0.0",
+            "255.255.255.255",
+            "224.0.0.1",
+            "[ff02::1]:7778",
+            "[::ffff:0.0.0.0]:7778",
+            "[::ffff:224.0.0.1]:7778",
+            "[::ffff:255.255.255.255]:7778",
+            "localhost\n",
+            "\tlocalhost",
+        ] {
+            let e = check_target(bad).unwrap_err();
+            assert!(!e.contains("secret") && !e.contains('\u{1b}'), "{bad:?}");
+        }
+        for good in [
+            "192.0.2.1",
+            "192.0.2.1:9000",
+            "::1",
+            "[::1]",
+            "[::1]:9000",
+            "fe80::1%eth0",
+            "[fe80::1%eth0]:9000",
+            "my-host.invalid:9000",
+        ] {
+            assert!(check_target(good).is_ok(), "{good}");
+        }
+        assert_eq!(resolve("[::1]"), Ok("[::1]:7778".parse().unwrap()));
     }
 }

@@ -3,8 +3,8 @@
 use rixe_netcheck::{
     DEFAULT_COUNT, DEFAULT_INTERVAL_MS, DEFAULT_PORT, DEFAULT_TIMEOUT_MS, MAX_COUNT,
     MAX_INTERVAL_MS, MAX_REPLIES_PER_SEC, MAX_TIMEOUT_MS, MIN_COUNT, MIN_INTERVAL_MS,
-    MIN_TIMEOUT_MS, ProbeConfig, ProbeResult, Verdict, format_report, probe, resolve, serve,
-    to_json,
+    MIN_TIMEOUT_MS, ProbeConfig, ProbeResult, Verdict, check_target, format_report, probe, resolve,
+    serve, to_json,
 };
 use std::net::{SocketAddr, UdpSocket};
 use std::process::ExitCode;
@@ -44,7 +44,14 @@ fn fail(msg: &str) -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // `args()` panics on an argument that is not valid Unicode.
+    let Ok(args) = std::env::args_os()
+        .skip(1)
+        .map(std::ffi::OsString::into_string)
+        .collect::<Result<Vec<String>, _>>()
+    else {
+        return fail("arguments must be valid Unicode");
+    };
     match args.first().map(String::as_str) {
         Some("probe") => cmd_probe(&args[1..]),
         Some("echo") => cmd_echo(&args[1..]),
@@ -97,8 +104,8 @@ fn cmd_probe(args: &[String]) -> ExitCode {
         Ok(c) => c,
         Err(e) => return fail(&e),
     };
-    if target.trim().is_empty() {
-        return fail("the TARGET is empty");
+    if let Err(e) = check_target(&target) {
+        return fail(&e);
     }
     let result = match resolve(&target) {
         Ok(addr) => probe(addr, &cfg),
