@@ -3,12 +3,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "RixeReportTexts.h"
 
 class UWorld;
 
 namespace RixeBugReport
 {
-	/** Category keys shown to the player, in the order of spec 69.1. */
+	/** Keys of the categories in RixeReportTexts, in the order of spec 69.1. A report holds the text, never the key. */
 	FPS_API const TArray<FString>& Categories();
 
 	struct FDraft
@@ -32,9 +33,10 @@ namespace RixeBugReport
 
 	/**
 	 * Replaces every word that looks like an address, a link, a file path, an e-mail or a secret, and every known
-	 * name (player, friends, PC, Windows account), with a placeholder. Line breaks are kept.
+	 * name (player, friends, PC, Windows account), with a placeholder in Language. Line breaks are kept.
 	 */
-	FPS_API FString Sanitize(const FString& Text, const TArray<FString>& Names);
+	FPS_API FString Sanitize(const FString& Text, const TArray<FString>& Names,
+		RixeReportTexts::ELang Language = RixeReportTexts::Current());
 
 	/** Every form of a Windows account name that a text can hold: as typed, letters and digits only, profile folder. */
 	FPS_API TArray<FString> AccountNames(const FString& Account, const FString& HomeFolder);
@@ -51,7 +53,7 @@ namespace RixeBugReport
 	/** Hardware, connection summary, error lines of the current and previous log under SavedRoot. */
 	FPS_API FString TechnicalText(const UWorld* World, const FString& SavedRoot, const TArray<FString>& Names);
 
-	/** The exact content of the file. Context and Technical are only used when the draft allows them. */
+	/** The exact content of the file, in the language of the game. Context and Technical are only used when the draft allows them. */
 	FPS_API FString Compose(const FDraft& Draft, const FString& Id, const FString& Context, const FString& Technical,
 		const TArray<FString>& Names);
 
