@@ -18,24 +18,32 @@ PRIVATE_SUFFIXES = {".log", ".sav", ".dmp", ".pem", ".key", ".pfx", ".p12"}
 PRIVATE_NAMES = {"career.txt", "id_rsa", "id_ed25519", "credentials.json"}
 # Save files are private even when copied out of Saved/ by mistake. Keep
 # Version.txt unrestricted by itself: it is also a common release metadata name.
-PLAYER_DIRS = {"rixelocal", "rixesafety", "savegames"}
+PLAYER_DIRS = {"rixelocal", "rixesafety", "savegames", "crashes", "logs"}
 PLAYER_NAMES = {"career.txt", "career.bak", "matches.txt", "matches.bak",
                 "profile.txt", "profile.bak", "friends.txt", "friends.bak",
                 "servers.txt", "servers.bak", "blocked.txt", "backupfolder.txt",
-                "graphics.json", "logcleanuppending.txt"}
+                "graphics.json", "graphics.json.bak", "logcleanuppending.txt",
+                "pseudonym.txt", "pseudonym.bak", "controlprofiles.json", "controlprofiles.json.bak",
+                "loadingscreen.jpg", "loadingscreen.txt", "serverbans.txt", "serveradmin.log.old",
+                "display-before.txt", "rixeepic.txt", "gameusersettings.ini"}
 PLAYER_KEPT_COPY = re.compile(
-    r"(?:career|matches|profile|friends|servers|blocked|version|graphics)\."
+    r"(?:career|matches|profile|friends|servers|blocked|version|graphics|pseudonym|controlprofiles)\."
     r"(?:corrupt|conflict|before-import|illisible)-[0-9]{8}-[0-9]{6}(?:-[0-9]+)?\.(?:txt|bak|json)"
 )
 PLAYER_EXPORT = re.compile(r"rixe-statistiques-[0-9]{8}-[0-9]{6}(?:-[0-9]+)?(?:-parties)?\.(?:csv|json)")
 
 
+# Course records can contain the local player's random identifier in the filename.
+PLAYER_TRIAL = re.compile(r"(?:[0-9a-f]{32}|guest)-(?:canopy|drift)-(?:v3-open|v2-flow-(?:easy|hard))-move2\.txt")
+
+
 def local_player_artifact(path):
-    leaf = path[-1]
+    # RixeSaveFile::Write appends one .tmp suffix to the destination.
+    leaf = path[-1].removesuffix(".tmp")
     return (bool(PLAYER_DIRS.intersection(path)) or leaf in PLAYER_NAMES or
-            leaf.endswith(".tmp") and leaf[:-4] in PLAYER_NAMES or
             bool(PLAYER_KEPT_COPY.fullmatch(leaf)) or bool(PLAYER_EXPORT.fullmatch(leaf)) or
-            leaf.endswith(".rixe"))
+            bool(PLAYER_TRIAL.fullmatch(leaf)) or
+            leaf.endswith((".rixe", ".sav", ".sav.bak")))
 # Manifest trial_audio_private_preview: never put this track in a release ZIP.
 PRIVATE_PREVIEW_MEDIA_NAMES = {"drift.wav"}
 

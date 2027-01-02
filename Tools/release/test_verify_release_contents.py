@@ -320,7 +320,11 @@ class Contents(unittest.TestCase):
 
     def test_detached_player_artifact_is_refused_before_reading_contents(self):
         for name in ("detached/Matches.txt", "detached/Friends.txt", "detached/RixeLocal/renamed.txt",
-                     "detached/RIXE-Statistiques-20270102-140000.json", "detached/renamed.rixe"):
+                     "detached/RIXE-Statistiques-20270102-140000.json", "detached/renamed.rixe",
+                     "detached/Pseudonym.txt", "detached/LoadingScreen.jpg",
+                     "detached/RIXE-Statistiques-20270102-140000-parties.csv.tmp",
+                     "detached/0123456789abcdef0123456789abcdef-Canopy-v3-open-move2.txt.tmp",
+                     "detached/ControlProfiles.json.bak.tmp"):
             with self.subTest(name=name), mock.patch.object(v, "check") as check:
                 code, out, err = self.run_zip(game() | {name: b"synthetic-private"})
                 check.assert_not_called()

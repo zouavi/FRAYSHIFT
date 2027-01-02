@@ -43,6 +43,36 @@ class PathsTest(unittest.TestCase):
         self.assertFalse(self.audit("fps.exe", "docs/Version.txt", "docs/Profile.txt.example",
                                     "licences/third-party/RIXE-Statistiques-format.txt"))
 
+    def test_all_known_managed_player_artifacts_including_temps(self):
+        names = (
+            "detached/Pseudonym.txt",
+            "detached/Pseudonym.bak.tmp",
+            "detached/Pseudonym.corrupt-20270102-140000.txt.tmp",
+            "detached/ControlProfiles.json",
+            "detached/ControlProfiles.json.bak.tmp",
+            "detached/ControlProfiles.conflict-20270102-140000-2.json",
+            "detached/graphics.json.bak",
+            "detached/LoadingScreen.jpg",
+            "detached/LoadingScreen.txt.tmp",
+            "detached/ServerBans.txt",
+            "detached/ServerAdmin.log.old",
+            "detached/display-before.txt",
+            "detached/RixeEpic.txt",
+            "detached/GameUserSettings.ini",
+            "detached/EnhancedInputUserSettings.sav.bak.tmp",
+            "detached/RIXE-Statistiques-20270102-140000-parties.csv.tmp",
+            "detached/RIXE-Statistiques-20270102-140000.json.tmp",
+            "detached/RIXE-Backup-20270102-140000.rixe.tmp",
+            "detached/0123456789abcdef0123456789abcdef-Canopy-v3-open-move2.txt.tmp",
+            "detached/Guest-Drift-v2-flow-hard-move2.txt",
+            "detached/Crashes/crash.xml",
+            "detached/Logs/ServerAdmin.log.old",
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(self.audit("fps.exe", name)["private local-player artifact"], 1)
+        self.assertFalse(self.audit("fps.exe", "docs/Version.txt", "docs/LoadingScreen.jpg.example", "DefaultGameUserSettings.ini", "notes.tmp"))
+
     def test_private_preview_track_refused_in_any_case_and_wrapper(self):
         for name in ("fps/Content/Trial/Drift.wav", "Windows\\FPS\\Content\\TRIAL\\DRIFT.WAV",
                      "Drift.wav"):
