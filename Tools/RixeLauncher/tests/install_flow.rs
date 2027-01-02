@@ -794,3 +794,64 @@ fn repair_names_unlisted_files_and_remaining_damage() {
     assert!(error.contains("damaged files remain"), "{error}");
     drop(held);
 }
+
+/// The signed feed plus a differential asset whose first transfer is cut short.
+struct FlakyPatch {
+    feed: Feed,
+    requests: std::cell::RefCell<Vec<(String, u64)>>,
+}
+impl frayshift_launcher::download::Transport for FlakyPatch {
+    fn get(
+        &self,
+        url: &str,
+        offset: u64,
+    ) -> Result<frayshift_launcher::download::Response, String> {
+        let name = url.rsplit('/').next().unwrap().to_string();
+        self.requests.borrow_mut().push((name.clone(), offset));
+        if name != "patch.zip" {
+            return self.feed.get(url, offset);
+        }
+        let first = offset == 0;
+        let body: &[u8] = if first { b"0123" } else { b"456789" };
+        Ok(frayshift_launcher::download::Response {
+            status: if first { 200 } else { 206 },
+            length: None,
+            content_range: (!first).then(|| "bytes 4-9/10".into()),
+            body: Box::new(std::io::Cursor::new(body.to_vec())),
+        })
+    }
+}
+#[test]
+fn interrupted_patch_resumes_instead_of_downloading_the_full_game() {
+    use frayshift_launcher::client;
+    use std::sync::atomic::AtomicBool;
+    let (_t, game, source) = folders();
+    let r = InstallRoot::open(&game).unwrap();
+    let a = fixture(&source, 1, b"previous", None);
+    let old = install(&r, &a).unwrap();
+    let mut b = fixture(&source, 2, b"next", None);
+    let (_, base) = hash_file(&a.zip).unwrap();
+    let mut desc: serde_json::Value = serde_json::from_slice(&b.desc).unwrap();
+    desc["patches"] = json!([{"from_sequence":1,"from_archive_sha256":base,
+        "asset":{"name":"patch.zip","bytes":10,"sha256":hex(&Sha256::digest(b"0123456789"))}}]);
+    b.desc = serde_json::to_vec(&desc).unwrap();
+    b.sig = SigningKey::from_bytes(&[9; 32]).sign(&b.desc).to_bytes();
+    let net = FlakyPatch {
+        feed: feed(b),
+        requests: Default::default(),
+    };
+    let cancel = AtomicBool::new(false);
+    let run = || client::install_latest(&net, &r, &a.key, &cancel, |_, _, _| {});
+    let full_requested = || net.requests.borrow().iter().any(|(n, _)| n == "game.zip");
+
+    assert_eq!(run().unwrap_err(), "download interrupted; resume available");
+    assert!(!full_requested());
+    assert_eq!(r.current_id().unwrap(), Some(old));
+
+    // Resumed at byte 4. The completed asset is not a usable patch here, so the
+    // existing full-ZIP fallback must still apply.
+    run().unwrap();
+    assert!(net.requests.borrow().contains(&("patch.zip".into(), 4)));
+    assert!(full_requested());
+    assert_eq!(r.highest_accepted().unwrap(), 2);
+}

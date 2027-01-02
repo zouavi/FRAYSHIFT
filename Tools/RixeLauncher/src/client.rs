@@ -1,7 +1,7 @@
 //! Orchestration over an authenticated GitHub release. Public key is compiled
 //! in by the owner at release build time, never read from the download server.
 use crate::{
-    download::{Transport, check_paused, fetch_asset, remaining},
+    download::{INTERRUPTED, Transport, check_paused, fetch_asset, remaining},
     install::{InstallRoot, payload_bytes},
     release::{Release, verify_release},
 };
@@ -149,6 +149,10 @@ pub fn install_latest(
         }
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
             return Err("Download paused".into());
+        }
+        // Keep the partial patch: a dropped connection is no reason to fetch the full game.
+        if matches!(&attempted, Err(e) if e == INTERRUPTED) {
+            return Err(INTERRUPTED.into());
         }
         progress("Patch unavailable; using complete ZIP", 0, r.archive.bytes);
     }

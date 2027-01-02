@@ -24,6 +24,7 @@ pub(crate) fn check_paused(cancel: &AtomicBool) -> Result<(), String> {
     }
     Ok(())
 }
+pub(crate) const INTERRUPTED: &str = "download interrupted; resume available";
 fn error(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
@@ -143,7 +144,15 @@ pub fn fetch_asset(
         offset = 0;
     }
     check_paused(cancel)?;
-    let mut response = transport.get(url, offset)?;
+    let mut response = match transport.get(url, offset) {
+        Ok(response) => response,
+        Err(_) if offset > 0 => {
+            f.sync_all().map_err(error)?;
+            check_paused(cancel)?;
+            return Err(INTERRUPTED.into());
+        }
+        Err(e) => return Err(e),
+    };
     match response.status {
         206 if offset > 0 => {
             let expected = format!("bytes {}-{}/{}", offset, asset.bytes - 1, asset.bytes);
@@ -171,10 +180,16 @@ pub fn fetch_asset(
             return Err("download paused".into());
         }
         let cap = (asset.bytes - offset).min(buf.len() as u64) as usize;
-        let n = response.body.read(&mut buf[..cap]).map_err(error)?;
+        // A dropped connection surfaces either as an early EOF or as a read error.
+        let n = match response.body.read(&mut buf[..cap]) {
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => 0,
+        };
         if n == 0 {
             f.sync_all().map_err(error)?;
-            return Err("download interrupted; resume available".into());
+            check_paused(cancel)?;
+            return Err(INTERRUPTED.into());
         }
         f.write_all(&buf[..n]).map_err(error)?;
         offset += n as u64;
@@ -184,8 +199,14 @@ pub fn fetch_asset(
         f.sync_all().map_err(error)?;
         return Err("download paused".into());
     }
-    if response.body.read(&mut buf[..1]).map_err(error)? != 0 {
-        return Err("download exceeds signed length".into());
+    match response.body.read(&mut buf[..1]) {
+        Ok(0) => {}
+        Ok(_) => return Err("download exceeds signed length".into()),
+        Err(_) => {
+            f.sync_all().map_err(error)?;
+            check_paused(cancel)?;
+            return Err(INTERRUPTED.into());
+        }
     }
     f.sync_all().map_err(error)?;
     if hash_handle(&mut f)? != asset.sha256 {
@@ -362,5 +383,88 @@ mod tests {
             )
             .is_err()
         );
+    }
+    /// Delivers a prefix, then fails like a dropped connection (no clean EOF).
+    struct Dropped;
+    impl Read for Dropped {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::ConnectionReset.into())
+        }
+    }
+    struct Reset;
+    impl Transport for Reset {
+        fn get(&self, _: &str, _: u64) -> Result<Response, String> {
+            Ok(Response {
+                status: 200,
+                length: Some(6),
+                content_range: None,
+                body: Box::new(Cursor::new(b"abc".to_vec()).chain(Dropped)),
+            })
+        }
+    }
+    #[test]
+    fn offline_reconnect_preserves_partial_and_resumes() {
+        struct Offline;
+        impl Transport for Offline {
+            fn get(&self, _: &str, _: u64) -> Result<Response, String> {
+                Err("synthetic connection failure".into())
+            }
+        }
+        let d = tempfile::tempdir().unwrap();
+        let a = asset();
+        let c = AtomicBool::new(false);
+        let path = d.path().join(format!("{}.part", a.sha256));
+        fs::write(&path, b"abc").unwrap();
+        assert_eq!(
+            fetch_asset(&Offline, "unused", &a, d.path(), &c, |_, _| {}).unwrap_err(),
+            INTERRUPTED
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"abc");
+        let f = fake(206, b"def", Some("bytes 3-5/6"));
+        assert_eq!(
+            fetch_asset(&f, "unused", &a, d.path(), &c, |_, _| {}).unwrap(),
+            path
+        );
+        assert_eq!(f.offset.get(), 3);
+    }
+
+    #[test]
+    fn lost_connection_after_last_byte_is_not_activated() {
+        struct TailReset;
+        impl Transport for TailReset {
+            fn get(&self, _: &str, _: u64) -> Result<Response, String> {
+                Ok(Response {
+                    status: 200,
+                    length: Some(6),
+                    content_range: None,
+                    body: Box::new(Cursor::new(b"abcdef".to_vec()).chain(Dropped)),
+                })
+            }
+        }
+        let d = tempfile::tempdir().unwrap();
+        let a = asset();
+        let c = AtomicBool::new(false);
+        assert_eq!(
+            fetch_asset(&TailReset, "unused", &a, d.path(), &c, |_, _| {}).unwrap_err(),
+            INTERRUPTED
+        );
+        let f = fake(200, b"", None);
+        let p = fetch_asset(&f, "unused", &a, d.path(), &c, |_, _| {}).unwrap();
+        assert_eq!(fs::read(p).unwrap(), b"abcdef");
+    }
+
+    #[test]
+    fn connection_reset_is_reported_as_resumable() {
+        let d = tempfile::tempdir().unwrap();
+        let a = asset();
+        let c = AtomicBool::new(false);
+        assert_eq!(
+            fetch_asset(&Reset, "unused", &a, d.path(), &c, |_, _| {}).unwrap_err(),
+            "download interrupted; resume available"
+        );
+        let f = fake(206, b"def", Some("bytes 3-5/6"));
+        let p = fetch_asset(&f, "unused", &a, d.path(), &c, |_, _| {}).unwrap();
+        assert_eq!(f.offset.get(), 3);
+        assert_eq!(fs::read(p).unwrap(), b"abcdef");
     }
 }
