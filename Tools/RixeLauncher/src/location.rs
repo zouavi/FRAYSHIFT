@@ -100,11 +100,24 @@ pub fn create_root() -> Result<PathBuf, String> {
     Ok(root)
 }
 pub fn installed() -> bool {
-    configured_path().is_ok_and(|p| {
-        fs::read_dir(p.join("activations")).is_ok_and(|mut rd| {
-            rd.any(|e| e.is_ok_and(|e| e.path().extension().is_some_and(|x| x == "json")))
-        })
-    })
+    installation_hint().0
+}
+// Lightweight UI hint, not a verification: the worker still verifies the
+// signed installation and rollback target before taking any action.
+fn activation_hint(path: &Path) -> (bool, bool) {
+    let count = fs::read_dir(path.join("activations")).map_or(0, |rd| {
+        rd.filter_map(Result::ok)
+            .filter(|e| {
+                e.path().extension().is_some_and(|x| x == "json")
+                    && e.file_type().is_ok_and(|t| t.is_file())
+            })
+            .take(2)
+            .count()
+    });
+    (count > 0, count > 1)
+}
+pub fn installation_hint() -> (bool, bool) {
+    configured_path().map_or((false, false), |p| activation_hint(&p))
 }
 pub fn choose_folder(hwnd: HWND, title: &str) -> Result<Option<PathBuf>, String> {
     if std::env::var_os("FRAYSHIFT_INSTALL_ROOT").is_some() {
@@ -200,6 +213,23 @@ fn save_path_in(folder: &Path, path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn activation_hint_is_read_only_and_requires_two_records_for_rollback() {
+        let t = tempfile::tempdir().unwrap();
+        let game = t.path().join("game");
+        let activations = game.join("activations");
+        assert_eq!(activation_hint(&game), (false, false));
+        assert!(!game.exists());
+        fs::create_dir_all(&activations).unwrap();
+        fs::write(activations.join(".activation-pending.tmp"), b"fixture").unwrap();
+        fs::create_dir(activations.join("invalid.json")).unwrap();
+        assert_eq!(activation_hint(&game), (false, false));
+        fs::write(activations.join("1.json"), b"fixture").unwrap();
+        assert_eq!(activation_hint(&game), (true, false));
+        fs::write(activations.join("2.json"), b"fixture").unwrap();
+        assert_eq!(activation_hint(&game), (true, true));
+        assert_eq!(fs::read(activations.join("1.json")).unwrap(), b"fixture");
+    }
     #[test]
     fn save_location_is_atomic_and_does_not_create_game_directory() {
         let t = tempfile::tempdir().unwrap();

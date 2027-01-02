@@ -189,10 +189,8 @@ pub fn repair(
         check_paused(cancel)?;
         root.restore_metadata(&signed.descriptor, &signed.signature, key, &bytes)?;
     }
-    let (release, manifest, _) = root.current_signed_metadata(key)?;
-    root.require_space(
-        remaining(&release.archive, &dir).saturating_add(payload_bytes(&manifest)?),
-    )?;
+    let (release, manifest, payload) = root.current_signed_metadata(key)?;
+    root.require_repair_space(&manifest, &payload, remaining(&release.archive, &dir))?;
     let archive = fetch_asset(
         t,
         &release.release_url(&release.archive),

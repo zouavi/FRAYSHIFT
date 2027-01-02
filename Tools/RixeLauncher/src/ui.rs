@@ -70,6 +70,11 @@ enum Action {
     Repair,
     Rollback,
 }
+impl Action {
+    fn can_pause(self) -> bool {
+        matches!(self, Self::Update | Self::Repair)
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     Setup,
@@ -96,27 +101,79 @@ impl Mode {
             _ => None,
         }
     }
+    fn allows(self, action: Action, previous: bool) -> bool {
+        match self {
+            Self::Install => action == Action::Update,
+            Self::Ready => action != Action::Rollback || previous,
+            Self::Setup | Self::Busy => false,
+        }
+    }
     fn title(self, l: Lang) -> &'static str {
         match self {
             Self::Setup => l.t("Release setup required", "Publication à configurer"),
             Self::Install => l.t("Get ready to play", "Prêt à installer"),
-            Self::Ready => l.t("Game installed", "Jeu installé"),
+            Self::Ready => l.t("Installation detected", "Installation détectée"),
             Self::Busy => l.t("Working on your game", "Préparation de votre jeu"),
         }
     }
-    fn primary_text(self, l: Lang) -> &'static str {
+    fn primary_text(self, l: Lang, retry: Option<Action>) -> &'static str {
         match self {
             Self::Setup => l.t("Not available yet", "Bientôt disponible"),
+            Self::Install if retry == Some(Action::Update) => {
+                l.t("RESUME INSTALLATION", "REPRENDRE L'INSTALLATION")
+            }
             Self::Install => l.t("INSTALL FRAYSHIFT", "INSTALLER FRAYSHIFT"),
             Self::Ready => l.t("PLAY FRAYSHIFT", "JOUER À FRAYSHIFT"),
             Self::Busy => l.t("PLEASE WAIT…", "PATIENTEZ…"),
         }
     }
+    fn update_text(self, l: Lang, retry: Option<Action>) -> &'static str {
+        if self == Self::Ready && retry == Some(Action::Update) {
+            l.t("Resume update", "Reprendre la mise à jour")
+        } else {
+            l.t("Check for updates", "Rechercher une mise à jour")
+        }
+    }
+    fn repair_text(self, l: Lang, retry: Option<Action>) -> &'static str {
+        if self == Self::Ready && retry == Some(Action::Repair) {
+            l.t("Resume repair", "Reprendre la réparation")
+        } else {
+            l.t("Repair game", "Réparer le jeu")
+        }
+    }
 }
 enum Event {
-    Progress(String, u32),
+    Progress(String, Option<u32>),
     Done(Result<String, String>),
     Exit,
+}
+
+// An operation must always finish the timer and release the busy state,
+// including when its worker disappears before it can send a Done event.
+fn worker_events(rx: &Receiver<Event>, lang: Lang) -> Vec<Event> {
+    let mut events = Vec::new();
+    loop {
+        match rx.try_recv() {
+            Ok(event) => {
+                let terminal = matches!(&event, Event::Done(_) | Event::Exit);
+                events.push(event);
+                if terminal {
+                    break;
+                }
+            }
+            Err(mpsc::TryRecvError::Empty) => break,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                events.push(Event::Done(Err(lang
+                    .t(
+                        "The operation stopped unexpectedly. Try again.",
+                        "L’opération s’est interrompue. Réessayez.",
+                    )
+                    .to_owned())));
+                break;
+            }
+        }
+    }
+    events
 }
 struct Ui {
     status: HWND,
@@ -124,6 +181,7 @@ struct Ui {
     path: HWND,
     primary: HWND,
     update: HWND,
+    zip: HWND,
     manage: [HWND; 3],
     cancel_button: HWND,
     location_button: HWND,
@@ -139,6 +197,9 @@ struct Ui {
     closing: bool,
     key: Option<[u8; 32]>,
     installed: bool,
+    previous: bool,
+    active: Option<Action>,
+    retry: Option<Action>,
     percent: Option<u32>,
     lang: Lang,
 }
@@ -153,9 +214,9 @@ fn action(
     if !matches!(a, Action::Verify) && !platform::game_closed()? {
         return Err("Close FRAYSHIFT before this operation.".into());
     }
-    let mut last = (String::new(), 0u32);
+    let mut last = (String::new(), None);
     let mut progress = |label: &str, n: u64, total: u64| {
-        let pct = (u128::from(n) * 100 / u128::from(total.max(1))) as u32;
+        let pct = download_percent(n, total);
         if last.0 != label || last.1 != pct {
             last = (label.into(), pct);
             let _ = tx.send(Event::Progress(label.into(), pct));
@@ -223,16 +284,122 @@ fn set(h: HWND, text: &str) {
 fn mode(ui: &Ui) -> Mode {
     Mode::from(ui.key.is_some(), ui.installed, ui.rx.is_some())
 }
+fn may_pause(active: Option<Action>, requested: bool, closing: bool) -> bool {
+    active.is_some_and(Action::can_pause) && !requested && !closing
+}
+fn paused_error(error: &str) -> bool {
+    error.eq_ignore_ascii_case("download paused")
+}
+fn resumable_error(error: &str) -> bool {
+    paused_error(error) || error == "download interrupted; resume available"
+}
+fn download_percent(n: u64, total: u64) -> Option<u32> {
+    (total > 0).then(|| (u128::from(n.min(total)) * 100 / u128::from(total)) as u32)
+}
+fn busy_text(action: Option<Action>, l: Lang) -> &'static str {
+    match action {
+        Some(Action::Update | Action::Repair) => l.t(
+            "Downloads can be paused. Installation finishes safely once started.",
+            "Pause possible pendant le téléchargement. L'installation entamée se termine en sécurité.",
+        ),
+        Some(Action::Verify) => l.t("Checking game files. Please wait.", "Vérification des fichiers. Patientez."),
+        Some(Action::Play) => l.t("Checking the game before launch.", "Vérification du jeu avant le lancement."),
+        Some(Action::Rollback) => l.t("Checking and restoring the previous version.", "Vérification et restauration de la version précédente."),
+        None => l.t("Working safely.", "Opération en cours."),
+    }
+}
+fn completed_text(action: Option<Action>, message: &str, l: Lang) -> String {
+    if l == Lang::En {
+        return message.into();
+    }
+    match action {
+        Some(Action::Update) if message.starts_with("Already up to date") => {
+            "Version actuelle ou restaurée vérifiée. Aucune modification.".into()
+        }
+        Some(Action::Update) => {
+            if let Some(version) = message
+                .strip_prefix("Installed and verified ")
+                .or_else(|| message.strip_prefix("Differential update installed and verified "))
+            {
+                format!("Version {version} installée et vérifiée.")
+            } else {
+                message.into()
+            }
+        }
+        Some(Action::Verify) => "Intégrité du jeu vérifiée.".into(),
+        Some(Action::Repair) => "Jeu réparé et vérifié.".into(),
+        Some(Action::Rollback) => "Version précédente restaurée et vérifiée.".into(),
+        Some(Action::Play) => "Jeu lancé.".into(),
+        None => message.into(),
+    }
+}
+fn error_text(error: &str, l: Lang) -> String {
+    if paused_error(error) {
+        return l
+            .t(
+                "Download paused. Resume when ready.",
+                "Téléchargement en pause. Reprenez quand vous voulez.",
+            )
+            .into();
+    }
+    if resumable_error(error) {
+        return l
+            .t(
+                "Download interrupted. Resume when ready.",
+                "Téléchargement interrompu. Vous pouvez reprendre.",
+            )
+            .into();
+    }
+    if l == Lang::Fr {
+        if error.starts_with("Close FRAYSHIFT") {
+            return "Fermez FRAYSHIFT avant cette opération, puis réessayez.".into();
+        }
+        if error == "No previous installed version" {
+            return "Aucune version précédente installée à restaurer.".into();
+        }
+        if error == "release metadata unavailable or too large" {
+            return "Publication indisponible ou invalide. Réessayez plus tard.".into();
+        }
+        if let Some((need, available)) = error
+            .strip_prefix("Not enough free disk space: ")
+            .and_then(|s| s.strip_suffix(" MiB available. Nothing was changed."))
+            .and_then(|s| s.split_once(" MiB needed, "))
+            && need.parse::<u64>().is_ok()
+            && available.parse::<u64>().is_ok()
+        {
+            return format!(
+                "Espace disque insuffisant : {need} Mio nécessaires, {available} Mio libres. Rien n'a changé."
+            );
+        }
+    }
+    format!("{} {error}", l.t("Stopped:", "Interrompu :"))
+}
 fn describe(ui: &Ui) {
     let l = ui.lang;
-    let text=match mode(ui){Mode::Setup=>l.t("This is a private preview. An official signed download must be configured before installation.","Version privée. Le téléchargement signé doit être configuré avant de pouvoir installer le jeu."),Mode::Install=>l.t("Install the game in the selected folder. Files are verified before the first launch.","Installez le jeu dans le dossier choisi. Tous les fichiers sont vérifiés avant le premier lancement."),Mode::Ready=>l.t("Click Play to verify and start, or check for an update. Your saves stay intact.","Cliquez sur Jouer pour vérifier et lancer, ou recherchez une mise à jour. Vos sauvegardes sont conservées."),Mode::Busy=>l.t("The launcher verifies each step. You can pause downloads without losing progress.","Chaque étape est vérifiée. Vous pouvez mettre le téléchargement en pause sans perdre sa progression.")};
+    let text = match mode(ui) {
+        Mode::Setup => l.t(
+            "Private preview. An official signed download is required before installation.",
+            "Version privée. Un téléchargement officiel signé est nécessaire pour installer le jeu.",
+        ),
+        Mode::Install => l.t(
+            "Install in the selected folder. Files are verified before the first launch.",
+            "Installez dans le dossier choisi. Les fichiers sont vérifiés avant le premier lancement.",
+        ),
+        Mode::Ready => l.t(
+            "Play to verify and start, or check for updates. Your saves stay separate.",
+            "Jouez pour vérifier et lancer, ou recherchez une mise à jour. Vos sauvegardes restent séparées.",
+        ),
+        Mode::Busy => busy_text(ui.active, l),
+    };
     set(ui.status, text);
 }
 fn refresh(ui: &Ui) {
     let l = ui.lang;
     let m = mode(ui);
     set(ui.title, m.title(l));
-    set(ui.primary, m.primary_text(l));
+    set(ui.primary, m.primary_text(l, ui.retry));
+    set(ui.update, m.update_text(l, ui.retry));
+    set(ui.manage[1], m.repair_text(l, ui.retry));
     set(
         ui.path,
         &location::configured_path()
@@ -242,13 +409,21 @@ fn refresh(ui: &Ui) {
     unsafe {
         EnableWindow(ui.primary, m.primary().is_some() as i32);
         EnableWindow(ui.update, (m == Mode::Ready) as i32);
-        for h in ui.manage {
-            EnableWindow(h, (m == Mode::Ready) as i32);
-        }
-        EnableWindow(ui.cancel_button, (m == Mode::Busy) as i32);
+        EnableWindow(ui.manage[0], m.allows(Action::Verify, ui.previous) as i32);
+        EnableWindow(ui.manage[1], m.allows(Action::Repair, ui.previous) as i32);
+        EnableWindow(ui.manage[2], m.allows(Action::Rollback, ui.previous) as i32);
+        EnableWindow(ui.zip, (m != Mode::Busy) as i32);
+        EnableWindow(
+            ui.cancel_button,
+            may_pause(ui.active, ui.cancel.load(Ordering::Relaxed), ui.closing) as i32,
+        );
         ShowWindow(
             ui.cancel_button,
-            if m == Mode::Busy { SW_SHOW } else { SW_HIDE },
+            if ui.active.is_some_and(Action::can_pause) {
+                SW_SHOW
+            } else {
+                SW_HIDE
+            },
         );
         EnableWindow(
             ui.location_button,
@@ -261,24 +436,43 @@ fn begin(hwnd: HWND, a: Action) {
         let Some(ui) = s.as_mut() else {
             return;
         };
-        if ui.rx.is_some() {
+        if !mode(ui).allows(a, ui.previous) {
             return;
         }
         let Some(key) = ui.key else {
             return;
         };
+        // Only poll progress while a real worker exists; the idle window has no periodic timer.
+        if unsafe { SetTimer(hwnd, 1, 125, None) } == 0 {
+            set(
+                ui.status,
+                ui.lang.t(
+                    "Unable to start operation. Try again.",
+                    "Impossible de démarrer. Réessayez.",
+                ),
+            );
+            return;
+        }
         ui.cancel.store(false, Ordering::Relaxed);
         let cancel = Arc::clone(&ui.cancel);
         let (tx, rx) = mpsc::channel();
         ui.rx = Some(rx);
+        ui.active = Some(a);
+        if ui.retry == Some(a) {
+            ui.retry = None;
+        }
         ui.percent = None;
         refresh(ui);
         describe(ui);
         let _ = unsafe { InvalidateRect(hwnd, std::ptr::null(), 1) };
-        thread::spawn(move || {
-            let r = action(a, key, cancel, tx.clone());
-            let _ = tx.send(Event::Done(r));
-        });
+        // A failed spawn drops the sender; the timer reports the same
+        // terminal error as any lost worker instead of leaving UI stuck.
+        let _ = thread::Builder::new()
+            .name("frayshift-worker".into())
+            .spawn(move || {
+                let r = action(a, key, cancel, tx.clone());
+                let _ = tx.send(Event::Done(r));
+            });
     });
 }
 fn font(height: i32, weight: i32) -> HFONT {
@@ -418,8 +612,12 @@ fn draw_button(d: &DRAWITEMSTRUCT) -> LRESULT {
     }
     1
 }
-fn progress_text(l: Lang, label: &str, pct: u32) -> String {
+fn progress_text(l: Lang, label: &str, pct: Option<u32>) -> String {
     let name = match label {
+        "Installed files" => l.t(
+            "Checking files already installed",
+            "Vérification des fichiers déjà installés",
+        ),
         "Manifest" => l.t("Checking release", "Vérification de la version"),
         "Game" => l.t("Downloading game", "Téléchargement du jeu"),
         "Differential update" => l.t("Downloading update", "Téléchargement de la mise à jour"),
@@ -430,7 +628,16 @@ fn progress_text(l: Lang, label: &str, pct: u32) -> String {
             "Préparation du téléchargement complet",
         ),
     };
-    format!("{name} — {pct}%")
+    match pct {
+        Some(100) => l
+            .t(
+                "Download complete; checking files.",
+                "Téléchargement terminé ; vérification des fichiers.",
+            )
+            .into(),
+        Some(pct) => format!("{name} — {pct}%"),
+        None => name.into(),
+    }
 }
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match msg {
@@ -513,11 +720,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                     body_font,
                 ),
             ];
-            button(
+            let zip = button(
                 hwnd,
-                lang.t("Download ZIP instead", "Télécharger le ZIP"),
+                lang.t("ZIP / official releases", "ZIP / versions officielles"),
                 ZIP,
-                (28, 442, 207, 36),
+                (28, 442, 215, 36),
                 body_font,
             );
             label(
@@ -531,13 +738,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                 small_font,
             );
             let key = client::production_key();
-            let installed = location::installed();
+            let (installed, previous) = location::installation_hint();
             let ui = Ui {
                 status,
                 title,
                 path,
                 primary,
                 update,
+                zip,
                 manage,
                 cancel_button,
                 location_button,
@@ -553,15 +761,15 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                 closing: false,
                 key,
                 installed,
+                previous,
+                active: None,
+                retry: None,
                 percent: None,
                 lang,
             };
             refresh(&ui);
             describe(&ui);
             UI.with_borrow_mut(|s| *s = Some(ui));
-            unsafe {
-                SetTimer(hwnd, 1, 125, None);
-            };
             if key.is_some() && installed {
                 begin(hwnd, Action::Update);
             }
@@ -586,6 +794,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                 VERIFY => begin(hwnd, Action::Verify),
                 REPAIR => begin(hwnd, Action::Repair),
                 ROLLBACK => {
+                    if !UI.with_borrow(|s| {
+                        s.as_ref()
+                            .is_some_and(|ui| mode(ui).allows(Action::Rollback, ui.previous))
+                    }) {
+                        return 0;
+                    }
                     let lang = UI.with_borrow(|s| s.as_ref().map(|u| u.lang).unwrap_or(Lang::En));
                     if unsafe {
                         MessageBoxW(hwnd,wide(lang.t("Restore the last verified version? Player data stays in place.","Restaurer la version précédente vérifiée ? Vos sauvegardes restent en place.")).as_ptr(),wide("FRAYSHIFT").as_ptr(),MB_YESNO|MB_ICONQUESTION)
@@ -594,23 +808,58 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                         begin(hwnd, Action::Rollback);
                     }
                 }
-                ZIP => unsafe {
-                    ShellExecuteW(
-                        hwnd,
-                        wide("open").as_ptr(),
-                        wide("https://github.com/zouavi/FRAYSHIFT/releases").as_ptr(),
-                        null_mut(),
-                        null_mut(),
-                        SW_SHOWNORMAL,
-                    );
-                },
+                ZIP => {
+                    if !UI.with_borrow(|s| s.as_ref().is_some_and(|ui| mode(ui) != Mode::Busy)) {
+                        return 0;
+                    }
+                    let result = unsafe {
+                        ShellExecuteW(
+                            hwnd,
+                            wide("open").as_ptr(),
+                            wide("https://github.com/zouavi/FRAYSHIFT/releases").as_ptr(),
+                            null_mut(),
+                            null_mut(),
+                            SW_SHOWNORMAL,
+                        )
+                    };
+                    if result as isize <= 32 {
+                        UI.with_borrow(|s| {
+                            if let Some(ui) = s.as_ref() {
+                                set(
+                                    ui.status,
+                                    ui.lang.t(
+                                        "Could not open the official release page.",
+                                        "Impossible d'ouvrir la page officielle.",
+                                    ),
+                                );
+                            }
+                        });
+                    }
+                }
                 CANCEL => UI.with_borrow(|s| {
-                    if let Some(ui) = s.as_ref() {
+                    if let Some(ui) = s.as_ref()
+                        && may_pause(ui.active, ui.cancel.load(Ordering::Relaxed), ui.closing)
+                    {
                         ui.cancel.store(true, Ordering::Relaxed);
-                        set(ui.status, ui.lang.t("Pausing safely…", "Mise en pause…"));
+                        unsafe { EnableWindow(ui.cancel_button, 0) };
+                        set(
+                            ui.status,
+                            ui.lang.t(
+                                "Pause requested. Finishing the current safe step.",
+                                "Pause demandée. Fin de l'étape en cours en sécurité.",
+                            ),
+                        );
                     }
                 }),
                 LOCATION => {
+                    if !UI.with_borrow(|s| {
+                        s.as_ref().is_some_and(|ui| {
+                            mode(ui) != Mode::Busy
+                                && std::env::var_os("FRAYSHIFT_INSTALL_ROOT").is_none()
+                        })
+                    }) {
+                        return 0;
+                    }
                     let lang = UI.with_borrow(|s| s.as_ref().map(|u| u.lang).unwrap_or(Lang::En));
                     match location::choose_folder(
                         hwnd,
@@ -633,7 +882,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                                     if let Some(ui) = s.as_mut() {
                                         match result {
                                             Ok(()) => {
-                                                ui.installed = location::installed();
+                                                (ui.installed, ui.previous) =
+                                                    location::installation_hint();
+                                                ui.retry = None;
                                                 refresh(ui);
                                                 describe(ui);
                                             }
@@ -662,44 +913,48 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                     let events: Vec<_> = ui
                         .rx
                         .as_ref()
-                        .map(|r| r.try_iter().collect())
+                        .map(|r| worker_events(r, ui.lang))
                         .unwrap_or_default();
                     for e in events {
                         match e {
                             Event::Progress(label, pct) => {
-                                ui.percent = Some(pct);
-                                set(ui.status, &progress_text(ui.lang, &label, pct));
-                                unsafe { InvalidateRect(hwnd, std::ptr::null(), 1) };
+                                ui.percent = pct;
+                                if !ui.cancel.load(Ordering::Relaxed) && !ui.closing {
+                                    set(ui.status, &progress_text(ui.lang, &label, pct));
+                                }
+                                unsafe { InvalidateRect(hwnd, &rect(45, 253, 499, 9), 1) };
                             }
                             Event::Done(result) => {
+                                unsafe {
+                                    KillTimer(hwnd, 1);
+                                }
                                 ui.rx = None;
-                                ui.installed = location::installed();
+                                let active = ui.active.take();
+                                (ui.installed, ui.previous) = location::installation_hint();
                                 ui.percent = None;
+                                if matches!(&result, Err(e) if resumable_error(e)) {
+                                    ui.retry = active;
+                                } else if result.is_ok()
+                                    && matches!(active, Some(Action::Update | Action::Rollback))
+                                {
+                                    ui.retry = None;
+                                }
                                 refresh(ui);
                                 match result {
-                                    Ok(t) => {
-                                        if ui.lang == Lang::Fr {
-                                            set(ui.status, "Opération terminée et vérifiée.");
-                                        } else {
-                                            set(ui.status, &t);
-                                        }
-                                    }
-                                    Err(e) => {
-                                        set(
-                                            ui.status,
-                                            &format!(
-                                                "{} {e}",
-                                                ui.lang.t("Stopped:", "Interrompu :")
-                                            ),
-                                        );
-                                    }
+                                    Ok(t) => set(ui.status, &completed_text(active, &t, ui.lang)),
+                                    Err(e) => set(ui.status, &error_text(&e, ui.lang)),
                                 }
                                 unsafe { InvalidateRect(hwnd, std::ptr::null(), 1) };
                                 if ui.closing {
                                     close = true;
                                 }
                             }
-                            Event::Exit => close = true,
+                            Event::Exit => {
+                                unsafe {
+                                    KillTimer(hwnd, 1);
+                                }
+                                close = true;
+                            }
                         }
                     }
                 }
@@ -771,8 +1026,17 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                     && ui.rx.is_some()
                 {
                     ui.closing = true;
-                    ui.cancel.store(true, Ordering::Relaxed);
-                    set(ui.status, ui.lang.t("Stopping safely…", "Arrêt en cours…"));
+                    if ui.active.is_some_and(Action::can_pause) {
+                        ui.cancel.store(true, Ordering::Relaxed);
+                    }
+                    unsafe { EnableWindow(ui.cancel_button, 0) };
+                    set(
+                        ui.status,
+                        ui.lang.t(
+                            "Finishing safely before closing.",
+                            "Fin sécurisée avant fermeture.",
+                        ),
+                    );
                     return true;
                 }
                 false
@@ -883,6 +1147,151 @@ mod tests {
         );
         assert_eq!(Mode::from(true, true, false).primary(), Some(Action::Play));
         assert_eq!(Mode::from(true, true, true).primary(), None);
-        assert_eq!(Mode::Ready.primary_text(Lang::Fr), "JOUER À FRAYSHIFT");
+        assert_eq!(
+            Mode::Ready.primary_text(Lang::Fr, None),
+            "JOUER À FRAYSHIFT"
+        );
+        assert_eq!(
+            Mode::Install.primary_text(Lang::Fr, Some(Action::Update)),
+            "REPRENDRE L'INSTALLATION"
+        );
+        assert_eq!(
+            Mode::Ready.primary_text(Lang::En, Some(Action::Update)),
+            "PLAY FRAYSHIFT"
+        );
+        assert_eq!(
+            Mode::Ready.update_text(Lang::En, Some(Action::Update)),
+            "Resume update"
+        );
+        assert_eq!(
+            Mode::Ready.repair_text(Lang::En, Some(Action::Repair)),
+            "Resume repair"
+        );
+    }
+    #[test]
+    fn unavailable_actions_are_rejected_even_without_button_state() {
+        for action in [
+            Action::Update,
+            Action::Verify,
+            Action::Play,
+            Action::Repair,
+            Action::Rollback,
+        ] {
+            assert!(!Mode::Setup.allows(action, true));
+            assert!(!Mode::Busy.allows(action, true));
+            assert_eq!(Mode::Install.allows(action, true), action == Action::Update);
+            assert_eq!(
+                Mode::Ready.allows(action, false),
+                action != Action::Rollback
+            );
+            assert!(Mode::Ready.allows(action, true));
+        }
+    }
+    #[test]
+    fn only_a_download_worker_has_a_pause_action() {
+        for action in [
+            Action::Update,
+            Action::Verify,
+            Action::Play,
+            Action::Repair,
+            Action::Rollback,
+        ] {
+            assert_eq!(
+                may_pause(Some(action), false, false),
+                matches!(action, Action::Update | Action::Repair)
+            );
+            assert!(!may_pause(Some(action), true, false));
+            assert!(!may_pause(Some(action), false, true));
+        }
+        assert!(!may_pause(None, false, false));
+    }
+    #[test]
+    fn progress_is_not_invented_for_unknown_totals_or_final_verification() {
+        assert_eq!(download_percent(0, 0), None);
+        assert_eq!(download_percent(3, 10), Some(30));
+        assert_eq!(download_percent(u64::MAX, 1), Some(100));
+        assert!(!progress_text(Lang::En, "Installed files", None).contains('%'));
+        assert!(progress_text(Lang::Fr, "Game", Some(100)).contains("vérification"));
+        assert!(!progress_text(Lang::Fr, "Game", Some(100)).contains("100%"));
+    }
+    #[test]
+    fn localized_status_distinguishes_pause_noop_and_installed_release() {
+        assert!(paused_error("Download paused"));
+        assert!(!paused_error("download interrupted; resume available"));
+        assert!(resumable_error("download interrupted; resume available"));
+        assert!(error_text("download paused", Lang::Fr).contains("pause"));
+        assert!(
+            completed_text(
+                Some(Action::Update),
+                "Already up to date (or a previous version was intentionally restored).",
+                Lang::Fr
+            )
+            .contains("Aucune modification")
+        );
+        assert!(
+            completed_text(
+                Some(Action::Update),
+                "Installed and verified v1.0.2",
+                Lang::Fr
+            )
+            .contains("v1.0.2")
+        );
+        assert_eq!(
+            error_text("technical detail", Lang::Fr),
+            "Interrompu : technical detail"
+        );
+        assert_eq!(
+            error_text(
+                "Not enough free disk space: 123 MiB needed, 45 MiB available. Nothing was changed.",
+                Lang::Fr
+            ),
+            "Espace disque insuffisant : 123 Mio nécessaires, 45 Mio libres. Rien n'a changé."
+        );
+    }
+}
+
+#[cfg(test)]
+mod worker_event_tests {
+    use super::*;
+
+    #[test]
+    fn idle_worker_has_no_fake_completion() {
+        let (_tx, rx) = mpsc::channel();
+        assert!(worker_events(&rx, Lang::En).is_empty());
+    }
+
+    #[test]
+    fn disconnected_worker_finishes_with_error_after_progress() {
+        let (tx, rx) = mpsc::channel();
+        assert!(
+            tx.send(Event::Progress("Repair".to_owned(), Some(45)))
+                .is_ok()
+        );
+        drop(tx);
+        let events = worker_events(&rx, Lang::Fr);
+        assert!(matches!(
+            &events[..],
+            [Event::Progress(_, Some(45)), Event::Done(Err(_))]
+        ));
+    }
+
+    #[test]
+    fn normal_completion_is_not_followed_by_disconnection_error() {
+        let (tx, rx) = mpsc::channel();
+        assert!(tx.send(Event::Done(Ok("Verified".to_owned()))).is_ok());
+        drop(tx);
+        assert!(matches!(
+            &worker_events(&rx, Lang::En)[..],
+            [Event::Done(Ok(_))]
+        ));
+    }
+
+    #[test]
+    fn exit_is_terminal() {
+        let (tx, rx) = mpsc::channel();
+        assert!(tx.send(Event::Exit).is_ok());
+        assert!(tx.send(Event::Done(Ok("Ignored".to_owned()))).is_ok());
+        drop(tx);
+        assert!(matches!(&worker_events(&rx, Lang::En)[..], [Event::Exit]));
     }
 }

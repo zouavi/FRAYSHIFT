@@ -193,7 +193,11 @@ fn rebuild(
         .open(&target)
         .map_err(write_err)?;
     let mut out = BufWriter::new(file);
-    let done = unpack(&frame, &old, entry, &mut out).and_then(|()| out.flush().map_err(write_err));
+    // Forced to disk like a file extracted from the complete archive: the caller activates
+    // the rebuilt version right after its verification.
+    let done = unpack(&frame, &old, entry, &mut out)
+        .and_then(|()| out.flush().map_err(write_err))
+        .and_then(|()| out.get_ref().sync_all().map_err(write_err));
     drop(out);
     if done.is_err() {
         // Created just above by this run, so nothing of the player is removed.
