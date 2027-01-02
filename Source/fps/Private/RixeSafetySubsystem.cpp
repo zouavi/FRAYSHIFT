@@ -4,7 +4,7 @@
 #include "RixeCrosshair.h"
 #include "RixeSaveFile.h"
 #include "RixeVoice.h"
-
+#include "RixeCommandTexts.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -354,7 +354,7 @@ bool URixeSafetySubsystem::HandleChatCommand(const FString& Msg, FString& OutNot
 	const FString Cmd = Parts.Num() > 0 ? Parts[0].ToLower() : FString();
 	if (Cmd == TEXT("/block"))
 	{
-		OutNote = Parts.Num() > 1 ? BlockPlayer(Parts[1]) : TEXT("Usage : /block nom");
+		OutNote = Parts.Num() > 1 ? BlockPlayer(Parts[1]) : FString(RixeCommandTexts::Get(TEXT("Block.Usage")));
 		return true;
 	}
 	if (Cmd == TEXT("/unblock"))

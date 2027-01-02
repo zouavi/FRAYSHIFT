@@ -6,6 +6,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeCommandTexts.h"
 #include "RixeMenuButtons.h"
 #include "RixeRadar.h"
 #include "RixeCareerSave.h"
@@ -69,7 +70,9 @@ bool FRixeLocalProfileCommandsTest::RunTest(const FString& Parameters)
 	P->HandleChatCommand(FString::Printf(TEXT("/profil ajouter Moi~%s"), *OwnId), Note);
 	TestEqual(TEXT("own code is refused"), P->GetFriendNames().Num(), 2);
 	P->HandleChatCommand(TEXT("/profil ajouter"), Note);
-	TestTrue(TEXT("add without code shows the usage"), Note.Contains(TEXT("Usage")));
+	// In the language the test runs in; RIXE.CommandTexts.Languages compares each language with its own written text.
+	TestEqualSensitive(TEXT("add without code shows the usage"), *Note, RixeCommandTexts::Get(TEXT("Profile.AddUsage")));
+	TestTrue(TEXT("the usage names the command"), Note.Contains(TEXT("/profil ajouter "), ESearchCase::CaseSensitive));
 
 	P->HandleChatCommand(TEXT("/profil liste"), Note);
 	TestTrue(TEXT("list shows both friends"), Note.Contains(TEXT("Alice2")) && Note.Contains(TEXT("Bob Martin")));

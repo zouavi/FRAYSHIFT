@@ -7,7 +7,7 @@
 #include "RixeKeyBindings.h"
 #include "RixePrivateCodeSubsystem.h"
 #include "RixeRejoin.h"
-
+#include "RixeCommandTexts.h"
 #include "Dom/JsonObject.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Base64.h"
@@ -1248,8 +1248,8 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	{
 		if (Rest.IsEmpty())
 		{
-			OutNote = Pseudonym.IsEmpty() ? FString(TEXT("Aucun pseudonyme choisi. Usage : /profil pseudo NOM"))
-				: FString::Printf(TEXT("Votre pseudonyme : %s"), *Pseudonym);
+			OutNote = Pseudonym.IsEmpty() ? FString(RixeCommandTexts::Get(TEXT("Profile.NoPseudonym")))
+				: FString::Format(RixeCommandTexts::Get(TEXT("Profile.Pseudonym")), {Pseudonym});
 		}
 		else
 		{
@@ -1277,7 +1277,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	{
 		if (Rest.IsEmpty())
 		{
-			OutNote = TEXT("Usage : /profil ajouter NOM~CODE");
+			OutNote = RixeCommandTexts::Get(TEXT("Profile.AddUsage"));
 		}
 		else
 		{
@@ -1289,11 +1289,11 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		FString Why;
 		if (!Rest.IsEmpty() && TryRemoveFriend(Rest, Why))
 		{
-			OutNote = TEXT("Ami retiré.");
+			OutNote = RixeCommandTexts::Get(TEXT("Profile.FriendRemoved"));
 		}
 		else
 		{
-			OutNote = Why.IsEmpty() ? FString(TEXT("Usage : /profil retirer NOM (ami introuvable ou nom manquant).")) : Why;
+			OutNote = Why.IsEmpty() ? FString(RixeCommandTexts::Get(TEXT("Profile.RemoveUsage"))) : Why;
 		}
 	}
 	else if (Sub == TEXT("liste"))
@@ -1312,7 +1312,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	{
 		if (Rest.IsEmpty())
 		{
-			OutNote = TEXT("Usage : /profil importer CODE (remplace votre identifiant et vos amis).");
+			OutNote = RixeCommandTexts::Get(TEXT("Profile.ImportUsage"));
 		}
 		else
 		{
@@ -1326,7 +1326,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		{
 			List += FString::Printf(TEXT("%s%s=%lld"), List.IsEmpty() ? TEXT("") : TEXT(", "), *N, Career.Get(N));
 		}
-		OutNote = List.IsEmpty() ? NSLOCTEXT("RixeLocalProfileSubsystem", "LabelNoSavedProgressYet346", "Aucune progression enregistrée pour l'instant.").ToString() : TEXT("Progression : ") + List;
+		OutNote = List.IsEmpty() ? NSLOCTEXT("RixeLocalProfileSubsystem", "LabelNoSavedProgressYet346", "Aucune progression enregistrée pour l'instant.").ToString() : FString(RixeCommandTexts::Get(TEXT("Profile.Progress"))) + List;
 	}
 	else if (Sub == TEXT("exporter-chiffre"))
 	{
@@ -1334,7 +1334,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		const FString Pass = Parts.Num() > 2 ? Parts[2] : FString();
 		if (Pass.Len() < RixeSecureExport::MinPassphraseLength)
 		{
-			OutNote = FString::Printf(TEXT("Usage : /profil exporter-chiffre MOTDEPASSE (au moins %d caractères, sans espace)."), RixeSecureExport::MinPassphraseLength);
+			OutNote = FString::Format(RixeCommandTexts::Get(TEXT("Profile.EncryptedExportUsage")), {FString::FromInt(RixeSecureExport::MinPassphraseLength)});
 		}
 		else
 		{
@@ -1356,7 +1356,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	{
 		if (Parts.Num() < 4)
 		{
-			OutNote = TEXT("Usage : /profil importer-chiffre MOTDEPASSE CODE (remplace votre identifiant et vos amis).");
+			OutNote = RixeCommandTexts::Get(TEXT("Profile.EncryptedImportUsage"));
 		}
 		else
 		{
@@ -1380,8 +1380,8 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		if (RawRest.IsEmpty())
 		{
 			OutNote = BackupFolder.IsEmpty()
-				? FString(TEXT("Aucun dossier de sauvegarde. Usage : /profil dossier CHEMIN (ou /profil dossier aucun)."))
-				: FString::Printf(TEXT("Dossier de sauvegarde : %s"), *BackupFolder);
+				? FString(RixeCommandTexts::Get(TEXT("Profile.NoFolder")))
+				: FString::Format(RixeCommandTexts::Get(TEXT("Profile.Folder")), {BackupFolder});
 		}
 		else
 		{
@@ -1396,7 +1396,7 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 	{
 		if (Parts.Num() < 3)
 		{
-			OutNote = TEXT("Usage : /profil restaurer MOTDEPASSE [FICHIER] (sans fichier : la plus récente du dossier ; remplace identifiant, amis et progression).");
+			OutNote = RixeCommandTexts::Get(TEXT("Profile.RestoreUsage"));
 		}
 		else
 		{
@@ -1413,12 +1413,12 @@ bool URixeLocalProfileSubsystem::HandleChatCommand(const FString& Msg, FString& 
 		}
 		else
 		{
-			OutNote = TEXT("Efface sur ce PC toutes vos données de jeu : identifiant, amis, progression, joueurs bloqués, réglages, viseur, journaux et rapports de plantage (pas les sauvegardes de votre dossier externe ni les codes copiés ailleurs). Tapez /profil effacer confirmer pour valider.");
+			OutNote = RixeCommandTexts::Get(TEXT("Profile.EraseWarning"));
 		}
 	}
 	else
 	{
-		OutNote = TEXT("/profil menu | pseudo NOM | code | ajouter NOM~CODE | retirer NOM | liste | stats | exporter | importer CODE | exporter-chiffre MOTDEPASSE | importer-chiffre MOTDEPASSE CODE | dossier CHEMIN | sauvegarder MOTDEPASSE | restaurer MOTDEPASSE [FICHIER] | effacer confirmer");
+		OutNote = RixeCommandTexts::Get(TEXT("Profile.Help"));
 	}
 	return true;
 }
