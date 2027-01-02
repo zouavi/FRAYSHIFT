@@ -592,9 +592,27 @@ bool FRixeBugScreenTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("saved without technical report, no preview needed"), Page->Save());
 	TestTrue(TEXT("removed from the page"), Page->Remove(Page->GetCurrentId()));
 	TestEqual(TEXT("empty list"), Page->NumReports(), 0);
-	Friends->ShowDataPage(false);
+	Friends->BackFromBugPage();
 	TestFalse(TEXT("back to the friends"), Friends->IsBugPageShown());
 	TestTrue(TEXT("keyboard back to the friend code"), Friends->GetInitialFocus() != Page->GetInitialFocus());
+
+	int32 Closed = 0;
+	const TSharedRef<SRixeFriendsPanel> Routes = SNew(SRixeFriendsPanel).Profile(P).DisplayName(TEXT("Moi"))
+		.OnClose(FSimpleDelegate::CreateLambda([&Closed]() { ++Closed; }));
+	Routes->ShowBugPage(true);
+	TestTrue(TEXT("direct lobby bug page shown"), Routes->IsBugPageShown());
+	Routes->BackFromBugPage();
+	TestEqual(TEXT("direct lobby back closes once"), Closed, 1);
+	TestFalse(TEXT("direct route cleared"), Routes->IsBugPageShown());
+	Routes->BackFromBugPage();
+	TestEqual(TEXT("duplicate back does not close again"), Closed, 1);
+	Routes->ShowBugPage();
+	Routes->BackFromBugPage();
+	TestEqual(TEXT("friends route does not close panel"), Closed, 1);
+	TestFalse(TEXT("friends route goes back to list"), Routes->IsBugPageShown() || Routes->IsDataPageShown());
+	Routes->ShowBugPage(true);
+	Routes->BackFromBugPage();
+	TestEqual(TEXT("direct route works again"), Closed, 2);
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
 	return true;

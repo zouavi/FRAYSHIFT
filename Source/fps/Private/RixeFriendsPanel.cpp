@@ -179,7 +179,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 					[
 						SAssignNew(BugPage, SRixeBugReportPanel)
 						.Profile(Profile.Get())
-						.OnBack(FSimpleDelegate::CreateLambda([this]() { ShowDataPage(false); }))
+						.OnBack(FSimpleDelegate::CreateLambda([this]() { BackFromBugPage(); }))
 					]
 				]
 			]
@@ -191,6 +191,7 @@ void SRixeFriendsPanel::Construct(const FArguments& InArgs)
 
 void SRixeFriendsPanel::ShowDataPage(bool bData)
 {
+	bBugBackClosesPanel = false;
 	if (bData)
 	{
 		DataPage->Refresh();
@@ -198,10 +199,19 @@ void SRixeFriendsPanel::ShowDataPage(bool bData)
 	Pages->SetActiveWidgetIndex(bData ? 1 : 0);
 }
 
-void SRixeFriendsPanel::ShowBugPage()
+void SRixeFriendsPanel::ShowBugPage(bool bCloseOnBack)
 {
+	bBugBackClosesPanel = bCloseOnBack;
 	BugPage->Refresh();
 	Pages->SetActiveWidgetIndex(2);
+}
+
+void SRixeFriendsPanel::BackFromBugPage()
+{
+	if (!IsBugPageShown()) return;
+	const bool bClose = bBugBackClosesPanel;
+	ShowDataPage(false);
+	if (bClose) OnClose.ExecuteIfBound();
 }
 
 bool SRixeFriendsPanel::IsBugPageShown() const
