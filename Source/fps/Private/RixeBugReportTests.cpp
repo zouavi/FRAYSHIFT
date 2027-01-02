@@ -592,7 +592,7 @@ bool FRixeBugScreenTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("saved without technical report, no preview needed"), Page->Save());
 	TestTrue(TEXT("removed from the page"), Page->Remove(Page->GetCurrentId()));
 	TestEqual(TEXT("empty list"), Page->NumReports(), 0);
-	Friends->BackFromBugPage();
+	Friends->ShowDataPage(false);
 	TestFalse(TEXT("back to the friends"), Friends->IsBugPageShown());
 	TestTrue(TEXT("keyboard back to the friend code"), Friends->GetInitialFocus() != Page->GetInitialFocus());
 
