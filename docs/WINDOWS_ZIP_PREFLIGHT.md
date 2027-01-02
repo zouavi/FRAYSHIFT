@@ -70,3 +70,29 @@ The native unsigned-file and file-lock fixture runs on Windows. The optional
 real Microsoft reference tests run only when explicitly configured with
 `FRAYSHIFT_REAL_VC_REDIST`; do not treat their absence, a synthetic success or
 a previous release's proof as a new Shipping approval.
+
+## Checkout consistency during packaging
+
+`make_release.ps1` pins the exact clean HEAD and fetched `origin/main` at
+entry. The output name uses that pinned commit, not a later HEAD. The
+script repeats the HEAD, fetched-ref and cleanliness checks immediately
+after the Unreal lock is acquired, after a successful package and before
+writing the checksum. The existing final archive-digest comparison also
+remains mandatory. A detected change fails the attempt and does not write
+the checksum; discard that attempt rather than reusing its staged files.
+
+The Unreal lock coordinates Unreal jobs, not Git or other writers. These
+boundary checks do not prove a continuous filesystem snapshot or detect
+all changes reverted between checks, ignored inputs, or mutations hidden
+from Git. Use a dedicated checkout with no other writers for the entire
+attempt, and never fetch or change refs in that checkout while building.
+The script does not add a publication step or change the existing packaging,
+licence, provenance, startup and network gates.
+
+Windows regression (synthetic isolated Git repositories, a fake package
+command, and the actual checksum function parsed from the script; no Unreal
+or real release artefacts):
+
+```powershell
+py -3.12 -B -m unittest discover -s Tools/release -p test_release_checkout_guard.py -v
+```

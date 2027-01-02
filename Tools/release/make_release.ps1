@@ -31,9 +31,24 @@ $head = git -C $repo rev-parse --verify HEAD
 if ($LASTEXITCODE -ne 0) { Fail "could not resolve HEAD" }
 $baseline = git -C $repo rev-parse --verify refs/remotes/origin/main
 if ($LASTEXITCODE -ne 0 -or $head -ne $baseline) { Fail "HEAD is not the fetched origin/main" }
+
+# The initial check pins an exact commit, not just its short name. The Unreal lock does
+# not lock Git: a checkout can change while we wait or while we build/read release files.
+# Refuse a detected change at each boundary, including before attesting the final ZIP.
+# This is not a continuous filesystem snapshot (changes reverted between checks are not proven absent).
+function Assert-ReleaseCheckout([string]$point) {
+    $currentHead = git -C $repo rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0 -or $currentHead -ne $head) { Fail "checkout HEAD changed at $point; discard this release attempt" }
+    $currentBaseline = git -C $repo rev-parse --verify refs/remotes/origin/main
+    if ($LASTEXITCODE -ne 0 -or $currentBaseline -ne $baseline) { Fail "fetched origin/main changed at $point; discard this release attempt" }
+    $currentDirty = git -C $repo status --porcelain --untracked-files=all
+    if ($LASTEXITCODE -ne 0) { Fail "could not verify checkout cleanliness at $point" }
+    if ($currentDirty) { Fail "uncommitted files at $point; discard this release attempt" }
+}
 $python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { Fail "Unreal Python not found: $python" }
-$sha = (git -C $repo rev-parse --short=7 HEAD).Trim()
+$sha = (git -C $repo rev-parse --short=7 $head).Trim()
+if ($LASTEXITCODE -ne 0 -or -not $sha) { Fail "could not abbreviate the pinned commit" }
 $name = if ($shipping) { "ship-$sha" } else { "pub-$sha" }
 $work = Join-Path $OutRoot $name
 $stage = Join-Path $work "Windows"
@@ -48,12 +63,14 @@ New-Item -ItemType Directory -Force $shared | Out-Null
 $lock = Join-Path $shared "ue.lock"
 if (-not (Enter-UeLock $lock (Get-Date).AddMinutes($LockTimeoutMin))) { Fail "Unreal lock still held" }
 try {
+    Assert-ReleaseCheckout "after Unreal lock"
     # 1. Package
     $ErrorActionPreference = "Continue"
     & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -platform=Win64 "-clientconfig=$Config" -build -cook -stage -pak -archive "-archivedirectory=$work" $extra -unattended -nop4 *> $buildLog
     $exit = $LASTEXITCODE
     $ErrorActionPreference = "Stop"
     if ($exit -ne 0 -or -not (Select-String -Path $buildLog -Pattern "BUILD SUCCESSFUL" -Quiet)) { Fail "packaging failed (exit $exit), see $buildLog" }
+    Assert-ReleaseCheckout "after packaging"
 
     # 2. Nothing private in the paks or beside them
     $forbidden = "(^|/|\\)(User[A-Za-z]*\.ini|[^/\\]*secret[^/\\]*|[^/\\]*\.eos\.json|\.env|[^/\\]*\.(pem|pfx|p12))(`"|$)"
@@ -139,6 +156,7 @@ if ($auditExit -ne 0) { Fail "asset provenance audit is not clear (exit $auditEx
 # The public checksum is written only after every gate has passed.
 function Write-Checksum {
     if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $hash) { Fail "archive changed after validation; no checksum written" }
+    Assert-ReleaseCheckout "before checksum"
     # LF only: "sha256sum -c" takes a carriage return for a part of the file name.
     [System.IO.File]::WriteAllText("$zip.sha256", ("{0}  {1}`n" -f $hash, (Split-Path $zip -Leaf)), [System.Text.Encoding]::ASCII)
 }
