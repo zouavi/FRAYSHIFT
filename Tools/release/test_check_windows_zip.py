@@ -27,6 +27,22 @@ class PathsTest(unittest.TestCase):
                               "archive/.env.local", "archive/Career.TXT")
         self.assertEqual(problems["private or development-only path"], 4)
 
+    def test_detached_local_player_artifacts_refused(self):
+        names = ("detached/Matches.txt", "detached/CAREER.BAK", "detached/Profile.txt",
+                 "detached/Friends.txt", "detached/Servers.txt.tmp", "detached/Blocked.txt",
+                 "detached/BackupFolder.txt", "detached/graphics.json",
+                 "detached/Matches.corrupt-20270102-140000-2.txt",
+                 "detached/Friends.before-import-20270102-140000.txt",
+                 "detached/RIXE-Backup-20270102-140000.rixe",
+                 "detached/RIXE-Statistiques-20270102-140000-parties.csv",
+                 "detached/RixeLocal/renamed.txt", "detached/RixeSafety/renamed.txt",
+                 "detached/SaveGames/renamed.txt")
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(self.audit("fps.exe", name)["private local-player artifact"], 1)
+        self.assertFalse(self.audit("fps.exe", "docs/Version.txt", "docs/Profile.txt.example",
+                                    "licences/third-party/RIXE-Statistiques-format.txt"))
+
     def test_private_preview_track_refused_in_any_case_and_wrapper(self):
         for name in ("fps/Content/Trial/Drift.wav", "Windows\\FPS\\Content\\TRIAL\\DRIFT.WAV",
                      "Drift.wav"):
