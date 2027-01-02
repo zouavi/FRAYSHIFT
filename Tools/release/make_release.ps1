@@ -7,21 +7,24 @@
 # no map on the command line, so only "starts and stays up" is checked here; the host and
 # client match must then be played by hand.
 # -Repo packages another checkout than the one this script is in.
-# Usage: powershell -ExecutionPolicy Bypass -File Tools\release\make_release.ps1 [-Config Shipping]
+# Usage: powershell -ExecutionPolicy Bypass -File Tools\release\make_release.ps1 [-Config Shipping -RuntimeInstaller Separate]
 param([string]$Engine = "D:\UE_5.8", [string]$OutRoot = "D:\RIXE_Builds", [int]$LockTimeoutMin = 180,
-    [ValidateSet("Development", "Shipping")][string]$Config = "Development", [string]$Repo = "")
+    [ValidateSet("Development", "Shipping")][string]$Config = "Development", [string]$Repo = "",
+    [ValidateSet("Bundled", "Separate")][string]$RuntimeInstaller = "")
 
 $ErrorActionPreference = "Stop"
 $repo = if ($Repo) { (Resolve-Path $Repo).Path } else { Split-Path (Split-Path $PSScriptRoot -Parent) -Parent }
 $shipping = $Config -eq "Shipping"
-$kind = if ($shipping) { "shipping" } else { "test" }
+function Fail([string]$message) { Write-Output "FAIL: $message"; exit 1 }
+if ($shipping -and -not $RuntimeInstaller) { Fail "Shipping requires -RuntimeInstaller Bundled or Separate" }
+if (-not $shipping -and $RuntimeInstaller) { Fail "RuntimeInstaller is only for Shipping" }
+$runtimeMode = if ($shipping) { $RuntimeInstaller.ToLowerInvariant() } else { "bundled" }
+$kind = if ($shipping -and $runtimeMode -eq "separate") { "shipping-separate" } elseif ($shipping) { "shipping" } else { "test" }
 $exe = if ($shipping) { "fps\Binaries\Win64\fps-Win64-Shipping.exe" } else { "fps\Binaries\Win64\fps.exe" }
 # Microsoft's Visual C++ runtime installers: the launcher fps.exe offers them when the runtime is missing.
-$extra = @(if ($shipping) { "-prereqs" })
+$extra = @(if ($shipping -and $runtimeMode -eq "bundled") { "-prereqs" })
 $project = Join-Path $repo "fps.uproject"
 . (Join-Path $repo "Tools\ue_lock.ps1")
-
-function Fail([string]$message) { Write-Output "FAIL: $message"; exit 1 }
 
 # The archive also takes the notice, the licences and the checks from the checkout, so all of it must be clean.
 $dirty = git -C $repo status --porcelain --untracked-files=all
@@ -49,7 +52,7 @@ $python = "$Engine\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { Fail "Unreal Python not found: $python" }
 $sha = (git -C $repo rev-parse --short=7 $head).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $sha) { Fail "could not abbreviate the pinned commit" }
-$name = if ($shipping) { "ship-$sha" } else { "pub-$sha" }
+$name = if ($shipping -and $runtimeMode -eq "separate") { "ship-$sha-separate" } elseif ($shipping) { "ship-$sha" } else { "pub-$sha" }
 $work = Join-Path $OutRoot $name
 $stage = Join-Path $work "Windows"
 $buildLog = Join-Path $OutRoot "build-$name.log"
@@ -117,15 +120,42 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 
 if (-not (Test-Path (Join-Path $pack $exe))) { Fail "$exe is not in the package" }
-if ($shipping -and -not (Test-Path (Join-Path $pack "Engine\Extras\Redist\en-us\vc_redist.x64.exe"))) { Fail "the Visual C++ runtime installer is not in the package" }
+if ($shipping -and $runtimeMode -eq "bundled" -and -not (Test-Path (Join-Path $pack "Engine\Extras\Redist\en-us\vc_redist.x64.exe"))) { Fail "the Visual C++ runtime installer is not in the package" }
 # Windows paths and layout of the archive, before anything is extracted from it.
-$layout = @(if ($shipping) { "--require-shipping-layout" })
+$layout = @(if ($shipping) { "--require-shipping-layout"; "--runtime-installer"; $runtimeMode })
 $ErrorActionPreference = "Continue"
 $zipCheck = & $python (Join-Path $repo "Tools\release\check_windows_zip.py") $zip --sha256 $hash $layout
 $zipExit = $LASTEXITCODE
 $ErrorActionPreference = "Stop"
 Write-Output $zipCheck
 if ($zipExit -ne 0) { Fail "Windows ZIP preflight failed (exit $zipExit)" }
+
+# Shipping only: the contents of this exact ZIP, then the proof that its Visual C++ installer is Microsoft's.
+# The reference is the engine's own copy, never the one of the ZIP; the version must be approved in
+# verify_runtime_installer.py. The exit code is 1 until the check answers: one that cannot start has failed.
+# The evidence stays in the output folder. check_release_recipe.py expects this block word for word.
+if ($shipping) {
+    $reference = "$Engine\Engine\Extras\Redist\en-us\vc_redist.x64.exe"
+    if (-not (Test-Path -LiteralPath $reference -PathType Leaf)) { Fail "Microsoft reference installer not found in the engine: $reference" }
+    $proofKind = if ($runtimeMode -eq "separate") { "game-separate" } else { "game" }
+    $about = @("zip: $zip", "zip sha256: $hash", "runtime mode: $runtimeMode", "reference: $reference")
+    $ErrorActionPreference = "Continue"
+    $global:LASTEXITCODE = 1
+    $contents = @(& $python -B (Join-Path $repo "Tools\release\verify_release_contents.py") $zip --sha256 $hash --repo $repo --kind game --runtime-installer $reference --runtime-mode $runtimeMode 2>&1 | ForEach-Object { "$_" })
+    $contentsExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    $about + $contents + "exit code: $contentsExit" | Out-File (Join-Path $work "verify-release-contents.log") -Encoding utf8
+    Write-Output $contents
+    if ($contentsExit -ne 0 -or -not ($contents -cmatch "^PASS: ") -or ($contents -cmatch "^WARNING: ")) { Fail "ZIP contents check failed (exit $contentsExit), see $work\verify-release-contents.log" }
+    $ErrorActionPreference = "Continue"
+    $global:LASTEXITCODE = 1
+    $installer = @(& $python -B (Join-Path $repo "Tools\release\verify_runtime_installer.py") $zip --sha256 $hash --reference $reference --kind $proofKind 2>&1 | ForEach-Object { "$_" })
+    $installerExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    $about + $installer + "exit code: $installerExit" | Out-File (Join-Path $work "verify-runtime-installer.log") -Encoding utf8
+    Write-Output $installer
+    if ($installerExit -ne 0 -or -not ($installer -cmatch "^PROVEN: ")) { Fail "Microsoft runtime installer not proven (exit $installerExit), see $work\verify-runtime-installer.log" }
+}
 
 # Every asset of the paks and containers must be cleared in the provenance manifest. The listings are
 # made from the staged files; the audit compares the containers with those of the ZIP.
@@ -185,7 +215,9 @@ if ($shipping) {
     Write-Output "Private Shipping candidate for code $sha (one PC):"
     Write-Output "- zip: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB)) MB)"
     Write-Output "- SHA-256: $hash"
-    Write-Output "- package, private-file check, ZIP preflight, asset provenance audit and clean start on the default map: passed"
+    Write-Output "- Microsoft runtime delivery: $runtimeMode (no installer was started)"
+    Write-Output "- package, private-file check, ZIP preflight, ZIP contents check, Microsoft runtime installer proof, asset provenance audit and clean start on the default map: passed"
+    Write-Output "- evidence: $work\verify-release-contents.log, $work\verify-runtime-installer.log"
     Write-Output "- NOT RUN: log check, second map, host/client match and restart (play them by hand)"
     exit 0
 }

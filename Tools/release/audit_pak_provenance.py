@@ -106,6 +106,190 @@ def portrait_paths(data: dict) -> set[str]:
     return expected
 
 
+
+# Explicit V9 inventory approved for noncommercial distribution preparation.
+# A name alone never clears a raw Slate entry: its actual bound PAK bytes must
+# match the source manifest. New art requires a new owner decision and review.
+LOBBY_CROPS = frozenset(
+    "1247-543 1250-600 1252-698 1253-255 128-777 1393-543 1539-543 "
+    "165-236 196-134 220-339 220-388 220-433 220-479 221-291 "
+    "315-134 319-135 36-14 374-291 375-339 375-388 375-433 375-479 "
+    "40-232 40-597 435-134 46-291 461-899 49-339 49-388 49-433 "
+    "49-479 522-151 53-524 71-134".split()
+)
+LOBBY_MAPS = {
+    "Map-Arena.bgra": "01-Arene.png",
+    "Map-Depot.bgra": "02-Depot.png",
+    "Map-Estuaire.bgra": "03-Estuaire.png",
+}
+LOBBY_GROUP = "20-Lobby-Groupe-5-Fiche-Flottante.png"
+LOBBY_PREFIX = "fps/Content/Slate/Lobby/"
+LOBBY_SOURCE_PREFIX = "Content/Slate/Lobby/"
+
+
+def _digest_record(record: dict) -> bool:
+    return (isinstance(record, dict)
+            and type(record.get("bytes")) is int and record["bytes"] > 0
+            and isinstance(record.get("sha256"), str)
+            and re.fullmatch(r"[a-f0-9]{64}", record["sha256"]) is not None)
+
+
+def lobby_art_records(data: dict) -> dict[str, dict]:
+    if "lobby_art" not in data:
+        return {}
+    group = data["lobby_art"]
+    if (not isinstance(group, dict) or group.get("license") != "CC_BY_NC_4_0"
+            or group.get("redistribution") != "RIXE_LICENCE"
+            or not isinstance(group.get("owner_decision"), str)
+            or not group["owner_decision"].startswith("2027-01-01:")
+            or group.get("credit") != "FRAYSHIFT by zouavi; adapted from AI-generated concepts (ChatGPT)"
+            or not isinstance(group.get("source_evidence"), str) or not group["source_evidence"]
+            or not isinstance(group.get("files"), list)):
+        raise ValueError("invalid lobby art manifest")
+    sources = group.get("sources")
+    if (not isinstance(sources, dict) or set(sources) != {LOBBY_GROUP, *LOBBY_MAPS.values()}
+            or any(not _digest_record(record) or record.get("origin") != "CHATGPT_IMAGE_GENERATED"
+                   for record in sources.values())):
+        raise ValueError("invalid lobby source records")
+    expected = {name + ".bgra" for name in LOBBY_CROPS} | set(LOBBY_MAPS)
+    records = {}
+    for item in group["files"]:
+        if not _digest_record(item):
+            raise ValueError("invalid lobby art digest")
+        path = item.get("path")
+        if not isinstance(path, str) or not path.startswith(LOBBY_SOURCE_PREFIX):
+            raise ValueError("invalid lobby art path")
+        name = path.removeprefix(LOBBY_SOURCE_PREFIX)
+        if name not in expected or path != LOBBY_SOURCE_PREFIX + name or "fps/" + path in records:
+            raise ValueError(f"unapproved or duplicate lobby resource: {path}")
+        source = LOBBY_MAPS.get(name, LOBBY_GROUP)
+        transform = "RESIZE_BGRA8_512X288" if name in LOBBY_MAPS else "LOSSLESS_BGRA8_CROP"
+        if (item.get("source") != source or item.get("transform") != transform
+                or item["bytes"] % 4 or item["bytes"] > 512 * 288 * 4
+                or (name in LOBBY_MAPS and item["bytes"] != 512 * 288 * 4)):
+            raise ValueError(f"unverified lobby source/transform: {path}")
+        records["fps/" + path] = item
+    if set(records) != {LOBBY_PREFIX + name for name in expected}:
+        raise ValueError("lobby art inventory must be exactly the 37 approved paths")
+    return records
+
+
+# 2 January owner decision: precisely three derivatives of the previously
+# identified original concepts. No whole-directory or extension clearance.
+LOADING_SOURCE_PREFIX = "Content/Slate/Loading/"
+LOADING_PREFIX = "fps/" + LOADING_SOURCE_PREFIX
+LOADING_MAPS = {
+    "Arena-Ultra.jpg": "01-Arene.png",
+    "Depot-Ultra.jpg": "02-Depot.png",
+    "Estuaire-Ultra.jpg": "03-Estuaire.png",
+}
+LOADING_SOURCE_DIGESTS = {
+    "01-Arene.png": (2716375, "98242a5581bd1086891e5c7da56274d57659c244cc58c5b8fe02c6d75a1817c6"),
+    "02-Depot.png": (3121211, "d9fff2154470243e8ca923e518c5ef69f98ff0a4acd565a69b2a774e4c081796"),
+    "03-Estuaire.png": (3187848, "be5dd708c8369b3fe49b00be295dc2e78a2b96d6a94687b180c6cf015cf632d5"),
+}
+
+
+def loading_art_records(data: dict) -> dict[str, dict]:
+    if "loading_art" not in data:
+        return {}
+    group = data["loading_art"]
+    if (not isinstance(group, dict) or group.get("license") != "CC_BY_NC_4_0"
+            or group.get("redistribution") != "RIXE_LICENCE"
+            or not isinstance(group.get("owner_decision"), str)
+            or not group["owner_decision"].startswith("2027-01-02:")
+            or group.get("credit") != "FRAYSHIFT by zouavi"
+            or not isinstance(group.get("source_evidence"), str) or not group["source_evidence"]
+            or not isinstance(group.get("files"), list)):
+        raise ValueError("invalid loading art manifest")
+    sources = group.get("sources")
+    if not isinstance(sources, dict) or set(sources) != set(LOADING_SOURCE_DIGESTS):
+        raise ValueError("invalid loading source inventory")
+    for name, (size, digest) in LOADING_SOURCE_DIGESTS.items():
+        source = sources[name]
+        if (not _digest_record(source) or source["bytes"] != size or source["sha256"] != digest
+                or source.get("origin") != "CHATGPT_IMAGE_GENERATED"
+                or (source.get("width"), source.get("height")) != (1672, 941)):
+            raise ValueError(f"unverified loading source: {name}")
+    records = {}
+    for item in group["files"]:
+        if not _digest_record(item):
+            raise ValueError("invalid loading art digest")
+        path = item.get("path")
+        if not isinstance(path, str) or not path.startswith(LOADING_SOURCE_PREFIX):
+            raise ValueError("invalid loading art path")
+        name = path.removeprefix(LOADING_SOURCE_PREFIX)
+        if (name not in LOADING_MAPS or "fps/" + path in records
+                or item.get("source") != LOADING_MAPS[name]
+                or item.get("transform") != "CROP_RESIZE_JPEG_1600X900_Q94"
+                or (item.get("width"), item.get("height")) != (1600, 900)
+                or not isinstance(item.get("runtime_sha1"), str)
+                or re.fullmatch(r"[a-f0-9]{40}", item["runtime_sha1"]) is None
+                or item["bytes"] > 1024 * 1024):
+            raise ValueError(f"unverified or duplicate loading resource: {path}")
+        records["fps/" + path] = item
+    if set(records) != {LOADING_PREFIX + name for name in LOADING_MAPS}:
+        raise ValueError("loading art inventory must be exactly the three approved paths")
+    return records
+
+
+def verify_lobby_art_pak(pak: Path, listed: list[str], unrealpak: Path,
+                         records: dict[str, dict], target: Path, label: str = "lobby") -> set[str]:
+    # The canonical name (case-sensitive) is the extraction filter.
+    # Alternative casing, aliases, duplicates or paths not in records are never cleared.
+    names = set(listed) & records.keys()
+    for name in sorted(names):
+        if listed.count(name) != 1:
+            raise ValueError(f"duplicate {label} resource: {name}")
+        try:
+            result = subprocess.run([str(unrealpak), str(pak), "-Extract", str(target), "-Filter=" + name],
+                                    stdout=subprocess.DEVNULL, timeout=60)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError(f"timed out verifying {label} art payload: {name}") from exc
+        file = target / name
+        item = records[name]
+        if (result.returncode or not file.is_file() or file.stat().st_size != item["bytes"]
+                or hashlib.sha256(file.read_bytes()).hexdigest() != item["sha256"]):
+            raise ValueError(f"unverified {label} art payload: {name}")
+    return names
+
+
+def verify_lobby_art(archive: Path, member: str, listed: list[str], unrealpak: Path,
+                     records: dict[str, dict]) -> set[str]:
+    if not (set(listed) & records.keys()):
+        return set()
+    notice = read_member(archive, "licences/THIRD_PARTY_NOTICES.md").decode("utf-8-sig")
+    if not any("manifest group `lobby_art`" in line
+               and "FRAYSHIFT by zouavi" in line
+               and "adapted from AI-generated concepts (ChatGPT)" in line
+               and "https://creativecommons.org/licenses/by-nc/4.0/" in line
+               for line in notice.splitlines()):
+        raise ValueError("missing lobby art attribution/notice")
+    with tempfile.TemporaryDirectory() as tmp:
+        pak = Path(tmp) / "source.pak"
+        pak.write_bytes(read_member(archive, member))
+        return verify_lobby_art_pak(pak, listed, unrealpak, records, Path(tmp) / "extracted")
+
+
+def verify_loading_art(archive: Path, member: str, listed: list[str], unrealpak: Path,
+                       records: dict[str, dict]) -> set[str]:
+    if not (set(listed) & records.keys()):
+        return set()
+    notice = read_member(archive, "licences/THIRD_PARTY_NOTICES.md").decode("utf-8-sig")
+    # The same entry must contain the specific attribution and licence, not
+    # an unrelated notice elsewhere in the document.
+    if not any("manifest group `loading_art`" in line
+               and "FRAYSHIFT by zouavi" in line
+               and "adapted from AI-generated concepts (ChatGPT)" in line
+               and "https://creativecommons.org/licenses/by-nc/4.0/" in line
+               for line in notice.splitlines()):
+        raise ValueError("missing loading art attribution/notice")
+    with tempfile.TemporaryDirectory() as tmp:
+        pak = Path(tmp) / "source.pak"
+        pak.write_bytes(read_member(archive, member))
+        return verify_lobby_art_pak(pak, listed, unrealpak, records, Path(tmp) / "extracted", "loading")
+
+
 def path_origin(path: str, portraits: set[str] | None = None) -> str:
     """Say where a packaged path comes from: "project", "generated", "engine" or "unknown"."""
     if content_key(path) is not None:
@@ -242,6 +426,20 @@ def archive_inventory(path: Path) -> dict:
         "pak_files": sorted(p for p in paths if p.casefold().endswith(".pak")),
         "iostore_files": sorted(p for p in paths if p.casefold().endswith((".utoc", ".ucas"))),
         "private_preview_media_count": sum(private_preview_media(p) for p in paths),
+        "unexpected_loose_lobby_art": sorted(
+            p for p in paths if
+            "/content/slate/lobby/" in ("/" + p.casefold())
+            or "/docs/lobbyart01/" in ("/" + p.casefold())
+            or p.casefold().endswith(".bgra")
+            or PurePosixPath(p).name.casefold() in
+                {name.casefold() for name in (LOBBY_GROUP, *LOBBY_MAPS.values(), "Group.png")}),
+        "unexpected_loose_loading_art": sorted(
+            p for p in paths if
+            "/content/slate/loading/" in ("/" + p.casefold())
+            or "/rixeartreview/" in ("/" + p.casefold())
+            or PurePosixPath(p).name.casefold() in
+                {name.casefold() for name in (*LOADING_MAPS, *LOADING_MAPS.values(),
+                 "Loading-Arena-Ultra.png", "Loading-Depot-Ultra.png", "Loading-Estuaire-Ultra.png")}),
         "missing_notices": sorted({"README_FIRST.txt", "licences/LICENSE", "licences/LICENSE-ARTWORK.md",
                                    "licences/THIRD_PARTY_NOTICES.md"} - paths),
     }
@@ -334,7 +532,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=Path("ASSET_PROVENANCE_MANIFEST.json"))
     parser.add_argument("--archive", type=Path, help="Optional Windows ZIP for outer inventory and IoStore detection")
-    parser.add_argument("--unrealpak", type=Path, help="Local UE executable to verify reviewed GPU metadata in bound paks")
+    parser.add_argument("--unrealpak", type=Path, help="Local UE executable to verify reviewed GPU metadata and lobby art payloads in bound paks")
     parser.add_argument("--pak-list", type=Path, action="append", default=[],
                         help="Unbound UnrealPak -List output for diagnostics")
     parser.add_argument("--archive-pak-list", action="append", nargs=2, default=[],
@@ -359,6 +557,10 @@ def main() -> int:
         manifest = json.loads(args.manifest.read_text(encoding="utf-8-sig"))
         entries = manifest_entries(manifest)
         portraits = portrait_paths(manifest)
+        lobby_records = lobby_art_records(manifest)
+        loading_records = loading_art_records(manifest)
+        verified_lobby_names = set()
+        verified_loading_names = set()
         missing = portraits.copy() if archive is not None else set()
         paks, containers, coverage = [], [], None
         if archive is not None:
@@ -368,6 +570,8 @@ def main() -> int:
             coverage = coverage_report(archive, paks, containers)
         paths = []
         verified_gpu = set()
+        verified_lobby = set()
+        verified_loading = set()
         supplied_lists = [*args.pak_list, *(listing for _, listing in paks)]
         for index, path in enumerate(supplied_lists):
             raw = path.read_bytes()
@@ -383,6 +587,16 @@ def main() -> int:
                     member, _ = paks[index - len(args.pak_list)]
                     verified_names = verify_gpu_metadata(args.archive, member, listed, args.unrealpak)
                     verified_gpu.update(len(paths) + i for i, name in enumerate(listed) if name in verified_names)
+                    verified_art = verify_lobby_art(args.archive, member, listed, args.unrealpak, lobby_records)
+                    if verified_lobby_names & verified_art:
+                        raise ValueError("duplicate verified lobby resources across PAKs")
+                    verified_lobby_names.update(verified_art)
+                    verified_lobby.update(len(paths) + i for i, name in enumerate(listed) if name in verified_art)
+                    verified_load = verify_loading_art(args.archive, member, listed, args.unrealpak, loading_records)
+                    if verified_loading_names & verified_load:
+                        raise ValueError("duplicate verified loading resources across PAKs")
+                    verified_loading_names.update(verified_load)
+                    verified_loading.update(len(paths) + i for i, name in enumerate(listed) if name in verified_load)
                 for name in listed:
                     while name.startswith("../"):
                         name = name[3:]
@@ -402,12 +616,25 @@ def main() -> int:
         print(f"INCONCLUSIVE: {exc}", file=sys.stderr)
         return 2
     report = audit(entries, packages)
-    origins = ["gpu_metadata" if i in verified_gpu else path_origin(path, portraits) for i, path in enumerate(paths)]
+    origins = ["gpu_metadata" if i in verified_gpu else
+               "lobby_art" if i in verified_lobby else
+               "loading_art" if i in verified_loading else path_origin(path, portraits)
+               for i, path in enumerate(paths)]
+    if lobby_records:
+        report["verified_lobby_art"] = sorted(verified_lobby_names)
+        report["missing_or_unverified_lobby_art"] = sorted(set(lobby_records) - verified_lobby_names)
+    if loading_records:
+        report["verified_loading_art"] = sorted(verified_loading_names)
+        report["missing_or_unverified_loading_art"] = sorted(set(loading_records) - verified_loading_names)
     if archive is not None and portraits:
         report["missing_portraits"] = sorted(missing)
     report["listed_paths"] = {origin: origins.count(origin) for origin in ("project", "generated", "engine", "unknown")}
     if verified_gpu:
         report["listed_paths"]["gpu_metadata"] = len(verified_gpu)
+    if verified_lobby:
+        report["listed_paths"]["lobby_art"] = len(verified_lobby)
+    if verified_loading:
+        report["listed_paths"]["loading_art"] = len(verified_loading)
     report["unknown_origin"] = sorted({path for path, origin in zip(paths, origins) if origin == "unknown"})
     report["private_preview_media_count"] = sum(private_preview_media(p) for p in paths)
     if archive is not None:
@@ -424,7 +651,12 @@ def main() -> int:
         not archive["pak_files"] or coverage["missing_pak_lists"]
         or coverage["missing_container_lists"] or coverage["unpaired_container_files"]
     )
-    if missing or not packages or report["unlisted"] or report["unknown_origin"] or unbound_iostore or incomplete_zip:
+    if (missing or not packages or report["unlisted"] or report["unknown_origin"]
+            or unbound_iostore or incomplete_zip
+            or (archive and (archive["unexpected_loose_lobby_art"]
+                             or set(lobby_records) - verified_lobby_names
+                             or archive["unexpected_loose_loading_art"]
+                             or set(loading_records) - verified_loading_names))):
         return 2
     return 0
 

@@ -39,9 +39,18 @@ def delivery(installer=GOOD, folder=""):
             (folder + v.INSTALLER, installer)]
 
 
+def fictitious_pe_dll():
+    data = bytearray(88)
+    data[:2] = b"MZ"
+    data[60:64] = (64).to_bytes(4, "little")
+    data[64:68] = b"PE\x00\x00"
+    data[86:88] = (0x2000).to_bytes(2, "little")
+    return bytes(data)
+
+
 def game(installer=GOOD, folder="", without=()):
     members = [("fps.exe", b"MZ start"), ("FPS/Binaries/Win64/FPS-Win64-Shipping.exe", b"MZ game"),
-               ("FPS/Binaries/Win64/library.dll", b"MZ library"), ("FPS/Content/Paks/a.pak", b"pak"),
+               ("FPS/Binaries/Win64/library.dll", fictitious_pe_dll()), ("FPS/Content/Paks/a.pak", b"pak"),
                ("Licences/third-party/INDEX.txt", b"text"), (v.GAME_INSTALLER, installer)]
     return [(folder + name, data) for name, data in members if name not in without]
 
@@ -217,15 +226,37 @@ class Fictitious(unittest.TestCase):
         self.refused("not signed by Microsoft", game(), identity={"signer": "Other"}, kind="game")
         self.refused("approved Microsoft root", game(), identity={"root_sha256": "cd" * 32}, kind="game")
 
+    def test_game_separate(self):
+        clean = game(without=(v.GAME_INSTALLER,))
+        facts = self.prove(clean, kind="game-separate")
+        self.assertEqual((facts["member"], facts["kind"], facts["reference"]["sha256"]),
+                         (None, "game-separate", SHA))
+        self.refused("declared without one", game(), kind="game-separate")
+        for name, data, message in (("FPS/setup.exe", GOOD, "unexpected executable"),
+                                    ("FPS/setup.dll", GOOD, "not a PE DLL"),
+                                    ("FPS/data.bin", GOOD, "unexpected name or type"),
+                                    ("Redist/", b"", "ambiguous name"),
+                                    ("FPS/setup.msi", b"x", "unexpected name or type")):
+            with self.subTest(name=name):
+                self.refused(message, clean + [(name, data)], kind="game-separate")
+        for change, message in (({"status": 0x800B0100}, "0x800B0100"), ({"signer": "Other"}, "not signed"),
+                                ({"root_sha256": "cd" * 32}, "approved Microsoft root"),
+                                ({"version": "1.2.4.0"}, "version of the reference")):
+            with self.subTest(change=change):
+                self.refused(message, clean, identity=change, kind="game-separate")
+        self.refused("not an approved version", clean, approved=v.APPROVED, kind="game-separate")
+        self.refused("SHA-256 of the ZIP", clean, sha="0" * 64, kind="game-separate")
+
     def test_command_kind(self):
         path = self.folder / "a.zip"
         sha = write_zip(path, game())
-        for extra, kind in (((), "launcher"), (("--kind", "launcher"), "launcher"), (("--kind", "game"), "game")):
+        for extra, kind in (((), "launcher"), (("--kind", "launcher"), "launcher"), (("--kind", "game"), "game"),
+                            (("--kind", "game-separate"), "game-separate")):
             with self.subTest(extra=extra), mock.patch.object(sys, "platform", "win32"), \
                     mock.patch.object(v, "prove", return_value={}) as prove:
                 code, out, _ = self.run_main(path, "--sha256", sha, "--reference", self.reference, *extra)
                 self.assertEqual((code, prove.call_args.kwargs["kind"]), (0, kind))
-                self.assertEqual("other programs" in out, kind == "game")
+                self.assertEqual("other programs" in out, kind != "launcher")
         code, out, _ = self.run_main(path, "--sha256", sha, "--reference", self.reference, "--kind", "game")
         self.assertEqual((code, out), (1, ""))  # a fictitious file is still refused
         with self.assertRaises(SystemExit) as stop:

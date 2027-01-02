@@ -113,8 +113,14 @@ fn redact_identities(line: &str) -> String {
     while let Some(found) = lower[last..].find("?name=") {
         let start = last + found + "?name=".len();
         let tail = &lower[start..];
-        // A name may hold spaces: it stops at the next option or at the "userId:" of LogNet.
-        let length = [tail.find(['?', '&', '"']), tail.find(" userid:")]
+        // A name may hold spaces, '&' and quotes: on a LogNet line only the next '?' option or
+        // "userId:" ends it. Elsewhere '&' and '"' still close it.
+        let user_id = tail.find(" userid:");
+        let stop = match user_id {
+            Some(_) => tail.find('?'),
+            None => tail.find(['?', '&', '"']),
+        };
+        let length = [stop, user_id]
             .into_iter()
             .flatten()
             .min()
@@ -394,39 +400,72 @@ fn windows_name_end(c: &[char], start: usize) -> usize {
 
 fn unix_name_end(c: &[char], start: usize) -> usize {
     (start..c.len())
-        .find(|&j| is_sep(c[j]) || matches!(c[j], '"' | '\'') || c[j].is_whitespace())
+        .find(|&j| {
+            let inner = c[j] == '\''
+                && j > start
+                && c[j - 1].is_alphanumeric()
+                && c.get(j + 1).is_some_and(|ch| ch.is_alphanumeric());
+            is_sep(c[j]) || c[j].is_whitespace() || c[j] == '"' || (c[j] == '\'' && !inner)
+        })
         .unwrap_or(c.len())
 }
 
 pub fn redact_emails(s: &str) -> String {
     let c: Vec<char> = s.chars().collect();
     // Accented letters are valid on both sides; U+FFFD stands for one read from a Latin-1 log.
-    let local =
-        |ch: char| ch.is_alphanumeric() || matches!(ch, '.' | '_' | '%' | '+' | '-' | '\u{FFFD}');
+    // U+0300..U+036F are the accents of decomposed (NFD) text.
+    let local = |ch: char| {
+        ch.is_alphanumeric()
+            || matches!(
+                ch,
+                '.' | '_' | '%' | '+' | '-' | '!' | '#' | '=' | '\u{FFFD}' | '\u{300}'..='\u{36F}'
+            )
+    };
     let domain = |ch: char| ch.is_alphanumeric() || ch == '.' || ch == '-';
     let mut out = String::new();
     let mut last = 0;
     for i in 0..c.len() {
-        if c[i] != '@' || i < last {
+        if i < last {
             continue;
         }
+        let at_len = if c[i] == '@' {
+            1
+        } else if c.get(i..i + 3) == Some(&['%', '4', '0']) {
+            3
+        } else {
+            continue;
+        };
         let mut l = i;
-        while l > last && local(c[l - 1]) {
+        // An apostrophe belongs to the address only between two letters or digits, so that
+        // the quotes around 'bob@example.com' are kept.
+        let apostrophe = |k: usize| {
+            matches!(c[k], '\'' | '’')
+                && k > last
+                && c[k - 1].is_alphanumeric()
+                && c[k + 1].is_alphanumeric()
+        };
+        while l > last && (local(c[l - 1]) || apostrophe(l - 1)) {
             l -= 1;
         }
-        let mut r = i + 1;
+        let mut r = i + at_len;
         while r < c.len() && domain(c[r]) {
             r += 1;
         }
-        while r > i + 1 && matches!(c[r - 1], '.' | '-') {
+        while r > i + at_len && matches!(c[r - 1], '.' | '-') {
             r -= 1;
         }
-        let host: String = c[i + 1..r].iter().collect();
+        let host: String = c[i + at_len..r].iter().collect();
         let labels: Vec<&str> = host.split('.').collect();
-        let tld_ok = labels
-            .last()
-            .is_some_and(|t| t.len() >= 2 && t.chars().all(char::is_alphabetic));
-        if l < i && labels.len() >= 2 && labels.iter().all(|x| !x.is_empty()) && tld_ok {
+        let tld_ok = labels.last().is_some_and(|t| {
+            // "xn--..." is an internationalised top-level domain.
+            t.len() >= 2 && (t.chars().all(char::is_alphabetic) || t.starts_with("xn--"))
+        });
+        let numeric_host = host.parse::<std::net::Ipv4Addr>().is_ok();
+        if l < i
+            && labels.len() >= 2
+            && labels.iter().all(|x| !x.is_empty())
+            && (tld_ok || numeric_host)
+        {
             out.extend(&c[last..l]);
             out.push_str("<email>");
             last = r;
@@ -852,6 +891,51 @@ mod leak_tests {
         ] {
             assert_eq!(redact_line(line), line);
         }
+    }
+
+    #[test]
+    fn email_punctuation_and_encoded_forms() {
+        check(&[
+            ("to fake!person@example.com", "to <email>"),
+            ("to fake#person@example.com", "to <email>"),
+            ("to fake=person@example.com", "to <email>"),
+            ("to fake%40example.com", "to <email>"),
+            ("to fake@192.0.2.1", "to <email>"),
+            (
+                "to fake%40example.com, next@192.0.2.2.",
+                "to <email>, <email>.",
+            ),
+            ("progress=40% marker=%4", "progress=40% marker=%4"),
+            ("ordinary ! # = punctuation", "ordinary ! # = punctuation"),
+        ]);
+    }
+
+    #[test]
+    fn email_forms_that_leaked() {
+        check(&[
+            ("to o'brien@example.com", "to <email>"),
+            ("to jane.d’angelo@example.com.", "to <email>."),
+            ("'bob@example.com'", "'<email>'"),
+            ("to jose\u{301}@example.com", "to <email>"),
+            ("to jean@example.xn--p1ai ok", "to <email> ok"),
+        ]);
+    }
+
+    #[test]
+    fn names_with_punctuation() {
+        check(&[
+            (
+                "?Name=Test & Person userId: A",
+                "?Name=<user> userId: <redacted>",
+            ),
+            (
+                "?Name=Test \"TP\" Person?x=1 userId: A",
+                "?Name=<user>?x=1 userId: <redacted>",
+            ),
+            ("?Name=Test&x=1", "?Name=<user>&x=1"),
+            ("/home/o'brien/x", "/home/<user>/x"),
+            ("'/home/alice' missing", "'/home/<user>' missing"),
+        ]);
     }
 
     #[test]

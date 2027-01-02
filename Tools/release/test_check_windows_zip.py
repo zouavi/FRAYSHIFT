@@ -146,6 +146,33 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("missing or empty Visual C++ runtime installer", result.stderr)
 
+    def test_separate_mode_needs_no_installer_and_refuses_one(self):
+        names = ["fps.exe", "fps/Binaries/Win64/fps-Win64-Shipping.exe", LICENCES]
+        def entries(extra=()):
+            result = [ZipInfo(name) for name in (*names, *extra)]
+            for entry in result:
+                entry.file_size = 1
+            return result
+        self.assertFalse(audit_entries(entries(), require_shipping_layout=True, runtime_installer="separate"))
+        for name in (INSTALLER, "Other/VC_redist.x64.exe", "vc_redist.arm64.exe",
+                     "Engine/Extras/Redist/en-us/UEPrereqSetup_x64.exe"):
+            with self.subTest(name=name):
+                problems = audit_entries(entries([name]), require_shipping_layout=True,
+                                         runtime_installer="separate")
+                self.assertEqual(list(problems), ["runtime installer in a game ZIP declared without one"])
+        problems = audit_entries(entries(["FPS/setup.exe"]), require_shipping_layout=True,
+                                 runtime_installer="separate")
+        self.assertIn("unexpected executable in separate game ZIP", problems)
+        with self.assertRaises(ValueError):
+            audit_entries([], runtime_installer="separate")
+        with self.assertRaises(ValueError):
+            audit_entries([], runtime_installer="none")
+
+    def test_runtime_installer_option_needs_the_shipping_layout(self):
+        result = subprocess.run([sys.executable, str(SCRIPT), "absent.zip", "--sha256", "0" * 64,
+                                 "--runtime-installer", "separate"], capture_output=True, check=False)
+        self.assertEqual(result.returncode, 2)
+
     def test_shipping_layout_needs_the_licence_index(self):
         names = ["fps.exe", "fps/Binaries/Win64/fps-Win64-Shipping.exe", INSTALLER]
         for extra in ([], [(LICENCES, b"")], ["Other/" + LICENCES]):

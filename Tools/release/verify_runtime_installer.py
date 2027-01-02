@@ -1,7 +1,7 @@
 """Proof that the Visual C++ installer of a launcher or game ZIP is Microsoft's file. Read only.
 
 Run on Windows: python verify_runtime_installer.py LAUNCHER.zip --sha256 HEX --reference LOCAL_COPY
-For the ZIP of the Shipping game, add: --kind game
+For the ZIP of the Shipping game, add: --kind game (installer inside) or --kind game-separate
 
 Extracts, starts, downloads and installs nothing. Prints "PROVEN" and returns 0 only when:
 1. the ZIP has the expected SHA-256, and one unambiguous vc_redist.x64.exe beside the launcher;
@@ -10,6 +10,8 @@ Extracts, starts, downloads and installs nothing. Prints "PROVEN" and returns 0 
 2. the local reference is a version approved below, with a valid Authenticode signature by Microsoft
    that ends at an approved Microsoft root, and it says that it is the x64 Visual C++ installer;
 3. the file in the ZIP has the same bytes as that reference.
+With --kind game-separate: the same Shipping layout and name rules, no installer name and no copy
+of the reference in the ZIP; the installer delivered apart needs its own launcher proof.
 Anything missing, unreadable or doubtful is a refusal (1). Invalid arguments return 2.
 NOT checked: certificate revocation (that needs the network), the right to redistribute the file,
 licences and private data (verify_release_contents.py), whether the launcher or the game
@@ -83,10 +85,27 @@ def find_installer(archive):
     return installers[0]
 
 
-def find_game_installer(archive):
-    """The installer at its only allowed place in a Shipping game ZIP, or a refusal."""
+def is_pe_dll(stream):
+    """Bounded PE-header check, not a signature or complete binary validation."""
+    header = stream.read(64)
+    if len(header) != 64 or header[:2] != b"MZ":
+        return False
+    offset = int.from_bytes(header[60:64], "little")
+    if not 64 <= offset <= 1024 * 1024:
+        return False
+    stream.seek(offset)
+    pe = stream.read(24)
+    return len(pe) == 24 and pe[:4] == b"PE\x00\x00" and bool(int.from_bytes(pe[22:24], "little") & 0x2000)
+
+
+def find_game_installer(archive, *, separate=False):
+    """The installer at its only allowed place in a Shipping game ZIP, or a refusal.
+
+    With separate=True there is no allowed place: the other rules apply and None is returned.
+    """
     entries = archive.infolist()
-    problems = audit_entries(entries, require_shipping_layout=True)
+    problems = audit_entries(entries, require_shipping_layout=True,
+                             runtime_installer="separate" if separate else "bundled")
     if problems:
         raise NotProven("game ZIP: " + ", ".join(sorted(problems)))
     files = [entry for entry in entries if not entry.is_dir()]
@@ -99,10 +118,12 @@ def find_game_installer(archive):
         "licences/third-party/microsoft-xaudio-2-9-redistributable.txt",
         "Engine/Binaries/ThirdParty/Windows/XAudio2_9/x64/xaudio2_9redist.dll",
     )}
-    installers = [entry for entry in files if entry.filename == expected]
-    if len(installers) != 1:
-        raise NotProven("the installer is not at the exact path " + GAME_INSTALLER + " beside fps.exe")
-    installer, = installers
+    installer = None
+    if not separate:
+        installers = [entry for entry in files if entry.filename == expected]
+        if len(installers) != 1:
+            raise NotProven("the installer is not at the exact path " + GAME_INSTALLER + " beside fps.exe")
+        installer, = installers
     for entry in entries:
         if entry is installer or entry.is_dir() and expected.startswith(entry.filename):
             continue
@@ -110,11 +131,16 @@ def find_game_installer(archive):
             raise NotProven("ambiguous name: another member is named like the installer")
         if entry.is_dir():
             continue
-        if (entry.file_size, entry.CRC) == (installer.file_size, installer.CRC):
+        if installer and (entry.file_size, entry.CRC) == (installer.file_size, installer.CRC):
             raise NotProven("ambiguous content: another member is a copy of the installer")
         # A game has other programs: only plainly named .exe and .dll files are allowed.
         leaf = entry.filename.rpartition("/")[2]
         if leaf.isascii() and leaf.casefold().endswith((".exe", ".dll")):
+            # In separate mode an executable renamed .dll must not be accepted by extension alone.
+            if separate and leaf.casefold().endswith(".dll"):
+                with archive.open(entry) as stream:
+                    if not is_pe_dll(stream):
+                        raise NotProven("separate game member named DLL is not a PE DLL")
             continue
         with archive.open(entry) as stream:
             if PROGRAM_NAME.fullmatch(leaf) or stream.read(2) == b"MZ":
@@ -148,7 +174,8 @@ def check_reference(source, path, read_identity, approved, roots):
 def prove(archive_path, archive_sha256, reference_path, *, open_reference, read_identity,
           approved=APPROVED, roots=MICROSOFT_ROOTS, kind="launcher"):
     """Return the facts of the proof or raise NotProven. Tests give their own reader and lists."""
-    find = {"launcher": find_installer, "game": find_game_installer}[kind]
+    find = {"launcher": find_installer, "game": find_game_installer,
+            "game-separate": lambda archive: find_game_installer(archive, separate=True)}[kind]
     with archive_path.open("rb") as source:
         if sha256(source) != archive_sha256.lower():
             raise NotProven("SHA-256 of the ZIP differs from the expected one")
@@ -158,12 +185,20 @@ def prove(archive_path, archive_sha256, reference_path, *, open_reference, read_
             with open_reference(reference_path) as reference:
                 facts = check_reference(reference, reference_path, read_identity, approved, roots)
                 size = reference.seek(0, os.SEEK_END)
-            if member.file_size != size:
-                raise NotProven("the installer in the ZIP differs from the reference (size)")
-            with archive.open(member) as stream:
-                if hashlib.file_digest(stream, "sha256").hexdigest() != facts["sha256"]:
-                    raise NotProven("the installer in the ZIP differs from the reference (content)")
-    proof = {"zip_sha256": archive_sha256.lower(), "member": member.filename, "size": size, "reference": facts}
+            if kind == "game-separate":
+                for entry in archive.infolist():
+                    if not entry.is_dir() and entry.file_size == size:
+                        with archive.open(entry) as stream:
+                            if hashlib.file_digest(stream, "sha256").hexdigest() == facts["sha256"]:
+                                raise NotProven("the game ZIP holds a copy of the installer")
+            else:
+                if member.file_size != size:
+                    raise NotProven("the installer in the ZIP differs from the reference (size)")
+                with archive.open(member) as stream:
+                    if hashlib.file_digest(stream, "sha256").hexdigest() != facts["sha256"]:
+                        raise NotProven("the installer in the ZIP differs from the reference (content)")
+    proof = {"zip_sha256": archive_sha256.lower(), "member": member.filename if member else None,
+             "size": size, "reference": facts}
     return proof if kind == "launcher" else proof | {"kind": kind}
 
 
@@ -280,8 +315,8 @@ def main(argv=None):
     parser.add_argument("--sha256", required=True, help="trusted SHA-256 of the ZIP")
     parser.add_argument("--reference", type=Path, required=True,
                         help="local copy of Microsoft's vc_redist.x64.exe; read, never started")
-    parser.add_argument("--kind", choices=("launcher", "game"), default="launcher",
-                        help="contents of the ZIP: the launcher (default) or the Shipping game")
+    parser.add_argument("--kind", choices=("launcher", "game", "game-separate"), default="launcher",
+                        help="contents of the ZIP: the launcher (default), the Shipping game with or without installer")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-fA-F0-9]{64}", args.sha256):
         parser.error("--sha256 must be 64 hexadecimal digits")
@@ -297,9 +332,10 @@ def main(argv=None):
         print(f"NOT PROVEN: could not be checked ({type(error).__name__})", file=sys.stderr)
         return 1
     print(json.dumps(facts, indent=2, sort_keys=True))
-    print("PROVEN: the installer in the ZIP is the approved Microsoft file. "
-          "NOT CHECKED: revocation, redistribution rights, licences, startup"
-          + (", other programs of the game." if args.kind == "game" else "."))
+    claim = ("the reference is the approved Microsoft file and the game ZIP holds no copy of it. "
+             if args.kind == "game-separate" else "the installer in the ZIP is the approved Microsoft file. ")
+    print("PROVEN: " + claim + "NOT CHECKED: revocation, redistribution rights, licences, startup"
+          + (", other programs of the game." if args.kind != "launcher" else "."))
     return 0
 
 

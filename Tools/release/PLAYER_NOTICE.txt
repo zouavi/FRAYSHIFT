@@ -4,6 +4,11 @@ FRAYSHIFT (code name RIXE) - free noncommercial TEST BUILD for Windows x64
 STATUS: playable prototype / test build. NOT a finished game, not an alpha.
 Free of charge. No purchase is required.
 
+- This package was built in the Unreal Engine Development configuration.
+  Development and Shipping name build configurations, not release stages.
+- This is not the final Windows 1.0 version or proof of approval.
+- A private test build must not be redistributed without owner agreement.
+
 PROJECT OWNER
 -------------
 Public project owner / maintainer account: GitHub @zouavi
@@ -48,11 +53,13 @@ WARNINGS AND TERMS OF USE
 LAUNCH
 ------
 1. Unzip the whole folder (keep the folder structure).
-2. Run fps.exe. Windows SmartScreen may warn because the build is not signed:
-   "More info" > "Run anyway".
-   The game needs the Microsoft Visual C++ runtime (x64). If it is missing,
-   fps.exe offers to install it and Windows asks for permission. If that fails,
-   install "Visual C++ Redistributable (x64)" from microsoft.com and try again.
+2. The game needs Microsoft's Visual C++ runtime (x64). For a separate-runtime
+   package, install the approved x64 runtime from Microsoft before running the
+   game if it is missing. A bundled package may instead offer the Microsoft
+   installer through fps.exe. Verify its origin and signature first.
+   Run fps.exe only after verifying the package and its expected SHA-256 from
+   the project owner. If Windows reports a security warning, stop and check
+   with the owner; do not bypass the warning.
 3. The game opens on its home page. "Jouer en local" starts the arena with bots.
    During a game, press M for the menu.
 

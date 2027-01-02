@@ -30,7 +30,11 @@ LICENCE_INDEX_PATH = ("licences", "third-party", "index.txt")
 RUST_TOOL_NAME = re.compile(r"(?:frayshift-launcher|rixe-(?:integrity|bugreport|netcheck)).*\.exe", re.I)
 
 
-def audit_entries(entries, *, require_shipping_layout=False):
+def audit_entries(entries, *, require_shipping_layout=False, runtime_installer="bundled"):
+    if runtime_installer not in ("bundled", "separate"):
+        raise ValueError("runtime_installer must be bundled or separate")
+    if runtime_installer == "separate" and not require_shipping_layout:
+        raise ValueError("separate mode requires Shipping layout")
     problems = Counter()
     seen = set()
     files = {}
@@ -81,15 +85,24 @@ def audit_entries(entries, *, require_shipping_layout=False):
             # A folder packaged twice keeps the first, Development, game beside the new one.
             if launcher[:-1] + DEVELOPMENT_GAME_PATH in files:
                 problems["Development executable beside the Shipping one"] += 1
-            if not files.get(launcher[:-1] + RUNTIME_INSTALLER_PATH):
-                problems["missing or empty Visual C++ runtime installer"] += 1
+            if runtime_installer == "bundled":
+                if not files.get(launcher[:-1] + RUNTIME_INSTALLER_PATH):
+                    problems["missing or empty Visual C++ runtime installer"] += 1
+            else:
+                # Separate mode admits only the two expected executables, not a renamed installer or setup.
+                unexpected = [path for path in files if path[-1].endswith(".exe")
+                              and path not in (launcher, shipping_game)]
+                if any(path[-1].startswith(("vc_redist", "ueprereqsetup")) for path in unexpected):
+                    problems["runtime installer in a game ZIP declared without one"] += 1
+                if any(not path[-1].startswith(("vc_redist", "ueprereqsetup")) for path in unexpected):
+                    problems["unexpected executable in separate game ZIP"] += 1
             if not files.get(launcher[:-1] + LICENCE_INDEX_PATH):
                 problems["missing or empty third-party licence index"] += 1
             # Microsoft asks not to ship the Direct3D debug layer.
             if any(path[-1] == "d3d12sdklayers.dll" for path in files):
                 problems["Direct3D debug layer"] += 1
             # The game is for x64 only: the arm64 installer is of no use and would be redistributed for nothing.
-            if any(path[-1] == "vc_redist.arm64.exe" for path in files):
+            if runtime_installer == "bundled" and any(path[-1] == "vc_redist.arm64.exe" for path in files):
                 problems["Visual C++ installer for another processor"] += 1
     return problems
 
@@ -100,9 +113,14 @@ def main(argv=None):
     parser.add_argument("--sha256", required=True, help="trusted 64-digit SHA-256")
     parser.add_argument("--require-shipping-layout", action="store_true",
                         help="require the expected FRAYSHIFT Shipping executable layout")
+    parser.add_argument("--runtime-installer", choices=("bundled", "separate"),
+                        help="with the Shipping layout: Visual C++ installer in this ZIP (default) or not")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-fA-F0-9]{64}", args.sha256):
         parser.error("--sha256 must be 64 hexadecimal digits")
+    if args.runtime_installer and not args.require_shipping_layout:
+        parser.error("--runtime-installer needs --require-shipping-layout")
+    runtime_installer = args.runtime_installer or "bundled"
     try:
         # Keep the same open handle for digest and archive inspection.
         with args.archive.open("rb") as source:
@@ -112,7 +130,8 @@ def main(argv=None):
             source.seek(0)
             with zipfile.ZipFile(source) as archive:
                 problems = audit_entries(archive.infolist(),
-                                         require_shipping_layout=args.require_shipping_layout)
+                                         require_shipping_layout=args.require_shipping_layout,
+                                         runtime_installer=runtime_installer)
     except (OSError, zipfile.BadZipFile, UnicodeError):
         print("FAIL: archive could not be read as a ZIP", file=sys.stderr)
         return 1
@@ -122,7 +141,7 @@ def main(argv=None):
             print(f"FAIL: {reason} ({count})", file=sys.stderr)
         return 1
     if args.require_shipping_layout:
-        print("PASS: SHA-256, ZIP paths and expected Shipping layout; "
+        print(f"PASS: SHA-256, ZIP paths and expected Shipping layout (runtime installer: {runtime_installer}); "
               "build configuration, payload contents and startup not checked.")
     else:
         print("PASS: SHA-256 and ZIP paths; payload contents and startup not checked.")
