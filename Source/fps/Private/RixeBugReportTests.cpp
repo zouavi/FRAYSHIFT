@@ -90,6 +90,36 @@ bool FRixeBugSanitizeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugNameOrderTest, "RIXE.BugReport.NameOrder",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeBugNameOrderTest::RunTest(const FString& Parameters)
+{
+	// Fictional data: each name is also a piece of an address or of a code.
+	const struct { const TCHAR* Name; const TCHAR* Value; } Cases[] = {
+		{ TEXT("fr"), TEXT("monpc.fr") }, { TEXT("org"), TEXT("ami.duckdns.org.") },
+		{ TEXT("localhost"), TEXT("localhost:7777") }, { TEXT("20"), TEXT("192.168.1.20") },
+		{ TEXT("d4"), TEXT("a1:b2:c3:d4:e5:f6") }, { TEXT("RIXE"), TEXT("RIXE-ABCDE-FGHJK") },
+		{ TEXT("alpha"), TEXT("alpha-0123456789abc") }, { TEXT("fr"), TEXT("fr@exemple.fr") },
+		{ TEXT("fr"), TEXT("[monpc.fr]!") }, { TEXT("org"), TEXT("ami.duckdns.org/path") }, { TEXT("fr"), TEXT("monpc.fr#token") },
+		{ TEXT("Alice"), TEXT("fictional'mail@example.com") }, { TEXT("Alice"), TEXT("fictional'mail'sample@example.com") } };
+	for (const auto& Case : Cases)
+	{
+		TestEqual(Case.Value, RixeBugReport::Sanitize(FString::Printf(TEXT("avant %s après"), Case.Value), { Case.Name }),
+			FString(TEXT("avant [retiré] après")));
+	}
+	const TArray<FString> Names = { TEXT("Jean Du"), TEXT("Du Pont"), TEXT("Alice"), TEXT("fr"), TEXT("jean.me"), TEXT("nom") };
+	const struct { const TCHAR* In; const TCHAR* Out; } Kept[] = {
+		{ TEXT("Jean Du Pont, Alice."), TEXT("[nom], [nom].") }, { TEXT("Alice Alice"), TEXT("[nom] [nom]") },
+		{ TEXT("clavier fr, jean.me"), TEXT("clavier [nom], [nom]") }, { TEXT("voir C:\\Users\\Jean Du Pont\\a.log ici"), TEXT("voir [retiré] ici") },
+		{ TEXT("La porte reste fermée.\nFin"), TEXT("La porte reste fermée.\nFin") } };
+	for (const auto& Case : Kept)
+	{
+		TestEqual(Case.In, RixeBugReport::Sanitize(Case.In, Names), FString(Case.Out));
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugAccountTest, "RIXE.BugReport.AccountName",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
@@ -202,6 +232,28 @@ bool FRixeBugFilesTest::RunTest(const FString& Parameters)
 		*FPaths::Combine(Logs, FString(FApp::GetProjectName()) + TEXT("-backup-2026.12.11-09.00.00.log")));
 	const FString Report = RixeBugReport::TechnicalText(nullptr, Saved, Names);
 	TestTrue(TEXT("both logs"), Report.Contains(TEXT("current one")) && Report.Contains(TEXT("previous one")));
+	// A currently written last line may be incomplete, including its privacy context.
+	const FString CurrentLog = FPaths::Combine(Logs, FString(FApp::GetProjectName()) + TEXT(".log"));
+	TestTrue(TEXT("write partial fixture"), FFileHelper::SaveStringToFile(TEXT("LogA: Error: complete diagnostic\nLogA: Error: unfinished private marker"), *CurrentLog,
+		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+	const FString Partial = RixeBugReport::TechnicalText(nullptr, Saved, Names);
+	TestTrue(TEXT("complete diagnostic retained"), Partial.Contains(TEXT("complete diagnostic")));
+	TestFalse(TEXT("unfinished final diagnostic omitted"), Partial.Contains(TEXT("unfinished private marker")));
+	TestTrue(TEXT("write unterminated fixture"), FFileHelper::SaveStringToFile(TEXT("LogA: Error: only unfinished line"), *CurrentLog,
+		FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+	TestFalse(TEXT("single unfinished line omitted"), RixeBugReport::TechnicalText(nullptr, Saved, Names).Contains(TEXT("only unfinished line")));
+	TestTrue(TEXT("write empty fixture"), FFileHelper::SaveStringToFile(TEXT(""), *CurrentLog, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+	TestTrue(TEXT("empty current log keeps complete previous log"), RixeBugReport::TechnicalText(nullptr, Saved, Names).Contains(TEXT("previous one")));
+	// Also refuse a truncated first record, even if its omitted prefix contained a private marker.
+	const int32 TailBytes = 256 * 1024;
+	const FString Cut = TEXT("Error: zqcoupe\n");
+	const FString Whole = TEXT("LogA: Error: zqentier\n");
+	const FString Filler = FString::ChrN(TailBytes - Cut.Len() - Whole.Len() - 1, TEXT('.')) + TEXT("\n");
+	TestTrue(TEXT("write cropped fixture"), FFileHelper::SaveStringToFile(TEXT("LogA: Warning: password=") + Cut + Filler + Whole,
+		*CurrentLog, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+	const FString Cropped = RixeBugReport::TechnicalText(nullptr, Saved, Names);
+	TestFalse(TEXT("cut first diagnostic omitted"), Cropped.Contains(TEXT("zqcoupe")));
+	TestTrue(TEXT("complete last diagnostic retained"), Cropped.Contains(TEXT("zqentier")));
 	TestFalse(TEXT("no folder of this PC in it"), Report.Contains(Saved));
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
