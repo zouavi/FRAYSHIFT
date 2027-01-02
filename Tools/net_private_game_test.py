@@ -87,7 +87,7 @@ def main() -> int:
     paths = {role: root / role / "game.log" for role in roles}
     host_log = paths["host"]
     codes = {role: root / role / "Saved/Logs/rixe_code.txt" for role in ("host", "code", "revoked")}
-    quiet = f"{NULL_RHI} {CAP_FPS} -nosound -unattended {LOG_EVERY}"
+    quiet = f"{NULL_RHI} {CAP_FPS} -nosound -unattended -language=fr {LOG_EVERY}"
 
     def most_players() -> int:
         return max((int(m.group(1)) for m in REPORT.finditer(text(host_log))), default=0)

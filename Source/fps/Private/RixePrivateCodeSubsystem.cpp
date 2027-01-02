@@ -5,7 +5,7 @@
 #include "RixeModeration.h"
 #include "RixeRejoin.h"
 #include "RixeLocalProfileSubsystem.h"
-
+#include "RixeCommandTexts.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetConnection.h"
@@ -123,7 +123,7 @@ bool URixePrivateCodeSubsystem::CreateConnectCode(int32 ValidMinutes, int32 MaxU
 	if (!RixeConnect::ParseEndpoint(Wanted.IsEmpty() ? Local : Wanted, FCString::Atoi(*LocalPort), Invite.Address, Invite.Port))
 	{
 		LastMessage = Wanted.IsEmpty() ? NSLOCTEXT("RixePrivateCodeSubsystem", "LabelCannotFindThisPcSAddressEnterItM563", "Adresse de ce PC introuvable : indiquez-la vous-même.").ToString()
-			: TEXT("Adresse invalide : attendu par exemple 203.0.113.5 ou 203.0.113.5:7777.");
+			: FString(RixeCommandTexts::Get(TEXT("Invite.BadAddress")));
 		return false;
 	}
 	const int32 Minutes = FMath::Clamp(ValidMinutes, 1, 240);
@@ -570,7 +570,7 @@ bool URixePrivateCodeSubsystem::HandleChatCommand(const FString& Msg, FString& O
 	{
 		if (Parts.Num() < 2)
 		{
-			OutNote = TEXT("Usage : /join CODE");
+			OutNote = RixeCommandTexts::Get(TEXT("Join.Usage"));
 			return true;
 		}
 		if (Parts.Num() == 2 && Parts[1].Equals(TEXT("stop"), ESearchCase::IgnoreCase))
