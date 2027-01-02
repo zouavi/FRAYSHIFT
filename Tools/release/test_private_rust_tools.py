@@ -69,6 +69,13 @@ class BundleChecks(unittest.TestCase):
         repo=self.root/"repo";repo.mkdir()
         notices=self.root/"fixture-notices";notices.mkdir()
         (notices/m.STD_NOTICE).write_bytes(b"stdlib")
+        index={}
+        for tool,exe in zip(m.TOOLS,m.FILES):
+            name=f"NOTICES-{exe.removesuffix('.exe')}.txt"
+            data=exe.encode()
+            (notices/name).write_bytes(data)
+            index[tool]={"path":name,"sha256":pin(data),"bytes":len(data)}
+        (notices/"inventory.json").write_text(json.dumps({"readable_notices":index}))
         files=[]
         for name,data in (("i.exe",integrity),("n.exe",netcheck)):
             path=self.root/name;path.write_bytes(data);files.append((path,pin(data)))
@@ -101,10 +108,34 @@ class BundleChecks(unittest.TestCase):
                     finally:
                         self.root=old
 
-    def test_remapped_synthetic_tools_still_bundle_without_new_notice_requirement(self):
+    def test_remapped_synthetic_tools_bundle_with_required_readable_notices(self):
         args=self.bundle_inputs(b"MZ /home/.cargo/registry",b"MZ /rustc/abc/library/std")
         self.build_synthetic(args)
         with zipfile.ZipFile(args.output/"FRAYSHIFT-tools-private-win64.zip") as z:
             self.assertEqual(z.read(m.FILES[0]),b"MZ /home/.cargo/registry")
             self.assertIn("Notices/"+m.STD_NOTICE,z.namelist())
+            for exe in m.FILES:
+                self.assertEqual(z.read(f"Notices/NOTICES-{exe.removesuffix('.exe')}.txt"),exe.encode())
+            self.assertIn("Visual C++",z.read("READ-ME-FIRST.txt").decode())
+
+    def test_missing_readable_notice_blocks_before_output(self):
+        args=self.bundle_inputs()
+        (args.notices/"NOTICES-rixe-netcheck.txt").unlink()
+        with self.assertRaises(ValueError):
+            self.build_synthetic(args)
+        self.assertFalse(args.output.exists())
+
+    def test_changed_readable_notice_blocks_before_output(self):
+        args=self.bundle_inputs()
+        (args.notices/"NOTICES-rixe-netcheck.txt").write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            self.build_synthetic(args)
+        self.assertFalse(args.output.exists())
+
+    def test_missing_readable_index_blocks_before_output(self):
+        args=self.bundle_inputs()
+        (args.notices/"inventory.json").write_text("{}")
+        with self.assertRaises(ValueError):
+            self.build_synthetic(args)
+        self.assertFalse(args.output.exists())
 if __name__=="__main__":unittest.main(verbosity=2)

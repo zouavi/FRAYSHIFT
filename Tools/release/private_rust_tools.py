@@ -139,6 +139,19 @@ def validated_inventory(repo, notice_root, stdlib_sha):
     return list(packages.values()), inventory["source_commit"]
 
 
+def readable_notices(notice_root):
+    """One text per executable. It also holds notices that exist only inside source files."""
+    index = json.loads((notice_root / "inventory.json").read_text(encoding="utf-8")).get("readable_notices", {})
+    result = []
+    for tool, exe in zip(TOOLS, FILES):
+        name = f"NOTICES-{exe.removesuffix('.exe')}.txt"
+        if index.get(tool, {}).get("path") != name:
+            raise ValueError("missing readable notice for " + tool)
+        validate_pin(under(notice_root, name), index[tool]["sha256"])
+        result.append(name)
+    return result
+
+
 def run(exe, *args):
     subprocess.run([str(exe), *(str(a) for a in args)], check=True, timeout=180)
 
@@ -153,6 +166,7 @@ def build(args):
         validate_pin(file, pin)
         refuse_user_path(file)
     packages, notice_basis = validated_inventory(repo, notice_root, args.stdlib_sha256)
+    texts = readable_notices(notice_root)
 
     payload = output / "private-tools"
     payload.mkdir(parents=True)
@@ -166,7 +180,8 @@ def build(args):
             dest=under(notices, dirname+"/"+f["path"])
             dest.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(under(notice_root, dirname+"/"+f["path"]),dest)
-    shutil.copyfile(under(notice_root,STD_NOTICE),notices/STD_NOTICE)
+    for name in (STD_NOTICE, *texts):
+        shutil.copyfile(under(notice_root,name),notices/name)
     (notices/"inventory.json").write_text(json.dumps({
         "source_commit":args.source_commit, "dependency_basis_commit":notice_basis,
         "note":"Conservative non-dev closure including build dependencies; not legal clearance or proof of precisely linked code.",
@@ -180,6 +195,7 @@ def build(args):
         "No signature, official downloader or telemetry. Keep this bundle private.\n"
         "Close the game before repair; use a separate known-good copy and an independently trusted manifest pin.\n"
         "NetCheck is an optional diagnostic to a responder, not proof of game-server availability.\n"
+        "Needs the Microsoft Visual C++ 2015-2022 Redistributable (x64). It is not in this bundle.\n"
         "No central service; do not expose another port without deciding and configuring it.\n"
         "Original software is noncommercial; third-party and Rust notices are included conservatively, not legal clearance.\n"
         "The payload manifest and hash are outside the ZIP.\n",encoding="utf-8")

@@ -59,10 +59,10 @@ class CheckoutGuard(unittest.TestCase):
         self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                  "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", message)
 
-    def run_release(self):
+    def run_release(self, *extra):
         return subprocess.Popen([POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                                  str(self.release), "-Repo", str(self.repo), "-Engine", str(self.engine),
-                                 "-OutRoot", str(self.out), "-LockTimeoutMin", "1"],
+                                 "-OutRoot", str(self.out), "-LockTimeoutMin", "1", *extra],
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 env=self.env, creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -77,6 +77,16 @@ class CheckoutGuard(unittest.TestCase):
 
     def assert_no_checksum(self):
         self.assertFalse(list(self.out.glob("**/*.sha256")))
+
+    def test_runtime_mode_must_be_explicit_only_for_shipping(self):
+        for args, message in ((('-Config', 'Shipping'), 'Shipping requires -RuntimeInstaller'),
+                              (('-RuntimeInstaller', 'Separate'), 'RuntimeInstaller is only for Shipping')):
+            with self.subTest(args=args):
+                code, output = self.finish(self.run_release(*args))
+                self.assertNotEqual(code, 0)
+                self.assertIn(message, output)
+                self.assertFalse(self.marker.exists())
+                self.assertFalse(self.out.exists())
 
     def test_head_moves_while_waiting_for_real_isolated_lock(self):
         self.batch.write_text('@echo off\n> "%FIXTURE_MARKER%" echo called\nexit /b 9\n', encoding="ascii")
