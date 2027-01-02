@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "RixeMatchHistory.h"
+#include "RixeReportTexts.h"
 
 class URixeLocalProfileSubsystem;
 
@@ -27,6 +28,8 @@ namespace RixeStatsExport
 		TArray<FRixeMatchRecord> Matches;
 		/** Period of these matches in days, 0 = all. The totals always cover everything. */
 		int32 Days = 0;
+	/** Of definitions and limits only: names of fields, codes, numbers and dates never change. */
+	RixeReportTexts::ELang Language = RixeReportTexts::ELang::En;
 	};
 
 	struct FRow
