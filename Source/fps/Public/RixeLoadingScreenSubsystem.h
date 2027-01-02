@@ -2,12 +2,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Templates/Atomic.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "RixeLoadingScreenSubsystem.generated.h"
 
 struct FImage;
 class SWidget;
 class UTexture2D;
+struct FWorldContext;
 
 /** How the image is shown. */
 struct FRixeLoadingFraming
@@ -30,7 +32,8 @@ public:
 	virtual void Deinitialize() override;
 
 	/** Checks, decodes and downscales a file. Any thread once the ImageWrapper module is loaded. */
-	static bool ReadImage(const FString& Path, FImage& Out, FText& OutError);
+	static bool ReadImage(const FString& Path, FImage& Out, FText& OutError,
+		int64 ExpectedBytes = 0, const TCHAR* ExpectedSha1 = nullptr);
 
 	/** Opens the computer's file selector; the chosen image becomes a preview, nothing is saved. */
 	void ChooseFile();
@@ -43,6 +46,11 @@ public:
 	bool RemoveImage();
 
 	UTexture2D* GetShownTexture() const { return Candidate ? Candidate : Current; }
+	/** The settings preview uses the same default background and framing as travel. */
+	UTexture2D* GetPreviewTexture() const { return GetShownTexture() ? GetShownTexture() : OfficialArt.Get(); }
+	FRixeLoadingFraming GetPreviewFraming() const { return GetShownTexture() ? Framing : DefaultFraming(); }
+	bool IsUltraLoading() const;
+	bool IsLoadingMotionReduced() const;
 	const FRixeLoadingFraming& GetFraming() const { return Framing; }
 	/** Clamped; SaveFraming writes it. */
 	void SetFraming(const FRixeLoadingFraming& Value);
@@ -62,6 +70,15 @@ public:
 private:
 	FString FramingPath() const;
 	void LoadStored();
+	void LoadMapArt();
+	void CancelMapArt();
+	void CaptureDestination(const FWorldContext& Context, const FString& Destination);
+	UTexture2D* TravelTexture(const FString& Destination) const;
+	UTexture2D* SelectTravelTexture(const FString& Destination, bool bUltra) const;
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FRixeLoadingArtSelectionTest;
+#endif
+	FRixeLoadingFraming DefaultFraming() const;
 	void ShowTravelScreen(UWorld* World, const FString& MapName);
 	void HideTravelScreen(UWorld* World);
 	void PrepareMovieScreen();
@@ -71,6 +88,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> OfficialArt;
+
+	// Three preloaded official derivatives, selected only on Ultra for a known map.
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTexture2D>> MapArt;
+	TSharedPtr<TAtomic<bool>, ESPMode::ThreadSafe> MapArtRequest;
+	FString PendingDestination;
 
 	UPROPERTY()
 	TObjectPtr<UTexture2D> Candidate;

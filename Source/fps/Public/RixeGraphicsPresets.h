@@ -436,6 +436,9 @@ public:
 	/** Broadcast when a run ends (completed or cancelled). */
 	FSimpleMulticastDelegate OnBenchmarkFinished;
 
+	/** On the game thread after the selected graphics configuration is applied. */
+	FSimpleMulticastDelegate OnSettingsApplied;
+
 	/** Seconds ignored after each preset switch (shader and streaming warm-up). */
 	static constexpr float BenchmarkWarmUp = 1.5f;
 

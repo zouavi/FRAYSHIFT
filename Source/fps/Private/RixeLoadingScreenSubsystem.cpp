@@ -1,13 +1,17 @@
 // RIXE custom loading screen, see RixeLoadingScreenSubsystem.h.
 #include "RixeLoadingScreenSubsystem.h"
+#include "RixeViewportLayers.h"
 
 #include "RixeLoadingImage.h"
+#include "RixeGraphicsPresets.h"
 #include "RixePresentation.h"
 #include "RixeLoadingScreenPanel.h"
+#include "RixeMatchClock.h"
 #include "RixeSaveFile.h"
 
 #include "Async/Async.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
@@ -18,9 +22,15 @@
 #include "ImageUtils.h"
 #include "IImageWrapperModule.h"
 #include "Misc/FileHelper.h"
+#if !UE_BUILD_SHIPPING
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#endif
+#include "Misc/SecureHash.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "MoviePlayer.h"
+#include "Subsystems/SubsystemCollection.h"
 #include "UObject/UObjectGlobals.h"
 
 #if PLATFORM_WINDOWS
@@ -68,6 +78,10 @@ void URixeLoadingScreenSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 	FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
 	Refresh();
 	LoadStored();
+	if (auto* Graphics=Collection.InitializeDependency<URixeGraphicsSubsystem>())
+		Graphics->OnSettingsApplied.AddUObject(this,&URixeLoadingScreenSubsystem::LoadMapArt);
+	LoadMapArt();
+	FCoreUObjectDelegates::PreLoadMapWithContext.AddUObject(this,&URixeLoadingScreenSubsystem::CaptureDestination);
 	if (IsMoviePlayerEnabled() && GetMoviePlayer())
 	{
 		GetMoviePlayer()->OnPrepareLoadingScreen().AddUObject(this, &URixeLoadingScreenSubsystem::PrepareMovieScreen);
@@ -83,10 +97,14 @@ void URixeLoadingScreenSubsystem::Deinitialize()
 	{
 		GetMoviePlayer()->OnPrepareLoadingScreen().RemoveAll(this);
 	}
+	FCoreUObjectDelegates::PreLoadMapWithContext.RemoveAll(this);
 	FWorldDelegates::OnSeamlessTravelStart.RemoveAll(this);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
 	ClosePanel();
 	HideTravelScreen(nullptr);
+	if (auto* Graphics=GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>() : nullptr)
+		Graphics->OnSettingsApplied.RemoveAll(this);
+	CancelMapArt();
 	Super::Deinitialize();
 }
 
@@ -100,12 +118,13 @@ FString URixeLoadingScreenSubsystem::FramingPath() const
 	return FPaths::ChangeExtension(ImagePath(), TEXT("txt"));
 }
 
-bool URixeLoadingScreenSubsystem::ReadImage(const FString& Path, FImage& Out, FText& OutError)
+bool URixeLoadingScreenSubsystem::ReadImage(const FString& Path, FImage& Out, FText& OutError,
+	int64 ExpectedBytes, const TCHAR* ExpectedSha1)
 {
 	using namespace RixeLoadingImage;
 	const int64 FileSize = IFileManager::Get().FileSize(*Path);
 	TArray<uint8> Bytes;
-	if (FileSize > MaxBytes)
+	if (FileSize > MaxBytes || (ExpectedSha1 && FileSize != ExpectedBytes))
 	{
 		OutError = Describe(EProblem::TooBig);
 		return false;
@@ -113,6 +132,12 @@ bool URixeLoadingScreenSubsystem::ReadImage(const FString& Path, FImage& Out, FT
 	if (FileSize < 0 || !FFileHelper::LoadFileToArray(Bytes, *Path, FILEREAD_Silent))
 	{
 		OutError = LOCTEXT("Unreadable", "Fichier introuvable ou illisible.");
+		return false;
+	}
+	if (ExpectedSha1 && (ExpectedBytes <= 0 || FileSize != ExpectedBytes || Bytes.Num() != ExpectedBytes
+		|| !FSHA1::HashBuffer(Bytes.GetData(), Bytes.Num()).ToString().Equals(ExpectedSha1, ESearchCase::IgnoreCase)))
+	{
+		OutError = Describe(EProblem::Format);
 		return false;
 	}
 	FIntPoint Size;
@@ -314,7 +339,7 @@ void URixeLoadingScreenSubsystem::OpenPanel()
 	Refresh();
 	const TSharedRef<SRixeLoadingPanel> New = SNew(SRixeLoadingPanel).Screen(this);
 	Panel = New;
-	Viewport->AddViewportWidgetContent(New, 100);
+	Viewport->AddViewportWidgetContent(New, RixeViewportLayers::NativeSettings);
 	FSlateApplication::Get().SetKeyboardFocus(New->GetFirstControl());
 }
 
@@ -332,12 +357,123 @@ void URixeLoadingScreenSubsystem::ClosePanel()
 	Cancel();
 }
 
+bool URixeLoadingScreenSubsystem::IsUltraLoading() const
+{
+	const auto* Graphics=GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	return Graphics && Graphics->GetActive().Preset==ERixeGraphicsPreset::Ultra;
+}
+
+bool URixeLoadingScreenSubsystem::IsLoadingMotionReduced() const
+{
+	const auto* Graphics=GetGameInstance() ? GetGameInstance()->GetSubsystem<URixeGraphicsSubsystem>() : nullptr;
+	return Graphics && Graphics->IsMotionReduced();
+}
+
+FRixeLoadingFraming URixeLoadingScreenSubsystem::DefaultFraming() const
+{
+	FRixeLoadingFraming Value;
+	// Header/footer contrast is now supplied by static gradients. Preserve the
+	// user's own veil unchanged; only the official default brightens.
+	Value.Veil=IsUltraLoading() ? .12f : .28f;
+	return Value;
+}
+
+void URixeLoadingScreenSubsystem::CancelMapArt()
+{
+	if (MapArtRequest) MapArtRequest->Store(false);
+	MapArtRequest.Reset();
+	MapArt.Reset();
+}
+
+void URixeLoadingScreenSubsystem::LoadMapArt()
+{
+	// Selected Ultra only. Leave no new allocations on lower settings;
+	// an in-flight decode may finish but cannot upload after cancellation.
+	if (!IsUltraLoading()) { CancelMapArt(); return; }
+	if (MapArtRequest) return;
+	const auto Request=MakeShared<TAtomic<bool>, ESPMode::ThreadSafe>(true);
+	MapArtRequest=Request;
+	// The three approved, bounded JPEG derivatives are staged as UFS files.
+	// Preload on a worker on entering Ultra, never from a travel callback.
+	// Missing or altered files leave an empty slot; originals stay private.
+	const FString Root=FPaths::ProjectContentDir()/TEXT("Slate/Loading");
+	MapArt.SetNum(3);
+	const TWeakObjectPtr<URixeLoadingScreenSubsystem> Self(this);
+	Async(EAsyncExecution::ThreadPool,[Self,Root,Request]()
+	{
+		struct FMapImage { const TCHAR* Name; int64 Bytes; const TCHAR* Sha1; };
+		// SHA-1 is a runtime corruption check, not release clearance. The
+		// independent package audit uses SHA-256 for the exact staged bytes.
+		const FMapImage Images[]={
+			{TEXT("Arena-Ultra.jpg"),521140,TEXT("53c1076f9f393cdc06090ffbafb2ea4bd744d28e")},
+			{TEXT("Depot-Ultra.jpg"),627379,TEXT("b6dd7420e1028cfedae1a104c6b87504a6aa535c")},
+			{TEXT("Estuaire-Ultra.jpg"),614720,TEXT("6e8d2daae21ef3f2dbfa69fa7b9c35ef90c377f9")}
+		};
+		for (int32 I=0;Request->Load() && I<UE_ARRAY_COUNT(Images);++I)
+		{
+			const FString Path=Root/Images[I].Name;
+			TSharedRef<FImage> Image=MakeShared<FImage>();
+			FText Error;
+			if (!ReadImage(Path,*Image,Error,Images[I].Bytes,Images[I].Sha1)) continue;
+			if (Image->SizeX!=1600 || Image->SizeY!=900) continue;
+			AsyncTask(ENamedThreads::GameThread,[Self,Image,I,Request]()
+			{
+				if (Request->Load() && Self.IsValid() && Self->IsUltraLoading() && Self->MapArt.IsValidIndex(I))
+					Self->MapArt[I]=FImageUtils::CreateTexture2DFromImage(*Image);
+			});
+		}
+	});
+}
+
+UTexture2D* URixeLoadingScreenSubsystem::TravelTexture(const FString& Destination) const
+{
+	UTexture2D* Chosen = SelectTravelTexture(Destination, IsUltraLoading());
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("RixeLoadingDiagnostics")))
+	{
+		const int32 Index=MapArt.IndexOfByPredicate([Chosen](const TObjectPtr<UTexture2D>& Texture){return Chosen && Texture.Get()==Chosen;});
+		UE_LOG(LogTemp, Display, TEXT("RixeLoadingSelection map=%d ultra=%d artSlot=%d personal=%d"),
+			static_cast<int32>(RixeLoadingMapFor(Destination)), IsUltraLoading() ? 1 : 0, Index, Current && Chosen==Current.Get() ? 1 : 0);
+	}
+#endif
+	return Chosen;
+}
+
+UTexture2D* URixeLoadingScreenSubsystem::SelectTravelTexture(const FString& Destination, bool bUltra) const
+{
+	if (Current) return Current.Get();
+	if (bUltra)
+	{
+		const auto Map=RixeLoadingMapFor(Destination);
+		const int32 Index=Map==ERixeLoadingMap::Arena ? 0 : Map==ERixeLoadingMap::Depot ? 1 : Map==ERixeLoadingMap::Estuaire ? 2 : INDEX_NONE;
+		if (MapArt.IsValidIndex(Index) && MapArt[Index]) return MapArt[Index].Get();
+	}
+	return OfficialArt.Get();
+}
+
+void URixeLoadingScreenSubsystem::CaptureDestination(const FWorldContext& Context,const FString& Destination)
+{
+	if (Context.OwningGameInstance!=GetGameInstance()) return;
+	// This delegate precedes the MoviePlayer's PreLoadMap callback in UE5.8.
+	// Store only the canonical known package name; never a join code/URL.
+	switch (RixeLoadingMapForTravel(Destination,false,false))
+	{
+	case ERixeLoadingMap::Arena: PendingDestination=TEXT("Lvl_ArenaShooter"); break;
+	case ERixeLoadingMap::Depot: PendingDestination=TEXT("Lvl_RixeDepot"); break;
+	case ERixeLoadingMap::Estuaire: PendingDestination=TEXT("Lvl_RixeEstuaire"); break;
+	case ERixeLoadingMap::Range: PendingDestination=TEXT("Lvl_RixeRange"); break;
+	default: PendingDestination.Reset(); break;
+	}
+}
+
 void URixeLoadingScreenSubsystem::PrepareMovieScreen()
 {
 	Refresh();
 	FLoadingScreenAttributes Screen;
 	Screen.bAutoCompleteWhenLoadingCompletes = true;
-	Screen.WidgetLoadingScreen = RixeMakeLoadingView(Current ? Current.Get() : OfficialArt.Get(), Current ? Framing : FRixeLoadingFraming());
+	Screen.WidgetLoadingScreen = RixeMakeLoadingView(TravelTexture(PendingDestination),Current ? Framing : DefaultFraming(),
+		PendingDestination,IsUltraLoading(),IsLoadingMotionReduced());
+	PendingDestination.Reset();
 	GetMoviePlayer()->SetupLoadingScreen(Screen);
 }
 
@@ -350,12 +486,18 @@ void URixeLoadingScreenSubsystem::ShowTravelScreen(UWorld* World, const FString&
 	}
 	HideTravelScreen(nullptr);
 	Refresh();
-	TravelScreen = RixeMakeLoadingView(Current ? Current.Get() : OfficialArt.Get(), Current ? Framing : FRixeLoadingFraming(), Destination);
+	const ARixeGameState* Match=World->GetGameState<ARixeGameState>();
+	const bool bReturningToLobby=Match && Match->bReturnToLobby;
+	const FString SafeDestination=RixeLoadingMapForTravel(Destination,true,bReturningToLobby)==ERixeLoadingMap::Unknown ? FString() : Destination;
+	TravelScreen = RixeMakeLoadingView(TravelTexture(SafeDestination),Current ? Framing : DefaultFraming(),
+		SafeDestination,IsUltraLoading(),IsLoadingMotionReduced());
 	Viewport->AddViewportWidgetContent(TravelScreen.ToSharedRef(), 200);
 }
 
-void URixeLoadingScreenSubsystem::HideTravelScreen(UWorld*)
+void URixeLoadingScreenSubsystem::HideTravelScreen(UWorld* LoadedWorld)
 {
+	if (LoadedWorld && LoadedWorld->GetGameInstance() && LoadedWorld->GetGameInstance()!=GetGameInstance()) return;
+	PendingDestination.Reset();
 	if (!TravelScreen)
 	{
 		return;
