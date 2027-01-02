@@ -9,12 +9,16 @@
 #include "RixeBugReportPanel.h"
 #include "RixeFriendsPanel.h"
 #include "RixeLocalProfileSubsystem.h"
+#include "RixeReportTexts.h"
 #include "Engine/GameInstance.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
+#include "Internationalization/Culture.h"
+#include "Internationalization/Internationalization.h"
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 #include "UObject/Package.h"
 
 namespace RixeBugTest
@@ -56,6 +60,19 @@ bool FRixeBugSanitizeTest::RunTest(const FString& Parameters)
 	const FString Plain = TEXT("La porte reste fermée après 2 manches, à 60 images/s (version 0.1.0).\nElle s'ouvre:pas. Lesquels ? RixeDoor.cpp:42");
 	TestEqual(TEXT("ordinary text untouched"), RixeBugReport::Sanitize(Plain, Names), Plain);
 
+	// Independent public-code review: host wrappers/suffixes and apostrophes in fictitious mailboxes.
+	const FString Masked = FString(TEXT("avant ")) + RixeReportTexts::Get(TEXT("Bug.Removed"), RixeReportTexts::ELang::Fr) + TEXT(" apres");
+	for (const TCHAR* Value : { TEXT("[monhote.duckdns.org]"), TEXT("monhote.fr!"), TEXT("monhote.duckdns.org/lobby"),
+		TEXT("monhote.fr?test"), TEXT("{monhote.fr:7777}"), TEXT("jean.o'neill@example.com"), TEXT("alpha'beta'gamma@example.com"),
+		TEXT("local'@example.com") })
+	{
+		TestEqual(Value, RixeBugReport::Sanitize(FString::Printf(TEXT("avant %s apres"), Value), {}, RixeReportTexts::ELang::Fr), Masked);
+	}
+	for (const TCHAR* Value : { TEXT("l'ouverture"), TEXT("images/s"), TEXT("RixeDoor.cpp:42"), TEXT("version 0.1.0") })
+	{
+		TestEqual(Value, RixeBugReport::Sanitize(Value, {}, RixeReportTexts::ELang::Fr), FString(Value));
+	}
+
 	const FString Log =
 		TEXT("[2026.12.12-10.00.00:000][  1]LogNet: Display: Join request 10.0.0.9\n")
 		TEXT("[2026.12.12-10.00.01:000][  2]LogNet: Warning: Connection TIMED OUT 10.0.0.9:7777\n")
@@ -95,28 +112,31 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugNameOrderTest, "RIXE.BugReport.NameOrde
 
 bool FRixeBugNameOrderTest::RunTest(const FString& Parameters)
 {
-	// Fictional data: each name is also a piece of an address or of a code.
+	using RixeReportTexts::ELang;
+	const FString Masked = FString(TEXT("avant ")) + RixeReportTexts::Get(TEXT("Bug.Removed"), ELang::Fr) + TEXT(" apres");
 	const struct { const TCHAR* Name; const TCHAR* Value; } Cases[] = {
 		{ TEXT("fr"), TEXT("monpc.fr") }, { TEXT("org"), TEXT("ami.duckdns.org.") },
 		{ TEXT("localhost"), TEXT("localhost:7777") }, { TEXT("20"), TEXT("192.168.1.20") },
 		{ TEXT("d4"), TEXT("a1:b2:c3:d4:e5:f6") }, { TEXT("RIXE"), TEXT("RIXE-ABCDE-FGHJK") },
 		{ TEXT("alpha"), TEXT("alpha-0123456789abc") }, { TEXT("fr"), TEXT("fr@exemple.fr") },
-		{ TEXT("fr"), TEXT("[monpc.fr]!") }, { TEXT("org"), TEXT("ami.duckdns.org/path") }, { TEXT("fr"), TEXT("monpc.fr#token") },
-		{ TEXT("Alice"), TEXT("fictional'mail@example.com") }, { TEXT("Alice"), TEXT("fictional'mail'sample@example.com") } };
+		{ TEXT("neill"), TEXT("jean.o'neill@example.com") }, { TEXT("local"), TEXT("local'@example.com") }
+	};
 	for (const auto& Case : Cases)
 	{
-		TestEqual(Case.Value, RixeBugReport::Sanitize(FString::Printf(TEXT("avant %s après"), Case.Value), { Case.Name }),
-			FString(TEXT("avant [retiré] après")));
+		TestEqual(Case.Value, RixeBugReport::Sanitize(FString::Printf(TEXT("avant %s apres"), Case.Value), { Case.Name }, ELang::Fr), Masked);
 	}
 	const TArray<FString> Names = { TEXT("Jean Du"), TEXT("Du Pont"), TEXT("Alice"), TEXT("fr"), TEXT("jean.me"), TEXT("nom") };
-	const struct { const TCHAR* In; const TCHAR* Out; } Kept[] = {
+	const struct { const TCHAR* In; const TCHAR* Out; } Ordinary[] = {
 		{ TEXT("Jean Du Pont, Alice."), TEXT("[nom], [nom].") }, { TEXT("Alice Alice"), TEXT("[nom] [nom]") },
-		{ TEXT("clavier fr, jean.me"), TEXT("clavier [nom], [nom]") }, { TEXT("voir C:\\Users\\Jean Du Pont\\a.log ici"), TEXT("voir [retiré] ici") },
-		{ TEXT("La porte reste fermée.\nFin"), TEXT("La porte reste fermée.\nFin") } };
-	for (const auto& Case : Kept)
+		{ TEXT("clavier fr, jean.me"), TEXT("clavier [nom], [nom]") },
+		{ TEXT("La porte reste fermee.\nFin"), TEXT("La porte reste fermee.\nFin") }
+	};
+	for (const auto& Case : Ordinary)
 	{
-		TestEqual(Case.In, RixeBugReport::Sanitize(Case.In, Names), FString(Case.Out));
+		TestEqual(Case.In, RixeBugReport::Sanitize(Case.In, Names, ELang::Fr), FString(Case.Out));
 	}
+	const FString PathClean = RixeBugReport::Sanitize(TEXT("avant C:\\Users\\Jean Du Pont\\a.log apres"), Names, ELang::Fr);
+	TestEqual(TEXT("path containing overlapping names"), PathClean, Masked);
 	return true;
 }
 
@@ -129,9 +149,9 @@ bool FRixeBugAccountTest::RunTest(const FString& Parameters)
 	for (const TCHAR* Text : { TEXT("compte Marc-Henri Du Pont ici"), TEXT("compte marc-henri du pont ici"), TEXT("compte MarcHenriDuPont ici"),
 		TEXT("compte Ancien Nom ici") })
 	{
-		TestEqual(Text, RixeBugReport::Sanitize(Text, Names), FString(TEXT("compte [nom] ici")));
+		TestEqual(Text, RixeBugReport::Sanitize(Text, Names, RixeReportTexts::ELang::Fr), FString(TEXT("compte [nom] ici")));
 	}
-	const FString Folder = RixeBugReport::Sanitize(TEXT("ouvrir C:\\Users\\Ancien Nom\\fps.log ici"), Names);
+	const FString Folder = RixeBugReport::Sanitize(TEXT("ouvrir C:\\Users\\Ancien Nom\\fps.log ici"), Names, RixeReportTexts::ELang::Fr);
 	TestEqual(TEXT("no piece of a folder with spaces"), Folder, FString(TEXT("ouvrir [retiré] ici")));
 	TestEqual(TEXT("nothing known, nothing removed"), RixeBugReport::AccountNames(FString(), FString()).Num(), 0);
 
@@ -155,11 +175,146 @@ bool FRixeBugAccountTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Invented data only.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugLeaksTest, "RIXE.BugReport.Leaks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeBugLeaksTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeBugTest;
+	using RixeReportTexts::ELang;
+	const TArray<FString> Names = { TEXT("Zoltan Fictif") };
+
+	// A private value on the limit of a field, then a pair of UTF-16 units on it.
+	for (int32 Pad = RixeBugReport::MaxFieldChars - 30; Pad <= RixeBugReport::MaxFieldChars; ++Pad)
+	{
+		RixeBugReport::FDraft Draft;
+		Draft.Description = FString::ChrN(Pad, TEXT('a')) + TEXT(" 192.0.2.55 fin");
+		Draft.Steps = FString::ChrN(Pad, TEXT('a')) + TEXT(" Zoltan Fictif fin");
+		Draft.Expected = FString::ChrN(Pad, TEXT('a')) + TEXT(" RIXE-ABCDE-FGHJK fin");
+		Draft.Observed = FString::ChrN(Pad, TEXT('a'));
+		Draft.Observed.AppendChar(static_cast<TCHAR>(0xD83D));
+		Draft.Observed.AppendChar(static_cast<TCHAR>(0xDE00));
+		const FString Text = RixeBugReport::Compose(Draft, TEXT("0a1b2c3d"), FString(), FString(), Names);
+		if (Text.Contains(TEXT(" 192")) || Text.Contains(TEXT(" 19\n")) || Text.Contains(TEXT("Zol")) || Text.Contains(TEXT("RIXE-A")))
+		{
+			AddError(FString::Printf(TEXT("field cut at %d keeps a piece of a private value"), Pad));
+		}
+		for (int32 i = 0; i < Text.Len(); ++i)
+		{
+			if (Text[i] == static_cast<TCHAR>(0xD83D) && (i + 1 == Text.Len() || Text[i + 1] != static_cast<TCHAR>(0xDE00)))
+			{
+				AddError(FString::Printf(TEXT("field cut at %d keeps half a character"), Pad));
+			}
+		}
+	}
+	{
+		// Longer than what is cleaned: still bounded, still the beginning of the text.
+		RixeBugReport::FDraft Draft;
+		Draft.Description = TEXT("debut ");
+		for (int32 i = 0; i < 20000; ++i)
+		{
+			Draft.Description += TEXT("192.0.2.55 ");
+		}
+		const FString Text = RixeBugReport::Compose(Draft, TEXT("0a1b2c3d"), FString(), FString(), Names);
+		TestTrue(TEXT("a huge field keeps its beginning"), Text.Contains(TEXT("debut ")) && Text.Len() < 3 * RixeBugReport::MaxFieldChars);
+		TestFalse(TEXT("a huge field has no address"), Text.Contains(TEXT("192.0")));
+	}
+
+	struct FCase { const TCHAR* Text; const TCHAR* Clean; };
+	const FCase Cases[] = {
+		// Connection codes and keys.
+		{ TEXT("avec code:RIXE-ABCDE-FGHJK ici"), TEXT("avec [retiré] ici") },
+		{ TEXT("avec invite=RIXE2:abcdef ici"), TEXT("avec [retiré] ici") },
+		{ TEXT("avec invite_rixe-abcde ici"), TEXT("avec [retiré] ici") },
+		{ TEXT("avec zz_16C7e42F292c ici"), TEXT("avec zz_16C7e42F292c ici") },	// 15 characters: under the limit
+		{ TEXT("avec zzz_16C7e42F292c ici"), TEXT("avec [retiré] ici") },
+		{ TEXT("avec AB3DE_FGH4K_LM5PQ ici"), TEXT("avec [retiré] ici") },
+		{ TEXT("BP_Door_C_2147482599 et T_Wall_Normal_4K"), TEXT("BP_Door_C_2147482599 et T_Wall_Normal_4K") },
+		// Paths whose folders have spaces.
+		{ TEXT("ouvrir D:/Jeux Perso/Dossier Secret"), TEXT("ouvrir [retiré]") },
+		{ TEXT("ouvrir D:\\Jeux Perso\\Dossier Secret\nligne suivante"), TEXT("ouvrir [retiré]\nligne suivante") },
+		{ TEXT("ouvrir \"D:/Jeux Perso/dossier secret\" ici"), TEXT("ouvrir \"[retiré]\" ici") },
+		{ TEXT("ouvrir 'D:/L'ami Perso/dossier secret' ici"), TEXT("ouvrir '[retiré]' ici") },
+		{ TEXT("ouvrir C:/Program Files (x86)/Jeu Prive/notes privees.txt ici"), TEXT("ouvrir [retiré] ici") },
+		{ TEXT("ouvrir \\\\nas\\Partage Perso\\x ici"), TEXT("ouvrir [retiré] ici") },
+		{ TEXT("ouvrir /home/zz/Mes Jeux/x ici"), TEXT("ouvrir [retiré] ici") },
+		{ TEXT("de D:/Jeux Perso/x C:/Autre Lieu/y ici"), TEXT("de [retiré] [retiré] ici") },
+		// The player's own words stay.
+		{ TEXT("dans D:/jeux/fps. Ensuite tout se fige"), TEXT("dans [retiré] Ensuite tout se fige") },
+		{ TEXT("dans C:\\jeux\\fps à 60 images/s"), TEXT("dans [retiré] à 60 images/s") },
+		{ TEXT("dans D:/jeux/fps, puis rien"), TEXT("dans [retiré], puis rien") },
+		{ TEXT("fichier D:/jeux/fps.log:42 illisible"), TEXT("fichier [retiré] illisible") },
+		{ TEXT("carte /Game/Maps/Arene chargée et/ou figée"), TEXT("carte [retiré] chargée et/ou figée") } };
+	for (const FCase& Case : Cases)
+	{
+		TestEqual(Case.Text, RixeBugReport::Sanitize(Case.Text, Names, ELang::Fr), FString(Case.Clean));
+	}
+
+	// Lines that hold a secret are dropped, diagnostics that only use the same words are not.
+	for (const TCHAR* Line : { TEXT("pwd=zqx"), TEXT("Passwd: zqx"), TEXT("ApiKey=zqx"), TEXT("api_key zqx"), TEXT("session=zqx"), TEXT("\"session\": \"zqx\""),
+		TEXT("mySessionId=zqx"), TEXT("session_id : zqx"), TEXT("joinCode=zqx") })
+	{
+		TestEqual(Line, RixeBugReport::ErrorLines(FString(TEXT("LogX: Warning: ")) + Line, Names), FString());
+	}
+	for (const TCHAR* Line : { TEXT("LogOnlineSession: Warning: session closed"), TEXT("LogVoice: Warning: capture failed code=3"),
+		TEXT("LogX: Error: SessionId missing") })
+	{
+		TestEqual(Line, RixeBugReport::ErrorLines(Line, Names), FString(Line));
+	}
+
+	// A log line loses the rest of a path that nothing closes, and keeps the reason when it can be told apart.
+	const FString Open = RixeBugReport::ErrorLines(TEXT("LogX: Error: cannot open D:/Jeux Perso/dossier prive"), Names);
+	TestTrue(TEXT("log path without quotes"), Open.StartsWith(TEXT("LogX: Error: cannot open ")) && !Open.Contains(TEXT("Perso")) && !Open.Contains(TEXT("prive")));
+	for (const TCHAR* Line : { TEXT("LogX: Error: 'D:/Jeux Perso/dossier prive' refused (5)"), TEXT("LogX: Error: D:/Jeux Perso/dossier prive: refused (5)"),
+		TEXT("LogX: Error: D:/Jeux Perso/notes privees.uasset refused (5)") })
+	{
+		const FString Kept = RixeBugReport::ErrorLines(Line, Names);
+		TestTrue(Line, Kept.Contains(TEXT("refused (5)")) && !Kept.Contains(TEXT("Perso")) && !Kept.Contains(TEXT("prive")));
+	}
+
+	// A very long line: names, open quotes and drives repeated.
+	FString Long = TEXT("LogX: Error: ");
+	for (int32 i = 0; i < 10000; ++i)
+	{
+		Long += TEXT("Zoltan Fictif 'C:/a ");
+	}
+	const FString Bounded = RixeBugReport::ErrorLines(Long, Names);
+	TestTrue(TEXT("long line bounded"), Bounded.Len() > 0 && Bounded.Len() <= 300 && !Bounded.Contains(TEXT("Zoltan")) && !Bounded.Contains(TEXT("C:/")));
+
+	// The part of the log that is read starts right after "password=": the rest of that line must not come out.
+	const FString Saved = Root(TEXT("Leaks"));
+	const FString LogFile = FPaths::Combine(Saved, TEXT("Logs"), FString(FApp::GetProjectName()) + TEXT(".log"));
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(LogFile), true);
+	const int32 TailBytes = 256 * 1024;	// RixeBugLogTail
+	const FString Cut = TEXT("Error: zqcoupe\n");
+	const FString Whole = TEXT("LogA: Error: zqentier\n");
+	const FString Filler = FString::ChrN(TailBytes - Cut.Len() - Whole.Len() - 1, TEXT('.')) + TEXT("\n");
+	TestTrue(TEXT("log written"), FFileHelper::SaveStringToFile(TEXT("LogA: Warning: password=") + Cut + Filler + Whole, *LogFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
+	const FString Report = RixeBugReport::TechnicalText(nullptr, Saved, Names);
+	TestFalse(TEXT("cut line left out"), Report.Contains(TEXT("zqcoupe")));
+	TestTrue(TEXT("whole line kept"), Report.Contains(TEXT("zqentier")));
+	// One line longer than what is read.
+	FFileHelper::SaveStringToFile(TEXT("password=") + FString::ChrN(TailBytes, TEXT('.')) + TEXT(" Error: zqseule"), *LogFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	TestFalse(TEXT("nothing of a line without a beginning"), RixeBugReport::TechnicalText(nullptr, Saved, Names).Contains(TEXT("zqseule")));
+
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugFilesTest, "RIXE.BugReport.Files",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FRixeBugFilesTest::RunTest(const FString& Parameters)
 {
+	// The expected words below are the French ones.
+	FInternationalization& I18n = FInternationalization::Get();
+	const FString Original = I18n.GetCurrentLanguage()->GetName();
+	ON_SCOPE_EXIT { I18n.SetCurrentLanguage(Original); };
+	if (!TestTrue(TEXT("French selected"), I18n.SetCurrentLanguage(TEXT("fr"))))
+	{
+		return false;
+	}
 	using namespace RixeBugTest;
 	const FString Saved = Root(TEXT("Files"));
 	const TArray<FString> Names;
@@ -244,16 +399,6 @@ bool FRixeBugFilesTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("single unfinished line omitted"), RixeBugReport::TechnicalText(nullptr, Saved, Names).Contains(TEXT("only unfinished line")));
 	TestTrue(TEXT("write empty fixture"), FFileHelper::SaveStringToFile(TEXT(""), *CurrentLog, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
 	TestTrue(TEXT("empty current log keeps complete previous log"), RixeBugReport::TechnicalText(nullptr, Saved, Names).Contains(TEXT("previous one")));
-	// Also refuse a truncated first record, even if its omitted prefix contained a private marker.
-	const int32 TailBytes = 256 * 1024;
-	const FString Cut = TEXT("Error: zqcoupe\n");
-	const FString Whole = TEXT("LogA: Error: zqentier\n");
-	const FString Filler = FString::ChrN(TailBytes - Cut.Len() - Whole.Len() - 1, TEXT('.')) + TEXT("\n");
-	TestTrue(TEXT("write cropped fixture"), FFileHelper::SaveStringToFile(TEXT("LogA: Warning: password=") + Cut + Filler + Whole,
-		*CurrentLog, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
-	const FString Cropped = RixeBugReport::TechnicalText(nullptr, Saved, Names);
-	TestFalse(TEXT("cut first diagnostic omitted"), Cropped.Contains(TEXT("zqcoupe")));
-	TestTrue(TEXT("complete last diagnostic retained"), Cropped.Contains(TEXT("zqentier")));
 	TestFalse(TEXT("no folder of this PC in it"), Report.Contains(Saved));
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
@@ -325,11 +470,91 @@ bool FRixeBugIdentifiersTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugLanguagesTest, "RIXE.BugReport.Languages",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeBugLanguagesTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeBugTest;
+	using RixeReportTexts::ELang;
+	FInternationalization& I18n = FInternationalization::Get();
+	const FString Original = I18n.GetCurrentLanguage()->GetName();
+	ON_SCOPE_EXIT { I18n.SetCurrentLanguage(Original); };
+	if (I18n.SetCurrentLanguage(TEXT("de")))
+	{
+		TestTrue(TEXT("a language without texts gives English"), RixeReportTexts::Current() == ELang::En);
+	}
+
+	// Invented data only.
+	const FString Saved = Root(TEXT("Languages"));
+	const TArray<FString> Names = { TEXT("Alice") };
+	RixeBugReport::FDraft Draft;
+	Draft.Category = 4;
+	Draft.Description = TEXT("ZX-1 Alice 10.1.2.3");
+	Draft.Steps = TEXT("ZX-2");
+	Draft.Expected = TEXT("ZX-3");
+	Draft.Observed = TEXT("ZX-4");
+	Draft.bContext = true;
+	Draft.bTechnical = true;
+	struct FCase { const TCHAR* Culture; ELang Language; const TCHAR* Category; const TCHAR* Removed; };
+	const FCase Cases[] = {
+		{ TEXT("en"), ELang::En, TEXT("Category: Network"), TEXT("ZX-1 [name] [removed]") },
+		{ TEXT("fr"), ELang::Fr, TEXT("Catégorie : Réseau"), TEXT("ZX-1 [nom] [retiré]") },
+		{ TEXT("zh-Hans"), ELang::ZhHans, TEXT("类别：网络"), TEXT("ZX-1 [名称] [已移除]") },
+		{ TEXT("ja"), ELang::Ja, TEXT("カテゴリ：ネットワーク"), TEXT("ZX-1 [名前] [削除済み]") } };
+	FString First;
+	TArray<FString> FirstLines;
+	for (const FCase& Case : Cases)
+	{
+		if (!TestTrue(FString::Printf(TEXT("%s selected"), Case.Culture), I18n.SetCurrentLanguage(Case.Culture)))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("%s: language of the reports"), Case.Culture), RixeReportTexts::Current() == Case.Language);
+		const FString Text = RixeBugReport::Compose(Draft, TEXT("0a1b2c3d"), RixeBugReport::ContextText(nullptr), RixeBugReport::TechnicalText(nullptr, Saved, Names), Names);
+		TestTrue(FString::Printf(TEXT("%s: category and placeholders"), Case.Culture), Text.Contains(Case.Category) && Text.Contains(Case.Removed));
+		TestFalse(FString::Printf(TEXT("%s: nothing private, no bare key"), Case.Culture), Text.Contains(TEXT("Alice")) || Text.Contains(TEXT("10.1.2.3"))
+			|| Text.Contains(TEXT("Bug.")) || Text.Contains(TEXT("{0}")));
+		TArray<FString> Lines;
+		Text.ParseIntoArrayLines(Lines, false);
+		if (FirstLines.IsEmpty())
+		{
+			FirstLines = Lines;
+		}
+		if (TestEqual(FString::Printf(TEXT("%s: same number of lines"), Case.Culture), Lines.Num(), FirstLines.Num()))
+		{
+			for (int32 i = 0; i < Lines.Num(); ++i)
+			{
+				const bool bSame = Lines[i].IsEmpty() == FirstLines[i].IsEmpty() && Lines[i].StartsWith(TEXT("--- ")) == FirstLines[i].StartsWith(TEXT("--- "))
+					&& Lines[i].StartsWith(TEXT("ZX-")) == FirstLines[i].StartsWith(TEXT("ZX-"));
+				TestTrue(FString::Printf(TEXT("%s: line %d has the same role"), Case.Culture, i), bSame);
+			}
+		}
+
+		// The report written in the first language is found again from the others.
+		FString Id;
+		const RixeBugReport::ESave Result = RixeBugReport::Save(Saved, Draft, FString(), FString(), Names, Id);
+		TestTrue(FString::Printf(TEXT("%s: one report for the same words"), Case.Culture), Result == (First.IsEmpty() ? RixeBugReport::ESave::Saved : RixeBugReport::ESave::Duplicate));
+		First = First.IsEmpty() ? Id : First;
+		TestEqual(FString::Printf(TEXT("%s: same identifier"), Case.Culture), Id, First);
+	}
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugScreenTest, "RIXE.BugReport.Screen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 bool FRixeBugScreenTest::RunTest(const FString& Parameters)
 {
+	// The expected words below are the French ones.
+	FInternationalization& I18n = FInternationalization::Get();
+	const FString Original = I18n.GetCurrentLanguage()->GetName();
+	ON_SCOPE_EXIT { I18n.SetCurrentLanguage(Original); };
+	if (!TestTrue(TEXT("French selected"), I18n.SetCurrentLanguage(TEXT("fr"))))
+	{
+		return false;
+	}
 	using namespace RixeBugTest;
 	const FString Saved = Root(TEXT("Screen"));
 	URixeLocalProfileSubsystem* P = NewObject<URixeLocalProfileSubsystem>(NewObject<UGameInstance>(GetTransientPackage()));
