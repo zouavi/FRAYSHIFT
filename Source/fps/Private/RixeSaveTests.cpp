@@ -6,6 +6,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Internationalization/TextLocalizationManager.h"
+#include "Internationalization/Internationalization.h"
+#include "Misc/ScopeExit.h"
 #include "RixeCareerSave.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeSaveFile.h"
@@ -650,6 +652,7 @@ bool FRixeStatsExportTest::RunTest(const FString& Parameters)
 	Snapshot.ExportedAtUtc = FDateTime(2026, 12, 22, 7, 5, 9);
 	Snapshot.Counters = { { TEXT("matches_played"), 4 }, { TEXT("wins"), 3 }, { TEXT("kills"), 9007199254740000LL }, { TEXT("deaths"), 0 }, { TEXT("xp"), 2500 },
 		{ TEXT("gungame_kills"), 10 }, { TEXT("gungame_deaths"), 4 }, { TEXT("secret_counter"), 77 } };
+	Snapshot.Language = RixeReportTexts::ELang::Fr;
 
 	const TArray<FRow> All = Rows(Snapshot);
 	TestTrue(TEXT("a recorded zero stays a zero"), Find(All, TEXT("team_deathmatch"), TEXT("deaths"))->Value == TOptional<double>(0.0));
@@ -710,6 +713,81 @@ bool FRixeStatsExportTest::RunTest(const FString& Parameters)
 	const FString Empty = ToCsv(Take(*P, EModes::All)) + ToJson(Take(*P, EModes::All));
 	TestFalse(TEXT("nothing personal in the files"), Empty.Contains(P->GetLocalId()) || Empty.Contains(TEXT("Alice")) || Empty.Contains(AliceId));
 	TestFalse(TEXT("nothing recorded"), Rows(Take(*P, EModes::All)).ContainsByPredicate([](const FRow& Row) { return Row.Value.IsSet(); }));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeStatsExportLanguagesTest, "RIXE.Save.ExportLanguages",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeStatsExportLanguagesTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeStatsExport;
+	using RixeReportTexts::ELang;
+	using namespace RixeSaveTest;
+	// A synthetic profile verifies the actual game-language snapshot, independent of later language changes.
+	FInternationalization& I18n = FInternationalization::Get();
+	const FString OriginalLanguage = I18n.GetCurrentLanguage()->GetName();
+	ON_SCOPE_EXIT { I18n.SetCurrentLanguage(OriginalLanguage); };
+	URixeLocalProfileSubsystem* P = Profile(Root(TEXT("ExportLanguageProfile")));
+	const TCHAR* const CultureNames[] = { TEXT("en"), TEXT("fr"), TEXT("zh-Hans"), TEXT("ja") };
+	for (uint8 Index = 0; Index < static_cast<uint8>(ELang::Count); ++Index)
+	{
+		if (!TestTrue(TEXT("game language selected"), I18n.SetCurrentLanguage(CultureNames[Index]))) return false;
+		const FSnapshot Taken = Take(*P, EModes::All);
+		TestTrue(TEXT("language captured in snapshot"), Taken.Language == static_cast<ELang>(Index));
+		I18n.SetCurrentLanguage(TEXT("en"));
+		TestTrue(TEXT("captured language remains unchanged"), Taken.Language == static_cast<ELang>(Index));
+	}
+	// Invented data only.
+	FSnapshot Snapshot;
+	Snapshot.GameVersion = TEXT("1.0");
+	Snapshot.ExportedAtUtc = FDateTime(2026, 12, 22, 7, 5, 9);
+	Snapshot.Counters = { { TEXT("matches_played"), 4 }, { TEXT("wins"), 3 }, { TEXT("kills"), 25 }, { TEXT("deaths"), 8 }, { TEXT("xp"), 2500 } };
+	const TArray<FRow> English = Rows(Snapshot);
+	const FString EnglishMatches = MatchesToCsv(Snapshot);
+	TSharedPtr<FJsonObject> EnglishJson;
+	const TCHAR* const Expected[] = { TEXT("Matches won."), TEXT("Parties gagnées."), TEXT("获胜的对局。"), TEXT("勝利したマッチ。") };
+	for (uint8 i = 0; i < static_cast<uint8>(ELang::Count); ++i)
+	{
+		Snapshot.Language = static_cast<ELang>(i);
+		const TArray<FRow> Found = Rows(Snapshot);
+		if (!TestEqual(TEXT("same number of rows"), Found.Num(), English.Num()))
+		{
+			return false;
+		}
+		for (int32 Row = 0; Row < Found.Num(); ++Row)
+		{
+			const FRow& A = Found[Row];
+			const FRow& B = English[Row];
+			TestTrue(FString::Printf(TEXT("language %d, %s: only the definition changes"), i, B.Field), FCString::Strcmp(A.Mode, B.Mode) == 0
+				&& FCString::Strcmp(A.Field, B.Field) == 0 && A.Value == B.Value && A.Decimals == B.Decimals
+				&& FCString::Strcmp(A.Unit, B.Unit) == 0 && FCString::Strcmp(A.Origin, B.Origin) == 0);
+			TestFalse(TEXT("no bare key"), FString(A.Definition).IsEmpty() || FString(A.Definition).StartsWith(TEXT("Stat.")));
+		}
+		const FString Csv = ToCsv(Snapshot);
+		TestTrue(TEXT("definition in the language, in the CSV"), Csv.Contains(Expected[i]));
+		TestTrue(TEXT("mark, header and date do not change"), Csv.StartsWith(ToCsv(FSnapshot()).Left(ToCsv(FSnapshot()).Find(TEXT("\r\n")) + 2))
+			&& Csv.Contains(TEXT("2026-12-22T07:05:09")));
+		TestEqual(TEXT("the file of the matches does not change"), MatchesToCsv(Snapshot), EnglishMatches);
+
+		TSharedPtr<FJsonObject> Json;
+		if (!TestTrue(TEXT("valid JSON"), FJsonSerializer::Deserialize(TJsonReaderFactory<TCHAR>::Create(ToJson(Snapshot)), Json) && Json.IsValid()))
+		{
+			return false;
+		}
+		TestEqual(TEXT("six limits"), Json->GetArrayField(TEXT("limits")).Num(), 6);
+		Json->RemoveField(TEXT("limits"));
+		for (const TSharedPtr<FJsonValue>& Value : Json->GetArrayField(TEXT("statistics")))
+		{
+			TestTrue(TEXT("a definition"), Value->AsObject()->HasField(TEXT("definition")));
+			Value->AsObject()->RemoveField(TEXT("definition"));
+		}
+		if (!EnglishJson.IsValid())
+		{
+			EnglishJson = Json;
+		}
+		TestTrue(TEXT("the rest of the JSON is the same"), FJsonValue::CompareEqual(FJsonValueObject(Json), FJsonValueObject(EnglishJson)));
+	}
 	return true;
 }
 

@@ -22,15 +22,14 @@ namespace
 	const TCHAR* const FromHost = TEXT("credited_by_match_host");
 	const TCHAR* const Calculated = TEXT("calculated");
 
-	/** What the files do not hold, said in the files themselves (spec 65.2). */
+	/** What the files do not hold, said in the files themselves (spec 65.2). Keys of RixeReportTexts, like the definitions. */
 	const TCHAR* const Limits[] =
 	{
-		TEXT("Statistiques gardées sur ce PC, non vérifiées par un service central."),
-		TEXT("Totaux depuis le début de l'enregistrement sur ce PC ; les parties plus anciennes ne sont pas comptées."),
-		TEXT("Le détail par partie et par carte vient de l'historique : 500 dernières parties terminées au plus, rien avant sa création ni pendant qu'il est désactivé."),
-		TEXT("La période choisie ne concerne que les parties de l'historique ; les autres statistiques sont des totaux."),
-		TEXT("Aucun détail par arme n'est enregistré ; il ne peut donc pas être exporté."),
-		TEXT("Une valeur vide (null en JSON) n'a jamais été enregistrée ou ne peut pas être calculée : ce n'est pas un zéro."),
+		TEXT("Stat.LimitLocal"), TEXT("Stat.LimitSince"),
+		TEXT("Stat.LimitHistory"),
+		TEXT("Stat.LimitPeriod"),
+		TEXT("Stat.LimitWeapons"),
+		TEXT("Stat.LimitEmpty"),
 	};
 
 	TOptional<double> Recorded(const FSnapshot& Snapshot, const FString& Counter)
@@ -64,9 +63,9 @@ namespace
 		{
 			return Recorded(Snapshot, bGunGame ? RixeCareerCounters::ForGunGame(Counter) : FString(Counter));
 		};
-		const auto Add = [&Out, Mode](const TCHAR* Field, const TOptional<double>& Value, int32 Decimals, const TCHAR* Unit, const TCHAR* Origin, const TCHAR* Definition)
+		const auto Add = [&Out, &Snapshot, Mode](const TCHAR* Field, const TOptional<double>& Value, int32 Decimals, const TCHAR* Unit, const TCHAR* Origin, const TCHAR* Definition)
 		{
-			Out.Add({ Mode, Field, Value, Decimals, Unit, Origin, Definition });
+			Out.Add({ Mode, Field, Value, Decimals, Unit, Origin, RixeReportTexts::Get(Definition, Snapshot.Language) });
 		};
 		const TOptional<double> Matches = Get(RixeCareerCounters::MatchesPlayed);
 		TOptional<double> Wins = Get(RixeCareerCounters::Wins);
@@ -83,22 +82,22 @@ namespace
 		const TOptional<double> Kills = Get(RixeCareerCounters::Kills);
 		const TOptional<double> Deaths = Get(RixeCareerCounters::Deaths);
 
-		Add(RixeCareerCounters::MatchesPlayed, Matches, 0, TEXT("matches"), CountedHere, TEXT("Parties terminées pendant que le joueur y était."));
-		Add(RixeCareerCounters::Wins, Wins, 0, TEXT("matches"), CountedHere, TEXT("Parties gagnées."));
-		Add(RixeCareerCounters::Losses, Losses, 0, TEXT("matches"), CountedHere, TEXT("Parties perdues."));
-		Add(RixeCareerCounters::Draws, Draws, 0, TEXT("matches"), CountedHere, TEXT("Parties nulles."));
-		Add(RixeCareerCounters::Kills, Kills, 0, TEXT("kills"), FromHost, TEXT("Éliminations attribuées au joueur par l'hôte de la partie."));
-		Add(RixeCareerCounters::Deaths, Deaths, 0, TEXT("deaths"), CountedHere, TEXT("Morts du joueur."));
-		Add(TEXT("win_rate"), Ratio(Wins, Matches, 100.0), 1, TEXT("percent"), Calculated, TEXT("wins / matches_played x 100."));
-		Add(TEXT("kills_per_death"), Ratio(Kills, Deaths), 2, TEXT("ratio"), Calculated, TEXT("kills / deaths."));
+		Add(RixeCareerCounters::MatchesPlayed, Matches, 0, TEXT("matches"), CountedHere, TEXT("Stat.Matches"));
+		Add(RixeCareerCounters::Wins, Wins, 0, TEXT("matches"), CountedHere, TEXT("Stat.Wins"));
+		Add(RixeCareerCounters::Losses, Losses, 0, TEXT("matches"), CountedHere, TEXT("Stat.Losses"));
+		Add(RixeCareerCounters::Draws, Draws, 0, TEXT("matches"), CountedHere, TEXT("Stat.Draws"));
+		Add(RixeCareerCounters::Kills, Kills, 0, TEXT("kills"), FromHost, TEXT("Stat.Kills"));
+		Add(RixeCareerCounters::Deaths, Deaths, 0, TEXT("deaths"), CountedHere, TEXT("Stat.Deaths"));
+		Add(TEXT("win_rate"), Ratio(Wins, Matches, 100.0), 1, TEXT("percent"), Calculated, TEXT("Stat.WinRate"));
+		Add(TEXT("kills_per_death"), Ratio(Kills, Deaths), 2, TEXT("ratio"), Calculated, TEXT("Stat.KillsPerDeath"));
 		if (!bGunGame)
 		{
-			Add(RixeCareerCounters::Assists, Get(RixeCareerCounters::Assists), 0, TEXT("assists"), FromHost, TEXT("Assistances attribuées au joueur par l'hôte de la partie."));
-			Add(RixeCareerCounters::Contribution, Get(RixeCareerCounters::Contribution), 0, TEXT("points"), Calculated, TEXT("Contribution des parties terminées : 100 par élimination, 60 par assistance, 150 par victoire."));
+			Add(RixeCareerCounters::Assists, Get(RixeCareerCounters::Assists), 0, TEXT("assists"), FromHost, TEXT("Stat.Assists"));
+			Add(RixeCareerCounters::Contribution, Get(RixeCareerCounters::Contribution), 0, TEXT("points"), Calculated, TEXT("Stat.Contribution"));
 			const TOptional<double> Xp = Get(RixeCareerCounters::Xp);
-			Add(RixeCareerCounters::Xp, Xp, 0, TEXT("xp"), CountedHere, TEXT("Expérience totale."));
+			Add(RixeCareerCounters::Xp, Xp, 0, TEXT("xp"), CountedHere, TEXT("Stat.Xp"));
 			Add(TEXT("level"), Xp.IsSet() ? TOptional<double>(static_cast<double>(RixeCareerCounters::Level(static_cast<int64>(Xp.GetValue())))) : TOptional<double>(),
-				0, TEXT("level"), Calculated, TEXT("Niveau : 1 au départ, un de plus tous les 1000 XP."));
+				0, TEXT("level"), Calculated, TEXT("Stat.Level"));
 		}
 	}
 }
@@ -122,6 +121,7 @@ FSnapshot Take(const URixeLocalProfileSubsystem& Profile, EModes Modes, int32 Da
 	Snapshot.ExportedAtUtc = FDateTime::UtcNow();
 	Snapshot.Modes = Modes;
 	Snapshot.Days = Days;
+	Snapshot.Language = RixeReportTexts::Current();
 	Snapshot.Matches = FRixeMatchHistory::Select(Profile.GetMatches(), Filter(Modes, Days), Snapshot.ExportedAtUtc);
 	return Snapshot;
 }
@@ -154,22 +154,22 @@ FString ToCsv(const FSnapshot& Snapshot)
 	{
 		Out += FString::Join(TArray<FString>{ CsvField(Mode), CsvField(Field), CsvField(Value), CsvField(Unit), CsvField(Status), CsvField(Origin), CsvField(Definition) }, TEXT(",")) + TEXT("\r\n");
 	};
-	const auto Info = [&Line](const TCHAR* Field, const FString& Value, const TCHAR* Definition)
+	const auto Info = [&Line, &Snapshot](const TCHAR* Field, const FString& Value, const TCHAR* Definition)
 	{
-		Line(TEXT("export"), Field, Value, FString(), Value.IsEmpty() ? TEXT("unavailable") : TEXT("available"), FString(), Definition);
+		Line(TEXT("export"), Field, Value, FString(), Value.IsEmpty() ? TEXT("unavailable") : TEXT("available"), FString(), RixeReportTexts::Get(Definition, Snapshot.Language));
 	};
-	Info(TEXT("format_version"), LexToString(FormatVersion), TEXT("Version du format de ce fichier."));
-	Info(TEXT("game_version"), Snapshot.GameVersion, TEXT("Version du jeu qui a écrit ce fichier."));
-	Info(TEXT("exported_at_utc"), Snapshot.ExportedAtUtc.ToIso8601(), TEXT("Date de l'export, heure universelle (UTC)."));
-	Info(TEXT("history_period_days"), LexToString(Snapshot.Days), TEXT("Période des parties de l'historique, en jours ; 0 = toutes."));
-	Info(TEXT("history_matches"), LexToString(Snapshot.Matches.Num()), TEXT("Parties de l'historique dans cet export."));
+	Info(TEXT("format_version"), LexToString(FormatVersion), TEXT("Stat.Format"));
+	Info(TEXT("game_version"), Snapshot.GameVersion, TEXT("Stat.GameVersion"));
+	Info(TEXT("exported_at_utc"), Snapshot.ExportedAtUtc.ToIso8601(), TEXT("Stat.ExportedAt"));
+	Info(TEXT("history_period_days"), LexToString(Snapshot.Days), TEXT("Stat.Period"));
+	Info(TEXT("history_matches"), LexToString(Snapshot.Matches.Num()), TEXT("Stat.HistoryMatches"));
 	for (const FRow& Row : Rows(Snapshot))
 	{
 		Line(Row.Mode, Row.Field, ValueText(Row), Row.Unit, StatusText(Row), Row.Origin, Row.Definition);
 	}
 	for (const TCHAR* Limit : Limits)
 	{
-		Line(TEXT("export"), TEXT("limit"), FString(), FString(), FString(), FString(), Limit);
+		Line(TEXT("export"), TEXT("limit"), FString(), FString(), FString(), FString(), RixeReportTexts::Get(Limit, Snapshot.Language));
 	}
 	return Out;
 }
@@ -249,7 +249,7 @@ FString ToJson(const FSnapshot& Snapshot)
 	Json->WriteArrayStart(TEXT("limits"));
 	for (const TCHAR* Limit : Limits)
 	{
-		Json->WriteValue(FString(Limit));
+		Json->WriteValue(FString(RixeReportTexts::Get(Limit, Snapshot.Language)));
 	}
 	Json->WriteArrayEnd();
 	Json->WriteArrayStart(TEXT("statistics"));
