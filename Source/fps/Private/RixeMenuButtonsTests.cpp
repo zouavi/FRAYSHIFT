@@ -171,6 +171,17 @@ bool FRixeMenuGraphicsRowTest::RunTest(const FString& Parameters)
 	URixeGraphicsSubsystem* Graphics = NewObject<URixeGraphicsSubsystem>(Game);
 	TestTrue(TEXT("the preset row is added"), Graphics->AddToMenu(Menu));
 	TestNotNull(TEXT("preset row"), Menu->WidgetTree->FindWidget(TEXT("RixeRowPreset")));
+	// Verify the six real Blueprint buttons have exactly one native graphics receiver, not an old BP callback.
+	for (const TCHAR* Name : { TEXT("BtnFps60"), TEXT("BtnFps120"), TEXT("BtnFps144"), TEXT("BtnFps0"), TEXT("BtnVsOn"), TEXT("BtnVsOff") })
+	{
+		const UButton* Button = Cast<UButton>(Menu->WidgetTree->FindWidget(Name));
+		if (TestNotNull(Name, Button))
+		{
+			const auto Receivers = Button->OnClicked.GetAllObjects();
+			TestTrue(FString::Printf(TEXT("%s only uses the graphics subsystem"), Name), Receivers.Num() == 1 && Receivers[0] == Graphics);
+		}
+	}
+	TestFalse(TEXT("adding the menu again is idempotent"), Graphics->AddToMenu(Menu));
 	for (const TCHAR* Name : { TEXT("RowQuality"), TEXT("RowAA"), TEXT("RowWindow") })
 	{
 		const UWidget* Row = Menu->WidgetTree->FindWidget(Name);

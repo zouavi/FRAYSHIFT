@@ -2497,7 +2497,7 @@
       "text_id": "MenuRow",
       "fr_source": "Qualité graphique",
       "references": [
-        "Source/fps/Private/RixeGraphicsPanel.cpp:1422"
+        "Source/fps/Private/RixeGraphicsPanel.cpp:1471"
       ]
     },
     {
@@ -3065,7 +3065,7 @@
       "text_id": "LabelCouldNotRenameConfiguration221",
       "fr_source": "Configuration non renommée (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:1827"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:1828"
       ]
     },
     {
@@ -3073,7 +3073,7 @@
       "text_id": "LabelCouldNotSaveConfiguration220",
       "fr_source": "Configuration non enregistrée (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeGraphicsPresets.cpp:1811"
+        "Source/fps/Private/RixeGraphicsPresets.cpp:1812"
       ]
     },
     {

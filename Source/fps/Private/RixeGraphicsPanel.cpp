@@ -1377,6 +1377,55 @@ void URixeGraphicsSubsystem::RefreshMenuLabel()
 	}
 }
 
+void URixeGraphicsSubsystem::QuickFps60() { SetFramePacing(60, IsVSyncEnabled()); }
+void URixeGraphicsSubsystem::QuickFps120() { SetFramePacing(120, IsVSyncEnabled()); }
+void URixeGraphicsSubsystem::QuickFps144() { SetFramePacing(144, IsVSyncEnabled()); }
+void URixeGraphicsSubsystem::QuickFpsUnlimited() { SetFramePacing(0, IsVSyncEnabled()); }
+void URixeGraphicsSubsystem::QuickVSyncOn() { SetFramePacing(GetFrameRateLimit(), true); }
+void URixeGraphicsSubsystem::QuickVSyncOff() { SetFramePacing(GetFrameRateLimit(), false); }
+
+void URixeGraphicsSubsystem::BindQuickFramePacing(UUserWidget& Menu)
+{
+	// The legacy Blueprint handlers called ApplySettings directly, bypassing the saved graphics state
+	// and the menu cap. Keep the six existing controls, but route their clicks to the same API as Slate.
+	UWidgetTree& Tree = *Menu.WidgetTree;
+	UButton* Fps60 = Cast<UButton>(Tree.FindWidget(TEXT("BtnFps60")));
+	UButton* Fps120 = Cast<UButton>(Tree.FindWidget(TEXT("BtnFps120")));
+	UButton* Fps144 = Cast<UButton>(Tree.FindWidget(TEXT("BtnFps144")));
+	UButton* Fps0 = Cast<UButton>(Tree.FindWidget(TEXT("BtnFps0")));
+	UButton* VsOn = Cast<UButton>(Tree.FindWidget(TEXT("BtnVsOn")));
+	UButton* VsOff = Cast<UButton>(Tree.FindWidget(TEXT("BtnVsOff")));
+	if (!Fps60 || !Fps120 || !Fps144 || !Fps0 || !VsOn || !VsOff)
+	{
+		// If the known layout ever changes, do not leave a partially hooked legacy bypass.
+		for (const TCHAR* Name : { TEXT("RowFps"), TEXT("RowVsync") })
+		{
+			if (UWidget* Row = Tree.FindWidget(Name)) { Row->SetVisibility(ESlateVisibility::Collapsed); }
+		}
+		return;
+	}
+	for (UButton* Button : { Fps60, Fps120, Fps144, Fps0, VsOn, VsOff }) { Button->OnClicked.Clear(); }
+	Fps60->OnClicked.AddDynamic(this, &URixeGraphicsSubsystem::QuickFps60);
+	Fps120->OnClicked.AddDynamic(this, &URixeGraphicsSubsystem::QuickFps120);
+	Fps144->OnClicked.AddDynamic(this, &URixeGraphicsSubsystem::QuickFps144);
+	Fps0->OnClicked.AddDynamic(this, &URixeGraphicsSubsystem::QuickFpsUnlimited);
+	VsOn->OnClicked.AddDynamic(this, &URixeGraphicsSubsystem::QuickVSyncOn);
+	VsOff->OnClicked.AddDynamic(this, &URixeGraphicsSubsystem::QuickVSyncOff);
+}
+
+void URixeGraphicsSubsystem::RefreshQuickFramePacing()
+{
+	// Refresh the real, displayed Blueprint only (not the standalone widget test fixture).
+	// Its existing RefreshOptions routine draws the selected controls from GameUserSettings.
+	if (UUserWidget* Menu = FrameLimitedMenu.Get())
+	{
+		if (UFunction* Refresh = Menu->FindFunction(TEXT("RefreshOptions")); Refresh && Refresh->NumParms == 0)
+		{
+			Menu->ProcessEvent(Refresh, nullptr);
+		}
+	}
+}
+
 bool URixeGraphicsSubsystem::AddToMenu(UUserWidget* Menu)
 {
 	if (!Menu || !Menu->WidgetTree || Menu->GetClass()->GetName() != TEXT("WBP_RixeMenu_C"))
@@ -1443,6 +1492,7 @@ bool URixeGraphicsSubsystem::AddToMenu(UUserWidget* Menu)
 	Button->OnClicked.AddDynamic(this, &URixeGraphicsSubsystem::HandleMenuButton);
 	MenuLabel = ButtonText;
 	RefreshMenuLabel();
+	BindQuickFramePacing(*Menu);
 
 	// The prototype 4-level row is replaced (DECISIONS_SETTINGS_LICENSE section 3): hidden, the new row takes its place.
 	OldRow->SetVisibility(ESlateVisibility::Collapsed);
