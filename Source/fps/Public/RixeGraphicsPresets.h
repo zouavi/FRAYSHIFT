@@ -454,6 +454,8 @@ private:
 	void HandleWidgetRemoved(UWidget* Widget);
 	void ShowGraphicsPanel();
 	void RefreshMenuLabel();
+	void BindQuickFramePacing(UUserWidget& Menu);
+	void RefreshQuickFramePacing();
 	void SyncMenuLimit();
 	TWeakObjectPtr<UUserWidget> FrameLimitedMenu;
 	bool bMenuLimitApplied = false;
@@ -463,6 +465,13 @@ private:
 
 	UFUNCTION()
 	void HandleMenuButton();
+
+	UFUNCTION() void QuickFps60();
+	UFUNCTION() void QuickFps120();
+	UFUNCTION() void QuickFps144();
+	UFUNCTION() void QuickFpsUnlimited();
+	UFUNCTION() void QuickVSyncOn();
+	UFUNCTION() void QuickVSyncOff();
 
 	FDelegateHandle WidgetAddedHandle;
 	FDelegateHandle WidgetRemovedHandle;

@@ -1603,6 +1603,7 @@ void URixeGraphicsSubsystem::ApplyAndSave()
 	ApplyReflex(State.Reflex);
 	ShowInterfaceSize(State.InterfaceSize);
 	RefreshMenuLabel();
+	RefreshQuickFramePacing();
 	SaveState();
 	OnSettingsApplied.Broadcast();
 	UE_LOG(LogRixeGraphics, Log, TEXT("Applied %s: %s"), *GetActive().DisplayName, *Applied.ToString());
