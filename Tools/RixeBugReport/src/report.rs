@@ -5,6 +5,7 @@ use crate::{Error, Result, STATUS, redact};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub const CATEGORIES: [&str; 7] = [
@@ -105,18 +106,38 @@ pub fn image_extension(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// Read exactly the bounded size observed on the already opened source.
+/// Logs may append after this snapshot; attachments must not grow during the read.
+fn read_snapshot(mut reader: impl Read, size: u64, limit: u64, exact_end: bool) -> Result<Vec<u8>> {
+    if size > limit || usize::try_from(size).is_err() {
+        return Err(Error::Failure("input exceeds byte limit".to_owned()));
+    }
+    let mut bytes = vec![0; size as usize];
+    reader.read_exact(&mut bytes)?;
+    if exact_end && reader.read(&mut [0_u8; 1])? != 0 {
+        return Err(Error::Failure("attachment changed during read".to_owned()));
+    }
+    Ok(bytes)
+}
+
 /// Reads one explicitly chosen attachment and returns (neutral name, bytes).
 pub fn load_attachment(path: &Path, index: usize) -> Result<(String, Vec<u8>)> {
-    let size = fs::metadata(path)
-        .map_err(|e| Error::Failure(format!("cannot read attachment {}: {e}", path.display())))?
-        .len();
+    let file = fs::File::open(path)
+        .map_err(|e| Error::Failure(format!("cannot read attachment {}: {e}", path.display())))?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(Error::Failure(
+            "attachment is not a regular file".to_owned(),
+        ));
+    }
+    let size = metadata.len();
     if size > ATTACHMENT_MAX_BYTES {
         return Err(Error::Failure(format!(
             "attachment {} is {size} bytes, the limit is {ATTACHMENT_MAX_BYTES}",
             path.display()
         )));
     }
-    let bytes = fs::read(path)?;
+    let bytes = read_snapshot(file, size, ATTACHMENT_MAX_BYTES, true)?;
     let ext = image_extension(&bytes).ok_or_else(|| {
         Error::Failure(format!(
             "attachment {} is not a PNG or JPEG image",
@@ -147,16 +168,20 @@ fn decode_log(bytes: &[u8]) -> String {
 }
 
 fn read_log(path: &Path, keep: usize, index: usize) -> Result<String> {
-    let size = fs::metadata(path)
-        .map_err(|e| Error::Failure(format!("cannot read log {}: {e}", path.display())))?
-        .len();
+    let file = fs::File::open(path)
+        .map_err(|e| Error::Failure(format!("cannot read log {}: {e}", path.display())))?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(Error::Failure("log is not a regular file".to_owned()));
+    }
+    let size = metadata.len();
     if size > LOG_FILE_MAX_BYTES {
         return Err(Error::Failure(format!(
             "log {} is larger than 32 MiB",
             path.display()
         )));
     }
-    let text = decode_log(&fs::read(path)?);
+    let text = decode_log(&read_snapshot(file, size, LOG_FILE_MAX_BYTES, false)?);
     Ok(format!(
         "== log-{index} ==\n{}",
         redact::redact_logs(&text, keep)
@@ -553,6 +578,37 @@ mod tests {
             create(&queue_dir, &missing, NOW),
             Err(Error::Failure(_))
         ));
+    }
+
+    #[test]
+    fn snapshot_refuses_oversize_short_or_growing_attachment() {
+        assert!(read_snapshot(&b""[..], 5, 4, false).is_err());
+        assert!(read_snapshot(&b"abc"[..], 4, 4, false).is_err());
+        assert!(read_snapshot(&b"abcde"[..], 4, 4, true).is_err());
+        assert_eq!(read_snapshot(&b"abcde"[..], 4, 4, false).unwrap(), b"abcd");
+        assert_eq!(read_snapshot(&b"abcd"[..], 4, 4, true).unwrap(), b"abcd");
+        assert!(read_snapshot(&b"x"[..], 0, 4, true).is_err());
+    }
+
+    #[test]
+    fn read_log_excludes_unfinished_record_in_utf8_and_utf16() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("synthetic.log");
+        let text = "LogNet: complete\r\nFakePerson@exa";
+        let le: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let be: Vec<u8> = text.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        for bytes in [
+            text.as_bytes().to_vec(),
+            [&[0xFF, 0xFE][..], &le[..]].concat(),
+            [&[0xFE, 0xFF][..], &be[..]].concat(),
+        ] {
+            fs::write(&path, &bytes).unwrap();
+            assert_eq!(
+                read_log(&path, 1, 1).unwrap(),
+                "== log-1 ==\nLogNet: complete\n"
+            );
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+        }
     }
 
     #[test]

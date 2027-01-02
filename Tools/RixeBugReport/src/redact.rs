@@ -43,11 +43,15 @@ const IDENTITY_MARKERS: [&str; 5] = [
     "join succeeded:",
 ];
 
-/// Keeps the last `keep` lines, drops chat and voice lines, redacts the rest.
+/// Keeps the last `keep` newline-terminated records, drops private lines, redacts the rest.
+/// An unfinished trailing record may have been cut through an identifier, path, or email.
 pub fn redact_logs(text: &str, keep: usize) -> String {
     // NUL bytes (UTF-16 without a mark, file damaged by a crash) would hide words from every rule.
     let text = text.replace('\0', "");
-    let lines: Vec<&str> = text.lines().collect();
+    let Some(end) = text.rfind('\n') else {
+        return String::new();
+    };
+    let lines: Vec<&str> = text[..=end].lines().collect();
     let start = lines.len().saturating_sub(keep);
     let mut out = String::new();
     for line in lines[start..].iter().filter(|l| !is_private_line(l)) {
@@ -779,6 +783,19 @@ mod tests {
     }
 
     #[test]
+    fn unfinished_log_record_is_never_retained() {
+        let text = "complete one\ncomplete two\nFakePerson@exa";
+        assert_eq!(redact_logs(text, 1), "complete two\n");
+        assert_eq!(redact_logs(text, 10), "complete one\ncomplete two\n");
+        assert_eq!(redact_logs("FakePerson@exa", 10), "");
+        assert_eq!(
+            redact_logs("complete\r\nFakePerson@exa\r", 10),
+            "complete\n"
+        );
+        assert_eq!(redact_logs("complete\n", 0), "");
+    }
+
+    #[test]
     fn logs_keep_last_n_lines_then_filter() {
         let text = "one\ntwo chat\nthree a@b.com\nfour\n";
         assert_eq!(redact_logs(text, 3), "three <email>\nfour\n");
@@ -967,17 +984,18 @@ mod private_media_tests {
                 "must classify synthetic sensitive log"
             );
             assert!(
-                redact_logs(line, 10).is_empty(),
+                redact_logs(&format!("{line}\n"), 10).is_empty(),
                 "must not export private media"
             );
         }
     }
     #[test]
     fn normal_diagnostics_kept() {
-        let text = "LogAudio: Warning: output failed code=3\nLogRenderer: Error: shader missing\nLogAsset: Warning: file.wavetable invalid";
+        let text = "LogAudio: Warning: output failed code=3\nLogRenderer: Error: shader missing\nLogAsset: Warning: file.wavetable invalid\n";
         let report = redact_logs(text, 10);
         assert!(report.contains("output failed"));
         assert!(report.contains("shader missing"));
+        assert!(report.contains("file.wavetable invalid"));
         assert!(report.contains("wavetable invalid"));
     }
 }
