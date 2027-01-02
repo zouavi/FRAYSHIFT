@@ -1,5 +1,6 @@
 // Atomic, verified writes for the local save files. See RixeSaveFile.h.
 #include "RixeSaveFile.h"
+#include "Containers/StringConv.h"
 
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
@@ -210,7 +211,35 @@ bool RixeSaveFile::ReadSaveClassName(const TArray<uint8>& Bytes, FString& OutCla
 			return true;
 		}
 		// UTF-16: only the branch name of the engine version may use it, the class name is ASCII.
-		return !Out && Skip(int64(-Len) * 2);
+		const int32 Units = -Len;
+		if (Out || Num - Pos < Units * 2)
+		{
+			return false;
+		}
+		// The data may be unaligned: read each little-endian unit byte by byte.
+		auto Unit = [&](int32 Index)
+		{
+			return uint16(Bytes[Pos + Index * 2] | (Bytes[Pos + Index * 2 + 1] << 8));
+		};
+		// Same rule as ASCII: one terminator, at the end only.
+		if (Unit(Units - 1) != 0)
+		{
+			return false;
+		}
+		for (int32 i = 0; i < Units - 1; ++i)
+		{
+			const uint16 Char = Unit(i);
+			if (Char == 0 || StringConv::IsLowSurrogate(Char))
+			{
+				return false;
+			}
+			// A high surrogate needs its low half next; the terminator is at worst the next unit, so i + 1 is in range.
+			if (StringConv::IsHighSurrogate(Char) && !StringConv::IsLowSurrogate(Unit(++i)))
+			{
+				return false;
+			}
+		}
+		return Skip(int64(Units) * 2);
 	};
 
 	int32 Tag = 0, Version = 0, Format = 0, Count = 0;

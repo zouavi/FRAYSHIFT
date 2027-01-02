@@ -43,6 +43,34 @@ namespace
 
 	FString MainPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.txt")); }
 	FString BackupPath(const FString& Dir) { return FPaths::Combine(Dir, TEXT("Career.bak")); }
+	// Recognize a future header before requiring any v1 checksum or payload syntax.
+	// A downgrade cannot assume the new format still uses those details. Cap the
+	// reported version rather than narrowing an arbitrarily large numeric header.
+	int32 RecognizedFutureVersion(const FString& Text)
+	{
+		if (!Text.StartsWith(CareerHeader))
+		{
+			return 0;
+		}
+		int32 LineEnd;
+		if (!Text.FindChar(TEXT('\n'), LineEnd))
+		{
+			LineEnd = Text.Len();
+		}
+		const int32 HeaderLength = FCString::Strlen(CareerHeader);
+		const FString Number = Text.Mid(HeaderLength, LineEnd - HeaderLength).TrimStartAndEnd();
+		if (!Number.IsNumeric())
+		{
+			return 0;
+		}
+		// Match the historical reader's integer part for ordinary numeric versions.
+		const double Value = FCString::Atod(*Number);
+		if (!FMath::IsFinite(Value) || Value >= double(MAX_int32))
+		{
+			return MAX_int32;
+		}
+		return Value >= double(FRixeCareerSave::CurrentVersion) + 1.0 ? int32(Value) : 0;
+	}
 
 	// The backup is another snapshot, possibly written by a newer build. The current
 	// main may still be readable after a downgrade, so check the backup at rotation
@@ -59,31 +87,9 @@ namespace
 		{
 			return false;
 		}
-		// Protect a recognizable future header even if that format no longer has the
-		// v1 SHA256 marker. Do not change the reader or its historical parsing rules.
-		if (Text.StartsWith(CareerHeader))
-		{
-			int32 LineEnd;
-			if (!Text.FindChar(TEXT('\n'), LineEnd))
-			{
-				LineEnd = Text.Len();
-			}
-			const int32 HeaderLength = FCString::Strlen(CareerHeader);
-			const FString Number = Text.Mid(HeaderLength, LineEnd - HeaderLength).TrimStartAndEnd();
-			if (Number.IsNumeric())
-			{
-				// Avoid narrowing an arbitrarily large numeric header to int32. The
-				// historical reader uses the integer part of a numeric version.
-				const double Value = FCString::Atod(*Number);
-				if (!FMath::IsFinite(Value) || Value >= double(FRixeCareerSave::CurrentVersion) + 1.0)
-				{
-					return false;
-				}
-			}
-		}
 		// An ordinary damaged, bounded backup can still be replaced by a valid main,
 		// preserving the existing recovery behavior.
-		return true;
+		return RecognizedFutureVersion(Text) == 0;
 	}
 
 	// Never more than MaxFileBytes are read. The writer emits fewer than 20 KiB, so a larger file is not a career of
@@ -96,11 +102,9 @@ namespace
 		{
 			return FRixeCareerSave::Parse(Text, Out, Version);
 		}
-		int32 LineEnd = INDEX_NONE;
-		if (bTooLarge && Text.StartsWith(CareerHeader) && Text.FindChar(TEXT('\n'), LineEnd))
+		if (bTooLarge)
 		{
-			const FString Number = Text.Mid(FCString::Strlen(CareerHeader), LineEnd - FCString::Strlen(CareerHeader)).TrimEnd();
-			Version = Number.IsNumeric() ? FCString::Atoi(*Number) : 0;
+			Version = RecognizedFutureVersion(Text);
 		}
 		return false;
 	}
@@ -170,7 +174,12 @@ FString FRixeCareerSave::Serialize(const TMap<FString, int64>& Counters)
 bool FRixeCareerSave::Parse(const FString& Text, TMap<FString, int64>& OutCounters, int32& OutVersion)
 {
 	OutCounters.Reset();
-	OutVersion = 0;
+	// Keep recognizable newer snapshots read-only even if they omit the v1 marker.
+	OutVersion = RecognizedFutureVersion(Text);
+	if (OutVersion > CurrentVersion)
+	{
+		return false;
+	}
 	const FString Marker = TEXT("SHA256 ");
 	const int32 HashPos = Text.Find(TEXT("\n") + Marker, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
 	if (HashPos == INDEX_NONE || !Text.StartsWith(CareerHeader))
