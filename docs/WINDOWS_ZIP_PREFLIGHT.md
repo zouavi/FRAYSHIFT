@@ -96,3 +96,15 @@ or real release artefacts):
 ```powershell
 py -3.12 -B -m unittest discover -s Tools/release -p test_release_checkout_guard.py -v
 ```
+
+## Independent launcher-archive preflight
+
+For an already assembled launcher ZIP, run the read-only verification and create a checksum only when both checks agree. Use the trusted SHA-256 recorded at assembly, the exact source checkout and the approved local Microsoft reference; the evidence directory must be new.
+
+```powershell
+py -3.12 Tools/release/gate_launcher_zip.py $zip --sha256 $sha --repo . --reference $reference --evidence-dir $evidence
+```
+
+This wrapper checks the launcher ZIP (not the game ZIP) with the two existing validators, pins both inputs under Windows read locks and requires exact successful JSON and terminal markers. Any warning, unknown output, stderr, changed input or nonzero exit refuses a new checksum. It retains the private proof logs before exclusive checksum creation; it does not overwrite existing proof or run a packaged executable. A pass is not approval for distribution, clean Windows, Microsoft revocation/rights, signed feed or actual launcher operation.
+
+Synthetic regression: `py -3.12 -B -m unittest discover -s Tools/release -p test_gate_launcher_zip.py -v`.
