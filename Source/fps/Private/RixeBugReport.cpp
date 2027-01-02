@@ -539,6 +539,6 @@ namespace RixeBugReport
 
 	bool Delete(const FString& SavedRoot, const FString& Id)
 	{
-		return !Id.IsEmpty() && IFileManager::Get().Delete(*PathOf(SavedRoot, Id), true, true, true);
+		return !Id.IsEmpty() && List(SavedRoot).Contains(Id) && IFileManager::Get().Delete(*PathOf(SavedRoot, Id), true, true, true);
 	}
 }
