@@ -36,8 +36,9 @@ public:
 	void ShowDataPage(bool bData);
 	bool IsDataPageShown() const;
 	TSharedPtr<SRixeSavePanel> GetDataPage() const { return DataPage; }
-	/** "Signaler un bug" (spec 69); ShowDataPage(false) goes back. */
-	void ShowBugPage();
+	/** "Signaler un bug" (spec 69): direct lobby entry closes the overlay on Back; Friends entry returns to the list. */
+	void ShowBugPage(bool bCloseOnBack = false);
+	void BackFromBugPage();
 	bool IsBugPageShown() const;
 	TSharedPtr<SRixeBugReportPanel> GetBugPage() const { return BugPage; }
 	const FString& GetStatus() const { return Status; }
@@ -55,6 +56,7 @@ private:
 	FString DisplayName;
 	FString Status;
 	int32 RowCount = 0;
+	bool bBugBackClosesPanel = false;
 	FSimpleDelegate OnClose;
 	TSharedPtr<SEditableTextBox> CodeBox;
 	TSharedPtr<SEditableTextBox> PseudonymBox;

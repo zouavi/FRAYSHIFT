@@ -463,7 +463,7 @@ void ARixeLobbyView::OpenBugReport()
 	Profile->OpenFriendsPanel();
 	const TSharedPtr<SRixeFriendsPanel> Panel = Profile->GetFriendsPanel();
 	if (!Panel) return;
-	Panel->ShowBugPage();
+	Panel->ShowBugPage(true);
 	FInputModeUIOnly Mode;
 	Mode.SetWidgetToFocus(Panel->GetInitialFocus());
 	PC->SetInputMode(Mode);

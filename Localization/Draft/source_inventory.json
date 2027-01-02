@@ -1471,7 +1471,7 @@
       "text_id": "Empty",
       "fr_source": "Aucun ami enregistré.",
       "references": [
-        "Source/fps/Private/RixeFriendsPanel.cpp:303"
+        "Source/fps/Private/RixeFriendsPanel.cpp:313"
       ]
     },
     {
@@ -1487,7 +1487,7 @@
       "text_id": "LabelFriendCodeCopiedOnlyShareItWithP179",
       "fr_source": "Votre code ami est copié. Envoyez-le seulement aux personnes de votre choix.",
       "references": [
-        "Source/fps/Private/RixeFriendsPanel.cpp:269"
+        "Source/fps/Private/RixeFriendsPanel.cpp:279"
       ]
     },
     {
@@ -1495,7 +1495,7 @@
       "text_id": "LabelFriendRemoved178",
       "fr_source": "Ami retiré.",
       "references": [
-        "Source/fps/Private/RixeFriendsPanel.cpp:255"
+        "Source/fps/Private/RixeFriendsPanel.cpp:265"
       ]
     },
     {
@@ -1503,7 +1503,7 @@
       "text_id": "LabelPasteAFriendCodeFirst177",
       "fr_source": "Collez d'abord le code d'un ami.",
       "references": [
-        "Source/fps/Private/RixeFriendsPanel.cpp:226"
+        "Source/fps/Private/RixeFriendsPanel.cpp:236"
       ]
     },
     {
@@ -1527,7 +1527,7 @@
       "text_id": "Remove",
       "fr_source": "Retirer",
       "references": [
-        "Source/fps/Private/RixeFriendsPanel.cpp:292"
+        "Source/fps/Private/RixeFriendsPanel.cpp:302"
       ]
     },
     {
