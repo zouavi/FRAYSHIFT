@@ -16,6 +16,26 @@ PRIVATE_DIRS = {".git", ".idea", ".vs", "intermediate", "saved",
                 "deriveddatacache", "appdata", "crashreports"}
 PRIVATE_SUFFIXES = {".log", ".sav", ".dmp", ".pem", ".key", ".pfx", ".p12"}
 PRIVATE_NAMES = {"career.txt", "id_rsa", "id_ed25519", "credentials.json"}
+# Save files are private even when copied out of Saved/ by mistake. Keep
+# Version.txt unrestricted by itself: it is also a common release metadata name.
+PLAYER_DIRS = {"rixelocal", "rixesafety", "savegames"}
+PLAYER_NAMES = {"career.txt", "career.bak", "matches.txt", "matches.bak",
+                "profile.txt", "profile.bak", "friends.txt", "friends.bak",
+                "servers.txt", "servers.bak", "blocked.txt", "backupfolder.txt",
+                "graphics.json", "logcleanuppending.txt"}
+PLAYER_KEPT_COPY = re.compile(
+    r"(?:career|matches|profile|friends|servers|blocked|version|graphics)\."
+    r"(?:corrupt|conflict|before-import|illisible)-[0-9]{8}-[0-9]{6}(?:-[0-9]+)?\.(?:txt|bak|json)"
+)
+PLAYER_EXPORT = re.compile(r"rixe-statistiques-[0-9]{8}-[0-9]{6}(?:-[0-9]+)?(?:-parties)?\.(?:csv|json)")
+
+
+def local_player_artifact(path):
+    leaf = path[-1]
+    return (bool(PLAYER_DIRS.intersection(path)) or leaf in PLAYER_NAMES or
+            leaf.endswith(".tmp") and leaf[:-4] in PLAYER_NAMES or
+            bool(PLAYER_KEPT_COPY.fullmatch(leaf)) or bool(PLAYER_EXPORT.fullmatch(leaf)) or
+            leaf.endswith(".rixe"))
 # Manifest trial_audio_private_preview: never put this track in a release ZIP.
 PRIVATE_PREVIEW_MEDIA_NAMES = {"drift.wav"}
 
@@ -52,6 +72,8 @@ def audit_entries(entries, *, require_shipping_layout=False, runtime_installer="
                 leaf == ".env" or leaf.startswith(".env.") or
                 any(leaf.endswith(ext) for ext in PRIVATE_SUFFIXES)):
             problems["private or development-only path"] += 1
+        if local_player_artifact(key):
+            problems["private local-player artifact"] += 1
         if leaf in PRIVATE_PREVIEW_MEDIA_NAMES and not entry.is_dir():
             problems["private-preview-only media"] += 1
         if key in seen:

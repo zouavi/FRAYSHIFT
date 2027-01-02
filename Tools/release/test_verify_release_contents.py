@@ -318,6 +318,18 @@ class Contents(unittest.TestCase):
                          [f"FAIL: invalid Windows path: entry #{n}" for n in (first, first + 2)])
         self.assert_private(err)
 
+    def test_detached_player_artifact_is_refused_before_reading_contents(self):
+        for name in ("detached/Matches.txt", "detached/Friends.txt", "detached/RixeLocal/renamed.txt",
+                     "detached/RIXE-Statistiques-20270102-140000.json", "detached/renamed.rixe"):
+            with self.subTest(name=name), mock.patch.object(v, "check") as check:
+                code, out, err = self.run_zip(game() | {name: b"synthetic-private"})
+                check.assert_not_called()
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("private local-player artifact: " + ADDED, err)
+                self.assertIn("contents not checked", err)
+                self.assertNotIn(name, err)
+                self.assertNotIn("synthetic-private", err)
+
     def test_private_path_does_not_stop_the_content_check(self):
         err = self.refused(lambda f: f.update({"Saved/Fictif.txt": rb"C:\Users\fictif\x"}),
                            "private or development-only path (1)")

@@ -29,7 +29,8 @@ RUNTIME_INSTALLER = "vc_redist.x64.exe"
 # Our own program names: the only ones that may be repeated in a message, in this spelling.
 KNOWN_PROGRAMS = {"frayshift-launcher.exe", "rixe-integrity.exe", "rixe-bugreport.exe", "rixe-netcheck.exe"}
 # Reasons given by audit_entries() for which no member is read at all.
-STOP_REASONS = ("invalid Windows path", "encrypted entry", "private-preview-only media")
+STOP_REASONS = ("invalid Windows path", "encrypted entry", "private-preview-only media",
+                "private local-player artifact")
 # Known exact private-preview audio digest from ASSET_PROVENANCE_MANIFEST.json.
 # Independent of the archive name or older checkout path gate; no audio read
 # from the project, no extraction; reuse the existing streaming SHA-256.
