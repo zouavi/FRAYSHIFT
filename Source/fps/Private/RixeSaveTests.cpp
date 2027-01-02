@@ -5,6 +5,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Internationalization/TextLocalizationManager.h"
 #include "RixeCareerSave.h"
 #include "RixeLocalProfileSubsystem.h"
 #include "RixeSaveFile.h"
@@ -310,6 +311,118 @@ bool FRixeSaveConflictTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("damaged server list kept"), Count(Dir, TEXT("Servers.corrupt-*.txt")), 1);
 
 	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeRecordPrivacyTest, "RIXE.Save.RecordPrivacy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeRecordPrivacyTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeSaveTest;
+	const FString Sandbox = Root(*FGuid::NewGuid().ToString());
+	const FString Saved = Sandbox / TEXT("Saved");
+	URixeLocalProfileSubsystem* P = Profile(Saved);
+	const FString Sample = TEXT("-Canopy-v3-open-move2.txt");
+	const FString Previous = Saved / (P->GetLocalId().ToUpper() + Sample);
+	auto Plant = [this](const FString& Path)
+	{
+		TestTrue(TEXT("synthetic file created"), RixeSaveFile::WriteText(Path, TEXT("12.34")));
+	};
+	Plant(Previous);
+	P->ResetAllData();
+	TestEqual(TEXT("profile-only reset leaves records alone"), Read(Previous), FString(TEXT("12.34")));
+
+	const FString OldId = TEXT("11111111111111111111111111111111");
+	TestTrue(TEXT("fixture id written"), RixeSaveFile::WriteText(Saved / TEXT("RixeLocal/Profile.txt"), OldId));
+	P->ReloadFromDisk();
+	TestEqual(TEXT("fixture loaded"), P->GetLocalId(), OldId);
+	TArray<FString> Records;
+	for (const FString& Prefix : { OldId, FString(TEXT("Guest")) })
+	{
+		for (const TCHAR* Name : { TEXT("-Canopy-v3-open-move2.txt"), TEXT("-Drift-v3-open-move2.txt"),
+			TEXT("-Canopy-v2-flow-hard-move2.txt"), TEXT("-Canopy-v2-flow-easy-move2.txt"),
+			TEXT("-Drift-v2-flow-hard-move2.txt"), TEXT("-Drift-v2-flow-easy-move2.txt") })
+		{
+			const FString File = Saved / (Prefix + Name);
+			Records.Add(File);
+			Records.Add(File + TEXT(".tmp"));
+		}
+	}
+	const TArray<FString> Keep = { Previous, Saved / TEXT("personal-export.txt"), Saved / TEXT("unrelated.log"),
+		Saved / TEXT("dummy-other-profile-note.txt"), Saved / TEXT("Guest-Canopy-v3-open-move2.txt.bak"),
+		Sandbox / TEXT("External") / (OldId + Sample), Saved / TEXT("sub") / (OldId + Sample) };
+	for (const FString& Path : Keep) Plant(Path);
+	const auto Locations = P->GetManagedDataLocations();
+	TestEqual(TEXT("profile and Guest records plus their temporary files"), Locations.Num(), 33 + 24);
+	for (const FString& Path : Records)
+	{
+		TestTrue(TEXT("record inventoried"), Locations.Contains(Path));
+		Plant(Path);
+	}
+
+	const TSharedRef<SRixeFriendsPanel> Friends = SNew(SRixeFriendsPanel).Profile(P).DisplayName(TEXT("Test"));
+	Friends->ShowDataPage(true);
+	const auto Page = Friends->GetDataPage();
+	TestFalse(TEXT("first click only arms"), Page->Erase());
+	Friends->ShowDataPage(false);
+	Friends->ShowDataPage(true);
+	TestFalse(TEXT("reopening cancels confirmation"), Page->IsEraseArmed());
+	for (const FString& Path : Records) TestEqual(TEXT("cancel preserved record"), Read(Path), FString(TEXT("12.34")));
+
+#if PLATFORM_WINDOWS
+	{
+		TUniquePtr<IFileHandle> Lock(FPlatformFileManager::Get().GetPlatformFile().OpenRead(*Records.Last()));
+		TestNotNull(TEXT("record locked"), Lock.Get());
+		Page->Erase();
+		TestFalse(TEXT("refusal is not success"), Page->Erase());
+		TestFalse(TEXT("error visible"), Page->GetStatus().IsEmpty());
+		TestEqual(TEXT("retry id retained on disk"), Profile(Saved)->GetLocalId(), OldId);
+	}
+	for (const FString& Path : Records) Plant(Path);
+#endif
+	P->AddToCountersInBackground({ { TEXT("xp"), 123 } });
+	TestFalse(TEXT("retry needs confirmation"), Page->Erase());
+	TestTrue(TEXT("confirmed erase"), Page->Erase());
+	URixeLocalProfileSubsystem* Reloaded = Profile(Saved);
+	TestTrue(TEXT("fresh persistent identity"), Reloaded->GetLocalId() != OldId && Reloaded->GetLocalId() == P->GetLocalId());
+	TestEqual(TEXT("no delayed career restore"), Reloaded->GetCounter(TEXT("xp")), int64(0));
+	for (const FString& Path : Records) TestFalse(TEXT("record absent after reload"), IFileManager::Get().FileExists(*Path));
+	for (const FString& Path : Keep) TestEqual(TEXT("unmanaged file unchanged"), Read(Path), FString(TEXT("12.34")));
+
+#if PLATFORM_WINDOWS && WITH_EDITOR
+	auto& Loc = FTextLocalizationManager::Get();
+	const bool bPreview = Loc.IsGameLocalizationPreviewEnabled();
+	struct FMessages { const TCHAR* Language; const TCHAR* Failure; const TCHAR* Success; };
+	const FMessages Messages[] = {
+		{ TEXT("fr"), TEXT("Effacement incomplet"), TEXT("Toutes vos données") },
+		{ TEXT("en"), TEXT("Could not delete"), TEXT("All local game data erased") },
+		{ TEXT("ja"), TEXT("削除できませんでした"), TEXT("削除しました") },
+		{ TEXT("zh-Hans"), TEXT("无法删除"), TEXT("已清除") }
+	};
+	for (const auto& Expected : Messages)
+	{
+		Loc.EnableGameLocalizationPreview(Expected.Language);
+		Loc.WaitForAsyncTasks();
+		const FString Path = Saved / (P->GetLocalId().ToUpper() + Sample);
+		Plant(Path);
+		{
+			TUniquePtr<IFileHandle> Lock(FPlatformFileManager::Get().GetPlatformFile().OpenRead(*Path));
+			Page->Erase();
+			TestFalse(TEXT("locked record retained"), Page->Erase());
+			TestTrue(Expected.Language, Page->GetStatus().Contains(Expected.Failure));
+			AddInfo(FString(Expected.Language) + TEXT(" refusal: ") + Page->GetStatus());
+		}
+		Page->Erase();
+		TestTrue(TEXT("retry succeeded"), Page->Erase() && !IFileManager::Get().FileExists(*Path));
+		TestTrue(Expected.Language, Page->GetStatus().Contains(Expected.Success));
+		AddInfo(FString(Expected.Language) + TEXT(" confirmed: ") + Page->GetStatus());
+	}
+	if (bPreview) Loc.EnableGameLocalizationPreview();
+	else Loc.DisableGameLocalizationPreview();
+	Loc.WaitForAsyncTasks();
+#endif
+	IFileManager::Get().DeleteDirectory(*Sandbox, false, true);
 	return true;
 }
 

@@ -39,6 +39,10 @@
 #include "RixeTeamColours.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 
+#if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
+#endif
+
 namespace
 {
 	constexpr int32 MaxNameLength = 20;
@@ -1850,6 +1854,63 @@ URixeLocalProfileSubsystem::FSecureDone URixeLocalProfileSubsystem::ChatNote() c
 
 namespace
 {
+	FString IncompleteReset(int32 Count)
+	{
+		return FString::Format(*NSLOCTEXT("RixeLocalProfileSubsystem", "LabelCouldNotDelete0LocationsCloseThe378", "Effacement incomplet : {0} emplacement(s) n'ont pas pu être supprimés (fichier ouvert ?). Fermez le jeu puis recommencez.").ToString(), {FString::FromInt(Count)});
+	}
+
+	// ARixeTrial::RecordPath writes directly under Saved. Only the current id and Guest belong to this reset.
+	TArray<FString> TrialRecords(const FString& Root, const FString& LocalId)
+	{
+		TArray<FString> Prefixes = { TEXT("Guest") };
+		FGuid Id;
+		if (FGuid::ParseExact(LocalId, EGuidFormats::Digits, Id))
+		{
+			Prefixes.Add(Id.ToString(EGuidFormats::Digits));
+		}
+		TArray<FString> Paths;
+		for (const FString& Prefix : Prefixes)
+		{
+			for (const TCHAR* Map : { TEXT("-Canopy"), TEXT("-Drift") })
+			{
+				for (const TCHAR* Version : { TEXT("-v3-open-move2.txt"), TEXT("-v2-flow-easy-move2.txt"), TEXT("-v2-flow-hard-move2.txt") })
+				{
+					const FString Path = Root / (Prefix + Map + Version);
+					Paths.Add(Path);
+					Paths.Add(Path + TEXT(".tmp")); // RixeSaveFile::Write interrupted before replacement
+				}
+			}
+		}
+		return Paths;
+	}
+
+#if PLATFORM_WINDOWS
+	bool SafeResetRoot(FString Path)
+	{
+		Path = FPaths::ConvertRelativePathToFull(Path);
+		FPaths::NormalizeDirectoryName(Path);
+		while (Path.Len() > 3)
+		{
+			const DWORD Attr = ::GetFileAttributesW(*Path);
+			if (Attr == INVALID_FILE_ATTRIBUTES || (Attr & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
+			Path = FPaths::GetPath(Path);
+		}
+		return true;
+	}
+#endif
+
+	bool DeleteTrialRecord(const FString& Path)
+	{
+#if PLATFORM_WINDOWS
+		const DWORD Attr = ::GetFileAttributesW(*Path);
+		if (Attr == INVALID_FILE_ATTRIBUTES) return ::GetLastError() == ERROR_FILE_NOT_FOUND;
+		// Never recurse into an unexpected directory or follow links, even to clear read-only flags.
+		return !(Attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) && ::DeleteFileW(*Path);
+#else
+		return IFileManager::Get().Delete(*Path, false, false, true);
+#endif
+	}
+
 	const TCHAR* LogCleanupFlag = TEXT("LogCleanupPending.txt");
 
 	// Deletes every file of the Logs folder except the running log. Returns the number of files left.
@@ -1879,9 +1940,8 @@ FString URixeLocalProfileSubsystem::SavedRoot() const
 	return SavedRootOverride.IsEmpty() ? FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()) : SavedRootOverride;
 }
 
-TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
+static TArray<FString> OtherManagedLocations(const FString& Root, bool bLive)
 {
-	const FString Root = SavedRoot();
 	// Keep this list in step with PRIVACY_RULES.md (player data locations).
 	TArray<FString> L;
 	L.Add(FPaths::Combine(Root, TEXT("RixeSafety")));								// local block list
@@ -1895,21 +1955,46 @@ TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
 		}
 	}
 	L.Add(FPaths::Combine(Root, TEXT("RixeEpic.txt")));								// legacy optional Epic account choice
-	const FString ConfigDir = SavedRootOverride.IsEmpty() ? FPaths::GeneratedConfigDir() : FPaths::Combine(Root, TEXT("Config/"));
+	const FString ConfigDir = bLive ? FPaths::GeneratedConfigDir() : FPaths::Combine(Root, TEXT("Config/"));
 	L.Add(FPaths::ConvertRelativePathToFull(FConfigCacheIni::GetDestIniFilename(TEXT("GameUserSettings"), nullptr, *ConfigDir)));	// graphics settings
 	L.Add(FPaths::Combine(Root, TEXT("Crashes")));									// crash reports
 	L.Add(FPaths::Combine(Root, TEXT("Logs")));										// logs (the running log is removed at the next start)
 	return L;
 }
 
+TArray<FString> URixeLocalProfileSubsystem::GetManagedDataLocations() const
+{
+	TArray<FString> L = OtherManagedLocations(SavedRoot(), SavedRootOverride.IsEmpty());
+	L.Append(TrialRecords(SavedRoot(), LocalId));
+	return L;
+}
+
 FString URixeLocalProfileSubsystem::ResetAllGameData()
 {
+	bool bComplete;
+	return TryResetAllGameData(bComplete);
+}
+
+FString URixeLocalProfileSubsystem::TryResetAllGameData(bool& bComplete)
+{
+	bComplete = false;
+	DropSecureJob();
 	FinishCareerWrite();
 	const FString Root = SavedRoot();
 	const FString LogsDir = FPaths::Combine(Root, TEXT("Logs"));
 	const FString RunningLog = SavedRootOverride.IsEmpty() ? RunningLogFile() : FString();
 	TArray<FString> Failed;
-	for (const FString& Path : GetManagedDataLocations())
+#if PLATFORM_WINDOWS
+	if (!SafeResetRoot(Root)) return IncompleteReset(1);
+#endif
+	// Keep the identity on failure so a retry (even after restart) can still find every record.
+	for (const FString& Record : TrialRecords(Root, LocalId))
+	{
+		if (!DeleteTrialRecord(Record)) Failed.Add(Record);
+	}
+	if (!Failed.IsEmpty()) return IncompleteReset(Failed.Num());
+
+	for (const FString& Path : OtherManagedLocations(Root, SavedRootOverride.IsEmpty()))
 	{
 		if (Path == LogsDir)
 		{
@@ -2001,8 +2086,9 @@ FString URixeLocalProfileSubsystem::ResetAllGameData()
 	if (Failed.Num() > 0)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("RixeLocalProfile: reset could not delete: %s"), *FString::Join(Failed, TEXT(", ")));
-		return FString::Format(*NSLOCTEXT("RixeLocalProfileSubsystem", "LabelCouldNotDelete0LocationsCloseThe378", "Effacement incomplet : {0} emplacement(s) n'ont pas pu être supprimés (fichier ouvert ?). Fermez le jeu puis recommencez.").ToString(), {FString::FromInt(Failed.Num())});
+		return IncompleteReset(Failed.Num());
 	}
+	bComplete = true;
 	return NSLOCTEXT("RixeLocalProfileSubsystem", "LabelAllLocalGameDataErasedIdNameFrie379", "Toutes vos données de jeu sur ce PC ont été effacées (identifiant, pseudonyme, amis, serveurs favoris, progression, blocages, réglages, viseur, journaux, rapports de plantage). Redémarrez le jeu pour revenir aux réglages par défaut. Ne sont pas supprimés : les sauvegardes de votre dossier externe, les codes copiés ailleurs et les copies de Windows ou d'un service de stockage.").ToString();
 }
 

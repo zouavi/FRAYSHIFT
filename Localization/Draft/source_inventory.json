@@ -4167,7 +4167,7 @@
       "text_id": "LabelAllLocalGameDataErasedIdNameFrie379",
       "fr_source": "Toutes vos données de jeu sur ce PC ont été effacées (identifiant, pseudonyme, amis, serveurs favoris, progression, blocages, réglages, viseur, journaux, rapports de plantage). Redémarrez le jeu pour revenir aux réglages par défaut. Ne sont pas supprimés : les sauvegardes de votre dossier externe, les codes copiés ailleurs et les copies de Windows ou d'un service de stockage.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:2006"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:2092"
       ]
     },
     {
@@ -4175,7 +4175,7 @@
       "text_id": "LabelBackupFailedCheckFreeSpaceAndWri368",
       "fr_source": "Échec de l'écriture de la sauvegarde (dossier en lecture seule ou plein ?).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1665"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1669"
       ]
     },
     {
@@ -4183,7 +4183,7 @@
       "text_id": "LabelBackupFileMissingOrUnreadable374",
       "fr_source": "Fichier de sauvegarde introuvable ou illisible.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1742"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1746"
       ]
     },
     {
@@ -4191,7 +4191,7 @@
       "text_id": "LabelBackupFolder0BackupsHereAreEncry365",
       "fr_source": "Dossier de sauvegarde : {0}. Les sauvegardes y sont toujours chiffrées. Si ce dossier est synchronisé par un service, ce service voit le nom, la taille et la date des fichiers et peut garder d'anciennes versions.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1633"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1637"
       ]
     },
     {
@@ -4199,7 +4199,7 @@
       "text_id": "LabelBackupFolderForgottenExistingFil360",
       "fr_source": "Dossier de sauvegarde oublié. Les fichiers déjà écrits dans ce dossier ne sont pas supprimés.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1606"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1610"
       ]
     },
     {
@@ -4207,7 +4207,7 @@
       "text_id": "LabelBackupOrRestoreAlreadyInProgress376",
       "fr_source": "Une sauvegarde ou une restauration est déjà en cours.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1782"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1786"
       ]
     },
     {
@@ -4215,7 +4215,7 @@
       "text_id": "LabelCannotBackUpTheCurrentProfileNoC328",
       "fr_source": "Impossible de conserver le profil actuel avant l'import. Rien n'a été changé.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1070"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1074"
       ]
     },
     {
@@ -4223,7 +4223,7 @@
       "text_id": "LabelChooseAFolderOutsideTheGameDataC363",
       "fr_source": "Choisissez un dossier hors des données du jeu (elles sont effacées par /profil effacer).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1624"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1628"
       ]
     },
     {
@@ -4231,7 +4231,7 @@
       "text_id": "LabelConnectingToServer325",
       "fr_source": "Connexion au serveur...",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:843"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:847"
       ]
     },
     {
@@ -4239,7 +4239,7 @@
       "text_id": "LabelCouldNotClearEverythingAFileIsLo359",
       "fr_source": "Effacement incomplet : un fichier est verrouillé. Réessayez.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1533"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1537"
       ]
     },
     {
@@ -4247,7 +4247,7 @@
       "text_id": "LabelCouldNotDelete0LocationsCloseThe378",
       "fr_source": "Effacement incomplet : {0} emplacement(s) n'ont pas pu être supprimés (fichier ouvert ?). Fermez le jeu puis recommencez.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:2004"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1859"
       ]
     },
     {
@@ -4255,7 +4255,7 @@
       "text_id": "LabelCouldNotRemoveFriend313",
       "fr_source": "Ami non retiré (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:590"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:594"
       ]
     },
     {
@@ -4263,7 +4263,7 @@
       "text_id": "LabelCouldNotRemoveServer322",
       "fr_source": "Serveur non retiré (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:819"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:823"
       ]
     },
     {
@@ -4271,7 +4271,7 @@
       "text_id": "LabelCouldNotSaveDisplayName315",
       "fr_source": "Pseudonyme non enregistré (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:718"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:722"
       ]
     },
     {
@@ -4279,7 +4279,7 @@
       "text_id": "LabelCouldNotSaveFriend309",
       "fr_source": "Ami non enregistré (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:534"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:538"
       ]
     },
     {
@@ -4287,7 +4287,7 @@
       "text_id": "LabelCouldNotSaveProgress332",
       "fr_source": " Progression non enregistrée (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1142"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1146"
       ]
     },
     {
@@ -4295,7 +4295,7 @@
       "text_id": "LabelCouldNotSaveServer320",
       "fr_source": "Serveur non enregistré (écriture impossible).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:793"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:797"
       ]
     },
     {
@@ -4303,7 +4303,7 @@
       "text_id": "LabelCouldNotSaveSettingWriteDenied355",
       "fr_source": "Réglage non enregistré : écriture refusée.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1516"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1520"
       ]
     },
     {
@@ -4311,7 +4311,7 @@
       "text_id": "LabelCouldNotSaveTheFolderSelection364",
       "fr_source": "Impossible d'enregistrer le choix du dossier.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1629"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1633"
       ]
     },
     {
@@ -4319,7 +4319,7 @@
       "text_id": "LabelDisplayNameSaved0316",
       "fr_source": "Pseudonyme enregistré : {0}",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:722"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:726"
       ]
     },
     {
@@ -4327,7 +4327,7 @@
       "text_id": "LabelEmptyOrInvalidDisplayName314",
       "fr_source": "Pseudonyme vide ou inutilisable.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:709"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:713"
       ]
     },
     {
@@ -4335,7 +4335,7 @@
       "text_id": "LabelEncryptedBackupSaved0WithoutTheP369",
       "fr_source": "Sauvegarde chiffrée écrite : {0}. Sans le mot de passe elle est illisible et aucune récupération n'existe.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1670"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1674"
       ]
     },
     {
@@ -4343,7 +4343,7 @@
       "text_id": "LabelEncryptedExportCodeCopiedKeepYou348",
       "fr_source": "Code d'export chiffré copié dans le presse-papiers. Sans le mot de passe, il est illisible : ne le perdez pas, il n'existe aucune récupération.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1347"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1351"
       ]
     },
     {
@@ -4351,7 +4351,7 @@
       "text_id": "LabelEncrypting377",
       "fr_source": "Chiffrement en cours…",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1785"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1789"
       ]
     },
     {
@@ -4359,7 +4359,7 @@
       "text_id": "LabelEnterAFullPathEGDBackupsRixe361",
       "fr_source": "Indiquez un chemin complet, par exemple D:\\Sauvegardes.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1612"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1616"
       ]
     },
     {
@@ -4367,7 +4367,7 @@
       "text_id": "LabelEnterAServerName317",
       "fr_source": "Donnez un nom à ce serveur.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:767"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:771"
       ]
     },
     {
@@ -4375,7 +4375,7 @@
       "text_id": "LabelEnterTheFullBackupFilePath372",
       "fr_source": "Indiquez le chemin complet du fichier de sauvegarde.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1729"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1733"
       ]
     },
     {
@@ -4383,7 +4383,7 @@
       "text_id": "LabelExportCodeCopiedProfileFriendsPr344",
       "fr_source": "Code d'export copié dans le presse-papiers (profil, amis, progression, blocages et serveurs ; non chiffré, sans les réglages : utilisez exporter-chiffre). Ne le partagez pas.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1305"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1309"
       ]
     },
     {
@@ -4391,7 +4391,7 @@
       "text_id": "LabelFileTooLargeForARixeBackupNoChan373",
       "fr_source": "Fichier de sauvegarde trop gros : ce n'est pas une sauvegarde RIXE. Rien n'a été changé.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1736"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1740"
       ]
     },
     {
@@ -4399,7 +4399,7 @@
       "text_id": "LabelFilesRestored0334",
       "fr_source": " Fichiers restaurés : {0}.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1149"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1153"
       ]
     },
     {
@@ -4407,7 +4407,7 @@
       "text_id": "LabelFolderDoesNotExistCreateItFirst362",
       "fr_source": "Ce dossier n'existe pas. Créez-le d'abord.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1617"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1621"
       ]
     },
     {
@@ -4415,7 +4415,7 @@
       "text_id": "LabelFriendAdded0312",
       "fr_source": "Ami ajouté : {0}.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:560"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:564"
       ]
     },
     {
@@ -4423,7 +4423,7 @@
       "text_id": "LabelFriendCodeCopied0339",
       "fr_source": "Code ami copié dans le presse-papiers : {0}",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1261"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1265"
       ]
     },
     {
@@ -4431,7 +4431,7 @@
       "text_id": "LabelFriendListFull311",
       "fr_source": "Liste d'amis pleine.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:552"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:556"
       ]
     },
     {
@@ -4439,7 +4439,7 @@
       "text_id": "LabelFriendUpdated0310",
       "fr_source": "Ami mis à jour : {0}.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:546"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:550"
       ]
     },
     {
@@ -4447,7 +4447,7 @@
       "text_id": "LabelFriends01759",
       "fr_source": "Amis ({0}) : {1}",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1298"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1302"
       ]
     },
     {
@@ -4455,7 +4455,7 @@
       "text_id": "LabelFriendsOpenEscToClose340",
       "fr_source": "Écran Amis ouvert (Échap pour fermer).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1270"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1274"
       ]
     },
     {
@@ -4463,7 +4463,7 @@
       "text_id": "LabelHistoryClearedTotalStatsAndXpKep358",
       "fr_source": "Historique des parties effacé. Vos statistiques totales et votre XP sont conservées.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1532"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1536"
       ]
     },
     {
@@ -4471,7 +4471,7 @@
       "text_id": "LabelHistoryOffExistingMatchesKeptFut357",
       "fr_source": "Historique désactivé : les prochaines parties ne seront pas gardées. Celles déjà enregistrées restent.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1518"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1522"
       ]
     },
     {
@@ -4479,7 +4479,7 @@
       "text_id": "LabelHistoryOnFutureCompletedMatchesW356",
       "fr_source": "Historique activé : les prochaines parties terminées seront gardées sur ce PC.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1517"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1521"
       ]
     },
     {
@@ -4487,7 +4487,7 @@
       "text_id": "LabelImportCodeTooLongNoChangesMade326",
       "fr_source": "Code d'import trop long. Rien n'a été changé.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:950"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:954"
       ]
     },
     {
@@ -4495,7 +4495,7 @@
       "text_id": "LabelImportFailedWriteDeniedCurrentPr329",
       "fr_source": "Import impossible : écriture refusée. Le profil actuel est conservé.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1085"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1089"
       ]
     },
     {
@@ -4503,7 +4503,7 @@
       "text_id": "LabelInvalidAddressExample20301135Or2318",
       "fr_source": "Adresse invalide : attendu par exemple 203.0.113.5 ou 203.0.113.5:7777.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:772"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:776"
       ]
     },
     {
@@ -4511,8 +4511,8 @@
       "text_id": "LabelInvalidFriendCode307",
       "fr_source": "Code ami invalide.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:500",
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:516"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:504",
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:520"
       ]
     },
     {
@@ -4520,7 +4520,7 @@
       "text_id": "LabelInvalidImportCodeNoChangesMade327",
       "fr_source": "Code d'import invalide. Rien n'a été changé.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:960"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:964"
       ]
     },
     {
@@ -4528,7 +4528,7 @@
       "text_id": "LabelMatchesSkipped0335",
       "fr_source": " Parties ignorées : {0}.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1153"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1157"
       ]
     },
     {
@@ -4536,7 +4536,7 @@
       "text_id": "LabelNoBackupFolderSelectedUseProfilD370",
       "fr_source": "Aucun dossier de sauvegarde choisi. Utilisez /profil dossier CHEMIN ou indiquez le fichier.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1701"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1705"
       ]
     },
     {
@@ -4544,7 +4544,7 @@
       "text_id": "LabelNoRixeBackupRixeFileInTheBackupF371",
       "fr_source": "Aucune sauvegarde RIXE-Backup-*.rixe dans le dossier de sauvegarde.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1708"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1712"
       ]
     },
     {
@@ -4552,7 +4552,7 @@
       "text_id": "LabelNoSavedFriends343",
       "fr_source": "Aucun ami enregistré.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1298"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1302"
       ]
     },
     {
@@ -4560,7 +4560,7 @@
       "text_id": "LabelNoSavedProgressYet346",
       "fr_source": "Aucune progression enregistrée pour l'instant.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1325"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1329"
       ]
     },
     {
@@ -4568,7 +4568,7 @@
       "text_id": "LabelNoValidBackupFolderSetOneWithPro366",
       "fr_source": "Aucun dossier de sauvegarde valide. Choisissez-en un avec /profil dossier CHEMIN.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1641"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1645"
       ]
     },
     {
@@ -4576,7 +4576,7 @@
       "text_id": "LabelPasswordTooShortMinimum0Characte367",
       "fr_source": "Mot de passe trop court (au moins {0} caractères, sans espace).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1646"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1650"
       ]
     },
     {
@@ -4584,7 +4584,7 @@
       "text_id": "LabelProfileImported0Friends333",
       "fr_source": "Profil importé : {0} ami(s).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1146"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1150"
       ]
     },
     {
@@ -4592,7 +4592,7 @@
       "text_id": "LabelProgress0Counters331",
       "fr_source": " Progression : {0} compteur(s).",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1137"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1141"
       ]
     },
     {
@@ -4600,7 +4600,7 @@
       "text_id": "LabelProgressNotImportedLocalSaveIsFr330",
       "fr_source": " Progression non importée : la sauvegarde locale vient d'un jeu plus récent.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1129"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1133"
       ]
     },
     {
@@ -4608,7 +4608,7 @@
       "text_id": "LabelReadOnlyProfileAFileIsLockedOrFr306",
       "fr_source": "Profil en lecture seule : ces données viennent d'une version plus récente du jeu, ou un fichier est verrouillé. Rien n'a été changé.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:128"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:132"
       ]
     },
     {
@@ -4616,7 +4616,7 @@
       "text_id": "LabelRestartNowToApplySettings336",
       "fr_source": " Redémarrez le jeu tout de suite pour appliquer les réglages.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1157"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1161"
       ]
     },
     {
@@ -4624,7 +4624,7 @@
       "text_id": "LabelRestoredFrom0375",
       "fr_source": "Restauré depuis {0}. ",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1759"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:1763"
       ]
     },
     {
@@ -4632,7 +4632,7 @@
       "text_id": "LabelServerListFull319",
       "fr_source": "Liste de serveurs pleine.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:783"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:787"
       ]
     },
     {
@@ -4640,7 +4640,7 @@
       "text_id": "LabelServerSaved0321",
       "fr_source": "Serveur enregistré : {0}",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:796"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:800"
       ]
     },
     {
@@ -4648,7 +4648,7 @@
       "text_id": "LabelThisIsYourOwnCode308",
       "fr_source": "C'est votre propre code.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:521"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:525"
       ]
     },
     {
@@ -4656,7 +4656,7 @@
       "text_id": "LabelUnableToJoinRightNow324",
       "fr_source": "Impossible de rejoindre pour le moment.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:836"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:840"
       ]
     },
     {
@@ -4664,7 +4664,7 @@
       "text_id": "LabelUnknownServer323",
       "fr_source": "Serveur inconnu.",
       "references": [
-        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:830"
+        "Source/fps/Private/RixeLocalProfileSubsystem.cpp:834"
       ]
     },
     {
@@ -6690,7 +6690,7 @@
       "text_id": "LabelLevel01Xp2ToNextLevelLocalStatsU617",
       "fr_source": "Niveau {0} : {1} XP, encore {2} pour le suivant.\nStatistiques de ce PC (non vérifiées) : parties {3}, victoires {4}, défaites {5}, nuls {6}, éliminations {7}, morts {8}.\nJeu d'armes (sans XP) : parties {9}, victoires {10}, éliminations {11}, morts {12}.",
       "references": [
-        "Source/fps/Private/RixeSavePanel.cpp:335"
+        "Source/fps/Private/RixeSavePanel.cpp:336"
       ]
     },
     {
@@ -6698,7 +6698,7 @@
       "text_id": "LabelSinceTrackingBegan0Assists1Contr620",
       "fr_source": "\nDepuis que ces nombres sont comptés : assistances {0}, contribution {1}.",
       "references": [
-        "Source/fps/Private/RixeSavePanel.cpp:353"
+        "Source/fps/Private/RixeSavePanel.cpp:354"
       ]
     },
     {
@@ -7440,7 +7440,7 @@
     },
     {
       "file": "Source/fps/Private/RixeSavePanel.cpp",
-      "from_string_calls": 6,
+      "from_string_calls": 7,
       "literal_text_candidates": []
     },
     {

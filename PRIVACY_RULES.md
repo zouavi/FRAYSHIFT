@@ -39,6 +39,7 @@ PR #182 added `URixeLocalProfileSubsystem`:
 | Complete export and backup | Encrypted code beginning `RIXE2:` | The above plus the match history and the graphics, crosshair and game settings; an import keeps replaced files as `.bak` |
 | Loading-screen image (optional) | `Saved/RixeLocal/LoadingScreen.jpg` and `.txt` | A downscaled copy of the image the player chose, and its framing; never sent, not part of exports or backups; removed by "Fond par défaut" or by deleting all game data |
 | Menu choices | `Saved/SaveGames/RixeChoixMenu.sav` | Map and mode to host, and the three weapon models; never sent, not part of exports or backups; removed by deleting all game data |
+| Local course times | Directly under Saved, current normalized local ID or Guest, Canopy or Drift, v3 open or v2 flow easy/hard, move2.txt and interrupted .tmp writes | Full erasure only. Other identifiers and personal exports are preserved. |
 | Profile reset | `ResetAllData()` | Deletes only this subsystem's `Saved/RixeLocal/` directory and creates a new local identifier |
 | Match alias | In-memory generated alias | A helper exists; end-to-end per-match use has not been verified |
 | Server bans (host or server operator only) | `Saved/RixeLocal/ServerBans.txt` | Salted digest of the banned address (no address), match alias, end date; written only for a ban with a duration; brute-forceable by someone who has the file |

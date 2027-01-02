@@ -317,11 +317,12 @@ bool SRixeSavePanel::Erase()
 		return false;
 	}
 	bEraseArmed = false;
-	Status = P->ResetAllGameData();
-	FolderBox->SetText(FText::GetEmpty());
+	bool bComplete;
+	Status = P->TryResetAllGameData(bComplete);
+	FolderBox->SetText(FText::FromString(P->GetBackupFolder()));
 	PassphraseBox->SetText(FText::GetEmpty());
 	OnDataChanged.ExecuteIfBound();
-	return true;
+	return bComplete;
 }
 
 FString SRixeSavePanel::StatsText() const

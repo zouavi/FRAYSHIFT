@@ -140,6 +140,7 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RIXE|LocalProfile")
 	FString ResetAllGameData();
+	FString TryResetAllGameData(bool& bComplete);
 
 	/** Absolute paths (files and folders) that ResetAllGameData deletes besides Saved/RixeLocal. */
 	UFUNCTION(BlueprintPure, Category = "RIXE|LocalProfile")
