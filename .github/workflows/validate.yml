@@ -56,6 +56,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set up Python for the Windows ZIP checks
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Test Windows ZIP layout and installer verification
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          # Synthetic fixtures only, including the native unsigned-file and file-lock test.
+          Remove-Item Env:FRAYSHIFT_REAL_VC_REDIST -ErrorAction SilentlyContinue
+          foreach ($test in 'test_check_windows_zip.py', 'test_verify_runtime_installer.py') {
+            python -B -m unittest discover -s Tools/release -p $test -v
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Set up the pinned Rust toolchain
         shell: pwsh
         run: |
