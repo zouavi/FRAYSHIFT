@@ -60,14 +60,14 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Test Windows ZIP, installer and checkout guards
+      - name: Test Windows ZIP, installer, provenance and checkout guards
         shell: pwsh
         timeout-minutes: 5
         run: |
           # Synthetic fixtures only, including the native unsigned-file and file-lock test.
           Remove-Item Env:FRAYSHIFT_REAL_VC_REDIST -ErrorAction SilentlyContinue
           Get-Command powershell.exe, git -ErrorAction Stop | Out-Null
-          foreach ($test in 'test_check_windows_zip.py', 'test_verify_runtime_installer.py', 'test_release_checkout_guard.py') {
+          foreach ($test in 'test_check_windows_zip.py', 'test_verify_runtime_installer.py', 'test_release_checkout_guard.py', 'test_verify_release_contents.py', 'test_audit_pak_provenance.py') {
             python -B -m unittest discover -s Tools/release -p $test -v
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

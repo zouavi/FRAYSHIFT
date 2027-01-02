@@ -392,11 +392,15 @@ def validate_asset_provenance_manifest() -> None:
 
 def validate_release_tests() -> None:
     """Run all release regressions even without optional generator dependencies."""
-    result = subprocess.run(
-        [sys.executable, "-m", "unittest", "discover", "-s", "Tools/release",
-         "-p", "test_*.py", "-v"],
-        cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,
-    )
+    # The release suite has grown; keep a bounded timeout that also accommodates HDD PCs.
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "unittest", "discover", "-s", "Tools/release",
+             "-p", "test_*.py", "-v"],
+            cwd=ROOT, capture_output=True, text=True, timeout=180, check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise SystemExit("FAILED: release tests exceeded the 180-second timeout") from exc
     output = result.stdout + result.stderr
     require(result.returncode == 0 and re.search(r"Ran [1-9]\d* tests?", output) is not None,
             f"release checks failed or ran no tests:\n{output}")
@@ -558,6 +562,25 @@ def validate_runner_tests(pattern: str) -> None:
     print(output.strip())
 
 
+GENERATOR_DEPENDENCIES = ("numpy", "scipy")
+
+
+def generator_dependencies_available() -> bool:
+    """Tell whether the generator smoke tests can run; a missing dependency is fatal in CI.
+
+    Only absence is tolerated: an installed but broken module still raises when the generators import it.
+    """
+    missing = [name for name in GENERATOR_DEPENDENCIES if importlib.util.find_spec(name) is None]
+    if not missing:
+        return True
+    names = ", ".join(missing)
+    # CI installs every dependency and must run the generators; a local Python may lack them.
+    require(not os.environ.get("CI"),
+            f"generator dependencies missing in CI: {names} (install requirements.txt); generator smoke tests are mandatory")
+    print(f"PARTIAL: static checks passed; generator smoke tests SKIPPED (missing {names}; CI runs them).")
+    return False
+
+
 def main() -> None:
     validate_runner_tests("test_*.py")
     validate_release_tests()
@@ -697,9 +720,7 @@ def main() -> None:
     validate_web_prototype_syntax()
 
     # CI installs every dependency and must run the generators; a local Python may lack them.
-    missing = [name for name in ("numpy",) if importlib.util.find_spec(name) is None]
-    if missing and not os.environ.get("CI"):
-        print(f"OK: static checks passed; generator smoke tests SKIPPED (no {', '.join(missing)}; CI runs them).")
+    if not generator_dependencies_available():
         return
 
     import rixe_weapons

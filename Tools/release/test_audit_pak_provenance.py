@@ -425,5 +425,283 @@ class AuditPakTest(unittest.TestCase):
             listed_iostore_packages("failed to open directory index")
 
 
+
+class LobbyArtPreparationTests(unittest.TestCase):
+    def fixture(self):
+        names = {name + ".bgra" for name in provenance.LOBBY_CROPS} | set(provenance.LOBBY_MAPS)
+        payloads = {provenance.LOBBY_PREFIX + name: bytes([i]) * (589824 if name in provenance.LOBBY_MAPS else 4)
+                    for i, name in enumerate(sorted(names))}
+        source_names = {provenance.LOBBY_GROUP, *provenance.LOBBY_MAPS.values()}
+        sources = {name: {"sha256": hashlib.sha256(name.encode()).hexdigest(),
+                          "bytes": 100, "origin": "CHATGPT_IMAGE_GENERATED"} for name in source_names}
+        files = []
+        for path, payload in payloads.items():
+            name = Path(path).name
+            files.append({"path": path.removeprefix("fps/"), "sha256": hashlib.sha256(payload).hexdigest(),
+                          "bytes": len(payload), "source": provenance.LOBBY_MAPS.get(name, provenance.LOBBY_GROUP),
+                          "transform": "RESIZE_BGRA8_512X288" if name in provenance.LOBBY_MAPS else "LOSSLESS_BGRA8_CROP"})
+        group = {"license": "CC_BY_NC_4_0", "redistribution": "RIXE_LICENCE", "credit": "FRAYSHIFT by zouavi; adapted from AI-generated concepts (ChatGPT)",
+                 "owner_decision": "2027-01-01: fixture", "source_evidence": "fixture",
+                 "sources": sources, "files": files}
+        return dict(DATA, lobby_art=group), payloads
+
+    def invoke_bound(self, *, verification=True, omit=None, extra=(), tamper=None,
+                     attribution=True, loose=False, unbound=False):
+        data, payloads = self.fixture()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest, archive, listing = root / "manifest.json", root / "fixture.zip", root / "list.txt"
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            member = "fps/Content/Paks/fixture.pak"
+            notice = ("manifest group `lobby_art`, FRAYSHIFT by zouavi; adapted from AI-generated concepts (ChatGPT); "
+                      "https://creativecommons.org/licenses/by-nc/4.0/") if attribution is True else (attribution or "not the attribution")
+            with zipfile.ZipFile(archive, "w") as z:
+                for path in ("README_FIRST.txt", "licences/LICENSE", "licences/LICENSE-ARTWORK.md"):
+                    z.writestr(path, b"fixture")
+                z.writestr("licences/THIRD_PARTY_NOTICES.md", notice)
+                z.writestr(member, b"synthetic pak")
+                if loose:
+                    z.writestr(loose if isinstance(loose, str) else "fps/Content/Slate/Lobby/Group.png",
+                               b"synthetic payload")
+            names = [name for name in sorted(payloads) if name != omit] + list(extra)
+            names += ["fps/Content/Maps/Arena.umap"]
+            listing.write_text("\n".join(f'Display: "{name}"' for name in names)
+                               + f"\n{len(names)} files (10 bytes)\n", encoding="utf-8")
+            argv = ["audit", "--manifest", str(manifest), "--archive", str(archive)]
+            argv += ["--pak-list", str(listing)] if unbound else ["--archive-pak-list", member, str(listing)]
+            if verification:
+                argv += ["--unrealpak", str(root / "tool.exe")]
+
+            def extract(args, **kwargs):
+                name = args[-1].removeprefix("-Filter=")
+                self.assertIn(name, payloads)
+                self.assertEqual(Path(args[1]).read_bytes(), b"synthetic pak")
+                dest = Path(args[3]) / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                payload = payloads[name]
+                if name == tamper:
+                    payload = bytes([payload[0] ^ 1]) + payload[1:]
+                dest.write_bytes(payload)
+                return Mock(returncode=0)
+
+            out = io.StringIO()
+            with (patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out),
+                  patch("audit_pak_provenance.subprocess.run", side_effect=extract) as extraction):
+                code = main()
+                return code, out.getvalue(), extraction.call_count
+
+    def test_exact_37_byte_verified_bound_art(self):
+        code, result, calls = self.invoke_bound()
+        self.assertEqual(code, 0)
+        self.assertEqual(len(json.loads(result)["verified_lobby_art"]), 37)
+        self.assertEqual(calls, 37)
+
+    def test_manifest_path_inventory_source_and_digest_refused(self):
+        data, _ = self.fixture()
+        self.assertEqual(len(provenance.lobby_art_records(data)), 37)
+        import copy
+        for change in ("extra", "duplicate", "missing", "source", "bad_hash", "oversize", "wrong_license", "wrong_credit"):
+            with self.subTest(change=change):
+                bad = copy.deepcopy(data)
+                files = bad["lobby_art"]["files"]
+                if change == "extra":
+                    files.append(dict(files[0], path="Content/Slate/Lobby/extra.bgra"))
+                elif change == "duplicate":
+                    files.append(dict(files[0]))
+                elif change == "missing":
+                    files.pop()
+                elif change == "source":
+                    files[0]["source"] = "unreviewed.png"
+                elif change == "bad_hash":
+                    files[0]["sha256"] = "0"
+                elif change == "oversize":
+                    files[0]["bytes"] = 4 * 512 * 288 + 4
+                elif change == "wrong_credit":
+                    bad["lobby_art"]["credit"] = "incorrect attribution"
+                else:
+                    bad["lobby_art"]["license"] = "unknown"
+                with self.assertRaises(ValueError):
+                    provenance.lobby_art_records(bad)
+
+    def test_no_unrealpak_or_unbound_listing_never_clears(self):
+        for kwargs in ({"verification": False}, {"unbound": True}):
+            code, result, calls = self.invoke_bound(**kwargs)
+            self.assertEqual(code, 2)
+            self.assertEqual(len(json.loads(result)["missing_or_unverified_lobby_art"]), 37)
+            self.assertEqual(calls, 0)
+
+    def test_missing_resource_never_clears(self):
+        name = provenance.LOBBY_PREFIX + "Map-Arena.bgra"
+        code, result, _ = self.invoke_bound(omit=name)
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(result)["missing_or_unverified_lobby_art"], [name])
+
+    def test_unknown_bgra_case_alias_and_duplicate_are_refused(self):
+        name = provenance.LOBBY_PREFIX + "Map-Arena.bgra"
+        for extra in (provenance.LOBBY_PREFIX + "extra.bgra", name.upper(), name):
+            code, result, _ = self.invoke_bound(extra=[extra])
+            self.assertEqual(code, 2)
+            if extra != name:
+                self.assertIn(extra, json.loads(result)["unknown_origin"])
+            else:
+                self.assertIn("duplicate lobby resource", result)
+
+    def test_wrong_bytes_and_unattributed_art_refused(self):
+        for kwargs in ({"tamper": provenance.LOBBY_PREFIX + "Map-Arena.bgra"},
+                       {"attribution": False},
+                       {"attribution": "manifest group `lobby_art`\nFRAYSHIFT by zouavi; adapted from AI-generated concepts (ChatGPT); https://creativecommons.org/licenses/by-nc/4.0/"},
+                       {"attribution": "manifest group `lobby_art`, adapted from AI-generated concepts (ChatGPT); https://creativecommons.org/licenses/by-nc/4.0/"}):
+            code, result, _ = self.invoke_bound(**kwargs)
+            self.assertEqual(code, 2)
+            self.assertIn("INCONCLUSIVE", result)
+
+    def test_extraction_timeout_fails_closed(self):
+        import subprocess
+        data, _ = self.fixture()
+        records = provenance.lobby_art_records(data)
+        name = next(iter(records))
+        with patch("audit_pak_provenance.subprocess.run", side_effect=subprocess.TimeoutExpired("tool", 60)):
+            with self.assertRaisesRegex(ValueError, "timed out verifying lobby art"):
+                provenance.verify_lobby_art_pak(Path("fixture.pak"), [name], Path("tool"), records, Path("fixture"))
+
+    def test_private_loose_concept_not_cleared(self):
+        for path in ("fps/Content/Slate/Lobby/Group.png", "misc/02-Depot.png", "misc/unknown.bgra"):
+            code, result, _ = self.invoke_bound(loose=path)
+            self.assertEqual(code, 2)
+            self.assertEqual(json.loads(result)["archive_inventory"]["unexpected_loose_lobby_art"], [path])
+
+
+class LoadingArtAuditTest(unittest.TestCase):
+    @staticmethod
+    def fixture():
+        # Public source-only suite: no approved art or private manifest is copied
+        # into the checkout. The real payload proof belongs to the release audit.
+        group = {"license": "CC_BY_NC_4_0", "redistribution": "RIXE_LICENCE",
+                 "owner_decision": "2027-01-02: synthetic fixture, not an actual grant",
+                 "credit": "FRAYSHIFT by zouavi", "source_evidence": "synthetic test only",
+                 "sources": {name: {"bytes": size, "sha256": digest,
+                                    "origin": "CHATGPT_IMAGE_GENERATED", "width": 1672, "height": 941}
+                             for name, (size, digest) in provenance.LOADING_SOURCE_DIGESTS.items()},
+                 "files": []}
+        payloads = {}
+        for name, source in provenance.LOADING_MAPS.items():
+            path = provenance.LOADING_SOURCE_PREFIX + name
+            payload = ("synthetic loading test: " + name).encode("ascii")
+            payloads["fps/" + path] = payload
+            group["files"].append({"path": path, "source": source, "bytes": len(payload),
+                                   "sha256": hashlib.sha256(payload).hexdigest(),
+                                   "runtime_sha1": hashlib.sha1(payload).hexdigest(),
+                                   "transform": "CROP_RESIZE_JPEG_1600X900_Q94",
+                                   "width": 1600, "height": 900})
+        return dict(DATA, loading_art=group), payloads
+
+    def test_absent_group_does_not_authorize_loading_payloads(self):
+        self.assertEqual(provenance.loading_art_records(DATA), {})
+        self.assertEqual(provenance.path_origin(provenance.LOADING_PREFIX + "Arena-Ultra.jpg"), "unknown")
+
+    def invoke_bound(self, *, verification=True, omit=None, extra=(), tamper=None,
+                     attribution=True, unbound=False, loose=None):
+        data, payloads = self.fixture()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "assets.json"
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            archive, listing = root / "game.zip", root / "game.txt"
+            member = "fps/Content/Paks/game.pak"
+            notice = ("manifest group `loading_art`, FRAYSHIFT by zouavi; adapted from AI-generated concepts (ChatGPT); "
+                      "https://creativecommons.org/licenses/by-nc/4.0/") if attribution else "unrelated notice"
+            with zipfile.ZipFile(archive, "w") as z:
+                for path in ("README_FIRST.txt", "licences/LICENSE", "licences/LICENSE-ARTWORK.md"):
+                    z.writestr(path, b"fixture")
+                z.writestr("licences/THIRD_PARTY_NOTICES.md", notice)
+                z.writestr(member, b"synthetic pak")
+                if loose:
+                    z.writestr(loose, b"synthetic payload")
+            names = [name for name in sorted(payloads) if name != omit] + list(extra)
+            names += ["fps/Content/Maps/Arena.umap"]
+            listing.write_text("\n".join(f'Display: "{name}"' for name in names)
+                               + f"\n{len(names)} files (10 bytes)\n", encoding="utf-8")
+            argv = ["audit", "--manifest", str(manifest), "--archive", str(archive)]
+            argv += ["--pak-list", str(listing)] if unbound else ["--archive-pak-list", member, str(listing)]
+            if verification:
+                argv += ["--unrealpak", str(root / "tool.exe")]
+
+            def extract(args, **kwargs):
+                name = args[-1].removeprefix("-Filter=")
+                self.assertIn(name, payloads)
+                self.assertEqual(Path(args[1]).read_bytes(), b"synthetic pak")
+                dest = Path(args[3]) / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                payload = payloads[name]
+                if name == tamper:
+                    payload = bytes([payload[0] ^ 1]) + payload[1:]
+                dest.write_bytes(payload)
+                return Mock(returncode=0)
+
+            out = io.StringIO()
+            with (patch("sys.argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out),
+                  patch("audit_pak_provenance.subprocess.run", side_effect=extract) as extraction):
+                code = main()
+                return code, out.getvalue(), extraction.call_count
+
+    def test_exact_three_bound_and_byte_verified(self):
+        code, result, calls = self.invoke_bound()
+        self.assertEqual(code, 0)
+        self.assertEqual(len(json.loads(result)["verified_loading_art"]), 3)
+        self.assertEqual(calls, 3)
+
+    def test_manifest_exact_sources_paths_and_transform(self):
+        import copy
+        data, _ = self.fixture()
+        for change in ("missing", "extra", "duplicate", "alias", "source", "source_digest", "transform", "bad_digest", "oversize", "license"):
+            with self.subTest(change=change):
+                bad = copy.deepcopy(data)
+                group = bad["loading_art"]
+                files = group["files"]
+                if change == "missing": files.pop()
+                elif change == "extra": files.append(dict(files[0], path="Content/Slate/Loading/Other.jpg"))
+                elif change == "duplicate": files.append(dict(files[0]))
+                elif change == "alias": files[0]["path"] = files[0]["path"].upper()
+                elif change == "source": files[0]["source"] = "other.png"
+                elif change == "source_digest": group["sources"][files[0]["source"]]["sha256"] = "0" * 64
+                elif change == "transform": files[0]["transform"] = "raw"
+                elif change == "bad_digest": files[0]["sha256"] = "0"
+                elif change == "oversize": files[0]["bytes"] = 2 ** 20 + 1
+                else: group["license"] = "unknown"
+                with self.assertRaises(ValueError):
+                    provenance.loading_art_records(bad)
+
+    def test_unbound_missing_or_no_extractor_fails_closed(self):
+        name = provenance.LOADING_PREFIX + "Arena-Ultra.jpg"
+        for kwargs in ({"verification": False}, {"unbound": True}, {"omit": name}):
+            code, result, _ = self.invoke_bound(**kwargs)
+            self.assertEqual(code, 2)
+            self.assertIn(name, json.loads(result)["missing_or_unverified_loading_art"])
+
+    def test_altered_payload_or_missing_attribution(self):
+        name = provenance.LOADING_PREFIX + "Arena-Ultra.jpg"
+        for kwargs in ({"tamper": name}, {"attribution": False}):
+            code, result, _ = self.invoke_bound(**kwargs)
+            self.assertEqual(code, 2)
+            self.assertIn("INCONCLUSIVE", result)
+
+    def test_unknown_alias_duplicate_and_raw_pak_paths(self):
+        name = provenance.LOADING_PREFIX + "Arena-Ultra.jpg"
+        for extra in (name.upper(), name, provenance.LOADING_PREFIX + "extra.jpg", provenance.LOADING_PREFIX + "01-Arene.png"):
+            code, result, _ = self.invoke_bound(extra=[extra])
+            self.assertEqual(code, 2)
+            if extra == name:
+                self.assertIn("duplicate loading resource", result)
+            else:
+                self.assertIn(extra, json.loads(result)["unknown_origin"])
+
+    def test_raw_or_derivative_loose_files_not_authorized(self):
+        for loose in ("misc/01-Arene.png", "fps/Saved/RixeArtReview/Loading-Depot-Ultra.png", "misc/Depot-Ultra.jpg"):
+            code, result, _ = self.invoke_bound(loose=loose)
+            self.assertEqual(code, 2)
+            self.assertEqual(json.loads(result)["archive_inventory"]["unexpected_loose_loading_art"], [loose])
+
+
+
 if __name__ == "__main__":
     unittest.main()
