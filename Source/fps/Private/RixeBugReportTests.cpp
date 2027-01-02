@@ -208,6 +208,71 @@ bool FRixeBugFilesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugIdentifiersTest, "RIXE.BugReport.Identifiers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FRixeBugIdentifiersTest::RunTest(const FString& Parameters)
+{
+	using namespace RixeBugTest;
+	const FString Saved = Root(TEXT("Identifiers"));
+	const FString Reports = RixeBugReport::Folder(Saved);
+	const TArray<FString> Names;
+	RixeBugReport::FDraft Draft;
+	Draft.Description = TEXT("premier");
+	FString First;
+	if (!TestTrue(TEXT("report saved"), RixeBugReport::Save(Saved, Draft, FString(), FString(), Names, First) == RixeBugReport::ESave::Saved))
+	{
+		return false;
+	}
+	const FString FirstText = Read(RixeBugReport::PathOf(Saved, First));
+
+	// Witness files that are not reports. All of them are inside the folder of this test: even without
+	// the protection, no identifier below leads out of it.
+	const FString Witness = TEXT("temoin");
+	const FString Witnesses[] = { FPaths::Combine(Saved, TEXT("outside.txt")), FPaths::Combine(Saved, TEXT("RixeLocal"), TEXT("outside.txt")),
+		FPaths::Combine(Reports, TEXT("sub"), TEXT("inside.txt")) };
+	for (const FString& File : Witnesses)
+	{
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(File), true);
+		TestTrue(TEXT("witness written"), FFileHelper::SaveStringToFile(Witness, *File));
+	}
+
+	const FString Rejected[] = { TEXT("../outside"), TEXT("..\\outside"), TEXT("../../outside"), TEXT("..\\..\\outside"), TEXT("sub/inside"), TEXT("sub\\inside"),
+		TEXT("./") + First, TEXT("sub/../") + First, TEXT("absent") };
+	int32 Number = 0;
+	for (const FString& Bad : Rejected)
+	{
+		TestFalse(FString::Printf(TEXT("not deleted: %s"), *Bad), RixeBugReport::Delete(Saved, Bad));
+		// Save does not follow it either: it writes a new report under an identifier of its own.
+		RixeBugReport::FDraft Other;
+		Other.Description = FString::Printf(TEXT("autre %d."), ++Number);
+		FString Id = Bad;
+		TestTrue(FString::Printf(TEXT("saved elsewhere: %s"), *Bad), RixeBugReport::Save(Saved, Other, FString(), FString(), Names, Id) == RixeBugReport::ESave::Saved);
+		TestTrue(FString::Printf(TEXT("new identifier: %s"), *Bad), Id != Bad && Id.Len() == 8 && RixeBugReport::List(Saved).Contains(Id));
+		for (const FString& File : Witnesses)
+		{
+			TestEqual(FString::Printf(TEXT("witness unchanged: %s"), *Bad), Read(File), Witness);
+		}
+		TestEqual(FString::Printf(TEXT("report unchanged: %s"), *Bad), Read(RixeBugReport::PathOf(Saved, First)), FirstText);
+	}
+
+	// A report of the list keeps working whatever the form of its name: no format is imposed on old files.
+	const FString Old = TEXT("ancien rapport.v1");
+	TestTrue(TEXT("old report written"), FFileHelper::SaveStringToFile(TEXT("ancien texte\n"), *RixeBugReport::PathOf(Saved, Old)));
+	TestTrue(TEXT("old report listed"), RixeBugReport::List(Saved).Contains(Old));
+	Draft.Description = TEXT("suite");
+	FString OldId = Old;
+	TestTrue(TEXT("old report completed"), RixeBugReport::Save(Saved, Draft, FString(), FString(), Names, OldId) == RixeBugReport::ESave::Saved);
+	TestEqual(TEXT("old identifier kept"), OldId, Old);
+	TestTrue(TEXT("old text kept"), Read(RixeBugReport::PathOf(Saved, Old)).StartsWith(TEXT("ancien texte")));
+	TestTrue(TEXT("old report deleted"), RixeBugReport::Delete(Saved, Old));
+	TestTrue(TEXT("report deleted"), RixeBugReport::Delete(Saved, First));
+	TestFalse(TEXT("both gone"), RixeBugReport::List(Saved).Contains(Old) || RixeBugReport::List(Saved).Contains(First));
+
+	IFileManager::Get().DeleteDirectory(*Saved, false, true);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRixeBugScreenTest, "RIXE.BugReport.Screen",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
