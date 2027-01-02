@@ -34,6 +34,40 @@ const PRIVATE_DIRS: &[&str] = &[
 ];
 const PRIVATE_SUFFIXES: &[&str] = &[".log", ".sav", ".dmp", ".pem", ".key", ".pfx", ".p12"];
 const PRIVATE_NAMES: &[&str] = &["career.txt", "id_rsa", "id_ed25519", "credentials.json"];
+// Same explicit private-preview media exclusion as the release contents checker.
+// No media content is required to validate the declared manifest digest.
+const PRIVATE_PREVIEW_MEDIA_SHA256: &str =
+    "c0ebdd96f527b41258dac3f0fbc65cec82595a6cb0abbc3c336e802f25150943";
+// Detached local-player artifacts, kept in parity with the release ZIP checker.
+const PLAYER_DIRS: &[&str] = &["rixelocal", "rixesafety", "savegames", "crashes", "logs"];
+const PLAYER_NAMES: &[&str] = &[
+    "career.txt",
+    "career.bak",
+    "matches.txt",
+    "matches.bak",
+    "profile.txt",
+    "profile.bak",
+    "friends.txt",
+    "friends.bak",
+    "servers.txt",
+    "servers.bak",
+    "blocked.txt",
+    "backupfolder.txt",
+    "graphics.json",
+    "graphics.json.bak",
+    "logcleanuppending.txt",
+    "pseudonym.txt",
+    "pseudonym.bak",
+    "controlprofiles.json",
+    "controlprofiles.json.bak",
+    "loadingscreen.jpg",
+    "loadingscreen.txt",
+    "serverbans.txt",
+    "serveradmin.log.old",
+    "display-before.txt",
+    "rixeepic.txt",
+    "gameusersettings.ini",
+];
 
 /// Folder names a player's own data lives in: ignored by `verify`, never deleted.
 pub const DEFAULT_LOCAL_DIRS: &[&str] = &["saved"];
@@ -163,11 +197,89 @@ fn key(path: &str) -> String {
     path.to_lowercase()
 }
 
+fn is_generated_stamp(s: &str) -> bool {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let mut parts = s.split('-');
+    let Some(date) = parts.next() else {
+        return false;
+    };
+    let Some(time) = parts.next() else {
+        return false;
+    };
+    date.len() == 8
+        && digits(date)
+        && time.len() == 6
+        && digits(time)
+        && parts.next().is_none_or(digits)
+        && parts.next().is_none()
+}
+
+fn is_trial_record(leaf: &str) -> bool {
+    let Some((id, course)) = leaf.split_once('-') else {
+        return false;
+    };
+    (id == "guest" || (id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())))
+        && ["canopy-", "drift-"].iter().any(|p| {
+            course.strip_prefix(p).is_some_and(|s| {
+                matches!(
+                    s,
+                    "v3-open-move2.txt" | "v2-flow-easy-move2.txt" | "v2-flow-hard-move2.txt"
+                )
+            })
+        })
+}
+
+fn is_player_data(parts: &[String], leaf: &str) -> bool {
+    // RixeSaveFile::Write appends one .tmp suffix to the destination.
+    let leaf = leaf.strip_suffix(".tmp").unwrap_or(leaf);
+    if parts.iter().any(|p| PLAYER_DIRS.contains(&p.as_str()))
+        || PLAYER_NAMES.contains(&leaf)
+        || [".rixe", ".sav", ".sav.bak"]
+            .iter()
+            .any(|s| leaf.ends_with(s))
+        || is_trial_record(leaf)
+    {
+        return true;
+    }
+    let Some((stem, ext)) = leaf.rsplit_once('.') else {
+        return false;
+    };
+    if matches!(ext, "csv" | "json")
+        && stem
+            .strip_prefix("rixe-statistiques-")
+            .is_some_and(|s| is_generated_stamp(s.strip_suffix("-parties").unwrap_or(s)))
+    {
+        return true;
+    }
+    let Some((base, suffix)) = stem.split_once('.') else {
+        return false;
+    };
+    matches!(ext, "txt" | "bak" | "json")
+        && matches!(
+            base,
+            "career"
+                | "matches"
+                | "profile"
+                | "friends"
+                | "servers"
+                | "blocked"
+                | "version"
+                | "graphics"
+                | "pseudonym"
+                | "controlprofiles"
+        )
+        && ["corrupt-", "conflict-", "before-import-", "illisible-"]
+            .iter()
+            .any(|prefix| suffix.strip_prefix(prefix).is_some_and(is_generated_stamp))
+}
+
 pub fn is_private(rel: &str) -> bool {
     let parts: Vec<String> = rel.split('/').map(str::to_lowercase).collect();
     let leaf = parts.last().map(String::as_str).unwrap_or("");
     parts.iter().any(|p| PRIVATE_DIRS.contains(&p.as_str()))
         || PRIVATE_NAMES.contains(&leaf)
+        || is_player_data(&parts, leaf)
+        || leaf == "drift.wav"
         || leaf == ".env"
         || leaf.starts_with(".env.")
         || PRIVATE_SUFFIXES.iter().any(|s| leaf.ends_with(s))
@@ -256,7 +368,11 @@ pub fn build_manifest(root: &Path, version: &str) -> Result<Manifest, String> {
         .collect();
     let mut files = Vec::with_capacity(hashed.len());
     for h in hashed {
-        files.push(h?);
+        let entry = h?;
+        if entry.sha256 == PRIVATE_PREVIEW_MEDIA_SHA256 {
+            return Err("private-preview-only media digest".into());
+        }
+        files.push(entry);
     }
     Ok(Manifest {
         version: version.to_string(),
@@ -298,6 +414,9 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
         if !is_safe_rel(path) {
             return Err(format!("entry {i}: unsafe path {path:?}"));
         }
+        if is_private(path) {
+            return Err(format!("entry {i}: private or development-only path"));
+        }
         let size = f["size"].as_u64().ok_or(format!("entry {i}: no size"))?;
         let sha = f["sha256"]
             .as_str()
@@ -308,6 +427,9 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
         {
             return Err(format!("entry {i}: sha256 must be 64 lowercase hex digits"));
+        }
+        if sha == PRIVATE_PREVIEW_MEDIA_SHA256 {
+            return Err(format!("entry {i}: private-preview-only media digest"));
         }
         if !seen.insert(key(path)) {
             return Err(format!("entry {i}: duplicate path {path:?}"));
@@ -517,6 +639,104 @@ mod tests {
         ] {
             assert!(is_safe_rel(p), "refused {p:?}");
         }
+    }
+
+    #[test]
+    fn detached_local_player_artifacts_are_private() {
+        for path in [
+            "detached/Matches.txt",
+            "detached/CAREER.BAK",
+            "detached/Profile.txt",
+            "detached/Friends.txt",
+            "detached/Servers.txt.tmp",
+            "detached/Blocked.txt",
+            "detached/BackupFolder.txt",
+            "detached/graphics.json",
+            "detached/Matches.corrupt-20270102-140000-2.txt",
+            "detached/Friends.before-import-20270102-140000.txt",
+            "detached/RIXE-Backup-20270102-140000.rixe",
+            "detached/RIXE-Statistiques-20270102-140000-parties.csv",
+            "detached/RixeLocal/renamed.txt",
+            "detached/RixeSafety/renamed.txt",
+            "detached/SaveGames/renamed.txt",
+        ] {
+            assert!(is_private(path), "{path}");
+            let text = json!({"format": FORMAT, "version": "1",
+                "files": [{"path": path, "size": 1, "sha256": "0".repeat(64)}]})
+            .to_string();
+            assert_eq!(
+                parse_manifest(&text).unwrap_err(),
+                "entry 0: private or development-only path"
+            );
+        }
+        for path in [
+            "docs/Version.txt",
+            "docs/Profile.txt.example",
+            "licences/third-party/RIXE-Statistiques-format.txt",
+        ] {
+            assert!(!is_private(path), "{path}");
+        }
+        let d = sample();
+        write(d.path(), "detached/Matches.txt", b"invented match history");
+        assert!(build_manifest(d.path(), "1").is_err());
+    }
+
+    #[test]
+    fn all_known_managed_player_artifacts_including_temps() {
+        for path in [
+            "detached/Pseudonym.txt",
+            "detached/Pseudonym.bak.tmp",
+            "detached/Pseudonym.corrupt-20270102-140000.txt.tmp",
+            "detached/ControlProfiles.json",
+            "detached/ControlProfiles.json.bak.tmp",
+            "detached/ControlProfiles.conflict-20270102-140000-2.json",
+            "detached/graphics.json.bak",
+            "detached/LoadingScreen.jpg",
+            "detached/LoadingScreen.txt.tmp",
+            "detached/ServerBans.txt",
+            "detached/ServerAdmin.log.old",
+            "detached/display-before.txt",
+            "detached/RixeEpic.txt",
+            "detached/GameUserSettings.ini",
+            "detached/EnhancedInputUserSettings.sav.bak.tmp",
+            "detached/RIXE-Statistiques-20270102-140000-parties.csv.tmp",
+            "detached/RIXE-Statistiques-20270102-140000.json.tmp",
+            "detached/RIXE-Backup-20270102-140000.rixe.tmp",
+            "detached/0123456789abcdef0123456789abcdef-Canopy-v3-open-move2.txt.tmp",
+            "detached/Guest-Drift-v2-flow-hard-move2.txt",
+            "detached/Crashes/crash.xml",
+            "detached/Logs/ServerAdmin.log.old",
+        ] {
+            assert!(is_private(path), "{path}");
+            let declared = json!({"format": FORMAT, "version": "1", "files": [{"path": path, "size": 1, "sha256": "0".repeat(64)}]}).to_string();
+            assert!(parse_manifest(&declared).is_err(), "{path}");
+        }
+        for path in [
+            "docs/Version.txt",
+            "docs/LoadingScreen.jpg.example",
+            "DefaultGameUserSettings.ini",
+            "notes.tmp",
+        ] {
+            assert!(!is_private(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn known_private_preview_media_is_not_distributable() {
+        assert!(is_private("Audio/DRIFT.WAV"));
+        assert!(!is_private("Audio/other.wav"));
+        let d = sample();
+        write(d.path(), "Audio/DRIFT.WAV", b"synthetic test, not media");
+        assert!(build_manifest(d.path(), "1").is_err());
+        let declared = json!({"format": FORMAT, "version": "1", "files": [
+            {"path": "Audio/renamed.wav", "size": 1,
+             "sha256": "c0ebdd96f527b41258dac3f0fbc65cec82595a6cb0abbc3c336e802f25150943"}
+        ]})
+        .to_string();
+        assert_eq!(
+            parse_manifest(&declared).unwrap_err(),
+            "entry 0: private-preview-only media digest"
+        );
     }
 
     #[test]

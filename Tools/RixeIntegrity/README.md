@@ -16,7 +16,7 @@ rixe-integrity expand DIR PATCH STAGING --manifest-sha256 HEX    # exit 0 rebuil
 
 - Reports missing, wrong-size, corrupted, unreadable, unknown and private files. Unknown files are listed, never removed.
 - `Saved/` (player data) is ignored by `verify` and `repair`; add folders with `--local-dir NAME`.
-- Private-file rules are the same as in `check_windows_zip.py`.
+- Private-path rules include known detached player saves, backups and exports, plus the explicitly excluded private-preview media, in line with `check_windows_zip.py`. Manifest creation and parsing also reject the known excluded media digest even under a different name. This is not a general content-privacy or licence clearance check; the release contents verifier is still required.
 - Manifests are **not signed yet**: pin them with `--manifest-sha256`; `repair --apply` refuses to run without it. The hash must come from a source you trust, not from the same place as the files. The manifest is read once and the pinned hash is checked on those exact bytes.
 - Dependencies: `sha2`, `serde_json` and `rayon` (MIT or Apache-2.0), `zstd` and `zstd-safe` (BSD-3-Clause), `zstd-sys` (BSD-3-Clause AND BSD-2-Clause, including libzstd), and `zip` (MIT, with `flate2` and `zlib-rs`, the latter under the Zlib licence); dev: `tempfile`. The tool is not distributed. Before it is, its notices must be collected.
 
