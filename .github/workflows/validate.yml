@@ -43,7 +43,9 @@ jobs:
             manifest="Tools/$tool/Cargo.toml"
             cargo "+$RUST_TOOLCHAIN" fmt --manifest-path "$manifest" -- --check
             cargo "+$RUST_TOOLCHAIN" clippy --locked --all-targets --manifest-path "$manifest" -- -D warnings
-            cargo "+$RUST_TOOLCHAIN" test --locked --manifest-path "$manifest"
+            test_targets=()
+            if [[ "$tool" == "RixeLauncher" ]]; then test_targets+=(--all-targets); fi
+            cargo "+$RUST_TOOLCHAIN" test --locked --manifest-path "$manifest" "${test_targets[@]}"
           done
   rust-windows:
     name: Rust tools (Windows)
@@ -68,6 +70,8 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             cargo "+$env:RUST_TOOLCHAIN" clippy --locked --all-targets --manifest-path $manifest -- -D warnings
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            cargo "+$env:RUST_TOOLCHAIN" test --locked --manifest-path $manifest
+            $testArgs = @('test', '--locked', '--manifest-path', $manifest)
+            if ($tool -eq 'RixeLauncher') { $testArgs += '--all-targets' }
+            cargo "+$env:RUST_TOOLCHAIN" @testArgs
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

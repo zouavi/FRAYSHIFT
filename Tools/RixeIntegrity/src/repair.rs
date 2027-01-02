@@ -457,6 +457,47 @@ impl Run<'_> {
     }
 }
 
+/// Additional logical bytes for the manifest files a normal repair would replace.
+/// The original files already occupy space and a hard-linked backup retains that
+/// allocation. A backup copy instead of a hard link, filesystem metadata, allocation
+/// rounding and changes since this read-only scan can require additional space.
+/// Unknown files, local data and linked paths are never counted as replacements.
+pub fn replacement_bytes(
+    root: &Path,
+    manifest: &Manifest,
+    local_dirs: &[String],
+) -> Result<u64, String> {
+    let before = verify(root, manifest, local_dirs)?;
+    let candidates: BTreeSet<&str> = before
+        .missing
+        .iter()
+        .chain(&before.size_mismatch)
+        .chain(&before.hash_mismatch)
+        .map(String::as_str)
+        .collect();
+    if candidates.is_empty() {
+        return Ok(0);
+    }
+    let on_disk: BTreeMap<String, String> = scan(root, local_dirs)
+        .map_err(|e| format!("cannot read {}: {e}", root.display()))?
+        .files
+        .into_keys()
+        .map(|rel| (key(&rel), rel))
+        .collect();
+    manifest.files.iter().try_fold(0u64, |total, entry| {
+        if !candidates.contains(entry.path.as_str()) || is_local(&entry.path, local_dirs) {
+            return Ok(total);
+        }
+        let rel = on_disk.get(&key(&entry.path)).unwrap_or(&entry.path);
+        if has_symlink_in_path(root, rel) {
+            return Ok(total);
+        }
+        total
+            .checked_add(entry.size)
+            .ok_or_else(|| "repair replacement sizes overflow".into())
+    })
+}
+
 /// Repair `root` from `source` according to `manifest`. See the module documentation.
 pub fn repair(
     root: &Path,
@@ -658,6 +699,52 @@ mod tests {
             .files
             .keys()
             .all(|k| !k.ends_with(TEMP_SUFFIX))
+    }
+
+    #[test]
+    fn replacement_estimate_counts_missing_and_damaged_not_intact_or_local() {
+        let f = fixture();
+        assert_eq!(
+            replacement_bytes(f.install.path(), &f.manifest, &local()).unwrap(),
+            0
+        );
+        damage(&f);
+        write(f.install.path(), "extra.txt", b"unknown must not be copied");
+        write(
+            f.install.path(),
+            "Saved/profile.txt",
+            b"local must not be copied",
+        );
+        assert_eq!(
+            replacement_bytes(f.install.path(), &f.manifest, &local()).unwrap(),
+            6 + 8 + 9
+        );
+        assert_eq!(
+            read(f.install.path(), "extra.txt"),
+            b"unknown must not be copied"
+        );
+        assert_eq!(
+            read(f.install.path(), "Saved/profile.txt"),
+            b"local must not be copied"
+        );
+        assert!(!f.install.path().join(DEFAULT_BACKUP_DIR).exists());
+        fs::copy(f.source.path().join(EXE), f.install.path().join(EXE)).unwrap();
+        assert_eq!(
+            replacement_bytes(f.install.path(), &f.manifest, &local()).unwrap(),
+            8 + 9
+        );
+    }
+
+    #[test]
+    fn replacement_estimate_rejects_overflow() {
+        let f = fixture();
+        let mut m = f.manifest.clone();
+        m.files.iter_mut().for_each(|entry| entry.size = u64::MAX);
+        assert!(
+            replacement_bytes(f.install.path(), &m, &local())
+                .unwrap_err()
+                .contains("overflow")
+        );
     }
 
     #[test]

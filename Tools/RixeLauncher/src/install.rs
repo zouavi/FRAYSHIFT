@@ -144,6 +144,35 @@ fn check_space(needed: u64, free: u64) -> R<()> {
         free / MIB
     ))
 }
+// Full staged payload stays allocated throughout repair. The additional
+// replacement bytes stay allocated too, because backups retain the old files.
+// Do not hash the current game merely for space planning when even replacing
+// every file fits. Near the boundary, count only the files actually damaged.
+fn check_repair_space(
+    payload: u64,
+    download_remaining: u64,
+    free: Option<u64>,
+    replacements: impl FnOnce() -> R<u64>,
+) -> R<()> {
+    let stage_and_download = payload
+        .checked_add(download_remaining)
+        .ok_or("repair size overflow")?;
+    let Some(free) = free else {
+        return Ok(());
+    };
+    check_space(stage_and_download, free)?;
+    if stage_and_download
+        .checked_add(payload)
+        .is_some_and(|max| max <= free)
+    {
+        return Ok(());
+    }
+    let needed = stage_and_download
+        .checked_add(replacements()?)
+        .ok_or("repair size overflow")?;
+    check_space(needed, free)
+}
+
 fn version_id(r: &Release) -> String {
     format!("{}-{}", r.sequence, &r.archive.sha256[..16])
 }
@@ -386,6 +415,20 @@ impl InstallRoot {
         }
         check_space(needed, u64::MAX)
     }
+    pub(crate) fn require_repair_space(
+        &self,
+        manifest: &Manifest,
+        payload: &Path,
+        download_remaining: u64,
+    ) -> R<()> {
+        #[cfg(windows)]
+        let free = crate::platform::free_space(&self.root);
+        #[cfg(not(windows))]
+        let free = None;
+        check_repair_space(payload_bytes(manifest)?, download_remaining, free, || {
+            rixe_integrity::repair::replacement_bytes(payload, manifest, &["saved".to_string()])
+        })
+    }
     pub fn downloads_dir(&self) -> R<PathBuf> {
         let p = self.root.join("downloads");
         directory(&p)?;
@@ -480,6 +523,9 @@ impl InstallRoot {
         {
             return Err("repair source does not match signed release".into());
         }
+        // Recheck after the ZIP is present (free space may have changed during download).
+        // Its bytes are already allocated; do not charge them a second time.
+        self.require_repair_space(&manifest, &payload, 0)?;
         // Removed at the end: the files it replaces are kept in repair-backups instead.
         let folder = OwnedStage::create(&self.root.join("versions"), ".repair-")?;
         let staging = ensure_dirs(folder.path(), Path::new("payload"))?;
@@ -521,6 +567,15 @@ impl InstallRoot {
                         .strip_prefix(&self.root)
                         .unwrap_or(&payload)
                         .display()
+                ));
+            }
+            if let Some((_, why)) = report
+                .failed
+                .iter()
+                .find(|(_, why)| why.contains("cannot back up the damaged file"))
+            {
+                return Err(format!(
+                    "repair incomplete; {why}. Original file retained. A backup copy can require additional free disk space; existing backups were not removed."
                 ));
             }
             return Err("repair incomplete; see integrity backup".into());
@@ -939,7 +994,45 @@ fn extract_patch(
 
 #[cfg(test)]
 mod tests {
-    use super::check_space;
+    use super::{check_repair_space, check_space};
+    #[test]
+    fn repair_space_counts_staging_and_replacements_with_cached_zip() {
+        let cache = tempfile::tempdir().unwrap();
+        let asset = crate::release::Asset {
+            name: "game.zip".into(),
+            bytes: 20,
+            sha256: "a".repeat(64),
+        };
+        let remaining = || crate::download::remaining(&asset, cache.path());
+        assert_eq!(remaining(), 20);
+        let plan = || Ok(10);
+        assert!(check_repair_space(100, remaining(), Some(129), plan).is_err());
+        std::fs::write(
+            cache.path().join(format!("{}.part", asset.sha256)),
+            [0u8; 20],
+        )
+        .unwrap();
+        assert_eq!(remaining(), 0);
+        // The previous check accepted this exact case; staging alone used all free space.
+        assert!(check_space(100 + remaining(), 100).is_ok());
+        assert!(check_repair_space(100, remaining(), Some(100), plan).is_err());
+        assert!(check_repair_space(100, 0, Some(100), plan).is_err());
+        assert!(check_repair_space(100, 0, Some(109), plan).is_err());
+        assert!(check_repair_space(100, 0, Some(110), plan).is_ok());
+        assert!(check_repair_space(100, 20, Some(129), plan).is_err());
+        assert!(check_repair_space(100, 20, Some(130), plan).is_ok());
+        assert!(check_repair_space(100, 0, Some(100), || Ok(0)).is_ok());
+    }
+    #[test]
+    fn repair_space_avoids_extra_hash_scan_and_handles_overflow() {
+        let no_scan = || panic!("unnecessary verification pass");
+        assert!(check_repair_space(100, 20, Some(220), no_scan).is_ok());
+        assert!(check_repair_space(100, 20, None, no_scan).is_ok());
+        assert!(check_repair_space(100, 20, Some(119), no_scan).is_err());
+        assert!(check_repair_space(u64::MAX, 1, None, no_scan).is_err());
+        assert!(check_repair_space(u64::MAX - 2, 0, Some(u64::MAX), || Ok(3)).is_err());
+        assert!(check_repair_space(u64::MAX - 2, 0, Some(u64::MAX), || Ok(1)).is_ok());
+    }
     #[test]
     fn space_boundary_and_message() {
         assert!(check_space(0, 0).is_ok());
